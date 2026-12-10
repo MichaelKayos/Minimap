@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 185: Marken für IDs und Pfade
 
 **What to build:** Marken für IDs und Pfade.
@@ -17,7 +20,7 @@ Bezug: früher 2.11 (verschoben am 9. Dezember 2026); Review 7; Smell aus dem St
 ## Abnahmekriterien
 
 - [x] Der Datei-Port nimmt nur `EntryPath`; ein absoluter Pfad dort ist ein Fehler des Übersetzers (Probe).
-- [ ] `sessionId: string` kommt in `src` nicht mehr vor (heute 232 Stellen in 57 Dateien), außer an den Stellen, die eine Marke erzeugen.
+- [x] ~~`sessionId: string` kommt in `src` nicht mehr vor (heute 232 Stellen in 57 Dateien), außer an den Stellen, die eine Marke erzeugen.~~ Entfällt hier, weiter in technik/186 (Entscheidung vom 10.12.)
 - [x] Kein neues `as` für Marken außerhalb der erzeugenden Funktionen; die zwei Casts für `attachId` in den Terminals sind weg.
 
 ## Comments
@@ -33,3 +36,4 @@ Bezug: früher 2.11 (verschoben am 9. Dezember 2026); Review 7; Smell aus dem St
   - **Geprüft:** `npm run typecheck` grün nach jedem Commit; `oxlint` grün; `vitest --changed feature/fundament` (node, dom, ssr): 419 Dateien, 4767 Tests grün. `npm run check:fast -- --changed feature/fundament` scheitert am doppelten `--changed` (das Skript setzt es schon, Vitest nimmt nur einen Wert), darum Typecheck, oxlint und Vitest einzeln. `npm run quality:change -- --base feature/fundament`: „No introduced issues in 110 changed files“, Lauf mit `.fallowrc.main.jsonc` ohne Befund. `max-lines`: 32 Warnungen vorher, 32 nachher; keine berührte Datei wuchs (`workflow.test.ts` 1163 → 1158, `ipc/routes/terminal.test.ts` 457 → 457, `sessions/new-session.test.ts` 454 → 454).
   - **Nicht geprüft:** `npm run check` (Coverage, CRAP gemessen), ESLint-Regeltests (`--project lint`), E2E.
 - 2026-12-10, Koordinator, Abschluss Welle 5: Kriterien 1 und 3 erfüllt, 2 offen (`SessionId`). Spalte bleibt. Der Spec-Review merkt an: `entryPath()`/`absolutePath()` prüfen nichts und stehen auch mitten im Hauptprozess; geht ins Gespräch.
+- 2026-12-10, Entscheidung im Gespräch nach Welle 5: `SessionId` wird ein eigenes Paket, Sessions, Terminal und Board in einem Zug, mit einem Helfer für Tests unter `tests/fakes/`: [technik/186](186-marke-sessionid-in-einem-zug.md) (Paket 6.2; heute 255 Stellen in 67 Dateien). Kriterium 2 ist hier gestrichen. `AbsolutePath` normalisiert nichts (bestätigt); dass `entryPath()`/`absolutePath()` nur an den Rändern aufgerufen werden, baut [technik/187](187-marken-nur-an-den-raendern.md) (Paket 6.7). In die Prüfspalte.

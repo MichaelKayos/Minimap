@@ -7,7 +7,7 @@ description: "Was der zweite Review vom 9. Dezember 2026 fand: die Prüfschleife
 
 Der Plan setzt den [zweiten Review](../../../docs/review/foundation-review-2.md) vom 9. Dezember 2026 (gegen `90dec8f0`) um. Der Review prüfte, was [Fundament](fundament.md) gebaut hat, und ergänzt Recherchen zu Electron, TypeScript, Vue, den Entwickler-Dokumenten von Obsidian und zu Orca. Ziel bleibt ein Stand, auf dem sich leicht weiterbauen lässt. [ADR 0001](../../../docs/adr/0001-electron-statt-tauri.md) und [ADR 0015](../../../docs/adr/0015-hauptprozess-als-duenne-schicht.md) gelten weiter.
 
-Der Plan ist für einen Orchestrator in einer frischen Session geschrieben. Er enthält Arbeitspakete, noch keine Tickets: Der Orchestrator legt die Tickets je Welle an, wenn die Welle beginnt (siehe „Für den Orchestrator“). Verbindlich sind die Wellen 0 bis 5. Die Wellen 3 bis 5 wurden nach Welle 2 neu geschnitten (Abschnitt „Wellen 3 bis 5: Zuschnitt vom 10. Dezember 2026“). Jedes Paket nennt unter „Bezug“ den Abschnitt des Reviews; dort stehen die Belege mit Datei und Zeile.
+Der Plan ist für einen Orchestrator in einer frischen Session geschrieben. Er enthält Arbeitspakete, noch keine Tickets: Der Orchestrator legt die Tickets je Welle an, wenn die Welle beginnt (siehe „Für den Orchestrator“). Verbindlich sind die Wellen 0 bis 5; Welle 6 kam mit den Entscheidungen im Gespräch nach Welle 5 dazu. Die Wellen 3 bis 5 wurden nach Welle 2 neu geschnitten (Abschnitt „Wellen 3 bis 5: Zuschnitt vom 10. Dezember 2026“). Jedes Paket nennt unter „Bezug“ den Abschnitt des Reviews; dort stehen die Belege mit Datei und Zeile.
 
 Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
@@ -448,7 +448,7 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 ### Messlatte für die Wellen 3 bis 5
 
-Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 5“ zählt auf `d0f3b42e` (Endstand der Welle, nach dem Merge von PR 20). Die Spalte „Nach Welle 4“ zählt auf `8052fc3a` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 5“ zählt auf `d0f3b42e` (Endstand der Welle, nach dem Merge von PR 20). Die Spalte „Nach Welle 4“ zählt auf `8052fc3a` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird. Die Zeilen mit Paket 6.x kamen nach dem Gespräch nach Welle 5 dazu; ihre Spalte „Heute“ zählt auf `4a1d3d96`.
 
 | Maß | Heute | Ziel | Paket | Nach Welle 3 | Nach Welle 4 | Nach Welle 5 |
 |---|---|---|---|---|---|---|
@@ -462,7 +462,7 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 5“ zäh
 | Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 | 0 | 0 |
 | Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) | 0, als Regel | 0, als Regel |
 | Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) | 4 (Rezept `menuebefehl-mit-kuerzel.md`) | 4 (Rezept `menuebefehl-mit-kuerzel.md`) |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6; 8 mit eigener Komponente in Ordnung (Entscheidung nach Welle 5, Punkt 12) | 4.1, 4.7 | – (im Rezept nachzählen) | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` |
 | Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` | 2 bis 3; 1 Modul | 2 bis 3; 1 Modul |
 | Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) | 3, mit Auslöser 4 (Texte zählen nicht, Entscheidung in technik/178) | 3, mit Auslöser 4 (Texte zählen nicht, Entscheidung in technik/178) |
 | Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) | 686 (`stores/terminals.ts`) / 815 Zeilen (`CanvasView.vue`): Ziel verfehlt; Workflow-Stores höchstens 398, `EnvironmentView.vue` 400 | 686 (`stores/terminals.ts`) / 815 Zeilen (`CanvasView.vue`): Ziel verfehlt; Workflow-Stores höchstens 398, `EnvironmentView.vue` 400 |
@@ -477,6 +477,12 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 5“ zäh
 | `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – | – | 255 in 67 Dateien (offen; neue Stellen aus PR 20; `EntryPath`/`AbsolutePath` und `AttachId` umgestellt) |
 | Dateien über der Zeilengrenze (`max-lines`: 400 in `src/`, 450 in `tests/`) | – | 0, dann Fehler | codebase-quality/85 | – | 32 (15 `src/`, 17 `tests/`) | 32 (15 `src/`, 17 `tests/`) |
 | Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 40 (Deckel; CI Windows 37, macOS 40) | 39 (Deckel gesenkt; CI Windows 36, macOS 39) |
+| Deckel für die `max-lines`-Warnungen | keiner (nur Warnung, 32) | Deckel als Zahl wie `MAX_HEALTH_FINDINGS`, fällt nur; darüber scheitert `check` | 6.4 | – | – | – |
+| Codezeilen der Sprachkataloge `i18n/*/workflow.ts` | 946 (`de`) / 929 (`en`) | unter 400 je Datei, Schlüssel gleich | 6.5 | – | – | – |
+| `sessionId: string` in `src` (Paket für `SessionId`) | 255 in 67 Dateien | nur, wo eine Marke entsteht | 6.2 | – | – | – |
+| Aufrufe von `entryPath(`/`absolutePath(` außerhalb von `brands.ts` | 52 in 22 Dateien, ohne Regel | nur an den Rändern, als Regel | 6.7 | – | – | – |
+| Fälle in `process-tree.json`, in denen nach `force` ein Prozess lebt | 4 von 10 | 0 | 6.1 | – | – | – |
+| `style-src 'unsafe-inline'` | erlaubt (Kopfzeile von `app://` und `<meta>`) | entfernt, oder begründet am CSP | 6.9 | – | – | – |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
@@ -829,6 +835,157 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 
 **Abnahme:** die des Tickets.
 
+## Welle 6: Folgen aus dem Gespräch nach Welle 5
+
+Die Pakete folgen aus den „Entscheidungen im Gespräch nach Welle 5“ am Ende dieses Plans (Punkte in Klammern). Dazu kommen drei vorhandene Tickets, die mit offenem Kriterium in ihrer Spalte stehen: technik/146 und technik/179 setzen die Entscheidungen 9 und 10 um, technik/180 holt die Startzeit zurück (Nachtrag des Koordinators nach der Messung in technik/180, Commit `25545189`). Gezählt auf `4a1d3d96`.
+
+**Für Welle 6 gelten die Regeln der Wellen 3 bis 5** (siehe „Für die Wellen 3 bis 5 gelten die Regeln“), dazu:
+
+- Jede Änderung an einer Datei über der Zeilengrenze (`max-lines`) teilt sie mit (Punkt 6). Ab 6.4 ist die Zahl der Warnungen ein Deckel.
+- Pakete, die `node_modules` ändern, laufen allein. Geplant ist keines; braucht 6.9 eine neue Abhängigkeit, läuft es allein.
+- Pakete, die dieselben Dateien berühren, laufen nicht gleichzeitig: `eslint.config.js` (6.7, 6.12, 6.16), die Skripte des Deckels unter `scripts/quality/` und `scripts/lib/` (6.4, 6.6), `App.vue` (6.17, 6.18), das Menü (6.10).
+- Ganze E2E-Stufen laufen nur, wenn kein anderer Agent läuft, sonst durch den Koordinator am Ende der Welle. Messungen der Startzeit (6.18) brauchen eine ruhige Maschine.
+
+| Paket | Ticket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|---|
+| 6.1 | terminal/54 | `force` beendet die ganze Sitzung des Terminals | `terminal` | task | M | – | `opus` |
+| 6.2 | technik/186 | Marke `SessionId` in einem Zug | `technik` | task | L | 6.7 | `opus` |
+| 6.3 | sessions/55 | „Status unbekannt“ steht überall vor `ended` | `sessions` | task | S | – | `sonnet` |
+| 6.4 | codebase-quality/89 | Ratsche für `max-lines` | `codebase-quality` | task | S | 6.5 | `sonnet` |
+| 6.5 | codebase-quality/90 | Workflow-Katalog nach Bereichen teilen | `codebase-quality` | task | M | – | `sonnet` |
+| 6.6 | codebase-quality/91 | Deckel ohne Coverage scheitert in der CI | `codebase-quality` | task | S | – | `sonnet` |
+| 6.7 | technik/187 | Marken für Pfade nur an den Rändern | `technik` | task | M | – | `opus` |
+| 6.8 | technik/188 | Absturzberichte unter Windows und macOS in der CI prüfen | `technik` | task | S | – | `sonnet` |
+| 6.9 | technik/189 | `style-src 'unsafe-inline'` entfernen oder begründen | `technik` | task | M | – | `opus` |
+| 6.10 | app-rahmen/53 | Eigenes Menü „Diagnose“ | `app-rahmen` | task | S | – | `sonnet` |
+| 6.11 | sessions/56 | Summe der Abweichungen beim Beenden ins Protokoll | `sessions` | task | S | – | `sonnet` |
+| 6.12 | codebase-quality/92 | Kleinere Befunde nach Welle 5 | `codebase-quality` | task | M | 6.2, 6.3 | `sonnet` |
+| 6.13 | technik/190 | `check:fast` nimmt einen Ref | `technik` | task | S | – | `sonnet` |
+| 6.14 | dateien/32 | Konformitätsfall „schreibgeschützt“ auch unter Windows | `dateien` | task | S | – | `sonnet` |
+| 6.15 | technik/191 | E2E-Fenster fest auf das CI-Maß 1024 × 684 | `technik` | task | S | – | `sonnet` |
+| 6.16 | technik/146 | Schreibregel auch für Composables (Rest) | `technik` | task | S | – | `sonnet` |
+| 6.17 | technik/179 | `App.vue` und `use-i18n.ts` über `useFollowers` (Rest) | `technik` | task | S | – | `sonnet` |
+| 6.18 | technik/180 | Startseite wieder im Einstieg; Startzeit zurückholen (Rest) | `technik` | task | S | – | `sonnet` |
+
+Reihenfolge, höchstens drei Agenten gleichzeitig (7 GB):
+
+1. 6.1, 6.5 und 6.3.
+2. 6.7, 6.11 und 6.10 (6.7 als einziges Paket an `eslint.config.js`).
+3. 6.4 (nach 6.5, damit der Deckel nicht mit dem Wert vor dem Teilen startet), 6.8 und 6.14.
+4. 6.16 (nach 6.7, wegen `eslint.config.js`), 6.6 (nach 6.4, dieselben Skripte) und 6.17.
+5. 6.9, 6.13 und 6.15. Braucht 6.9 eine neue Abhängigkeit, läuft es danach allein.
+6. 6.2 allein (nach 6.7; berührt Sessions, Terminal und Board).
+7. 6.12 (nach 6.2 und 6.3; `eslint.config.js`, `compose.test.ts`).
+8. 6.18 allein, auf ruhiger Maschine (Messung der Startzeit; nach 6.17 wegen `App.vue`).
+
+### 6.1 `force` beendet die ganze Sitzung
+
+Bezug: Punkt 2; terminal/52 (Comments), terminal/25. **Was:** Unix: SIGHUP an die Prozessgruppe bzw. Sitzung, nach 1 s SIGKILL an alle ihre Prozesse; Windows: Job-Objekt im PTY-Helfer (`adapters/node-pty/win32/host.ts`, `process.ts`). `PtyHandle.kill` (`src/main/ports/pty.ts`) sagt zu, dass nach `force` kein Prozess aus dem Terminal mehr lebt. Konformitätsfall `tree` in `fixtures/pty/conformance-cases.json`; `fixtures/platform/process-tree.json` erwartet `remains: []` auch für das Kind, das SIGHUP ignoriert. Unter Unix `waitsForExitsOnQuit: true`, bis 3 s (heute 5 s für alle, `QUIT_WAIT_MS`).
+
+**Abnahme:** die des Tickets.
+
+### 6.2 Marke `SessionId` in einem Zug
+
+Bezug: Punkt 4; Kriterium 2 aus technik/185. **Was:** `SessionId` über ein Schema mit `v.brand` und eine erzeugende Funktion; `Session.id`, `sessionId` im Vertrag, Sessions, Terminal und Board gemeinsam; für Tests ein Helfer unter `tests/fakes/`, der über das Schema erzeugt. Folgt der Regel aus 6.7. Heute 255 Stellen `sessionId: string` in 67 Dateien.
+
+**Abnahme:** die des Tickets.
+
+### 6.3 „Status unbekannt“ vor `ended`
+
+Bezug: Punkt 5; sessions/53. **Was:** Der Rang für „unbekannt“ steht einmal neben `sessionRank` (`src/shared/session.ts`); Umschalter (`sessions/session-switcher.ts`) und Board (`urgency` in `src/shared/workflow/board.ts`) stellen ihn vor `ended`, wie Raster und Store (`rasterRank`). Kommentare angepasst. Verhaltensänderung für die Release-Notes.
+
+**Abnahme:** die des Tickets.
+
+### 6.4 Ratsche für `max-lines`
+
+Bezug: Punkt 6; codebase-quality/85. **Was:** Die Zahl der `max-lines`-Warnungen ist ein Deckel als Zahl wie `MAX_HEALTH_FINDINGS`: mehr scheitert in `npm run check`, weniger meldet „senken“. Startwert nach 6.5 gezählt (heute 32, nach dem Teilen der Kataloge voraussichtlich 30).
+
+**Abnahme:** die des Tickets.
+
+### 6.5 Workflow-Katalog teilen
+
+Bezug: Punkt 7. **Was:** `src/shared/i18n/de/workflow.ts` (946 Codezeilen) und `en/workflow.ts` (929) nach Bereichen in mehrere Dateien (Board, Ticket, Dialoge, Einstellungen …), in `de` und `en` gleich, jede unter 400 Codezeilen; die Schlüssel bleiben.
+
+**Abnahme:** die des Tickets.
+
+### 6.6 Deckel ohne Coverage in der CI
+
+Bezug: Punkt 8; 4.12. **Was:** `judgeHealth` (`scripts/lib/health-ceiling.mjs`) macht `unmeasured` mit `CI=true` zum Fehler; lokal bleibt es ein Hinweis.
+
+**Abnahme:** die des Tickets.
+
+### 6.7 Marken nur an den Rändern
+
+Bezug: Punkt 13; Spec-Review in technik/185. **Was:** `entryPath()`/`absolutePath()` nur beim Lesen gespeicherter oder fremder Daten (Valibot-Schemas) und in Adaptern bzw. an Ports; eine Zeile in `allowedCalls` (`eslint.config.js`) begrenzt die Aufrufe. Bekannte Stellen: `src/main/sessions/sessions.ts` (gespeicherte Umgebungen, `info.cwd`), `src/main/windows/layout-store.ts:109`, `src/main/setup/setup.ts:229,367`. `AbsolutePath` normalisiert nichts; Vergleiche über `containsPath`/`cwdMatches`, festgehalten in `docs/architecture.md`. **Offen vor dem Bau:** Das Zusammensetzen aus einem schon markierten Eintrag (`entryPath(feature.path, 'spec.md')`, der größere Teil der 52 Aufrufe) ist kein Rand; markierte Felder im Modell des Boards mit einer Form, die nur einen `EntryPath` verlängert, oder eine Ausnahme in der Regel. Das entscheidet der Koordinator vor dem Start, sonst hält der Agent an.
+
+**Abnahme:** die des Tickets.
+
+### 6.8 Absturzberichte unter Windows und macOS
+
+Bezug: Punkt 14; technik/183. **Was:** Ein E2E-Fall erzeugt einen absichtlichen Absturz und liest die Ablage von Crashpad; `pruneCrashReports` (`src/main/adapters/electron/diagnostics-prune.ts`) kennt die gefundene Ablage. Belegt über die CI.
+
+**Abnahme:** die des Tickets.
+
+### 6.9 `style-src 'unsafe-inline'`
+
+Bezug: Punkt 15; codebase-quality/88. **Was:** Messen, wer Inline-Stile braucht (Vue `:style`, xterm.js, Shiki, Pele); die Erlaubnis in `app-protocol.ts` und `index.html` wird, wo möglich, durch Hashes, Nonces oder Klassen ersetzt, sonst begründet.
+
+**Abnahme:** die des Tickets.
+
+### 6.10 Menü „Diagnose“
+
+Bezug: Punkt 16; technik/182. **Was:** Performance-Aufzeichnung starten, Aufzeichnung speichern, Diagnoseordner öffnen, Absturzberichte-Ordner öffnen und Entwicklerwerkzeuge öffnen ziehen aus „Hilfe“ in ein eigenes Menü „Diagnose“, auf allen drei Systemen, Texte in `de` und `en`. Die Knöpfe „Neu laden“/„Warten“ bei hängender Seite bleiben.
+
+**Abnahme:** die des Tickets.
+
+### 6.11 Summe der Abweichungen beim Beenden
+
+Bezug: Punkt 17; sessions/52. **Was:** Beim Beenden der App je Art ein Eintrag mit der Anzahl, ohne Inhalt, nur wenn es Abweichungen gab (`src/main/sessions/deviation-log.ts`).
+
+**Abnahme:** die des Tickets.
+
+### 6.12 Kleinere Befunde
+
+Bezug: Punkt 19. **Was:** `compose.test.ts` unter die Grenze (Absturzberichte und Seitenschutz auslagern); Port-Fakes der Sessions nach `tests/fakes/`, ohne `as unknown as`; `as AttachId`/`as SessionId` in zwei Tests; die `create*Watch`-Fabriken bekommen `files`, `scopeOf` und `log` beim Bau; weiche Befunde aus dem Standards-Review nach Welle 4; `urgency` ohne lückenlose Ränge; `v-html`-Ausnahme je Stelle statt je Datei; der Leistungsvertrag aus terminal/53 zählt `webContents.send`.
+
+**Abnahme:** die des Tickets.
+
+### 6.13 `check:fast` mit Ref
+
+Bezug: Punkt 20. **Was:** `npm run check:fast` nimmt einen optionalen Ref (Argument oder Umgebungsvariable) und gibt ihn an `vitest --changed <ref>` weiter; die Zeile in `CLAUDE.md` (Commands) wird korrigiert.
+
+**Abnahme:** die des Tickets.
+
+### 6.14 Schreibgeschützt unter Windows
+
+Bezug: Punkt 22; dateien/31. **Was:** Der Konformitätsfall „update lehnt eine schreibgeschützte Datei ab“ (`fixtures/files/conformance-cases.json`, heute `skipOn win32`) setzt unter Windows das Attribut „Schreibgeschützt“ und läuft in der CI mit.
+
+**Abnahme:** die des Tickets.
+
+### 6.15 E2E-Fenster im CI-Maß
+
+Bezug: Punkt 23; „Stand nach Welle 3“. **Was:** Der E2E-Start (`tests/e2e/support/harness.mjs`) setzt das Fenster überall auf 1024 × 684.
+
+**Abnahme:** die des Tickets.
+
+### 6.16 Schreibregel für Composables
+
+Bezug: Punkt 9; technik/146, Kriterium 5. **Was:** Die Lint-Regel `componentApi` (`eslint.config.js`) deckt `composables/**` ab; die bekannten Stellen (`use-view-history.ts`, `showElsewhere`) gehen über einen Store. Kein neues Ticket.
+
+**Abnahme:** Kriterium 5 von technik/146.
+
+### 6.17 `App.vue` und `use-i18n.ts` im Scope
+
+Bezug: Punkt 10; technik/179, Kriterium 2. **Was:** `App.vue` (`app.onNotice`, `app.onQuitQuestion`) und `use-i18n.ts` (`app.onLanguageChanged`) melden sich über `useFollowers` an. Kein neues Ticket.
+
+**Abnahme:** Kriterium 2 von technik/179.
+
+### 6.18 Startzeit nach technik/180
+
+Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruhiger Maschine startet die App nach technik/180 langsamer, `usable` im Median +68 ms (386 → 454), `first-paint` +76 ms (gemessen in technik/180, Commit `25545189` auf `feature/fundament`). Punkt 11 (die zweite Sprache wird nicht nachgeladen) bleibt. **Was:** Die Startseite (`StartPage`) kommt wieder statisch in den Einstieg; nur `EnvironmentView` (mit xterm.js, rund 1 MB) lädt weiter nach (`App.vue`). Danach je Stand 7 Starts abwechselnd auf ruhiger Maschine messen, wie in technik/180 beschrieben. Ist der Start dann noch schlechter als vor technik/180, kommt `modulepreload` als zweiter Versuch dazu. Das Budget (`scripts/quality/entry-budget.json`) wird passend neu gesetzt. Kein neues Ticket.
+
+**Abnahme:** Kriterium 2 von technik/180 (Startzeit nicht schlechter), dazu das neu gesetzte Budget mit Zahlen vorher und nachher im Ticket.
+
 ## Entscheidungen für einen Menschen
 
 **Entschieden am 9. Dezember 2026:**
@@ -1009,14 +1166,14 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Startseite und Umgebung laden je Fenster nach: Einstieg 834 KB statt 1,89 MB.
 
 **Offen für das Gespräch nach Welle 5:**
-- Größte Store-Datei und Komponente über 500 (`terminals.ts` 686, `CanvasView.vue` 815, `SessionTree.vue` 745); `view.ts` gibt 52 Mitglieder heraus. Eigene Pakete oder über `max-lines` abbauen?
-- Schreibregel auch für Composables?
-- Anmeldungen in `App.vue` und `use-i18n.ts` ohne Scope: so lassen?
-- Zweite Sprache nachladen (neues Register über beide Prozesse, rund 75 KB)?
-- Deckel ohne Coverage: In CI scheitern statt still nicht prüfen?
-- Neuer Dialog mit eigener Komponente braucht 8 Dateien statt 6.
-- Sprachkataloge (`i18n/*/workflow.ts`, je etwa 930 Codezeilen) unter `max-lines`: teilen oder ausnehmen?
-- Weiche Befunde des Standards-Reviews (Feature Envy in `workflow-board.ts`, doppelte Starts, schreibbare Refs aus `view.ts` und `dialogs.ts`, halbes Register der Seiten).
+- ~~Größte Store-Datei und Komponente über 500 (`terminals.ts` 686, `CanvasView.vue` 815, `SessionTree.vue` 745); `view.ts` gibt 52 Mitglieder heraus. Eigene Pakete oder über `max-lines` abbauen?~~ Entschieden am 10. Dezember 2026: über `max-lines` abbauen, keine eigenen Pakete; Ratsche in 6.4, Punkt 6 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Schreibregel auch für Composables?~~ Entschieden am 10. Dezember 2026: ja, technik/146 in 6.16, Punkt 9 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Anmeldungen in `App.vue` und `use-i18n.ts` ohne Scope: so lassen?~~ Entschieden am 10. Dezember 2026: nein, über `useFollowers`, technik/179 in 6.17, Punkt 10 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Zweite Sprache nachladen (neues Register über beide Prozesse, rund 75 KB)?~~ Entschieden am 10. Dezember 2026: nein, Punkt 11 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Deckel ohne Coverage: In CI scheitern statt still nicht prüfen?~~ Entschieden am 10. Dezember 2026: ja, in der CI, 6.6, Punkt 8 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Neuer Dialog mit eigener Komponente braucht 8 Dateien statt 6.~~ Entschieden am 10. Dezember 2026: in Ordnung, Punkt 12 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Sprachkataloge (`i18n/*/workflow.ts`, je etwa 930 Codezeilen) unter `max-lines`: teilen oder ausnehmen?~~ Entschieden am 10. Dezember 2026: teilen, 6.5, Punkt 7 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Weiche Befunde des Standards-Reviews (Feature Envy in `workflow-board.ts`, doppelte Starts, schreibbare Refs aus `view.ts` und `dialogs.ts`, halbes Register der Seiten).~~ Entschieden am 10. Dezember 2026: ins Sammelticket 6.12, Punkt 19 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 
 ## Stand nach Welle 5 (10. Dezember 2026)
 
@@ -1038,17 +1195,49 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 **Behoben nach den Reviews und beim Merge:** Die Regel `staticStyle` mit eigenem Ort ließ eine Zeile für reine `.ts`-Module in `App.vue` greifen (jetzt `src/renderer/**`), und sie meldete Templates mit mehreren Ausdrücken. Tote Exporte (`packageCheckScript`, `counts()`, `parseAgents`), ein Cast im Adapter von `claude`, ein `EntryPath` mit `\` unter Windows (`folders.ts`), doppelt getippte Seitentypen, ein Test, der „Anzeige unverändert“ nur scheinbar belegte, CRAP-Fund im Mess-Skript (`health.ignore` wie die anderen Mess-Skripte). Konflikt mit PR 20 in `write-spec.ts` (`joinPath` → `entryPath`).
 
 **Offen für das Gespräch (neu aus Welle 5, dazu die Punkte nach Welle 4):**
-- Bremse für Terminal-Ausgabe über rund 25 MB/s (terminal/51)?
-- Zusage zum Prozessbaum im Port: jetzt als ausdrückliche Nicht-Zusage oder erst mit dem Beenden der ganzen Sitzung (terminal/52, terminal/25)?
-- OSC 7501 als zweite, schnellere Statusquelle (sessions/54)? Das Antwortformat ist nicht dokumentiert, und Claude Code lässt dann die Glyphen im Titel weg.
-- Wo steht „Status unbekannt“: vor (Raster, Store) oder hinter `ended` (Umschalter, Board)? (sessions/53)
-- Summe der Abweichungen von Claude Code auch ins Protokoll, etwa beim Beenden? (sessions/52)
-- `SessionId` als eigenes Paket; `AbsolutePath` ohne Normalisierung bestätigen; Marken entstehen auch mitten im Hauptprozess (`sessions.ts`, `layout-store.ts`, `setup.ts`), nicht nur an den Rändern (technik/185).
-- Aufräumen der Absturzberichte unter Windows vermutlich wirkungslos (anderes Layout von Crashpad); ungeprüft (technik/183).
-- Auslegungen in technik/182: Eintrag unter „Hilfe“ statt eigenes Menü „Diagnose“; Knöpfe „Neu laden“/„Warten“ bei hängender Seite.
-- `style-src 'unsafe-inline'` lässt eingeschleustes CSS durch; heute schützt nur das Maskieren (codebase-quality/88).
-- `.anchor-fallback` mit `!important` (fallow meldet es als Stil-Hinweis); die Komponenten setzen `margin` mit gleicher Gewichtung.
-- Ungeprüft ohne Mac: `check-mac-package.mjs`, Ablage der Absturzberichte. (`test:pty` mit zsh lief in der CI unter macOS; beim Alias ersetzt zsh sich selbst, Fixture nachgeführt.)
-- `CLAUDE.md`: `npm run check:fast -- --changed <ref>` geht nicht, das Skript setzt `--changed` schon selbst.
-- Kleinere Befunde: `compose.test.ts` um 10 Zeilen über die Grenze gewachsen; Port-Fakes in `tests/unit/main/sessions/sessions-fakes.ts` statt `tests/fakes/`; `as SessionId`/`as AttachId` in zwei Tests.
+- ~~Bremse für Terminal-Ausgabe über rund 25 MB/s (terminal/51)?~~ Entschieden am 10. Dezember 2026: keine Bremse, Punkt 1 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Zusage zum Prozessbaum im Port: jetzt als ausdrückliche Nicht-Zusage oder erst mit dem Beenden der ganzen Sitzung (terminal/52, terminal/25)?~~ Entschieden am 10. Dezember 2026: ganze Sitzung beenden, terminal/54 in 6.1, Punkt 2 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~OSC 7501 als zweite, schnellere Statusquelle (sessions/54)? Das Antwortformat ist nicht dokumentiert, und Claude Code lässt dann die Glyphen im Titel weg.~~ Entschieden am 10. Dezember 2026: nicht nutzen, Punkt 3 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Wo steht „Status unbekannt“: vor (Raster, Store) oder hinter `ended` (Umschalter, Board)? (sessions/53)~~ Entschieden am 10. Dezember 2026: überall vor `ended`, 6.3, Punkt 5 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Summe der Abweichungen von Claude Code auch ins Protokoll, etwa beim Beenden? (sessions/52)~~ Entschieden am 10. Dezember 2026: ja, beim Beenden, 6.11, Punkt 17 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~`SessionId` als eigenes Paket; `AbsolutePath` ohne Normalisierung bestätigen; Marken entstehen auch mitten im Hauptprozess (`sessions.ts`, `layout-store.ts`, `setup.ts`), nicht nur an den Rändern (technik/185).~~ Entschieden am 10. Dezember 2026: `SessionId` in einem Zug (6.2); Marken nur an den Rändern, ohne Normalisieren (6.7), Punkte 4 und 13 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Aufräumen der Absturzberichte unter Windows vermutlich wirkungslos (anderes Layout von Crashpad); ungeprüft (technik/183).~~ Entschieden am 10. Dezember 2026: in der CI prüfen, 6.8, Punkt 14 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Auslegungen in technik/182: Eintrag unter „Hilfe“ statt eigenes Menü „Diagnose“; Knöpfe „Neu laden“/„Warten“ bei hängender Seite.~~ Entschieden am 10. Dezember 2026: eigenes Menü „Diagnose“ (6.10), die Knöpfe bleiben, Punkt 16 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~`style-src 'unsafe-inline'` lässt eingeschleustes CSS durch; heute schützt nur das Maskieren (codebase-quality/88).~~ Entschieden am 10. Dezember 2026: Entfernen prüfen, 6.9, Punkt 15 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~`.anchor-fallback` mit `!important` (fallow meldet es als Stil-Hinweis); die Komponenten setzen `margin` mit gleicher Gewichtung.~~ Entschieden am 10. Dezember 2026: so lassen, Punkt 24 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- Ungeprüft ohne Mac: `check-mac-package.mjs`, Ablage der Absturzberichte. (`test:pty` mit zsh lief in der CI unter macOS; beim Alias ersetzt zsh sich selbst, Fixture nachgeführt.) Die Ablage der Absturzberichte prüft 6.8 in der CI unter macOS (Punkt 14); `check-mac-package.mjs` bleibt offen für einen Mac.
+- ~~`CLAUDE.md`: `npm run check:fast -- --changed <ref>` geht nicht, das Skript setzt `--changed` schon selbst.~~ Entschieden am 10. Dezember 2026: Skript reparieren, 6.13, Punkt 20 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~Kleinere Befunde: `compose.test.ts` um 10 Zeilen über die Grenze gewachsen; Port-Fakes in `tests/unit/main/sessions/sessions-fakes.ts` statt `tests/fakes/`; `as SessionId`/`as AttachId` in zwei Tests.~~ Entschieden am 10. Dezember 2026: ins Sammelticket 6.12, Punkt 19 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 
+### Entscheidungen im Gespräch nach Welle 5 (10. Dezember 2026)
+
+1. **Terminal-Ausgabe: keine Bremse.** Satz im Port `src/main/ports/pty.ts` (Koordinator); terminal/51 danach erfüllt.
+2. **Prozessbaum: ganze Sitzung beenden.** Unix SIGHUP an Gruppe bzw. Sitzung, nach 1 s SIGKILL; Windows Job-Objekt; Zusage am Port, `waitsForExitsOnQuit: true` unter Unix (bis 3 s). Neu terminal/54 (6.1); terminal/52 Kriterien 1 und 2 gestrichen.
+3. **OSC 7501: nicht nutzen.** Kommentar in sessions/54.
+4. **`SessionId`: eigenes Paket, alles auf einmal.** Neu technik/186 (6.2); Kriterium 2 von technik/185 zieht dorthin.
+5. **„Status unbekannt“: überall vor `ended`.** Neu sessions/55 (6.3); Verhaltensänderung für die Release-Notes.
+6. **Große Dateien: über `max-lines` abbauen, keine eigenen Pakete.** Die Zahl der Warnungen wird ein Deckel (heute 32); jede Änderung an einer Datei über der Grenze teilt sie mit. Neu codebase-quality/89 (6.4).
+7. **Sprachkataloge `i18n/*/workflow.ts`: teilen.** Neu codebase-quality/90 (6.5).
+8. **Deckel ohne Coverage: in der CI scheitern**, lokal Hinweis. Neu codebase-quality/91 (6.6).
+9. **Schreibregel auch für Composables.** technik/146 bleibt in der Spalte (6.16).
+10. **`App.vue` und `use-i18n.ts` über `useFollowers`.** technik/179 bleibt in der Spalte (6.17).
+11. **Zweite Sprache nicht nachladen.** Kommentar in technik/180 (schreibt der Koordinator nach dem Merge von `25545189`); die Startzeit misst der Koordinator.
+12. **Neuer Dialog: 8 Dateien mit eigener Komponente sind in Ordnung, als Rückfrage über `confirm` 6.** Festgehalten in der Messlatte und in `docs/howto/dialog.md`.
+13. **Marken nur an den Rändern, ohne Normalisieren.** `entryPath()`/`absolutePath()` nur beim Lesen gespeicherter oder fremder Daten und an Ports, als Lint-Regel; `AbsolutePath` normalisiert nichts. Neu technik/187 (6.7).
+14. **Absturzberichte unter Windows (und macOS): in der CI prüfen.** Neu technik/188 (6.8).
+15. **`style-src 'unsafe-inline'`: Entfernen prüfen.** Neu technik/189 (6.9).
+16. **Eigenes Menü „Diagnose“** auf allen drei Systemen; die Knöpfe „Neu laden“/„Warten“ bleiben. Neu app-rahmen/53 (6.10).
+17. **Summe der Abweichungen beim Beenden ins Protokoll**, je Art mit Anzahl, nur wenn es welche gab. Neu sessions/56 (6.11).
+18. **Einstellungen: zwei Fenster, das letzte gewinnt; ein Wert außerhalb der Grenzen fällt auf die Vorgabe: passt.** Kein Ticket.
+19. **Kleinere Befunde: ein Sammelticket.** Neu codebase-quality/92 (6.12).
+20. **`check:fast` mit Ref: Skript reparieren**, `CLAUDE.md` korrigieren. Neu technik/190 (6.13).
+21. **Schreibgeschützt: der neue Satz „Die Datei oder das Laufwerk ist schreibgeschützt.“ gilt.** dateien/31 Kriterium 3 abgehakt, in der Prüfspalte; für die Release-Notes.
+22. **Windows read-only: Fall nachziehen.** Neu dateien/32 (6.14).
+23. **E2E-Fenster fest auf das CI-Maß 1024 × 684.** Neu technik/191 (6.15).
+24. **`.anchor-fallback` mit `!important`: so lassen.** Kommentar in codebase-quality/87.
+
+**In die Prüfspalte gesetzt:** terminal/52, technik/185, dateien/31 (je nach Entscheidung).
+
+**Nachtrag des Koordinators nach dem Gespräch:** Auf ruhiger Maschine startet die App nach technik/180 langsamer (`usable` +68 ms im Median, `first-paint` +76 ms; Commit `25545189`). Paket 6.18 mit technik/180: Startseite wieder im Einstieg, nur `EnvironmentView` lädt nach, bei Bedarf `modulepreload`.
+
+**Für die Release-Notes:** „Status unbekannt“ steht im Umschalter und am Ticket vor den beendeten Sessions (6.3); neuer Satz bei schreibgeschützten Dateien (Punkt 21).

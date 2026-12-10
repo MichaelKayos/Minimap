@@ -1,0 +1,30 @@
+# 190: `check:fast` nimmt einen Ref
+
+**What to build:** `npm run check:fast` nimmt einen optionalen Ref und gibt ihn an `vitest --changed <ref>` weiter; die Zeile in `CLAUDE.md` stimmt danach.
+
+**Type:** task
+
+**Blocked by:** –
+
+**Status:** ready-for-agent
+
+Plan: [Politur](../../technik/specs/politur.md), Paket 6.13, Größe S, Modell `sonnet`.
+
+## Entwurf
+
+Bezug: Entscheidung 20 im Gespräch nach Welle 5; Befund in [technik/185](185-marken-fuer-ids-und-pfade.md) (Comments: `npm run check:fast -- --changed feature/fundament` scheitert am doppelten `--changed`).
+
+**Heute:** Das Skript `check:fast` in `package.json:32` ist `npm run typecheck && oxlint && vitest run --passWithNoTests --changed --project node --project dom --project ssr`. Argumente nach `--` hängt npm an das Ende, also an `vitest`; ein zweites `--changed <ref>` nimmt Vitest nicht an. `CLAUDE.md:36` (Commands) verspricht aber „`-- --changed <ref>` compares with a ref“.
+
+**Was:**
+- `check:fast` nimmt einen optionalen Ref, als Argument (`npm run check:fast -- <ref>`) oder als Umgebungsvariable; ohne Ref bleibt es bei den nicht committeten Änderungen. Unter Windows (cmd.exe) muss es ebenso gehen; reicht eine Zeile in `package.json` dafür nicht, ein kleines Skript unter `scripts/` wie `scripts/quality/quality.mjs`.
+- Die Zeile in `CLAUDE.md` (Commands) nennt den richtigen Aufruf.
+
+## Abnahmekriterien
+
+- [ ] `npm run check:fast -- <ref>` (oder die gewählte Form mit Umgebungsvariable) läuft die Tests, die sich gegen `<ref>` geändert haben, und scheitert nicht am Argument (Lauf gegen `feature/fundament` im Ticket belegt); ohne Ref wie bisher.
+- [ ] `CLAUDE.md` nennt den Aufruf mit Ref so, wie er funktioniert.
+
+## Comments
+
+- 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
