@@ -57,7 +57,7 @@ export function configuredSetup(text: string | undefined, system: SetupSystem): 
  * Reihenfolge innerhalb einer Gruppe zählt: Liegen mehrere JS-Lockdateien
  * nebeneinander, gewinnt die erste.
  */
-export const LOCKFILES: readonly (readonly { file: string; command: string }[])[] = [
+const LOCKFILES: readonly (readonly { file: string; command: string }[])[] = [
   [
     { file: 'bun.lock', command: 'bun install' },
     { file: 'bun.lockb', command: 'bun install' },
@@ -79,7 +79,7 @@ export const LOCKFILES: readonly (readonly { file: string; command: string }[])[
 export const lockfileNames = (): string[] => LOCKFILES.flat().map(({ file }) => file)
 
 /** Die Installation zu den vorhandenen Lockdateien (`present`: Namen im Wurzelordner). */
-export function lockfileSetup(present: readonly string[]): string[] {
+function lockfileSetup(present: readonly string[]): string[] {
   return LOCKFILES.flatMap((group) => {
     const found = group.find(({ file }) => present.includes(file))
     return found ? [found.command] : []
@@ -105,7 +105,7 @@ export function setupPlan(
 }
 
 /** Wie viel Ausgabe der Vorbereitung die Oberfläche höchstens behält (Zeichen, das Ende zählt). */
-export const SETUP_OUTPUT_LIMIT = 64_000
+const SETUP_OUTPUT_LIMIT = 64_000
 
 /** Hängt `chunk` an und behält höchstens die letzten `limit` Zeichen. */
 export function appendOutput(output: string, chunk: string, limit = SETUP_OUTPUT_LIMIT): string {

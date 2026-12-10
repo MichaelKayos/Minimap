@@ -2,4 +2,4 @@
 export { showGitBranch } from './branch-watch'
 export { showGitCheckout } from './checkout-watch'
 export { createWorktrees, type Worktrees } from './worktree-watch'
-export { createWorktreePreparation, type PrepareResult, type WorktreePreparation } from './prepare-worktree'
+export { createWorktreePreparation, type WorktreePreparation } from './prepare-worktree'

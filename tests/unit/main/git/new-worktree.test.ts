@@ -107,7 +107,7 @@ describe('Einen Worktree anlegen', () => {
       parts,
       remembered
     )
-    expect(created).toEqual({ path: '/repo.worktrees/board-12' })
+    expect(created).toEqual({ path: '/repo.worktrees/board-12', branch: 'minimap/board/12-karte', base: 'develop' })
     expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args).toEqual([
       '/repo',
       { path: '/repo.worktrees/board-12', branch: 'minimap/board/12-karte', base: 'develop' }
@@ -134,7 +134,9 @@ describe('Einen Worktree anlegen', () => {
       repo({ status: status(`? ${ticket}`) }),
       vi.fn(async () => false)
     )
-    expect(await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())).toEqual({
+    expect(
+      await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    ).toMatchObject({
       path: '/repo.worktrees/board-12'
     })
     expect(log.error).toHaveBeenCalledWith('worktrees.copy-ticket', expect.any(Error))
@@ -147,7 +149,9 @@ describe('Einen Worktree anlegen', () => {
     })
     const { parts } = sources(cli)
     expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: '7f3a' }, parts, memory())).toEqual({
-      path: '/repo.worktrees/session-7f3a-3'
+      path: '/repo.worktrees/session-7f3a-3',
+      branch: 'minimap/session-7f3a-3',
+      base: 'main'
     })
   })
 

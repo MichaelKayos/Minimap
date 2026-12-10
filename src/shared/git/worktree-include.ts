@@ -19,7 +19,7 @@
  */
 
 /** Ein Muster aus der Datei. */
-export interface IncludeRule {
+interface IncludeRule {
   /** `!muster`: nimmt wieder heraus. */
   negate: boolean
   /** `muster/`: trifft nur Ordner. */
@@ -29,7 +29,7 @@ export interface IncludeRule {
 }
 
 /** Was aus der Liste der ignorierten Einträge zu kopieren ist. */
-export interface IncludePlan {
+interface IncludePlan {
   /** Einzelne Dateien. */
   files: string[]
   /** Ganze Ordner, die ein Muster trifft: alles darin. */
@@ -164,7 +164,7 @@ function reachesInto(rule: IncludeRule, folder: string): boolean {
 }
 
 /** Ein Pfad, wie Git ihn nennt, der im Ordner bleibt: relativ, ohne `..`. */
-export function isInsidePath(path: string): boolean {
+function isInsidePath(path: string): boolean {
   if (path === '' || /^([a-z]:|[\\/])/i.test(path)) return false
   return !path.split(/[\\/]/).some((part) => part === '..' || part === '.')
 }

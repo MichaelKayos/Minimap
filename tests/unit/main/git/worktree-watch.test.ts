@@ -422,7 +422,9 @@ describe('createWorktrees', () => {
       rootsChanged
     })
     expect(await worktrees.create('/repo', { kind: 'new', base: 'main', short: '7f3a' })).toEqual({
-      path: '/repo.worktrees/session-7f3a'
+      path: '/repo.worktrees/session-7f3a',
+      branch: 'minimap/session-7f3a',
+      base: 'main'
     })
     // Kein Fenster hat nachgesehen: Ein zweiter Start findet den Ordner trotzdem.
     expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/session-7f3a'])

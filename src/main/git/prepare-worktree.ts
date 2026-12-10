@@ -37,7 +37,7 @@ export interface PrepareSources {
 }
 
 /** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
-export interface PrepareReport {
+interface PrepareReport {
   /** Der Schritt beginnt: `copying` die Dateien, `setup` die Befehle (nur wenn es welche gibt). */
   phase(step: 'copying' | 'setup'): void
   /** Ausgabe der Befehle, ohne Steuerzeichen des Terminals. */
@@ -52,7 +52,7 @@ export interface PrepareReport {
  * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren) oder an
  * einem Befehl (Exit-Code oder Grund).
  */
-export type PrepareFailure =
+type PrepareFailure =
   | { step: 'copy'; ignored: true }
   | { step: 'copy'; files: string[] }
   | { step: 'setup'; command: string; exitCode: number }
@@ -101,7 +101,7 @@ async function copyIncluded(
 }
 
 /** Die Befehle der Vorbereitung in `folder` (Worktree oder, für den Dialog, Hauptordner). */
-export async function setupPlanIn(
+async function setupPlanIn(
   folder: string,
   { files, platform }: Pick<PrepareSources, 'files' | 'platform'>
 ): Promise<SetupPlan | undefined> {

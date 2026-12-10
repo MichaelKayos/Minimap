@@ -16,7 +16,7 @@ type Environment = Record<string, string | undefined>
 const STOP_GRACE_MS = 5_000
 
 /** Wie der Befehl startet; im Test ersetzbar. */
-export interface ShellLaunch {
+interface ShellLaunch {
   file: string
   args: string[]
   windowsVerbatimArguments: boolean
