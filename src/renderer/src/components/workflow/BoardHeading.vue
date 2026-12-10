@@ -25,7 +25,7 @@ function showIssues(): void {
       <button
         v-if="workflow.feature"
         type="button"
-        class="icon-button edit"
+        class="icon-button square edit"
         :aria-label="t.workflow.board.editFeatureLabel"
         :title="t.workflow.board.editFeatureLabel"
         @click="workflow.editFeatureOpen = true"
@@ -60,12 +60,6 @@ function showIssues(): void {
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-.name .edit {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
 }
 
 .name .edit .ui-icon {

@@ -59,7 +59,7 @@ function chooseFile(): void {
           :aria-label="t.environment.pane.close"
           @click="terminals.closePane(pane)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
       </div>
     </header>
@@ -140,15 +140,6 @@ function chooseFile(): void {
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-}
-
-.actions svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
 }
 
 .close-pane {

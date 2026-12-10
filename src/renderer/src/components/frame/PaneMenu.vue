@@ -89,7 +89,7 @@ function close(restoreFocus: boolean): void {
   <button
     ref="button"
     type="button"
-    class="button quiet pane-more"
+    class="button quiet square pane-more"
     :title="t.environment.pane.more"
     :aria-label="t.environment.pane.more"
     aria-haspopup="menu"
@@ -102,14 +102,3 @@ function close(restoreFocus: boolean): void {
     <ContextMenu :items="items" :x="at.x" :y="at.y" :label="t.environment.pane.menu" @close="close" />
   </Teleport>
 </template>
-
-<style scoped>
-.pane-more {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-</style>
