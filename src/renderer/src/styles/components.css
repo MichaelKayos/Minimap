@@ -79,3 +79,75 @@
   color: var(--muted);
   font: var(--text-s) var(--sans);
 }
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}

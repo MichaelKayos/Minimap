@@ -67,7 +67,7 @@ onBeforeUnmount(() => stopChoices?.())
 </script>
 
 <template>
-  <div class="new-card" :class="{ unavailable: !!startup.sessionBlock }">
+  <div class="new-card">
     <button
       type="button"
       class="new-session"
@@ -119,63 +119,11 @@ onBeforeUnmount(() => stopChoices?.())
 </template>
 
 <style scoped>
+/* Grundform in styles/components.css; hier die Knopfzeile darunter. */
 .new-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: 7px;
-  min-height: 178px;
   /* Die Knopfzeile hält Abstand zum Rand, auch wenn die schmale Kachel knapp wird. */
   padding-bottom: 16px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-l);
-  background: var(--inset);
-}
-
-.new-session {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 16px;
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
-  cursor: pointer;
-}
-
-.new-session::after {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-l);
-  content: '';
-}
-
-.new-session:focus-visible {
-  outline: 0;
-}
-
-.new-session:focus-visible::after {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.new-card:hover {
-  border-color: var(--line-accent);
-  background: var(--accent-bg);
-}
-
-.new-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-m);
-  color: var(--accent);
-  background: var(--selected);
 }
 
 .quick-choices {
@@ -205,21 +153,6 @@ onBeforeUnmount(() => stopChoices?.())
 
 .new-options {
   padding: 3px 10px;
-}
-
-@container (max-width: 560px) {
-  .new-card {
-    min-height: 116px;
-  }
-}
-
-/* Ohne Claude Code: gedämpft, mit dem Grund als Wort (app-rahmen/32). */
-.new-card.unavailable .new-session {
-  color: var(--muted);
-}
-
-.new-session:disabled {
-  cursor: default;
 }
 
 .claude-pending {

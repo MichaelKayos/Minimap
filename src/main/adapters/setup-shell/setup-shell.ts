@@ -9,6 +9,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { SetupRun, SetupShell } from '../../ports/setup-shell'
+import { spawnFailure } from '../../../shared/util/spawn-failure'
 
 type Environment = Record<string, string | undefined>
 
@@ -108,12 +109,11 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
         signal?.addEventListener('abort', cancel, { once: true })
         child.stdout?.setEncoding('utf8').on('data', output)
         child.stderr?.setEncoding('utf8').on('data', output)
-        child.on('error', (error: NodeJS.ErrnoException) =>
-          finish({ reason: error.code === 'ENOENT' ? 'missing' : 'failed' })
-        )
-        child.on('close', (exitCode) =>
-          finish(stopped ? { reason: stopped } : exitCode === null ? { reason: 'failed' } : { exitCode })
-        )
+        child.on('error', (error: NodeJS.ErrnoException) => finish({ reason: spawnFailure(error) }))
+        child.on('close', (exitCode) => {
+          if (stopped) finish({ reason: stopped })
+          else finish(exitCode === null ? { reason: 'failed' } : { exitCode })
+        })
       })
     }
   }

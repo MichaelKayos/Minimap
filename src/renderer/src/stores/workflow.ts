@@ -1163,15 +1163,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
     try {
       // Den Worktree legt der Schalter fest, nicht die Vorlage (worktree-management/05).
-      const worktrees = useWorktreesStore()
-      const subject = ticketStartSubject(found)
-      const extra = await worktrees.requestFor(worktrees.choiceFor(subject, worktreeDefault.value), subject)
-      if (!extra) return
-      const { choices } = await api.newSession.form()
-      await worktrees.start(
-        { ...choices, folder: '', name: sessionName(found), prompt, ...extra },
-        { path, stage },
-        subject
+      await useWorktreesStore().startAt(
+        ticketStartSubject(found),
+        worktreeDefault.value,
+        { name: sessionName(found), prompt },
+        { path, stage }
       )
     } catch (error) {
       reportError('Session zum Ticket starten', error)
@@ -1270,12 +1266,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
       if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, feature: owner.id })
       // Den Worktree legt der Schalter neben „▶ Neue Session“ fest (worktree-management/05).
-      const worktrees = useWorktreesStore()
-      const subject = { feature: owner.id }
-      const extra = await worktrees.requestFor(worktrees.choiceFor(subject, worktreeDefault.value), subject)
-      if (!extra) return
-      const { choices } = await api.newSession.form()
-      await worktrees.start({ ...choices, folder: '', name: owner.title, prompt, ...extra }, undefined, subject)
+      await useWorktreesStore().startAt({ feature: owner.id }, worktreeDefault.value, { name: owner.title, prompt })
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
@@ -1449,7 +1440,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (waiting) void writeLink(waiting)
   }
 
+  /**
+   * „Datei öffnen“ eines Tickets (worktree-management/12): Gilt die Fassung aus
+   * einem Worktree, öffnet der Hauptprozess deren Datei; welcher Ordner gilt,
+   * bestimmt er, nicht die Seite. Sonst, oder gilt inzwischen wieder der
+   * Hauptordner, zeigt die Vorschau die Datei. Öffnet das System sie nicht,
+   * sagt es ein Hinweis.
+   */
+  async function openTicketFile(ticket: Pick<Ticket, 'path' | 'worktree'>): Promise<void> {
+    if (ticket.worktree) {
+      try {
+        const opened = await api.workflow.openTicketFile({ path: ticket.path })
+        if (opened.kind === 'failed') notices.showNotice(m().workflow.ticket.openFileFailed)
+        if (opened.kind !== 'main') return
+      } catch (error) {
+        reportError('Ticketdatei im Worktree öffnen', error)
+        return
+      }
+    }
+    void terminals.showFile(ticket.path)
+  }
+
   return {
+    openTicketFile,
     snapshot,
     config,
     configSource,

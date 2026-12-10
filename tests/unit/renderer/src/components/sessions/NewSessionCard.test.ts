@@ -24,7 +24,6 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
     const { wrapper, api } = mountCard()
     useStartupStore().follow()
     await flushPromises()
-    expect(wrapper.get('.new-card').classes()).toContain('unavailable')
     expect(wrapper.get('.claude-unavailable').text()).toBe(de.environment.background.claudeUnavailable)
     const button = wrapper.get('button.new-session')
     expect(button.attributes('disabled')).toBeDefined()

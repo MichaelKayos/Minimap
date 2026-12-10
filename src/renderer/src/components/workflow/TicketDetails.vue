@@ -13,9 +13,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../shell/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import { openTicketFile } from '../../workflow/open-ticket-file'
 import AppIcon from '../frame/AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
 import { detailsKey, ticketAccess } from './ticket-view'
@@ -30,7 +28,6 @@ import TicketReferences from './TicketReferences.vue'
 import './ticket-sections.css'
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
@@ -165,7 +162,7 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button quiet open-file"
         :title="t.workflow.ticket.openFile(ticket.path)"
-        @click="openTicketFile(ticket, terminals.showFile)"
+        @click="workflow.openTicketFile(ticket)"
       >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>

@@ -304,6 +304,23 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /**
+   * Ein Start ohne Dialog an Ticket oder Feature (worktree-management/05): im
+   * Worktree, den der Schalter des Einstiegs wählt, mit den gemerkten Optionen
+   * und über die Rückfrage (Q12). `preferNew`: die Voreinstellung des Ordners.
+   */
+  async function startAt(
+    subject: StartSubject,
+    preferNew: boolean,
+    session: { name: string; prompt: string },
+    ticket?: TicketLink
+  ): Promise<void> {
+    const extra = await requestFor(choiceFor(subject, preferNew), subject)
+    if (!extra) return
+    const { choices } = await api.newSession.form()
+    await start({ ...choices, folder: '', ...session, ...extra }, ticket, subject)
+  }
+
+  /**
    * Ein Schnellstart mit der gemerkten Wahl an diesem Einstieg, im Worktree der
    * Wahl: „Neue Session“ im Raster mit Schalter (worktree-management/05) und in
    * der Ansicht eines Worktrees (Q28).
@@ -329,11 +346,6 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     if (choice === NO_WORKTREE) return false
     void quickStart(choice)
     return true
-  }
-
-  /** „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart in diesem Worktree. */
-  function startSessionIn(path: string): Promise<void> {
-    return quickStart(path)
   }
 
   return {
@@ -365,6 +377,6 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     removingEntries,
     closeRemoveEntries,
     confirmRemoveEntries,
-    startSessionIn
+    startAt
   }
 })

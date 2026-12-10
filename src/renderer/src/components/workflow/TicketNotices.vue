@@ -9,9 +9,7 @@ import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import { openTicketFile } from '../../workflow/open-ticket-file'
 import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
 import AppIcon from '../frame/AppIcon.vue'
 import { pendingText as pendingTextOf } from './ticket-view'
@@ -19,7 +17,6 @@ import { pendingText as pendingTextOf } from './ticket-view'
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
 const notices = useNoticesStore()
 const t = useMessages()
 
@@ -61,12 +58,7 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
         <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">
           {{ t.workflow.pending.discard }}
         </button>
-        <button
-          v-if="showViewFile"
-          type="button"
-          class="text-button"
-          @click="openTicketFile(ticket, terminals.showFile)"
-        >
+        <button v-if="showViewFile" type="button" class="text-button" @click="workflow.openTicketFile(ticket)">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>
