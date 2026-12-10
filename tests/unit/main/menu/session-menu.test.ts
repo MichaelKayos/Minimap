@@ -1,10 +1,11 @@
 /** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (technik/169). */
 import { describe, expect, it, vi } from 'vitest'
-import { sessions } from '../../../../src/shared/contract/sessions'
-import type { SessionMenuEntry } from '../../../../src/shared/session'
-import { sessionMenuEntries, showSessionMenu } from '../../../../src/main/menu/session-menu'
-import type { MenuHost } from '../../../../src/main/ports/menu-host'
-import type { Page } from '../../../../src/main/ports/page'
+import { sessions } from '@src/shared/contract/sessions'
+import type { SessionMenuEntry } from '@src/shared/session'
+import { sessionMenuEntries, showSessionMenu } from '@src/main/menu/session-menu'
+import type { MenuHost } from '@src/main/ports/menu-host'
+import type { Page } from '@src/main/ports/page'
+import { sid } from '@tests/fakes/session-id'
 
 const entries: SessionMenuEntry[] = [
   { action: 'session-rename', label: 'Umbenennen', enabled: true },
@@ -33,7 +34,7 @@ describe('Menü einer Kachel', () => {
   it('zeigt die Einträge an der Seite und schickt die Wahl mit der Session zurück', async () => {
     const shown = page()
     const host = menus('session-rename')
-    await showSessionMenu(host, 's1', entries, shown as Page)
+    await showSessionMenu(host, sid('s1'), entries, shown as Page)
     expect(host.shown).toHaveBeenCalledWith(shown, sessionMenuEntries(entries))
     expect(shown.send).toHaveBeenCalledExactlyOnceWith(sessions.menuChosen.channel, {
       sessionId: 's1',
@@ -43,12 +44,12 @@ describe('Menü einer Kachel', () => {
 
   it('schickt nichts ohne Wahl, und nichts an eine Seite, die inzwischen zu ist', async () => {
     const quiet = page()
-    await showSessionMenu(menus(undefined), 's1', entries, quiet as Page)
+    await showSessionMenu(menus(undefined), sid('s1'), entries, quiet as Page)
     expect(quiet.send).not.toHaveBeenCalled()
 
     const gone = page(true)
     const host = menus('session-rename')
-    await showSessionMenu(host, 's1', entries, gone as Page)
+    await showSessionMenu(host, sid('s1'), entries, gone as Page)
     expect(host.shown).not.toHaveBeenCalled()
     expect(gone.send).not.toHaveBeenCalled()
   })

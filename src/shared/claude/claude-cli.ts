@@ -4,13 +4,12 @@
  * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
+import { sessionIdFrom, type SessionId } from '../brands'
 import { Failed } from '../failure'
 import type { Messages } from '../i18n'
 import type { NewSessionChoices, NewSessionRequest } from '../new-session'
 import { stripVTControlCharacters } from '../terminal/vt-control'
 
-/** Die volle ID einer Session, wie sie `claude agents` und die Transkripte nennen. */
-export type SessionId = string & { readonly __brand: 'SessionId' }
 /** Die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft. */
 export type AttachId = string & { readonly __brand: 'AttachId' }
 
@@ -66,20 +65,21 @@ export function attachIdFrom(value: unknown): AttachId | undefined {
 
 // --- Lesen der Ausgabe ------------------------------------------------------
 
-/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg. */
-export function parseAgents(output: string, text: Messages): ListedAgent[] {
+/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg; ihre Zahl steht dabei (für das Protokoll, ohne Inhalt). */
+export function readAgents(output: string, text: Messages): { agents: ListedAgent[]; unreadable: number } {
   const data: unknown = JSON.parse(output)
   if (!Array.isArray(data)) throw new Error(text.failures.common.agentsNoList)
-  return data.flatMap((entry: unknown): ListedAgent[] => {
+  const agents = data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
     const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<
       string,
       unknown
     >
-    if (typeof sessionId !== 'string') return []
+    const fullId = sessionIdFrom(sessionId)
+    if (fullId === undefined) return []
     return [
       {
-        sessionId: sessionId as SessionId,
+        sessionId: fullId,
         attachId: attachIdFrom(id),
         cwd,
         name,
@@ -92,6 +92,12 @@ export function parseAgents(output: string, text: Messages): ListedAgent[] {
       }
     ]
   })
+  return { agents, unreadable: data.length - agents.length }
+}
+
+/** Die Zahl aus der Ausgabe von `claude --version` (`2.1.341 (Claude Code)`), sonst nichts. */
+export function versionOf(output: string): string | undefined {
+  return /^\s*(\d+\.\d+\.\d+[\w.+-]*)/.exec(output)?.[1]
 }
 
 /** Ob `claude agents --json` eine Liste geliefert hat. */

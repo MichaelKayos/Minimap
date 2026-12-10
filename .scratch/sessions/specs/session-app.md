@@ -481,9 +481,9 @@ Quelle: [Regeln für fremde, laufende Sessions](../issues/03-uebernahme-regeln.m
 
 | Ort | ✎ |
 |---|---|
-| *App* | tippt `/rename <name>` in die eigene PTY, nur bei Status *frei*. Sonst gesperrt mit „Geht, sobald die Session frei ist.“ (sonst landet der Text etwa in einer Erlaubnis-Abfrage) |
+| *App* | tippt `/rename <name>` in die eigene PTY, bei Status *frei*, *läuft* und *braucht dich* (`/rename` wirkt auch mitten im Turn sofort). Nur wenn das Terminal die leere Eingabe zeigt; eine offene Erlaubnis-Abfrage lehnt ab. Ohne bekannten Status gesperrt mit „Geht, sobald die Session frei ist.“ |
 | *nirgends* | SDK `renameSession()` |
-| *Terminal* | gesperrt mit „Im Terminal `/rename` tippen.“ |
+| *Terminal* | gesperrt mit „Im Terminal `/rename` tippen.“ Auf der Kachel stehen weder ✎ noch ■ (2026-12-10); das Rechtsklick-Menü nennt den Grund |
 | *Hintergrund* | gesperrt, nur kurz bis zum Anhängen. Kein „kurz anhängen und umbenennen“ |
 
 Ergänzt beim Bau von [Umbenennen](../issues/20-umbenennen.md):
@@ -491,6 +491,7 @@ Ergänzt beim Bau von [Umbenennen](../issues/20-umbenennen.md):
 - ✎ gibt es auch im Rechtsklick-Menü. Es öffnet einen Dialog. Bei einer Session aus der Claude-Desktop-App oder aus VS Code sagt die Sperre, dass man sie dort umbenennt.
 - *frei* allein genügt nicht: Auch mit angefangenem Text, im Shell-Modus oder in der Agent-Ansicht meldet `claude agents --json` die Session als untätig. Die App tippt darum nur, wenn das Terminal die leere Eingabe mit dem Namen dieser Session zeigt, und drückt Enter erst, wenn dort genau der Befehl steht.
 - Zeilenumbrüche, Steuerzeichen und unsichtbare Zeichen im Namen werden zu Leerzeichen.
+- Auf Wunsch des Nutzers (2026-12-10) auch bei *läuft* und *braucht dich*. Rest-Risiko: Geht genau zwischen dem Blick auf den Bildschirm und dem Tippen eine Erlaubnis-Abfrage auf, landet der Text dort. Dazwischen liegen Millisekunden; ohne leere Eingabe tippt die App nicht.
   > ⚠️ **Offen:** Bei einer gestoppten Hintergrund-Session, deren Namen jemand selbst gesetzt hat, springt der Titel aus `renameSession()` beim Wecken zurück.
 
 ### 9.6 Schutz vor zwei Schreibern

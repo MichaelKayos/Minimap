@@ -8,9 +8,9 @@ import {
   worktreeNote,
   worktreeRequest,
   worktreeSubject
-} from '../../../../../src/renderer/src/sessions/worktree-choice'
-import type { WorktreeView } from '../../../../../src/shared/git/worktrees'
-import type { WorktreeForm } from '../../../../../src/shared/new-session'
+} from '@src/renderer/src/sessions/worktree-choice'
+import type { WorktreeView } from '@src/shared/git/worktrees'
+import type { WorktreeForm } from '@src/shared/new-session'
 
 const form: WorktreeForm = {
   base: 'main',

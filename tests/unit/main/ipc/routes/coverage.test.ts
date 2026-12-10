@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { contractEntries } from '../../../../../src/shared/contract'
-import { app } from '../../../../../src/shared/contract/app'
-import type { Page } from '../../../../../src/main/ports/page'
-import { routeHarness } from '../../../../support/route-harness'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import { routeAll, type RouteDependencies } from '../../../../../src/main/ipc/routes/all'
+import { contractEntries } from '@src/shared/contract'
+import { app } from '@src/shared/contract/app'
+import type { Page } from '@src/main/ports/page'
+import { routeHarness } from '@tests/support/route-harness'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { routeAll, type RouteDependencies } from '@src/main/ipc/routes/all'
 
 const handled = contractEntries
   .filter((entry) => entry.kind === 'request' || entry.kind === 'message')

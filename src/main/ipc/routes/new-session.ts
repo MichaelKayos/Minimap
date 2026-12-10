@@ -1,4 +1,5 @@
 /** Anfragen des Bereichs Neue Session. */
+import type { AbsolutePath } from '../../../shared/brands'
 import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest, WorktreeForm } from '../../../shared/new-session'
 import type { AppData } from '../../ports/app-data'
@@ -59,7 +60,7 @@ async function announceChoices(
   appData: AppData,
   files: EnvironmentFiles,
   sender: Page,
-  environmentPath: string
+  environmentPath: AbsolutePath
 ): Promise<void> {
   const choices = await startChoices(appData, files, environmentPath)
   publish(sender, newSession.choicesChanged, choices)
@@ -68,7 +69,7 @@ async function announceChoices(
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
 function dialogInput(
   { appData, files, log }: Pick<NewSessionRouteDependencies, 'appData' | 'files' | 'log'>,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   request: NewSessionRequest,
   sender: Page
 ): StartInput {

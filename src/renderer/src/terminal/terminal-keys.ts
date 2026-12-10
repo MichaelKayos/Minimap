@@ -1,5 +1,5 @@
 import type { HostInfo } from '../../../shared/host'
-import { menuLettersWithCtrlShift } from '../../../shared/menu-keys'
+import { menuLettersWithCtrlShift } from '../../../shared/app-menu-commands'
 
 /** Was der Handler von einem Tastendruck wissen muss. */
 export interface KeyInput {
@@ -144,7 +144,7 @@ export function droppedPathsText(paths: readonly string[]): string {
   return quoted.length ? `${quoted.join(' ')} ` : ''
 }
 
-interface TerminalKeys {
+export interface TerminalKeys {
   /** Was Claude Code bekommt, wenn in der Zwischenablage nur ein Bild liegt. */
   pasteImage: string
   keyActionOf: typeof keyActionOf

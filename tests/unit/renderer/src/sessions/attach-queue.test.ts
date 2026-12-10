@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { attachLimitFor, attachQueue, type AttachRank } from '../../../../../src/renderer/src/sessions/attach-queue'
+import {
+  attachLimitFor,
+  attachQueue,
+  attachRankOf,
+  attachTurns,
+  turnKey,
+  type AttachRank
+} from '@src/renderer/src/sessions/attach-queue'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Eine Warteschlange mit festen Rängen; `started` hält fest, wer in welcher Reihenfolge dran kam. */
 function setup(limit: number | undefined, ranks: Record<string, AttachRank>) {
@@ -92,5 +100,32 @@ describe('Grenze je Plattform', () => {
     const ids = Array.from({ length: 10 }, (_, i) => `s${i}`)
     request(...ids)
     expect(started).toEqual(ids)
+  })
+})
+
+describe('Rang aus dem Schlüssel', () => {
+  const places = { fields: sids('feld'), tileOrder: sids('a', 'b', 'c'), visibleTiles: new Set(sids('b')) }
+
+  it('Felder zuerst, dann sichtbare Kacheln, dann der Rest nach ihrem Platz im Raster', () => {
+    expect(attachRankOf(turnKey(sid('feld'), 3), places)).toEqual([0])
+    expect(attachRankOf(turnKey(sid('b'), 0), places)).toEqual([1, 1])
+    expect(attachRankOf(turnKey(sid('c'), 0), places)).toEqual([2, 2])
+    expect(attachRankOf(turnKey(sid('fremd'), 0), places)).toEqual([2, 3])
+  })
+
+  it('ein Schlüssel ohne gültige ID kommt ans Ende', () => {
+    expect(attachRankOf('#1', places)).toEqual([2, 3])
+  })
+
+  it('die Menge der Wartenden folgt der Warteschlange, je Versuch', async () => {
+    const waiting = new Set<string>()
+    const turns = attachTurns(1, () => places, waiting)
+    const first = turns.attachTurn(turnKey(sid('a'), 0))
+    void turns.attachTurn(turnKey(sid('c'), 0))
+    await first
+    expect(turns.waitsForTurn(sid('c'), 0)).toBe(true)
+    expect(turns.waitsForTurn(sid('c'), 1)).toBe(false)
+    turns.attachDone(turnKey(sid('a'), 0))
+    expect(waiting.size).toBe(0)
   })
 })

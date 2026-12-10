@@ -11,7 +11,7 @@ import {
   statusCounts,
   toggledFilter,
   type StatusCount
-} from '../../../../../src/renderer/src/sessions/status-filter'
+} from '@src/renderer/src/sessions/status-filter'
 
 const review = session({ id: 'a', status: 'needs-you', location: 'background' })
 const busy = session({ id: 'b', status: 'running', location: 'background' })

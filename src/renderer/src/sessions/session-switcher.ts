@@ -1,9 +1,19 @@
-import type { Session, SessionStatus } from '../../../shared/session'
-import { isComplete, type Build } from '../start/start-steps'
+import { sessionRank, sessionStatuses, unknownRank, type Session, type SessionStatus } from '../../../shared/session'
+import { isComplete, type Build } from './start-steps'
 import { canOpen } from './session-facts'
+import type { SessionId } from '../../../shared/brands'
 
-/** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
-const statusOrder = ['needs-you', 'free', 'running', 'ended', undefined] as const
+/**
+ * Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5),
+ * aus `sessionRank`. Ohne bekannten Status steht eine Session nach `unknownRank`,
+ * vor den beendeten, wie im Raster.
+ */
+const statusOrder: readonly (SessionStatus | undefined)[] = [
+  ...sessionStatuses.map((status) => ({ status, rank: sessionRank[status] })),
+  { status: undefined, rank: unknownRank }
+]
+  .sort((a, b) => a.rank - b.rank)
+  .map(({ status }) => status)
 
 interface SwitcherGroup {
   status: SessionStatus | undefined
@@ -67,7 +77,7 @@ export function shortcutLabel(name: string, status: string, isBeside: boolean, b
 
 /** Was am Ende eines Eintrags steht: „Aktuell“, „Nebenan geöffnet“ oder (`undefined`) ein Pfeil. */
 export function openMarker(
-  sessionId: string,
+  sessionId: SessionId,
   activeId: string | undefined,
   besideId: string | undefined
 ): 'current' | 'beside' | undefined {

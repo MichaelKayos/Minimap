@@ -5,7 +5,7 @@ import {
   startFilter,
   steadyCursor,
   type BatchTimers
-} from '../../../../src/shared/terminal/terminal-output'
+} from '@src/shared/terminal/terminal-output'
 
 /** Zeitgeber von Hand: `advance` lässt die Zeit laufen. */
 function manualTimers() {

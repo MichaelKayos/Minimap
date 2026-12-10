@@ -8,7 +8,7 @@ import {
   linkHost,
   nodeColors,
   type CardTexts
-} from '../../../../../src/renderer/src/canvas/node-view'
+} from '@src/renderer/src/canvas/node-view'
 
 const texts: CardTexts = {
   preview: { missing: 'fehlt', outside: 'außerhalb', unreadable: 'unlesbar', imageTooLarge: (mb) => `Bild über ${mb}` },

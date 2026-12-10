@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Clickdummy: Session daneben öffnen mit Feld-Miniatur</title>
+<style>
+/* ===== Aus src/renderer/src/styles/tokens.css ===== */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* ===== Aus src/renderer/src/styles/base.css ===== */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* ===== Aus src/renderer/src/styles/layout.css ===== */
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}
+
+/* ===== Aus src/renderer/src/styles/buttons.css ===== */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== Aus src/renderer/src/styles/utilities.css ===== */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt. Die Größe setzt, wer ihn zeigt; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* ===== Aus src/renderer/src/styles/components.css ===== */
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regel so viel wiegt
+ * wie zuvor die `scoped` Regel der Komponente. Hover, gedrückt und Abweichungen
+ * stehen dort: So bleibt ihr Vorrang untereinander wie gehabt.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/* ===== Aus src/renderer/src/styles/dialogs.css ===== */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`) und
+ * Antworten, etwa vor dem Beenden einer Session oder der App. Die Breite setzt
+ * jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/* ===== Aus src/renderer/src/sessions/status.css ===== */
+/*
+ * Die Statusfarben, überall dieselben. Ein Element mit der Klasse
+ * `status-<status>` bekommt seine Farbe in `--status-color`.
+ */
+.status-needs-you {
+  --status-color: var(--amber);
+}
+
+.status-free {
+  --status-color: var(--green);
+}
+
+.status-running {
+  --status-color: var(--blue);
+}
+
+.status-ended {
+  --status-color: var(--muted);
+}
+
+.status-word {
+  color: var(--status-color, inherit);
+  font-weight: 600;
+}
+
+/* Subagents bekommen keine Rahmenfarbe, nur ihr Status-Wort eine Farbe. */
+.subagent-running {
+  color: var(--blue);
+}
+
+.subagent-finished {
+  /* Gedämpft: Grün heißt „frei“ und gehört der Session (app-rahmen/21, F6). */
+  color: var(--muted);
+}
+
+.subagent-unknown {
+  font-style: italic;
+}
+
+/*
+ * Die Stufen-Töne der Spalten im Workflow-Board. Ein Element mit der Klasse
+ * `stage-<ton>` bekommt seinen Ton in `--stage-color`. Kein Status: dafür gibt
+ * es die Klassen oben.
+ */
+.stage-slate {
+  --stage-color: var(--stage-slate);
+}
+
+.stage-violet {
+  --stage-color: var(--stage-violet);
+}
+
+.stage-teal {
+  --stage-color: var(--stage-teal);
+}
+
+.stage-orchid {
+  --stage-color: var(--stage-orchid);
+}
+
+.stage-moss {
+  --stage-color: var(--stage-moss);
+}
+
+.stage-stone {
+  --stage-color: var(--stage-stone);
+}
+
+
+/* ===== Aus src/renderer/src/components/sessions/SessionPicker.vue (Stand b5ab3131), Scope entfernt ===== */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--backdrop);
+}
+
+/* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
+.dragging {
+  visibility: hidden;
+}
+
+/* Rahmen, Kopf und Leiste aus `modal-dialog` (dialogs.css); kein natives `<dialog>`,
+   dessen oberste Ebene beim Ziehen die Randzonen verdecken würde. */
+.popup {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 90%);
+  max-height: calc(100% - 24px);
+  outline: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: grab;
+}
+
+.card:not(.disabled):hover {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+
+.card[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.card:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Gesperrt ohne Deckkraft: Statusfarbe und Grund bleiben lesbar, nur die Fläche tritt zurück. */
+.card.disabled {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.card.disabled .title {
+  color: var(--muted);
+}
+
+/* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-m);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Derselbe Punkt mit Wort wie auf der Kachel (F4). */
+.facts .status-word {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.facts .status-word::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.facts .status-word:empty::before {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .facts .status-word::before {
+    border: 1px solid CanvasText;
+  }
+}
+
+.facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  /* Unten in der Karte: In einer Zeile stehen die Angaben gleich hoch, auch neben zweizeiligen Titeln. */
+  margin-top: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+}
+
+.selection {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die vier Seiten brechen nur gemeinsam um, nie ein Knopf allein. */
+.sides {
+  display: flex;
+  gap: 6px;
+}
+
+.sides kbd {
+  min-width: 1ch;
+  text-align: center;
+}
+
+
+/* ===== Aus src/renderer/src/components/frame/DropPreview.vue ===== */
+.drop-preview {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--selected) 78%, transparent);
+  border: 1px dashed var(--line-accent);
+  pointer-events: none;
+}
+
+.drop-preview span {
+  padding: 0 8px;
+  color: var(--accent);
+  font-size: var(--text-m);
+  text-align: center;
+}
+
+/* ===== Aus src/renderer/src/components/frame/PaneDropZones.vue: wo das neue Feld entstünde ===== */
+.zone-target.left { inset: 0 50% 0 0; }
+.zone-target.right { inset: 0 0 0 50%; }
+.zone-target.top { inset: 0 0 50%; }
+.zone-target.bottom { inset: 50% 0 0; }
+
+/* ===== Neu im Clickdummy: Hintergrund mit Feldern (vereinfacht nach LayoutPane.vue) ===== */
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--base); }
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.panes { display: flex; flex: 1; min-height: 0; }
+.panes.column { flex-direction: column; }
+.field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.field header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--text-m);
+  font-weight: 650;
+}
+.field header .status-word { font-size: var(--text-s); }
+.field header .grid-button { margin-left: auto; min-height: 28px; padding: 2px 9px; }
+.field pre {
+  flex: 1;
+  margin: 0;
+  padding: 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-s)/1.6 var(--mono, 'Cascadia Mono', monospace);
+}
+.field.new { animation: arrive 260ms cubic-bezier(.2,.8,.2,1); }
+@keyframes arrive { from { background: var(--selected); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .field.new { animation: none; } }
+
+/* ===== Neu: Das Popup mit Ziel-Spalte ===== */
+.popup.with-target { width: min(840px, 94%); }
+.body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.body .grid { flex: 1; align-content: start; }
+.target {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 328px;
+  padding: 16px;
+  border-left: 1px solid var(--line);
+  box-sizing: border-box;
+}
+/* Schmal: Die Ziel-Spalte rutscht unter die Karten. */
+@media (max-width: 760px) {
+  .body { flex-direction: column; }
+  .body .grid { max-height: 40vh; }
+  .target { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+}
+.dpad {
+  display: grid;
+  grid-template-areas:
+    ".    top    ."
+    "left mini right"
+    ".    bottom .";
+  grid-template-columns: auto 148px auto;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+}
+.dpad .button { min-height: 30px; padding: 4px 9px; }
+.dpad [data-edge='top'] { grid-area: top; }
+.dpad [data-edge='bottom'] { grid-area: bottom; }
+.dpad [data-edge='left'] { grid-area: left; }
+.dpad [data-edge='right'] { grid-area: right; }
+.dpad .button[aria-current='true'] {
+  border-color: var(--line-accent);
+  background: var(--selected);
+}
+.mini {
+  grid-area: mini;
+  position: relative;
+  display: flex;
+  width: 148px;
+  height: 94px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+}
+.mini .pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-align: center;
+}
+.mini .pane.other { color: var(--hidden); border-right: 1px solid var(--line); flex: 0.6; }
+.mini .pane.source { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.mini .pane.empty-pane { border: 1px dashed var(--line-strong); }
+.mini .rest {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+.mini .drop-preview span { padding: 0 3px; font-size: var(--text-s); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.into-button { min-width: 180px; }
+
+/* ===== Prototyp-Leiste: nicht Teil der App ===== */
+.proto-toggle {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 60;
+}
+.proto-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 320px;
+  padding: 16px;
+  overflow: auto;
+  background: var(--sidebar);
+  border-left: 1px solid var(--line-strong);
+  box-sizing: border-box;
+}
+.proto-panel[hidden] { display: none; }
+.proto-panel h2 { margin: 0; font-size: var(--text-l); }
+.proto-panel h3 { margin: 8px 0 0; font-size: var(--text-m); color: var(--muted); }
+.proto-panel label { display: flex; gap: 8px; align-items: center; font-size: var(--text-m); }
+.proto-panel ol { margin: 0; padding-left: 18px; color: var(--muted); font: var(--text-s)/1.6 var(--mono, monospace); }
+.proto-panel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="main" id="main"></div>
+<button type="button" class="button quiet proto-toggle" id="protoToggle">Prototyp</button>
+<aside class="proto-panel" id="proto" hidden aria-label="Prototyp">
+  <h2>Prototyp</h2>
+  <h3>Zustand</h3>
+  <div class="row">
+    <button type="button" class="button" data-go="popup">Popup</button>
+    <button type="button" class="button" data-go="gewaehlt&amp;vorschau=left">Gewählt, Vorschau</button>
+    <button type="button" class="button" data-go="leer">Nichts wählbar</button>
+    <button type="button" class="button" data-go="into">Leeres Feld</button>
+  </div>
+  <h3>Varianten und Daten</h3>
+  <label><input type="checkbox" id="optLayout"> Miniatur zeigt die ganze Anordnung</label>
+  <label><input type="checkbox" id="optStress"> Viele Sessions, lange Titel</label>
+  <h3>Was passieren würde</h3>
+  <ol id="log"></ol>
+  <button type="button" class="button" id="reset">Zurücksetzen</button>
+</aside>
+
+<script>
+'use strict'
+
+/* ---------- Daten ---------- */
+const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
+const BASE_SESSIONS = [
+  { id: 's36', title: 'app-rahmen/36 Mehrere Files und Terminals', status: 'running', origin: 'App' },
+  { id: 's45', title: 'sessions/45 Kosten je Session', status: 'needs-you', origin: 'App' },
+  { id: 's52', title: 'app-rahmen/52 Overlays und eine Rückfrage', status: 'free', origin: 'VS Code' },
+  { id: 's137', title: 'technik/137 Tasten der Overlays', status: 'running', origin: 'CLI' },
+  { id: 'sLost', title: 'workflow-board/12 Epics', status: 'ended', origin: 'CLI', lost: true }
+]
+const STRESS_EXTRA = [
+  'dateien/06 Datei neben das Vollbild ziehen, auch aus dem Explorer und mit langen Pfaden',
+  'session-templates/03 Vorlagen für wiederkehrende Sessions',
+  'codebase-quality/06 Duplikate und Komplexität blockieren',
+  'worktree-management/02 Worktree beim Start anlegen',
+  'terminal/14 Scrollback beim Wiederverbinden',
+  'kosten/04 Monatsübersicht',
+  'integrationen/09 GitHub-Status in der Kachel',
+  'message-inbox/01 Eingang für Rückfragen',
+  'always-on-agents/05 Nachtschicht',
+  'the-minimap-cli/02 minimap open',
+  'setup-onboarding/11 Erster Start ohne claude'
+].map((title, i) => ({ id: 'x' + i, title, status: ['running', 'free', 'needs-you', 'running', 'ended'][i % 5], origin: ['App', 'CLI', 'VS Code'][i % 3] }))
+
+/* Die Felder im Hauptbereich; das aktive (das Popup kam von dort) zuerst gezeigt rechts. */
+const BASE_PANES = [
+  { id: 'p1', session: 's45' },
+  { id: 'p2', session: 's36' }
+]
+
+function fresh() {
+  return {
+    mode: 'beside',          // beside | into
+    open: true,
+    selected: null,
+    preview: null,           // Seite, über der Maus oder Fokus steht
+    panes: BASE_PANES.map((p) => ({ ...p })),
+    direction: 'row',
+    sourcePane: 'p2',
+    stress: false,
+    layoutMini: false,
+    allOpen: false,
+    log: [],
+    lastNew: null
+  }
+}
+let state = fresh()
+
+const sessions = () => {
+  let list = BASE_SESSIONS.concat(state.stress ? STRESS_EXTRA : [])
+  if (state.allOpen) list = list.filter((s) => s.id === 's36' || s.id === 'sLost')
+  return list
+}
+const byId = (id) => BASE_SESSIONS.concat(STRESS_EXTRA).find((s) => s.id === id)
+const openHere = () => new Set(state.panes.map((p) => p.session).filter(Boolean))
+const unavailable = (s) => openHere().has(s.id) || !!s.lost
+const reasonOf = (s) => (openHere().has(s.id) ? 'schon offen' : s.lost ? 'Ort noch unbekannt' : null)
+const choosable = () => sessions().filter((s) => !unavailable(s))
+const short = (title) => title.replace(/^([\w-]+\/\d+).*$/, '$1')
+/* In der Miniatur bricht der Name nur am Schrägstrich um. */
+const miniLabel = (title) => esc(short(title)).replace('/', '/<wbr>')
+
+const SIDES = [
+  { edge: 'top', word: 'Oben', arrow: '↑', key: 'ArrowUp', name: 'Oben öffnen' },
+  { edge: 'left', word: 'Links', arrow: '←', key: 'ArrowLeft', name: 'Links öffnen' },
+  { edge: 'right', word: 'Rechts', arrow: '→', key: 'ArrowRight', name: 'Rechts öffnen' },
+  { edge: 'bottom', word: 'Unten', arrow: '↓', key: 'ArrowDown', name: 'Unten öffnen' }
+]
+
+/* ---------- Darstellen ---------- */
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+function paneHtml(pane) {
+  const s = pane.session && byId(pane.session)
+  const active = pane.id === state.sourcePane
+  if (!s) {
+    return `<section class="field ${active ? 'active' : ''}" data-pane="${pane.id}"><header>Leeres Feld</header><pre></pre></section>`
+  }
+  return `<section class="field status-${s.status} ${active ? 'active' : ''} ${pane.id === state.lastNew ? 'new' : ''}" data-pane="${pane.id}">
+    <header><span>${esc(s.title)}</span><span class="status-word">${STATUS[s.status]}</span>
+    <button type="button" class="button quiet grid-button" data-open-picker="${pane.id}">Daneben</button></header>
+    <pre>❯ ${esc(short(s.title))}\n  Lese .scratch/${esc(short(s.title).split('/')[0])}/spec.md …\n  ✓ 4 Dateien geändert\n\n> _</pre></section>`
+}
+
+function cardHtml(s) {
+  const dis = unavailable(s)
+  const reason = reasonOf(s)
+  return `<article class="card status-${s.status} ${dis ? 'disabled' : ''}" data-session="${s.id}" role="button"
+      tabindex="${dis ? -1 : 0}" aria-disabled="${dis}" aria-pressed="${state.selected === s.id}" draggable="${!dis}">
+    <span class="title">${esc(s.title)}</span>
+    <span class="facts"><span class="status-word">${STATUS[s.status]}</span>
+    <span class="${reason ? 'reason' : ''}">${reason || s.origin}</span></span></article>`
+}
+
+function miniHtml() {
+  const sel = state.selected && byId(state.selected)
+  const src = state.panes.find((p) => p.id === state.sourcePane)
+  const srcTitle = src.session ? miniLabel(byId(src.session).title) : ''
+  const preview = sel && state.preview
+    ? `<div class="drop-preview zone-target ${state.preview}"><span>${miniLabel(sel.title)}</span></div>` : ''
+  if (state.mode === 'into') {
+    const fill = sel ? `<div class="drop-preview" style="inset:0"><span>${miniLabel(sel.title)}</span></div>` : ''
+    return `<div class="mini"><div class="pane source empty-pane">${fill}</div></div>`
+  }
+  const others = state.layoutMini
+    ? state.panes.filter((p) => p.id !== state.sourcePane).map((p) => `<div class="pane other">${miniLabel(byId(p.session).title)}</div>`).join('')
+    : ''
+  const opposite = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }
+  const label = preview ? `<div class="rest zone-target ${opposite[state.preview]}">${srcTitle}</div>` : srcTitle
+  return `<div class="mini">${others}<div class="pane source">${label}${preview}</div></div>`
+}
+
+function targetHtml() {
+  const cannot = !state.selected
+  if (state.mode === 'into') {
+    return `<div class="target">${miniHtml()}
+      <button type="button" class="button primary into-button" data-into ${cannot ? 'disabled' : ''}>In diesem Feld öffnen</button></div>`
+  }
+  const buttons = SIDES.map((s) => `<button type="button" class="button" data-edge="${s.edge}" aria-label="${s.name}"
+      aria-keyshortcuts="${s.key}" aria-current="${state.preview === s.edge && !cannot}" ${cannot ? 'disabled' : ''}>${
+      s.edge === 'right' ? `${s.word} <kbd aria-hidden="true">${s.arrow}</kbd>` : s.edge === 'left' ? `<kbd aria-hidden="true">${s.arrow}</kbd> ${s.word}` : `${s.word} <kbd aria-hidden="true">${s.arrow}</kbd>`}</button>`).join('')
+  return `<div class="target" role="group" aria-label="Seite"><div class="dpad">${buttons.replace(/(data-edge="left"[\s\S]*?<\/button>)/, '$1' + miniHtml())}</div></div>`
+}
+
+function popupHtml() {
+  const list = sessions()
+  const nothing = list.length > 0 && choosable().length === 0
+  const ordered = list.filter((s) => !unavailable(s)).concat(list.filter(unavailable))
+  const sel = state.selected && byId(state.selected)
+  const title = state.mode === 'into' ? 'Session für das leere Feld' : 'Session daneben öffnen'
+  return `<div class="backdrop" data-backdrop>
+    <div class="popup modal-dialog ${nothing ? '' : 'with-target'}" role="dialog" aria-modal="true" aria-labelledby="h" tabindex="-1">
+      <div class="dialog-heading"><h1 id="h">${title}</h1></div>
+      <div class="body">
+        <div class="grid">${ordered.map(cardHtml).join('')}</div>
+        ${nothing ? '' : targetHtml()}
+      </div>
+      <div class="placement actions">
+        <span class="selection" aria-live="polite">${nothing ? 'Keine andere Session zum Öffnen.' : sel ? esc(sel.title) : ''}</span>
+        <button type="button" class="button quiet cancel" data-cancel>${nothing ? 'Schließen' : 'Abbrechen'} <kbd>Esc</kbd></button>
+      </div>
+    </div></div>`
+}
+
+function render() {
+  const main = document.getElementById('main')
+  const focusedEdge = document.activeElement?.dataset?.edge
+  const focusedCard = document.activeElement?.dataset?.session
+  main.innerHTML = `<div class="panes ${state.direction === 'column' ? 'column' : ''}">${state.panes.map(paneHtml).join('')}</div>${state.open ? popupHtml() : ''}`
+  if (focusedEdge) main.querySelector(`[data-edge="${focusedEdge}"]`)?.focus({ preventScroll: true })
+  else if (focusedCard) main.querySelector(`[data-session="${focusedCard}"]`)?.focus({ preventScroll: true })
+  document.getElementById('log').innerHTML = state.log.map((l) => `<li>${esc(l)}</li>`).join('')
+  document.getElementById('optStress').checked = state.stress
+  document.getElementById('optLayout').checked = state.layoutMini
+}
+
+/* ---------- Handeln ---------- */
+function log(line) { state.log.unshift(line) }
+
+function select(id) {
+  const s = byId(id)
+  if (!s || unavailable(s)) return
+  state.selected = id
+  render()
+  document.querySelector('.dpad [data-edge="right"], [data-into]')?.focus({ preventScroll: true })
+}
+
+function placeAt(edge) {
+  const s = state.selected && byId(state.selected)
+  if (!s) return
+  const i = state.panes.findIndex((p) => p.id === state.sourcePane)
+  const pane = { id: 'p' + (state.panes.length + 1) + Math.random().toString(36).slice(2, 5), session: s.id }
+  // Im Dummy: oben/unten macht die Felder zu einer Spalte, sonst eine Zeile.
+  state.direction = edge === 'top' || edge === 'bottom' ? 'column' : 'row'
+  state.panes.splice(edge === 'left' || edge === 'top' ? i : i + 1, 0, pane)
+  state.lastNew = pane.id
+  state.sourcePane = pane.id
+  log(`Feld ${edge === 'left' ? 'links' : edge === 'right' ? 'rechts' : edge === 'top' ? 'oben' : 'unten'} neben „${short(byId(state.panes[i + (edge === 'left' || edge === 'top' ? 1 : 0)].session)?.title ?? '')}“: ${short(s.title)} → layouts.json`)
+  close()
+}
+
+function placeInto() {
+  const s = state.selected && byId(state.selected)
+  if (!s) return
+  const pane = state.panes.find((p) => p.id === state.sourcePane)
+  pane.session = s.id
+  state.lastNew = pane.id
+  log(`Leeres Feld bekommt ${short(s.title)} → layouts.json`)
+  close()
+}
+
+function close() {
+  state.open = false
+  state.selected = null
+  state.preview = null
+  render()
+}
+
+function openPicker(paneId) {
+  state.sourcePane = paneId
+  state.open = true
+  state.selected = null
+  state.preview = null
+  state.lastNew = null
+  const only = choosable()
+  if (only.length === 1) state.selected = only[0].id
+  render()
+  if (state.selected) document.querySelector('.dpad [data-edge="right"], [data-into]')?.focus({ preventScroll: true })
+  else document.querySelector('.popup')?.focus({ preventScroll: true })
+}
+
+document.getElementById('main').addEventListener('click', (e) => {
+  const t = e.target
+  if (t.closest('[data-cancel]') || t.matches('[data-backdrop]')) return close()
+  const card = t.closest('[data-session]')
+  if (card) return select(card.dataset.session)
+  const edge = t.closest('[data-edge]')
+  if (edge && !edge.disabled) return placeAt(edge.dataset.edge)
+  if (t.closest('[data-into]')) return placeInto()
+  const opener = t.closest('[data-open-picker]')
+  if (opener) return openPicker(opener.dataset.openPicker)
+})
+
+function setPreview(edge) {
+  if (state.preview === edge) return
+  state.preview = edge
+  render()
+}
+document.getElementById('main').addEventListener('pointerover', (e) => {
+  const edge = e.target.closest?.('[data-edge]')
+  if (edge && !edge.disabled) setPreview(edge.dataset.edge)
+})
+document.getElementById('main').addEventListener('pointerout', (e) => {
+  const edge = e.target.closest?.('[data-edge]')
+  if (edge && !edge.contains(e.relatedTarget) && document.activeElement !== edge) setPreview(null)
+})
+document.getElementById('main').addEventListener('focusin', (e) => {
+  const edge = e.target.closest?.('[data-edge]')
+  setPreview(edge && !edge.disabled ? edge.dataset.edge : null)
+})
+
+window.addEventListener('keydown', (e) => {
+  if (!state.open) return
+  if (e.key === 'Escape') { e.preventDefault(); return close() }
+  const card = e.target.closest?.('[data-session]')
+  if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return select(card.dataset.session) }
+  const side = SIDES.find((s) => s.key === e.key)
+  if (side && state.selected && state.mode === 'beside' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault()
+    placeAt(side.edge)
+  }
+})
+
+/* ---------- Prototyp-Leiste und Hash ---------- */
+const proto = document.getElementById('proto')
+document.getElementById('protoToggle').addEventListener('click', () => { proto.hidden = !proto.hidden })
+proto.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]')
+  if (go) location.hash = go.dataset.go
+})
+document.getElementById('optStress').addEventListener('change', (e) => { state.stress = e.target.checked; render() })
+document.getElementById('optLayout').addEventListener('change', (e) => { state.layoutMini = e.target.checked; render() })
+document.getElementById('reset').addEventListener('click', () => { history.replaceState(null, '', location.pathname); state = fresh(); render() })
+
+function fromHash() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  const keepLog = state.log
+  state = fresh()
+  state.log = keepLog
+  state.stress = params.has('stress')
+  state.layoutMini = params.has('anordnung')
+  if (params.has('panel')) proto.hidden = false
+  if (params.has('leer')) state.allOpen = true
+  if (params.has('into')) {
+    state.mode = 'into'
+    state.panes = [{ id: 'p1', session: 's45' }, { id: 'p2', session: null }]
+  }
+  if (params.has('zu')) state.open = false
+  render()
+  if (params.has('gewaehlt')) {
+    state.selected = 's52'
+    state.preview = params.get('vorschau') || null
+    render()
+  } else if (state.open) openPicker(state.sourcePane)
+}
+window.addEventListener('hashchange', fromHash)
+fromHash()
+</script>
+</body>
+</html>

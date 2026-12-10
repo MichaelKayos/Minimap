@@ -17,7 +17,7 @@ import { cleanable, sessionsIn } from '../../sessions/worktree-list'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore } from '../../stores/worktrees'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 import WorktreeMeta from './WorktreeMeta.vue'
 
@@ -66,7 +66,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
     <button
       type="button"
       class="button quiet back-link"
-      :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')"
+      :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'go-backToGrid')"
       @click="emit('back')"
     >
       <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runJob } from '../../../../../src/renderer/src/preview/run-job'
+import { runJob } from '@src/renderer/src/preview/run-job'
 
 describe('runJob', () => {
   it('stellt mehrere Markdown-Texte dar, jedes Ergebnis an seiner Stelle', async () => {

@@ -1,12 +1,12 @@
 /** Anfragen der Einrichtung eines Ordners (setup-onboarding/01). */
-import { asObject } from '../../../shared/util/as-object'
+import type { AbsolutePath } from '../../../shared/brands'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import type { AppFiles } from '../../host'
-import { APP_FILES, type AppData } from '../../ports/app-data'
+import type { Settings } from '../../settings'
 import type { Logger } from '../../ports/logger'
 import { sessionTemplateSeeder, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -18,74 +18,46 @@ import { environmentPathIn } from './window'
 
 /**
  * Die Ordner, für die der Hinweis ausgeblendet ist, und die, denen der Dialog
- * schon einmal von selbst angeboten wurde (setup-onboarding/02), stehen in
- * `settings.json`, nie im Ordner selbst.
+ * schon einmal von selbst angeboten wurde (setup-onboarding/02), stehen in den
+ * Einstellungen der App, nie im Ordner selbst.
  */
-const DISMISSED_KEY = 'setupHintDismissed'
-const OFFERED_KEY = 'setupOffered'
-/** `false` in `settings.json`: Der Dialog geht nie von selbst auf (etwa in den Testprofilen der E2E-Tests). */
-const AUTO_OFFER_KEY = 'setupAutoOffer'
+type FolderKey = 'setupHintDismissed' | 'setupOffered'
 
 /** Was die Routen der Einrichtung brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface SetupParts {
   files: EnvironmentFiles
-  appData: AppData
+  settings: Pick<Settings, 'get' | 'set'>
   appFiles: Pick<AppFiles, 'file' | 'info'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   log: Pick<Logger, 'error'>
 }
 
-/** Die Einstellungen und das Protokoll, für die gemerkten Ordner. */
-type SettingsParts = Pick<SetupParts, 'appData' | 'log'>
-
-/** Geht der Dialog in einem neuen Ordner von selbst auf? Vorgabe: ja. */
-function autoOffer(appData: AppData): boolean {
-  try {
-    return asObject(appData.read(APP_FILES.settings))[AUTO_OFFER_KEY] !== false
-  } catch {
-    return true
-  }
-}
-
-function foldersIn({ appData, log }: SettingsParts, key: string): string[] {
-  try {
-    const value = asObject(appData.read(APP_FILES.settings))[key]
-    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
-  } catch (error) {
-    log.error(`setup.${key}.read`, error)
-    return []
-  }
-}
-
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
-function addFolder(parts: SettingsParts, key: string, environmentPath: string): void {
-  try {
-    const folders = foldersIn(parts, key)
-    if (!folders.includes(environmentPath)) parts.appData.setKey(APP_FILES.settings, key, [...folders, environmentPath])
-  } catch (error) {
-    parts.log.error(`setup.${key}.write`, error)
-  }
+function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, environmentPath: AbsolutePath): void {
+  const folders = settings.get(key)
+  if (!folders.includes(environmentPath)) settings.set(key, [...folders, environmentPath])
 }
 
 /** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
 const context = ({ files, appFiles }: SetupParts, language: Language = processLanguage()): SetupContext => ({
-  userTemplatesFolder: appFiles.file(USER_SETUP_TEMPLATES_FOLDER),
+  userTemplatePath: (name) => appFiles.file(USER_SETUP_TEMPLATES_FOLDER, name),
   appVersion: appFiles.info().version,
   language,
   sessionTemplates: sessionTemplateSeeder(files, language)
 })
 
-async function statusOf(parts: SetupParts, environmentPath: string): Promise<SetupStatus> {
+async function statusOf(parts: SetupParts, environmentPath: AbsolutePath): Promise<SetupStatus> {
   const state = await setupState(parts.files, environmentPath)
   return {
     configured: state.configured,
-    hintDismissed: foldersIn(parts, DISMISSED_KEY).includes(environmentPath),
-    offered: !autoOffer(parts.appData) || foldersIn(parts, OFFERED_KEY).includes(environmentPath)
+    hintDismissed: parts.settings.get('setupHintDismissed').includes(environmentPath),
+    // `setupAutoOffer` aus: Der Dialog geht nie von selbst auf.
+    offered: !parts.settings.get('setupAutoOffer') || parts.settings.get('setupOffered').includes(environmentPath)
   }
 }
 
 /** Alle Fenster der Umgebung bekommen den neuen Stand. */
-async function publishStatus(parts: SetupParts, environmentPath: string): Promise<void> {
+async function publishStatus(parts: SetupParts, environmentPath: AbsolutePath): Promise<void> {
   const status = await statusOf(parts, environmentPath)
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
     if (environment.path === environmentPath) publish(contents, setup.statusChanged, status)
@@ -111,9 +83,9 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
     },
     dismissHint: (_input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      addFolder(parts, DISMISSED_KEY, environmentPath)
+      addFolder(parts, 'setupHintDismissed', environmentPath)
       void publishStatus(parts, environmentPath)
     },
-    markOffered: (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender))
+    markOffered: (_input, sender) => addFolder(parts, 'setupOffered', environmentPathOf(sender))
   })
 }

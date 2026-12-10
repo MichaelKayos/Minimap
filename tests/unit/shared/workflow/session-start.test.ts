@@ -1,19 +1,21 @@
 // Start einer Session mit einer Vorlage (session-templates/05): Einstieg einer
 // Karte, Standard-Vorlage je Einstieg, Füllen aus dem Text der Vorlage und
 // Zielspalte beim Start.
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
-import { sessionMove } from '../../../../src/shared/workflow/board'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../src/shared/workflow/model'
-import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../../src/shared/workflow/prompt'
+import { sessionMove } from '@src/shared/workflow/board'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import { fillPrompt, freeSessionPrompt, type PromptSubject } from '@src/shared/workflow/prompt'
 import {
   defaultFor,
   templatesFor,
   templateTarget,
   ticketEntry,
   type SessionTemplate
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -27,29 +29,13 @@ const config = defaultConfig(titles, 'ALT {{file}}', 'ALT-F {{name}}', 'ALT-B {{
 const builtin = builtinTemplates('de', config, false)
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: '.scratch/f/issues/04-t.md',
+  return buildTicket({
+    path: entryPath('.scratch/f/issues/04-t.md'),
     feature: 'f',
     number: '04',
     title: 'T',
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
     ...fields
-  }
+  })
 }
 
 function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
@@ -96,7 +82,7 @@ describe('Standard-Vorlage beim Klick', () => {
 })
 
 describe('Prompt aus dem Text der Vorlage', () => {
-  const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
+  const feature = { title: 'Alpha', path: entryPath('.scratch/alpha'), hasSpec: true }
 
   it('füllt den Text der Vorlage, nicht die Prompts der Konfiguration', () => {
     const subject: PromptSubject = { kind: 'ticket', ticket: ticket(), feature }
@@ -110,7 +96,7 @@ describe('Prompt aus dem Text der Vorlage', () => {
     const fresh: PromptSubject = {
       kind: 'ticket',
       ticket: {
-        path: '.scratch/alpha/issues/05-neu.md',
+        path: entryPath('.scratch/alpha/issues/05-neu.md'),
         type: 'bug',
         status: 'needs-triage',
         stage: '',
@@ -127,7 +113,7 @@ describe('Prompt aus dem Text der Vorlage', () => {
       kind: 'feature',
       feature: {
         title: 'Beta',
-        path: '.scratch/beta',
+        path: entryPath('.scratch/beta'),
         description: 'Kurz.',
         ticket: '.scratch/beta/issues/01-erstes-konzept.md'
       }
@@ -138,6 +124,45 @@ describe('Prompt aus dem Text der Vorlage', () => {
     expect(fillPrompt('{{name}} {{ordner}} {{spec}}', { kind: 'board', feature }, config, 'de')).toBe(
       'Alpha .scratch/alpha .scratch/alpha/spec.md'
     )
+  })
+})
+
+describe('Prompt einer Session im Epic (workflow-board/57)', () => {
+  const epic = (fields: Partial<Extract<PromptSubject, { kind: 'epic' }>['epic']> = {}): PromptSubject => ({
+    kind: 'epic',
+    epic: { id: 'farm', title: 'Farm', description: '', features: [], ...fields }
+  })
+
+  it('füllt Name, ID, Beschreibung und je Feature eine Zeile mit Spezifikation oder Ordner', () => {
+    const subject = epic({
+      description: ' Alles rund um den Hof. ',
+      features: [
+        { title: 'Ställe', path: entryPath('.scratch/staelle'), hasSpec: true },
+        { title: 'Felder', path: entryPath('.scratch/felder'), hasSpec: false }
+      ]
+    })
+    expect(fillPrompt('{{name}}|{{epic}}|{{beschreibung}}{{features}}', subject, config, 'de')).toBe(
+      'Farm|farm|Beschreibung: Alles rund um den Hof.\n\n- Ställe: .scratch/staelle/spec.md\n- Felder: .scratch/felder/'
+    )
+  })
+
+  it('ohne Beschreibung bleibt der Platzhalter leer, ohne Features steht es da', () => {
+    expect(fillPrompt('{{description}}{{features}}', epic(), config, 'en')).toBe('- (no features yet)')
+    expect(fillPrompt('{{beschreibung}}{{features}}', epic(), config, 'de')).toBe('- (noch keine Features)')
+  })
+
+  it('die eingebaute Vorlage nennt Epic und Features', () => {
+    const template = builtin.find(({ entries }) => entries.includes('epic-session'))!
+    const text = fillPrompt(
+      template.prompt,
+      epic({ features: [{ title: 'Ställe', path: entryPath('.scratch/staelle'), hasSpec: true }] }),
+      config,
+      'de'
+    )
+    expect(text).toContain('Wir arbeiten am Epic „Farm“.')
+    expect(text).toContain('- Ställe: .scratch/staelle/spec.md')
+    expect(text).toContain('epic: "farm"')
+    expect(text).not.toMatch(/\{\{/)
   })
 })
 

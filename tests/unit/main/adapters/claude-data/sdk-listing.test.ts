@@ -11,8 +11,9 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, s
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ClaudeData, LocatedSession } from '../../../../../src/main/ports/claude-data'
-import { fakeFileWatcher } from '../../../../fakes/file-watcher'
+import type { ClaudeData, LocatedSession } from '@src/main/ports/claude-data'
+import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 const fixtures = join(import.meta.dirname, '../../../../../fixtures/sessions')
 const readJson = <T>(...parts: string[]): T => JSON.parse(readFileSync(join(fixtures, ...parts), 'utf8')) as T
@@ -98,7 +99,7 @@ beforeEach(async () => {
   guardConfigDir()
 
   // Erst jetzt laden, damit nichts im SDK vor der Umleitung auf das Home schaut.
-  const { claudeData } = await import('../../../../../src/main/adapters/claude-data')
+  const { claudeData } = await import('@src/main/adapters/claude-data')
   data = claudeData(
     { claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
     {
@@ -152,7 +153,7 @@ async function expectRenamed(expected: RenameCase): Promise<void> {
   expect(session, expected.sessionId).toBeDefined()
 
   guardConfigDir()
-  await data.renameSession(expected.sessionId, expected.title, session?.cwd ?? '')
+  await data.renameSession(sid(expected.sessionId), expected.title, session?.cwd ?? '')
 
   const after = snapshotFiles()
   expect(after.get(expected.file)).toBe(`${before.get(expected.file)}${expected.appendedLine}\n`)
@@ -168,7 +169,7 @@ async function expectArchived(expected: ArchiveCase): Promise<void> {
   const started = Date.now()
 
   guardConfigDir()
-  await data.archiveSession(expected.sessionId, session?.cwd ?? '')
+  await data.archiveSession(sid(expected.sessionId), session?.cwd ?? '')
 
   const after = snapshotFiles()
   expect(before.has(expected.file)).toBe(false)

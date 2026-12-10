@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { newSession } from '../../../../../src/shared/contract/new-session'
-import type { Page } from '../../../../../src/main/ports/page'
-import { routeNewSession, type NewSessionRouteDependencies } from '../../../../../src/main/ipc/routes/new-session'
-import { routeHarness } from '../../../../support/route-harness'
+import { newSession } from '@src/shared/contract/new-session'
+import type { Page } from '@src/main/ports/page'
+import { routeNewSession, type NewSessionRouteDependencies } from '@src/main/ipc/routes/new-session'
+import { routeHarness } from '@tests/support/route-harness'
 
 it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticket (worktree-management/04)', async () => {
   const form = vi.fn(async () => ({

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
+import type { Session } from '@src/shared/session'
 
 import { fakeSystemHost } from '../../fake-system-host'
+import { session as buildSession } from '@tests/unit/builders'
 
 const windows = {
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
@@ -12,19 +13,23 @@ const windows = {
 const host = fakeSystemHost()
 const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
 const question = {
-  askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
+  askQuit: vi.fn(
+    async (_count: number, _host: unknown, _shells?: number): Promise<'keep' | 'stop' | 'cancel'> => 'keep'
+  )
 }
+/** Shells mit laufendem Programm in allen Fenstern (terminal/44); gelesen erst beim Beenden. */
+const runningShells = vi.fn(async () => 0)
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
   stopRunning: vi.fn()
 }))
-vi.mock('../../../../src/main/quit/stop', () => stop)
+vi.mock('@src/main/quit/stop', () => stop)
 
-const { mayQuit } = await import('../../../../src/main/quit/quit')
+const { mayQuit } = await import('@src/main/quit/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
-  ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session
+  buildSession({ id, status: 'running', location: 'background', ...over })
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -34,6 +39,7 @@ let sessions: Session[]
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
   mayQuit({
     openSessions,
+    runningShells,
     windows,
     dialog: host.dialog,
     log,
@@ -49,6 +55,7 @@ beforeEach(() => {
   leave.askToLeave.mockResolvedValue(true)
   stop.stopsSucceeded.mockResolvedValue(true)
   question.askQuit.mockResolvedValue('keep')
+  runningShells.mockResolvedValue(0)
 })
 
 describe('Die Rückfrage beim Beenden der App', () => {
@@ -66,7 +73,34 @@ describe('Die Rückfrage beim Beenden der App', () => {
       running('d', { status: 'idle' } as never)
     ]
     expect(await ask()).toBe(true)
-    expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }))
+    expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }), 0)
+  })
+
+  it('fragt auch ohne laufende Session, wenn in Terminals Programme laufen, und beendet bei „Beenden“ (terminal/44)', async () => {
+    runningShells.mockResolvedValue(2)
+    expect(await ask()).toBe(true)
+    expect(question.askQuit).toHaveBeenCalledWith(0, expect.anything(), 2)
+    expect(stop.runningOf).not.toHaveBeenCalled()
+  })
+
+  it('bleibt ohne Session bei „Abbrechen“ offen, die Terminals bleiben', async () => {
+    runningShells.mockResolvedValue(1)
+    question.askQuit.mockResolvedValue('cancel')
+    expect(await ask()).toBe(false)
+  })
+
+  it('nennt mit laufenden Sessions auch die Terminals', async () => {
+    sessions = [running('a')]
+    runningShells.mockResolvedValue(1)
+    expect(await ask()).toBe(true)
+    expect(question.askQuit).toHaveBeenCalledWith(1, expect.anything(), 1)
+  })
+
+  it('fragt ohne Stand der Terminals nur nach den Sessions', async () => {
+    runningShells.mockRejectedValue(new Error('x'))
+    expect(await ask()).toBe(true)
+    expect(question.askQuit).not.toHaveBeenCalled()
+    expect(log.error).toHaveBeenCalledWith('Laufende Programme in Terminals vor dem Beenden lesen', expect.any(Error))
   })
 
   it('bleibt bei „Abbrechen“ offen', async () => {
@@ -89,6 +123,22 @@ describe('Die Rückfrage beim Beenden der App', () => {
       [4, undefined],
       [9, undefined]
     ])
+  })
+
+  it('nennt den Grund aus dem Ergebnis eines gescheiterten Beendens in der Meldung (sessions/50)', async () => {
+    sessions = [running('a', { title: 'Entwurf' } as never), running('b')]
+    question.askQuit.mockResolvedValue('stop')
+    stop.runningOf.mockImplementation(async (_deps: unknown, id: string) => ({ id }))
+    const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+    stop.stopRunning.mockImplementation(async (_deps: unknown, id: string) =>
+      id === 'a' ? { ok: false, failure: { kind: 'busy', message } } : { ok: true, stopped: true }
+    )
+    expect(await ask()).toBe(false)
+    expect(stop.stopRunning).toHaveBeenCalledTimes(2)
+    expect(host.dialog.message).toHaveBeenCalledOnce()
+    const [, notice] = vi.mocked(host.dialog.message).mock.calls[0]!
+    expect(notice.detail).toContain(message)
+    expect(notice.detail).toContain('Entwurf')
   })
 
   it('fragt zuerst jedes Fenster nach ungespeicherten Änderungen; „nein“ lässt die Sessions in Ruhe', async () => {

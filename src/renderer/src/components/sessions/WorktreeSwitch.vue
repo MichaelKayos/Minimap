@@ -10,18 +10,20 @@ import { computed } from 'vue'
 import { worktreeName } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
 import { NEW_WORKTREE, NO_WORKTREE, type StartSubject } from '../../sessions/worktree-choice'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ subject: StartSubject; disabled?: boolean | undefined }>()
 
 const worktrees = useWorktreesStore()
-const workflow = useWorkflowStore()
+const workflowState = useWorkflowStateStore()
+/** Die Voreinstellung des Ordners: neue Sessions in einem neuen Worktree. */
+const worktreeDefault = computed(() => workflowState.config?.worktreeDefault ?? false)
 const t = useMessages()
 const words = computed(() => t.value.sessionDialogs.newSession.worktree)
 
-const choice = computed(() => worktrees.choiceFor(props.subject, workflow.worktreeDefault))
+const choice = computed(() => worktrees.choiceFor(props.subject, worktreeDefault.value))
 const pressed = computed(() => choice.value !== NO_WORKTREE)
 /** Der Name eines vorhandenen Worktrees, wenn er gewählt ist. */
 const name = computed(() => (pressed.value && choice.value !== NEW_WORKTREE ? worktreeName(choice.value) : undefined))
@@ -36,7 +38,7 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
     :aria-pressed="worktrees.available ? pressed : undefined"
     :aria-label="name ? words.switchNamed(name) : undefined"
     :disabled="disabled || !worktrees.available"
-    @click="worktrees.toggle(subject, workflow.worktreeDefault)"
+    @click="worktrees.toggle(subject, worktreeDefault)"
   >
     <AppIcon name="branch" />
     <span v-if="name" class="switch-name">{{ name }}</span>

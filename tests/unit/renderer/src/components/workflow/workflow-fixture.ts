@@ -3,11 +3,12 @@
  * Feature Alpha und drei Tickets wie in der E2E-Umgebung („Nordlicht“), ohne
  * `follow()` (das braucht Antworten der API, die die Fake-API nicht gibt).
  */
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import type { SessionTemplate } from '../../../../../../src/shared/workflow/templates'
-import { feature, snapshot, ticket as buildTicket } from '../../../../builders'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import type { SessionTemplate } from '@src/shared/workflow/templates'
+import { feature, snapshot, ticket as buildTicket } from '@tests/unit/builders'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 
 const titles = {
   inbox: 'Eingang',
@@ -53,14 +54,14 @@ export function template(id: string, fields: Partial<SessionTemplate>): SessionT
 /** Setzt den Store auf das Board von Alpha. `ticketPath`: diese Details sind offen. */
 export function openBoard(
   options: { tickets?: Ticket[]; features?: Feature[]; ticketPath?: string } = {}
-): ReturnType<typeof useWorkflowStore> {
-  const workflow = useWorkflowStore()
+): ReturnType<typeof useWorkflowStateStore> {
+  const workflow = useWorkflowStateStore()
   workflow.config = config
   workflow.snapshot = snapshot({
     features: options.features ?? [feature({ description: 'Erstes Feature.' })],
     tickets: options.tickets ?? standardTickets()
   })
-  workflow.showBoard('alpha')
+  useWorkflowNavigationStore().showBoard('alpha')
   workflow.ticketPath = options.ticketPath
   return workflow
 }

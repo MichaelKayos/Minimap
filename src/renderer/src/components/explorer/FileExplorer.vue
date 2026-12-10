@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { measureAfterPaint } from '../../shell/performance'
-import { shortcutsFor } from '../../shell/shortcuts'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import { measureAfterPaint } from '../../util/performance'
+import { shortcutsFor } from '../../menus/shortcuts'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../../explorer/file-drag'
 import {
@@ -31,10 +31,9 @@ import {
   stillShown
 } from '../../explorer/explorer-view'
 import { entryMention, sessionFiles } from '../../terminal/mention'
-import { nextFocus, rangeOf } from '../../../../shared/explorer-delete'
+import { isWithin, nextFocus, rangeOf } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useStartReportStore } from '../../stores/start-report'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
@@ -49,7 +48,6 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const startReport = useStartReportStore()
-const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
@@ -58,7 +56,7 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
-const searchShortcut = shortcutsFor(api.host).command('fileSearch')
+const searchShortcut = shortcutsFor(api.host).command('file-search')
 const activeFile = computed(() => mainView.activeFile)
 
 const scroller = useTemplateRef('scroller')
@@ -166,7 +164,6 @@ let resizes: ResizeObserver | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
-  store.follow()
 })
 onUnmounted(() => {
   resizes?.disconnect()
@@ -189,9 +186,17 @@ const activeDescendant = computed(() =>
   cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`
 )
 
+/** Der Eintrag oder sein Ordner wird gerade gelöscht. */
+const isDeleting = (row: EntryRow): boolean => deleting.inProgress.some((target) => isWithin(row.path, target))
+
 /** `index`: die Stelle der Zeile im ganzen Baum. */
 function rowClass(row: EntryRow, index: number): Record<string, boolean> {
-  return { dotfile: isHiddenPath(row.path), cursor: cursorIndex.value === index, selected: isSelected(row) }
+  return {
+    dotfile: isHiddenPath(row.path),
+    cursor: cursorIndex.value === index,
+    selected: isSelected(row),
+    deleting: isDeleting(row)
+  }
 }
 
 /** Nur Ordner, in die die App hineinsieht, sind auf- oder zugeklappt. */
@@ -200,15 +205,16 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined && !inField(row)
+  return mentionOf(row) !== undefined
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
+  if (mention === undefined || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
-  // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
-  if (row.kind === 'file') drag.fileDragStarted()
+  // Ein Ordner und eine Datei, die schon in einem Feld steht (app-rahmen/39), gehen nur
+  // als `@pfad` ins Terminal: keine Randzonen.
+  if (row.kind === 'file' && !inField(row)) drag.fileDragStarted()
 }
 
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
@@ -245,7 +251,7 @@ function clicked(row: EntryRow): void {
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
     // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
-    void terminals.showFile(row.path).then(() => emit('open-file', row.path))
+    void mainView.showFile(row.path).then(() => emit('open-file', row.path))
   }
 }
 
@@ -388,7 +394,7 @@ function showMenu(row: EntryRow): void {
           <circle cx="8.5" cy="8.5" r="4.7" />
           <path d="m12 12 4 4" />
         </svg>
-        <span>{{ t.files.explorer.searchFile }}</span>
+        <span class="truncate">{{ t.files.explorer.searchFile }}</span>
         <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
       </button>
       <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
@@ -436,7 +442,6 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
-            :aria-disabled="inField(row) || undefined"
             :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
@@ -447,6 +452,8 @@ function showMenu(row: EntryRow): void {
             :expanded="row.expanded"
             :link="row.link"
             :in-field="inField(row)"
+            :deleting="isDeleting(row)"
+            :aria-busy="isDeleting(row) ? 'true' : undefined"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"
@@ -501,9 +508,6 @@ header {
 .search-trigger span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .scroller {

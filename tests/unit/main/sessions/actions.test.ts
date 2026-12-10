@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { worktreeOfCwd } from '../../../../src/main/sessions/actions'
+import { worktreeOfCwd } from '@src/main/sessions/actions'
 
 const agent = (name: string) => ({ name, branch: `minimap/${name}`, base: 'main', portBase: 41020 })
 

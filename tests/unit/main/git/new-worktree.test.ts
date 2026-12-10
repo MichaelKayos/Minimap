@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWorktree, worktreeForm, type NewWorktreeSources } from '../../../../src/main/git/new-worktree'
-import type { GitCli } from '../../../../src/main/ports/git-cli'
-import type { FileCopy } from '../../../../src/main/ports/git-files'
+import { createWorktree, worktreeForm, type NewWorktreeSources } from '@src/main/git/new-worktree'
+import type { GitCli } from '@src/main/ports/git-cli'
+import type { FileCopy } from '@src/main/ports/git-files'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 

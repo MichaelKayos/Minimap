@@ -1,11 +1,11 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import WorktreeRemoveEntriesDialog from '../../../../../../src/renderer/src/components/dialogs/WorktreeRemoveEntriesDialog.vue'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
-import { git } from '../../../../../../src/shared/contract/git'
-import { createFakeApi, type FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
+import WorktreeRemoveEntriesDialog from '@src/renderer/src/components/dialogs/WorktreeRemoveEntriesDialog.vue'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { git } from '@src/shared/contract/git'
+import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {

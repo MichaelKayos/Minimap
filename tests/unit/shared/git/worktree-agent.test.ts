@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/worktree-agent.json'
-import type { Language } from '../../../../src/shared/i18n'
+import table from '@fixtures/git/worktree-agent.json'
+import type { Language } from '@src/shared/i18n'
 import {
   FIRST_PORT_BASE,
   LAST_PORT_BASE,
@@ -13,7 +13,7 @@ import {
   worktreeEnvironment,
   worktreeParagraph,
   type ParagraphState
-} from '../../../../src/shared/git/worktree-agent'
+} from '@src/shared/git/worktree-agent'
 
 /** Alle Blöcke des Bereichs. */
 const allBlocks = (): number[] => {

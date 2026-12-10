@@ -1,59 +1,45 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import { api } from '../app/api'
+import { computed, ref, watch } from 'vue'
 import type { SidebarTab } from '../../../shared/contract/app'
-import { followValue } from '../../../shared/contract/follow-value'
-import { reportError } from '../shell/report-error'
-import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../shell/sidebar-width'
+import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../frame/sidebar-width'
+import { useDomEvent } from '../composables/use-dom-event'
+import { followOnce } from '../composables/use-followers'
+import { useSettingsStore } from './settings'
 
 /** Wartezeit, bis Tastenschritte gespeichert werden. */
 const SAVE_DELAY_MS = 400
 
 /**
  * Die Breite der Seitenleiste und ob sie im breiten Fenster eingeklappt ist
- * (app-rahmen/31): beides gemerkt im Hauptprozess, die Breite gezeigt nach Fensterbreite.
+ * (app-rahmen/31): beides gemerkt in den Einstellungen, die Breite gezeigt nach Fensterbreite.
  */
 export const useSidebarStore = defineStore('sidebar', () => {
-  /** Die gewählte Breite; das schmale Fenster kürzt nur, was `shown` liefert. */
+  const settings = useSettingsStore()
+  /** Die gewählte Breite; das schmale Fenster kürzt nur, was `shown` liefert. Beim Ziehen noch nicht gemerkt. */
   const width = ref(DEFAULT_WIDTH)
   /** Eingeklappt im breiten Fenster; im schmalen gilt stattdessen die Schublade (`drawer.ts`). */
-  const collapsed = ref(false)
+  const collapsed = computed(() => settings.values.sidebarCollapsed)
   const windowWidth = ref(window.innerWidth)
   /** Der gewählte Reiter je Ordner; was der Nutzer nicht gewählt hat, ist der Explorer. */
-  const tabs = ref<Record<string, SidebarTab>>({})
+  const tabs = computed(() => settings.values.sidebarTabs)
   const shown = computed(() => shownWidth(width.value, windowWidth.value))
-  let following = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const clamp = (px: number): number => Math.min(MAX_ABS_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
+  // Die gemerkte Breite, auch aus anderen Fenstern; beim Ziehen gilt bis zum Loslassen die Vorschau.
+  watch(
+    () => settings.values.sidebarWidth,
+    (next) => {
+      if (next !== null) width.value = clamp(next)
+    }
+  )
 
-  /** Lädt die gemerkte Breite und den gemerkten Stand und folgt Änderungen, auch aus anderen Fenstern. */
-  function follow(): void {
-    if (following) return
-    following = true
-    window.addEventListener('resize', () => (windowWidth.value = window.innerWidth))
-    followValue<number | null>(
-      (listener) => api.app.onSidebarWidthChanged(listener),
-      api.app.sidebarWidth,
-      (next) => {
-        if (next !== null) width.value = clamp(next)
-      },
-      { onError: (error) => reportError('Breite der Seitenleiste lesen', error) }
-    )
-    followValue(
-      api.app.onSidebarCollapsedChanged,
-      api.app.sidebarCollapsed,
-      (next) => (collapsed.value = next === true),
-      { onError: (error) => reportError('Zustand der Seitenleiste lesen', error) }
-    )
-    // Was der Nutzer schon gewählt hat, gilt vor dem Gemerkten.
-    api.app
-      .sidebarTabs()
-      .then((stored) => {
-        tabs.value = { ...stored, ...tabs.value }
-      })
-      .catch((error: unknown) => reportError('Reiter der Seitenleiste lesen', error))
-  }
+  /** Folgt der Breite des Fensters; mit dem Besitzer meldet sich der Zuhörer ab (technik/179). */
+  const follow = followOnce(() => {
+    windowWidth.value = window.innerWidth
+    useDomEvent('window', 'resize', () => (windowWidth.value = window.innerWidth))
+    return []
+  })
 
   /** Der Reiter eines Ordners; ohne gemerkten der Explorer. */
   function tabOf(folder: string): SidebarTab {
@@ -62,8 +48,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   /** Merkt den Reiter eines Ordners sofort, auch über einen Neustart. */
   function setTab(folder: string, tab: SidebarTab): void {
-    tabs.value = { ...tabs.value, [folder]: tab }
-    api.app.setSidebarTab({ folder, tab })
+    settings.set('sidebarTabs', { ...tabs.value, [folder]: tab })
   }
 
   /** Zeigt die Breite, ohne sie zu merken: beim Ziehen. */
@@ -76,7 +61,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
     clearTimeout(timer)
     timer = undefined
     width.value = clamp(px)
-    api.app.setSidebarWidth(width.value)
+    settings.set('sidebarWidth', width.value)
   }
 
   /** Merkt die Breite etwas später, für Tastenschritte hintereinander. */
@@ -88,8 +73,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   /** Klappt die Seitenleiste ein oder aus und merkt es. */
   function setCollapsed(next: boolean): void {
-    collapsed.value = next
-    api.app.setSidebarCollapsed(next)
+    settings.set('sidebarCollapsed', next)
   }
 
   return { width, collapsed, setCollapsed, tabOf, setTab, windowWidth, shown, follow, preview, save, saveSoon }

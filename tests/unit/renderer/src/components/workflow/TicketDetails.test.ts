@@ -1,15 +1,17 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { feature } from '../../../../builders'
-import type { FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
-import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
+import { feature } from '@tests/unit/builders'
+import type { FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket } from '@src/shared/workflow/model'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
+import { sids } from '@tests/fakes/session-id'
 
 const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`
@@ -30,14 +32,17 @@ async function openDetails(number: string, options: Parameters<typeof openBoard>
 
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
-  const workflow = useWorkflowStore()
-  api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
+  const workflow = useWorkflowStateStore()
+  api.workflow.update.mockImplementation(({ path: at, change }) => {
     const before = workflow.tickets.find((one) => one.path === at)!
     return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
   })
 }
 
-function applied(before: Ticket, change: TicketChange): Ticket {
+/** Die Änderung, wie sie über den Vertrag kommt (`sessionId` dort noch ungeprüft). */
+type SentChange = Parameters<FakeApi['workflow']['update']>[0]['change']
+
+function applied(before: Ticket, change: SentChange): Ticket {
   switch (change.kind) {
     case 'stage':
       return { ...before, stage: change.stage }
@@ -57,6 +62,7 @@ function applied(before: Ticket, change: TicketChange): Ticket {
     case 'addCriterion':
     case 'addReference':
     case 'linkSession':
+    case 'unlinkSession':
     case 'removeCriterion':
     case 'removeReference':
     case 'status':
@@ -139,12 +145,12 @@ describe('TicketDetails', () => {
     expect((wrapper.get('.criteria li:nth-child(1) input').element as HTMLInputElement).checked).toBe(false)
 
     // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen Hinweiskasten.
-    workflow.openTicket(path('03'))
+    useWorkflowNavigationStore().openTicket(path('03'))
     await flushPromises()
     expect(wrapper.get('h2').text()).toContain('#03 Drei')
     expect(wrapper.find('.notices').exists()).toBe(false)
 
-    workflow.openTicket(path('02'))
+    useWorkflowNavigationStore().openTicket(path('02'))
     await flushPromises()
     saves(api)
     await button(wrapper, 'Auf neuem Stand anwenden')!.trigger('click')
@@ -256,7 +262,7 @@ describe('TicketDetails', () => {
   it('fügt ein Kriterium an und leert das Feld', async () => {
     const { wrapper, api } = await openDetails('02')
     api.workflow.update.mockImplementation(({ path: at }: { path: string }) =>
-      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! })
+      Promise.resolve({ kind: 'saved', ticket: useWorkflowStateStore().tickets.find((one) => one.path === at)! })
     )
     await wrapper.get('#ticket-new-criterion').setValue('  c  ')
     await wrapper.get('form.manual').trigger('submit')
@@ -271,8 +277,7 @@ describe('TicketDetails', () => {
 
   it('„Als Datei öffnen“ zeigt die Ticketdatei in der Vorschau; Esc schließt die Details', async () => {
     const { wrapper, workflow } = await openDetails('02')
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     expect(wrapper.find('.head-actions [aria-label^="Ticketdatei"]').exists()).toBe(false)
     await wrapper.get('button.open-file').trigger('click')
     expect(show).toHaveBeenCalledWith(path('02'))
@@ -286,8 +291,7 @@ describe('TicketDetails', () => {
       one.number === '02' ? { ...one, worktree: '/repo.worktrees/alpha' } : one
     )
     const { wrapper, api } = await openDetails('02', { tickets })
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     api.workflow.openTicketFile.mockResolvedValue({ kind: 'opened' })
     await wrapper.get('button.open-file').trigger('click')
     await flushPromises()
@@ -311,7 +315,7 @@ describe('TicketDetails', () => {
 
   it('„Datei öffnen“ im Hauptordner fragt den Hauptprozess nicht', async () => {
     const { wrapper, api } = await openDetails('02')
-    vi.spyOn(useTerminalsStore(), 'showFile').mockResolvedValue()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     await wrapper.get('button.open-file').trigger('click')
     expect(api.workflow.openTicketFile).not.toHaveBeenCalled()
   })
@@ -344,7 +348,7 @@ describe('TicketDetails', () => {
   })
 
   it('verknüpfte Sessions, die es nicht mehr gibt, stehen mit ihrer ID da', async () => {
-    const tickets = [ticket('02', { title: 'Zwei', sessions: ['alt-1'] })]
+    const tickets = [ticket('02', { title: 'Zwei', sessions: sids('alt-1') })]
     const { wrapper } = await openDetails('02', { tickets })
     expect(wrapper.get('.sessions').text()).toContain('alt-1')
   })

@@ -63,7 +63,8 @@ export function runInStartTerminal(
           // `env`: die Variablen des Worktrees (worktree-management/07), zu denen der Plattform dazu.
           env: ptyEnvironment(env ? { ...command.env, ...env } : command.env),
           cols: start.cols,
-          rows: start.rows
+          rows: start.rows,
+          tree: 'descendants'
         }),
         owner,
         log,

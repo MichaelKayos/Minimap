@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { mountWithApp } from '../../../../mount'
-import type { ClaudeProblem } from '../../../../../../src/shared/claude-check'
-import ClaudeTroubleshootDialog from '../../../../../../src/renderer/src/components/dialogs/ClaudeTroubleshootDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { ClaudeProblem } from '@src/shared/claude-check'
+import ClaudeTroubleshootDialog from '@src/renderer/src/components/dialogs/ClaudeTroubleshootDialog.vue'
 
 const install: ClaudeProblem = {
   missing: 'Claude Code ist nicht installiert.',

@@ -1,26 +1,44 @@
 import { defineStore } from 'pinia'
-import { computed, shallowReactive } from 'vue'
+import { computed, ref, shallowReactive, watch } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
+import { paneById } from '../frame/layout'
+import { terminalOf } from '../frame/main-view'
+import { titleOf } from '../sessions/status'
 import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
-import { useTerminalsStore } from './terminals'
+import { useSessionsStore } from './sessions'
 import { useViewStore } from './view'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
  * Terminals-Store gezogen (technik/136).
  */
+/** So lang darf der Name der Session im Menü werden. */
+const MAX_MENU_TITLE = 40
+
 export const useEntryMenuStore = defineStore('entryMenu', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
-  const terminals = useTerminalsStore()
+  const sessions = useSessionsStore()
   /**
    * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
    * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
    */
   const insertables = shallowReactive(new Map<string, (text: string) => void>())
+  /** Die Session, deren Feld zuletzt aktiv war: das Ziel, solange ein Feld mit Datei aktiv ist. */
+  const recentSession = ref<string>()
+  watch(
+    () => view.layout && terminalOf(paneById(view.layout, view.layout.active)?.content),
+    (id) => {
+      if (id !== undefined) recentSession.value = id
+    },
+    // Sofort: Wechselt das aktive Feld im selben Zug weiter auf eine Datei, zählt die Session davor.
+    { immediate: true, flush: 'sync' }
+  )
   /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
-  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys())))
+  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys()), recentSession.value))
   /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
   function insertText(text: string): boolean {
     const id = insertTargetId.value
@@ -30,11 +48,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     return true
   }
   /** Das Terminal der Session nimmt Eingaben an. */
-  function setInsertable(sessionId: string, insert: (text: string) => void): void {
+  function setInsertable(sessionId: SessionId, insert: (text: string) => void): void {
     insertables.set(sessionId, insert)
   }
   /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
-  function clearInsertable(sessionId: string, insert: (text: string) => void): void {
+  function clearInsertable(sessionId: SessionId, insert: (text: string) => void): void {
     if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
   }
 
@@ -67,14 +85,23 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
+    const target = insertTargetId.value
+    const canInsert = mention !== undefined && target !== undefined
     api.explorer.showMenu({
       path,
-      canInsert: mention !== undefined && insertTargetId.value !== undefined,
+      canInsert,
+      ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
       canOpenBeside,
       ...(inPane ? { inPane } : {}),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
+  }
+
+  /** Der Name der Session im Eintrag „In … einfügen“, gekürzt wie im Menü üblich. */
+  function insertTitle(id: string): string {
+    const title = titleOf(sessions.sessions?.find((session) => session.id === id))
+    return title.length > MAX_MENU_TITLE ? `${title.slice(0, MAX_MENU_TITLE - 1)}…` : title
   }
 
   /**
@@ -85,10 +112,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(
-      files.map((file) => file.path),
-      files.map((file) => file.mention).join(' ')
-    )
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -111,26 +139,23 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    terminals.showFileBeside(path, edge)
+    view.showFileBeside(path, edge)
   }
 
   /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
   function entryActivateChosen(path: string): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    void terminals.showFile(path)
+    void view.showFile(path)
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
-    api.explorer.onActivateChosen(entryActivateChosen)
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
-  }
+  ])
 
   return {
     insertText,

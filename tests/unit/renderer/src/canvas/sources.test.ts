@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/model'
-import type { CanvasFilePreview } from '../../../../../src/shared/contract/canvas'
-import { markdownSources, markerColors } from '../../../../../src/renderer/src/canvas/sources'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import type { CanvasFilePreview } from '@src/shared/contract/canvas'
+import { markdownSources, markerColors } from '@src/renderer/src/canvas/sources'
 
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,

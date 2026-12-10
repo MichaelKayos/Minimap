@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { onWindowNotice } from '../../shell/window-notices'
-import { appShortcut as shortcut } from '../../app/shortcut'
 import {
   computed,
   defineAsyncComponent,
@@ -14,138 +12,86 @@ import {
 } from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
-import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { measureAfterPaint } from '../../shell/performance'
-import { rasterTiles, tileAction, type RasterTile } from '../../shell/raster-tiles'
-import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
-import { useStatusFilter } from '../../composables/use-status-filter'
-import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
-import {
-  closesDrawerOn,
-  isFullscreen,
-  showsFeaturesAfterBack,
-  startsInTerminal as startsInAppTerminal,
-  unfinishedBuild
-} from '../../shell/workspace-view'
-import { useEditingStore } from '../../stores/editing'
-import { useDeletingStore } from '../../stores/deleting'
-import { useExplorerStore } from '../../stores/explorer'
-import { useSessionsStore } from '../../stores/sessions'
-import { useSidebarStore } from '../../stores/sidebar'
-import { useDrawerStore } from '../../stores/drawer'
-import { drawerWidth } from '../../shell/sidebar-width'
-import type { SidebarTab } from '../../../../shared/contract/app'
-import type { Session } from '../../../../shared/session'
-import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../sessions/session-facts'
-import { sessionsIn } from '../../sessions/worktree-list'
-import { NO_WORKTREE } from '../../sessions/worktree-choice'
-import { useDialogsStore } from '../../stores/dialogs'
-import { useEntryMenuStore } from '../../stores/entry-menu'
-import { useSessionMenuStore } from '../../stores/session-menu'
-import { useDragStore } from '../../stores/drag'
-import { useViewStore } from '../../stores/view'
-import { useNewSessionStore } from '../../stores/new-session'
-import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
-import { useWorktreesStore } from '../../stores/worktrees'
-import { useOverlaysStore } from '../../stores/overlays'
-import { useLayoutMemoryStore } from '../../stores/layout-memory'
-import type { GoCommand } from '../../../../shared/contract/go'
-import { planGo, type PaneAction } from '../../shell/go-commands'
+import { useDomEvent } from '../../composables/use-dom-event'
+import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
+import { useGoCommands } from '../../composables/use-go-commands'
+import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
+import { useQuickStartHere } from '../../composables/use-quick-start-here'
+import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
-import { useWindowKey } from '../../composables/use-window-key'
-import ArchiveList from '../sessions/ArchiveList.vue'
-import EndedList from '../sessions/EndedList.vue'
+import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
+import { isSimplePage } from '../../frame/pages'
+import { useDialogsStore } from '../../stores/dialogs'
+import { useDragStore } from '../../stores/drag'
+import { useExplorerStore } from '../../stores/explorer'
+import { useNewSessionStore } from '../../stores/new-session'
+import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
+import { useTerminalsStore } from '../../stores/terminals'
+import { useViewStore } from '../../stores/view'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import LayoutArea from './LayoutArea.vue'
-import NewSessionCard from '../sessions/NewSessionCard.vue'
+import MainPages from './MainPages.vue'
 import OperationStack from './OperationStack.vue'
-import RasterTop from '../sessions/RasterTop.vue'
-import RasterNotice from './RasterNotice.vue'
+import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
-import SessionTile from '../sessions/SessionTile.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
+import ShellTerminal from '../terminal/ShellTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
-import WorktreeEnded from '../sessions/WorktreeEnded.vue'
+import type { SessionId } from '../../../../shared/brands'
 
-// Erst beim Öffnen des Boards.
-const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
 
 const props = defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
-const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const dialogs = useDialogsStore()
-const entryMenu = useEntryMenuStore()
-const sessionMenu = useSessionMenuStore()
 const drag = useDragStore()
 const mainView = useViewStore()
 const newSessions = useNewSessionStore()
-const notices = useNoticesStore()
 const explorer = useExplorerStore()
-const workflow = useWorkflowStore()
-/** Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08). */
-const worktrees = useWorktreesStore()
-const overlays = useOverlaysStore()
-const layoutMemory = useLayoutMemoryStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
-const edits = useEditingStore()
-const deleting = useDeletingStore()
-const drawerLayout = matchMedia('(max-width: 760px)')
-// Den Knopf der Schublade trägt die Titelzeile (app-rahmen/28).
-const drawer = useDrawerStore()
-drawer.narrow = drawerLayout.matches
-drawer.open = false
-const drawerVisible = computed(() => drawer.visible)
-/** Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich hat die volle Breite (app-rahmen/31). */
-const sidebarClosed = computed(() => !drawer.narrow && sidebarWidth.collapsed)
+/** Der Dialog „Neue Session“ liegt über dem Raster. */
+const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
 const content = ref<HTMLElement>()
-const overview = ref<HTMLElement>()
-const rasterTop = useTemplateRef('rasterTop')
-let overviewFocus: HTMLElement | undefined
-/** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
-const list = computed(() => mainView.list)
-/** Die neue Session beim Start, mit der Stelle für ihr Terminal; sie hat noch kein Feld. */
-const baseTerminal = useTemplateRef('baseTerminal')
-/** Statt aller Sessions die eines Worktrees oder des Hauptordners, im selben Raster (worktree-management/09). */
-const worktreeShown = computed(() => mainView.worktree)
+const overview = useTemplateRef('overview')
+const sidePanel = useTemplateRef('sidePanel')
 const sessions = computed(() => store.sessions ?? [])
-const rasterSessions = computed(() => store.inRaster ?? [])
 
 /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal (`SessionTile.vue`). */
 const tileSlots = shallowReactive(new Map<string, HTMLElement>())
-function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
-  if (slot) tileSlots.set(sessionId, slot)
-  else tileSlots.delete(sessionId)
-}
-
 /** Nach der ID des Feldes die Stelle für sein Terminal (`LayoutPane.vue`). */
 const paneStages = shallowReactive(new Map<string, HTMLElement>())
-function setPaneStage(pane: string, stage: HTMLElement | undefined): void {
-  if (stage) paneStages.set(pane, stage)
-  else paneStages.delete(pane)
+function setSlot(slots: Map<string, HTMLElement>, key: string, slot: HTMLElement | undefined): void {
+  if (slot) slots.set(key, slot)
+  else slots.delete(key)
 }
 
 /** Wohin das Terminal der Session gehört: in sein Feld, sonst auf seine Kachel. */
-function targetOf(sessionId: string): HTMLElement | undefined {
+function targetOf(sessionId: SessionId): HTMLElement | undefined {
   const pane = mainView.paneOfTerminal(sessionId)
   return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
 }
 
-/** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
-function terminalKey(sessionId: string): string {
-  return `${sessionId}#${terminals.attempts.get(sessionId) ?? 0}`
+/** Nach der Nummer der Shell die Stelle auf ihrer Kachel (`ShellTile.vue`, terminal/42). */
+const shellSlots = shallowReactive(new Map<string, HTMLElement>())
+
+/** Wohin das Terminal der Shell gehört: in ihr Feld, sonst auf ihre Kachel. */
+function shellTargetOf(shellId: string): HTMLElement | undefined {
+  const pane = shells.paneOf(shellId)
+  return pane === undefined ? shellSlots.get(shellId) : paneStages.get(pane)
 }
 
-/** Das Terminal steht in einem Feld des Hauptbereichs, nicht als Vorschau auf der Kachel. */
-function inPane(sessionId: string): boolean {
-  return mainView.paneOfTerminal(sessionId) !== undefined
+/** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
+function terminalKey(sessionId: SessionId): string {
+  return `${sessionId}#${terminals.attempts.get(sessionId) ?? 0}`
 }
 
 // Auch beim Verlassen des Vollbilds: Ein gescheitertes Terminal ist dann weg,
@@ -159,432 +105,51 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-// Terminals hängen in der Reihenfolge des Rasters an (`attach-queue.ts`).
-watch(
-  () => (store.inRaster ?? []).map(({ id }) => id),
-  (ids) => terminals.setTileOrder(ids),
-  { immediate: true }
-)
-
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(mainView))
-/** Nur unsichtbar statt ausgeblendet, siehe Template. */
-const overviewHidden = computed(() => fullscreen.value || !!list.value || !!workflow.view)
 /** Der Aufbau der neuen Session, solange sie startet. */
 const baseShownBuild = computed(() => (mainView.newSessionShown ? terminals.newSession?.build : undefined))
-/** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
-const baseBuild = computed(() => unfinishedBuild(baseShownBuild.value))
-
 // Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
 watch(baseShownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
-
-/** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
-const tiles = computed(() =>
-  store.inRaster === undefined
-    ? []
-    : rasterTiles({
-        sessions: store.inRaster,
-        all: store.sessions ?? [],
-        newSession: terminals.newSession,
-        builds: terminals.builds
-      })
-)
-
-/** In der Ansicht eines Worktrees bleiben die Kacheln der anderen nur unsichtbar, samt Terminal. */
-function outsideWorktree(session: Session): boolean {
-  const shown = worktreeShown.value
-  return !!shown && (session.worktree ?? null) !== shown.path
-}
-
-/** Verborgen, samt Terminal: vom Filter der Status oder, in der Ansicht eines Worktrees, aus einem anderen. */
-const tileHidden = (session: Session): boolean => filteredOut(session) || outsideWorktree(session)
-/** In der Ansicht eines Worktrees oder des Hauptordners steht der Worktree nicht auf den Kacheln. */
-const inWorktreeView = computed(() => !!worktreeShown.value)
-/** Wo „Neue Session“ startet: im gezeigten Worktree, `NO_WORKTREE` im Hauptordner (Q29), leer im ganzen Raster. */
-const newSessionWorktree = computed(() => worktreeShown.value && (worktreeShown.value.path ?? NO_WORKTREE))
-/** Die Sessions sind gelesen, und keine steht im Raster. */
-const rasterEmpty = computed(() => !!store.sessions && !tiles.value.length)
-/** Der Hinweis zum leeren Raster, nicht in der Ansicht eines Worktrees. */
-const noticeEmpty = computed(() => !worktreeShown.value && !tiles.value.length)
-
-/** Die beendeten Sessions des gezeigten Worktrees, unter seinem Raster. */
-const endedInWorktree = computed(() => (worktreeShown.value ? sessionsIn(store.ended, worktreeShown.value.path) : []))
-
-/**
- * Ein Worktree oder, mit `null`, der Hauptordner aus dem Reiter „Worktrees“
- * (Q28, Q29): seine Sessions im Raster, auch aus dem Vollbild; eine Canvas mit
- * Änderungen fragt erst.
- */
-async function openWorktree(path: string | null): Promise<void> {
-  closeSidebar()
-  drag.closePicker()
-  await terminals.back()
-  if (fullscreen.value) return
-  workflow.close()
-  mainView.dispatch({ type: 'worktree', path })
-}
-
-/** Aus der Ansicht eines Worktrees ins ganze Raster. */
-function leaveWorktree(): void {
-  if (worktreeShown.value) mainView.dispatch({ type: 'grid' })
-}
-
-// Wird der gezeigte Worktree aufgeräumt oder taugt Git nicht mehr, bleibt das ganze Raster.
-watch([() => worktrees.worktrees, () => worktreeShown.value?.path], ([now, path]) => {
-  if (path && worktrees.support !== undefined && !now.some((one) => one.path === path)) leaveWorktree()
-})
-
-/** Was im Raster den Fokus trägt: „Neue Session“ und je sichtbare Kachel ihr Titel. */
-const tileTargets = '.new-session, .raster > article:not(.filtered-out) .open-session'
-
-/** Pfeiltasten, Pos1 und Ende führen von Kachel zu Kachel, in der Lage des Rasters. */
-function moveInRaster(event: KeyboardEvent): void {
-  const key = gridKeyOf(event)
-  if (!key) return
-  const targets = [...(overview.value?.querySelectorAll<HTMLElement>(tileTargets) ?? [])]
-  const from = targets.findIndex((target) => target === event.target)
-  if (from < 0) return
-  // Die Lage der Karte, nicht die des Knopfs darin: So liegen Kacheln einer Zeile gleich hoch.
-  const boxes = targets.map((target) => (target.closest('article, .new-card') ?? target).getBoundingClientRect())
-  const to = nextTile(boxes, from, key)
-  event.preventDefault()
-  if (to !== undefined) targets[to]?.focus()
-}
-
-function openTile(tile: RasterTile): void {
-  const action = tileAction(tile)
-  if (action === 'starting') newSessions.showStarting()
-  else if (action === 'show') terminals.show(tile.session.id)
-  else void terminals.openSession(tile.session)
-}
-
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
 const startsInTerminal = computed(() =>
   startsInAppTerminal({ newSessionShown: mainView.newSessionShown, newSession: terminals.newSession })
 )
 /** Die Anfrage des Starts im Terminal der App; sonst keine. */
 const startRequestId = computed(() => (startsInTerminal.value ? terminals.newSession!.requestId : undefined))
-/** Startet die neue Session im Terminal der App, zeigt das Terminal statt der Schritte. */
-const baseSteps = computed(() => (startsInTerminal.value ? undefined : baseBuild.value))
-/** Ein Fehler beim Start der neuen Session. */
-const baseFailure = computed(() => terminals.newSession?.failure)
-
-/** Tasten während des Aufbaus gehen an das Terminal, sobald es steht. */
-function typeAheadBase(event: KeyboardEvent): void {
-  terminals.typeAhead(event, undefined)
-}
+/** Die Schritte des Aufbaus, solange er läuft oder scheiterte; startet sie im Terminal der App, das Terminal. */
+const baseSteps = computed(() => (startsInTerminal.value ? undefined : unfinishedBuild(baseShownBuild.value)))
 /** Die Session des aktiven Feldes, im Session-Baum hervorgehoben. */
 const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainView.activeReading)
 
-/** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
+/** Das aktive Feld; mit `inside` sein Terminal oder seine Vorschau. */
+function activePane(inside = false): HTMLElement | undefined {
+  const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`) ?? undefined
+  return inside ? (pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? undefined) : pane
+}
+
+/** Nach der Schublade: ins aktive Feld oder zurück ins Raster; `false`, wenn es kein Ziel gibt. */
+function focusWorkspace(): boolean {
+  const target = fullscreen.value ? activePane(true) : undefined
+  target?.focus({ preventScroll: true })
+  // Eine Seite setzt den Fokus selbst auf ihre Überschrift (`MainPages.vue`).
+  if (!fullscreen.value && !mainView.page) overview.value?.restoreFocus()
+  return !fullscreen.value || !!target
+}
+
+const { drawerVisible, sidebarClosed, sidebarStyle, closeSidebar, toggleSidebar, showSidebarTab } = useSidebarDrawer(
+  () => sidePanel.value ?? undefined,
+  focusWorkspace
+)
+
+/** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen; der Fokus folgt der Vorschau. */
 async function openFound(path: string): Promise<void> {
-  dialogs.closeSearch()
-  // Eine Canvas mit Änderungen fragt erst; der Fokus folgt der neuen Vorschau.
-  await terminals.showFile(path)
+  dialogs.close('search')
+  await mainView.showFile(path)
   explorer.reveal(path)
   closeSidebar()
-  await focusFilePreview()
-}
-
-/** Die gemeinsame Leiste wechselt die aktive Hälfte. */
-async function openById(sessionId: string): Promise<void> {
-  const session = store.sessions?.find(({ id }) => id === sessionId)
-  if (!session) return
-  const startedAt = performance.now()
-  await terminals.switchSession(session)
-  measureAfterPaint('minimap.sessions.switch', startedAt)
-}
-
-/** „Nächste Session, die dich braucht“ (aus `planGo`): öffnen und im Baum aufdecken. */
-function openNextNeedingYou(next: Session): void {
-  leaveList()
-  if (fullscreen.value) void openById(next.id)
-  else void terminals.openSession(next)
-  sidePanel.value?.reveal(next.id)
-}
-
-const sidePanel = ref<InstanceType<typeof SidePanel>>()
-
-/** Zeigt die Seitenleiste oder die Schublade. */
-async function revealSidebar(): Promise<void> {
-  if (drawer.narrow && !drawerVisible.value) {
-    drawer.open = true
-    await nextTick()
-  } else if (sidebarClosed.value) {
-    sidebarWidth.setCollapsed(false)
-    await nextTick()
-  }
-}
-
-/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum. */
-async function showSidebarTab(tab: SidebarTab): Promise<void> {
-  await revealSidebar()
-  await sidePanel.value?.show(tab, true)
-}
-
-/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht. */
-async function searchSessions(): Promise<void> {
-  await revealSidebar()
-  await sidePanel.value?.searchSessions()
-}
-
-/**
- * Strg+F sucht überall Sessions, wie Strg+P Dateien. Nur die Feature-Übersicht hat eine eigene Suche
- * unter Strg+F; mit dem Fokus in der Seitenleiste gilt aber auch dort die Session-Suche.
- */
-function searchesSessions(event: KeyboardEvent): boolean {
-  if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
-  const inSidebar =
-    event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
-  return inSidebar || workflow.view !== 'features'
-}
-
-/** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
-function openFromTree(session: Session): void {
-  leaveList()
-  if (fullscreen.value) void openById(session.id)
-  else void terminals.openSession(session)
-  closeSidebarForSession()
-}
-
-/** „Daneben öffnen“ im Baum: rechts neben dem aktiven Feld; ohne Anordnung wie ein Klick. */
-function openBesideFromTree(session: Session): void {
-  if (!mainView.layout) return openFromTree(session)
-  terminals.openSessionBeside(session.id)
-  closeSidebarForSession()
-}
-
-/** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
-async function openTicketFromTree(path: string): Promise<void> {
-  leaveList()
-  await terminals.back()
-  workflow.openTicket(path)
-  closeSidebar()
-}
-
-/** „Neue Session zum Ticket …“: das Ticket im Board und der Start wie dort mit Optionen. */
-async function newTicketSessionFromTree(path: string): Promise<void> {
-  await openTicketFromTree(path)
-  workflow.requestStart(path, true)
-}
-
-/** Die Breite der Seitenleiste; die Schublade höchstens bis 24 px vor den Rand. */
-const sidebarStyle = computed(() => ({
-  '--sidebar-width': `${sidebarWidth.shown}px`,
-  '--drawer-width': `${drawerWidth(sidebarWidth.width, sidebarWidth.windowWidth)}px`
-}))
-
-/** „Neue Session“ dort, wo man ist, wie die Karte: `true`, wenn ein Worktree den Start übernimmt. */
-const quickStartHere = (): boolean => worktrees.quickStartIn(newSessionWorktree.value, workflow.worktreeDefault)
-
-/** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
-function newSessionFromTree(): void {
-  closeSidebar()
-  if (!quickStartHere()) void newSessions.startNewSession()
-}
-
-/** „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis. */
-function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
-  notices.showNotice(t.value.environment.view[notice])
-}
-
-/** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
-function goTo(command: GoCommand): void {
-  const plan = planGo(command, {
-    // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
-    covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
-    hasLayout: !!mainView.layout,
-    multiplePanes: mainView.isSplit,
-    sessions: tiles.value.map(({ session }) => session),
-    currentId: activeContextSessionId.value,
-    canOpen
-  })
-  switch (plan.do) {
-    case 'nothing':
-      return
-    case 'backToGrid':
-      drag.closePicker()
-      void backToGrid()
-      return
-    case 'features':
-      void showFeaturesFromMenu()
-      return
-    case 'sidebarTab':
-      void showSidebarTab(plan.tab)
-      return
-    case 'openSession':
-      openNextNeedingYou(plan.session)
-      return
-    case 'notice':
-      showGoNotice(plan.notice)
-      return
-    case 'pane':
-      goInPane(plan.action)
-  }
-}
-
-/** Teilen, Vergrößern, Schließen und Nachbarfeld wählen am aktiven Feld (aus `planGo`). */
-function goInPane(action: PaneAction): void {
-  if (action === 'maximize') {
-    mainView.toggleMaximized()
-    return
-  }
-  if (action === 'close') {
-    void terminals.closePane(mainView.activePane)
-    return
-  }
-  if ('focus' in action) {
-    mainView.activateNeighbour(action.focus)
-    return
-  }
-  // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
-  drag.closePicker()
-  mainView.dispatch({ type: 'split', edge: action.split })
-}
-
-/**
- * „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst.
- * `false`, wenn man dort geblieben ist.
- */
-async function showFeaturesFromMenu(): Promise<boolean> {
-  drag.closePicker()
-  await terminals.back()
-  if (!showsFeaturesAfterBack(mainView)) return false
-  workflow.showFeatures()
-  return true
-}
-
-/** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
-const place = computed(() => {
-  if (fullscreen.value || list.value || worktreeShown.value) return undefined
-  return workflow.view ? 'features' : 'grid'
-})
-
-/** „Alle Sessions“ über dem Session-Baum: immer ins Raster, auch aus einem Board. */
-function showGridFromTree(): void {
-  closeSidebar()
-  workflow.close()
-  void backToGrid()
-}
-
-/**
- * Das Plus neben „Alle Sessions“: der Dialog „Neue Session“ über dem Raster, nie
- * über den Features. Aus einer Session, die man aus den Features geöffnet hat,
- * stünde sonst nach dem Vollbild das Feature Backlog darunter. Fragt eine Canvas
- * mit Änderungen und man bleibt, bleibt alles, wie es war.
- */
-async function newSessionDialogFromTree(): Promise<void> {
-  closeSidebar()
-  drag.closePicker()
-  await terminals.back()
-  if (fullscreen.value) return
-  workflow.close()
-  leaveList()
-  newSessions.openDialog()
-}
-
-/** „Features“ über dem Session-Baum, wie „Gehe zu → Features“. */
-function showFeaturesFromTree(): void {
-  closeSidebar()
-  void showFeaturesFromMenu()
-}
-
-/**
- * Das Plus neben „Features“: in die Features und dort „Neues Feature“, denn der
- * Dialog gehört zur Feature-Ansicht (WorkflowView.vue). Bleibt man, wo man war, kein Dialog.
- */
-async function newFeatureFromTree(): Promise<void> {
-  closeSidebar()
-  if (await showFeaturesFromMenu()) workflow.openNewFeature()
-}
-
-/**
- * Der Knopf der Seitenleiste in der Titelzeile (app-rahmen/28) und „Ansicht →
- * Seitenleiste“: im schmalen Fenster die Schublade, im breiten die Spalte.
- */
-async function toggleSidebar(): Promise<void> {
-  if (!drawer.narrow) {
-    sidebarWidth.setCollapsed(!sidebarWidth.collapsed)
-    if (sidebarWidth.collapsed) return
-    // Wie bei der Schublade gleich in den Baum des offenen Reiters.
-    await nextTick()
-    return sidePanel.value?.focusCurrent()
-  }
-  if (drawerVisible.value) return closeSidebar(true)
-  drawer.open = true
   await nextTick()
-  if (!drawerVisible.value) return
-  // Gleich in den Baum des offenen Reiters: Pfeiltasten und Tippen wirken sofort.
-  await sidePanel.value?.focusCurrent()
-}
-
-/** Beim Einklappen geht der Fokus aus der Seitenleiste auf den Knopf, auch wenn ein anderes Fenster einklappt. */
-watch(sidebarClosed, (closed) => {
-  if (closed && document.getElementById('environment-explorer')?.contains(document.activeElement)) drawer.focusToggle()
-})
-
-function closeSidebar(restoreFocus = false): void {
-  if (!drawerVisible.value) return
-  drawer.open = false
-  if (restoreFocus) drawer.focusToggle()
-}
-
-/**
- * Schließt die Schublade, nachdem eine Session geöffnet wurde: Der Fokus geht
- * in deren Terminal, nicht zurück zum Knopf. Solange die Schublade offen ist,
- * ist der Hauptbereich `inert`; erst nach dem Zeichnen nimmt das Terminal ihn an.
- */
-function closeSidebarForSession(): void {
-  if (!drawerVisible.value) return
-  closeSidebar()
-  void nextTick(() => {
-    const field = content.value?.querySelector<HTMLElement>(
-      `[data-pane="${mainView.activePane}"] .xterm-helper-textarea`
-    )
-    // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
-    if (field) field.focus({ preventScroll: true })
-    else drawer.focusToggle()
-  })
-}
-
-function updateDrawerLayout(event: MediaQueryListEvent): void {
-  drawer.narrow = event.matches
-  if (!event.matches) drawer.open = false
-}
-
-/** Strg+F und Esc für die Schublade, im Erfassen; unter einem Overlay kommen sie nicht an (`useWindowKey`). */
-function onKeydown(event: KeyboardEvent): void {
-  if (searchesSessions(event)) {
-    event.preventDefault()
-    event.stopPropagation()
-    void searchSessions()
-    return
-  }
-  if (!closesDrawerOn(event, drawerVisible.value)) return
-  event.preventDefault()
-  closeSidebar(true)
-}
-
-async function focusFilePreview(): Promise<void> {
-  await nextTick()
-  content.value
-    ?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"] .file-preview .body`)
-    ?.focus({ preventScroll: true })
-}
-
-function openFileFromDrawer(): void {
-  if (!drawerVisible.value) return
-  closeSidebar()
-  void focusFilePreview()
-}
-
-function rememberOverviewFocus(event: FocusEvent): void {
-  if (event.target instanceof HTMLElement) overviewFocus = event.target
-}
-
-/** Statt der Liste das Raster, falls eine Liste zu sehen ist. */
-function leaveList(): void {
-  if (list.value) mainView.dispatch({ type: 'grid' })
+  activePane(true)?.focus({ preventScroll: true })
 }
 
 /**
@@ -592,158 +157,59 @@ function leaveList(): void {
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
-  mainView.unpark()
+  await mainView.unpark()
   await nextTick()
-  const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`)
-  const target = pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? pane
-  target?.focus({ preventScroll: true })
+  ;(activePane(true) ?? activePane())?.focus({ preventScroll: true })
 }
 
-function showSessionList(kind: 'archive' | 'ended'): void {
-  workflow.close()
-  mainView.dispatch({ type: 'list', kind })
-}
-
-/** Zeigt sich eine Liste, auch per Zurück und Vor, bekommt ihre Überschrift den Fokus. */
-watch(list, async (kind) => {
-  if (!kind) return
-  await nextTick()
-  if (list.value !== kind || fullscreen.value) return
-  const heading = content.value?.querySelector<HTMLHeadingElement>(`.${kind} h1`)
-  if (heading) {
-    heading.tabIndex = -1
-    heading.focus({ preventScroll: true })
-  }
-})
-
+/**
+ * Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board; von
+ * einer Seite selbst zurück ins Raster. Der Fokus kommt zurück, wenn das Raster da ist.
+ */
 async function backToGrid(): Promise<void> {
-  // Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board.
-  // Vom Board selbst zurück ins Raster.
-  if (!fullscreen.value) {
-    workflow.close()
-    leaveList()
-    leaveWorktree()
-  }
-  // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
-  await terminals.back()
+  await mainView.navigate(fullscreen.value ? { type: 'park' } : { type: 'grid' })
   await nextTick()
-  if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
-  if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
-    overviewFocus.focus()
-  } else focusTopHeading()
-}
-
-/** Die Überschrift über dem Raster: die aller Sessions oder die des gezeigten Worktrees. */
-function focusTopHeading(): void {
-  rasterTop.value?.focusHeading()
+  if (fullscreen.value || mainView.page || newSessionOpen.value || drawerVisible.value) return
+  overview.value?.restoreFocus()
 }
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
+// Strg+Umschalt+` öffnet eine Shell (terminal/46).
+useNewTerminalKey(() => shells.openNew())
 
-// Der Dialog liegt über dem Raster.
-watch(
-  () => dialogs.dialogOpen,
-  (open) => {
-    if (open) leaveList()
-  }
-)
-
-// Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
-// Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
-watch(
-  () => store.inRaster,
-  async () => {
-    const focused = document.activeElement
-    if (!(focused instanceof HTMLElement) || focused === document.body) return
-    await nextTick()
-    // Ohne Scrollen: Das Raster bleibt, wo es ist.
-    if (document.activeElement === document.body) focused.focus({ preventScroll: true })
-  }
-)
+// Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
+watch(newSessionOpen, (open) => {
+  if (open && isSimplePage(mainView.page)) void mainView.navigate({ type: 'grid' })
+})
 
 // Bricht man ab oder lässt irgendwo sonst los, geht die Ansicht zurück ins
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
-const endFileDrag = (): void => drag.fileDragEnded()
-useWindowKey(onKeydown, { capture: true })
-let stopToggle: (() => void) | undefined
-onMounted(() => {
-  stopToggle = drawer.handleToggle(toggleSidebar)
-  drawerLayout.addEventListener('change', updateDrawerLayout)
-  window.addEventListener('dragend', endFileDrag)
-  window.addEventListener('drop', endFileDrag)
-})
-onBeforeUnmount(() => {
-  stopToggle?.()
-  drawer.open = false
-  drawerLayout.removeEventListener('change', updateDrawerLayout)
-  window.removeEventListener('dragend', endFileDrag)
-  window.removeEventListener('drop', endFileDrag)
-})
+useDomEvent('window', 'dragend', () => drag.fileDragEnded())
+useDomEvent('window', 'drop', () => drag.fileDragEnded())
 
-let stopGo: (() => void) | undefined
-let stopNotices: (() => void) | undefined
-let stopSidebarToggle: (() => void) | undefined
-onMounted(() => {
-  edits.follow()
-  deleting.follow()
-  terminals.follow()
-  newSessions.follow()
-  // Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
-  newSessions.onQuickStart(quickStartHere)
-  dialogs.follow()
-  sessionMenu.follow()
-  entryMenu.follow()
-  workflow.follow()
-  worktrees.follow()
-  store.follow()
-  layoutMemory.follow()
-  sidebarWidth.follow()
-  stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
-  stopGo = api.go.onRequested(goTo)
-  // Meldungen des Hauptprozesses für dieses Fenster (U8).
-  stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
+// Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
+onMounted(() => void shells.restore())
+// Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
+newSessions.onQuickStart(useQuickStartHere())
+useEnvironmentFollowers({
+  'sidebar-toggle': () => void toggleSidebar(),
+  ...useGoCommands({
+    backToGrid,
+    showSidebarTab,
+    reveal: (sessionId) => sidePanel.value?.reveal(sessionId),
+    sessions: () => overview.value?.tileSessions() ?? [],
+    currentId: () => activeContextSessionId.value
+  })
 })
 // Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
 watch(
   () => props.environment.path,
-  () => workflow.withoutEpic()
+  () => navigation.withoutEpic()
 )
-onBeforeUnmount(() => {
-  workflow.withoutEpic()
-  stopGo?.()
-  stopNotices?.()
-  stopSidebarToggle?.()
-})
-
-/** Was das Raster zeigt: alle laufenden Sessions oder die des gezeigten Worktrees. */
-const rasterShown = computed(() =>
-  worktreeShown.value && store.inRaster ? sessionsIn(store.inRaster, worktreeShown.value.path) : store.inRaster
-)
-/** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */
-const counts = computed(() => statusCounts(store.sessions, rasterShown.value))
-const showCounts = computed(() => countsShown(rasterShown.value, counts.value))
-/** Die Zähler filtern das Raster, je Fenster (U6). */
-const {
-  filter: statusFilter,
-  toggle: toggleFilter,
-  clear: clearFilter,
-  filteredOut
-} = useStatusFilter(() => counts.value)
-/** „Alle zeigen“ hebt den Filter auf; der Fokus geht an den Zähler, der ihn gesetzt hatte (F14). */
-async function showAll(): Promise<void> {
-  const status = clearFilter()
-  await nextTick()
-  overview.value?.querySelector<HTMLElement>(`.counts .status-${status} .count-filter`)?.focus()
-}
-/** Esc im Raster hebt einen Filter auf (F14). Ohne Filter geht Esc weiter. */
-function clearFilterOnEscape(event: KeyboardEvent): void {
-  if (!clearsFilterOn(event, statusFilter.value)) return
-  event.preventDefault()
-  void showAll()
-}
+onBeforeUnmount(() => navigation.withoutEpic())
 </script>
 
 <template>
@@ -768,71 +234,24 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :environment-name="environment.name"
         :environment-path="environment.path"
         :current-id="activeContextSessionId"
-        :narrow="drawer.narrow"
-        @open-file="openFileFromDrawer"
-        @open="openFromTree"
-        @open-beside="openBesideFromTree"
-        @open-ticket="openTicketFromTree"
-        @new-ticket-session="newTicketSessionFromTree"
-        @new-session="newSessionFromTree"
-        :place="place"
-        @all-sessions="showGridFromTree"
-        @features="showFeaturesFromTree"
-        @new-session-dialog="newSessionDialogFromTree"
-        @new-feature="newFeatureFromTree"
-        @open-worktree="openWorktree"
       />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div ref="content" class="content">
-        <!--
-        Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
-        und die Kacheln samt Terminals behalten Platz und Größe.
-      -->
-        <div
+        <SessionOverview
           ref="overview"
-          class="overview"
-          :class="{ hidden: overviewHidden }"
-          @focusin="rememberOverviewFocus"
-          @keydown="clearFilterOnEscape"
-        >
-          <RasterTop
-            ref="rasterTop"
-            :worktree="worktreeShown"
-            :environment-path="environment.path"
-            :counts="counts"
-            :show-counts="showCounts"
-            :status-filter="statusFilter"
-            @back="backToGrid"
-            @list="showSessionList"
-            @open-layout="openArrangement"
-            @toggle="toggleFilter"
-            @show-all="showAll"
-          />
-          <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
-            <NewSessionCard :worktree="newSessionWorktree" />
-            <RasterNotice :empty="noticeEmpty" />
-            <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
-            <SessionTile
-              v-for="tile in tiles"
-              :key="tile.key"
-              :class="{ 'filtered-out': tileHidden(tile.session) }"
-              :session="tile.session"
-              :without-worktree="inWorktreeView"
-              :provisional="tile.provisional"
-              @open="openTile(tile)"
-              @slot="setTileSlot"
-            />
-          </div>
-          <WorktreeEnded :sessions="endedInWorktree" @open="openFromTree" />
-        </div>
-        <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
-        <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-        <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
+          :hidden="fullscreen || !!mainView.page"
+          :environment-path="environment.path"
+          @back="backToGrid"
+          @open-layout="openArrangement"
+          @slot="(id, slot) => setSlot(tileSlots, id, slot)"
+          @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
+        />
+        <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
+        <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
         <PaneTerminal
           v-if="mainView.newSessionShown"
-          ref="baseTerminal"
           :placement="undefined"
           :placement-style="undefined"
           headed
@@ -840,7 +259,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           :sessions="sessions"
           :build="baseSteps"
           fade="steps"
-          :failure="baseFailure"
+          :failure="terminals.newSession?.failure"
           :pane="undefined"
           takes-keys
           :start-request-id="startRequestId"
@@ -850,11 +269,16 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           @anyway="newSessions.startAnyway"
           @run="newSessions.runSetup"
           @cancel="newSessions.cancelNewSession"
-          @key="typeAheadBase"
+          @key="(event) => terminals.typeAhead(event, undefined)"
         />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
-        <LayoutArea v-if="mainView.arrangement" :sessions="sessions" @back="backToGrid" @stage="setPaneStage" />
-        <SessionPicker v-if="drag.pickerOpen" :sessions="rasterSessions" />
+        <LayoutArea
+          v-if="mainView.arrangement"
+          :sessions="sessions"
+          @back="backToGrid"
+          @stage="(pane, stage) => setSlot(paneStages, pane, stage)"
+        />
+        <SessionPicker v-if="drag.pickerOpen" :sessions="store.inRaster ?? []" />
         <EnvironmentDialogs @open-found="openFound" />
         <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
         <div class="parking" inert>
@@ -862,8 +286,15 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             v-for="id in terminals.openIds"
             :key="terminalKey(id)"
             :session-id="id"
-            :fullscreen="inPane(id)"
+            :fullscreen="mainView.paneOfTerminal(id) !== undefined"
             :target="targetOf(id)"
+          />
+          <ShellTerminal
+            v-for="shell in shells.shells"
+            :key="`shell:${shell.id}`"
+            :shell-id="shell.id"
+            :fullscreen="shells.paneOf(shell.id) !== undefined"
+            :target="shellTargetOf(shell.id)"
           />
         </div>
       </div>
@@ -955,27 +386,10 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 }
 
 /* `.fullscreen` ist die Wurzel von PaneTerminal.vue; sie trägt auch den Scope dieser Datei. */
-.overview,
 .fullscreen {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.overview {
-  --overview-padding: var(--page-inline);
-  overflow: auto;
-  /* Kommt oder geht die Scrollleiste, etwa mit einem Filter, bleibt das Raster stehen (F27). */
-  scrollbar-gutter: stable;
-}
-
-.overview.hidden {
-  --status-motion: paused;
-}
-
-.hidden,
-.parking {
-  visibility: hidden;
 }
 
 .parking {
@@ -983,43 +397,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
   width: 0;
   height: 0;
   overflow: hidden;
-}
-
-/* `.top` ist die Wurzel von OverviewTop.vue: Breite und Abstände wie beim Raster. */
-.top,
-.raster {
-  box-sizing: border-box;
-  width: 100%;
-  padding-inline: var(--overview-padding);
-}
-
-.top {
-  padding-top: var(--page-top);
-}
-
-/* Nur unsichtbar: Die Kachel bleibt im Raster, ihr Terminal angehängt. */
-.raster > .filtered-out {
-  display: none;
-}
-
-/*
- * So viele Spalten, wie Platz ist (U6). 428 px: Mit dem Maßstab 0,64 der
- * Vorschau (TerminalPane.vue) zeigt eine Kachel 80 Spalten des Terminals
- * (80 × 7,62 px × 0,64 + Ränder), und bei 1200 × 800 bleiben es zwei Spalten.
- */
-.raster {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
-  grid-auto-rows: minmax(240px, auto);
-  align-content: start;
-  gap: 14px;
-  padding-bottom: 36px;
-}
-
-/* Noch keine Sessions: eine Spalte, die Karte so breit wie eine Kachel und nur so hoch wie nötig, der Hinweis darunter. */
-.raster.empty {
-  grid-template-columns: minmax(0, 428px);
-  grid-auto-rows: auto;
+  visibility: hidden;
 }
 
 @media (max-width: 760px) {
@@ -1052,16 +430,6 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 
   .explorer.drawer-open {
     display: flex;
-  }
-}
-
-@container (max-width: 560px) {
-  .overview {
-    --overview-padding: 14px;
-  }
-  .raster {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
   }
 }
 </style>

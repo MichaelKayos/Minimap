@@ -8,6 +8,7 @@
  * Funktionen: Lesen und Schreiben des Textes, Zusammenführen, Standard und
  * Zielspalte je Einstieg.
  */
+import { childEntry, ROOT_ENTRY } from '../brands'
 import type { FileProblem } from '../file-problem'
 import { toLf } from '../text-shape'
 import { MAX_PROMPT_TEMPLATE } from './config'
@@ -19,7 +20,8 @@ import { isReservedName } from './paths'
  * Die Einstiege, an denen eine Session mit einer Vorlage startet:
  * `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom
  * Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session`
- * (Knopf „Neue Session“ im Board eines Features) und `session` (Session ohne
+ * (Knopf „Neue Session“ im Board eines Features), `epic-session` (Menü einer
+ * Epic-Karte, workflow-board/57) und `session` (Session ohne
  * Feature: „Neue Session“ im Session-Raster und „Neue Session mit Datei…“ im
  * Explorer, session-templates/07 und 08) und `worktree` („Zusammenführen …“
  * an einem Worktree, worktree-management/10).
@@ -31,6 +33,7 @@ export const templateEntries = [
   'new-bug',
   'new-feature',
   'feature-session',
+  'epic-session',
   'session',
   'worktree'
 ] as const
@@ -55,7 +58,7 @@ export type TemplateOrigin = 'repo' | 'local' | 'builtin'
 export type TemplateFileOrigin = Exclude<TemplateOrigin, 'builtin'>
 
 /** Der Ordner der Repo-Vorlagen, relativ zum geöffneten Ordner. */
-export const REPO_TEMPLATES_PATH = '.minimap/templates'
+export const REPO_TEMPLATES_PATH = childEntry(ROOT_ENTRY, '.minimap', 'templates')
 /** Der Ordner der lokalen Vorlagen im Benutzerdatenordner der App, neben `workflow.json`. */
 export const LOCAL_TEMPLATES_FOLDER = 'templates'
 

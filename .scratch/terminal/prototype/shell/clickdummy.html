@@ -587,7 +587,7 @@ function openItem (ref) {
 function newShell (folder) {
   const sh = { id: 't' + (++S.seq), kind: 'shell', order: S.seq, osc: null, folder: folder || '', state: 'open', code: null, running: null, since: new Date().toTimeString().slice(0, 5), lines: [] }
   S.shells.push(sh)
-  writeLog('PTY-Port (terminal/29)', (S.os === 'win'
+  writeLog('PTY-Port (terminal/42)', (S.os === 'win'
     ? 'starte pwsh.exe -NoLogo (pwsh auf PATH, sonst powershell.exe)\n'
     : 'starte $SHELL -l (zsh)\n') + 'Ordner: ' + absFolder(sh) + '\nUmgebung bereinigt wie für claude (terminal/06), ohne Claude-Zusätze\nFenster-Bereich: endet mit dem Fenster')
   openItem(sh.id)
@@ -641,7 +641,7 @@ function toggleMax (id) {
 function removeShell (id, why) {
   const sh = byId(id)
   S.shells = S.shells.filter((x) => x.id !== id)
-  writeLog('PTY-Port (terminal/30, terminal/25)', 'beende Prozessbaum von „' + shellTitle(sh) + '“' + (sh.running ? ' (mit ' + sh.running + ')' : '') + '\n' + (S.os === 'win' ? 'Job-Objekt schließen' : 'SIGHUP an die Prozessgruppe, nach 1 s SIGKILL') + '\nGrund: ' + why)
+  writeLog('PTY-Port (terminal/43, terminal/25)', 'beende Prozessbaum von „' + shellTitle(sh) + '“' + (sh.running ? ' (mit ' + sh.running + ')' : '') + '\n' + (S.os === 'win' ? 'Job-Objekt schließen' : 'SIGHUP an die Prozessgruppe, nach 1 s SIGKILL') + '\nGrund: ' + why)
   if (inLayout(id)) dropRef(id)
   else render()
 }
@@ -651,12 +651,12 @@ function endShell (sh, code) {
   sh.osc = null
   if (code === 0) {
     S.shells = S.shells.filter((x) => x.id !== sh.id)
-    writeLog('Shell endete (terminal/30)', '„exit“ mit Code 0: Kachel und Feld verschwinden')
+    writeLog('Shell endete (terminal/43)', '„exit“ mit Code 0: Kachel und Feld verschwinden')
     if (inLayout(sh.id)) return dropRef(sh.id)
   } else {
     sh.state = 'ended'
     sh.code = code
-    writeLog('Shell endete (terminal/30)', 'Code ' + code + ': Kachel und Feld bleiben mit „beendet (Code ' + code + ')“')
+    writeLog('Shell endete (terminal/43)', 'Code ' + code + ': Kachel und Feld bleiben mit „beendet (Code ' + code + ')“')
   }
   render()
 }
@@ -666,7 +666,7 @@ function reopen (id) {
   sh.state = 'open'
   sh.code = null
   sh.lines = []
-  writeLog('PTY-Port (terminal/30)', 'neue Shell an derselben Stelle, Ordner ' + absFolder(sh))
+  writeLog('PTY-Port (terminal/43)', 'neue Shell an derselben Stelle, Ordner ' + absFolder(sh))
   render()
   focusPrompt()
 }
@@ -682,7 +682,7 @@ function runCommand (sh, cmd) {
     sh.running = 'npm run dev'
     sh.osc = 'npm run dev'
     sh.lines.push(line('> minimap@0.1.0 dev'), line('> electron-vite dev'), line(''), line('  ✓ main and preload built in 790 ms', 'ok'), line('  ➜  Local:   http://localhost:5173/'))
-    writeLog('Titel (terminal/34)', 'OSC 2 gesetzt: „npm run dev“')
+    writeLog('Titel (terminal/47)', 'OSC 2 gesetzt: „npm run dev“')
     return render()
   }
   if (c === 'git status') {
@@ -775,7 +775,7 @@ function answerDialog (answer) {
   if (d.kind === 'close') return removeShell(d.id, 'Rückfrage beim Schließen bestätigt')
   const n = openShells().length
   const what = { quit: 'Minimap beendet', reload: 'Seite neu geladen', window: 'Fenster geschlossen' }[d.kind]
-  writeLog('Fenster-Bereich endet (terminal/31)', what + (d.kind === 'quit' ? (answer === 'keep' ? ', Sessions laufen im Hintergrund weiter' : ', laufende Session beendet') : '') + '\n' + plural(n, 'Shell', 'Shells') + ': Prozessbaum beendet')
+  writeLog('Fenster-Bereich endet (terminal/44)', what + (d.kind === 'quit' ? (answer === 'keep' ? ', Sessions laufen im Hintergrund weiter' : ', laufende Session beendet') : '') + '\n' + plural(n, 'Shell', 'Shells') + ': Prozessbaum beendet')
   S.shells = []
   S.layout = null
   S.gone = what
@@ -1207,7 +1207,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   const mod = (e.ctrlKey || e.metaKey) && e.shiftKey
-  // „Neues Terminal“: Strg+Umschalt+` (Ticket 33). Physische Taste, wie ein Accelerator sie sähe.
+  // „Neues Terminal“: Strg+Umschalt+` (Ticket 46). Physische Taste, wie ein Accelerator sie sähe.
   if (mod && e.code === 'Backquote') { e.preventDefault(); newShell(''); return }
   // Kürzel der Felder (app-rahmen/36, Q15), nur in der Anordnung.
   if (mod && S.view === 'layout' && S.layout) {

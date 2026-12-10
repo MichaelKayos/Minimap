@@ -1,4 +1,5 @@
 /** Tatsächliche Schritte der Session-Operationen im Hauptprozess. */
+import type { SessionId } from './brands'
 /**
  * `worktree`: Minimap legt den Worktree an (worktree-management/04); `copying`
  * und `setup`: kopiert die Dateien nach `.worktreeinclude` und führt die Befehle
@@ -9,6 +10,6 @@ export type StopPhase = 'checking' | 'confirming' | 'disconnecting' | 'verifying
 
 export type SessionProgress =
   | { kind: 'start'; requestId: number; phase: StartPhase }
-  | { kind: 'stop'; requestId: number; sessionId: string; phase: StopPhase }
+  | { kind: 'stop'; requestId: number; sessionId: SessionId; phase: StopPhase }
   /** Ausgabe der Befehle, die einen neuen Worktree vorbereiten (worktree-management/06), in Stücken. */
   | { kind: 'output'; requestId: number; text: string }

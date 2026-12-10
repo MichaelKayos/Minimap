@@ -11,11 +11,14 @@ import type { Environment, RecentEnvironment } from '../../src/shared/environmen
 import type { ExplorerEntry, ExplorerListing, PreviewUpdate } from '../../src/shared/explorer'
 import { messagesFor } from '../../src/shared/i18n'
 import type { Session } from '../../src/shared/session'
+import { settingDefaults } from '../../src/shared/settings'
 import type { SetupStatus } from '../../src/shared/setup/model'
 import { defaultConfig } from '../../src/shared/workflow/config'
 import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../../src/shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../src/shared/workflow/prompt'
 import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
+import { entryPath } from '../../src/shared/brands'
+import { sid } from '../fakes/session-id'
 
 /** Welche Ansicht das Fenster zeigt: die Umgebung oder die Startseite ohne Umgebung. */
 export type WebView = 'environment' | 'start'
@@ -29,7 +32,7 @@ const recent: RecentEnvironment[] = [
 const hour = 60 * 60 * 1000
 const sessions: Session[] = [
   {
-    id: 'sitzung-1',
+    id: sid('sitzung-1'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 8, 7, 30),
     archived: false,
@@ -44,7 +47,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-2',
+    id: sid('sitzung-2'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 8, 6, 0),
     archived: false,
@@ -58,7 +61,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-3',
+    id: sid('sitzung-3'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 7, 12, 0),
     archived: false,
@@ -72,7 +75,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-4',
+    id: sid('sitzung-4'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 5, 12, 0) - hour,
     archived: false,
@@ -108,7 +111,7 @@ const configState: WorkflowConfigState = { config, source: 'local' }
 
 const feature: Feature = {
   id: 'anmeldung',
-  path: '.scratch/anmeldung',
+  path: entryPath('.scratch/anmeldung'),
   title: 'Anmeldung',
   description: 'Wie sich Nutzer anmelden.',
   hasSpec: true,
@@ -117,12 +120,13 @@ const feature: Feature = {
   sunset: false,
   sunsetReason: '',
   epic: '',
+  sessions: [],
   specHash: 'spec'
 }
 
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {
   return {
-    path: `.scratch/anmeldung/issues/${number}.md`,
+    path: entryPath(`.scratch/anmeldung/issues/${number}.md`),
     feature: feature.id,
     number,
     title,
@@ -183,6 +187,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
     explorer,
     preview,
     setup,
+    settings,
     workflow,
     clipboard
   } = contract
@@ -197,7 +202,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(clipboard.writeText, same({ ok: true }))
   answer(app.environment, same(view === 'start' ? null : environment))
   answer(app.language, same('de'))
-  answer(app.sidebarWidth, same(null))
+  answer(settings.all, settingDefaults)
   answer(environments.recent, same(recent))
   answer(sessionRoutes.list, () => ({ revision: ++revision, sessions: view === 'start' ? [] : sessions }))
   answer(
@@ -209,13 +214,10 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(newSession.choices, same({ folder: '' }))
   answer(newSession.folders, same({ folders: ['.scratch', 'docs', 'src'], truncated: false }))
   answer(newSession.claudeDefaults, same({}))
-  answer(terminal.attach, same(true))
+  answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
-  answer(preview.autoSave, same(false))
   answer(setup.status, same(status))
   answer(workflow.config, same(configState))
-  answer(workflow.preferences, same({ openOnly: false, layout: 'board' }))
-  answer(workflow.backlogCollapsed, same({}))
   answer(workflow.pendingLinks, same([]))
   answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
   answer(workflow.checkRoot, same(null))

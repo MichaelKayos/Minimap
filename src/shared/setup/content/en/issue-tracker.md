@@ -34,6 +34,7 @@ description: "One sentence: what the feature is or does for the user."
 - `description` is one sentence, without Markdown, at most about 160 characters. It is read **only** from the frontmatter; the board does not fall back to the first paragraph, so a spec without it shows no description. Do not repeat it as a paragraph in the body.
 - Write both as double-quoted strings.
 - `epic: "<id>"` is an optional line that puts the feature into an epic listed under `epics` in `.minimap/workflow.json`. Leave it out when the feature has no epic.
+- `sessions: ["<id>", …]` lists Claude Code sessions linked to the feature itself rather than to one of its tickets. The board writes it; leave it as it is.
 - A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
 
 ### Ticket: `issues/<NN>-<slug>.md`
@@ -98,7 +99,7 @@ The board's columns, status mapping and base folder are shared with the team in 
 
 ### Session templates: `.minimap/templates/`
 
-A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (a session without a feature), `worktree` ("Merge …" on a worktree). When the session starts in a worktree, Minimap fills in `{{worktree}}` (its name), `{{branch}}` and `{{base}}`; otherwise they stay empty. Skills are written into the prompt text (`/grilling …`).
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (a session in an epic), `session` (a session without a feature), `worktree` ("Merge …" on a worktree). When the session starts in a worktree, Minimap fills in `{{worktree}}` (its name), `{{branch}}` and `{{base}}`; otherwise they stay empty. Skills are written into the prompt text (`/grilling …`).
 
 ### Worktree preparation: `.worktreeinclude` and `.minimap/worktree.json`
 

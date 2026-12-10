@@ -10,6 +10,7 @@
  */
 import { lstat, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { absolutePath, entryPath, type EntryPath } from '../../../shared/brands'
 import { containsPath } from '../../../shared/path-containment'
 import { entryNamesAllowed, relativePath } from '../../../shared/workflow/paths'
 import type { LinkTarget, Resolved } from '../../ports/environment-files'
@@ -42,7 +43,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   } catch (error) {
     return unreachable(error)
   }
-  const path = join(folder, basename(full))
+  const path = absolutePath(join(folder, basename(full)))
   if (!inside(environmentPath, path)) return { kind: 'outside' }
   let info: Awaited<ReturnType<typeof lstat>>
   try {
@@ -50,7 +51,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   } catch (error) {
     return codeOf(error) === 'ENOENT' ? { kind: 'absent', path } : unreachable(error)
   }
-  const target = await realpath(path).catch(() => undefined)
+  const target = await realpath(path).then(absolutePath, () => undefined)
   if (target === undefined) return { kind: 'link', path, to: 'missing' }
   if (!inside(environmentPath, target)) return { kind: 'link', path, to: 'outside' }
   // Die Umgebung selbst unter anderem Namen, etwa `../UMGEBUNG` unter Windows
@@ -62,7 +63,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   ) {
     return { kind: 'outside' }
   }
-  return { kind: 'entry', path, target }
+  return { kind: 'entry', path, target, entry: entryPath(entry) }
 }
 
 /**
@@ -85,7 +86,7 @@ export async function linkTarget(environmentPath: string, path: string): Promise
  * löste `checkReference` die Umgebung selbst noch einmal auf und nahm damit
  * auch eine Umgebung hinter einem Verweis, die `resolve` ablehnt.
  */
-export async function checkReference(environmentPath: string, path: string): Promise<string | undefined> {
+export async function checkReference(environmentPath: string, path: string): Promise<EntryPath | undefined> {
   const relative = relativePath(path)
   if (!relative) return undefined
   const parts = relative.split('/')

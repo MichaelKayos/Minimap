@@ -3,8 +3,8 @@
  * ⋯ in der Kopfzeile eines Feldes (app-rahmen/38, Plan „Kopfzeile eines
  * Feldes“): öffnet die Aktionen des Feldes als Menü in der Oberfläche
  * (`ContextMenu.vue`). Jedes Feld hat das Raster-Popup, Rechts teilen, Unten
- * teilen und, wenn mehr als eins offen ist, Feld schließen; was nur eine Session
- * kann (Umbenennen, Beenden), steht davor. Die Einträge kommen aus dem Register
+ * teilen und, wenn mehr als eins offen ist, Feld schließen; Umbenennen steht
+ * davor, Beenden ganz am Ende. Die Einträge kommen aus dem Register
  * (`paneMenuCommands`, technik/140). Schließt das Menü mit Esc oder Tab, kommt
  * der Fokus zurück an ⋯.
  */
@@ -14,15 +14,15 @@ import type { PaneId } from '../../../../shared/pane'
 import { renameBlock, type Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems } from '../../shell/menu-items'
+import { toMenuItems } from '../../menus/menu-items'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import AppIcon from './AppIcon.vue'
-import ContextMenu from './ContextMenu.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -59,7 +59,7 @@ const items = computed(() => {
     maximized: view.maximized === pane
   }
   const split = (edge: 'right' | 'bottom'): void => {
-    if (pane !== undefined) view.dispatch({ type: 'split', pane, edge })
+    if (pane !== undefined) void view.navigate({ type: 'split', pane, edge })
   }
   return toMenuItems(menuEntries(paneMenuCommands, t.value, state, api.host.id), {
     'pane-rename': () => session && dialogs.openRename(session),
@@ -89,7 +89,7 @@ function close(restoreFocus: boolean): void {
   <button
     ref="button"
     type="button"
-    class="button quiet pane-more"
+    class="button quiet square pane-more"
     :title="t.environment.pane.more"
     :aria-label="t.environment.pane.more"
     aria-haspopup="menu"
@@ -102,14 +102,3 @@ function close(restoreFocus: boolean): void {
     <ContextMenu :items="items" :x="at.x" :y="at.y" :label="t.environment.pane.menu" @close="close" />
   </Teleport>
 </template>
-
-<style scoped>
-.pane-more {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-</style>

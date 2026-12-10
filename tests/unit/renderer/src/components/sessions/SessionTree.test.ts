@@ -1,39 +1,33 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { renderHtml } from '../render.testutil'
-import { fakeApi } from '../../../../api-module'
-import SessionTree from '../../../../../../src/renderer/src/components/sessions/SessionTree.vue'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { renderHtml, sortClasses, squeeze } from '../render.testutil'
+import { fakeApi } from '@tests/unit/api-module'
+import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
+import { session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
-vi.mock('../../../../../../src/renderer/src/stores/workflow', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../../../../src/renderer/src/stores/workflow')>()
-  return { ...original, useWorkflowStore: () => board }
+vi.mock('@src/renderer/src/stores/workflow-state', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@src/renderer/src/stores/workflow-state')>()
+  return { ...original, useWorkflowStateStore: () => board }
 })
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({
+  buildSession({
     id,
     title: `Titel ${id}`,
     status: 'running',
     location: 'background',
     lastActivity: NOW,
-    archived: false,
     ...extra
-  }) as Session
+  })
 
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
-/** Die Klassen eines Elements sortiert: Ihre Reihenfolge hängt davon ab, ob sie aus dem Template oder vom Aufrufer kommen. */
-const sortClasses = (html: string): string =>
-  html.replace(
-    /class="([^"]*)"/g,
-    (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`
-  )
 const render = async (props: Record<string, unknown> = {}): Promise<string> =>
   sortClasses(squeeze(await renderHtml(SessionTree, props)))
 
@@ -110,10 +104,12 @@ describe('SessionTree', () => {
 
   it('zeigt Ticket, Sessions, „Ohne Ticket“ und „n beendet“ als Baum', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
-    board.tickets = [{ path: 'issues/01.md', feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: ['a'] }]
+    board.tickets = [
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: sids('a') }
+    ]
     useSessionsStore().sessions = [
       session('a', { status: 'needs-you', waitingFor: 'permission prompt' }),
-      session('b', { startedFrom: 'a', subagents: [{}, {}] as never }),
+      session('b', { startedFrom: sid('a'), subagents: [{}, {}] as never }),
       session('c', { status: 'free' }),
       session('d', { status: 'ended', location: 'nowhere' })
     ]
@@ -137,7 +133,7 @@ describe('SessionTree', () => {
       style: '--depth:0;'
     })
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot status-dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
     )
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
@@ -152,7 +148,7 @@ describe('SessionTree', () => {
       style: '--depth:1;'
     })
     expect(rowHtml(html, 'data-key="s:a"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title">Titel a<\/span> <span class="dot" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title">Titel a<\/span> <span class="dot status-dot" aria-hidden="true"> <\/span> <\/li>$/
     )
 
     // Ohne Kinder: kein Pfeil, kein aria-expanded; Subagents im Namen.
@@ -164,7 +160,7 @@ describe('SessionTree', () => {
     })
     expect(child).not.toHaveProperty('aria-expanded')
     expect(rowHtml(html, 'data-key="s:b"')).toContain(
-      '<span class="chevron" aria-hidden="true"> </span> <span class="title">Titel b</span> <span class="dot" aria-hidden="true"> </span> </li>'
+      '<span class="chevron" aria-hidden="true"> </span> <span class="title">Titel b</span> <span class="dot status-dot" aria-hidden="true"> </span> </li>'
     )
 
     // „Ohne Ticket“: Überschrift mit Tooltip, ohne Punkt.
@@ -233,8 +229,8 @@ describe('SessionTree', () => {
   it('zeigt mehrere Tickets eines Features unter der Überschrift des Features', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
     board.tickets = [
-      { path: 'issues/02.md', feature: 'baum', number: '02', title: 'Zwei', sessions: ['b'] },
-      { path: 'issues/01.md', feature: 'baum', number: '01', title: 'Eins', sessions: ['a'] }
+      { path: entryPath('issues/02.md'), feature: 'baum', number: '02', title: 'Zwei', sessions: sids('b') },
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Eins', sessions: sids('a') }
     ]
     useSessionsStore().sessions = [session('a'), session('b', { status: 'needs-you' })]
     const html = await render()
@@ -245,7 +241,7 @@ describe('SessionTree', () => {
       'aria-label': 'Baum, 1 braucht dich'
     })
     expect(rowHtml(html, 'data-key="f:baum"')).toContain(
-      '<span class="title" title="Baum">Baum</span> <span class="dot status-needs-you" aria-hidden="true"> </span> </li>'
+      '<span class="title" title="Baum">Baum</span> <span class="dot status-dot status-needs-you" aria-hidden="true"> </span> </li>'
     )
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toContain(
       '<span class="title" title="01 Eins"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> </li>'

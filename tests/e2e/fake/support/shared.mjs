@@ -5,6 +5,7 @@ import {
   defaultTimeout,
   expect,
   find,
+  findAll,
   inPage,
   page,
   screenshot,
@@ -99,6 +100,10 @@ export async function lockTicket(file) {
  * Einträge. Danach `restoreMenus` aufrufen.
  */
 export const insertLabel = 'In Session einfügen'
+/** Mit einem Ziel nennt der Eintrag die Session: „In „…“ einfügen“ (app-rahmen/39). */
+const isInsertLabel = (label) => label === insertLabel || /^In „.+“ einfügen$/.test(label)
+/** Der wählbare Eintrag „In … einfügen“ in den Einträgen eines Menüs, sonst `undefined`. */
+export const enabledInsert = (items) => items.find(([label, enabled]) => isInsertLabel(label) && enabled)?.[0]
 export async function menuOf(row) {
   await host.contextMenu.capture()
   // Eine ausgegraute Zeile (aria-disabled) lässt Playwright sonst nicht anklicken; die Maus kann es.
@@ -277,6 +282,18 @@ export async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSH
 
 export const preview = () => find('[aria-label="Inhalt der Datei"]')
 export const coloredCode = () => find('.code span[style*="color"]', preview())
+
+/**
+ * Schließt alle Felder außer dem aktiven: Seit terminal/35 kommt eine geöffnete Datei in ein neues
+ * Feld neben dem aktiven. Fälle, die eine Vorschau nach der anderen prüfen, behalten so genau eine.
+ */
+export async function closeOtherFields() {
+  // Erst wenn das neue Feld steht, gibt es etwas zu schließen.
+  await expect(find('section.field.active')).toBeAttached()
+  const others = () => findAll('section.field:not(.active) button[aria-label="Feld schließen"]')
+  while ((await others().count()) > 0) await others().first().click()
+  await expect(findAll('section.field')).toHaveCount(1)
+}
 export async function expectGrid() {
   // Die Anordnung bleibt hinter dem Raster stehen, nur unsichtbar (app-rahmen/43).
   await expect(preview()).not.toBeVisible()

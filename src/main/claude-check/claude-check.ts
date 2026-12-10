@@ -2,12 +2,13 @@
 import type { ClaudeCheckResult, ClaudeProblem } from '../../shared/claude-check'
 import { commandNames, isAgentList, isAttachHelp } from '../../shared/claude/claude-cli'
 import type { ClaudeCli, ShellResult } from '../ports/claude-cli'
+import type { Logger } from '../ports/logger'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Messages } from '../../shared/i18n'
 import { messages } from '../../shared/i18n/current'
 
 type CheckPlatform = Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>
-type CheckCli = Pick<ClaudeCli, 'probeList' | 'probeAttach'>
+type CheckCli = Pick<ClaudeCli, 'probeList' | 'probeAttach' | 'version'>
 
 interface Step {
   command: string
@@ -43,7 +44,11 @@ const steps: Step[] = [
 ]
 
 /** Führt die Schritte nacheinander aus und hört beim ersten Fehler auf. */
-export async function checkClaude(platform: CheckPlatform, cli: CheckCli): Promise<ClaudeCheckResult> {
+export async function checkClaude(
+  platform: CheckPlatform,
+  cli: CheckCli,
+  log?: Pick<Logger, 'info'>
+): Promise<ClaudeCheckResult> {
   const fixes: Record<Step['fix'], ClaudeProblem['fix']> = {
     install: { kind: 'install', command: platform.claudeInstallCommand },
     update: { kind: 'update', command: 'claude update' }
@@ -67,5 +72,12 @@ export async function checkClaude(platform: CheckPlatform, cli: CheckCli): Promi
       )
     }
   }
+  if (log) await logVersion(cli, log)
   return { ok: true }
+}
+
+/** Die Version steht einmal je Start im Protokoll: Ein Erfolg gilt bis zum Ende der App. */
+async function logVersion(cli: Pick<ClaudeCli, 'version'>, log: Pick<Logger, 'info'>): Promise<void> {
+  const version = await cli.version().catch(() => undefined)
+  log.info('Claude Code', { version: version ?? 'unbekannt' })
 }

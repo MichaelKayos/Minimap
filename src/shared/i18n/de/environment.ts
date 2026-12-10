@@ -58,6 +58,8 @@ export const environment = {
     noneNeedsYou: 'Keine Session braucht dich gerade.',
     besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
+    /** Eine Seite des Hauptbereichs, deren Code noch lädt (MainPages.vue, workflow-board/56). */
+    pageLoading: 'Wird geladen …',
     backToGrid: 'Zurück zu den Sessions',
     grid: 'Sessions',
     /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */
@@ -169,10 +171,10 @@ export const environment = {
   },
   picker: {
     title: 'Session daneben öffnen',
-    /** Erst die Session, dann die Seite (app-rahmen/21, F20). */
-    hint: 'Wähle eine Session und dann eine Seite, oder ziehe sie an den Rand.',
-    chooseFirst: 'Erst eine Session wählen.',
     cancel: 'Abbrechen',
+    close: 'Schließen',
+    /** Alle Sessions sind schon offen oder ihr Ort ist unbekannt: nichts zu wählen. */
+    noneAvailable: 'Keine andere Session zum Öffnen.',
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,
@@ -181,9 +183,14 @@ export const environment = {
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
     openBottom: 'Unten öffnen',
+    /** Die Seiten kurz auf den Knöpfen; die langen Formen oben sind ihr zugänglicher Name. */
+    sides: 'Seite',
+    left: 'Links',
+    right: 'Rechts',
+    top: 'Oben',
+    bottom: 'Unten',
     /** „Session wählen“ im leeren Feld (app-rahmen/38). */
     intoTitle: 'Session für das leere Feld',
-    intoHint: 'Wähle eine Session; sie kommt in das leere Feld.',
     openInto: 'In diesem Feld öffnen'
   },
   split: {
@@ -223,6 +230,33 @@ export const environment = {
     maximize: 'Vergrößern',
     restore: 'Anordnung wiederherstellen',
     handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
+  },
+  /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'Neues Terminal',
+    /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'offen',
+    ended: 'beendet',
+    connecting: 'Terminal wird verbunden',
+    openNamed: (title: string) => `Terminal öffnen: ${title}`,
+    /** Wie die Shell endete (terminal/43, Entscheidung 8): Code und Signal nur, wenn sie selbst endete. */
+    endedCode: (code: number) => `beendet (Code ${code})`,
+    endedSignal: (signal: number) => `beendet (Signal ${signal})`,
+    stopped: 'von Minimap beendet',
+    lost: 'Verbindung verloren',
+    startFailed: 'Start gescheitert',
+    /** Gleiche Titel von Shells: ab der zweiten mit Nummer, „Terminal · src (2)“ (terminal/47, Entscheidung 19). */
+    numbered: (title: string, number: number) => `${title} (${number})`
+  },
+  /** Schließen und „Neu öffnen“ einer Shell (terminal/43). */
+  shellClose: {
+    close: 'Terminal schließen',
+    reopen: 'Neu öffnen',
+    /** Die Rückfrage, solange in der Shell ein Programm läuft (terminal/49); nur der Titel, kein Erklärsatz. */
+    running: (command: string) => `„${command}“ läuft noch. Schließen?`,
+    runningUnnamed: 'Ein Programm läuft noch. Schließen?',
+    cancel: 'Abbrechen'
   },
   subagents: {
     label: 'Subagents',

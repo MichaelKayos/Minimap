@@ -8,7 +8,7 @@
 import { computed } from 'vue'
 import type { AttentionCounts } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import EpicChips from './EpicChips.vue'
 
 const props = defineProps<{ id: string; title: string; count: number; open: boolean; attention: AttentionCounts }>()

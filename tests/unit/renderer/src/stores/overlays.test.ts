@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
 beforeEach(() => setActivePinia(createPinia()))
 

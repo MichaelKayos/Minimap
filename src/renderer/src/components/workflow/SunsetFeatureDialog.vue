@@ -6,20 +6,24 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { affectedTickets } from './feature-dialogs'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { affectedTickets } from '../../workflow/feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
 const reason = ref('')
 const busy = ref(false)
 const problem = ref<string>()
-const summary = computed(() => affectedTickets(workflow.featureTickets))
+const summary = computed(() => affectedTickets(board.featureTickets))
 const affected = computed(() => summary.value.affected)
 const shown = computed(() => summary.value.shown)
 const more = computed(() => summary.value.more)
@@ -27,13 +31,13 @@ const more = computed(() => summary.value.more)
 let finished = false
 
 async function confirm(): Promise<void> {
-  const id = workflow.featureId
+  const id = board.featureId
   if (busy.value || !id) return
   busy.value = true
   problem.value = undefined
   try {
     // Schreiben ist wiederholbar: Ein zweiter Versuch macht weiter, wo der erste stehen blieb.
-    const result = await workflow.setSunset(id, reason.value)
+    const result = await writes.setSunset(id, reason.value)
     if (result.ok) {
       finished = true
       emit('close')
@@ -48,7 +52,7 @@ function back(): void {
   if (finished) return
   finished = true
   emit('close')
-  workflow.editFeatureOpen = true
+  workflowDialogs.show({ kind: 'edit-feature' })
 }
 </script>
 
@@ -56,13 +60,13 @@ function back(): void {
   <WorkflowDialog :title="t.workflow.sunset.title" :busy="busy" @close="back" @submit="confirm">
     <div class="field">
       <span class="caption">{{ t.workflow.sunset.folder }}</span>
-      <p class="path">{{ workflow.feature?.path }}/</p>
+      <p class="path">{{ board.feature?.path }}/</p>
     </div>
     <div id="sunset-consequence" class="consequence">
       <p>{{ t.workflow.sunset.openTickets(affected.length) }}</p>
       <ul v-if="affected.length" class="affected">
         <li v-for="ticket in shown" :key="ticket.path">
-          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title">{{ ticket.title }}</span>
+          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title truncate">{{ ticket.title }}</span>
         </li>
         <li v-if="more > 0" class="more">{{ t.workflow.sunset.more(more) }}</li>
       </ul>
@@ -131,12 +135,6 @@ function back(): void {
   color: var(--muted);
   font: var(--text-s) / 1.6 var(--mono);
   font-variant-numeric: tabular-nums;
-}
-
-.ticket-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .more {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createMacPlatform, type DirectRun, type LoginShell } from '../../../../../src/main/adapters/platform/darwin'
-import { RESOLVE_SCRIPT } from '../../../../../src/main/adapters/platform/darwin-runtime'
-import { startFilter } from '../../../../../src/shared/terminal/terminal-output'
+import { createMacPlatform, type DirectRun, type LoginShell } from '@src/main/adapters/platform/darwin'
+import { RESOLVE_SCRIPT } from '@src/main/adapters/platform/darwin-runtime'
+import { startFilter } from '@src/shared/terminal/terminal-output'
 
 const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 })
 const env = 'PATH=/opt/homebrew/bin:/usr/bin\0HOME=/Users/alice\0ANTHROPIC_MODEL=opus\0'

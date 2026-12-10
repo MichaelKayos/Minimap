@@ -18,31 +18,35 @@ import {
   startRequest,
   ticketLinkFor
 } from '../../sessions/new-session-form'
-import { readableError, type ReadableError } from '../../shell/readable-error'
-import { shortcutsFor } from '../../shell/shortcuts'
-import AppIcon from '../frame/AppIcon.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import FolderSearch from '../explorer/FolderSearch.vue'
-import ModalDialog from './ModalDialog.vue'
+import { readableError, type ReadableError } from '../../errors/readable-error'
+import { shortcutsFor } from '../../menus/shortcuts'
+import AppIcon from '../ui/AppIcon.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import FolderSearch from '../search/FolderSearch.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import LinkSearch from '../sessions/LinkSearch.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
+import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { anyLinkable } from '../../workflow/link-ticket'
 import { NO_WORKTREE, worktreeNote, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
-import { useWorkflowStore } from '../../stores/workflow'
 import { placeWorktreeParagraph, type ParagraphState } from '../../../../shared/git/worktree-agent'
 import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionWorktree from './NewSessionWorktree.vue'
-import { presetSubject, type DialogPreset, type TicketLink } from '../../shell/dialog-preset'
+import { isFeatureLink, presetSubject, type DialogPreset, type SessionLink } from '../../sessions/dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
  * Ticket vorbefüllt, oder nur mit dem Prompt einer Vorlage (Session ohne Feature).
  */
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
-const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
+const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
 const folderSearch = useTemplateRef('folderSearch')
+const linkSearch = useTemplateRef('linkSearch')
 
 /** `''` steht in jeder Auswahl für „Standard“. */
 const input = reactive({
@@ -56,6 +60,10 @@ const input = reactive({
 })
 /** Das Ticket wechselt beim Start in die Zielspalte. */
 const moveTicket = ref(props.preset?.ticket?.defaultMove ?? false)
+/** „Verknüpfen mit“ ohne Ticket-Vorgabe (sessions/60); aus dem Board eines Features steht es schon da. */
+const link = ref<SessionLink | undefined>(props.preset?.ticket ? undefined : props.preset?.link)
+const board = useWorkflowStateStore()
+const linkField = computed(() => !props.preset?.ticket && anyLinkable(board.features))
 const environmentName = ref('')
 const folders = ref<FolderList>()
 const defaults = ref<ClaudeDefaults>({})
@@ -82,11 +90,12 @@ const startup = useStartupStore()
  */
 const subject = presetSubject(props.preset)
 const worktrees = useWorktreesStore()
-// Ein Start, der nur verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue Feature ist noch nicht committet.
-// Aus der Ansicht eines Worktrees ist er gewählt.
+// Ein Start, der nur mit einem Ticket verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue
+// Feature ist noch nicht committet. Aus der Ansicht eines Worktrees ist er gewählt.
+const onlyLinksTicket = !!props.preset?.link && !isFeatureLink(props.preset.link)
 const worktreeChoice = ref<WorktreeChoice>(
   props.preset?.worktree ??
-    (props.preset?.link ? NO_WORKTREE : worktrees.choiceFor(subject, useWorkflowStore().worktreeDefault))
+    (onlyLinksTicket ? NO_WORKTREE : worktrees.choiceFor(subject, board.config?.worktreeDefault ?? false))
 )
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()
@@ -180,16 +189,20 @@ async function reset(): Promise<void> {
   input.model = ''
   input.effort = ''
   input.permissionMode = ''
-  await api.newSession.resetChoices().catch((error: unknown) => (failure.value = readableError(error)))
+  await useNewSessionStore()
+    .resetChoices()
+    .catch((error: unknown) => (failure.value = readableError(error)))
 }
 
 function submit(): void {
-  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle()) return
+  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
+    return
+  }
   const worktree = worktreeRequest(worktreeChoice.value, worktreeInfo.value, worktreeBase.value, subject)
   emit(
     'start',
     { ...startRequest(input), ...(worktree && { worktree }) },
-    ticketLinkFor(props.preset, moveTicket.value)
+    ticketLinkFor(props.preset, moveTicket.value, link.value)
   )
 }
 
@@ -251,6 +264,13 @@ function keydown(event: KeyboardEvent): void {
         >
         <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
+
+      <div v-if="linkField" class="field">
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.link }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
+        <LinkSearch ref="linkSearch" v-model="link" />
+      </div>
 
       <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
       <label v-if="preset?.ticket?.moveTo" class="move-ticket">

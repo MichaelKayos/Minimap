@@ -2,6 +2,7 @@
  * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { Failed, failureOf } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -11,6 +12,7 @@ import { timeOperation } from '../../shared/util/timing'
 import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
 import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import type { NewWorktreeReason, PrepareResult } from '../../shared/git/worktree-preparation'
+import { gitFolder } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
 import {
   backgroundedAttachId,
@@ -36,7 +38,7 @@ export interface NewSessionDependencies {
   /** Prüft den Startordner. */
   files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
-  sessionIdOf(attachId: string): Promise<string | undefined>
+  sessionIdOf(attachId: string): Promise<SessionId | undefined>
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Start läuft,
    * warten Anhängen in seiner Umgebung; danach ist die neue Session seinem Fenster
@@ -187,7 +189,7 @@ interface StartNotes {
  * worktree-management/07).
  */
 interface Place {
-  path: string
+  path: AbsolutePath
   worktree?: AgentWorktree | undefined
 }
 
@@ -265,13 +267,13 @@ async function prepare(
  */
 async function placeWithWorktree(
   dependencies: Pick<NewSessionDependencies, 'worktrees' | 'platform'>,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   worktree: WorktreeRequest | undefined,
   report: { progress: (phase: StartPhase) => void; output: (text: string) => void },
   notes: StartNotes
 ): Promise<Place> {
   if (!worktree) return { path: environmentPath }
-  const path = await placeOf(dependencies, environmentPath, worktree, report.progress, notes)
+  const path = gitFolder(await placeOf(dependencies, environmentPath, worktree, report.progress, notes))
   const place = { path, worktree: await dependencies.worktrees.agentWorktreeOf(environmentPath, path) }
   const preparation = preparationOf(worktree)
   if (preparation) await prepare(dependencies, environmentPath, place, report, preparation.approved, notes)
@@ -284,7 +286,7 @@ async function start(
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined,
   place: () => Promise<Place>
-): Promise<{ sessionId: string; attachId: AttachId }> {
+): Promise<{ sessionId: SessionId; attachId: AttachId }> {
   const { platform, cli, data, files, sessionIdOf } = dependencies
   const { path: root, worktree } = await place()
   const cwd = await resolveFolder(files, root, input.folder)
@@ -345,7 +347,7 @@ function startFolders(
  */
 export function startNewSession(
   dependencies: NewSessionDependencies,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   input: StartInput,
   owner: Page,
   progress: (phase: StartPhase) => void = () => {},

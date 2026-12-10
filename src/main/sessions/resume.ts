@@ -9,6 +9,7 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
@@ -24,14 +25,19 @@ export interface ResumeDependencies {
   cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
   /** Prüft den Arbeitsordner der Session. */
   files: Pick<EnvironmentFiles, 'folderAt'>
-  whereabouts(sessionId: string): Promise<Whereabouts>
+  whereabouts(sessionId: SessionId): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
+  cwdInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<AbsolutePath | undefined>
   /** Liegt der Arbeitsordner in einem aufgeräumten Worktree (worktree-management/11)? Dann nur lesbar. */
   inRemovedWorktree(environmentPath: string, cwd: string): boolean
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
-  continuationOf(sessionId: string): Promise<string | undefined>
+  continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
+  /**
+   * Ihr Prozess startet erst noch und steht so lange unter einer vorläufigen
+   * Session-ID in `claude agents`: Die zählt nicht als eigene Session (`activity.ts`).
+   */
+  holdStarting(attachId: AttachId, sessionId: SessionId): void
   /**
    * Der Worktree der Umgebung, in dem der Arbeitsordner liegt, mit Port-Block
    * (worktree-management/07); `undefined` im Hauptordner. Fortgesetzt bekommt
@@ -58,8 +64,8 @@ interface ResumeClaim {
  */
 export function resumeSession(
   deps: ResumeDependencies,
-  environmentPath: string,
-  sessionId: string,
+  environmentPath: AbsolutePath,
+  sessionId: SessionId,
   owner: Page
 ): Promise<ResumeSessionResult> {
   const begun = deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
@@ -72,7 +78,11 @@ export function resumeSession(
 }
 
 /** Prüft den Ort direkt vor dem Start und startet, was nötig ist. */
-async function resume(deps: ResumeDependencies, environmentPath: string, sessionId: string): Promise<ResumeClaim> {
+async function resume(
+  deps: ResumeDependencies,
+  environmentPath: AbsolutePath,
+  sessionId: SessionId
+): Promise<ResumeClaim> {
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
@@ -97,7 +107,11 @@ async function resume(deps: ResumeDependencies, environmentPath: string, session
   if (await runsUnderNewId(deps, sessionId)) {
     throw new Failed('elsewhere', messages().failures.resume.newId)
   }
-  if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
+  if (found.stoppedAttachId) {
+    // `claude attach` weckt sie gleich; ihr Prozess startet erst dann.
+    deps.holdStarting(found.stoppedAttachId, sessionId)
+    return { attachId: found.stoppedAttachId }
+  }
   const worktree = await deps.worktreeOf(environmentPath, cwd)
   await resumeInBackground(deps, sessionId, cwd, worktree && worktreeEnvironment(worktree))
   return {}
@@ -105,7 +119,7 @@ async function resume(deps: ResumeDependencies, environmentPath: string, session
 
 async function runsUnderNewId(
   { continuationOf, whereabouts }: ResumeDependencies,
-  sessionId: string
+  sessionId: SessionId
 ): Promise<boolean> {
   const seen = new Set([sessionId])
   let next = await continuationOf(sessionId)
@@ -118,8 +132,8 @@ async function runsUnderNewId(
 }
 
 async function resumeInBackground(
-  { cli, sessionIdOf }: ResumeDependencies,
-  sessionId: string,
+  { cli, sessionIdOf, holdStarting }: ResumeDependencies,
+  sessionId: SessionId,
   cwd: string,
   env: Readonly<Record<string, string>> | undefined
 ): Promise<void> {
@@ -133,6 +147,8 @@ async function resumeInBackground(
   })
   if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
   if (startedId !== sessionId) await rejectCopy(cli, attachId, output)
+  // Erst nach der Prüfung auf eine Kopie: Die hat auch eine andere ID.
+  holdStarting(attachId, sessionId)
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */

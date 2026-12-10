@@ -38,7 +38,7 @@ const othersLabel = computed(() => {
     <ul v-if="running.length" class="running">
       <li v-for="subagent in running" :key="subagent.id" :title="subagentName(subagent)">
         <!-- Der Name stammt vom Model: nur als Text. -->
-        <bdi class="name">{{ shortName(subagent) }}</bdi>
+        <bdi class="name truncate">{{ shortName(subagent) }}</bdi>
         <span class="state subagent-running">{{ subagentLabel('running') }}</span>
       </li>
     </ul>
@@ -46,7 +46,7 @@ const othersLabel = computed(() => {
       <summary>{{ othersLabel }}</summary>
       <ul>
         <li v-for="subagent in others" :key="subagent.id" :title="subagentName(subagent)">
-          <bdi class="name">{{ shortName(subagent) }}</bdi>
+          <bdi class="name truncate">{{ shortName(subagent) }}</bdi>
           <span class="state" :class="`subagent-${subagent.status}`">{{ subagentLabel(subagent.status) }}</span>
         </li>
       </ul>
@@ -95,9 +95,6 @@ li {
 
 .name {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .state {

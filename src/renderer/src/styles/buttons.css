@@ -99,6 +99,22 @@
   cursor: default;
 }
 
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
 /* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
 .back-link {
   min-height: 28px;

@@ -2,13 +2,16 @@
  * Die Fenster der App (`windows/windows.ts`) mit dem Adapter für Electron
  * (`adapters/electron/windows.ts`) über einem nachgebauten `BrowserWindow`.
  */
+import type { OpenEnvironment } from '@src/main/ports/window-registry'
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '@src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { session } from '../../builders'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { PlatformId } from '../../../../src/main/ports/host-platform'
-import type { AppWindows } from '../../../../src/main/windows/windows'
+import type { AppData } from '@src/main/ports/app-data'
+import type { PlatformId } from '@src/main/ports/host-platform'
+import type { AppWindows } from '@src/main/windows/windows'
+import { watchPageHealth } from '@src/main/page/page-health'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -17,7 +20,8 @@ const electron = vi.hoisted(() => ({
   focused: undefined as unknown,
   zoomFactor: 1,
   openExternal: vi.fn(),
-  app: { isPackaged: true }
+  app: { isPackaged: true },
+  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() }
 }))
 
 vi.mock('electron', async () => {
@@ -39,7 +43,6 @@ vi.mock('electron', async () => {
         }),
         maximize: vi.fn(),
         loadURL: vi.fn(() => Promise.resolve()),
-        loadFile: vi.fn(() => Promise.resolve()),
         setTitleBarOverlay: vi.fn()
       })
       Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })
@@ -51,16 +54,17 @@ vi.mock('electron', async () => {
     app: electron.app,
     BrowserWindow,
     shell: { openExternal: electron.openExternal },
+    protocol: electron.protocol,
     // Für den Punkt am Fenster (`attention-window.ts`).
     nativeImage: { createFromBitmap: () => ({}) }
   }
 })
 
-vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
+vi.mock('@src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
-vi.mock('../../../../src/main/windows/window-state-store', () => state)
+vi.mock('@src/main/windows/window-state-store', () => state)
 
-type Windows = typeof import('../../../../src/main/adapters/electron/windows') & AppWindows
+type Windows = typeof import('@src/main/adapters/electron/windows') & AppWindows
 let windows: Windows
 /** Hat der Ablauf zum Beenden die Rückfrage hinter sich (`app/quit-flow.ts`)? */
 let quitting = false
@@ -68,6 +72,8 @@ const appData = {} as AppData
 const dialog = { message: vi.fn() }
 /** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
 const leave = { askToLeave: vi.fn() }
+/** Die Rückfrage nach Shells mit laufendem Programm (terminal/44), ersetzt; ohne solche `true`. */
+const mayCloseShells = vi.fn(async (_page: unknown) => true)
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
@@ -78,8 +84,8 @@ const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 
 /** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
 async function load(host: PlatformId = 'win32'): Promise<Windows> {
-  const adapter = await import('../../../../src/main/adapters/electron/windows')
-  const { createWindows } = await import('../../../../src/main/windows/windows')
+  const adapter = await import('@src/main/adapters/electron/windows')
+  const { createWindows } = await import('@src/main/windows/windows')
   const native = adapter.electronWindowHost({ host, packaged: electron.app.isPackaged, log })
   return {
     ...adapter,
@@ -87,13 +93,15 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       host,
       appFiles: {
         info: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
-        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/')
+        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/'),
+        logFolder: () => 'C:/Users/x/AppData/Roaming/Minimap/logs'
       },
       appData,
       language: { chosenLanguage: () => 'de' },
       dialog,
       scopeOf: scopes.scopeOf,
       leave,
+      mayCloseShells,
       log,
       workAreas: () => workAreas,
       quitting: () => quitting
@@ -101,13 +109,12 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
   }
 }
 
-const environment = { path: '/a/nordlicht', name: 'nordlicht' }
+const environment = { path: absolutePath('/a/nordlicht'), name: 'nordlicht' }
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
-const openWindow = (shown: { path: string; name: string }): FakeWindow =>
-  windowOf(windows.showEnvironmentWindow(shown).page)
+const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
 
 beforeEach(async () => {
@@ -119,6 +126,7 @@ beforeEach(async () => {
   electron.zoomFactor = 1
   electron.app.isPackaged = true
   quitting = false
+  mayCloseShells.mockResolvedValue(true)
   windows = await load()
 })
 afterEach(() => vi.useRealTimers())
@@ -134,7 +142,7 @@ describe('Umgebungs-Fenster', () => {
       height: 600,
       x: 10,
       y: 20,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
     })
     expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, workAreas, log)
     expect(state.rememberWindowState).toHaveBeenCalledWith(
@@ -174,7 +182,7 @@ describe('Umgebungs-Fenster', () => {
 
   it('kennt Umgebung und Seite je Fenster', () => {
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     expect(registry().environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
     expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
     expect(
@@ -184,24 +192,51 @@ describe('Umgebungs-Fenster', () => {
     ).toEqual([one.webContents, two.webContents])
   })
 
-  it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {
+  it('lässt den Titel der Seite den Namen nicht ersetzen', () => {
     const window = openWindow(environment)
     const title = { preventDefault: vi.fn() }
     window.emit('page-title-updated', title)
     expect(title.preventDefault).toHaveBeenCalled()
-
-    window.webContents.url = 'file:///app/index.html'
-    const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
-    window.webContents.emit('will-navigate', away)
-    expect(away.preventDefault).toHaveBeenCalled()
   })
 
-  it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {
+  it('scheitert das Laden, zeigt das Fenster eine Meldung mit dem Ordner der Protokolle (technik/182)', async () => {
+    const actual = await vi.importActual<typeof import('@src/main/page/page-health')>('@src/main/page/page-health')
+    vi.mocked(watchPageHealth).mockImplementationOnce(actual.watchPageHealth)
+    dialog.message.mockResolvedValue(0)
     const window = openWindow(environment)
-    const handler = window.webContents.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
-    expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
-    expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
-    expect(electron.openExternal).not.toHaveBeenCalled()
+    window.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'app://minimap/index.html', true)
+    await vi.waitFor(() => expect(window.webContents.reload).toHaveBeenCalledOnce())
+    expect(dialog.message).toHaveBeenCalledWith(window.webContents, {
+      kind: 'error',
+      message: 'Die Ansicht ließ sich nicht laden',
+      detail: expect.stringContaining('C:/Users/x/AppData/Roaming/Minimap/logs'),
+      buttons: ['Neu laden', 'Fenster schließen'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    expect(log.error).toHaveBeenCalledWith('Oberfläche laden', expect.any(Error))
+  })
+
+  it('fragt bei einer hängenden Seite „Neu laden“ oder „Warten“ (technik/182)', async () => {
+    const window = openWindow(environment)
+    const ask = vi.mocked(watchPageHealth).mock.calls[0]![1]
+    dialog.message.mockResolvedValue(1)
+    await expect(ask('unresponsive')).resolves.toBe('wait')
+    expect(dialog.message).toHaveBeenLastCalledWith(
+      window.webContents,
+      expect.objectContaining({ message: 'Die Ansicht reagiert nicht', buttons: ['Neu laden', 'Warten'] })
+    )
+    await expect(ask('crashed')).resolves.toBe('close')
+    dialog.message.mockResolvedValue(0)
+    await expect(ask('crashed')).resolves.toBe('reload')
+  })
+
+  it('öffnet die Entwicklerwerkzeuge der Seite aus dem Menü „Diagnose“ (technik/182)', () => {
+    const window = openWindow(environment)
+    windows.openDevTools(window.webContents)
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
+    windows.openDevTools({ id: -1 })
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
   })
 })
 
@@ -302,6 +337,103 @@ describe('Rückfrage beim Schließen', () => {
     expect(window.close).not.toHaveBeenCalled()
   })
 
+  it('fragt nach den ungespeicherten Änderungen nach den Shells und schließt bei „Schließen“ (terminal/44)', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
+    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents)
+  })
+
+  it('lässt das Fenster offen, wenn die Rückfrage nach den Shells abgelehnt wird, und fragt danach wieder', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(window.close).not.toHaveBeenCalled()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledTimes(2))
+  })
+
+  it('fragt nicht nach Shells, wenn schon die Frage nach ungespeicherten Änderungen abgelehnt wurde', async () => {
+    leave.askToLeave.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('`closePage` stellt dieselbe Frage wie das Schließen des Fensters', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    // Wie Electron: `close()` meldet `close`, das sich anhalten lässt.
+    const event = closeEvent()
+    window.close.mockImplementationOnce(() => void window.emit('close', event))
+    windows.registry.closePage(window.webContents.id)
+    expect(event.preventDefault).toHaveBeenCalled()
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(window.isDestroyed()).toBe(false)
+  })
+
+  it('`closePage` mit `shellsAsked` fragt nach ungespeicherten Änderungen, nicht noch einmal nach Shells (Entscheidung 18)', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    const window = openWindow(environment)
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(2))
+    expect(leave.askToLeave).toHaveBeenCalledOnce()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('gilt `shellsAsked` nur einmal: Nach „Abbrechen“ fragt das nächste Schließen wieder nach Shells', async () => {
+    leave.askToLeave.mockResolvedValueOnce(false).mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+  })
+
+  it('`shellsAsked` bleibt nicht hängen, wenn schon eine Frage aussteht: Das nächste Schließen fragt nach Shells', async () => {
+    let answer: (allowed: boolean) => void = () => {}
+    leave.askToLeave.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve))).mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    answer(false)
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+  })
+
+  it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {
+    const window = openWindow(environment)
+    window.webContents.reload()
+    window.webContents.emit('did-navigate')
+    await Promise.resolve()
+    expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    expect(window.close).not.toHaveBeenCalled()
+  })
+
   it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
     const window = openWindow(environment)
     quitting = true
@@ -309,6 +441,7 @@ describe('Rückfrage beim Schließen', () => {
     window.emit('close', event)
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
   })
 
   it('die Startseite fragt nie', () => {
@@ -370,8 +503,18 @@ describe('Startseite und nach vorn holen', () => {
     expect(window.focus).toHaveBeenCalledOnce()
   })
 
-  it('isAppPage: im Paket nur die Seite der App', () => {
-    expect(windows.isAppPage('https://fremd.example/')).toBe(false)
+  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (technik/181)', () => {
+    const urls = ['app://minimap/index.html', 'file:///app/index.html', 'https://fremd.example/']
+    expect(urls.map((url) => windows.isAppPage(url))).toEqual([true, false, false])
+  })
+
+  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (technik/181)', () => {
+    windows.showStartWindow()
+    expect(created()[0]!['loadURL' as never]).toHaveBeenCalledWith('app://minimap/index.html')
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+    ])
+    expect(electron.protocol.handle).toHaveBeenCalledWith('app', expect.any(Function))
   })
 })
 
@@ -403,7 +546,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('environmentPages: die Seiten aller Umgebungs-Fenster mit ihrer Umgebung, ohne die Startseite', () => {
     windows.showStartWindow()
     const one = windows.showEnvironmentWindow(environment).page
-    const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).page
+    const two = windows.showEnvironmentWindow({ path: absolutePath('/b'), name: 'b' }).page
     expect(registry().environmentPages()).toEqual([
       { environment, page: one },
       { environment: { path: '/b', name: 'b' }, page: two }
@@ -426,7 +569,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('pages: die Seiten aller offenen Fenster, auch der Startseite', () => {
     windows.showStartWindow()
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     one.destroy()
     expect(registry().pages()).toEqual([created()[0]!.webContents, two.webContents])
   })

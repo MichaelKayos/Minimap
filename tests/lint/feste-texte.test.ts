@@ -26,6 +26,11 @@ const allowed: { file: string; text: string; why: string }[] = [
     why: 'Log: Der Fehler geht nur ins Protokoll'
   },
   {
+    file: '**/job-object.ts',
+    text: 'Kein Pfad zum Addon',
+    why: 'Log: Das Detail steht nur im Protokoll des Helfers (terminal/25)'
+  },
+  {
     file: '**/index.ts',
     text: 'Minimap läuft nur unter macOS, Windows und Linux',
     why: 'Beim Laden des Moduls, bevor es eine Sprache gibt'
@@ -143,6 +148,11 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: '**/new-worktree.ts',
     text: 'ß',
     why: 'Kein Text: ß wird im Namen eines Branches zu ss'
+  },
+  {
+    file: '**/prompt.ts',
+    text: 'noch keine Features',
+    why: 'Text für claude: Epic ohne Features in der ersten Nachricht (workflow-board/57)'
   }
 ]
 

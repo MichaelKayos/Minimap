@@ -6,16 +6,18 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
-import { app, contentTracing } from 'electron'
+import { app, contentTracing, crashReporter } from 'electron'
 import type { Diagnostics } from '../../ports/diagnostics'
 import type { PlatformId } from '../../ports/host-platform'
-import { pruneRecordings } from './diagnostics-prune'
+import { pruneCrashReports, pruneRecordings } from './diagnostics-prune'
 import type { Logger } from '../../ports/logger'
 import { collectTimings } from '../../../shared/util/timing'
 
 const EVENT_LIMIT = 8_000
 /** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */
 const RECORDINGS_KEPT = 10
+/** So viele Absturzberichte bleiben je Unterordner von Crashpad. */
+const CRASH_REPORTS_KEPT = 10
 interface Recording {
   directory: string
   lines: string[]
@@ -33,6 +35,21 @@ interface DiagnosticFiles {
 /** Die Aufzeichnung, einmal im Zusammenbau angelegt. Ob eine läuft, gehört zu diesem Objekt. */
 export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger, 'error'>): Diagnostics {
   const diagnosticFolder = (): string => appFiles.file('diagnostics')
+
+  // Der Ordner `crashDumps` von Electron: `Crashpad` im Nutzerdatenordner.
+  const crashFolder = (): string => appFiles.file('Crashpad')
+
+  /**
+   * Absturzberichte nur lokal (technik/183): Chromium legt sie im Ordner
+   * `crashDumps` ab. Ohne `submitURL` und mit `uploadToServer: false` gibt es
+   * kein Ziel; nichts verlässt den Rechner. Vor `ready` aufzurufen.
+   */
+  function startCrashReports(): void {
+    crashReporter.start({ uploadToServer: false })
+    void pruneCrashReports(crashFolder(), CRASH_REPORTS_KEPT).catch((error: unknown) =>
+      log.error('crash-reports.prune', error)
+    )
+  }
 
   let recording: Recording | undefined
   let transition: Promise<void> | undefined
@@ -122,5 +139,13 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
     return stopDiagnostics()
   }
 
-  return { diagnosticFolder, diagnosticsRecording, startDiagnostics, stopDiagnostics, finishDiagnostics }
+  return {
+    crashFolder,
+    startCrashReports,
+    diagnosticFolder,
+    diagnosticsRecording,
+    startDiagnostics,
+    stopDiagnostics,
+    finishDiagnostics
+  }
 }

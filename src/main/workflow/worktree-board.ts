@@ -3,6 +3,8 @@
  * Hauptordner und jedem Worktree, und der Ordner, in den die App ein Ticket
  * schreibt. Welche Fassung gilt, entscheidet `shared/workflow/worktree-tickets.ts`.
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import { gitFolder } from '../../shared/git/worktrees'
 import { readTicket, ticketLocation } from '../../shared/workflow/markdown'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
 import { mergeWorktreeSnapshots, ticketSource, type BoardWorktree } from '../../shared/workflow/worktree-tickets'
@@ -10,7 +12,8 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { relativePath } from '../../shared/workflow/paths'
 import type { Logger } from '../ports/logger'
 import type { ReadWorkflow } from './read'
-import { readEntry, type BoardState } from './write-queue'
+import type { BoardState } from './board'
+import { readEntry } from './entries'
 
 /** Die aktiven Worktrees einer Umgebung, wie das Board sie braucht (`boardWorktrees`). */
 export type BoardWorktreesOf = (environmentPath: string) => readonly BoardWorktree[]
@@ -23,7 +26,7 @@ export type BoardWorktreesOf = (environmentPath: string) => readonly BoardWorktr
 export async function readBoard(
   readWorkflow: ReadWorkflow,
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string,
   worktrees: readonly BoardWorktree[],
   log: Pick<Logger, 'error'>
@@ -33,7 +36,7 @@ export async function readBoard(
   const copies = await Promise.all(
     worktrees.map(async (worktree) => {
       try {
-        return { worktree, snapshot: await readWorkflow(files, worktree.path, root, { worktree: true }) }
+        return { worktree, snapshot: await readWorkflow(files, gitFolder(worktree.path), root, { worktree: true }) }
       } catch (error) {
         log.error(`Workflow lesen im Worktree ${worktree.path}`, error)
         return undefined
@@ -47,7 +50,7 @@ export async function readBoard(
 }
 
 /** Der Text des Tickets `entry` unter `base`, wie das Board ihn vergleicht; `undefined`: keine lesbare Datei. */
-async function ticketText(files: EnvironmentFiles, base: string, entry: string): Promise<string | undefined> {
+async function ticketText(files: EnvironmentFiles, base: AbsolutePath, entry: EntryPath): Promise<string | undefined> {
   const read = await readEntry(files, base, entry)
   return read && (readTicket(entry, read.text, read.version)?.markdown ?? read.text)
 }
@@ -61,20 +64,21 @@ async function ticketText(files: EnvironmentFiles, base: string, entry: string):
  */
 export async function ticketCopy(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   worktrees: readonly BoardWorktree[]
-): Promise<string | undefined> {
+): Promise<AbsolutePath | undefined> {
   const location = ticketLocation(entry)
   if (!location || worktrees.length === 0) return undefined
   const [main, ...copies] = await Promise.all(
-    [environmentPath, ...worktrees.map(({ path }) => path)].map((base) => ticketText(files, base, entry))
+    [environmentPath, ...worktrees.map(({ path }) => gitFolder(path))].map((base) => ticketText(files, base, entry))
   )
   const holders = worktrees.flatMap((worktree, index) => {
     const copy = copies[index]
     return copy === undefined ? [] : [{ worktree, differs: copy !== main }]
   })
-  return ticketSource({ path: entry, ...location }, main !== undefined, holders)
+  const source = ticketSource({ path: entry, ...location }, main !== undefined, holders)
+  return source === undefined ? undefined : gitFolder(source)
 }
 
 /**
@@ -86,9 +90,10 @@ export async function ticketCopy(
 export async function copyOfTicket(
   state: Pick<BoardState, 'worktreesOf'>,
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   entry: string
-): Promise<string | undefined> {
-  if (relativePath(entry) !== entry) return undefined
-  return ticketCopy(files, environmentPath, entry, state.worktreesOf?.(environmentPath) ?? [])
+): Promise<AbsolutePath | undefined> {
+  const relative = relativePath(entry)
+  if (relative === undefined || relative !== entry) return undefined
+  return ticketCopy(files, environmentPath, relative, state.worktreesOf?.(environmentPath) ?? [])
 }

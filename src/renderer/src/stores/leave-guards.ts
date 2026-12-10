@@ -4,27 +4,16 @@ import { useEditingStore } from './editing'
 
 /**
  * Wer den Hauptbereich verlassen darf: Dateien mit Änderungen fragen, eine
- * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136).
+ * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136);
+ * gefragt werden sie nur von `navigate` (`stores/view.ts`, technik/178).
  * Beides hängt je Feld an seiner ID (app-rahmen/46).
  */
 export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()
 
   /**
-   * Führt `run` aus, sobald die Dateien in den Feldern es zulassen: gleich, wenn
-   * nichts ungespeichert ist, sonst nach der Rückfrage. Mit „Abbrechen“ geschieht
-   * nichts. Nur Wege, die der Nutzer geht, fragen; was sich von selbst ergibt, nicht.
-   */
-  function leaving(panes: PaneScope, run: () => void): void {
-    if (!editing.hasUnsaved(panes)) return run()
-    void editing.confirmLeave(panes).then((allowed) => {
-      if (allowed) run()
-    })
-  }
-
-  /**
    * Ein Feld mit einer Canvas mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
-   * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (`guarded`).
+   * weiter. Gefragt wird, wenn ein Weg das Feld schließt (`navigate` in `stores/view.ts`).
    */
   const leaveGuards = new Map<PaneId, () => Promise<boolean>>()
   /** Ob die Ansicht mit Wächter gerade Ungespeichertes hat, ohne zu fragen; etwa für die Rückfrage beim Löschen. */
@@ -50,29 +39,13 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   }
   // Auch Fenster schließen und App beenden fragen die Canvas, nicht nur die Wege im Hauptbereich.
   editing.addLeaveCheck(() => mayLeave('all'))
-  /**
-   * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
-   * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
-   */
-  function guarded<A extends unknown[]>(
-    fn: (...args: A) => void,
-    panes: PaneScope = 'all'
-  ): (...args: A) => Promise<void> {
-    return (...args) => {
-      if (!inScope(leaveGuards.keys(), panes).some((pane) => leaveGuards.has(pane))) {
-        fn(...args)
-        return Promise.resolve()
-      }
-      return mayLeave(panes).then((ok) => {
-        if (ok) fn(...args)
-      })
-    }
-  }
-  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
-    return async (...args) => {
-      if (leaveGuards.size > 0 && !(await mayLeave('all'))) return
-      await fn(...args)
-    }
+  /** Ob in einem der Felder Ungespeichertes steht: eine Datei mit Änderungen oder eine Canvas. Dann fragt `confirm`. */
+  function hasUnsaved(panes: readonly PaneId[]): boolean {
+    if (!panes.length) return false
+    // Eine Ansicht mit Wächter, die nicht sagt, ob sie Ungespeichertes hat, wird gefragt.
+    return (
+      editing.hasUnsaved(panes) || panes.some((pane) => leaveGuards.has(pane) && (unsavedChecks.get(pane)?.() ?? true))
+    )
   }
 
   /**
@@ -83,5 +56,5 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     return (await mayLeave(panes)) && (await editing.confirmLeave(panes))
   }
 
-  return { leaving, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
+  return { hasUnsaved, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved }
 })

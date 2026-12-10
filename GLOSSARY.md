@@ -48,9 +48,9 @@ _Avoid_: Modus, Quelle
 _English_: Location: *App*, *Terminal*, *Background*, *nowhere*
 
 **Shell**:
-Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des Systems läuft (unter Windows `pwsh`, sonst `powershell`; unter macOS und Linux die Login-Shell aus `$SHELL`), gestartet mit „Neues Terminal“. Sie lebt nur so lange wie ihr Fenster (siehe **Fenster-Bereich**) und hat statt des Status nur zwei Zustände: *offen* und *beendet (Code n)*. Sie ist keine Session: Sie zählt in keinem Status-Zähler, Filter, keiner Benachrichtigung und keinen Kosten, und im Reiter „Sessions“ steht sie in der eigenen Gruppe „Terminals“. Plan in `.scratch/terminal/specs/shell.md`.
+Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des Systems läuft (unter Windows `pwsh`, sonst `powershell`; unter macOS und Linux die Login-Shell aus `$SHELL`), gestartet mit „Neues Terminal“. Sie lebt nur so lange wie ihr Fenster (siehe **Fenster-Bereich**), übersteht aber sein Neuladen, und hat statt des Status einen Zustand als Wort: *offen*; *beendet (Code n)* oder *beendet (Signal n)*, wenn sie selbst endete; ohne Code *von Minimap beendet*, *Verbindung verloren* und *Start gescheitert*. Ob in ihr gerade ein Programm läuft, steuert nur die Rückfragen beim Schließen und Beenden und wird nicht angezeigt. Sie ist keine Session: Sie zählt in keinem Status-Zähler, Filter, keiner Benachrichtigung und keinen Kosten, und im Reiter „Sessions“ steht sie in der eigenen Gruppe „Terminals“. Plan in `.scratch/terminal/specs/shell.md`.
 _Avoid_: Terminal (allein; das ist auch die Ansicht einer Session), Konsole, Shell-Session
-_English_: Shell; die Oberfläche sagt *terminal* („New terminal“, Gruppe „Terminals“), Zustände *open*, *exited (code n)*
+_English_: Shell; die Oberfläche sagt *terminal* („New terminal“, Gruppe „Terminals“), Zustände *open*, *exited (code n)*, *exited (signal n)*, *ended by Minimap*, *connection lost*, *failed to start*
 
 **Herkunft** (_English_: Origin):
 Aus welcher Oberfläche eine Session gestartet wurde: *App* (Claude Desktop), *VS Code* oder *CLI*. Sie steht im Transkript (`entrypoint`) und ist darum auch bei beendeten Sessions bekannt. Die Herkunft ist unabhängig von Ort und Status. Bei Hintergrund-Sessions kommt der Ort als Zusatz dazu („CLI · Hintergrund“). Die Oberfläche nennt die Herkunft; Anhängen, Umbenennen und Übernehmen hängen weiter vom Ort ab.
@@ -97,7 +97,7 @@ _Avoid_: Stoppen, Kill, Schließen
 _English_: End. _Not_: Stop, Kill, Close
 
 **Aufbau**:
-Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/start/start-steps.ts`).
+Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/sessions/start-steps.ts`).
 _Avoid_: Ladebildschirm, Start-Seite
 _English_: Starting the session (Beschriftung der Liste)
 
@@ -138,7 +138,7 @@ _Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Boa
 _English_: Ticket
 
 **Session-Baum**:
-Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Daneben der Reiter **Explorer**.
+Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Sessions am Feature selbst (`sessions:` in seiner `spec.md`) stehen direkt unter seiner Überschrift vor den Tickets; hängt eine Session an Ticket und Feature, steht sie beim Ticket. Jede oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen und hängt danach nur noch dort; auf „Ohne Ticket“ gezogen ist sie gelöst. Dasselbe über „Verknüpfen …“ bzw. „Verknüpfung ändern …“ im Kontextmenü und neben dem Chip an Kachel und Kopf; eine neue Session schon beim Start über „Verknüpfen mit“ im Dialog „Neue Session“. Daneben der Reiter **Explorer**.
 _Avoid_: Session-Liste, Sidebar (in der Oberfläche heißt sie „Seitenleiste“)
 _English_: Session tree
 
@@ -156,6 +156,31 @@ _English_: column; Prüfspalte: review column
 Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit Name, Beschreibung, den *Einstiegen*, an denen sie angeboten wird (Ticket, Bug-Ticket, Neues Ticket, Neuer Bug, Neues Feature, Neue Session im Feature), der Standard-Markierung je Einstieg und der Zielspalte. Eine Datei `<id>.md` in `.minimap/templates/` (*Repo*, für alle im Team) oder in `templates/` im Benutzerdatenordner (*Lokal*, nur auf diesem Rechner); bei gleicher ID gilt die lokale. Dazu kommt ein eingebauter Satz (*Vorgabe*). Format in `docs/agents/issue-tracker.md`, im Code `SessionTemplate` (`src/shared/workflow/templates.ts`).
 _Avoid_: Prompt (das ist nur ihr Text), Preset, Muster
 _English_: Template (in der Oberfläche), Session template
+
+**Autopilot**:
+Setzt die freigegebenen Tickets eines Ordners selbständig um: Der *Wächter* holt sie aus der *Auslöserspalte*, Minimap legt je Ticket einen Worktree an und startet darin einen *Orchestrator*; der Lauf endet in der Prüfspalte, ohne Merge. Eingeschaltet je Ordner, eingestellt lokal je Rechner im Dialog „Autopilot“ im Kopf von „Alle Sessions“. Plan in `.scratch/always-on-agents/spec.md`.
+_Avoid_: Always on (in der Oberfläche), Dauerbetrieb, Automatik
+_English_: Autopilot
+
+**Wächter**:
+Der Teil des *Autopilots* im Hauptprozess, der Tickets, Worktrees und Sessions eines Ordners beobachtet und abholbare Tickets startet, ohne ein Modell aufzurufen. Einer je Ordner; er lebt, solange ein Fenster des Ordners offen ist. Nur in Code und Doku, nicht in der Oberfläche.
+_Avoid_: Watcher, Daemon, Scheduler
+_English_: Watcher (Code)
+
+**Orchestrator**:
+Die Session, die der *Wächter* an einem Ticket startet und die es mit Subagents im Worktree bis in die Prüfspalte umsetzt. Eine normale Session mit der Vorlage des Einstiegs `auto-ticket` oder `auto-bug-ticket`; in der Oberfläche trägt sie den Zusatz „automatisch“ an der Herkunft. Nur in Code und Doku.
+_Avoid_: Agent (allein), Worker
+_English_: Orchestrator (Code)
+
+**Auslöserspalte**:
+Die Spalte, aus der der *Autopilot* Tickets abholt, ab Werk „Bereit“ (`ready`); nie die Zielspalte und keine Spalte der Triage. Beim Abholen rückt das Ticket in die Zielspalte; mit Worktree und außerhalb der Auslöserspalte gilt es als beansprucht.
+_Avoid_: Trigger-Spalte, Eingangsspalte
+_English_: Trigger column
+
+**Hängengeblieben**:
+Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das weder in der Auslöserspalte noch in einer Prüfspalte steht, etwa nach einem Absturz oder einem gescheiterten Start. Der Wächter startet es nie von selbst neu; der Dialog „Autopilot“ bietet „Erneut starten“.
+_Avoid_: verwaist, kaputt
+_English_: Stuck
 
 **Einrichtung**:
 Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen, die noch nicht auf `docs/agents/` verweist), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, `docs/adr/README.md`, den Ticket-Ordner mit dem Feature „Erste Schritte“ (nur, wenn er noch keines hat), `.minimap/workflow.json` und die Startvorlagen. Die Inhalte sind eine allgemeine Abschrift der Anleitungen von Minimap selbst (`src/shared/setup/content/`). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog einmal von selbst auf. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache, die der Dialog wählt (vorbelegt mit der der App); eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
@@ -211,7 +236,7 @@ Die eine Stelle, an der aus Adaptern und Funktionen der Hauptprozess entsteht: `
 _Avoid_: Bootstrap, Container, Composition Root (im deutschen Text)
 
 **Fenster-Bereich**:
-Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin. Im Code `WindowScope`.
+Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin; nur die Shells überstehen das Neuladen und gehören dann dem neuen Bereich. Im Code `WindowScope`.
 _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
 
 **Kurze ID**:

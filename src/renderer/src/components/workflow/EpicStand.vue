@@ -2,13 +2,14 @@
 /**
  * Der Stand eines Epics über alle Tickets seiner sichtbaren Features: ein
  * Balken und die Zähler offen, blockiert, geschlossen, so wie in der Zeile
- * eines Features (`FeatureRow.vue`). Ohne Tickets steht „Keine Tickets“.
+ * eines Features; `FeatureRow.vue` nutzt ihn auch. Ohne Tickets steht „Keine Tickets“.
  */
 import type { Sums } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
-defineProps<{ sums: Sums }>()
+/** Auch die Zähler eines Features (`FeatureRow.vue`): nur, was der Stand zeigt. */
+defineProps<{ sums: Pick<Sums, 'total' | 'done' | 'stuck' | 'open' | 'blocked' | 'closed'> }>()
 
 const t = useMessages()
 </script>

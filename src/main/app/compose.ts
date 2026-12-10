@@ -13,23 +13,30 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createAutoSave } from '../explorer'
+import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
+import {
+  createBranchWatch,
+  createCheckoutWatch,
+  createSetupApprovals,
+  createWorktreePreparation,
+  createWorktrees
+} from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { createQuit } from '../quit'
+import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
+import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
-import { messages, processLanguage } from '../../shared/i18n/current'
+import { messages } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
-import { createSetupApprovals, createWorktreePreparation, createWorktrees } from '../git'
+import { gitFolder } from '../../shared/git/worktrees'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
-import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
 import { quitFlow } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
@@ -49,12 +56,13 @@ import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
 import { routeAll } from '../ipc/routes/all'
-import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
+import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences, workflowConfigState } from '../workflow'
+import { guardEveryPage } from '../page/page-guards'
+import { createBoard, followWorkflow, workflowState } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -73,7 +81,7 @@ export interface AppParts {
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
    */
-  pty(log: Logger): PtyPort
+  pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
@@ -101,8 +109,6 @@ interface LoggedParts extends SystemHost {
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
 
-/** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
-const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
 /** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
@@ -196,11 +202,11 @@ function build(
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log)
+  const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
-  const scopes = createWindowScopes(log.error)
-  own(scopes)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
+  const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
@@ -226,7 +232,14 @@ function build(
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
-  const language = createLanguage(appData, log, () => shell.preferredLanguages())
+  // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
+  const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
+  const language = createLanguage(settings, () => shell.preferredLanguages())
+  // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
+  const mayCloseShells = async (page: Page): Promise<boolean> => {
+    const count = await runningShells(terminals, page)
+    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+  }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -236,6 +249,7 @@ function build(
     dialog,
     scopeOf,
     leave,
+    mayCloseShells,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -247,12 +261,13 @@ function build(
     appData,
     dialog,
     registry,
-    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
+    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
+    mayCloseShells
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
-  const autoSave = createAutoSave({ appData, broadcast, log })
-  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  diagnostics.startCrashReports()
 
   // Die Worktrees der Umgebungen (worktree-management/08): Ihre Ordner gehören zur Zuordnung der Sessions.
   const worktrees = createWorktrees({
@@ -264,10 +279,9 @@ function build(
     rootsChanged: () => sessions.schedulePush(),
     // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
     locationOf: async (environmentPath) =>
-      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.worktreeLocation,
+      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.worktreeLocation,
     // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
-    rootOf: async (environmentPath) =>
-      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.root
+    rootOf: async (environmentPath) => (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root
   })
   // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
   const preparation = own(
@@ -290,6 +304,7 @@ function build(
     registry,
     isAttached: terminals.isAttached,
     onAttachmentsChanged: terminals.onAttachmentsChanged,
+    sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     worktreeRootsOf: worktrees.rootsOf,
@@ -313,7 +328,7 @@ function build(
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli),
+    () => checkClaude(platform, cli, log),
     (status) => {
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
@@ -327,6 +342,7 @@ function build(
   )
 
   function handleRequests(): void {
+    const checkouts = createCheckoutWatch()
     own(
       routeAll(router, {
         platform,
@@ -351,6 +367,12 @@ function build(
         quit,
         registry,
         scopes,
+        explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
+        previews: createPreviewWatch({ files, scopeOf, log }),
+        canvases: createCanvasWatch({ files, scopeOf, log }),
+        searches: createFileSearch(),
+        branches: createBranchWatch(checkouts),
+        checkouts,
         system,
         menus: parts.menus,
         appData,
@@ -359,13 +381,8 @@ function build(
         opener,
         language,
         claudeReady,
-        autoSave,
-        sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
-        sidebarCollapsed,
-        sidebarTabs: createSidebarTabs(appData, log),
+        settings,
         layouts: createLayoutStore(appData, log),
-        backlog: createBacklogSections(appData, log),
-        preferences: createBoardPreferences({ appData, broadcast, log }),
         log,
         startReport
       })
@@ -374,20 +391,22 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, board, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, board, appData, appFiles, log }))
   }
 
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
+  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
+  own(guardEveryPage(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
-  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
+  // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
     pty,
     detachAll: terminals.detachAllTerminals,
     pendingExits: terminals.pendingTerminalExits,
-    waitMs: QUIT_WAIT_MS
+    waitMs: quitWaitMs(platform.id)
   })
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
@@ -395,7 +414,14 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({
+          ...actions.stop,
+          openSessions: sessions.openWindowSessions,
+          runningShells: () => runningShells(terminals),
+          dialog,
+          windows: registry,
+          log
+        }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,
@@ -414,7 +440,7 @@ function build(
     .whenReady()
     .then(() => {
       // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-      if (lifecycle.disposed) return
+      if (!lifecycle.alive) return
       startReport.ready()
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
@@ -430,7 +456,7 @@ function build(
           shell,
           platform,
           appFiles,
-          autoSave,
+          settings,
           opener,
           broadcast,
           diagnostics,
@@ -439,7 +465,6 @@ function build(
           registry,
           language,
           claudeReady,
-          sidebar: sidebarCollapsed,
           log
         })
       )

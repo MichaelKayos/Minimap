@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SIZE, MIN_SIZE, restoredState } from '../../../../src/main/windows/window-state'
+import { DEFAULT_SIZE, MIN_SIZE, restoredState } from '@src/main/windows/window-state'
 
 const screen = { x: 0, y: 0, width: 1920, height: 1040 }
 const right = { x: 1920, y: 0, width: 1280, height: 984 }

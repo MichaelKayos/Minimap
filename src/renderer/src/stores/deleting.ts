@@ -11,14 +11,14 @@ import {
 } from '../../../shared/explorer-delete'
 import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import { fileOf } from '../shell/main-view'
+import { fileOf } from '../frame/main-view'
 import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
@@ -42,13 +42,13 @@ const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted'
 
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
-  const terminals = useTerminalsStore()
   const mainView = useViewStore()
   const guards = useLeaveGuardsStore()
   const notices = useNoticesStore()
   const entryMenu = useEntryMenuStore()
   const current = shallowRef<DeleteRun>()
-  let following = false
+  /** Die Einträge, die gerade wirklich gelöscht werden (nach der Rückfrage), für die Anzeige im Baum. */
+  const inProgress = shallowRef<string[]>([])
 
   /** Die Dateien der Felder, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
   function openFiles(targets: string[]): { path: string; pane: PaneId; unsaved: boolean }[] {
@@ -133,6 +133,15 @@ export const useDeletingStore = defineStore('deleting', () => {
    * das Gelöschte nach und nach in `deleted`: Bricht es ab, steht dort, was schon fort ist.
    */
   async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
+    inProgress.value = targets
+    try {
+      await deleteTargets(targets, deleted)
+    } finally {
+      inProgress.value = []
+    }
+  }
+
+  async function deleteTargets(targets: string[], deleted: string[]): Promise<void> {
     const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
     const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
     const failures: DeleteOutcome[] = outcomes.filter(
@@ -148,19 +157,17 @@ export const useDeletingStore = defineStore('deleting', () => {
     }
     reportFailures(failures)
     if (deleted.length) {
-      terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
+      mainView.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
     }
   }
 
   /** Hört auf „Löschen …“ im Menü eines Eintrags. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => [
     api.explorer.onDeleteChosen((path) => {
       const targets = entryMenu.entryMenuTargets(path)
       if (targets) void remove(targets)
     })
-  }
+  ])
 
-  return { current, remove, follow }
+  return { current, inProgress, remove, follow }
 })

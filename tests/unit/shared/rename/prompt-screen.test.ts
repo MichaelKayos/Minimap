@@ -1,7 +1,7 @@
 // Die Bildschirme stammen aus `claude attach` (2.1.326), gekürzt auf unten.
 import { describe, expect, it } from 'vitest'
-import type { ScreenRow, TerminalScreen } from '../../../../src/shared/terminal'
-import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from '../../../../src/shared/rename/prompt-screen'
+import type { ScreenRow, TerminalScreen } from '@src/shared/terminal'
+import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from '@src/shared/rename/prompt-screen'
 
 /** `dim` ist eine Zeile, deren Teil ab `from` schwach gedruckt ist. */
 const dim = (text: string, from = 0): ScreenRow => ({
@@ -27,6 +27,12 @@ describe('showsEmptyPrompt', () => {
   it('erkennt die leere Eingabe der Session an ihrem Namen im Rahmen', () => {
     expect(showsEmptyPrompt(box(top('Login-Fehler'), ['❯\u00a0']), 'Login-Fehler')).toBe(true)
     expect(showsEmptyPrompt(box(top('Login-Fehler'), ['❯']), 'Login-Fehler')).toBe(true)
+  })
+
+  // Während eines Turns steht über dem Rahmen die Zeile mit dem Spinner.
+  it('erkennt die leere Eingabe auch während eines Turns', () => {
+    const working = screen(['⏺ ok', '✻ Working… (esc to interrupt)', '', top('A'), '❯\u00a0', line, footer], 4)
+    expect(showsEmptyPrompt(working, 'A')).toBe(true)
   })
 
   it('hält einen schwach gedruckten Vorschlag nicht für Text', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sameList } from '../../../../src/shared/util/same-list'
+import { sameList } from '@src/shared/util/same-list'
 
 describe('sameList', () => {
   it('gleich bei denselben Einträgen in derselben Reihenfolge', () => {

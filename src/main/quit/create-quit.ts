@@ -16,6 +16,8 @@ export function createQuit(leave: Pick<Leave, 'askToLeave'>) {
     /** `true`: Die App darf sich beenden. */
     mayQuit: (deps: Omit<QuitDependencies, 'leave' | 'quitQuestion'>): Promise<boolean> =>
       mayQuit({ ...deps, leave, quitQuestion }),
+    /** Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft (terminal/44). */
+    askCloseWindow: quitQuestion.askCloseWindow,
     stopFromWindow: createStopFromWindow(stopQuestion),
     quitAnswerReceived: quitQuestion.quitAnswerReceived,
     stopAnswerReceived: stopQuestion.stopAnswerReceived

@@ -17,7 +17,7 @@ import type { StartSessionResult } from '../session'
 import type { StartTerminalData, StartTerminalExit } from '../terminal'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
-import { failure, filledPath, name, path, prompt, requestId, size, terminalText } from './values'
+import { failure, filledPath, name, path, prompt, requestId, sessionId, size, terminalText } from './values'
 
 const model = v.optional(v.picklist(models))
 
@@ -76,7 +76,7 @@ const choices = schemaOf<NewSessionChoices>()(
 
 const startResult = schemaOf<StartSessionResult>()(
   v.variant('ok', [
-    v.object({ ok: v.literal(true), sessionId: v.string() }),
+    v.object({ ok: v.literal(true), sessionId }),
     v.object({
       ok: v.literal(false),
       failure,
@@ -156,9 +156,5 @@ export const newSession = {
   }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }), reads: true }),
   /** Das Fenster zeigt das Terminal nicht mehr: Der Start darin endet. */
-  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true }),
-  /** Im Menü wurde „Neue Session“ gewählt. */
-  requested: event('new-session.requested', nothing),
-  /** Im Menü wurde der Dialog „Neue Session“ gewählt. */
-  dialogRequested: event('new-session.dialog-requested', nothing)
+  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true })
 }

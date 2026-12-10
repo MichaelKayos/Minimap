@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture.testutil'
-import { parseCanvas } from '../../../../src/shared/canvas/parse'
+import { parseCanvas } from '@src/shared/canvas/parse'
 
 describe('parseCanvas', () => {
   it('liest JSON Canvas ohne Advanced', () => {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../../../../src/renderer/src/sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '@src/renderer/src/sessions/attach-outcome'
 
 it('folgt dem Ergebnis des Anhängens, solange das Terminal noch da ist', () => {
   expect(attachFollowUp('attached', false)).toBe('fit')

@@ -14,15 +14,15 @@ import { worktreeName, type WorktreeView } from '../../../../shared/git/worktree
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems, type MenuItem } from '../../shell/menu-items'
+import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { cleanable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
-import ContextMenu from '../frame/ContextMenu.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 import WorktreeItem from './WorktreeItem.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
@@ -36,7 +36,7 @@ const emit = defineEmits<{
 const t = useMessages()
 const store = useWorktreesStore()
 const sessions = useSessionsStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
 const view = useViewStore()
 const list = useTemplateRef('list')

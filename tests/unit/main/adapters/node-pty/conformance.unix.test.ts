@@ -5,10 +5,10 @@
  * `npm run check`; gegen echtes node-pty läuft dieselbe Suite in
  * `conformance.unix.pty.test.ts`.
  */
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { scriptedProcess, type ProgramSignal } from '../../../../pty/scripted'
-import type { ConformanceProgram } from '../../../../pty/programs'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { scriptedProcess, type ProgramSignal } from '@tests/pty/scripted'
+import type { ConformanceProgram } from '@tests/pty/programs'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 const log = { error: () => {}, info: () => {} }
 
@@ -32,6 +32,8 @@ const driver: ConformanceDriver = {
       return {
         write: (data: string | Buffer) => process.write(String(data)),
         resize: (cols: number, rows: number) => process.resize(cols, rows),
+        pause: () => process.pause(),
+        resume: () => process.resume(),
         kill(signal?: string) {
           kills.push(signal ?? 'SIGHUP')
           const mapped = SIGNALS[signal ?? 'SIGHUP']
@@ -47,16 +49,17 @@ const driver: ConformanceDriver = {
     const port = unixPty(log, spawn)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const kills: string[] = []
         next = { program, kills }
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        const pty = port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows })
+        const pty = port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows, tree })
         next = undefined
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       cleanup: () => port.shutdown()
     }
   }

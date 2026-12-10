@@ -1,17 +1,19 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import type { Environment } from '../../../../../../src/shared/environment'
-import type { EditGuard } from '../../../../../../src/renderer/src/explorer/edit-guard'
-import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { Environment } from '@src/shared/environment'
+import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 
@@ -53,9 +55,9 @@ afterEach(() => {
 async function view() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowBoardStore()
   vi.spyOn(workflow, 'follow').mockImplementation(() => {})
-  const showFeatures = vi.spyOn(workflow, 'showFeatures')
+  const showFeatures = vi.spyOn(useWorkflowNavigationStore(), 'showFeatures')
   const mainView = useViewStore()
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
@@ -85,34 +87,34 @@ const dirtyGuard = (): EditGuard =>
 
 describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
   it('zeigt die Features im Raster', async () => {
-    const { api, showFeatures, workflow } = await view()
-    api.emit('go.requested', 'features')
+    const { api, showFeatures } = await view()
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(showFeatures).toHaveBeenCalledOnce()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
   })
 
   it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
-    const { api, mainView, showFeatures, workflow } = await view()
-    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
+    const { api, mainView, showFeatures } = await view()
+    void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'notiz.txt' }) })
     expect(mainView.activeFile).toBe('notiz.txt')
-    api.emit('go.requested', 'features')
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(mainView.activeFile).toBeUndefined()
     expect(showFeatures).toHaveBeenCalledOnce()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
   })
 
   it('zeigt die Features ohne Rückfrage; die Datei mit Änderungen bleibt in der Anordnung dahinter (app-rahmen/43)', async () => {
-    const { api, mainView, edits, showFeatures, workflow } = await view()
-    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
+    const { api, mainView, edits, showFeatures } = await view()
+    void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'notiz.txt' }) })
     edits.register('p1', dirtyGuard())
-    api.emit('go.requested', 'features')
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(edits.asking).toBeUndefined()
     expect(mainView.activeFile).toBeUndefined()
     expect(showFeatures).toHaveBeenCalled()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
     expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'notiz.txt' }])
     expect(edits.hasUnsaved()).toBe(true)
   })
@@ -120,13 +122,13 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
 
 describe('EnvironmentView: geöffnetes Epic (workflow-board/49)', () => {
   it('nimmt es nicht in eine andere Umgebung mit', async () => {
-    const { workflow } = await view()
-    workflow.showEpic('welt')
+    await view()
+    useWorkflowNavigationStore().showEpic('welt')
     await flushPromises()
-    expect(workflow.epicId).toBe('welt')
+    expect(useWorkflowStateStore().epicId).toBe('welt')
     await (mounted as unknown as { setProps(props: object): Promise<void> }).setProps({
       environment: { name: 'andere', path: '/projekte/andere' }
     })
-    expect(workflow.epicId).toBeUndefined()
+    expect(useWorkflowStateStore().epicId).toBeUndefined()
   })
 })

@@ -3,14 +3,24 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useOverlay } from '../../composables/use-overlay'
 import { useWindowKey } from '../../composables/use-window-key'
-import { startSessionDrag } from '../../explorer/file-drag'
+import { startNewDrag, startSessionDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
+import AppIcon from '../ui/AppIcon.vue'
+import PickerCard from './PickerCard.vue'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../../sessions/status'
-import { cardTitle as titleFor, isUnavailable, openHereIds } from '../../sessions/session-picker'
+import {
+  cardTitle as titleFor,
+  isNewBlocked,
+  isUnavailable,
+  openHereIds,
+  type NewKind,
+  type PickerChoice
+} from '../../sessions/session-picker'
+import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
-import type { Edge } from '../../shell/layout'
+import type { Edge } from '../../frame/layout'
 
 /**
  * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an die Randzone
@@ -18,15 +28,20 @@ import type { Edge } from '../../shell/layout'
  * Session und eine Seite des Feldes, aus dem das Popup kam. Für ein leeres Feld
  * („Session wählen“) kommt die gewählte Session in dieses Feld. Sobald das
  * Ziehen beginnt, wird das Popup unsichtbar; es bleibt im Dokument, bis das
- * Ziehen endet, sonst käme das Ende nicht an der Quelle an.
+ * Ziehen endet, sonst käme das Ende nicht an der Quelle an. Vor den Sessions
+ * stehen daneben immer „Neue Session“ und „Neues Terminal“ (terminal/56):
+ * gewählt und mit einer Seite bestätigt oder an einen Rand gezogen, entsteht
+ * dort ein neues Feld mit einer neuen Session bzw. Shell. Die Seite geht auch
+ * mit den Pfeiltasten.
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
+const startup = useStartupStore()
 const t = useMessages()
 const popup = useTemplateRef('popup')
-const selectedId = ref<string>()
+const choice = ref<PickerChoice>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
@@ -35,14 +50,51 @@ const openHere = computed(() =>
 )
 /** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
 const into = computed(() => drag.pickerFor?.mode === 'into')
-const edges: { edge: Edge; label: 'openLeft' | 'openRight' | 'openTop' | 'openBottom' }[] = [
-  { edge: 'left', label: 'openLeft' },
-  { edge: 'right', label: 'openRight' },
-  { edge: 'top', label: 'openTop' },
-  { edge: 'bottom', label: 'openBottom' }
-]
+/** Je Seite das kurze Wort auf dem Knopf, der lange Name für Screenreader und die Pfeiltaste. */
+const edges = [
+  { edge: 'left', word: 'left', name: 'openLeft', key: 'ArrowLeft', arrow: '←' },
+  { edge: 'right', word: 'right', name: 'openRight', key: 'ArrowRight', arrow: '→' },
+  { edge: 'top', word: 'top', name: 'openTop', key: 'ArrowUp', arrow: '↑' },
+  { edge: 'bottom', word: 'bottom', name: 'openBottom', key: 'ArrowDown', arrow: '↓' }
+] as const satisfies readonly { edge: Edge; word: string; name: string; key: string; arrow: string }[]
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
-const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
+const selected = computed(() => {
+  const now = choice.value
+  return now?.kind === 'session' ? props.sessions.find(({ id }) => id === now.id) : undefined
+})
+/** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
+const newCards = computed(() =>
+  into.value
+    ? []
+    : (
+        [
+          { what: 'session', icon: 'plus', label: t.value.environment.common.newSession },
+          { what: 'shell', icon: 'terminal', label: t.value.environment.shell.newTerminal }
+        ] as const
+      ).map((card) => {
+        const blocked = isNewBlocked(card.what, startup.sessionBlock)
+        return { ...card, blocked, title: (blocked && startup.sessionBlockText) || card.label }
+      })
+)
+const chosenNew = computed(() => {
+  const now = choice.value
+  return now?.kind === 'new' ? newCards.value.find(({ what }) => what === now.what) : undefined
+})
+/** Was man wählen kann, steht vorn; gesperrte Karten folgen, damit sie das Raster nicht zerstückeln. */
+const ordered = computed(() => [
+  ...props.sessions.filter((session) => !unavailable(session)),
+  ...props.sessions.filter(unavailable)
+])
+const choosable = computed(() => props.sessions.filter((session) => !unavailable(session)))
+/**
+ * Für ein leeres Feld: Sessions gibt es, aber keine lässt sich wählen; statt gesperrter Knöpfe sagt das
+ * Popup das. Daneben gibt es immer „Neues Terminal“ (terminal/56).
+ */
+const nothingToChoose = computed(() => into.value && props.sessions.length > 0 && choosable.value.length === 0)
+/** Für ein leeres Feld ohne Sessions: „Keine Sessions“ (daneben stehen die neuen Karten). */
+const noSessions = computed(() => into.value && !props.sessions.length)
+/** Welche Karte gewählt ist: eine Session oder eine der neuen. */
+const pressed = computed(() => (choice.value?.kind === 'new' ? `new:${choice.value.what}` : selected.value?.id))
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
@@ -59,41 +111,52 @@ function dragStart(event: DragEvent, session: Session): void {
   drag.sessionDragStarted()
 }
 
-async function select(session: Session): Promise<void> {
-  if (unavailable(session)) return
-  selectedId.value = session.id
+function dragNewStart(event: DragEvent, card: { what: NewKind; blocked: boolean }): void {
+  if (card.blocked || !event.dataTransfer) return event.preventDefault()
+  startNewDrag(event.dataTransfer, card.what)
+  drag.sessionDragStarted()
+}
+
+async function pick(next: PickerChoice): Promise<void> {
+  choice.value = next
   await nextTick()
   popup.value?.querySelector<HTMLButtonElement>('.placement button:not(.cancel)')?.focus({ preventScroll: true })
 }
 
+async function select(session: Session): Promise<void> {
+  if (!unavailable(session)) await pick({ kind: 'session', id: session.id })
+}
+
+async function selectNew(card: { what: NewKind; blocked: boolean }): Promise<void> {
+  if (!card.blocked) await pick({ kind: 'new', what: card.what })
+}
+
 function choose(edge: Edge): void {
-  if (selected.value && !unavailable(selected.value)) {
-    drag.chooseSessionAtEdge(edge, selected.value.id)
-  }
+  if (cannotChoose.value) return
+  if (chosenNew.value) drag.chooseNewAtEdge(edge, chosenNew.value.what)
+  else if (selected.value) drag.chooseSessionAtEdge(edge, selected.value.id)
 }
 
 function chooseInto(): void {
   if (selected.value && !unavailable(selected.value)) drag.chooseSessionInto(selected.value.id)
 }
 
-/** Überschrift und Hinweis: für ein leeres Feld „hinein“, sonst „daneben“. */
-const texts = computed(() => {
-  const words = t.value.environment.picker
-  return into.value ? { title: words.intoTitle, hint: words.intoHint } : { title: words.title, hint: words.hint }
-})
-/** Die Knöpfe unten: für ein leeres Feld einer, sonst einer je Seite des Feldes. */
-const choices = computed(() =>
-  into.value
-    ? [{ key: 'into', edge: undefined, label: t.value.environment.picker.openInto, run: chooseInto }]
-    : edges.map(({ edge, label }) => ({
-        key: edge,
-        edge,
-        label: t.value.environment.picker[label],
-        run: () => choose(edge)
-      }))
+/** Die Überschrift: für ein leeres Feld „hinein“, sonst „daneben“. */
+const heading = computed(() => (into.value ? t.value.environment.picker.intoTitle : t.value.environment.picker.title))
+/** Die Seiten-Knöpfe: kurzes Wort mit Pfeiltaste, der lange Name als zugänglicher Name. */
+const sideChoices = computed(() =>
+  edges.map(({ edge, word, name, key, arrow }) => ({
+    edge,
+    key,
+    arrow,
+    word: t.value.environment.picker[word],
+    name: t.value.environment.picker[name]
+  }))
 )
-/** Noch keine Session gewählt, oder die gewählte geht nicht. */
-const cannotChoose = computed(() => !selected.value || unavailable(selected.value))
+/** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
+const cannotChoose = computed(() =>
+  chosenNew.value ? chosenNew.value.blocked : !selected.value || unavailable(selected.value)
+)
 
 async function dismiss(): Promise<void> {
   drag.closePicker()
@@ -120,10 +183,18 @@ function trapTab(event: KeyboardEvent): void {
   ;(event.shiftKey ? lastTarget : firstTarget).focus({ preventScroll: true })
 }
 
+/** Mit gewählter Session oder Karte legen die Pfeiltasten sie an die Seite, wie die Knöpfe. */
+function chooseByArrow(event: KeyboardEvent): void {
+  const side = edges.find(({ key }) => key === event.key)
+  if (!side || into.value || cannotChoose.value || event.altKey || event.ctrlKey || event.metaKey) return
+  event.preventDefault()
+  choose(side.edge)
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || drag.picker !== 'open') return
   if (event.key === 'Tab') return trapTab(event)
-  if (event.key !== 'Escape') return
+  if (event.key !== 'Escape') return chooseByArrow(event)
   event.preventDefault()
   void dismiss()
 }
@@ -131,67 +202,96 @@ function onKeydown(event: KeyboardEvent): void {
 useWindowKey(onKeydown, { owner: useOverlay('picker') })
 onMounted(() => {
   if (document.activeElement instanceof HTMLElement) opener = document.activeElement
+  const [only, ...others] = choosable.value
+  // Für ein leeres Feld kommt nur eine Session in Frage: Sie ist gleich gewählt. Daneben
+  // stehen immer auch „Neue Session“ und „Neues Terminal“ (terminal/56).
+  if (into.value && only && others.length === 0) return void select(only)
   popup.value?.focus({ preventScroll: true })
 })
 </script>
 
 <template>
   <div class="backdrop" :class="{ dragging: drag.picker === 'dragging' }" @click.self="dismiss">
-    <div ref="popup" class="popup" role="dialog" :aria-label="texts.title" tabindex="-1">
-      <h2 class="heading">{{ texts.title }}</h2>
-      <p class="hint">{{ texts.hint }}</p>
+    <div
+      ref="popup"
+      class="popup modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="session-picker-heading"
+      tabindex="-1"
+    >
+      <header class="dialog-heading">
+        <h1 id="session-picker-heading">{{ heading }}</h1>
+        <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="dismiss">
+          <AppIcon name="close" />
+        </button>
+      </header>
       <div class="grid">
-        <article
-          v-for="session in props.sessions"
+        <PickerCard
+          v-for="card in newCards"
+          :key="card.what"
+          class="new"
+          :data-new="card.what"
+          :disabled="card.blocked"
+          :pressed="pressed === `new:${card.what}`"
+          :title="card.title"
+          @choose="selectNew(card)"
+          @dragstart="dragNewStart($event, card)"
+          @dragend="drag.fileDragEnded()"
+        >
+          <span class="title"><AppIcon :name="card.icon" /> {{ card.label }}</span>
+        </PickerCard>
+        <PickerCard
+          v-for="session in ordered"
           :key="session.id"
-          class="card"
-          :class="[statusClass(session.status), { disabled: unavailable(session) }]"
+          :class="statusClass(session.status)"
           :data-session="session.id"
-          :draggable="!unavailable(session)"
-          role="button"
-          :tabindex="unavailable(session) ? -1 : 0"
-          :aria-disabled="unavailable(session)"
-          :aria-pressed="selectedId === session.id"
+          :disabled="unavailable(session)"
+          :pressed="pressed === session.id"
           :title="cardTitle(session)"
-          @click="select(session)"
-          @keydown.enter.prevent="select(session)"
-          @keydown.space.prevent
-          @keyup.space.prevent="select(session)"
+          @choose="select(session)"
           @dragstart="dragStart($event, session)"
           @dragend="drag.fileDragEnded()"
         >
-          <h3 class="title">{{ titleOf(session) }}</h3>
-          <p class="facts">
+          <span class="title">{{ titleOf(session) }}</span>
+          <span class="facts">
             <span class="status-word">{{ sessionStatusWord(session.status) }}</span>
-            <!-- Schon hier offen: sichtbar statt nur im Tooltip (F22). -->
-            <span v-if="openHere.has(session.id)" class="open-label">{{ t.environment.picker.alreadyOpen }}</span>
+            <!-- Der Grund steht sichtbar auf der Karte, nicht nur im Tooltip (F22). -->
+            <span v-if="openHere.has(session.id)" class="reason">{{ t.environment.picker.alreadyOpen }}</span>
+            <span v-else-if="unavailable(session)" class="reason">{{ t.environment.picker.locationUnknown }}</span>
             <span v-else>{{ originWord(session) }}</span>
-          </p>
-        </article>
-        <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
+          </span>
+        </PickerCard>
+        <p v-if="noSessions" class="empty">{{ t.environment.picker.none }}</p>
       </div>
-      <!-- Von Anfang an da, damit der Hinweis stimmt und das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
-      <div class="placement">
-        <button
-          type="button"
-          class="button quiet cancel"
-          :title="`${t.environment.picker.cancel} (Esc)`"
-          @click="dismiss"
-        >
-          {{ t.environment.picker.cancel }}
+      <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
+      <div class="placement actions">
+        <button type="button" class="button quiet cancel" @click="dismiss">
+          {{ nothingToChoose ? t.environment.picker.close : t.environment.picker.cancel }} <kbd>Esc</kbd>
         </button>
-        <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
-        <button
-          v-for="choice in choices"
-          :key="choice.key"
-          type="button"
-          class="button"
-          :data-edge="choice.edge"
-          :disabled="cannotChoose"
-          @click="choice.run"
-        >
-          {{ choice.label }}
-        </button>
+        <span class="selection truncate" aria-live="polite">
+          <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
+        </span>
+        <template v-if="!nothingToChoose">
+          <button v-if="into" type="button" class="button primary" :disabled="cannotChoose" @click="chooseInto">
+            {{ t.environment.picker.openInto }}
+          </button>
+          <div v-else class="sides" role="group" :aria-label="t.environment.picker.sides">
+            <button
+              v-for="side in sideChoices"
+              :key="side.edge"
+              type="button"
+              class="button"
+              :data-edge="side.edge"
+              :aria-label="side.name"
+              :aria-keyshortcuts="side.key"
+              :disabled="cannotChoose"
+              @click="choose(side.edge)"
+            >
+              {{ side.word }} <kbd aria-hidden="true">{{ side.arrow }}</kbd>
+            </button>
+          </div>
+        </template>
       </div>
     </div>
   </div>
@@ -213,69 +313,73 @@ onMounted(() => {
   visibility: hidden;
 }
 
+/* Rahmen, Kopf und Leiste aus `modal-dialog` (dialogs.css); kein natives `<dialog>`,
+   dessen oberste Ebene beim Ziehen die Randzonen verdecken würde. */
 .popup {
   display: flex;
   flex-direction: column;
   width: min(720px, 90%);
   max-height: calc(100% - 24px);
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
   outline: none;
-}
-
-.heading {
-  margin: 0;
-  font-size: var(--text-l);
-}
-
-.hint {
-  margin: 4px 0 12px;
-  color: var(--muted);
-  font-size: var(--text-s);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+  padding: 16px;
   overflow: auto;
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   cursor: grab;
 }
 
-.card:not(.disabled):hover,
+.card:not(.disabled):hover {
+  background: var(--hover);
+  border-color: var(--line-hover);
+}
+
 .card[aria-pressed='true'] {
   background: var(--selected);
-  border-color: var(--line-hover);
+  border-color: var(--line-accent);
 }
 
 .card:focus-visible {
   outline-offset: -2px;
 }
 
+/* Gesperrt ohne Deckkraft: Statusfarbe und Grund bleiben lesbar, nur die Fläche tritt zurück. */
 .card.disabled {
+  background: transparent;
   cursor: not-allowed;
-  opacity: 0.48;
+}
+
+.card.disabled .title {
+  color: var(--muted);
+}
+
+/* Neues: Zeichen und Wort in einer Zeile, ohne Angaben darunter. */
+.card.new .title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 /* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */
 .title {
   display: -webkit-box;
-  margin: 0;
   overflow: hidden;
   font-size: var(--text-m);
+  font-weight: 650;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -312,26 +416,32 @@ onMounted(() => {
   justify-content: space-between;
   gap: 8px;
   /* Unten in der Karte: In einer Zeile stehen die Angaben gleich hoch, auch neben zweizeiligen Titeln. */
-  margin: auto 0 0;
+  margin-top: auto;
   color: var(--muted);
   font-size: var(--text-s);
 }
 
-.placement {
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+}
+
+.selection {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Die vier Seiten brechen nur gemeinsam um, nie ein Knopf allein. */
+.sides {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  gap: 6px;
 }
 
-.placement > span {
-  margin-right: auto;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-  font-size: var(--text-s);
+.sides kbd {
+  min-width: 1ch;
+  text-align: center;
 }
 </style>

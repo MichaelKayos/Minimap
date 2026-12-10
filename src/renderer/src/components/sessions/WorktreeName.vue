@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 /**
  * Der Name eines Worktrees mit Zeichen, auf Kachel und Kopfzeile gleich

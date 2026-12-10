@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupEnvironment, setupShellOn, shellLaunch } from '../../../../../src/main/adapters/setup-shell/setup-shell'
+import { setupEnvironment, setupShellOn, shellLaunch } from '@src/main/adapters/setup-shell/setup-shell'
 
 const id = process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux'
 const node = `"${process.execPath}"`

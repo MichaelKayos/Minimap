@@ -1,0 +1,168 @@
+/**
+ * Der Zusammenbau, zweiter Teil (technik/123): Protokoll, Rechte der Seiten und zwei
+ * Aufrufe von `compose` nebeneinander. Die Ersatzteile stehen in `compose-fakes.ts`.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { compose } from '@src/main/app/compose'
+import type { Leave } from '@src/main/windows/leave'
+import type { Page } from '@src/main/ports/page'
+import { WindowPart } from '@src/main/page/window-scope'
+import { app } from '@src/shared/contract/app'
+import { canvas } from '@src/shared/contract/canvas'
+import { explorer } from '@src/shared/contract/explorer'
+import { git } from '@src/shared/contract/git'
+import { preview } from '@src/shared/contract/preview'
+import { search } from '@src/shared/contract/search'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
+import { fakeShell, host, parts, run, settle, started, useComposeFolder } from './compose-fakes'
+
+useComposeFolder()
+
+describe('compose: Protokoll und Rechte', () => {
+  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (technik/147)', async () => {
+    const { shell, send } = fakeShell()
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const composed = compose(parts(), shell)
+    await settle()
+    // Die Route der App meldet einen Fehler der Oberfläche über ihr Protokoll.
+    send(
+      app.reportError.channel,
+      { id: 1 },
+      { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] }
+    )
+    // Der Router protokolliert eine gescheiterte Nachricht.
+    send(app.focusWindow.channel, { id: 2 })
+    await settle()
+
+    const lines = readFileSync(join(run.folder, 'logs', 'main.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(
+      expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' })
+    )
+    expect(lines).toContainEqual(
+      expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' })
+    )
+    printed.mockRestore()
+    composed.dispose()
+  })
+
+  it('schreibt eine Zeile „start“ mit den Abschnitten, sobald die Oberfläche bedienbar ist (technik/151)', async () => {
+    const { shell, send } = fakeShell()
+    let at = 5_000
+    const startClock = { origin: 5_000, now: () => (at += 40) }
+
+    const composed = compose({ ...parts(), startClock }, shell)
+    await settle()
+    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_300, usable: 5_450 })
+    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_500, usable: 5_900 })
+    await settle()
+
+    const lines = readFileSync(join(run.folder, 'logs', 'main.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines.filter((line) => line['operation'] === 'start')).toEqual([
+      expect.objectContaining({ level: 'info', ready: 40, window: 80, 'first-paint': 300, usable: 450 })
+    ])
+    composed.dispose()
+  })
+
+  it('verweigert jedes Recht und folgt dem Lebenszyklus', async () => {
+    const { shell, spy, emit, permissions } = fakeShell()
+
+    const composed = compose(parts(), shell)
+    await settle()
+    for (const permission of ['media', 'geolocation', 'notifications', 'clipboard-read', 'openExternal', 'unknown']) {
+      expect(permissions.allows?.(permission), permission).toBe(false)
+    }
+
+    // Ein zweiter Start holt die App nach vorn.
+    emit('second-instance')
+    expect(started.order).toContain('fenster.nachVorn')
+    // Ohne Fenster öffnet die Aktivierung die Startseite.
+    started.order.length = 0
+    emit('activate')
+    expect(started.order).toEqual(['fenster.start'])
+    started.pages = [{ id: 1 } satisfies Pick<Page, 'id'>]
+    emit('activate')
+    expect(started.order).toEqual(['fenster.start'])
+    // Unter Linux endet die App mit dem letzten Fenster, über den Ablauf zum Beenden.
+    emit('window-all-closed')
+    expect(spy.quit).toHaveBeenCalledOnce()
+    composed.dispose()
+  })
+})
+
+describe('zwei Aufrufe von compose (technik/170)', () => {
+  it('teilen keinen Zustand: Eine offene Rückfrage der einen Instanz sieht die andere nicht', async () => {
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+    const [windowsOne, windowsTwo] = host.windowParts
+    expect(host.windowParts).toHaveLength(2)
+    // Die Fenster nehmen nur `askToLeave`; das Objekt dahinter hat auch `answerLeave`.
+    const leaveOne = windowsOne!.leave as Leave
+    const leaveTwo = windowsTwo!.leave as Leave
+    // Eigene Bereiche der Fenster und eigene Rückfragen je Instanz.
+    expect(windowsOne!.scopeOf).not.toBe(windowsTwo!.scopeOf)
+    expect(leaveOne).not.toBe(leaveTwo)
+
+    const page = createFakeWebContents()
+    first.emit('web-contents-created', {}, page)
+    let settled: boolean | undefined
+    const asked = leaveOne
+      .askToLeave(asContents(page), { message: vi.fn(async () => 1) }, windowsOne!.scopeOf)
+      .then((allowed) => (settled = allowed))
+    const requestId = page.send.mock.lastCall![1] as number
+
+    // Die andere Instanz kennt die Nummer nicht: Ihre Antwort ändert nichts.
+    leaveTwo.answerLeave(requestId, true, asContents(page))
+    await settle()
+    expect(settled).toBeUndefined()
+
+    leaveOne.answerLeave(requestId, false, asContents(page))
+    await asked
+    expect(settled).toBe(false)
+
+    one.dispose()
+    two.dispose()
+  })
+
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche, Branch und Checkout baut jeder Zusammenbau selbst (technik/177)', async () => {
+    const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
+    const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
+      for (const spy of used) spy.mockClear()
+      const page = { id: 7 }
+      shell.send(explorer.showFolders.channel, page, [])
+      shell.send(preview.show.channel, page, { slot: 'p1' })
+      shell.send(canvas.show.channel, page, { slot: 'p1' })
+      shell.send(search.stop.channel, page)
+      shell.send(git.watchBranch.channel, page)
+      shell.send(git.watchCheckout.channel, page)
+      return new Set(used.flatMap((spy) => spy.mock.contexts))
+    }
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+
+    const partsOne = partsOf(first)
+    const partsTwo = partsOf(second)
+
+    // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche, Branch, Checkout.
+    expect(partsOne.size).toBe(6)
+    expect(partsTwo.size).toBe(6)
+    expect([...partsOne].filter((part) => partsTwo.has(part))).toEqual([])
+    for (const spy of used) spy.mockRestore()
+    one.dispose()
+    two.dispose()
+  })
+})

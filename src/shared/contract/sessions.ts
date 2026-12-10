@@ -12,7 +12,8 @@ import {
   type SessionMenuChoice,
   type SessionMenuEntry,
   type SessionOverviews,
-  type StopQuestion
+  type StopQuestion,
+  type StopSessionResult
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
@@ -37,7 +38,7 @@ const status = v.picklist(sessionStatuses)
 
 const session = schemaOf<Session>()(
   v.object({
-    id: v.string(),
+    id: sessionId,
     cwd: v.string(),
     worktree: v.optional(v.string()),
     worktreeRemoved: v.optional(v.literal(true)),
@@ -48,8 +49,8 @@ const session = schemaOf<Session>()(
     origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
     hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
     waitingFor: v.optional(v.string()),
-    replaces: v.optional(v.array(v.string())),
-    startedFrom: v.optional(v.string()),
+    replaces: v.optional(v.array(sessionId)),
+    startedFrom: v.optional(sessionId),
     title: v.optional(v.string()),
     model: v.optional(v.string()),
     lastMessage: v.optional(v.string()),
@@ -93,6 +94,13 @@ const renameResult = schemaOf<RenameSessionResult>()(
   v.variant('ok', [v.object({ ok: v.literal(true) }), v.object({ ok: v.literal(false), failure })])
 )
 
+const stopResult = schemaOf<StopSessionResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), stopped: v.boolean() }),
+    v.object({ ok: v.literal(false), failure })
+  ])
+)
+
 const stopQuestion = schemaOf<StopQuestion>()(
   v.object({ requestId: v.number(), message: v.string(), detail: v.string() })
 )
@@ -108,7 +116,7 @@ const progress = schemaOf<SessionProgress>()(
     v.object({
       kind: v.literal('stop'),
       requestId: v.number(),
-      sessionId: v.string(),
+      sessionId,
       phase: v.picklist(['checking', 'confirming', 'disconnecting', 'verifying', 'stopping'])
     })
   ])
@@ -133,12 +141,12 @@ export const sessions = {
   resume: request('sessions.resume', { in: sessionId, out: resumeResult }),
   /**
    * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
-   * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
-   * Session läuft nicht mehr.
+   * fragt die App vorher nach. Scheitert es, meldet sie das selbst; der Grund
+   * steht auch im Ergebnis. `stopped: true`: Die Session läuft nicht mehr.
    */
   stop: request('sessions.stop', {
     in: v.object({ sessionId, title: name, requestId }),
-    out: v.boolean()
+    out: stopResult
   }),
   /** Die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
   stopQuestion: event('sessions.stop-question', stopQuestion),
@@ -159,8 +167,5 @@ export const sessions = {
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }), reads: true }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
-  menuChosen: event(
-    'sessions.menu-chosen',
-    schemaOf<SessionMenuChoice>()(v.object({ sessionId: v.string(), action: menuAction }))
-  )
+  menuChosen: event('sessions.menu-chosen', schemaOf<SessionMenuChoice>()(v.object({ sessionId, action: menuAction })))
 }

@@ -1,12 +1,12 @@
 /** Vertrag für das, was zum Fenster und zur App gehört. */
+import { windowCommandIds, type WindowCommandId } from '../app-menu-commands'
 import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../sidebar-width'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
-import { MAX_PATH, requestId } from './values'
+import { entry, MAX_PATH, requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
 const uiErrorReportSchema = v.object({
@@ -27,17 +27,21 @@ const startReportSchema = v.object({ firstPaint: startTime, usable: startTime })
 export type StartReport = v.InferOutput<typeof startReportSchema>
 
 /** Die Antworten auf die Rückfrage beim Beenden, in der Reihenfolge der Knöpfe. */
-export const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
+const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
 export type QuitChoice = (typeof QUIT_CHOICES)[number]
 
 /** Die Rückfrage beim Beenden, mit den Texten aus dem Hauptprozess. */
 export interface QuitQuestion {
   requestId: number
   message: string
-  detail: string
+  /** Fehlt, wenn keine Session läuft: Dann nennt der Titel nur Terminals (terminal/44). */
+  detail?: string
   keep: string
-  stop: string
+  /** Fehlt ohne laufende Session; dann gibt es nur `keep` (beenden bzw. schließen) und `cancel`. */
+  stop?: string
   cancel: string
+  /** Der Fokus liegt auf „Abbrechen“: Die Antwort schließt Terminals, in denen ein Programm läuft (terminal/44). */
+  focusCancel?: boolean
 }
 
 /** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer, Sessions oder Worktrees (worktree-management/09). */
@@ -74,10 +78,11 @@ const quitQuestion = schemaOf<QuitQuestion>()(
   v.object({
     requestId: v.number(),
     message: v.string(),
-    detail: v.string(),
+    detail: v.exactOptional(v.string()),
     keep: v.string(),
-    stop: v.string(),
-    cancel: v.string()
+    stop: v.exactOptional(v.string()),
+    cancel: v.string(),
+    focusCancel: v.exactOptional(v.boolean())
   })
 )
 
@@ -99,30 +104,6 @@ export const app = {
   language: request('app.language', { in: none, out: language, reads: true }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', language),
-  /** Die gemerkte Breite der Seitenleiste in Pixeln; `null`, solange der Nutzer keine gewählt hat. */
-  sidebarWidth: request('app.sidebar-width', { in: none, out: v.nullable(v.number()), reads: true }),
-  /** Der Nutzer hat die Seitenleiste breiter oder schmaler gezogen. */
-  setSidebarWidth: message('app.set-sidebar-width', {
-    in: v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))
-  }),
-  /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
-  sidebarWidthChanged: event('app.sidebar-width-changed', v.number()),
-  /** Ist die Seitenleiste eingeklappt (app-rahmen/31)? `false`, solange der Nutzer sie nie eingeklappt hat. */
-  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: v.boolean(), reads: true }),
-  /** Der Nutzer hat die Seitenleiste im breiten Fenster ein- oder ausgeklappt. */
-  setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
-  /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
-  sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', v.boolean()),
-  /** Der zuletzt gewählte Reiter je Ordner der Umgebung; leer, solange der Nutzer keinen gewählt hat. */
-  sidebarTabs: request('app.sidebar-tabs', {
-    in: none,
-    out: v.record(v.string(), v.picklist(SIDEBAR_TABS)),
-    reads: true
-  }),
-  /** Der Nutzer hat in diesem Ordner einen Reiter der Seitenleiste gewählt. */
-  setSidebarTab: message('app.set-sidebar-tab', {
-    in: v.object({ folder: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)), tab: v.picklist(SIDEBAR_TABS) })
-  }),
   /**
    * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
    * die Dateien darin, die es nicht mehr gibt. `null` ohne gemerkte Anordnung,
@@ -144,7 +125,7 @@ export const app = {
    * Ohne Umgebung alle.
    */
   missingFiles: request('app.missing-files', {
-    in: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    in: v.pipe(v.array(entry), v.maxLength(MAX_STORED_PANES)),
     out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
     reads: true
   }),
@@ -154,8 +135,12 @@ export const app = {
    * des Fensters (`main/windows/layout-store.ts`).
    */
   setLayout: message('app.set-layout', { in: v.nullable(storedLayout) }),
-  /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
-  sidebarToggleRequested: event('app.sidebar-toggle-requested', nothing),
+  /**
+   * Ein Befehl des App-Menüs, den das Register ans Fenster schickt (`window: true` in
+   * `app-menu-commands.ts`), gewählt im Menü oder über sein Kürzel. Das Fenster führt ihn
+   * über seine Tabelle von Handlern aus (`followCommands`, app-rahmen/49).
+   */
+  commandRequested: event('app.command-requested', schemaOf<WindowCommandId>()(v.picklist(windowCommandIds))),
   /**
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.

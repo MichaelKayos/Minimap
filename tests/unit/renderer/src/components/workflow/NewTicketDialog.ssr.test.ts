@@ -1,10 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
+import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 const titles = {
   inbox: 'Eingang',
@@ -16,7 +18,7 @@ const titles = {
 }
 const feature: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,
@@ -25,32 +27,12 @@ const feature: Feature = {
   sunset: false,
   sunsetReason: '',
   epic: '',
+  sessions: [],
   specHash: ''
 }
 
 function ticket(number: string): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: ''
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}` })
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -70,7 +52,7 @@ function attribute(html: string, pattern: RegExp, name: string): string | undefi
 function render(props: { bug?: boolean }, session: boolean): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ticketSession: session }
   workflow.snapshot = { root: '.scratch', features: [feature], tickets: [ticket('01'), ticket('07')], unreadable: [] }
   workflow.featureId = 'alpha'

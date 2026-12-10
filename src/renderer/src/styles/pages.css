@@ -55,6 +55,13 @@
 }
 
 /* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
 .page-title {
   margin: 0;
   font-size: var(--text-display);

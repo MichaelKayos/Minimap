@@ -1,25 +1,20 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SECTION_START, SETUP_PATH } from '../../../../src/shared/setup/model'
-import { REPO_CONFIG_PATH } from '../../../../src/shared/workflow/model'
-import { setupHash } from '../../../../src/shared/text-shape'
-import { sha256OfText } from '../../../../src/main/adapters/node-hash'
-import { sessionTemplateSeeder } from '../../../../src/main/setup/session-templates'
-import {
-  planSetup,
-  runSetup,
-  setupState,
-  type SessionTemplateSeeder,
-  type SetupContext
-} from '../../../../src/main/setup/setup'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { SECTION_START, SETUP_PATH } from '@src/shared/setup/model'
+import { REPO_CONFIG_PATH } from '@src/shared/workflow/model'
+import { setupHash } from '@src/shared/text-shape'
+import { sha256OfText } from '@src/main/adapters/node-hash'
+import { sessionTemplateSeeder } from '@src/main/setup/session-templates'
+import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from '@src/main/setup/setup'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const hashText = setupHash(sha256OfText)
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let context: SetupContext
 
 beforeAll(async () => {
@@ -27,13 +22,18 @@ beforeAll(async () => {
 })
 afterAll(() => rm(temp, { recursive: true, force: true }))
 
+/** Der Ordner der Benutzervorlagen dieses Falls. */
+let userTemplatesFolder: string
+
 let counter = 0
 beforeEach(async () => {
   counter++
-  environment = join(temp, `Projekt${counter}`)
+  environment = absolutePath(join(temp, `Projekt${counter}`))
   await mkdir(environment, { recursive: true })
+  const folder = join(temp, `user-${counter}`, 'setup-templates')
+  userTemplatesFolder = folder
   context = {
-    userTemplatesFolder: join(temp, `user-${counter}`, 'setup-templates'),
+    userTemplatePath: (name) => absolutePath(join(folder, name)),
     appVersion: '1.4.0',
     language: 'de'
   }
@@ -195,8 +195,8 @@ describe('Erstes Feature', () => {
   })
 
   it('nimmt eine Benutzervorlage für die Einrichtungs-Session', async () => {
-    await mkdir(context.userTemplatesFolder, { recursive: true })
-    await writeFile(join(context.userTemplatesFolder, 'init-session.md'), 'Prüfe {{project}} mit {{tickets}}.')
+    await mkdir(userTemplatesFolder, { recursive: true })
+    await writeFile(join(userTemplatesFolder, 'init-session.md'), 'Prüfe {{project}} mit {{tickets}}.')
     const result = await runSetup(environmentFiles, environment, undefined, context)
     expect(result).toMatchObject({ kind: 'done', initPrompt: `Prüfe Projekt${counter} mit .scratch.\n` })
   })
@@ -204,11 +204,11 @@ describe('Erstes Feature', () => {
 
 describe('Benutzervorlagen', () => {
   it('nimmt eine gleichnamige Vorlage aus dem Benutzerdatenordner, die sprachgebundene zuerst', async () => {
-    await mkdir(context.userTemplatesFolder, { recursive: true })
-    await writeFile(join(context.userTemplatesFolder, 'glossary.md'), '# Glossar für {{project}}\n')
-    await writeFile(join(context.userTemplatesFolder, 'domain.md'), 'allgemein\n')
-    await writeFile(join(context.userTemplatesFolder, 'domain.de.md'), 'deutsch für {{tickets}}\n')
-    await writeFile(join(context.userTemplatesFolder, 'agents-section.md'), 'Siehe {{tickets}}.\n')
+    await mkdir(userTemplatesFolder, { recursive: true })
+    await writeFile(join(userTemplatesFolder, 'glossary.md'), '# Glossar für {{project}}\n')
+    await writeFile(join(userTemplatesFolder, 'domain.md'), 'allgemein\n')
+    await writeFile(join(userTemplatesFolder, 'domain.de.md'), 'deutsch für {{tickets}}\n')
+    await writeFile(join(userTemplatesFolder, 'agents-section.md'), 'Siehe {{tickets}}.\n')
     await writeFile(join(environment, 'AGENTS.md'), '# A\n')
     await runSetup(environmentFiles, environment, undefined, context)
     expect(await read('GLOSSARY.md')).toBe(`# Glossar für Projekt${counter}\n`)

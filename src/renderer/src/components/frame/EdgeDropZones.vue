@@ -10,7 +10,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
-import { rootShare, type Edge } from '../../shell/layout'
+import { rootShare, type Edge } from '../../frame/layout'
 import { boxStyle, EDGE_BAND, edgeAt, partAt } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'

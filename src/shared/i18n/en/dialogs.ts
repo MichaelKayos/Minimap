@@ -7,7 +7,8 @@ export const dialogs: DialogsMessages = {
   diagnostics: {
     startFailed: 'Could not start the recording.',
     stopFailed: 'Could not save the whole recording.',
-    folderFailed: 'Could not open the diagnostics folder.'
+    folderFailed: 'Could not open the diagnostics folder.',
+    crashFolderFailed: 'Could not open the crash reports folder.'
   },
   about: {
     message: 'Minimap',
@@ -31,6 +32,15 @@ export const dialogs: DialogsMessages = {
     stopFailedItem: (title, reason) => `"${title}": ${reason}`,
     staysOpen: 'Minimap stays open.'
   },
+  shells: {
+    closing: (count) => (count === 1 ? '1 terminal will be closed.' : `${count} terminals will be closed.`),
+    quit: (count) =>
+      count === 1 ? 'Quit Minimap? 1 terminal will be closed.' : `Quit Minimap? ${count} terminals will be closed.`,
+    quitButton: 'Quit Minimap',
+    closeWindow: (count) =>
+      count === 1 ? 'Close window? 1 terminal will be closed.' : `Close window? ${count} terminals will be closed.`,
+    closeButton: 'Close window'
+  },
   stop: {
     question: (title) => `End "${title}"?`,
     stillRunning: (title) => `"${title}" is still running. End it?`,
@@ -45,8 +55,10 @@ export const dialogs: DialogsMessages = {
   },
   entryMenu: {
     insert: 'Insert into Session',
+    insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',
     newSessionFiles: (count) => `New Session with ${count} Files…`,
+    terminalHere: 'Open Terminal Here',
     /** When the file already stands in a pane, this entry activates it and the two “beside” entries are off (app-rahmen/39). */
     activatePane: 'Activate Pane',
     openBeside: 'Open to the Right',
@@ -81,6 +93,18 @@ export const dialogs: DialogsMessages = {
   crash: {
     message: 'The view crashed',
     detail: 'Your sessions keep running. “Reload” shows them again.',
+    reload: 'Reload',
+    close: 'Close Window'
+  },
+  unresponsive: {
+    message: 'The view is not responding',
+    detail: 'Your sessions keep running. “Reload” restarts the view, “Wait” gives it more time.',
+    reload: 'Reload',
+    wait: 'Wait'
+  },
+  loadFailed: {
+    message: 'The view could not be loaded',
+    detail: (logFolder) => `Your sessions keep running. The log says what happened:\n${logFolder}`,
     reload: 'Reload',
     close: 'Close Window'
   }

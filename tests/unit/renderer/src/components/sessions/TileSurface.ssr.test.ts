@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderHtml } from '../render.testutil'
-import TileSurface from '../../../../../../src/renderer/src/components/sessions/TileSurface.vue'
+import TileSurface from '@src/renderer/src/components/sessions/TileSurface.vue'
 
 describe('TileSurface', () => {
   it('zeigt einen Schritt als Status', async () => {

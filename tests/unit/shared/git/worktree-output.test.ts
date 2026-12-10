@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/worktree.json'
-import type { GitAnswer } from '../../../../src/shared/git/git-availability'
+import table from '@fixtures/git/worktree.json'
+import type { GitAnswer } from '@src/shared/git/git-availability'
 import {
   commitCountOf,
   committedPathsOf,
   currentBranchOf,
   mergedOf,
   parseWorktreeList
-} from '../../../../src/shared/git/worktree-output'
+} from '@src/shared/git/worktree-output'
 
 describe('Worktrees aus `git worktree list --porcelain` (fixtures/git)', () => {
   it.each(table.worktrees)('$name', ({ output, expected }) => {

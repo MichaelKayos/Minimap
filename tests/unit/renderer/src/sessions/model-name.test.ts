@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortModel } from '../../../../../src/renderer/src/sessions/model-name'
+import { shortModel } from '@src/renderer/src/sessions/model-name'
 
 describe('Model-Name auf der Kachel', () => {
   it('lässt „claude-“ weg', () => {

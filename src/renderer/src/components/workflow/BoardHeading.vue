@@ -3,15 +3,17 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useExplorerStore } from '../../stores/explorer'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import AppIcon from '../ui/AppIcon.vue'
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const explorer = useExplorerStore()
 const t = useMessages()
 
-const title = computed(() => workflow.feature?.title ?? workflow.featureId)
-const issuesFolder = computed(() => (workflow.feature ? `${workflow.feature.path}/issues` : ''))
+const title = computed(() => board.feature?.title ?? board.featureId)
+const issuesFolder = computed(() => (board.feature ? `${board.feature.path}/issues` : ''))
 
 function showIssues(): void {
   if (issuesFolder.value) explorer.reveal(issuesFolder.value)
@@ -23,18 +25,18 @@ function showIssues(): void {
     <div class="name">
       <h1 id="board-title" tabindex="-1" class="page-title">{{ title }}</h1>
       <button
-        v-if="workflow.feature"
+        v-if="board.feature"
         type="button"
-        class="icon-button edit"
+        class="icon-button square edit"
         :aria-label="t.workflow.board.editFeatureLabel"
         :title="t.workflow.board.editFeatureLabel"
-        @click="workflow.editFeatureOpen = true"
+        @click="workflowDialogs.show({ kind: 'edit-feature' })"
       >
         <AppIcon name="rename" />
       </button>
     </div>
     <button
-      v-if="workflow.feature"
+      v-if="board.feature"
       type="button"
       class="path"
       :title="t.workflow.board.showInExplorer"
@@ -60,12 +62,6 @@ function showIssues(): void {
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-.name .edit {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
 }
 
 .name .edit .ui-icon {

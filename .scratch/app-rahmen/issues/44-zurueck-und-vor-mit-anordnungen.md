@@ -70,3 +70,4 @@ Heute hält ein Eintrag „offen“ in `view-history.ts` `primary` und `second` 
 **Nicht geprüft:**
 - Verschieben nur im Unit-Test, nicht im E2E.
 - Eine archivierte oder gelöschte Session im Eintrag nur über `resolveWith` (Unit-Tests aus 43) und `resolves`, nicht im E2E. Ebenso eine Canvas mit Ungespeichertem, die verdrängt wird (gleicher Weg über `mayLeave`).
+- 2026-12-10: Der E2E-Fall zu Ungespeichertem in `14-datei-neben-vollbild` prüfte „ungespeichert ·“, das unter 390 px Feldbreite gewollt fehlt, und scheiterte darum im CI-Fenster (1024 × 684). Er prüft jetzt das `*` am Namen; Ursache und Prüfung in app-rahmen/43 unter „Comments“.

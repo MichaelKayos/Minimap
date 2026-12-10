@@ -13,6 +13,7 @@ export const menu: MenuMessages = {
     label: 'File',
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
+    newTerminal: 'New Terminal',
     fileSearch: 'Find File …',
     setup: 'Set Up Project …',
     openFolder: 'Open Folder …',
@@ -64,9 +65,12 @@ export const menu: MenuMessages = {
     logFolder: 'Open Log Folder'
   },
   diagnostics: {
+    label: 'Diagnostics',
     start: 'Start Performance Recording',
     stop: 'Save Recording',
-    openFolder: 'Open Diagnostics Folder'
+    openFolder: 'Open Diagnostics Folder',
+    openCrashFolder: 'Open Crash Reports Folder',
+    devTools: 'Open Developer Tools'
   },
   window: {
     label: 'Window',

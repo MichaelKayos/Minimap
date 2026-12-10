@@ -2,8 +2,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { EditGuard } from '../../../../../src/renderer/src/explorer/edit-guard'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
+import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -151,7 +152,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
 
 describe('Automatisch speichern beim Verlassen', () => {
   beforeEach(() => {
-    store.autoSave = true
+    useSettingsStore().set('autoSave', true)
   })
 
   it('speichert sofort und fragt nicht', async () => {
@@ -182,7 +183,7 @@ describe('Automatisch speichern beim Verlassen', () => {
   })
 
   it('ohne den Schalter wird nie automatisch gespeichert', async () => {
-    store.autoSave = false
+    useSettingsStore().set('autoSave', false)
     const guard = fakeGuard('a.txt')
     store.register('p1', guard)
     const left = store.confirmLeave()

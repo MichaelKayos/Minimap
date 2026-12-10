@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/worktree-setup/include.json'
+import table from '@fixtures/worktree-setup/include.json'
 import {
   includedIn,
   includePlan,
   matchesInclude,
   parseIgnoredEntries,
   parseWorktreeInclude
-} from '../../../../src/shared/git/worktree-include'
+} from '@src/shared/git/worktree-include'
 
 describe('Ignorierte Einträge aus git ls-files (fixtures/worktree-setup/include.json)', () => {
   it('Dateien und ganz ignorierte Ordner, aufgezeichnet', () => {

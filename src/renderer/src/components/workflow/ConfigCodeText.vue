@@ -5,7 +5,7 @@
  * dessen Stile (scoped) dafür gelten; selbst rendert die Komponente kein Element.
  */
 import { computed } from 'vue'
-import { codeParts } from './config-form'
+import { codeParts } from '../../workflow/config-form'
 
 const props = defineProps<{ text: string }>()
 defineSlots<{ default(props: { text: string }): unknown }>()

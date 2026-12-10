@@ -50,6 +50,7 @@ export const environment: EnvironmentMessages = {
     noneNeedsYou: 'No session needs you right now.',
     besideNeedsContent: 'Open a session or file first, then you can split it.',
     workspace: 'Workspace',
+    pageLoading: 'Loading …',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',
     backToBoard: (feature) => `Back to the ${feature} board`,
@@ -148,9 +149,9 @@ export const environment: EnvironmentMessages = {
   },
   picker: {
     title: 'Open a session beside',
-    hint: 'Choose a session and then a side, or drag it to an edge.',
-    chooseFirst: 'Choose a session first.',
     cancel: 'Cancel',
+    close: 'Close',
+    noneAvailable: 'No other session to open.',
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,
@@ -159,8 +160,12 @@ export const environment: EnvironmentMessages = {
     openTop: 'Open at the top',
     openRight: 'Open on the right',
     openBottom: 'Open at the bottom',
+    sides: 'Side',
+    left: 'Left',
+    right: 'Right',
+    top: 'Top',
+    bottom: 'Bottom',
     intoTitle: 'Session for the empty pane',
-    intoHint: 'Choose a session; it goes into the empty pane.',
     openInto: 'Open in this pane'
   },
   split: {
@@ -202,6 +207,29 @@ export const environment: EnvironmentMessages = {
     maximize: 'Maximize',
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'
+  },
+  /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'New terminal',
+    /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'open',
+    ended: 'exited',
+    connecting: 'Connecting terminal',
+    openNamed: (title: string) => `Open terminal: ${title}`,
+    endedCode: (code) => `exited (code ${code})`,
+    endedSignal: (signal) => `exited (signal ${signal})`,
+    stopped: 'ended by Minimap',
+    lost: 'connection lost',
+    startFailed: 'failed to start',
+    numbered: (title, number) => `${title} (${number})`
+  },
+  shellClose: {
+    close: 'Close terminal',
+    reopen: 'Reopen',
+    running: (command) => `"${command}" is still running. Close?`,
+    runningUnnamed: 'A program is still running. Close?',
+    cancel: 'Cancel'
   },
   subagents: {
     label: 'Subagents',

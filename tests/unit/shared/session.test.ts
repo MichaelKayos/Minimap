@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../src/shared/i18n'
-import { renameBlock } from '../../../src/shared/session'
+import { messagesFor } from '@src/shared/i18n'
+import { renameBlock, sessionRank, sessionStatuses, unknownRank } from '@src/shared/session'
 
 const de = messagesFor('de')
 const en = messagesFor('en')
@@ -20,10 +20,11 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
     )
   })
 
-  it('mit der App angehängt geht es nur, wenn die Session frei ist', () => {
+  it('mit der App angehängt geht es bei frei, läuft und braucht dich', () => {
     expect(renameBlock({ location: 'app', status: 'free' }, de)).toBeUndefined()
-    expect(renameBlock({ location: 'app', status: 'running' }, de)).toBe('Geht, sobald die Session frei ist.')
-    expect(renameBlock({ location: 'app', status: 'needs-you' }, de)).toBe('Geht, sobald die Session frei ist.')
+    expect(renameBlock({ location: 'app', status: 'running' }, de)).toBeUndefined()
+    expect(renameBlock({ location: 'app', status: 'needs-you' }, de)).toBeUndefined()
+    expect(renameBlock({ location: 'app', status: undefined }, de)).toBe('Geht, sobald die Session frei ist.')
   })
 
   it('im Hintergrund ohne angehängte App geht es erst nach dem Anhängen', () => {
@@ -38,5 +39,21 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
     expect(renameBlock({ location: undefined as never, status: 'free' }, de)).toBe(
       'Der Ort der Session ist noch unbekannt.'
     )
+  })
+})
+
+describe('sessionRank', () => {
+  it('ordnet die Status vom dringendsten zum unwichtigsten', () => {
+    const byRank = [...sessionStatuses].sort((a, b) => sessionRank[a] - sessionRank[b])
+    expect(byRank).toEqual(['needs-you', 'free', 'running', 'ended'])
+  })
+
+  it('stellt „Status unbekannt“ zwischen „läuft“ und „beendet“', () => {
+    expect(unknownRank).toBeGreaterThan(sessionRank.running)
+    expect(unknownRank).toBeLessThan(sessionRank.ended)
+  })
+
+  it('gibt jedem Status einen eigenen Rang', () => {
+    expect(new Set(Object.values(sessionRank)).size).toBe(sessionStatuses.length)
   })
 })

@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
+import SetupDialog from '@src/renderer/src/components/setup/SetupDialog.vue'
 import { renderHtml } from '../render.testutil'
 
 /**
@@ -28,7 +28,7 @@ describe('SetupDialog', () => {
       '<section class="files" aria-label="Was geschieht" aria-busy="true">\n<p class="muted">Wird geprüft …</p>\n</section>\n<p class="later">'
     )
     expect(html).toMatch(
-      /<div class="dialog-actions">\n<div class="session-choice in-footer">\n<label class="toggle">\n<input checked type="checkbox" aria-describedby="setup-session-hint"> Danach eine Einrichtungs-Session starten<\/label>\n<small id="setup-session-hint" class="toggle-hint">[^<]+<\/small>\n<\/div>\n<div class="buttons">\n<button type="button" class="button quiet">Abbrechen <kbd>Esc<\/kbd>\n<\/button>\n<button type="submit" class="button primary" disabled>\n<svg class="ui-icon"[^>]*>\n<path d="m7 4 8.5 6L7 16z">\n<\/path>\n<\/svg> Einrichten und Session starten <kbd>Ctrl\+Enter<\/kbd>\n<\/button>\n<\/div>\n<\/div>/
+      /<div class="dialog-actions">\n<div class="session-choice in-footer">\n<label class="toggle check-toggle">\n<input checked type="checkbox" aria-describedby="setup-session-hint"> Danach eine Einrichtungs-Session starten<\/label>\n<small id="setup-session-hint" class="toggle-hint check-hint">[^<]+<\/small>\n<\/div>\n<div class="buttons">\n<button type="button" class="button quiet">Abbrechen <kbd>Esc<\/kbd>\n<\/button>\n<button type="submit" class="button primary" disabled>\n<svg class="ui-icon"[^>]*>\n<path d="m7 4 8.5 6L7 16z">\n<\/path>\n<\/svg> Einrichten und Session starten <kbd>Ctrl\+Enter<\/kbd>\n<\/button>\n<\/div>\n<\/div>/
     )
   })
 })

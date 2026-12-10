@@ -5,16 +5,17 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { session } from '../../../../builders'
-import { createFakeApi, type FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import ContextMenu from '../../../../../../src/renderer/src/components/frame/ContextMenu.vue'
-import FileSearch from '../../../../../../src/renderer/src/components/explorer/FileSearch.vue'
-import ReadingView from '../../../../../../src/renderer/src/components/explorer/ReadingView.vue'
-import StopQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/StopQuestionDialog.vue'
-import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
+import { session } from '@tests/unit/builders'
+import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import ContextMenu from '@src/renderer/src/components/ui/ContextMenu.vue'
+import FileSearch from '@src/renderer/src/components/search/FileSearch.vue'
+import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
+import ConfirmDialog from '@src/renderer/src/components/dialogs/ConfirmDialog.vue'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { sid } from '@tests/fakes/session-id'
 
-vi.mock('../../../../../../src/renderer/src/preview/renderer', () => ({
+vi.mock('@src/renderer/src/preview/renderer', () => ({
   createRenderer: () => ({ render: () => undefined, close: () => undefined })
 }))
 
@@ -54,15 +55,15 @@ function mountLayer(kind: Kind | 'Leseansicht'): Layer {
   if (kind === 'Leseansicht') {
     const view = mountWithApp(ReadingView, {
       ...options,
-      props: { sessionId: 's1', sessions: [session({ id: 's1' })] },
+      props: { sessionId: sid('s1'), sessions: [session({ id: 's1' })] },
       stubs: { SessionHeader: true, SubagentStrip: true }
     })
     pinia = view.pinia
     return layer(view.wrapper, () => document.body, 'back')
   }
   if (kind === 'Dialog') {
-    const question = { requestId: 1, message: 'Session beenden?', detail: 'Sie arbeitet noch.' }
-    const { wrapper } = mountWithApp(StopQuestionDialog, { ...options, props: { question } })
+    const question = { title: 'Session beenden?', body: 'Sie arbeitet noch.', action: 'Beenden', destructive: true }
+    const { wrapper } = mountWithApp(ConfirmDialog, { ...options, props: { question } })
     return layer(wrapper, () => wrapper.get('dialog').element, 'answer')
   }
   if (kind === 'Menü') {

@@ -34,6 +34,7 @@ description: "Ein Satz: was das Feature ist oder für den Nutzer tut."
 - `description` ist ein Satz ohne Markdown, höchstens etwa 160 Zeichen. Sie wird **nur** aus dem Frontmatter gelesen; das Board greift nicht auf den ersten Absatz zurück, eine Spec ohne sie zeigt also keine Beschreibung. Wiederhole sie nicht als Absatz im Text.
 - Schreib beide als Zeichenketten in doppelten Anführungszeichen.
 - `epic: "<id>"` ist eine optionale Zeile, die das Feature einem Epic aus `epics` in `.minimap/workflow.json` zuordnet. Lass sie weg, wenn das Feature kein Epic hat.
+- `sessions: ["<id>", …]` nennt Claude-Code-Sessions, die am Feature selbst hängen statt an einem seiner Tickets. Das Board schreibt die Zeile; lass sie, wie sie ist.
 - Ein Feature, das nicht weiter verfolgt wird, bekommt `Status: sunset` und optional eine Zeile `Sunset reason:` (siehe `triage-labels.md`). Andere Status-Zeilen gehören nicht in eine Spec.
 
 ### Ticket: `issues/<NN>-<slug>.md`
@@ -98,7 +99,7 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 
 ### Session-Vorlagen: `.minimap/templates/`
 
-Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (eine Session ohne Feature), `worktree` („Zusammenführen …“ an einem Worktree). Startet die Session in einem Worktree, setzt Minimap `{{worktree}}` (Name), `{{branch}}` und `{{base}}` ein; sonst bleiben sie leer. Skills stehen im Text des Prompts (`/grilling …`).
+Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (eine Session im Epic), `session` (eine Session ohne Feature), `worktree` („Zusammenführen …“ an einem Worktree). Startet die Session in einem Worktree, setzt Minimap `{{worktree}}` (Name), `{{branch}}` und `{{base}}` ein; sonst bleiben sie leer. Skills stehen im Text des Prompts (`/grilling …`).
 
 ### Vorbereitung eines Worktrees: `.worktreeinclude` und `.minimap/worktree.json`
 

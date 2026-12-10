@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { renderHtml } from '../render.testutil'
-import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
+import type { Session } from '@src/shared/session'
+import { renderHtml, squeeze } from '../render.testutil'
+import SessionTile from '@src/renderer/src/components/sessions/SessionTile.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 vi.stubGlobal(
   'IntersectionObserver',
@@ -13,10 +14,7 @@ vi.stubGlobal(
 )
 
 const session = (extra: Partial<Session> = {}): Session =>
-  ({ id: 's1', title: 'Entwurf', status: 'idle', location: 'background', lastActivity: 0, ...extra }) as Session
-
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
+  buildSession({ id: 's1', title: 'Entwurf', status: 'free', location: 'background', ...extra })
 
 describe('SessionTile', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -30,11 +28,11 @@ describe('SessionTile', () => {
         origin: 'cli'
       })
     })
-    expect(html).toMatch(/^<article class="tile session status-needs-you openable" style="--pulse-delay:-\d+ms;">/)
+    expect(html).toMatch(/^<article class="tile session status-needs-you openable" style="--pulse-delay:-?\d+ms;">/)
     expect(html).toContain('<button type="button" class="open-session" aria-label="')
     expect(html).toContain('<div class="heading-actions">')
     expect(html).toMatch(/<span class="status-word" title="[^"]+">braucht dich<\/span>/)
-    expect(html).toContain('<span class="model" title="claude-sonnet-5-5-20261201">sonnet-5-5</span>')
+    expect(html).toContain('<span class="model truncate" title="claude-sonnet-5-5-20261201">sonnet-5-5</span>')
     expect(html).toContain('<time datetime="1970-01-01T00:00:00.000Z"')
     expect(html).toContain('<p class="message" title="Fertig?">Fertig?</p>')
     expect(html).toContain('<div class="summary">\n</div>')
@@ -65,7 +63,7 @@ describe('SessionTile', () => {
   })
 
   it('zeigt eine startende Session ohne ID mit Fläche, ohne Knöpfe und Zeit', async () => {
-    const html = await renderHtml(SessionTile, { session: session({ id: '', title: '' }), provisional: true })
+    const html = await renderHtml(SessionTile, { session: { ...session({ title: '' }), id: '' }, provisional: true })
     expect(html).toContain('starting-tile')
     expect(html).toContain('<button type="button" class="open-session" aria-label="')
     expect(html).toContain('<span>Neue Session</span>')

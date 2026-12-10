@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Language } from '../../../../src/shared/i18n'
-import { builtinTemplateIds, builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import {
-  defaultBoardPrompts,
-  defaultFeaturePrompts,
-  defaultPrompts,
-  fillPrompt
-} from '../../../../src/shared/workflow/prompt'
+import type { Language } from '@src/shared/i18n'
+import { builtinTemplateIds, builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, fillPrompt } from '@src/shared/workflow/prompt'
 import {
   defaultFor,
   parseTemplate,
@@ -15,7 +10,7 @@ import {
   templateEntries,
   templatesFor,
   type SessionTemplate
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
 
 const titles = {
   inbox: 'Eingang',
@@ -31,7 +26,7 @@ const languages: Language[] = ['de', 'en']
 const byId = (set: SessionTemplate[], id: string): SessionTemplate => set.find((template) => template.id === id)!
 
 describe('eingebauter Satz', () => {
-  it.each(languages)('hat in %s vierzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
+  it.each(languages)('hat in %s fünfzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
     expect(
@@ -72,6 +67,7 @@ describe('eingebauter Satz', () => {
     expect(defaultOf('new-bug')).toBe('bug-diagnose')
     expect(defaultOf('new-feature')).toBe('feature-klaeren')
     expect(defaultOf('feature-session')).toBe('neue-session')
+    expect(defaultOf('epic-session')).toBe('neue-session-epic')
     expect(byId(set, 'feature-testen').defaults).toEqual([])
     expect(byId(set, 'grilling').entries).toEqual(['ticket', 'new-feature'])
     expect(byId(set, 'recherche').entries).toEqual(['ticket', 'new-feature'])

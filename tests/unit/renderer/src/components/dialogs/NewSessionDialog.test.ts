@@ -1,12 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { FakeApiOverrides } from '../../../../fake-api'
-import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
-import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
+import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 
 const ticketPreset: DialogPreset = {
   name: 'Ticket 02',
@@ -250,7 +250,7 @@ describe('NewSessionDialog', () => {
     expect(wrapper.find('button.options-summary').exists()).toBe(false)
     expect(wrapper.get('#new-session-options').isVisible()).toBe(true)
     await startButton(wrapper).trigger('click')
-    expect(wrapper.emitted('start')![0]![1]).toBe(link)
+    expect(wrapper.emitted('start')![0]![1]).toEqual(link)
     wrapper.unmount()
   })
 })
@@ -375,7 +375,7 @@ describe('NewSessionDialog: Vorauswahl wie am Einstieg (worktree-management/05)'
     const store = useWorktreesStore()
     store.support = 'git'
     store.worktrees = worktrees
-    if (worktreeDefault) useWorkflowStore().config = { worktreeDefault } as never
+    if (worktreeDefault) useWorkflowStateStore().config = { worktreeDefault } as never
     return pinia
   }
 

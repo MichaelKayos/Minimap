@@ -11,7 +11,7 @@ import type { RemoveEntriesReason } from '../../../../shared/git/worktree-cleanu
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { keptBranches } from '../../sessions/worktree-cleanup'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useWorktreesStore } from '../../stores/worktrees'
 import WorktreeQuestionDialog from './WorktreeQuestionDialog.vue'
 

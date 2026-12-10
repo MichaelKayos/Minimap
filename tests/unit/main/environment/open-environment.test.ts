@@ -11,9 +11,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { Environment } from '../../../../src/shared/environment'
-import type { Page } from '../../../../src/main/ports/page'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { Environment } from '@src/shared/environment'
+import type { Page } from '@src/main/ports/page'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
 import { fakeSystemHost } from '../../fake-system-host'
 
@@ -27,17 +27,23 @@ const windows = {
   /** Was die Startseite als neue Liste bekommt. */
   recentShown: vi.fn(),
   /** Das Fenster-Register (technik/118): Schließen nach der `id` der Seite. */
-  closePage: (pageId: number) => known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
+  closePage: vi.fn((pageId: number, _options?: { shellsAsked?: boolean }) =>
+    known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
+  ),
+  /** Welche Umgebung eine Seite zeigt; ohne Angabe keine. */
+  environmentOf: vi.fn((_page: Pick<Page, 'id'>): { path: string; name: string } | null => null)
 }
+/** Die Rückfrage zu den Shells vor einem Wechsel (terminal/44); ohne Angabe darf das Fenster schließen. */
+const mayCloseShells = vi.fn(async (_page: Page) => true)
 
 const showNotice = vi.hoisted(() => vi.fn())
-vi.mock('../../../../src/main/page/window-notice', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../src/main/page/window-notice')>()),
+vi.mock('@src/main/page/window-notice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@src/main/page/window-notice')>()),
   showNotice
 }))
 
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createEnvironmentOpener } from '../../../../src/main/environment/open-environment'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createEnvironmentOpener } from '@src/main/environment/open-environment'
 
 let root: string
 let target: FakeWindow
@@ -56,8 +62,9 @@ const {
 } = createEnvironmentOpener({
   appData: createAppData((name) => `${electron.userData}/${name}`),
   dialog: host.dialog,
-  registry: { closePage: windows.closePage },
-  windows: { show: windows.showEnvironmentWindow, showRecent: windows.recentShown }
+  registry: { closePage: windows.closePage, environmentOf: windows.environmentOf as never },
+  windows: { show: windows.showEnvironmentWindow, showRecent: windows.recentShown },
+  mayCloseShells
 })
 
 /** Die Seite des Fensters, wie sie aus einer Anfrage kommt. */
@@ -83,6 +90,8 @@ beforeEach(() => {
   electron.userData = join(root, 'userData')
   mkdirSync(electron.userData)
   vi.clearAllMocks()
+  mayCloseShells.mockResolvedValue(true)
+  windows.environmentOf.mockReturnValue(null)
   useLanguage('de')
   windows.known.length = 0
   target = createFakeWindow()
@@ -199,6 +208,69 @@ describe('Umgebung öffnen', () => {
     expect(origin.close).toHaveBeenCalledOnce()
     expect(showNotice).toHaveBeenCalledOnce()
     expect(showNotice.mock.calls[0]![1]).toBe(target.webContents)
+  })
+})
+
+describe('Rückfrage zu den Shells vor dem Wechsel (terminal/44, Entscheidung 18, entschieden 2026-12-10)', () => {
+  it('fragt vor dem Öffnen; „Abbrechen“ lässt alles, wie es war: kein Fenster, nichts gemerkt, nichts geschlossen', async () => {
+    mayCloseShells.mockResolvedValue(false)
+    const origin = createFakeWindow()
+    const page = pageOf(origin)
+    await openEnvironment(folder('projekt'), page)
+    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(page)
+    expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
+    expect(() => readFileSync(recentFile())).toThrow()
+    expect(windows.recentShown).not.toHaveBeenCalled()
+    expect(origin.close).not.toHaveBeenCalled()
+  })
+
+  it('erst die Antwort, dann das Fenster; das alte schließt ohne zweite Frage nach den Shells', async () => {
+    let answer: (allowed: boolean) => void = () => {}
+    mayCloseShells.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    const origin = createFakeWindow()
+    const opening = openEnvironment(folder('projekt'), pageOf(origin))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledOnce())
+    expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
+    answer(true)
+    await opening
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
+    expect(windows.closePage).toHaveBeenCalledExactlyOnceWith(origin.webContents.id, { shellsAsked: true })
+    expect(origin.close).toHaveBeenCalledOnce()
+  })
+
+  it('ein zweiter Klick, solange die Frage aussteht, fragt nicht noch einmal und öffnet nichts', async () => {
+    let answer: (allowed: boolean) => void = () => {}
+    mayCloseShells.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    const page = pageOf(createFakeWindow())
+    const path = folder('projekt')
+    const first = openEnvironment(path, page)
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledOnce())
+    await openEnvironment(path, page)
+    answer(true)
+    await first
+    expect(mayCloseShells).toHaveBeenCalledOnce()
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
+  })
+
+  it('fragt nicht ohne altes Fenster und nicht, wenn das eigene Fenster die Umgebung schon zeigt', async () => {
+    const path = folder('projekt')
+    await openEnvironment(path, null)
+    windows.environmentOf.mockReturnValue({ path, name: 'projekt' })
+    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
+    await openEnvironment(path, pageOf(target))
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    expect(target.close).not.toHaveBeenCalled()
+  })
+
+  it('der Umschalter der Titelzeile fragt nie, auch nicht über „Ordner öffnen …“', async () => {
+    mayCloseShells.mockResolvedValue(false)
+    const path = folder('anderer')
+    remember(path)
+    await openRecentEnvironmentBeside(path, pageOf(createFakeWindow()))
+    chooseFolder.mockResolvedValue(path)
+    await chooseEnvironmentBeside(pageOf(createFakeWindow()))
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    expect(windows.showEnvironmentWindow).toHaveBeenCalledTimes(2)
   })
 })
 

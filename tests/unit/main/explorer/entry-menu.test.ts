@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../../src/shared/i18n'
-import type { EntryMenuOffer } from '../../../../src/shared/entry-menu-commands'
-import { entryMenuItems } from '../../../../src/main/explorer/entry-menu'
+import { messagesFor } from '@src/shared/i18n'
+import type { EntryMenuOffer } from '@src/shared/entry-menu-commands'
+import { entryMenuItems } from '@src/main/explorer/entry-menu'
 
 const offer = (fields: Partial<EntryMenuOffer> = {}): EntryMenuOffer => ({
   canInsert: true,
@@ -42,6 +42,33 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
       '',
       'Löschen …'
     ])
+  })
+
+  it('bietet „Terminal hier öffnen“ nur an Ordnern, auch ohne Claude Code (terminal/46)', () => {
+    expect(labels({ folder: true, canOpenBeside: false, canStartSession: false })).toEqual([
+      'In Session einfügen',
+      'Terminal hier öffnen',
+      'Rechts daneben öffnen',
+      'Darunter öffnen',
+      'Im Standardprogramm öffnen',
+      'Im Datei-Explorer zeigen',
+      'Pfad kopieren',
+      '',
+      'Löschen …'
+    ])
+    expect(labels({ folder: true }, 'en')).toContain('Open Terminal Here')
+    const item = entryMenuItems(messagesFor('de'), 'win32', offer({ folder: true, canStartSession: false })).find(
+      ({ id }) => id === 'entry-terminal-here'
+    )
+    expect(item?.enabled).toBe(true)
+    expect(labels({ newSession: true }).join()).not.toContain('Terminal hier öffnen')
+    expect(labels({}).join()).not.toContain('Terminal hier öffnen')
+  })
+
+  it('nennt die aktive Session, in die eingefügt wird (app-rahmen/39)', () => {
+    expect(labels({ insertTitle: 'Startseite entwerfen' })[0]).toBe('In „Startseite entwerfen“ einfügen')
+    expect(labels({ insertTitle: 'Startseite entwerfen' }, 'en')[0]).toBe('Insert into “Startseite entwerfen”')
+    expect(labels({})[0]).toBe('In Session einfügen')
   })
 
   it('nennt bei mehreren markierten Dateien deren Zahl (session-templates/10)', () => {

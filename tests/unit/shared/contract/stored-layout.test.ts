@@ -1,8 +1,8 @@
 /** Grenzen der gemerkten Anordnung (app-rahmen/43): Was die App bauen kann, muss sich merken lassen. */
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { app } from '../../../../src/shared/contract/app'
-import { MAX_STORED_PANES, storedLayout, type StoredNode } from '../../../../src/shared/contract/stored-layout'
+import { app } from '@src/shared/contract/app'
+import { MAX_STORED_PANES, storedLayout, type StoredNode } from '@src/shared/contract/stored-layout'
 
 const pane = (at: number): StoredNode => ({ kind: 'pane', content: { kind: 'file', path: `f${at}.md` } })
 

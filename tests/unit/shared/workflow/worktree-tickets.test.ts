@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/workflow-worktrees/sources.json'
-import type { WorktreeOwner, WorktreeView } from '../../../../src/shared/git/worktrees'
-import { ticketLocation } from '../../../../src/shared/workflow/markdown'
-import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
+import { entryPath } from '@src/shared/brands'
+import table from '@fixtures/workflow-worktrees/sources.json'
+import type { WorktreeOwner, WorktreeView } from '@src/shared/git/worktrees'
+import { ticketLocation } from '@src/shared/workflow/markdown'
+import type { WorkflowSnapshot } from '@src/shared/workflow/model'
 import {
   boardWorktrees,
   chooseCopies,
   mergeWorktreeSnapshots,
   ticketSource,
   type BoardWorktree
-} from '../../../../src/shared/workflow/worktree-tickets'
+} from '@src/shared/workflow/worktree-tickets'
 import { ticket } from '../../builders'
 
 /** Ein Ticket nur mit dem, was die Auswahl braucht, woher es stammt und seinem Text. */
 const keyOf = (path: string, from: string | null, markdown = 'Hauptordner') => {
   const location = ticketLocation(path)!
-  return { path, feature: location.feature, number: location.number, from, markdown }
+  return { path: entryPath(path), feature: location.feature, number: location.number, from, markdown }
 }
 
 interface CaseWorktree {
@@ -65,7 +66,7 @@ describe('Wohin die App ein Ticket schreibt (fixtures/workflow-worktrees/sources
           worktree: worktreeOf(held),
           differs: !inMain || (held.differs?.includes(path) ?? false)
         }))
-      expect(ticketSource({ path, ...ticketLocation(path)! }, inMain, holders) ?? null).toBe(worktree)
+      expect(ticketSource({ path: entryPath(path), ...ticketLocation(path)! }, inMain, holders) ?? null).toBe(worktree)
     }
   })
 })
@@ -76,7 +77,7 @@ describe('Stand des Boards mit Worktrees', () => {
     features: [
       {
         id: 'board',
-        path: '.scratch/board',
+        path: entryPath('.scratch/board'),
         title: 'Board',
         description: '',
         hasSpec: true,
@@ -85,6 +86,7 @@ describe('Stand des Boards mit Worktrees', () => {
         sunset: false,
         sunsetReason: '',
         epic: '',
+        sessions: [],
         specHash: 'a'
       }
     ],
@@ -99,7 +101,7 @@ describe('Stand des Boards mit Worktrees', () => {
   }
   const copy: WorkflowSnapshot = {
     ...main,
-    features: [...main.features, { ...main.features[0]!, id: 'neu', path: '.scratch/neu', title: 'Neu' }],
+    features: [...main.features, { ...main.features[0]!, id: 'neu', path: entryPath('.scratch/neu'), title: 'Neu' }],
     tickets: [
       ticket({
         path: '.scratch/board/issues/12-karte.md',

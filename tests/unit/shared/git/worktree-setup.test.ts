@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/worktree-setup/setup.json'
-import { configuredSetup, lockfileNames, setupPlan, type SetupSystem } from '../../../../src/shared/git/worktree-setup'
+import table from '@fixtures/worktree-setup/setup.json'
+import { configuredSetup, lockfileNames, setupPlan, type SetupSystem } from '@src/shared/git/worktree-setup'
 
 describe('Vorbereitung aus .minimap/worktree.json oder der Lockdatei (fixtures/worktree-setup/setup.json)', () => {
   it.each(table.plans)('$name', ({ config, lockfiles, system, expected }) => {

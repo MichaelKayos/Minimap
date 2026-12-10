@@ -22,6 +22,7 @@ export const menu = {
     label: 'Datei',
     newSession: 'Neue Session',
     newSessionDialog: 'Neue Session mit Optionen …',
+    newTerminal: 'Neues Terminal',
     fileSearch: 'Datei suchen …',
     openFolder: 'Ordner öffnen …',
     // Wortlaut aus setup-onboarding/01; sonst heißt die Umgebung in der Oberfläche „Ordner“.
@@ -75,9 +76,12 @@ export const menu = {
     logFolder: 'Protokoll-Ordner öffnen'
   },
   diagnostics: {
+    label: 'Diagnose',
     start: 'Performance-Aufzeichnung starten',
     stop: 'Aufzeichnung speichern',
-    openFolder: 'Diagnoseordner öffnen'
+    openFolder: 'Diagnoseordner öffnen',
+    openCrashFolder: 'Absturzberichte-Ordner öffnen',
+    devTools: 'Entwicklerwerkzeuge öffnen'
   },
   window: {
     label: 'Fenster',

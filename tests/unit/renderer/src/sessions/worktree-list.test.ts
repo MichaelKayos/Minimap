@@ -5,8 +5,8 @@ import {
   sessionPreview,
   sessionsIn,
   worktreeSections
-} from '../../../../../src/renderer/src/sessions/worktree-list'
-import type { WorktreeState, WorktreeView } from '../../../../../src/shared/git/worktrees'
+} from '@src/renderer/src/sessions/worktree-list'
+import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
 import { session } from '../../../builders'
 
 function view(path: string, since: number, state: WorktreeState | null = { kind: 'clean' }): WorktreeView {

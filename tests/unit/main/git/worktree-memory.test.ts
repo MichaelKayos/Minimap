@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { PathPlatform } from '../../../../src/shared/path-containment'
+import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import type { AppData } from '@src/main/ports/app-data'
+import type { PathPlatform } from '@src/shared/path-containment'
 
 function memoryOf(stored: unknown, read = () => stored, platform: PathPlatform = 'posix') {
   const setKey = vi.fn()

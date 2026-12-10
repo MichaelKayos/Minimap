@@ -1,7 +1,8 @@
 /**
  * Schreibt Tickets des Boards: ändern und anlegen (mit Bildern). Die
- * Warteschlange und das Lesen eines Eintrags liegen in `write-queue.ts`.
+ * Warteschlange der Nummern steht in `board.ts`, das Lesen eines Eintrags in `entries.ts`.
  */
+import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import {
@@ -20,12 +21,14 @@ import {
   type TicketWriteResult,
   type WorkflowConfig
 } from '../../shared/workflow/model'
-import { joinPath } from '../../shared/workflow/paths'
+import { relativePath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
+import { gitFolder } from '../../shared/git/worktrees'
 import { checkRoot } from './read'
+import { queueKey, type BoardWrite } from './board'
+import { checkReference, namesIn, readEntry, writeOutcome } from './entries'
 import { readBoard, ticketCopy } from './worktree-board'
-import { checkReference, namesIn, queueKey, readEntry, writeOutcome, type BoardState } from './write-queue'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
@@ -33,20 +36,19 @@ const CREATE_TRIES = 20
 /** Ist das Feature eingestellt (`Status: sunset` in `spec.md`)? */
 async function isFeatureSunset(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   config: WorkflowConfig,
   feature: string
 ): Promise<boolean> {
-  const spec = await readEntry(files, environmentPath, joinPath(config.root, feature, 'spec.md'))
+  const root = relativePath(config.root)
+  const path = root && childEntry(root, feature, 'spec.md')
+  const spec = path && (await readEntry(files, environmentPath, path))
   return !!spec && featureInfo(feature, spec.text).sunset
 }
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
 async function gatherFacts(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
+  { state, files, environmentPath, config }: BoardWrite,
   ticket: Ticket,
   change: Change
 ): Promise<ChangeFacts> {
@@ -59,11 +61,11 @@ async function gatherFacts(
   if (needed.board)
     facts.boardTickets = (
       await readBoard(
-        board.readWorkflow,
+        state.readWorkflow,
         files,
         environmentPath,
         config.root,
-        board.worktreesOf?.(environmentPath) ?? [],
+        state.worktreesOf?.(environmentPath) ?? [],
         { error: () => undefined }
       )
     ).tickets
@@ -78,19 +80,16 @@ async function gatherFacts(
  * (`ticketCopy`, worktree-management/12).
  */
 export async function updateTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  path: string,
+  write: BoardWrite,
+  path: EntryPath,
   hash: string,
-  change: TicketChange,
-  language: Language
+  change: TicketChange
 ): Promise<TicketWriteResult> {
-  const entry = ticketTarget(config.root, path)
+  const entry = ticketTarget(write.config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  const copy = await ticketCopy(files, environmentPath, entry, board.worktreesOf?.(environmentPath) ?? [])
-  return writeTicket(board, files, environmentPath, config, entry, hash, change, language, copy)
+  const { state, files, environmentPath } = write
+  const copy = await ticketCopy(files, environmentPath, entry, state.worktreesOf?.(environmentPath) ?? [])
+  return writeTicket(write, entry, hash, change, copy)
 }
 
 type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
@@ -105,16 +104,13 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  * Einstellen) gelten weiter für die Umgebung. Das Ticket danach trägt ihn.
  */
 export async function writeTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  path: string,
+  write: BoardWrite,
+  path: EntryPath,
   hash: string | undefined,
   change: Change,
-  language: Language,
-  copy?: string
+  copy?: AbsolutePath
 ): Promise<TicketWriteResult> {
+  const { files, environmentPath, config, language } = write
   let refused: TicketRefusal | undefined
   const base = copy ?? environmentPath
   const marked = (ticket: Ticket | undefined): Ticket | undefined =>
@@ -128,7 +124,7 @@ export async function writeTicket(
         refused = 'outside'
         return undefined
       }
-      const facts = await gatherFacts(board, files, environmentPath, config, ticket, change)
+      const facts = await gatherFacts(write, ticket, change)
       const applied = applyTicketChange(ticket, text, change, facts, config, language)
       refused = 'refused' in applied ? applied.refused : undefined
       return 'text' in applied ? applied.text : undefined
@@ -163,29 +159,24 @@ export async function writeTicket(
  * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird;
  * ebenso keine, die es in einem aktiven Worktree schon gibt (worktree-management/12).
  */
-export async function createTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: NewTicket,
-  language: Language
-): Promise<CreateResult> {
+export async function createTicket(write: BoardWrite, input: NewTicket): Promise<CreateResult> {
+  const { state, files, environmentPath, config, language } = write
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(files, environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-  const feature = joinPath(config.root, input.feature)
+  const feature = childEntry(root.root, input.feature)
+  if (feature === undefined) return { kind: 'invalid', reason: 'name' }
   if (typeof (await files.kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
   if (await isFeatureSunset(files, environmentPath, config, input.feature)) return { kind: 'invalid', reason: 'sunset' }
-  const issues = joinPath(feature, 'issues')
+  const issues = childEntry(feature, 'issues')
   const created: string[] = []
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
-  const worktrees = (board.worktreesOf?.(environmentPath) ?? []).map(({ path }) => path)
-  return board.serially(queueKey(environmentPath, issues), () =>
+  const worktrees = (state.worktreesOf?.(environmentPath) ?? []).map(({ path }) => gitFolder(path))
+  return state.serially(queueKey(environmentPath, issues), () =>
     writeNewTicket(files, { environmentPath, worktrees }, input, issues, created, language)
   )
 }
@@ -193,8 +184,8 @@ export async function createTicket(
 /** Legt `issues/assets` an, wenn es fehlt. Warum nicht, wenn es nicht geht oder dort kein Ordner ist. */
 async function prepareAssets(
   files: EnvironmentFiles,
-  environmentPath: string,
-  assets: string,
+  environmentPath: AbsolutePath,
+  assets: EntryPath,
   created: string[]
 ): Promise<FileProblem | undefined> {
   const made = await files.makeFolder(environmentPath, assets)
@@ -208,12 +199,16 @@ async function prepareAssets(
 
 /** Wo ein neues Ticket landet (die Umgebung) und wo seine Nummer sonst noch vergeben sein kann (die aktiven Worktrees). */
 interface NewTicketPlace {
-  environmentPath: string
-  worktrees: readonly string[]
+  environmentPath: AbsolutePath
+  worktrees: readonly AbsolutePath[]
 }
 
 /** Die Namen in einem Ordner der aktiven Worktrees; einer, der sich nicht lesen lässt, nennt keine. */
-async function worktreeNames(files: EnvironmentFiles, worktrees: readonly string[], folder: string): Promise<string[]> {
+async function worktreeNames(
+  files: EnvironmentFiles,
+  worktrees: readonly AbsolutePath[],
+  folder: EntryPath
+): Promise<string[]> {
   const listed = await Promise.all(worktrees.map((worktree) => namesIn(files, worktree, folder)))
   return listed.flatMap((names) => (Array.isArray(names) ? names : []))
 }
@@ -226,8 +221,8 @@ async function worktreeNames(files: EnvironmentFiles, worktrees: readonly string
 async function namesFor(
   files: EnvironmentFiles,
   { environmentPath, worktrees }: NewTicketPlace,
-  issues: string,
-  assets: string | undefined
+  issues: EntryPath,
+  assets: EntryPath | undefined
 ): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(files, environmentPath, issues)
   if (!Array.isArray(names)) return names
@@ -248,12 +243,12 @@ async function namesFor(
  */
 async function writeTicketFiles(
   files: EnvironmentFiles,
-  environmentPath: string,
-  ticket: string,
+  environmentPath: AbsolutePath,
+  ticket: EntryPath,
   text: string,
-  images: readonly { file: string; data: TicketImage['data'] }[]
+  images: readonly { file: EntryPath; data: TicketImage['data'] }[]
 ): Promise<'written' | 'taken' | { problem: FileProblem }> {
-  const written: string[] = []
+  const written: EntryPath[] = []
   const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => files.remove(environmentPath, file)))
   for (const { file, data } of [...images, { file: ticket, data: text }]) {
     const made = await files.createExclusive(environmentPath, file, data)
@@ -271,7 +266,7 @@ async function writeNewTicket(
   files: EnvironmentFiles,
   place: NewTicketPlace,
   input: NewTicket,
-  issues: string,
+  issues: EntryPath,
   created: string[],
   language: Language
 ): Promise<CreateResult> {
@@ -285,6 +280,7 @@ async function writeNewTicket(
     const names = await namesFor(files, place, issues, assets)
     if (!('issues' in names)) return failed(fileProblem(names.reason, issues))
     const ticket = newTicketFiles(input, slug, issues, assets, names, language)
+    if (ticket === undefined) return { kind: 'invalid', reason: 'name' }
     const result = await writeTicketFiles(files, environmentPath, ticket.path, ticket.text, ticket.images)
     if (result === 'written') return { kind: 'created', path: ticket.path }
     if (result !== 'taken') return failed(result.problem)

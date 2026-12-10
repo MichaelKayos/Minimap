@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SplitSessionButton from '../../../../../../src/renderer/src/components/sessions/SplitSessionButton.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { View } from '@src/renderer/src/frame/view-history'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SplitSessionButton from '@src/renderer/src/components/sessions/SplitSessionButton.vue'
+import { sid } from '@tests/fakes/session-id'
 
-const base: View = openView({ kind: 'session', id: 'a', reading: false })
+const base: View = openView({ kind: 'session', id: sid('a'), reading: false })
 
 function mountButton(props: { disabled?: boolean; pane?: string } = {}) {
   const mounted = mountWithApp(SplitSessionButton, { props })
   const drag = useDragStore()
   const mainView = useViewStore()
-  mainView.set(base)
+  void mainView.navigate({ type: 'restore', view: base })
   return { ...mounted, drag, mainView }
 }
 
@@ -32,7 +33,7 @@ describe('SplitSessionButton', () => {
   it('bleibt bedienbar, wie viele Felder auch offen sind (app-rahmen/38)', async () => {
     const { wrapper, drag, mainView } = mountButton({ pane: 'p2' })
     for (let at = 0; at < 5; at++)
-      mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: `${at}.md` } })
+      void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: `${at}.md` } })
     await wrapper.vm.$nextTick()
     const button = wrapper.get('button')
     expect(button.attributes('aria-disabled')).toBeUndefined()

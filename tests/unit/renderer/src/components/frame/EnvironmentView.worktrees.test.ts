@@ -2,17 +2,20 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type PropType } from 'vue'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import type { WorktreeView } from '../../../../../../src/shared/git/worktrees'
-import type { Session } from '../../../../../../src/shared/session'
-import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import type { WorktreeView } from '@src/shared/git/worktrees'
+import type { Session } from '@src/shared/session'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { sid } from '@tests/fakes/session-id'
+import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-actions'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { defaultConfig } from '@src/shared/workflow/config'
 
 const titles = {
   inbox: 'Eingang',
@@ -25,7 +28,7 @@ const titles = {
 
 // Die Ansicht eines Worktrees in der Arbeitsfläche (worktree-management/09, Q28, Q29).
 
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 
@@ -98,7 +101,7 @@ afterEach(() => {
 async function view() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+  vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
     api: {
@@ -116,7 +119,8 @@ async function view() {
   api.emit('git.branch', 'main')
   await flushPromises()
   const open = async (path: string | null) => {
-    wrapper.findComponent(SidePanelStub).vm.$emit('open-worktree', path)
+    // Wie ein Klick im Reiter „Worktrees“: Die Seitenleiste führt es selbst aus (app-rahmen/51).
+    await useSidebarActions().openWorktree(path)
     await flushPromises()
   }
   const visibleTiles = () =>
@@ -170,7 +174,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   it('„Zusammenführen …“ im Kopf öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ (worktree-management/10)', async () => {
     const { wrapper, open } = await view()
     // Die eingebauten Vorlagen kommen mit der Workflow-Konfiguration.
-    useWorkflowStore().config = defaultConfig(titles, 'P', 'F', 'B')
+    useWorkflowStateStore().config = defaultConfig(titles, 'P', 'F', 'B')
     await open(board.path)
     await wrapper.get('.worktree-top .list-buttons button').trigger('click')
     await flushPromises()
@@ -213,9 +217,9 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   it('Menü und Kürzel „Neue Session“ starten wie die Karte: im gezeigten Worktree, im Hauptordner ohne', async () => {
     const { wrapper, api, open } = await view()
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     await open(board.path)
-    api.emit('newSession.requested', undefined)
+    api.emit('app.commandRequested', 'new-session')
     await flushPromises()
     // In board-12 läuft schon eine Session: dieselbe Rückfrage wie bei der Karte.
     expect(wrapper.get('dialog[open].worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
@@ -224,9 +228,9 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(api.newSession.start).not.toHaveBeenCalled()
 
     // Auch mit der Voreinstellung „in einem Worktree“ startet sie im Hauptordner.
-    useWorkflowStore().config = { ...defaultConfig(titles, 'P', 'F', 'B'), worktreeDefault: true }
+    useWorkflowStateStore().config = { ...defaultConfig(titles, 'P', 'F', 'B'), worktreeDefault: true }
     await open(null)
-    api.emit('newSession.requested', undefined)
+    api.emit('app.commandRequested', 'new-session')
     await flushPromises()
     expect(api.newSession.worktreeForm).not.toHaveBeenCalled()
     // Der gewohnte Schnellstart: ohne Anfrage, also ohne Worktree.

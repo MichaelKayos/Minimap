@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ClaudeCheckResult, ClaudeStatus } from '../../../../src/shared/claude-check'
-import { claudeStatusKeeper } from '../../../../src/main/claude-check/claude-status'
+import type { ClaudeCheckResult, ClaudeStatus } from '@src/shared/claude-check'
+import { claudeStatusKeeper } from '@src/main/claude-check/claude-status'
 
 const missing: ClaudeCheckResult = {
   ok: false,

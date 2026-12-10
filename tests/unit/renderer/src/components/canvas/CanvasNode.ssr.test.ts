@@ -1,10 +1,10 @@
 import { defineComponent, h, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import type { CanvasNode } from '../../../../../../src/shared/canvas/model'
-import type { FilePreview } from '../../../../../../src/shared/explorer'
-import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/composables/use-canvas-context'
+import type { CanvasNode } from '@src/shared/canvas/model'
+import type { FilePreview } from '@src/shared/explorer'
+import { canvasContextKey, type CanvasContext } from '@src/renderer/src/composables/use-canvas-context'
 import { renderHtml } from '../render.testutil'
-import CanvasNodeView from '../../../../../../src/renderer/src/components/canvas/CanvasNode.vue'
+import CanvasNodeView from '@src/renderer/src/components/canvas/CanvasNode.vue'
 
 // Griffe und Anschlüsse brauchen eine laufende Vue Flow; hier zeigen sie nur, was sie bekommen.
 vi.mock('@xyflow/vue', () => {
@@ -164,7 +164,7 @@ describe('CanvasNode', () => {
     expect(rootClass(html)).toBe('canvas-node type-file shape-rectangle border-solid align-left editable')
     expect(html).toContain('<div class="body file">')
     expect(html).toContain(
-      '<header class="file-head">\n<button type="button" class="file-name" title="a.md öffnen">a.md</button>'
+      '<header class="file-head">\n<button type="button" class="file-name truncate" title="a.md öffnen">a.md</button>'
     )
     expect(html).toContain('<p class="plain muted">Wird gelesen …</p>')
   })
@@ -234,7 +234,7 @@ describe('CanvasNode', () => {
     expect(group).toContain(
       '<div class="group-background" style="background-image:url(&quot;blob:bg&quot;);background-position:center;background-repeat:no-repeat;background-size:contain;">'
     )
-    expect(group).toContain('<div class="group-label" title="Plan">Plan</div>')
+    expect(group).toContain('<div class="group-label truncate" title="Plan">Plan</div>')
 
     const empty = await render({ id: 'g', type: 'group', ...base })
     expect(rootStyle(empty)).toBe(

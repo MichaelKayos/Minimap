@@ -9,7 +9,8 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { mergeSubject } from '../../sessions/worktree-merge'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import { useWorktreesStore } from '../../stores/worktrees'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 
@@ -17,7 +18,7 @@ const props = defineProps<{ path: string }>()
 
 const t = useMessages()
 const store = useWorktreesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowTemplatesStore()
 
 const subject = computed(() =>
   mergeSubject(

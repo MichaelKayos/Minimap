@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { DialogPreset } from '../../../../../src/renderer/src/shell/dialog-preset'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 import {
   isStartShortcut,
   optionSummary,
   startRequest,
   ticketLinkFor,
   type NewSessionInput
-} from '../../../../../src/renderer/src/sessions/new-session-form'
+} from '@src/renderer/src/sessions/new-session-form'
 
 const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({
   folder: '',
@@ -79,24 +79,34 @@ describe('Verknüpfung mit einem Ticket', () => {
     ticket: { path: '.scratch/a/issues/01.md', label: '#01', moveTo, defaultMove: false, alreadyLinked: false }
   })
 
-  it('gibt ohne Vorgabe keine Verknüpfung', () => {
-    expect(ticketLinkFor(undefined, true)).toBeUndefined()
-    expect(ticketLinkFor({ name: '', prompt: '' }, true)).toBeUndefined()
+  it('gibt ohne Vorgabe und ohne Wahl keine Verknüpfung', () => {
+    expect(ticketLinkFor(undefined, true, undefined)).toBeUndefined()
+    expect(ticketLinkFor({ name: '', prompt: '' }, true, undefined)).toBeUndefined()
   })
 
   it('wechselt die Spalte nur, wenn der Haken gesetzt ist', () => {
     const moving = preset({ id: 'doing', title: 'Doing' })
-    expect(ticketLinkFor(moving, true)).toEqual({ path: '.scratch/a/issues/01.md', stage: 'doing' })
-    expect(ticketLinkFor(moving, false)).toEqual({ path: '.scratch/a/issues/01.md', stage: undefined })
+    expect(ticketLinkFor(moving, true, undefined)).toEqual({ path: '.scratch/a/issues/01.md', stage: 'doing' })
+    expect(ticketLinkFor(moving, false, undefined)).toEqual({ path: '.scratch/a/issues/01.md', stage: undefined })
   })
 
   it('wechselt keine Spalte, wenn es keine Zielspalte gibt', () => {
-    expect(ticketLinkFor(preset(), true)?.stage).toBeUndefined()
+    expect(ticketLinkFor(preset(), true, undefined)).toEqual({ path: '.scratch/a/issues/01.md', stage: undefined })
   })
 
-  it('nimmt ohne Ticket-Block den Link der Vorgabe', () => {
+  it('nimmt ohne Ticket-Block die Wahl im Feld „Verknüpfen mit“ (sessions/60)', () => {
     const link = { path: 'x.md', stage: 's' }
-    expect(ticketLinkFor({ name: '', prompt: '', link }, false)).toBe(link)
+    expect(ticketLinkFor({ name: '', prompt: '', link }, false, link)).toBe(link)
+    expect(ticketLinkFor({ name: '', prompt: '', link }, false, { feature: 'beta' })).toEqual({ feature: 'beta' })
+    expect(ticketLinkFor({ name: '', prompt: '', link }, false, undefined)).toBeUndefined()
+    expect(ticketLinkFor(undefined, false, { feature: 'alpha' })).toEqual({ feature: 'alpha' })
+  })
+
+  it('lässt mit Ticket-Block das Ticket gelten, nicht die Wahl im Feld', () => {
+    expect(ticketLinkFor(preset(), false, { feature: 'alpha' })).toEqual({
+      path: '.scratch/a/issues/01.md',
+      stage: undefined
+    })
   })
 })
 

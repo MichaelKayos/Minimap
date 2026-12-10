@@ -4,13 +4,14 @@ import { renameBlock, sessionByAnyId, type Session } from '../../../../shared/se
 import { cleanSessionName } from '../../../../shared/session-name'
 import { canRename } from '../../sessions/session-actions'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
-import { readableFailure } from '../../shell/readable-error'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { readableFailure } from '../../errors/readable-error'
 import { useSessionsStore } from '../../stores/sessions'
+import type { SessionId } from '../../../../shared/brands'
 
 /** Der Dialog „Umbenennen“. */
-const props = defineProps<{ sessionId: string; sessions: Session[] }>()
+const props = defineProps<{ sessionId: SessionId; sessions: Session[] }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 

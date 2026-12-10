@@ -1,19 +1,20 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import { startFileDrag, startSessionDrag } from '../../../../../../src/renderer/src/explorer/file-drag'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import EdgeDropZones from '../../../../../../src/renderer/src/components/frame/EdgeDropZones.vue'
-import PaneDropZones from '../../../../../../src/renderer/src/components/frame/PaneDropZones.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
+import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
+import { sid } from '@tests/fakes/session-id'
 
 function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const dragStore = useDragStore()
   const mainView = useViewStore()
-  mainView.set(openView({ kind: 'file', path: 'a.md' }))
+  void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'a.md' }) })
   const hoverEdge = vi.spyOn(dragStore, 'hoverEdge').mockImplementation(() => {})
   const dropAtEdge = vi.spyOn(dragStore, 'dropAtEdge').mockImplementation(() => {})
   const fileDragEnded = vi.spyOn(dragStore, 'fileDragEnded').mockImplementation(() => {})
@@ -68,7 +69,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     const { wrapper, dragStore } = mountZones(PaneDropZones)
     dragStore.dragging = 'session'
     const data = new DataTransfer()
-    startSessionDrag(data, 's1')
+    startSessionDrag(data, sid('s1'))
     drag('dragover', wrapper.get('.zone.top').element, data)
     expect(data.dropEffect).toBe('move')
   })
@@ -107,7 +108,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     expect(dropAtEdge).toHaveBeenCalledWith({ pane: 'p1', edge: 'right' }, { path: 'src/a.ts' })
 
     const session = new DataTransfer()
-    startSessionDrag(session, 's1')
+    startSessionDrag(session, sid('s1'))
     drag('drop', wrapper.get('.zone.top').element, session)
     expect(dropAtEdge).toHaveBeenLastCalledWith({ pane: 'p1', edge: 'top' }, { sessionId: 's1' })
   })
@@ -174,8 +175,8 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
 
   it('bei schon geteilter Wurzel derselben Richtung einen gleichen Anteil', async () => {
     const { wrapper, mainView } = sized()
-    mainView.dispatch({ type: 'split', edge: 'right' })
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
     mainView.hover({ pane: 'root', edge: 'left' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 250px')

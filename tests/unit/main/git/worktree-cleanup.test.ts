@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import { sid } from '@tests/fakes/session-id'
 import {
   cleanUpPreview,
   cleanUpWorktree,
   removeEntries,
   removeEntriesPreview,
   sessionRunningIn
-} from '../../../../src/main/git/worktree-cleanup'
-import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { GitRun } from '../../../../src/main/ports/git-cli'
+} from '@src/main/git/worktree-cleanup'
+import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import type { AppData } from '@src/main/ports/app-data'
+import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
@@ -380,7 +381,7 @@ describe('Eintrag entfernen (Q30)', () => {
 
 describe('Läuft eine Session im Worktree? (Q17)', () => {
   const activity = (worktree: string, location: 'nowhere' | 'background' = 'background') => ({
-    sessions: { environmentSessions: vi.fn(async () => [{ id: '1', worktree, location }]) },
+    sessions: { environmentSessions: vi.fn(async () => [{ id: sid('1'), worktree, location }]) },
     terminals: { isStartingIn: vi.fn(() => false), isResuming: vi.fn(() => false) }
   })
 

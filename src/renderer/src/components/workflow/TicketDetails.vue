@@ -11,12 +11,15 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { useTicketNextStep } from './ticket-next-step'
-import { detailsKey, ticketAccess } from './ticket-view'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { useTicketNextStep } from '../../composables/use-ticket-next-step'
+import { detailsKey, ticketAccess } from '../../workflow/ticket-view'
 import TicketBrief from './TicketBrief.vue'
 import TicketComments from './TicketComments.vue'
 import TicketConfirmDialog from './TicketConfirmDialog.vue'
@@ -27,14 +30,17 @@ import TicketNotices from './TicketNotices.vue'
 import TicketReferences from './TicketReferences.vue'
 import './ticket-sections.css'
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const writes = useWorkflowWritesStore()
+const workflowBoard = useWorkflowBoardStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
 
-const ticket = computed(() => workflow.ticket)
-const sunset = computed(() => !!ticket.value && workflow.isSunset(ticket.value.feature))
+const ticket = computed(() => board.ticket)
+const sunset = computed(() => !!ticket.value && board.isSunset(ticket.value.feature))
 /** Was die Details erlauben (`ticketAccess`): nur lesen, und warum; „Wieder öffnen“. */
 const access = computed(() => (ticket.value ? ticketAccess(ticket.value, sunset.value) : undefined))
 const archived = computed(() => !!access.value?.archived)
@@ -46,7 +52,7 @@ const closed = computed(() => !!access.value?.readOnly)
 const reopenable = computed(() => !!access.value?.reopenable)
 /** Nur zur Anzeige: warum das Ticket nur zu lesen ist. */
 const readOnlyReason = computed(() => access.value?.reason)
-const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path))
+const busy = computed(() => !!ticket.value && writes.isBusy(ticket.value.path))
 const isBug = computed(() => ticket.value?.type === 'bug')
 
 /* Der nächste Schritt (für Strg/Cmd+Enter); die Knöpfe dazu zeigt `TicketFooter`. */
@@ -82,7 +88,7 @@ function confirmed(): void {
   const kind = confirming.value
   closeQuestion()
   if (!current || !kind) return
-  const done = kind === 'resolve' ? workflow.resolveTicket(current.path) : workflow.archiveTicket(current.path)
+  const done = kind === 'resolve' ? writes.resolveTicket(current.path) : writes.archiveTicket(current.path)
   // Der Knopf, der fragte, verschwindet danach: Der Fokus geht auf die Überschrift, nicht verloren.
   void done.then(async (written) => {
     if (!written) return
@@ -93,7 +99,7 @@ function confirmed(): void {
 
 // Ein anderes Ticket: oben anfangen, Fokus auf die Überschrift (workflow-board/25: Sie steht im Kopf, nicht im Inhalt).
 watch(
-  () => workflow.ticketPath,
+  () => board.ticketPath,
   async (path) => {
     if (!path) return
     confirming.value = undefined
@@ -117,7 +123,7 @@ function keydown(event: KeyboardEvent): void {
   if (!action) return
   event.preventDefault()
   if (action === 'close') {
-    workflow.closeTicket()
+    navigation.closeTicket()
     void nextTick(() => document.querySelector<HTMLElement>('.card-title[aria-current], #board-title')?.focus())
   } else primary()
 }
@@ -128,9 +134,9 @@ function keydown(event: KeyboardEvent): void {
     <header class="head">
       <div class="heading">
         <p class="meta">
-          <span class="feature-name">{{ workflow.feature?.title }}</span>
+          <span class="feature-name">{{ board.feature?.title }}</span>
           <span class="kind" :class="{ bug: isBug }">
-            <AppIcon v-if="isBug" name="bug" /> {{ workflow.typeName(ticket.type) }}
+            <AppIcon v-if="isBug" name="bug" /> {{ board.typeName(ticket.type) }}
           </span>
           <span class="saving" aria-live="polite">{{ savingText }}</span>
         </p>
@@ -142,7 +148,7 @@ function keydown(event: KeyboardEvent): void {
           class="icon-button"
           :aria-label="t.workflow.ticket.close"
           :title="t.workflow.ticket.close"
-          @click="workflow.closeTicket()"
+          @click="navigation.closeTicket()"
         >
           <AppIcon name="close" />
         </button>
@@ -162,7 +168,7 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button quiet open-file"
         :title="t.workflow.ticket.openFile(ticket.path)"
-        @click="workflow.openTicketFile(ticket)"
+        @click="workflowBoard.openTicketFile(ticket)"
       >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>
@@ -210,7 +216,7 @@ function keydown(event: KeyboardEvent): void {
       @confirm="confirmed"
     />
   </aside>
-  <aside v-else-if="workflow.ticketPath" class="ticket-details" :aria-label="t.workflow.ticket.label">
+  <aside v-else-if="board.ticketPath" class="ticket-details" :aria-label="t.workflow.ticket.label">
     <header class="head gone">
       <p class="muted">{{ t.workflow.ticket.gone }}</p>
       <button
@@ -218,7 +224,7 @@ function keydown(event: KeyboardEvent): void {
         class="icon-button close"
         :aria-label="t.workflow.ticket.close"
         :title="t.workflow.ticket.close"
-        @click="workflow.closeTicket()"
+        @click="navigation.closeTicket()"
       >
         <AppIcon name="close" />
       </button>
@@ -377,11 +383,5 @@ h2:focus {
   padding: 16px 20px;
   overflow: auto;
   scrollbar-gutter: stable;
-}
-
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
 }
 </style>

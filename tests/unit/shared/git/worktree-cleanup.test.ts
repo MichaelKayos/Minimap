@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/worktree-cleanup.json'
+import table from '@fixtures/git/worktree-cleanup.json'
 import {
   cleanUpOffered,
   cleanUpRefusal,
@@ -7,8 +7,8 @@ import {
   pruneCandidates,
   sameEntries,
   type CleanUpFacts
-} from '../../../../src/shared/git/worktree-cleanup'
-import type { WorktreeState } from '../../../../src/shared/git/worktrees'
+} from '@src/shared/git/worktree-cleanup'
+import type { WorktreeState } from '@src/shared/git/worktrees'
 
 describe('Angebot „Aufräumen“ (fixtures/git/worktree-cleanup.json)', () => {
   it.each(table.offer)('$name', ({ state, running, expected }) => {

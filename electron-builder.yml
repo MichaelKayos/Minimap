@@ -19,13 +19,15 @@ asar:
     - node_modules/node-pty/**
 # Fuses (technik/102): kein Start als Node (ELECTRON_RUN_AS_NODE), kein NODE_OPTIONS,
 # keine --inspect-Argumente; das Programm lädt die App nur aus dem asar-Archiv und
-# prüft es. check-*-package.mjs liest die Werte aus dem gebauten Programm.
+# prüft es. Seit technik/181 lädt die Oberfläche über app://; file:// bekommt keine
+# Sonderrechte mehr. check-*-package.mjs liest die Werte aus dem gebauten Programm.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 # node-pty nutzt Node-API. Die mitgelieferten Binärdateien passen so zu Electron.
 nativeModules:
   npmRebuild: false
@@ -64,6 +66,10 @@ win:
     extraResources:
       - from: build/licenses
         to: licenses
+      # Job-Objekt je Terminal (terminal/25, ADR 0018): der Prebuild, außerhalb des asar-Archivs.
+      # Der Helfer lädt ihn aus resources/job-object (`jobObjectAddon` in win32/pty.ts).
+      - from: native/job-object/prebuilds/win32-x64/job_object.node
+        to: job-object/job_object.node
 # Linux: ein Ordner zum Starten (dist/linux-unpacked/minimap) und ein AppImage.
 # Wie unter Windows die volle Liste, damit nicht das ganze Repository ins Paket kommt.
 linux:

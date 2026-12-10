@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Subagent } from '../../../../../src/shared/session'
+import type { Subagent } from '@src/shared/session'
 import {
   canOpen,
   hasFailed,
@@ -14,8 +14,8 @@ import {
   tileOrigin,
   tileSummary,
   tileSurface
-} from '../../../../../src/renderer/src/sessions/session-facts'
-import { ask, attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
+} from '@src/renderer/src/sessions/session-facts'
+import { ask, attachBuild, fail, finish, reach, startBuild } from '@src/renderer/src/sessions/start-steps'
 
 const fresh = startBuild(0, { name: 'Wunschname' })
 const done = finish(startBuild(0), 10)

@@ -8,10 +8,11 @@ import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktr
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
 import { sessionLookup } from '../../../shared/workflow/board'
+import { followOnce } from '../composables/use-followers'
 import { currentLanguage, m } from '../composables/use-i18n'
-import type { TicketLink } from '../shell/dialog-preset'
+import type { SessionLink } from '../sessions/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 import {
   NEW_WORKTREE,
   NO_WORKTREE,
@@ -37,7 +38,7 @@ export interface WorktreeBusyQuestion {
   path: string
   sessionId: string
   request: NewSessionRequest
-  ticket?: TicketLink | undefined
+  ticket?: SessionLink | undefined
   /** Wofür „Neuen Worktree“ einen anlegt. */
   subject: StartSubject
   /** Gibt es „Neuen Worktree“? Nicht für das Zusammenführen: Es gehört in genau diesen Worktree. */
@@ -87,16 +88,15 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   const toggled = reactive(new Map<string, boolean>())
   /** Die offene Rückfrage (Q12). */
   const busyQuestion = shallowRef<WorktreeBusyQuestion>()
-  let following = false
-
-  /** Beginnt zu beobachten, einmal je Fenster. */
-  function follow(): void {
-    if (following) return
-    following = true
-    api.git.onWorktreeSupport((now) => (support.value = now))
-    api.git.onWorktrees((now) => (worktrees.value = now))
+  /** Beginnt zu beobachten, einmal je Fenster; der Bereich der Umgebung meldet ab (technik/179). */
+  const follow = followOnce(() => {
+    const stops = [
+      api.git.onWorktreeSupport((now) => (support.value = now)),
+      api.git.onWorktrees((now) => (worktrees.value = now))
+    ]
     api.git.watchWorktrees()
-  }
+    return stops
+  })
 
   /** „Im Explorer öffnen“: der Worktree oder, mit dem Pfad der Umgebung, der Hauptordner im Dateimanager. */
   async function openFolder(path: string): Promise<void> {
@@ -256,7 +256,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    */
   async function start(
     request: NewSessionRequest,
-    ticket?: TicketLink,
+    ticket?: SessionLink,
     subject: StartSubject = {},
     paragraph: ParagraphMode = 'append'
   ): Promise<void> {
@@ -314,7 +314,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     subject: StartSubject,
     preferNew: boolean,
     session: { name: string; prompt: string },
-    ticket?: TicketLink
+    ticket?: SessionLink
   ): Promise<void> {
     const extra = await requestFor(choiceFor(subject, preferNew), subject)
     if (!extra) return

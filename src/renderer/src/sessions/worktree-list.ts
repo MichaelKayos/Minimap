@@ -8,7 +8,7 @@ import { listed } from '../../../shared/explorer-delete'
 import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
 import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
 import type { Session } from '../../../shared/session'
-import { rasterRank } from '../shell/raster-tiles'
+import { rasterRank } from './raster-tiles'
 
 /** So viele Sessions stehen je Worktree im Reiter; den Rest nennt „+n“. */
 const PREVIEW_SESSIONS = 2

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { configText, parsedJson, parseRepoConfig, repoConfigText } from '../../../../src/shared/workflow/repo-config'
-import { messagesFor } from '../../../../src/shared/i18n'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { configText, parsedJson, parseRepoConfig, repoConfigText } from '@src/shared/workflow/repo-config'
+import { messagesFor } from '@src/shared/i18n'
 
 const BOM = String.fromCharCode(0xfeff)
 const defaults = defaultConfig(messagesFor('de').workflow.defaultColumns, 'p', 'f', 'b')

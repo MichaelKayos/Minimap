@@ -1,8 +1,9 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import TicketStatusMenu from '../../../../../../src/renderer/src/components/workflow/TicketStatusMenu.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import TicketStatusMenu from '@src/renderer/src/components/workflow/TicketStatusMenu.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 const three = '.scratch/alpha/issues/03-t.md'
 const mounted: VueWrapper[] = []
@@ -54,7 +55,7 @@ describe('TicketStatusMenu', () => {
   })
 
   it('die Wahl schreibt den Status und schließt das Menü', async () => {
-    const { wrapper, api, workflow } = await mountMenu()
+    const { wrapper, api } = await mountMenu()
     await wrapper.get('button.status-toggle').trigger('click')
     await items(wrapper)[2]!.trigger('click')
     await flushPromises()
@@ -66,7 +67,7 @@ describe('TicketStatusMenu', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     expect(document.activeElement).toBe(wrapper.get('button.status-toggle').element)
     // #03 ist nicht offen: Der Hinweis steht unter dem Kopf des Boards.
-    expect(workflow.boardNotice?.text).toBe('#03 ist jetzt „bereit für Agent“.')
+    expect(useWorkflowNoticesStore().boardNotice?.text).toBe('#03 ist jetzt „bereit für Agent“.')
   })
 
   it('der aktuelle Status schreibt nichts', async () => {

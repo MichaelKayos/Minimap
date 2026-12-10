@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { clipboard } from '../../../../../src/shared/contract/clipboard'
-import type { Page } from '../../../../../src/main/ports/page'
+import { clipboard } from '@src/shared/contract/clipboard'
+import type { Page } from '@src/main/ports/page'
 import { fakeSystemHost } from '../../../fake-system-host'
-import { routeClipboard } from '../../../../../src/main/ipc/routes/clipboard'
-import { routeHarness } from '../../../../support/route-harness'
+import { routeClipboard } from '@src/main/ipc/routes/clipboard'
+import { routeHarness } from '@tests/support/route-harness'
 
 const focused = { contents: undefined as unknown }
 const host = fakeSystemHost()

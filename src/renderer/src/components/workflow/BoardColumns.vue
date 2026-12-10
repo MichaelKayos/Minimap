@@ -8,22 +8,36 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { columnOf, type MoveRefusal } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { phaseAction, statusLabel } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
 import BoardCard from './BoardCard.vue'
 import BoardStageDot from './BoardStageDot.vue'
-import { canDrop, canWorkOn, columnInfoText, dragRefusal, emptyColumnText, type BoardColumn } from './board-view'
+import {
+  canDrop,
+  canWorkOn,
+  columnInfoText,
+  dragRefusal,
+  emptyColumnText,
+  type BoardColumn
+} from '../../workflow/board-view'
 
 const props = defineProps<{ columns: BoardColumn[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
 const columnsEl = ref<HTMLElement>()
 
 /** Neue Tickets landen in der Inbox: Dort lässt sich gleich eins anlegen, solange das Feature läuft. */
-const canAdd = computed(() => !!workflow.feature && !workflow.feature.sunset)
-const addsHere = (column: BoardColumn): boolean => canAdd.value && !column.archive && column.id === workflow.inboxColumn
+const canAdd = computed(() => !!board.feature && !board.feature.sunset)
+const addsHere = (column: BoardColumn): boolean => canAdd.value && !column.archive && column.id === board.inboxColumn
 
 /*
  * Was eine Spalte bedeutet: Status, Auffang, was eine Session dort tut. Aufklappbar im Spaltenkopf.
@@ -34,23 +48,21 @@ function toggleInfo(column: string): void {
   infoOpen.value = infoOpen.value === column ? undefined : column
 }
 function infoText(column: string): string {
-  const config = workflow.config
-  return config
-    ? columnInfoText(column, config, t.value.workflow.board, workflow.statusLabel, workflow.phaseAction)
-    : ''
+  const config = board.config
+  return config ? columnInfoText(column, config, t.value.workflow.board, statusLabel, phaseAction) : ''
 }
 
 /* Ziehen zwischen Spalten. */
 const DRAG_TYPE = 'application/x-minimap-ticket'
 const dragged = ref<string>()
 const over = ref<string>()
-const draggedTicket = computed(() => workflow.featureTickets.find(({ path }) => path === dragged.value))
+const draggedTicket = computed(() => board.featureTickets.find(({ path }) => path === dragged.value))
 const draggedFrom = computed(() =>
-  draggedTicket.value && workflow.config ? columnOf(draggedTicket.value, workflow.config) : undefined
+  draggedTicket.value && board.config ? columnOf(draggedTicket.value, board.config) : undefined
 )
 
 function dragStart(event: DragEvent, ticket: Ticket): void {
-  if (!event.dataTransfer || !canWorkOn(ticket, workflow.feature)) return
+  if (!event.dataTransfer || !canWorkOn(ticket, board.feature)) return
   dragged.value = ticket.path
   event.dataTransfer.setData(DRAG_TYPE, '1')
   event.dataTransfer.effectAllowed = 'move'
@@ -58,7 +70,7 @@ function dragStart(event: DragEvent, ticket: Ticket): void {
 
 /** Warum die gezogene Karte nicht in diese Spalte darf; die Archiv-Spalte nimmt nie etwas. */
 const refusalOf = (column: string): MoveRefusal | undefined =>
-  dragRefusal(draggedTicket.value, draggedFrom.value, column, workflow.moveRefusalOf)
+  dragRefusal(draggedTicket.value, draggedFrom.value, column, board.moveRefusalOf)
 const droppable = (column: string): boolean =>
   canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
 const refused = (column: string): boolean => !!refusalOf(column)
@@ -88,14 +100,14 @@ function drop(event: DragEvent, column: string): void {
   dragEnd()
   if (!path || !allowed || !event.dataTransfer?.types.includes(DRAG_TYPE)) return
   event.preventDefault()
-  void workflow.moveTicket(path, column)
+  void writes.moveTicket(path, column)
 }
 
 /** Leere Spalte: beim Ziehen „Hier ablegen“, sonst der Hinweis aufs Ziehen, wo das geht. */
 function emptyText(column: string, archive: boolean): string {
-  const closed = column === workflow.config?.mapping.resolved
+  const closed = column === board.config?.mapping.resolved
   return emptyColumnText(
-    { droppable: droppable(column), archive, closed, sunset: !!workflow.feature?.sunset },
+    { droppable: droppable(column), archive, closed, sunset: !!board.feature?.sunset },
     t.value.workflow.board
   )
 }
@@ -107,9 +119,9 @@ function dragEnd(): void {
 
 /* „Archiv zeigen“ hängt die Spalte rechts an: Sie rollt ins Bild. */
 watch(
-  () => workflow.showArchived,
+  () => navigation.showArchived,
   async (now) => {
-    if (!now || workflow.layout !== 'board') return
+    if (!now || navigation.layout !== 'board') return
     await nextTick()
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     columnsEl.value
@@ -182,7 +194,7 @@ onBeforeUnmount(() => resize.disconnect())
         {{ infoText(column.id) }}
       </p>
       <p v-if="refused(column.id)" class="column-refusal">
-        <AppIcon name="lock" /> {{ t.workflow.moveRefusal[refusalOf(column.id)!] }}
+        <AppIcon name="lock" class="small" /> {{ t.workflow.moveRefusal[refusalOf(column.id)!] }}
       </p>
       <div class="cards">
         <BoardCard
@@ -202,9 +214,9 @@ onBeforeUnmount(() => resize.disconnect())
           type="button"
           class="add-ticket"
           :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
-          @click="workflow.newTicketOpen = true"
+          @click="workflowDialogs.show({ kind: 'new-ticket' })"
         >
-          <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
+          <AppIcon name="plus" class="small" /> {{ t.workflow.board.newTicket }}
         </button>
       </div>
     </section>
@@ -336,8 +348,6 @@ onBeforeUnmount(() => resize.disconnect())
 }
 
 .column-refusal .ui-icon {
-  width: 14px;
-  height: 14px;
   flex-shrink: 0;
 }
 
@@ -371,11 +381,6 @@ onBeforeUnmount(() => resize.disconnect())
     color 120ms ease,
     background-color 120ms ease,
     border-color 120ms ease;
-}
-
-.add-ticket .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .add-ticket:hover {

@@ -1,12 +1,15 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionRunningIn, type SessionActivity } from '../../../../../src/main/git/worktree-cleanup'
-import { routeGit } from '../../../../../src/main/ipc/routes/git'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import type { GitFiles } from '../../../../../src/main/ports/git-files'
-import type { Page } from '../../../../../src/main/ports/page'
-import { git } from '../../../../../src/shared/contract/git'
-import { fakeGitCli, gitOutput } from '../../../../fakes/git-cli'
-import { routeHarness } from '../../../../support/route-harness'
+import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
+import { sessionRunningIn, type SessionActivity } from '@src/main/git/worktree-cleanup'
+import { routeGit } from '@src/main/ipc/routes/git'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { GitFiles } from '@src/main/ports/git-files'
+import type { Page } from '@src/main/ports/page'
+import { git } from '@src/shared/contract/git'
+import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
+import { routeHarness } from '@tests/support/route-harness'
+import { sid } from '@tests/fakes/session-id'
 
 const scopes = createWindowScopes(vi.fn())
 /** Die Umgebung `/repo` mit Git-Ordner; das System darf `\` nehmen. */
@@ -14,7 +17,7 @@ const files: GitFiles = {
   kind: async (entry) => (entry.replaceAll('\\', '/') === '/repo/.git' ? 'directory' : undefined),
   readText: async () => undefined
 }
-const registry = { environmentOf: () => ({ name: 'repo', path: '/repo' }) }
+const registry = { environmentOf: () => ({ name: 'repo', path: absolutePath('/repo') }) }
 let page: Page
 const worktrees = {
   show: vi.fn(),
@@ -38,7 +41,7 @@ const terminals = {
 const sessions = {
   environmentSessions: vi.fn(async () => [
     {
-      id: '1',
+      id: sid('1'),
       cwd: '/repo.worktrees/a',
       worktree: '/repo.worktrees/a',
       lastActivity: 0,
@@ -46,7 +49,7 @@ const sessions = {
       location: 'nowhere' as const
     },
     {
-      id: '2',
+      id: sid('2'),
       cwd: '/repo.worktrees/b/src',
       worktree: '/repo.worktrees/b',
       lastActivity: 0,
@@ -54,6 +57,21 @@ const sessions = {
       location: 'background' as const
     }
   ])
+}
+
+/** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (technik/177). */
+function routeWith(
+  router: Parameters<typeof routeGit>[0],
+  cli: ReturnType<typeof fakeGitCli>,
+  routeRegistry: Parameters<typeof routeGit>[3] = registry
+) {
+  const checkouts = createCheckoutWatch()
+  return routeGit(router, files, cli, routeRegistry, scopes.scopeOf, createBranchWatch(checkouts), checkouts, {
+    worktrees,
+    shell,
+    sessions,
+    terminals
+  })
 }
 
 afterEach(() => scopes.endScopeOf(page))
@@ -77,9 +95,7 @@ it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)',
   })
   const sender = pageWith(1)
   page = sender
-  routeHarness<Page>((router) =>
-    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
-  ).send(git.watchCheckout, undefined, sender)
+  routeHarness<Page>((router) => routeWith(router, cli)).send(git.watchCheckout, undefined, sender)
   await vi.waitFor(() =>
     expect(sender.sent).toContainEqual([
       'git.checkout',
@@ -93,9 +109,7 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
   const cli = fakeGitCli()
   const sender = pageWith(2)
   page = sender
-  routeHarness<Page>((router) =>
-    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
-  ).send(git.watchCheckout, undefined, sender)
+  routeHarness<Page>((router) => routeWith(router, cli)).send(git.watchCheckout, undefined, sender)
   await vi.waitFor(() => expect(sender.sent).toEqual([['git.checkout', null]]))
   expect(cli.statusCalls).toEqual([])
 })
@@ -103,17 +117,12 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
 it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
   const sender = pageWith(3)
   page = sender
-  routeHarness<Page>((router) =>
-    routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
-  ).send(git.watchWorktrees, undefined, sender)
+  routeHarness<Page>((router) => routeWith(router, fakeGitCli())).send(git.watchWorktrees, undefined, sender)
   expect(worktrees.show).toHaveBeenCalledWith('/repo', sender, scopes.scopeOf)
 })
 
 describe('openFolder (worktree-management/09)', () => {
-  const route = () =>
-    routeHarness<Page>((router) =>
-      routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
-    )
+  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
 
   it('öffnet einen Worktree und den Hauptordner der Umgebung im Dateimanager', async () => {
     page = pageWith(10)
@@ -138,10 +147,8 @@ describe('openFolder (worktree-management/09)', () => {
 })
 
 describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
-  const route = (environmentOf: () => { name: string; path: string } | null = registry.environmentOf) =>
-    routeHarness<Page>((router) =>
-      routeGit(router, files, fakeGitCli(), { environmentOf }, scopes.scopeOf, worktrees, shell, sessions, terminals)
-    )
+  const route = (environmentOf: () => { name: string; path: AbsolutePath } | null = registry.environmentOf) =>
+    routeHarness<Page>((router) => routeWith(router, fakeGitCli(), { environmentOf }))
 
   it('fragt frisch nach laufenden Sessions im Worktree, auch archivierten', async () => {
     page = pageWith(20)

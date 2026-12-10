@@ -9,7 +9,7 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import BoardHint from './BoardHint.vue'
 import BoardWorktreeHint from './BoardWorktreeHint.vue'
-import { hintsOf } from './board-view'
+import { hintsOf } from '../../workflow/board-view'
 
 const props = defineProps<{ ticket: Ticket }>()
 const t = useMessages()

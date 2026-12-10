@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/new-worktree.json'
-import type { PathPlatform } from '../../../../src/shared/path-containment'
-import { ownerOfBranch } from '../../../../src/shared/git/worktrees'
+import table from '@fixtures/git/new-worktree.json'
+import type { PathPlatform } from '@src/shared/path-containment'
+import { ownerOfBranch } from '@src/shared/git/worktrees'
 import {
   branchesOf,
   showsDirtyWarning,
@@ -14,7 +14,7 @@ import {
   worktreePurpose,
   worktreeUnavailable,
   type WorktreePurpose
-} from '../../../../src/shared/git/new-worktree'
+} from '@src/shared/git/new-worktree'
 
 describe('Wofür ein neuer Worktree angelegt wird (fixtures/git/new-worktree.json)', () => {
   it.each(table.purpose)('$name', (entry) => {

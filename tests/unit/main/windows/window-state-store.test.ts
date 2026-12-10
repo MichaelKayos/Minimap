@@ -10,11 +10,8 @@ const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import {
-  rememberWindowState as remember,
-  windowStateOf as stateOf
-} from '../../../../src/main/windows/window-state-store'
+import { createAppData } from '@src/main/adapters/app-data'
+import { rememberWindowState as remember, windowStateOf as stateOf } from '@src/main/windows/window-state-store'
 
 const appData = createAppData((name) => `${folder.userData}/${name}`)
 const windowStateOf = (path: string) => stateOf(appData, path, workAreas, log)

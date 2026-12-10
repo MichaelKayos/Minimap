@@ -17,7 +17,7 @@ A clickdummy answers UI questions for a ticket before the Vue code is written. I
 
 - **Place:** `.scratch/<area>/prototype/<topic>/clickdummy.html` plus `README.md` (how to click through, what is real and what is invented, hash links). Link it from the ticket under `## Comments`.
 - **One file, no build:** plain HTML, CSS and JavaScript, no framework, no CDN. Check the script with `node --check` on the extracted `<script>` before every screenshot; a syntax error gives a blank page.
-- **Real styling, copied, not imitated:** copy the tokens from `src/renderer/src/App.vue` (`:root`, buttons, focus, selection) and the CSS of the components the screen uses (for example `components/workflow/FeatureRow.vue`, `WorkflowView.vue`, `WorkflowDialog.vue`, `ContextMenu.vue`) verbatim, and say in a comment where each block comes from. A page that sits next to an existing one reuses that page's header, spacing and back link exactly; only add CSS for what is new.
+- **Real styling, copied, not imitated:** copy the design system from `src/renderer/src/styles/` (tokens, base, buttons, fields, dialogs, pages; `src/renderer/src/styles.css` lists the modules) and the CSS of the components the screen uses (for example `components/workflow/FeatureRow.vue`, `ContextMenu.vue`) verbatim, and say in a comment where each block comes from. A page that sits next to an existing one reuses that page's header, spacing and back link exactly; only add CSS for what is new.
 - **Rules from DESIGN.md that reviews check first:** colour is state (amber needs you, blue running) and always comes with a status word; no shadows, no side stripes, at most one primary button, no text under 12 px, German UI text in the app's tone.
 - **No explanatory text:** the mocked app shows labels, status words, counts and actions, nothing that explains them. No hint lines on cards or tiles ("Endet mit dem Fenster", "Letzte Ausgabe bleibt lesbar"), no tooltips that describe behaviour, no detail sentence in a dialog whose title already says it (keep only texts the app already has). The user calls these AI slop. Hints for clicking through belong in the "Prototyp" panel or the README, never in the app area.
 - **State and entry points:** keep all state in one object and render from it. Support hash links for every state worth a screenshot (`#epic=…`, `#search=…`, `#dialog=…`, `&panel`), so reviews and the user can jump straight there.
@@ -54,4 +54,9 @@ Every decision the user takes during iteration goes into the area's `spec.md` as
 
 ## Follow-up
 
-Once the user accepts the clickdummy, close its ticket and offer the implementation of the next ticket with the `implement-ticket` skill, naming that ticket and its open blockers.
+Once the user accepts the clickdummy, close its ticket. Then ask the user with `AskUserQuestion` how to go on:
+
+1. **Build the whole feature now (Recommended):** the `implement-feature` skill builds every ticket of the area in parallel waves, then verifies, reviews and polishes the whole, up to the review column.
+2. **Hand over to the Autopilot:** the `ready-for-orchestrator` skill checks every ticket of the area and hands the ready ones to the Autopilot.
+3. **Build one ticket:** the `implement-ticket` skill for the next ticket, naming that ticket and its open blockers.
+4. **Another round:** keep iterating the clickdummy.

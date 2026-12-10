@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import type {
-  CreateResult,
-  FeatureEditResult,
-  WorkflowConfig,
-  WorkflowConfigState
-} from '../../../../../../src/shared/workflow/model'
-import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
-import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
+import type { CreateResult, FeatureEditResult, WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
+import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
-import { feature } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
+import { feature } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 const epics = [
   { id: 'welt', title: 'Welt', description: '' },
@@ -21,6 +20,7 @@ const alpha = feature({
   description: 'Erstes.',
   path: '.scratch/alpha',
   epic: 'welt',
+  sessions: [],
   specHash: 'h1'
 })
 const kaputt = feature({
@@ -28,6 +28,7 @@ const kaputt = feature({
   title: 'Kaputt',
   path: '.scratch/kaputt',
   epic: 'Farm Wirtschaft',
+  sessions: [],
   specHash: 'h3'
 })
 const portale = feature({ id: 'portale', title: 'Portale', path: '.scratch/portale', epic: 'aussenwelt' })
@@ -41,8 +42,8 @@ function mountNew(
     snapshot: { features: [alpha, portale, kaputt] }
   })
   setup(seeded)
-  vi.spyOn(seeded.workflow, 'startFeatureSession').mockResolvedValue()
-  vi.spyOn(seeded.workflow, 'openCreatedFeature').mockImplementation(() => undefined)
+  vi.spyOn(useWorkflowBoardStore(seeded.pinia), 'startFeatureSession').mockResolvedValue()
+  vi.spyOn(useWorkflowNavigationStore(seeded.pinia), 'openCreatedFeature').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewFeatureDialog, {
     pinia: seeded.pinia,
     api: { workflow: { createFeature } },
@@ -59,7 +60,7 @@ function mountNew(
 
 function mountEdit(editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })) {
   const seeded = seedWorkflow({ featureId: 'alpha', config: { epics }, snapshot: { features: [alpha, portale] } })
-  vi.spyOn(seeded.workflow, 'notifyBoard').mockImplementation(() => undefined)
+  vi.spyOn(useWorkflowNoticesStore(seeded.pinia), 'notifyBoard').mockImplementation(() => undefined)
   const mounted = mountWithApp(EditFeatureDialog, {
     pinia: seeded.pinia,
     api: { workflow: { editFeature } },
@@ -111,8 +112,8 @@ describe('Neues Feature: Feld „Epic“', () => {
   })
 
   it('ist im geöffneten Epic vorbelegt und schickt das Epic mit', async () => {
-    const { wrapper, api } = mountNew(({ workflow }) => {
-      workflow.showEpic('welt')
+    const { wrapper, api } = mountNew(() => {
+      useWorkflowNavigationStore().showEpic('welt')
     })
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('welt')
     await wrapper.get('input[type="text"]').setValue('Neu')
@@ -129,16 +130,16 @@ describe('Neues Feature: Feld „Epic“', () => {
   })
 
   it('ist über „Neues Feature darin …“ vorbelegt, auch mit einem nicht eingetragenen Epic', async () => {
-    const { wrapper } = mountNew(({ workflow }) => {
-      workflow.newFeatureEpic = 'aussenwelt'
+    const { wrapper } = mountNew(() => {
+      useWorkflowDialogsStore().openNewFeature('aussenwelt')
     })
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('aussenwelt')
     wrapper.unmount()
   })
 
   it('bietet keine von Hand geschriebene ungültige Epic-ID an und belegt sie auch nicht vor', async () => {
-    const { wrapper, api } = mountNew(({ workflow }) => {
-      workflow.newFeatureEpic = 'Farm Wirtschaft'
+    const { wrapper, api } = mountNew(() => {
+      useWorkflowDialogsStore().openNewFeature('Farm Wirtschaft')
     })
     expect(optionTexts(wrapper)).not.toContain('Farm Wirtschaft (nicht eingetragen)')
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('')

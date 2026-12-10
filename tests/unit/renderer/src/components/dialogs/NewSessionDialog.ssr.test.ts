@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
 import { renderHtml } from '../render.testutil'
-import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 
 const ticket = (extra: Partial<NonNullable<DialogPreset['ticket']>> = {}): DialogPreset => ({
   name: 'Ticket 3',

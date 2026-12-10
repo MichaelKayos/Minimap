@@ -8,7 +8,7 @@ import type { WorktreeView } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
 import { worktreeStateWord } from '../../sessions/worktree-facts'
 import { ownerParts } from '../../sessions/worktree-list'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 
 const props = defineProps<{
   /** Der Worktree; fehlt er, ist es der Hauptordner. */
@@ -17,7 +17,7 @@ const props = defineProps<{
 }>()
 
 const t = useMessages()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowStateStore()
 
 const state = computed(() => worktreeStateWord(props.worktree?.state))
 const missing = computed(() => props.worktree?.state?.kind === 'missing')

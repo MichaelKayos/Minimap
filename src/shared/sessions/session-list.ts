@@ -5,9 +5,11 @@
  * Das Lesen aus Agent SDK, Transkripten und Abfrage und der Zwischenspeicher
  * mit seiner Zeitmessung stehen in `src/main/sessions/session-list.ts`.
  */
+import type { AbsolutePath, SessionId } from '../brands'
 import { inEnvironment } from '../git/worktrees'
 import type { PathPlatform } from '../path-containment'
 import {
+  sessionRank,
   sessionStatuses,
   type Origin,
   type SessionLocation,
@@ -23,8 +25,8 @@ import { subagentStatus } from './subagent-status'
  * `LocatedSession` aus `src/main/ports/claude-data.ts`.
  */
 interface ListedSession {
-  sessionId: string
-  cwd: string
+  sessionId: SessionId
+  cwd: AbsolutePath
   summary: string
   lastModified: number
   createdAt?: number | undefined
@@ -35,7 +37,7 @@ interface ListedSession {
  * Ohne Nachricht hat eine Session noch kein Transkript, und das SDK kennt sie
  * nicht. Läuft sie im Hintergrund, kommt sie darum aus der Abfrage dazu.
  */
-function unrecorded(all: readonly ListedSession[], background: readonly [string, ListedDetails][]): ListedSession[] {
+function unrecorded(all: readonly ListedSession[], background: readonly [SessionId, ListedDetails][]): ListedSession[] {
   const recorded = new Set(all.map((info) => info.sessionId))
   return background.flatMap(([sessionId, { cwd, runningSince: since, name }]) => {
     if (recorded.has(sessionId) || !cwd || since === undefined) return []
@@ -52,7 +54,7 @@ function unrecorded(all: readonly ListedSession[], background: readonly [string,
 export function sessionsInside(
   environmentPath: string,
   all: readonly ListedSession[],
-  background: readonly [string, ListedDetails][],
+  background: readonly [SessionId, ListedDetails][],
   platform: PathPlatform,
   roots: readonly string[] = []
 ): ListedSession[] {
@@ -64,7 +66,7 @@ export function sessionsInside(
 /** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */
 export function isArchived(
   info: Pick<ListedSession, 'sessionId' | 'archived'>,
-  desktop: { isArchived(sessionId: string): boolean }
+  desktop: { isArchived(sessionId: SessionId): boolean }
 ): boolean {
   return info.archived === true || desktop.isArchived(info.sessionId)
 }
@@ -72,7 +74,9 @@ export function isArchived(
 /** Die Übersicht aus dem Status jeder Session, die zählt (nicht archiviert). */
 export function overviewFrom(statuses: readonly (SessionStatus | undefined)[]): SessionOverview {
   const present = new Set(statuses)
-  const urgent = sessionStatuses.find((status) => present.has(status))
+  const urgent = sessionStatuses
+    .filter((status) => present.has(status))
+    .sort((a, b) => sessionRank[a] - sessionRank[b])[0]
   // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
   const undetermined = urgent === 'ended' && present.has(undefined)
   return { count: statuses.length, status: undetermined ? undefined : urgent }
@@ -87,9 +91,9 @@ export function overviewFrom(statuses: readonly (SessionStatus | undefined)[]): 
  */
 export function sortByStart(
   sessions: ListedSession[],
-  idsOf: (sessionId: string) => string[],
-  createdAtOf: (sessionId: string) => number | undefined,
-  firstStartOf: (sessionId: string) => number | undefined
+  idsOf: (sessionId: SessionId) => SessionId[],
+  createdAtOf: (sessionId: SessionId) => number | undefined,
+  firstStartOf: (sessionId: SessionId) => number | undefined
 ): ListedSession[] {
   const startOf = (info: ListedSession): number => {
     const starts = idsOf(info.sessionId).flatMap((id) => [createdAtOf(id) ?? Infinity, firstStartOf(id) ?? Infinity])

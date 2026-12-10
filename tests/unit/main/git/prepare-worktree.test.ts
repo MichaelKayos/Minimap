@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createWorktreePreparation,
-  prepareWorktree,
-  type PrepareSources
-} from '../../../../src/main/git/prepare-worktree'
-import type { PlainCopy } from '../../../../src/main/ports/git-files'
-import { sameCommands } from '../../../../src/shared/git/worktree-setup'
+import { createWorktreePreparation, prepareWorktree, type PrepareSources } from '@src/main/git/prepare-worktree'
+import type { PlainCopy } from '@src/main/ports/git-files'
+import { sameCommands } from '@src/shared/git/worktree-setup'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeSetupShell } from '../../../fakes/setup-shell'
 

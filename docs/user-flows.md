@@ -349,7 +349,7 @@ AltGr-Zeichen und Akzent-Tasten fasst die App nicht an. Unter macOS gelten Cmd+C
 
 ## Tastenkürzel
 
-Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen aus `src/shared/menu-keys.ts`.
+Die Kürzel aus dem Menü stehen auch in den Tooltips der Knöpfe. Sie kommen aus dem Befehls-Register (`src/shared/app-menu-commands.ts`, `src/shared/commands.ts`).
 
 | macOS | Windows | Menü | Wo | Wirkung |
 | --- | --- | --- | --- | --- |

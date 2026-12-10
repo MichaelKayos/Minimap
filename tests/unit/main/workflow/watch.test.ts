@@ -1,9 +1,10 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import type { WebContents } from 'electron'
-import type { Page } from '../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { workflow } from '../../../../src/shared/contract/workflow'
-import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '../../../../src/shared/workflow/model'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { workflow } from '@src/shared/contract/workflow'
+import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '@src/shared/workflow/model'
+import { createWindowScopes } from '@src/main/page/window-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
@@ -19,7 +20,7 @@ const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
 let current: WorkflowSnapshot
 let rootMissing = false
 
-vi.mock('../../../../src/main/workflow/read', () => ({
+vi.mock('@src/main/workflow/read', () => ({
   resolveRoot: async (_files: unknown, environment: string, root: string) =>
     rootMissing ? { problem: 'missing' } : { path: `${environment}/${root}` }
 }))
@@ -28,15 +29,15 @@ vi.mock('../../../../src/main/workflow/read', () => ({
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { createBoardWatch, type BoardWatch } from '../../../../src/main/workflow/watch'
-import type { BoardWorktree } from '../../../../src/shared/workflow/worktree-tickets'
+import { createBoardWatch, type BoardWatch } from '@src/main/workflow/watch'
+import type { BoardWorktree } from '@src/shared/workflow/worktree-tickets'
 
 /** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
 let watch: BoardWatch
 const onRepoConfigChange: BoardWatch['onRepoConfigChange'] = (listener) => watch.onRepoConfigChange(listener)
 const onTemplatesChange: BoardWatch['onTemplatesChange'] = (folder, listener) =>
   watch.onTemplatesChange(folder, listener)
-const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
+const showWorkflow = (environmentPath: AbsolutePath, root: string, target: WebContents): void =>
   watch.showWorkflow(environmentPath, root, target as unknown as Page)
 const refreshWorkflow = (target: WebContents): void => watch.refreshWorkflow(target as unknown as Page)
 
@@ -81,7 +82,7 @@ afterEach(() => {
 
 describe('Wächter des Workflow-Boards', () => {
   it('meldet beim Zeigen den Stand und beobachtet Basisordner und .minimap/workflow.json', async () => {
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     expect(snapshots()).toEqual([current])
     expect(folderWatcher()).toBeDefined()
@@ -91,7 +92,7 @@ describe('Wächter des Workflow-Boards', () => {
   it('meldet eine Änderung an .minimap/workflow.json von außen gesammelt dem Board (workflow-board/41)', async () => {
     const heard: [string, Page][] = []
     onRepoConfigChange((environment, target) => heard.push([environment, target]))
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
 
     const config = configWatcher()
@@ -107,7 +108,7 @@ describe('Wächter des Workflow-Boards', () => {
     const heard: string[] = []
     const listener = onRepoConfigChange((environment) => heard.push(environment))
     listener.dispose()
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     configWatcher().touch()
     await vi.advanceTimersByTimeAsync(COLLECT)
@@ -117,10 +118,10 @@ describe('Wächter des Workflow-Boards', () => {
   it('beobachtet die Datei weiter, wenn nur der Basisordner wechselt, und meldet nicht mehr nach dem Schließen', async () => {
     const heard: string[] = []
     onRepoConfigChange((environment) => heard.push(environment))
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     const config = configWatcher()
-    showWorkflow('/env', 'tickets', contents)
+    showWorkflow(absolutePath('/env'), 'tickets', contents)
     await vi.advanceTimersByTimeAsync(0)
     expect(config.closed).toBe(false)
 
@@ -132,20 +133,20 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('gibt aufeinanderfolgenden Ständen eines Fensters steigende revision, auch nach einem Wechsel des Basisordners (technik/149)', async () => {
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('eins', 'zwei')
     folderWatcher().touch()
     await vi.advanceTimersByTimeAsync(COLLECT)
     current = snapshotOf('drei')
-    showWorkflow('/env', 'tickets', contents)
+    showWorkflow(absolutePath('/env'), 'tickets', contents)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(published().map(({ revision }) => revision)).toEqual([1, 2, 3])
   })
 
   it('liest nach einer Änderung im Ordner neu und meldet nur einen geänderten Stand', async () => {
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     expect(snapshots()).toHaveLength(1)
 
@@ -160,7 +161,7 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('liest nach einem eigenen Schreiben gleich neu', async () => {
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('neu')
     refreshWorkflow(contents)
@@ -171,7 +172,7 @@ describe('Wächter des Workflow-Boards', () => {
   it('beobachtet einen fehlenden Basisordner an seiner Stelle und liest neu, sobald der Wächter ihn meldet', async () => {
     rootMissing = true
     current = { ...snapshotOf(), problem: 'missing' }
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     expect(snapshots()).toEqual([current])
 
@@ -190,8 +191,8 @@ describe('Wächter des Workflow-Boards', () => {
     onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))
     const first = { ...contents, id: 1 } as unknown as WebContents
     const other = { ...contents, id: 2 } as unknown as WebContents
-    showWorkflow('/env', '.scratch', first)
-    showWorkflow('/env2', '.scratch', other)
+    showWorkflow(absolutePath('/env'), '.scratch', first)
+    showWorkflow(absolutePath('/env2'), '.scratch', other)
     await vi.advanceTimersByTimeAsync(0)
     const local = fake.watches.filter((watcher) => watcher.root === '/lokal/templates')
     expect(local).toHaveLength(1)
@@ -228,7 +229,7 @@ describe('Wächter des Workflow-Boards', () => {
       },
       worktreesOf: () => active
     })
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     expect(reads).toEqual([
       ['/env', false],
@@ -264,7 +265,7 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('eine Änderung der Worktrees einer anderen Umgebung lässt das Fenster in Ruhe', async () => {
-    showWorkflow('/env', '.scratch', contents)
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     const before = published().length
     current = snapshotOf('zwei')

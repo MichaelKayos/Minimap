@@ -14,7 +14,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
 import { worktreeStateWord } from '../../sessions/worktree-facts'
 import { ownerParts, sessionPreview } from '../../sessions/worktree-list'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{
   worktree: WorktreeView

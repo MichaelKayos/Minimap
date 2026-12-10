@@ -1,18 +1,23 @@
+import { absolutePath, type AbsolutePath, type SessionId } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '../../../../src/main/ports/page'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { claudeData } from '../../../../src/main/adapters/claude-data'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { startNewSession, type NewSessionDependencies } from '../../../../src/main/sessions/new-session'
-import { createTerminals } from '../../../../src/main/terminal/terminals'
+import type { Page } from '@src/main/ports/page'
+import { useLanguage } from '@src/shared/i18n/current'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import { claudeData } from '@src/main/adapters/claude-data'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
+import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import type { ClaudeProcess } from '../../../../src/main/ports/claude-cli'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
+
+/** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
+const folder = absolutePath(import.meta.dirname)
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -35,7 +40,7 @@ const terminals = createTerminals({
  * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
  */
 async function mayAttach(
-  sessionId: string,
+  sessionId: SessionId,
   asking: Page,
   environment?: string
 ): Promise<false | { attachId?: string | undefined }> {
@@ -96,7 +101,7 @@ function dependencies(
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
   const attachId = 'c0ffee12'
-  const sessionId = `${attachId}-aaaa-4bbb-8ccc-123456789012`
+  const sessionId = sid(`${attachId}-aaaa-4bbb-8ccc-123456789012`)
 
   it.each([
     { test: 'verwendet den bestätigten Job', override: {}, cliFallback: false },
@@ -117,7 +122,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     const lookup = vi.fn(async () => sessionId)
     try {
-      const cwd = await realpath(root)
+      const cwd = absolutePath(await realpath(root))
       const job = join(cwd, 'jobs', attachId)
       await mkdir(job, { recursive: true })
       const result = await startNewSession(
@@ -125,13 +130,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
           async () => {
             await writeFile(
               join(job, 'state.json'),
-              JSON.stringify({
-                sessionId,
-                cwd,
-                createdAt: new Date().toISOString(),
-                state: 'working',
-                ...override
-              })
+              JSON.stringify({ sessionId, cwd, createdAt: new Date().toISOString(), state: 'working', ...override })
             )
             return { stdout: `backgrounded · ${attachId}`, stderr: '', exitCode: 0 }
           },
@@ -155,18 +154,18 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
 })
 
 describe('Warten auf offene Starts (sessions/46)', () => {
-  const environmentA = import.meta.dirname
+  const environmentA = folder
   /** Eine Geschwisterumgebung: Keine enthält die andere. */
   const environmentB = join(import.meta.dirname, '..', 'ipc')
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
   const page = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 
   /** Ein Start, der im Start-Terminal auf den Nutzer wartet, bis `finish` ihn beendet. */
-  function openStart(owner: Page, environment: string): { finish: () => void; result: Promise<unknown> } {
+  function openStart(owner: Page, environment: AbsolutePath): { finish: () => void; result: Promise<unknown> } {
     let finish = (): void => {}
     const waiting = new Promise<void>((resolve) => (finish = resolve))
     const result = startNewSession(
-      dependencies(runClaude, async () => 'neue-session'),
+      dependencies(runClaude, async () => sid('neue-session')),
       environment,
       { folder: '' },
       owner,
@@ -189,7 +188,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', b, environmentB))).toEqual({ attachId: undefined })
+      expect(await answerOrWait(mayAttach(sid('andere-session'), b, environmentB))).toEqual({ attachId: undefined })
     } finally {
       start.finish()
       await start.result
@@ -202,12 +201,12 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      const attached = mayAttach('neue-session', b, environmentA)
+      const attached = mayAttach(sid('neue-session'), b, environmentA)
       expect(await answerOrWait(attached)).toBe('wartet')
       start.finish()
       // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
       expect(await attached).toBe(false)
-      expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('neue-session'), a, environmentA)).toEqual({ attachId: 'e122b841' })
     } finally {
       start.finish()
       await start.result
@@ -222,7 +221,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page(), askingEnvironment))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page(), askingEnvironment))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -234,7 +233,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page()))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page()))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -244,7 +243,6 @@ describe('Warten auf offene Starts (sessions/46)', () => {
 })
 
 describe('Fehler beim Start einer Claude-Session', () => {
-  const folder = import.meta.dirname
   const owner = { id: pageId() } as Page
 
   it('erkennt den Vertrauensfehler, den ein Terminal in der App lösen kann', async () => {
@@ -342,12 +340,11 @@ describe('Fehler beim Start einer Claude-Session', () => {
 })
 
 describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
-  const folder = import.meta.dirname
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
-    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined))
+    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined))
     const viaTerminal = vi.fn(async () => ({
       // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
       stdout:
@@ -378,7 +375,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     try {
       const result = await startNewSession(
-        dependencies(runClaude, async () => 'gleiche-id'),
+        dependencies(runClaude, async () => sid('gleiche-id')),
         folder,
         { folder: '' },
         owner,
@@ -386,8 +383,8 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'gleiche-id' })
-      expect(await mayAttach('gleiche-id', { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
-      expect(await mayAttach('gleiche-id', same)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('gleiche-id'), { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
+      expect(await mayAttach(sid('gleiche-id'), same)).toEqual({ attachId: 'e122b841' })
     } finally {
       releaseNewSessionsOf(owner)
     }
@@ -422,8 +419,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
   const backgrounded = { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
 
   /** Ein leerer Ordner für die Daten von Claude Code und ein Ordner zum Starten. */
-  async function withFolders(test: (claudeDir: string, cwd: string) => Promise<void>): Promise<void> {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-')))
+  async function withFolders(test: (claudeDir: string, cwd: AbsolutePath) => Promise<void>): Promise<void> {
+    const root = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-'))))
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     try {
       await test(root, root)
@@ -433,7 +430,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     }
   }
 
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
 
   it('zeigt den Hinweis interaktiv, beendet nach der Bestätigung und startet dann', () =>
     withFolders(async (claudeDir, cwd) => {
@@ -526,7 +523,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
 
 describe('Start im Worktree (worktree-management/04)', () => {
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
   const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
 
   /** Ein Ordner für den Worktree, wie Git ihn angelegt hätte. */
@@ -551,7 +548,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       const request = { kind: 'new' as const, base: 'main', short: '7f3a' }
       const result = await startNewSession(
         withWorktrees(create),
-        import.meta.dirname,
+        folder,
         { folder: '', name: 'Im Worktree' },
         owner,
         (phase) => phases.push(phase),
@@ -578,7 +575,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     try {
       const result = await startNewSession(
         withWorktrees(async () => ({ path, branch: 'minimap/session-7f3a', base: 'main' })),
-        import.meta.dirname,
+        folder,
         { folder: '' },
         owner,
         () => {},
@@ -596,7 +593,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
       withWorktrees(async () => ({ reason: 'exit' as const })),
-      import.meta.dirname,
+      folder,
       { folder: '' },
       owner,
       () => {},
@@ -622,7 +619,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     try {
       const result = await startNewSession(
         withWorktrees(create, [path]),
-        import.meta.dirname,
+        folder,
         { folder: '' },
         owner,
         () => {},
@@ -648,7 +645,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
       withWorktrees(vi.fn(), ['/repo.worktrees/a']),
-      import.meta.dirname,
+      folder,
       { folder: '' },
       owner,
       () => {},
@@ -686,7 +683,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         }
         const result = await startNewSession(
           dependencies,
-          import.meta.dirname,
+          folder,
           { folder: '' },
           owner,
           (phase) => phases.push(phase),
@@ -697,7 +694,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
         // Was der Agent erfährt, hier nur der Name; ein neuer Worktree ohne Zustimmung vorher.
         expect(prepare).toHaveBeenCalledWith(
-          import.meta.dirname,
+          folder,
           path,
           { name: basename(path), branch: '', base: '' },
           expect.objectContaining({ approved: undefined })
@@ -706,7 +703,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         expect(output).toEqual(['> npm ci\n'])
         releaseNewSessionsOf(owner)
         prepare.mockClear()
-        await startNewSession(dependencies, import.meta.dirname, { folder: '' }, owner, () => {}, vi.fn(started), {
+        await startNewSession(dependencies, folder, { folder: '' }, owner, () => {}, vi.fn(started), {
           kind: 'existing',
           path
         })
@@ -737,7 +734,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
             prepare: async () => ({ ...prepared }) as never
           }
         },
-        import.meta.dirname,
+        folder,
         { folder: '' },
         owner,
         () => {},
@@ -755,7 +752,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
 })
 
 describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
   const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
   const commands = ['npm ci', 'npm run gen']
 
@@ -772,7 +769,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
           prepare: async () => ({ ok: false, step: 'setup', approval: commands })
         }
       },
-      import.meta.dirname,
+      folder,
       { folder: '' },
       owner,
       () => {},
@@ -788,7 +785,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
     expect(viaTerminal).not.toHaveBeenCalled()
     // Kein offener Start hält ein anderes Fenster auf, während der Nutzer überlegt.
     const other = { id: pageId(), isDestroyed: () => false } as Page
-    expect(await mayAttach('andere-session', other, import.meta.dirname)).toEqual({ attachId: undefined })
+    expect(await mayAttach(sid('andere-session'), other, folder)).toEqual({ attachId: undefined })
   })
 
   it('„Ausführen“: der vorhandene Worktree wird mit genau den zugelassenen Befehlen vorbereitet, dann startet claude', async () => {
@@ -799,7 +796,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
     try {
       const result = await startNewSession(
         { ...dependencies(vi.fn(), lookup), worktrees: { ...noWorktrees(), rootsOf: () => [path], prepare } },
-        import.meta.dirname,
+        folder,
         { folder: '' },
         owner,
         () => {},
@@ -808,7 +805,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(prepare).toHaveBeenCalledExactlyOnceWith(
-        import.meta.dirname,
+        folder,
         path,
         expect.anything(),
         expect.objectContaining({ approved: commands })
@@ -830,7 +827,7 @@ describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => 
         terminals: { beginStart },
         worktrees: { ...noWorktrees(), locationFolderOf: () => '/ssd/worktrees' }
       },
-      '/repo',
+      absolutePath('/repo'),
       { folder: '' },
       { id: pageId(), isDestroyed: () => false } as Page,
       () => {},
@@ -842,7 +839,7 @@ describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => 
 })
 
 describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)', () => {
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
   const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
   const agentWorktreeOf = vi.fn(async () => ({
     name: '07-x',
@@ -876,7 +873,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
     try {
       const result = await startNewSession(
         withWorktree(path, vi.fn(), async () => ({ path, branch: 'minimap/wm/07-x', base: 'main' })),
-        import.meta.dirname,
+        folder,
         { folder: '', name: 'Im Worktree' },
         owner,
         () => {},
@@ -900,7 +897,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
       const base = withWorktree(path, vi.fn(), async () => ({ path, branch: 'minimap/wm/07-x', base: 'main' }))
       const result = await startNewSession(
         { ...base, worktrees: { ...base.worktrees!, prepare } },
-        import.meta.dirname,
+        folder,
         { folder: '' },
         owner,
         () => {},
@@ -909,7 +906,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(prepare).toHaveBeenCalledExactlyOnceWith(
-        import.meta.dirname,
+        folder,
         path,
         { name: '07-x', branch: 'minimap/wm/07-x', base: 'main', portBase: 41020 },
         expect.anything()
@@ -927,7 +924,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
     try {
       const result = await startNewSession(
         withWorktree(path, run),
-        import.meta.dirname,
+        folder,
         { folder: '', prompt },
         owner,
         () => {},
@@ -952,7 +949,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
     try {
       const result = await startNewSession(
         withWorktree(path, run),
-        import.meta.dirname,
+        folder,
         { folder: '', permissionMode: 'bypassPermissions' },
         owner,
         () => {},
@@ -973,19 +970,14 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
     try {
       const result = await startNewSession(
         dependencies(vi.fn(), lookup),
-        import.meta.dirname,
+        folder,
         { folder: '', prompt: 'Los {{worktree}}\n{{branch}}' },
         owner,
         () => {},
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
-        ['--bg', '--', 'Los\n'],
-        import.meta.dirname,
-        undefined,
-        undefined
-      )
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--', 'Los\n'], folder, undefined, undefined)
     } finally {
       releaseNewSessionsOf(owner)
     }

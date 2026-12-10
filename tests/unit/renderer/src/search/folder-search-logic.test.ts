@@ -7,7 +7,7 @@ import {
   resolution,
   SHOWN_FOLDER_HITS,
   steppedHighlight
-} from '../../../../../src/renderer/src/search/folder-search-logic'
+} from '@src/renderer/src/search/folder-search-logic'
 
 describe('Ordnersuche', () => {
   it('wandert rundum und bleibt ohne Treffer stehen', () => {
@@ -35,10 +35,10 @@ describe('Ordnersuche', () => {
   })
 
   it('nimmt den markierten Treffer, sobald etwas eingegeben oder mit Pfeilen gewählt wurde', () => {
-    expect(resolution('do', false, 'docs')).toEqual({ kind: 'pick', folder: 'docs' })
-    expect(resolution('', true, 'docs')).toEqual({ kind: 'pick', folder: 'docs' })
+    expect(resolution('do', false, 'docs')).toEqual({ kind: 'pick', hit: 'docs' })
+    expect(resolution('', true, 'docs')).toEqual({ kind: 'pick', hit: 'docs' })
     // Die Umgebung selbst ist der leere Pfad.
-    expect(resolution('', true, '')).toEqual({ kind: 'pick', folder: '' })
+    expect(resolution('', true, '')).toEqual({ kind: 'pick', hit: '' })
   })
 
   it('gilt als ungültig, wenn nichts passt', () => {

@@ -6,10 +6,12 @@ import {
   isEdgeDrag,
   isFileDrag,
   startFileDrag,
+  startNewDrag,
   startPaneDrag,
   startSessionDrag,
   terminalTakesDrop
-} from '../../../../../src/renderer/src/explorer/file-drag'
+} from '@src/renderer/src/explorer/file-drag'
+import { sid } from '@tests/fakes/session-id'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
 function transfer(initial: Record<string, string> = {}): DataTransfer {
@@ -88,7 +90,7 @@ describe('Datei aus dem Baum ziehen', () => {
 describe('Session aus dem Popup ziehen', () => {
   it('gibt beim Loslassen die Session zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
     const data = transfer()
-    startSessionDrag(data, 'abc')
+    startSessionDrag(data, sid('abc'))
     expect(isEdgeDrag(data)).toBe(true)
     expect(isFileDrag(data)).toBe(false)
     expect(droppedTarget(data)).toEqual({ sessionId: 'abc' })
@@ -157,6 +159,25 @@ describe('Feld an der Kopfzeile ziehen (app-rahmen/40)', () => {
     const stale = transfer()
     startPaneDrag(stale, 'p1')
     startPaneDrag(transfer(), 'p2')
+    expect(droppedTarget(stale)).toBeUndefined()
+  })
+})
+
+describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (terminal/56)', () => {
+  it.each(['session', 'shell'] as const)('gibt beim Loslassen „%s“ als Neues zurück, nur an den Rand', (what) => {
+    const data = transfer()
+    startNewDrag(data, what)
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ fresh: what })
+    expect(droppedMention(data)).toBeUndefined()
+  })
+
+  it('nimmt nichts Neues von außen an, auch mit gleichem Typ, und keinen älteren Zug', () => {
+    expect(droppedTarget(transfer({ 'application/x-minimap-new': 'erfunden' }))).toBeUndefined()
+    const stale = transfer()
+    startNewDrag(stale, 'session')
+    startNewDrag(transfer(), 'shell')
     expect(droppedTarget(stale)).toBeUndefined()
   })
 })

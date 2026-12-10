@@ -9,20 +9,22 @@
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { scriptedProcess, type ScriptedProcess } from '../../../../pty/scripted'
-import type { ConformanceProgram } from '../../../../pty/programs'
-import { ptyHost, type PtyMessage, type PtyRequest } from '../../../../../src/main/adapters/node-pty/win32/host'
-import { windowsPty } from '../../../../../src/main/adapters/node-pty/win32/pty'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { scriptedProcess, type ScriptedProcess } from '@tests/pty/scripted'
+import type { ConformanceProgram } from '@tests/pty/programs'
+import { ptyHost, type PtyMessage, type PtyRequest } from '@src/main/adapters/node-pty/win32/host'
+import { windowsPty } from '@src/main/adapters/node-pty/win32/pty'
 
 /** Wie lange der Adapter auf den Start eines Terminals wartet (`START_LIMIT_MS` in `win32/pty.ts`). */
 const START_LIMIT_MS = 30_000
 
 /** Was der nachgebaute `utilityProcess.fork` startet; die Sitzung setzt es. */
 const helpers = vi.hoisted(() => ({ fork: (): unknown => undefined }))
-vi.mock('electron', () => ({ utilityProcess: { fork: () => helpers.fork() } }))
-vi.mock('../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../src/shared/util/timing', () => ({
+vi.mock('electron', () => ({
+  utilityProcess: { fork: () => helpers.fork() }
+}))
+vi.mock('@src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
+vi.mock('@src/shared/util/timing', () => ({
   timeOperation: (_name: string, run: () => unknown) => run()
 }))
 
@@ -65,8 +67,13 @@ function fakeHelper(launches: Map<string, Launch>) {
         pid: process.pid,
         write: (data) => process.write(data),
         resize: (cols, rows) => process.resize(cols, rows),
+        pause: () => process.pause(),
+        resume: () => process.resume(),
         kill() {
           launch.kills.push('close')
+          // Wie ConPTY: Liegt ungelesene Ausgabe in der Leitung, kann das Schließen hängen,
+          // und mit ihm der ganze Helfer (terminal/42).
+          if (process.holding()) return hang()
           process.signal('hangup')
         },
         onData: (listener) => process.onData(listener),
@@ -89,6 +96,11 @@ function fakeHelper(launches: Map<string, Launch>) {
     deliver(request, (copy) => alive && host.handle(copy))
   }
 
+  /** Der Helfer hängt: Er nimmt nichts mehr an und meldet nichts mehr, auch kein Ende. */
+  function hang(): void {
+    alive = false
+  }
+
   function crash(code: number): void {
     if (!alive) return
     alive = false
@@ -107,15 +119,16 @@ const driver: ConformanceDriver = {
     const port = windowsPty(log)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const file = `programm-${launches.size + 1}.exe`
         const kills: string[] = []
         launches.set(file, { program, kills })
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows }), rawKills: kills }
+        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows, tree }), rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       helper: {
         passStartLimit: () => void vi.advanceTimersByTime(START_LIMIT_MS),
         crash: () => current?.crash(1)

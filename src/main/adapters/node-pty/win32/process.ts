@@ -4,6 +4,7 @@ import { spawn } from 'node-pty'
 import { bundledConpty } from './conpty'
 import { OUTPUT_BATCH_MS } from '../../../../shared/terminal/terminal-output'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
+import { loadProcessJobs } from './job-object'
 
 /**
  * Der Helfer für alle Terminals unter Windows (`pty.ts`). Er läuft ab
@@ -30,7 +31,11 @@ if (port) {
     return { present: !missing, path: missing ?? dll }
   }
   const nodePty = String((require(packageFile) as { version?: unknown }).version)
-  port.postMessage({ kind: 'hello', nodePty, conpty: conpty() } satisfies PtyMessage)
+  // Das Addon für das Job-Objekt (terminal/25); den Pfad gibt der Hauptprozess mit (`pty.ts`).
+  // Fehlt es, laufen die Terminals wie vorher, und das Protokoll sagt es.
+  const loaded = loadProcessJobs(process.argv[2], (path) => require(path))
+  const jobs = 'jobs' in loaded ? ({ loaded: true } as const) : { loaded: false as const, ...loaded }
+  port.postMessage({ kind: 'hello', nodePty, conpty: conpty(), jobs } satisfies PtyMessage)
   const host = ptyHost({
     send: (message: PtyMessage) => port.postMessage(message),
     // Viel Ausgabe auf einmal kommt als wenige Nachrichten (Feinschliff 08).
@@ -42,6 +47,7 @@ if (port) {
       return Object.assign(pty, { onError: (listener: (error: Error) => void) => events.on('error', listener) })
     },
     conpty,
+    ...('jobs' in loaded && { jobs: loaded.jobs }),
     killProcess(pid) {
       try {
         process.kill(pid)

@@ -10,23 +10,39 @@
  */
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
-import { commandTitle, type UiCommandId } from '../../../../shared/commands'
+import {
+  commandTitle,
+  execute,
+  folderMenuCommands,
+  menuEntries,
+  type FolderMenuCommandId,
+  type Handlers,
+  type UiCommandId
+} from '../../../../shared/commands'
 import type { Environment, RecentEnvironment } from '../../../../shared/environment'
 import { api } from '../../app/api'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { useGitBranchStore } from '../../stores/git-branch'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
 
 const props = defineProps<{ environment: Environment }>()
 
 const t = useMessages()
 const texts = computed(() => t.value.environment.titleBar.folder)
 const menuId = useId()
-const folderShortcut = appShortcut.command('openFolder')
+const folderShortcut = appShortcut.command('open-folder')
 const title = (id: UiCommandId): string => commandTitle(t.value, id)
+/** Die beiden Wege unter den Ordnern, aus dem Register. */
+const commands = computed(() => menuEntries(folderMenuCommands, t.value, undefined, api.host.id))
+const icons = { 'folder-choose': 'folder', 'folder-start-page': 'back' } as const satisfies Record<
+  FolderMenuCommandId,
+  string
+>
 
 const store = useGitBranchStore()
 const { branch } = storeToRefs(store)
@@ -77,20 +93,39 @@ async function show(focus: 'current' | 'last' | undefined): Promise<void> {
   focusItem(focus === 'last' ? all.length - 1 : Math.max(0, current))
 }
 
+/** Ein anderer Ordner öffnet sich oder der Ordnerdialog ist offen; beides meldet der Aufruf erst am Ende. */
+const busy = ref(false)
+/** Das Öffnen scheiterte: ein Hinweis unter dem Knopf, bis er geschlossen wird. */
+const failure = ref<ReadableError>()
+
+async function run(action: () => Promise<void>): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  failure.value = undefined
+  try {
+    await action()
+  } catch (error) {
+    failure.value = readableError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
 function openRecent(entry: Environment): void {
   hide(true)
   if (entry.path === props.environment.path) return
-  void api.environments.openBeside(entry.path)
+  void run(() => api.environments.openBeside(entry.path))
 }
 
-function chooseFolder(): void {
-  hide(true)
-  void api.environments.chooseBeside()
-}
-
-function showStartPage(): void {
-  hide(true)
-  void api.app.showStartPage()
+const runs: Handlers<FolderMenuCommandId, void> = {
+  'folder-choose': () => {
+    hide(true)
+    void run(() => api.environments.chooseBeside())
+  },
+  'folder-start-page': () => {
+    hide(true)
+    void api.app.showStartPage()
+  }
 }
 </script>
 
@@ -104,14 +139,26 @@ function showStartPage(): void {
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
+      :aria-busy="busy"
       @click="open ? hide(false) : show(undefined)"
       @keydown="onToggleKey"
     >
       <BrandLogo />
-      <bdi class="name">{{ environment.name }}</bdi>
-      <span v-if="branch" class="branch" :title="texts.branch(branch)">{{ branch }}</span>
-      <AppIcon name="right" class="chevron" />
+      <bdi class="name truncate">{{ environment.name }}</bdi>
+      <span v-if="busy" class="busy-word" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        {{ t.start.opening }}
+      </span>
+      <span v-else-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
+      <AppIcon name="right" class="small chevron" />
     </button>
+    <div v-if="failure" class="failure" role="alert">
+      <p>{{ t.start.openFailed(failure.text) }}</p>
+      <ErrorDetails :error="failure" />
+      <button type="button" class="button quiet" @click="failure = undefined">
+        {{ t.environment.view.closeNotice }}
+      </button>
+    </div>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
       <div class="label" aria-hidden="true">{{ title('folder-recent') }}</div>
       <button
@@ -126,7 +173,7 @@ function showStartPage(): void {
         :title="entry.path"
         @click="openRecent(entry)"
       >
-        <AppIcon name="check" class="check" :class="{ shown: entry.path === environment.path }" />
+        <AppIcon name="check" class="small check" :class="{ shown: entry.path === environment.path }" />
         <span class="text">
           <bdi class="entry-name">{{ entry.name }}</bdi>
           <span class="path">{{ entry.path }}</span>
@@ -134,27 +181,18 @@ function showStartPage(): void {
       </button>
       <hr />
       <button
+        v-for="entry in commands"
+        :key="entry.id"
         type="button"
         class="item"
         role="menuitem"
         tabindex="-1"
-        data-command="folder-choose"
-        @click="chooseFolder"
+        :data-command="entry.id"
+        @click="execute(runs, entry.id, undefined)"
       >
-        <AppIcon name="folder" class="icon" />
-        <span class="text">{{ title('folder-choose') }}</span>
-        <kbd class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
-      </button>
-      <button
-        type="button"
-        class="item"
-        role="menuitem"
-        tabindex="-1"
-        data-command="folder-start-page"
-        @click="showStartPage"
-      >
-        <AppIcon name="back" class="icon" />
-        <span class="text">{{ title('folder-start-page') }}</span>
+        <AppIcon :name="icons[entry.id]" class="small icon" />
+        <span class="text">{{ entry.label }}</span>
+        <kbd v-if="entry.id === 'folder-choose'" class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
     </div>
   </div>
@@ -201,27 +239,63 @@ function showStartPage(): void {
   flex: 0 1 auto;
   min-width: 3ch;
   max-width: 28ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .branch {
   flex: 0 100 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--hidden);
   font-size: var(--text-s);
   font-weight: 400;
   letter-spacing: 0;
+}
+
+.busy-word {
+  display: inline-flex;
+  flex: 0 100 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+  letter-spacing: 0;
   white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.busy-word .spinner {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+
+.failure {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: var(--text-m);
+  background: var(--red-bg);
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+  -webkit-app-region: no-drag;
+}
+
+.failure p {
+  margin: 0;
 }
 
 .chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
   transform: rotate(90deg);
 }
@@ -307,9 +381,6 @@ function showStartPage(): void {
 
 .item .icon,
 .item .check {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 

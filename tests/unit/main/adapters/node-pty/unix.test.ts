@@ -1,46 +1,7 @@
-import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { PtyExit } from '../../../../../src/main/ports/pty'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
-
-/** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
-function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
-  const events = new EventEmitter()
-  const calls: { spawn: unknown[]; kill: Array<string | undefined>; write: string[]; resize: Array<[number, number]> } =
-    { spawn: [], kill: [], write: [], resize: [] }
-  const spawn: NodePtySpawn = (...args) => {
-    calls.spawn.push(args)
-    return {
-      write: (data: string | Buffer) => void calls.write.push(String(data)),
-      resize(cols: number, rows: number) {
-        if (options.resizeThrows) throw new Error('kaputt')
-        calls.resize.push([cols, rows])
-      },
-      kill(signal?: string) {
-        if (options.killThrows) throw new Error('ESRCH')
-        calls.kill.push(signal)
-      },
-      onData: (listener: (data: string) => void) => {
-        events.on('data', listener)
-        return { dispose: () => void events.off('data', listener) }
-      },
-      onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => {
-        events.on('exit', listener)
-        return { dispose: () => void events.off('exit', listener) }
-      }
-    }
-  }
-  return { spawn, calls, emit: (name: 'data' | 'exit', value: unknown) => events.emit(name, value) }
-}
-
-const request = {
-  file: '/bin/claude',
-  args: ['attach', 'abc'],
-  cwd: '/projekt',
-  env: { LANG: 'de_DE.UTF-8' },
-  cols: 80,
-  rows: 24
-}
+import type { PtyExit } from '@src/main/ports/pty'
+import { unixPty } from '@src/main/adapters/node-pty/unix'
+import { fakeNodePty, request } from './unix-fakes'
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
@@ -63,7 +24,21 @@ describe('PTY unter Unix (node-pty)', () => {
       ]
     ])
     await expect(pty.started).resolves.toBe(true)
-    expect(port.waitsForExitsOnQuit).toBe(false)
+    // terminal/25: Das Beenden der App wartet, bis die Terminals geendet haben.
+    expect(port.waitsForExitsOnQuit).toBe(true)
+  })
+
+  it('hält node-pty an und liest weiter, je Wechsel einmal; vor dem Beenden liest es weiter (terminal/42)', () => {
+    const { node, pty } = setup()
+    pty.pause()
+    pty.pause()
+    pty.resume()
+    pty.pause()
+    pty.kill('hangup')
+    expect(node.calls.flow).toEqual(['pause', 'resume', 'pause', 'resume'])
+    expect(node.calls.kill).toEqual(['SIGHUP'])
+    pty.resume()
+    expect(node.calls.flow).toHaveLength(4)
   })
 
   it('bildet hangup, terminate und force auf SIGHUP, SIGTERM und SIGKILL ab', async () => {

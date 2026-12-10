@@ -7,7 +7,8 @@ export const dialogs = {
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
-    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
+    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.',
+    crashFolderFailed: 'Der Ordner der Absturzberichte ließ sich nicht öffnen.'
   },
   about: {
     message: 'Minimap',
@@ -34,6 +35,21 @@ export const dialogs = {
     stopFailedItem: (title: string, reason: string) => `„${title}“: ${reason}`,
     staysOpen: 'Minimap bleibt offen.'
   },
+  // Shells, in denen ein Programm läuft, enden mit dem Fenster und mit der App (terminal/44).
+  shells: {
+    closing: (count: number) =>
+      count === 1 ? '1 Terminal wird geschlossen.' : `${count} Terminals werden geschlossen.`,
+    quit: (count: number) =>
+      count === 1
+        ? 'Minimap beenden? 1 Terminal wird geschlossen.'
+        : `Minimap beenden? ${count} Terminals werden geschlossen.`,
+    quitButton: 'Minimap beenden',
+    closeWindow: (count: number) =>
+      count === 1
+        ? 'Fenster schließen? 1 Terminal wird geschlossen.'
+        : `Fenster schließen? ${count} Terminals werden geschlossen.`,
+    closeButton: 'Fenster schließen'
+  },
   stop: {
     question: (title: string) => `„${title}“ beenden?`,
     stillRunning: (title: string) => `„${title}“ läuft noch. Beenden?`,
@@ -48,9 +64,13 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
+    /** Mit dem Namen der aktiven Session, in die eingefügt wird (app-rahmen/39). */
+    insertInto: (title: string) => `In „${title}“ einfügen`,
     newSession: 'Neue Session mit Datei…',
     /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
     newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
+    /** Nur an Ordnern: eine Shell mit diesem Ordner als Startordner (terminal/46). */
+    terminalHere: 'Terminal hier öffnen',
     /** Steht die Datei schon in einem Feld, macht dieser Eintrag es aktiv; die beiden „daneben“-Einträge sind dann aus (app-rahmen/39). */
     activatePane: 'Feld aktivieren',
     openBeside: 'Rechts daneben öffnen',
@@ -88,6 +108,18 @@ export const dialogs = {
   crash: {
     message: 'Die Ansicht ist abgestürzt',
     detail: 'Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.',
+    reload: 'Neu laden',
+    close: 'Fenster schließen'
+  },
+  unresponsive: {
+    message: 'Die Ansicht reagiert nicht',
+    detail: 'Die Sessions laufen weiter. „Neu laden“ startet die Ansicht neu, „Warten“ gibt ihr mehr Zeit.',
+    reload: 'Neu laden',
+    wait: 'Warten'
+  },
+  loadFailed: {
+    message: 'Die Ansicht ließ sich nicht laden',
+    detail: (logFolder: string) => `Die Sessions laufen weiter. Was geschah, steht im Protokoll:\n${logFolder}`,
     reload: 'Neu laden',
     close: 'Fenster schließen'
   }

@@ -40,8 +40,10 @@ export const probe = {
   rendererTest: 'src/renderer/src/probe/probe.test.ts',
   rendererApi: 'src/renderer/src/app/probe.ts',
   vue: 'src/renderer/src/components/Probe.vue',
+  componentTs: 'src/renderer/src/components/probe/probe.ts',
   store: 'src/renderer/src/stores/probe.ts',
   composable: 'src/renderer/src/composables/use-probe.ts',
+  language: languageFile(),
   unitTest: 'tests/unit/main/probe.test.ts',
   sharedTest: 'tests/unit/shared/probe.test.ts',
   rendererUnitTest: 'tests/unit/renderer/src/components/probe.test.ts',
@@ -49,6 +51,19 @@ export const probe = {
 }
 
 const eslint = eslintWithoutTypes()
+
+/**
+ * Die eine Datei, die eine Zone der Oberfläche nennt: die Sprache (`renderer-language`, codebase-quality/80). Der Pfad
+ * kommt aus .fallowrc.jsonc, damit ein Umzug ihn nicht hier bricht.
+ */
+function languageFile(): string {
+  const config = JSON.parse(readFileSync('.fallowrc.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
+    boundaries: { zones: { name: string; patterns: string[] }[] }
+  }
+  const pattern = config.boundaries.zones.find((zone) => zone.name === 'renderer-language')?.patterns[0]
+  if (!pattern) throw new Error('Die Zone renderer-language fehlt in .fallowrc.jsonc.')
+  return pattern
+}
 
 /** Die Befunde, nach Regel sortiert: So bleibt die Reihenfolge fest, wenn eine Zeile zwei Regeln trifft. */
 export async function findings(filePath: string, code: string, linter = eslint): Promise<string[]> {

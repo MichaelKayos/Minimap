@@ -67,6 +67,11 @@ export const sessionDialogs = {
     name: 'Name',
     prompt: 'Erste Nachricht',
     optional: '(optional)',
+    /** Feld „Verknüpfen mit“ (sessions/60): Ticket oder Feature, an das die neue Session kommt. */
+    link: 'Verknüpfen mit',
+    noLink: 'Nichts',
+    linkHits: 'Tickets und Features',
+    clearLink: 'Verknüpfung entfernen',
     /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit je Einstellung Name und Wahl, die sich aufklappen lässt. */
     summaryLabels: { model: 'Modell', effort: 'Aufwand', permissionMode: 'Rechte' },
     standardShort: 'Standard',

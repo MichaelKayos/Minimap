@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { onWindowNotice } from '../../shell/window-notices'
+import { onWindowNotice } from '../../frame/window-notices'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { WindowNotice } from '../../../../shared/contract/app'
 import type { SessionOverviews } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { followValue } from '../../../../shared/contract/follow-value'
-import { latest } from '../../shell/latest'
-import { readableError, type ReadableError } from '../../shell/readable-error'
+import { latest } from '../../util/latest'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { shortcutsFor } from '../../menus/shortcuts'
 import {
+  type ActionFailure,
   ariaShortcut,
   indexAfterForget,
   needYouCount,
@@ -20,19 +21,21 @@ import {
   startCards,
   UNDO_MS
 } from '../../start/start-page'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useStartReportStore } from '../../stores/start-report'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
+import StartNotices from './StartNotices.vue'
 
 const environments = ref<RecentEnvironment[]>()
 /** Die Liste ließ sich nicht laden: Statt der Karten steht der Fehler da. */
 const failure = ref<ReadableError>()
 /** Öffnen, Entfernen oder Rückgängig scheiterte: ein Hinweis über der Liste, die Karten bleiben. */
-const actionFailure = ref<{ action: 'openFailed' | 'forgetFailed' | 'restoreFailed'; error: ReadableError }>()
+const actionFailure = ref<ActionFailure>()
 const overviews = ref<SessionOverviews>({})
 const overviewUnavailable = ref(false)
 const opening = ref<string>()
@@ -51,7 +54,7 @@ const shortcut = shortcutsFor(api.host)
 /** Eine Meldung des Hauptprozesses für dieses Fenster, etwa ein Ordner, der sich nicht öffnen ließ (U8). */
 const notice = ref<WindowNotice>()
 const list = useTemplateRef<HTMLUListElement>('list')
-const undoButton = useTemplateRef<HTMLButtonElement>('undoButton')
+const notices = useTemplateRef<InstanceType<typeof StartNotices>>('notices')
 /** Nach dem Entfernen bekommt der Eintrag an dieser Stelle den Fokus, sobald die neue Liste da ist. */
 let focusAfterForget: number | undefined
 
@@ -118,8 +121,23 @@ onUnmounted(() => {
   clearTimeout(forgottenTimer)
 })
 
-// Im Template gibt es `window` nicht.
-const { choose: chooseEnvironment } = api.environments
+/** Der Ordnerdialog ist offen oder der gewählte Ordner öffnet sich: `choose` meldet beides erst am Ende. */
+const choosing = ref(false)
+/** Ein Ordner öffnet sich, aus der Liste oder über den Dialog. */
+const busy = computed(() => opening.value !== undefined || choosing.value)
+
+async function chooseEnvironment(): Promise<void> {
+  if (busy.value) return
+  choosing.value = true
+  actionFailure.value = undefined
+  try {
+    await api.environments.choose()
+  } catch (error) {
+    actionFailure.value = { action: 'openFailed', error: readableError(error) }
+  } finally {
+    choosing.value = false
+  }
+}
 
 /** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
 const forgotten = ref<RecentEnvironment>()
@@ -137,7 +155,7 @@ async function restoreFocus(): Promise<void> {
   focusAfterForget = undefined
   await nextTick()
   const items = entries()
-  const target = items[indexAfterForget(index, items.length)] ?? undoButton.value
+  const target = items[indexAfterForget(index, items.length)] ?? notices.value?.undoButton
   target?.focus()
 }
 
@@ -147,7 +165,7 @@ async function forget(environment: RecentEnvironment, index: number): Promise<vo
   // Nur wenn der Fokus in der Liste war, etwa nach Entf oder ✕; ein Klick mit der Maus lässt ihn, wo er ist.
   const hadFocus = list.value?.contains(document.activeElement) ?? false
   try {
-    await api.environments.forget(environment.path)
+    await useEnvironmentStore().forget(environment.path)
     forgotten.value = environment
     clearTimeout(forgottenTimer)
     forgottenTimer = setTimeout(() => (forgotten.value = undefined), UNDO_MS)
@@ -164,14 +182,14 @@ async function undoForget(): Promise<void> {
   clearTimeout(forgottenTimer)
   actionFailure.value = undefined
   try {
-    await api.environments.restore({ path: environment.path })
+    await useEnvironmentStore().restore({ path: environment.path })
   } catch (error) {
     actionFailure.value = { action: 'restoreFailed', error: readableError(error) }
   }
 }
 
 async function openRecent(path: string): Promise<void> {
-  if (opening.value) return
+  if (busy.value) return
   opening.value = path
   actionFailure.value = undefined
   try {
@@ -203,11 +221,14 @@ function moveFocus(event: KeyboardEvent): void {
       <button
         type="button"
         class="button primary open"
-        :title="shortcut.titled(t.start.openFolder, 'openFolder')"
-        :aria-keyshortcuts="ariaShortcut(shortcut.command('openFolder'))"
+        :title="shortcut.titled(t.start.openFolder, 'open-folder')"
+        :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
+        :disabled="choosing"
+        :aria-busy="choosing || undefined"
         @click="chooseEnvironment()"
       >
-        <AppIcon name="plus" />
+        <!-- Solange der Ordner aufgeht, dreht sich der Kreis an der Stelle des Plus. -->
+        <span class="open-icon" :class="{ spinner: choosing }" aria-hidden="true"><AppIcon name="plus" /></span>
         {{ t.start.openFolder }}
       </button>
       <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
@@ -215,31 +236,18 @@ function moveFocus(event: KeyboardEvent): void {
     </header>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
-    <div class="notices">
-      <div v-if="notice" class="notice window-notice" role="alert">
-        <p>{{ notice.message }}</p>
-        <p v-if="notice.detail" class="notice-detail">{{ notice.detail }}</p>
-        <button type="button" class="button quiet" @click="notice = undefined">
-          {{ t.environment.view.closeNotice }}
-        </button>
-      </div>
-      <div v-if="actionFailure" class="notice error" role="alert">
-        <p>{{ t.start[actionFailure.action](actionFailure.error.text) }}</p>
-        <ErrorDetails :error="actionFailure.error" />
-        <button type="button" class="button quiet" @click="actionFailure = undefined">
-          {{ t.environment.view.closeNotice }}
-        </button>
-      </div>
-      <p v-if="forgotten" class="undo" role="status">
-        <span>{{ t.start.forgotten(forgotten.name) }}</span>
-        <button ref="undoButton" type="button" class="button quiet" @click="undoForget">{{ t.start.undo }}</button>
-      </p>
-      <p v-if="overviewFailed" class="overview-failed" role="status">
-        <span>{{ t.start.overviewFailed }}</span>
-        <button type="button" class="button quiet" @click="loadOverviews()">{{ t.start.retry }}</button>
-      </p>
-      <LoadingNotice v-if="opening" class="visually-hidden" :label="t.start.opening" />
-    </div>
+    <StartNotices
+      ref="notices"
+      :notice="notice"
+      :action-failure="actionFailure"
+      :forgotten="forgotten"
+      :overview-failed="overviewFailed"
+      :busy="busy"
+      @close-notice="notice = undefined"
+      @close-failure="actionFailure = undefined"
+      @undo="undoForget"
+      @retry="loadOverviews()"
+    />
 
     <div class="section-head">
       <h2 id="recent-heading">{{ t.start.recent }}</h2>
@@ -257,7 +265,7 @@ function moveFocus(event: KeyboardEvent): void {
     </div>
     <div v-else-if="noEnvironments" class="state empty">
       <p class="empty-title">{{ t.start.noEnvironments }}</p>
-      <p>{{ t.start.emptyHint(shortcut.command('openFolder')) }}</p>
+      <p>{{ t.start.emptyHint(shortcut.command('open-folder')) }}</p>
     </div>
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else ref="list" class="cards" aria-labelledby="recent-heading" @keydown="moveFocus">
@@ -308,6 +316,23 @@ h1 {
   grid-area: action;
 }
 
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.open-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.open-icon.spinner {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+}
+
+.open-icon.spinner > * {
+  display: none;
+}
+
 .intro {
   grid-area: intro;
   margin: 0;
@@ -330,53 +355,6 @@ h1 {
   }
 }
 
-/* Hinweise: über der Liste, eng zum Kopf, mit Luft zur Überschrift darunter. */
-.notices {
-  display: grid;
-  gap: 8px;
-  margin-top: 24px;
-}
-
-.notices:empty {
-  display: none;
-}
-
-.notice {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  overflow-wrap: anywhere;
-}
-
-.notice.error {
-  border-color: var(--red-line);
-  background: var(--red-bg);
-}
-
-.notice p {
-  margin: 0;
-}
-
-.notice .notice-detail {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-}
-
-.undo,
-.overview-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 0;
-  color: var(--muted);
-}
-
 .section-head {
   display: flex;
   flex-wrap: wrap;
@@ -397,16 +375,6 @@ h2 {
   gap: 7px;
   margin: 0;
   font-size: var(--text-s);
-}
-
-/* Auch der Punkt in den Karten (RecentCard.vue). */
-.status-dot,
-.cards :deep(.status-dot) {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 /* Leer, Fehler: ein ruhiger Kasten statt einer losen Zeile. */

@@ -25,7 +25,8 @@ import {
   sunsetTicket,
   ticketAssetPath,
   ticketMarkdown
-} from '../../../../src/shared/workflow/markdown'
+} from '@src/shared/workflow/markdown'
+import { entryPath } from '@src/shared/brands'
 
 const legacy = `# 03: Feature-Übersicht anzeigen
 
@@ -43,7 +44,7 @@ const legacy = `# 03: Feature-Übersicht anzeigen
 ## Comments
 `
 
-const path = '.scratch/ai-workflow/issues/03-feature-uebersicht.md'
+const path = entryPath('.scratch/ai-workflow/issues/03-feature-uebersicht.md')
 
 describe('Tickets lesen', () => {
   it('liest ein Ticket ohne Frontmatter wie der Tracker', () => {
@@ -95,13 +96,14 @@ ${legacy}`
   })
 
   it('liest Zeilen ohne Fettdruck, Windows-Zeilenenden und fehlenden Status', () => {
-    const ticket = readTicket('x/f/issues/7-a.md', '\uFEFF# 7: A\r\n\r\nType: grilling\r\nBlocked by: \r\n', 'h')!
+    const text = '\uFEFF# 7: A\r\n\r\nType: grilling\r\nBlocked by: \r\n'
+    const ticket = readTicket(entryPath('x/f/issues/7-a.md'), text, 'h')!
     expect(ticket).toMatchObject({ number: '07', title: 'A', type: 'grilling', status: '', blockedBy: [] })
   })
 
   it('weist Dateien außerhalb von <feature>/issues/ ab', () => {
-    expect(readTicket('.scratch/f/spec.md', '# x', 'h')).toBeUndefined()
-    expect(readTicket('.scratch/f/issues/notes.md', '# x', 'h')).toBeUndefined()
+    for (const path of ['.scratch/f/spec.md', '.scratch/f/issues/notes.md'])
+      expect(readTicket(entryPath(path), '# x', 'h')).toBeUndefined()
   })
 })
 
@@ -247,7 +249,7 @@ describe('Neue Dateien', () => {
     expect(text).not.toContain('Was passieren sollte')
     expect(text).toContain('\n\n2. Klicken\n\n## Abnahmekriterien')
     expect(text.indexOf('## Schritte zum Nachstellen')).toBeLessThan(text.indexOf('## Abnahmekriterien'))
-    expect(readTicket('r/f/issues/05-absturz.md', text, 'h')).toMatchObject({
+    expect(readTicket(entryPath('r/f/issues/05-absturz.md'), text, 'h')).toMatchObject({
       type: 'bug',
       status: 'needs-triage',
       description: 'Die App stürzt ab.',
@@ -264,7 +266,7 @@ describe('Neue Dateien', () => {
       status: 'needs-triage',
       criteriaHeading: 'Abnahmekriterien'
     })
-    expect(readTicket('r/f/issues/04-spalten.md', text, 'h')).toMatchObject({
+    expect(readTicket(entryPath('r/f/issues/04-spalten.md'), text, 'h')).toMatchObject({
       title: 'Spalten \\*ändern\\*',
       description: 'Mehrere Zeilen',
       status: 'needs-triage',
@@ -279,7 +281,8 @@ describe('Neue Dateien', () => {
       description: 'Kurz gesagt.',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
     // Die Beschreibung steht nur im Frontmatter.
@@ -292,7 +295,8 @@ describe('Neue Dateien', () => {
       description: '',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
     expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({
       description: 'Kurz.'
@@ -302,8 +306,15 @@ describe('Neue Dateien', () => {
       description: '',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
+  })
+
+  it('liest Sessions am Feature aus sessions: im Frontmatter, ohne Doppelte (sessions/54)', () => {
+    expect(featureInfo('x', '---\nsessions: ["a", "b", "a"]\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '---\nsessions:\n  - a\n  - b\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '# Titel\n\nsessions: ["a"]\n').sessions).toEqual([])
   })
 
   it('macht aus einem Namen einen Ordnernamen', () => {
@@ -392,7 +403,7 @@ describe('Abschnitte und Kommentare', () => {
           { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
         ]
       }) + '- 2026-12-01: Vermerk.\n\n```\n## Kein Abschnitt\n```\n'
-    const ticket = readTicket('.scratch/f/issues/04-absturz.md', text, 'h')!
+    const ticket = readTicket(entryPath('.scratch/f/issues/04-absturz.md'), text, 'h')!
     expect(ticket.sections).toEqual([
       { heading: 'Was passiert', body: 'Stürzt ab.' },
       { heading: 'Was passieren sollte', body: 'Läuft weiter.' },
@@ -403,16 +414,14 @@ describe('Abschnitte und Kommentare', () => {
 
   it('nimmt ohne Kriterien alle Abschnitte vor „Comments“ und ohne Abschnitte nichts', () => {
     const ticket = readTicket(
-      '.scratch/f/issues/01-a.md',
+      entryPath('.scratch/f/issues/01-a.md'),
       '# 01: A\n\n**Status:** needs-info\n\n## Frage\n\nWarum?\n\n### Unterpunkt\n\nDazu.\n\n## Comments\n',
       'h'
     )!
     expect(ticket.sections).toEqual([{ heading: 'Frage', body: 'Warum?\n\n### Unterpunkt\n\nDazu.' }])
     expect(ticket.comments).toBe('')
-    expect(readTicket('.scratch/f/issues/02-b.md', '# 02: B\n\n**Status:** needs-info\n', 'h')).toMatchObject({
-      sections: [],
-      comments: ''
-    })
+    const info = readTicket(entryPath('.scratch/f/issues/02-b.md'), '# 02: B\n\n**Status:** needs-info\n', 'h')
+    expect(info).toMatchObject({ sections: [], comments: '' })
   })
 })
 
@@ -431,7 +440,7 @@ describe('Wieder öffnen und Wiederbeleben', () => {
   it('merkt den Status beim Einstellen und setzt ihn beim Wiederbeleben mit Vermerk zurück', () => {
     const text = '# 01: A\n\n**Status:** claimed\n\n## Comments\n'
     const sunset = sunsetTicket(text, 'claimed', 'Eingestellt.')
-    expect(readTicket('.scratch/f/issues/01-a.md', sunset, 'h')).toMatchObject({
+    expect(readTicket(entryPath('.scratch/f/issues/01-a.md'), sunset, 'h')).toMatchObject({
       status: 'wontfix',
       sunsetFrom: 'claimed'
     })
@@ -448,7 +457,7 @@ describe('Status von Hand (workflow-board/43)', () => {
     expect(next).toContain('**Status:** needs-info — wartet auf einen Mac')
     expect(next).not.toContain('stage:')
     expect(next).toContain('sessions: ["a"]')
-    const ticket = readTicket('.scratch/f/issues/01-eins.md', next, 'h')!
+    const ticket = readTicket(entryPath('.scratch/f/issues/01-eins.md'), next, 'h')!
     expect(ticket).toMatchObject({ status: 'needs-info', stage: '', statusText: 'needs-info — wartet auf einen Mac' })
   })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/worktrees.json'
-import type { PathPlatform } from '../../../../src/shared/path-containment'
-import type { WorktreeEntry } from '../../../../src/shared/git/worktree-output'
+import table from '@fixtures/git/worktrees.json'
+import type { PathPlatform } from '@src/shared/path-containment'
+import type { WorktreeEntry } from '@src/shared/git/worktree-output'
 import {
   inEnvironment,
   linkedWorktrees,
@@ -10,7 +10,7 @@ import {
   worktreeRootOf,
   worktreeState,
   type WorktreeFacts
-} from '../../../../src/shared/git/worktrees'
+} from '@src/shared/git/worktrees'
 
 const entry = (path: string): WorktreeEntry => ({
   path,

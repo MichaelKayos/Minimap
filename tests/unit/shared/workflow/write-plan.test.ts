@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NewTicket } from '../../../../src/shared/workflow/apply-change'
+import type { NewTicket } from '@src/shared/workflow/apply-change'
 import {
   assignedEpicSpec,
   editedFeatureSpec,
@@ -8,43 +8,54 @@ import {
   firstTicketInput,
   imagesValid,
   isFolderName,
+  linkedSessionSpec,
+  unlinkedSessionSpec,
   newTicketFiles,
   sunsetNote,
   ticketTarget,
   usedNumbers,
   visibleEntries
-} from '../../../../src/shared/workflow/write-plan'
+} from '@src/shared/workflow/write-plan'
+import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Fixtures für das Anlegen eines Tickets: Namen, die es in `issues/` und `issues/assets` schon gibt, und was daraus folgt. */
 const numbering: Array<{ name: string; issues: string[]; assets: string[]; path: string }> = [
-  { name: 'leerer Ordner beginnt bei 1', issues: [], assets: [], path: 'root/f/issues/01-neu.md' },
+  { name: 'leerer Ordner beginnt bei 1', issues: [], assets: [], path: entryPath('root/f/issues/01-neu.md') },
   {
     name: 'die nächste nach der höchsten',
     issues: ['01-a.md', '02-b.md'],
     assets: [],
-    path: 'root/f/issues/03-neu.md'
+    path: entryPath('root/f/issues/03-neu.md')
   },
-  { name: 'Lücken bleiben', issues: ['01-a.md', '07-b.md'], assets: [], path: 'root/f/issues/08-neu.md' },
+  { name: 'Lücken bleiben', issues: ['01-a.md', '07-b.md'], assets: [], path: entryPath('root/f/issues/08-neu.md') },
   {
     name: 'Bilder halten ihre Nummer besetzt',
     issues: ['01-a.md'],
     assets: ['04-x-1.png'],
-    path: 'root/f/issues/05-neu.md'
+    path: entryPath('root/f/issues/05-neu.md')
   },
   {
     name: 'Kollision mit gleichem Namen: nächste Nummer',
     issues: ['01-neu.md', '02-neu.md'],
     assets: [],
-    path: 'root/f/issues/03-neu.md'
+    path: entryPath('root/f/issues/03-neu.md')
   },
-  { name: 'andere Dateien zählen nicht', issues: ['notes.txt', '02-b.md'], assets: [], path: 'root/f/issues/03-neu.md' }
+  {
+    name: 'andere Dateien zählen nicht',
+    issues: ['notes.txt', '02-b.md'],
+    assets: [],
+    path: entryPath('root/f/issues/03-neu.md')
+  }
 ]
 
 const ticket: NewTicket = { feature: 'f', title: 'Neu', type: 'task', description: 'Text' }
 
 describe('newTicketFiles (Nummernvergabe und Namen)', () => {
   it.each(numbering)('$name', ({ issues, assets, path }) => {
-    expect(newTicketFiles(ticket, 'neu', 'root/f/issues', undefined, { issues, assets }, 'de').path).toBe(path)
+    expect(newTicketFiles(ticket, 'neu', entryPath('root/f/issues'), undefined, { issues, assets }, 'de')?.path).toBe(
+      path
+    )
   })
 
   it('Bilder tragen die Nummer des Tickets und liegen in assets', () => {
@@ -57,14 +68,14 @@ describe('newTicketFiles (Nummernvergabe und Namen)', () => {
     const files = newTicketFiles(
       bug,
       'neu',
-      'root/f/issues',
-      'root/f/issues/assets',
+      entryPath('root/f/issues'),
+      entryPath('root/f/issues/assets'),
       { issues: ['01-a.md'], assets: [] },
       'de'
     )
-    expect(files.path).toBe('root/f/issues/02-neu.md')
-    expect(files.images.map(({ file }) => file)).toEqual(['root/f/issues/assets/02-neu-1.png'])
-    expect(files.text).toContain('assets/02-neu-1.png')
+    expect(files?.path).toBe('root/f/issues/02-neu.md')
+    expect(files?.images.map(({ file }) => file)).toEqual(['root/f/issues/assets/02-neu-1.png'])
+    expect(files?.text).toContain('assets/02-neu-1.png')
   })
 })
 
@@ -165,5 +176,43 @@ describe('Vermerk und Spezifikation', () => {
     expect(
       editedFeatureSpec(current, { title: 'T' }, { title: 'Neu', description: 'D', epic: '' }, 'de')
     ).not.toContain('epic')
+  })
+})
+
+describe('linkedSessionSpec (sessions/54)', () => {
+  const alpha = { title: 'Alpha', description: 'Kurz.' }
+
+  it('ergänzt die Session in sessions: und lässt den Rest der Datei', () => {
+    const spec = '---\ntitle: "Alpha"\nepic: "welt"\n---\n\n# Alpha\n\nText.\n'
+    expect(linkedSessionSpec(spec, alpha, sid('s-1'), 'de')).toBe(
+      '---\ntitle: "Alpha"\nepic: "welt"\nsessions: ["s-1"]\n---\n\n# Alpha\n\nText.\n'
+    )
+    const twice = linkedSessionSpec(linkedSessionSpec(spec, alpha, sid('s-1'), 'de')!, alpha, sid('s-2'), 'de')
+    expect(twice).toContain('sessions: ["s-1","s-2"]')
+  })
+
+  it('ändert nichts, wenn die Session schon dort steht', () => {
+    expect(linkedSessionSpec('---\nsessions: ["s-1"]\n---\n# Alpha\n', alpha, sid('s-1'), 'de')).toBeUndefined()
+  })
+
+  it('legt ohne Datei eine spec.md mit Titel, Beschreibung und der Session an', () => {
+    const created = linkedSessionSpec(undefined, alpha, sid('s-1'), 'de')!
+    expect(created).toContain('title: "Alpha"')
+    expect(created).toContain('description: "Kurz."')
+    expect(created).toContain('sessions: ["s-1"]')
+    expect(created).toContain('# Alpha')
+  })
+})
+
+describe('unlinkedSessionSpec (sessions/55)', () => {
+  it('nimmt die IDs aus sessions: und lässt den Rest; die letzte nimmt die Zeile mit', () => {
+    const spec = '---\ntitle: "Alpha"\nsessions: ["s-1","alt"]\n---\n\n# Alpha\n'
+    expect(unlinkedSessionSpec(spec, sids('s-1'))).toBe('---\ntitle: "Alpha"\nsessions: ["alt"]\n---\n\n# Alpha\n')
+    expect(unlinkedSessionSpec(spec, sids('neu', 's-1', 'alt'))).toBe('---\ntitle: "Alpha"\n---\n\n# Alpha\n')
+  })
+
+  it('ändert nichts ohne Datei oder ohne die IDs', () => {
+    expect(unlinkedSessionSpec(undefined, sids('s-1'))).toBeUndefined()
+    expect(unlinkedSessionSpec('---\nsessions: ["s-2"]\n---\n# Alpha\n', sids('s-1'))).toBeUndefined()
   })
 })

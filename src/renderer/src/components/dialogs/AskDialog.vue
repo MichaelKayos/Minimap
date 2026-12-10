@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ask } from '../../stores/editing'
-import ModalDialog from './ModalDialog.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 /**
  * Eine Rückfrage mit ein paar Knöpfen, etwa „Speichern, Verwerfen, Abbrechen“. Der

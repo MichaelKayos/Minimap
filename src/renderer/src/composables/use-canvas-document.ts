@@ -4,7 +4,7 @@
  * Rückgängig. Je Hälfte eine Instanz.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue'
-import { mergeCanvas, type MergeConflict } from '../../../shared/canvas/merge'
+import { mergeCanvas } from '../../../shared/canvas/merge'
 import {
   CANVAS_EDIT_BYTES,
   type CanvasDoc,
@@ -16,8 +16,9 @@ import {
 import { parseCanvas } from '../../../shared/canvas/parse'
 import { serializeCanvas } from '../../../shared/canvas/serialize'
 import { fileProblemText } from '../../../shared/file-problem'
-import { errorText } from '../shell/readable-error'
+import { errorText } from '../errors/readable-error'
 import { m } from './use-i18n'
+import type { CanvasMode, CanvasNotice } from '../canvas/notice'
 
 /** So lange nach der letzten Änderung wird geschrieben. */
 const SAVE_DELAY_MS = 500
@@ -37,15 +38,6 @@ interface CanvasDocumentDeps {
   save(text: string, baseHash: string, create: boolean): Promise<CanvasSaveResult>
   setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
 }
-
-export type CanvasNotice =
-  /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
-  | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
-  | { kind: 'invalid' }
-  | { kind: 'deleted' }
-  | { kind: 'saveFailed'; message: string }
-
-export type CanvasMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
 
 interface CanvasDocument {
   readonly doc: ShallowRef<CanvasDoc | undefined>

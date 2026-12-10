@@ -249,5 +249,16 @@ export const platform: HostPlatform = {
   },
   claudeInstallCommand: isWindows
     ? 'irm https://claude.ai/install.ps1 | iex'
-    : 'curl -fsSL https://claude.ai/install.sh | bash'
+    : 'curl -fsSL https://claude.ai/install.sh | bash',
+  // „Neues Terminal“ (terminal/42): eine kleine Shell aus Node statt pwsh oder zsh.
+  shellTerminal() {
+    const node = process.env['MINIMAP_E2E_NODE']
+    if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    return {
+      file: node,
+      args: [resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-shell.cjs')],
+      env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', CLAUDECODE: undefined },
+      name: 'fake-shell'
+    }
+  }
 }

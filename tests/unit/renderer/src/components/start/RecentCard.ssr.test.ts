@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RecentEnvironment } from '../../../../../../src/shared/environment'
-import RecentCard from '../../../../../../src/renderer/src/components/start/RecentCard.vue'
+import type { RecentEnvironment } from '@src/shared/environment'
+import RecentCard from '@src/renderer/src/components/start/RecentCard.vue'
 import { renderHtml } from '../render.testutil'
 
 const environment = (extra: Partial<RecentEnvironment> = {}): RecentEnvironment =>
@@ -15,8 +15,8 @@ describe('RecentCard', () => {
     expect(html).toMatch(
       /^<li>\n<button type="button" class="status-needs-you card" aria-busy="false" aria-keyshortcuts="Delete" data-entry>/
     )
-    expect(html).toContain('<span class="name" title="Projekt">Projekt</span>')
-    expect(html).toContain('<span class="path" title="C:\\Projekt">C:\\Projekt</span>')
+    expect(html).toContain('<span class="name truncate" title="Projekt">Projekt</span>')
+    expect(html).toContain('<span class="path truncate" title="C:\\Projekt">C:\\Projekt</span>')
     expect(html).toMatch(
       /<span class="card-details">\n<span>2 Sessions<\/span>\n<span class="state-word" title="[^"]+">\n<span class="status-dot" aria-hidden="true">\n<\/span>\n<span class="status-word">braucht dich<\/span>\n<\/span>\n<time datetime="1970-01-01T00:00:00.000Z"/
     )

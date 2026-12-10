@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fakeGitCli, gitOutput } from '../../../../fakes/git-cli'
+import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 
 describe('fakeGitCli: Ersatz für den Port GitCli', () => {
   it('ohne Angabe fehlt git bei jedem Befehl', async () => {

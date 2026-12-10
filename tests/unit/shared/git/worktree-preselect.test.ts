@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/git/worktree-preselect.json'
-import type { WorktreeOwner, WorktreeState } from '../../../../src/shared/git/worktrees'
-import {
-  preselectWorktree,
-  sessionInWorktree,
-  type WorktreeSubject
-} from '../../../../src/shared/git/worktree-preselect'
-import type { SessionLocation, SessionStatus } from '../../../../src/shared/session'
+import table from '@fixtures/git/worktree-preselect.json'
+import type { WorktreeOwner, WorktreeState } from '@src/shared/git/worktrees'
+import { preselectWorktree, sessionInWorktree, type WorktreeSubject } from '@src/shared/git/worktree-preselect'
+import type { SessionLocation, SessionStatus } from '@src/shared/session'
 
 /** Die Vorauswahl als Wort wie in der Tabelle. */
 function word(found: ReturnType<typeof preselectWorktree>): string {

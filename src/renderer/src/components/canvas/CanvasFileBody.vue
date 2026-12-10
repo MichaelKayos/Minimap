@@ -8,7 +8,7 @@ import type { CanvasNode } from '../../../../shared/canvas/model'
 import { useCanvasContext } from '../../composables/use-canvas-context'
 import { cardReason as fileCardReason, fileDisplayName, headingTarget, isMarkdownPath } from '../../canvas/node-view'
 import { useMessages } from '../../composables/use-i18n'
-import MarkdownView from '../explorer/MarkdownView.vue'
+import MarkdownView from '../preview/MarkdownView.vue'
 
 const props = defineProps<{ node: CanvasNode }>()
 
@@ -52,7 +52,7 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
 <template>
   <div class="body file">
     <header class="file-head">
-      <button type="button" class="file-name" :title="t.files.canvas.openFile(fileName)" @click="openFile">
+      <button type="button" class="file-name truncate" :title="t.files.canvas.openFile(fileName)" @click="openFile">
         {{ fileName }}
       </button>
     </header>
@@ -103,12 +103,9 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
 .file-name {
   max-width: 100%;
   padding: 0;
-  overflow: hidden;
   color: var(--muted);
   font: inherit;
   font-size: var(--text-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   background: none;
   border: 0;
   cursor: pointer;

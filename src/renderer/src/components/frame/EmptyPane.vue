@@ -3,7 +3,8 @@
  * Ein leeres Feld (app-rahmen/38): Es entsteht mit Cmd/Ctrl+Shift+D oder
  * Cmd/Ctrl+Shift+U oder über „Rechts teilen“ und „Unten teilen“ im ⋯-Menü. Es
  * bietet „Session wählen“ (das Raster-Popup für dieses Feld), „Neue Session“
- * (Schnellstart in diesem Feld) und „Datei wählen“ (die Dateisuche, Ziel ist
+ * (Schnellstart in diesem Feld), „Neues Terminal“ (eine Shell in diesem Feld,
+ * terminal/42) und „Datei wählen“ (die Dateisuche, Ziel ist
  * dieses Feld, weil es aktiv ist). Bricht man ab, bleibt es leer.
  */
 import { computed } from 'vue'
@@ -13,17 +14,16 @@ import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
-import MaximizeButton from './MaximizeButton.vue'
-import PaneMenu from './PaneMenu.vue'
+import PaneActions from './PaneActions.vue'
 
 const props = defineProps<{ pane: PaneId }>()
 const mainView = useViewStore()
 const drag = useDragStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
-const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const t = useMessages()
 
 const starting = computed(() => newSessions.startingPanes.has(props.pane))
@@ -45,23 +45,10 @@ function chooseFile(): void {
   <div class="empty-pane">
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
-        <h1 class="title">{{ t.environment.pane.empty }}</h1>
-        <p class="facts">{{ t.environment.pane.emptyFacts }}</p>
+        <h1 class="title truncate">{{ t.environment.pane.empty }}</h1>
+        <p class="facts truncate">{{ t.environment.pane.emptyFacts }}</p>
       </div>
-      <div class="actions">
-        <MaximizeButton :pane="pane" />
-        <PaneMenu :pane="pane" :popup="false" />
-        <button
-          v-if="mainView.isSplit"
-          type="button"
-          class="button close-pane"
-          :title="t.environment.pane.close"
-          :aria-label="t.environment.pane.close"
-          @click="terminals.closePane(pane)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-      </div>
+      <PaneActions :pane="pane" />
     </header>
     <div class="body">
       <p v-if="starting" class="question" role="status">{{ t.environment.pane.starting }}</p>
@@ -73,6 +60,9 @@ function chooseFile(): void {
           </button>
           <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
             {{ t.environment.pane.newSession }}
+          </button>
+          <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
+            {{ t.environment.shell.newTerminal }}
           </button>
           <button type="button" class="button choose-file" @click="chooseFile">
             {{ t.environment.pane.chooseFile }}
@@ -118,44 +108,15 @@ function chooseFile(): void {
 
 .title {
   margin: 0;
-  overflow: hidden;
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .facts {
   margin: 3px 0 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-}
-
-.actions svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-
-.close-pane {
-  display: inline-flex;
-  align-items: center;
-  min-height: 29px;
-  padding: 3px 7px;
 }
 
 .body {

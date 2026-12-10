@@ -1,15 +1,20 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Blocker } from '../../../../../../src/shared/workflow/board'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import type { SessionTemplate } from '../../../../../../src/shared/workflow/templates'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import type { Session } from '@src/shared/session'
+import type { Blocker } from '@src/shared/workflow/board'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import type { SessionTemplate } from '@src/shared/workflow/templates'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { statusLabel, statusTitle } from '@src/renderer/src/workflow/ticket-words'
 import { renderHtml } from '../render.testutil'
-import TicketState from '../../../../../../src/renderer/src/components/workflow/TicketState.vue'
+import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
+import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -21,7 +26,7 @@ const titles = {
 }
 const feature: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,
@@ -30,33 +35,12 @@ const feature: Feature = {
   sunset: false,
   sunsetReason: '',
   epic: '',
+  sessions: [],
   specHash: ''
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 const template = (id: string, fields: Partial<SessionTemplate>): SessionTemplate => ({
@@ -69,13 +53,7 @@ const template = (id: string, fields: Partial<SessionTemplate>): SessionTemplate
   prompt: '',
   ...fields
 })
-const session = (id: string, fields: Partial<Session>): Session => ({
-  id,
-  cwd: '',
-  lastActivity: 0,
-  archived: false,
-  ...fields
-})
+const session = (id: string, fields: Partial<Session>): Session => buildSession({ id, cwd: '', ...fields })
 const blocker = (number: string, target?: Ticket): Blocker => ({
   id: number,
   feature: 'alpha',
@@ -86,14 +64,14 @@ const blocker = (number: string, target?: Ticket): Blocker => ({
 
 const t = useMessages()
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
-  workflow.templateLists = {
+  useWorkflowTemplatesStore().templateLists = {
     repo: [
       template('bauen', {
         name: 'Bauen',
@@ -122,11 +100,11 @@ function wordClasses(html: string): string[] {
 describe('TicketState: das Wort', () => {
   it('nennt archivierte und geschlossene Tickets, ohne Knöpfe', async () => {
     let html = await render(ticket('01', { status: 'archived' }))
-    expect(html).toContain(`<span class="state archived" title="${workflow.statusTitle('archived')}">`)
-    expect(html).toContain(workflow.statusLabel('archived'))
+    expect(html).toContain(`<span class="state archived" title="${statusTitle('archived')}">`)
+    expect(html).toContain(statusLabel('archived'))
     expect(html).not.toContain('state-actions')
     html = await render(ticket('01', { status: 'resolved' }))
-    expect(html).toContain(`<span class="state closed" title="${workflow.statusTitle('resolved')}">`)
+    expect(html).toContain(`<span class="state closed" title="${statusTitle('resolved')}">`)
     expect(html).not.toContain('state-actions')
   })
 
@@ -146,7 +124,7 @@ describe('TicketState: das Wort', () => {
   it('zeigt sonst den Status als Wort, ohne Status „ohne Status“', async () => {
     let html = await render(ticket('01', { status: 'needs-info' }))
     expect(html).toContain(
-      `<span class="state status" title="${workflow.statusTitle('needs-info')}">${workflow.statusLabel('needs-info')}</span>`
+      `<span class="state status" title="${statusTitle('needs-info')}">${statusLabel('needs-info')}</span>`
     )
     html = await render(ticket('01', { status: '' }))
     expect(html).toContain(`<span class="state none">${t.value.workflow.board.noStatus}</span>`)
@@ -154,7 +132,7 @@ describe('TicketState: das Wort', () => {
 
   it('nennt eine Session, die dich braucht, und bietet „Öffnen“ statt eines Starts', async () => {
     useSessionsStore().sessions = [session('s1', { status: 'needs-you', location: 'app' })]
-    const html = await render(ticket('01', { sessions: ['s1'] }))
+    const html = await render(ticket('01', { sessions: sids('s1') }))
     expect(wordClasses(html)).toContain('session')
     expect(html).toContain('<span class="status-dot" aria-hidden="true">')
     const open = t.value.workflow.board.openSession('#01')
@@ -187,7 +165,7 @@ describe('TicketState: Knöpfe', () => {
 
   it('zeigt eine freie Session als Wort neben dem Öffnen-Knopf ohne Text', async () => {
     useSessionsStore().sessions = [session('s1', { status: 'free', location: 'app' })]
-    const html = await render(ticket('01', { sessions: ['s1'] }))
+    const html = await render(ticket('01', { sessions: sids('s1') }))
     expect(wordClasses(html)).toContain('session')
     const open = t.value.workflow.board.openSession('#01')
     expect(html).toMatch(new RegExp(`<button type="button" class="state-button open( )?" aria-label="${open}"`))

@@ -3,7 +3,8 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
-import { FAILURE_KINDS, type Failure } from '../failure'
+import { sessionIdSchema } from '../brands'
+import { failureSchema, type Failure } from '../failure'
 import { MAX_PANE_ID, PANE_ID } from '../pane'
 import { FILE_REASONS } from '../file-problem'
 import type { TerminalSize } from '../terminal'
@@ -22,8 +23,8 @@ export const MAX_SHOWN_FOLDERS = 10_000
 /** Spalten oder Zeilen eines Terminals. */
 export const MAX_CELLS = 1_000
 
-/** Die volle ID einer Session. */
-export const sessionId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
+/** Die volle ID einer Session, als Marke `SessionId` (`../brands`, technik/186). */
+export const sessionId = sessionIdSchema
 
 /** Zählt die Oberfläche selbst hoch, um Antworten zuzuordnen. */
 export const requestId = v.pipe(v.number(), v.safeInteger())
@@ -50,7 +51,7 @@ export const prompt = v.pipe(v.string(), v.maxLength(MAX_PROMPT))
 export const name = v.pipe(v.string(), v.maxLength(MAX_NAME))
 
 /** Ein Fehler als Ergebnis (`../failure`), in Ergebnissen mehrerer Bereiche. */
-export const failure = schemaOf<Failure>()(v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() }))
+export const failure = schemaOf<Failure>()(failureSchema)
 
 /**
  * Die Felder eines Dateifehlers (`FileProblem` in `../file-problem`): Grund und
@@ -71,6 +72,15 @@ export const path = v.pipe(v.string(), v.maxLength(MAX_PATH))
 
 /** Ein Pfad, der nicht leer sein darf. */
 export const filledPath = v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PATH))
+
+/**
+ * Ein Eintrag der Umgebung, relativ zu ihr (`EntryPath` in `../brands`, technik/185);
+ * `''` ist die Umgebung selbst. Ob er wirklich drin liegt, prüft der Datei-Port.
+ */
+export const entry = v.pipe(path, v.brand('EntryPath'))
+
+/** Ein Eintrag, der nicht leer sein darf. */
+export const filledEntry = v.pipe(filledPath, v.brand('EntryPath'))
 
 /** Die ID eines Feldes im Hauptbereich (`shared/pane.ts`): Slot von Vorschau und Canvas. */
 export const paneId = v.pipe(v.string(), v.maxLength(MAX_PANE_ID), v.regex(PANE_ID))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quitsWhenAllClosed, showsStartOnActivate } from '../../../../src/main/app/window-lifecycle'
+import { quitsWhenAllClosed, showsStartOnActivate } from '@src/main/app/window-lifecycle'
 
 // Die Verdrahtung an die Hülle prüft `compose.test.ts`.
 describe('Fenster-Lebenszyklus der App', () => {

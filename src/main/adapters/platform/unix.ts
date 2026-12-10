@@ -13,6 +13,8 @@ import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { systemShellHost } from './shell-host'
+import { unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -47,6 +49,19 @@ const quoteForShell = (text: string): string =>
     .join("\\'") || '""'
 
 const claudeCommand = (args: readonly string[]): string => ['claude', ...args.map(quoteForShell)].join(' ')
+
+/**
+ * Die Startzeile eines Terminals über die Login-Shell (terminal/52): `claude`
+ * ersetzt die Shell mit `exec`, damit das harte Beenden `claude` trifft und
+ * nicht nur die Shell. Ein Alias oder eine Funktion kennt `exec` nicht (es sucht
+ * nur im PATH); dann läuft die letzte Zeile wie bisher, als letzter Befehl, den
+ * bash 5.2 bei einem Alias selbst durch `claude` ersetzt. `alias` und
+ * `typeset -f` verstehen zsh und bash gleich; fish fragt die App nie (`linux.ts`).
+ * Scheitert `exec`, endet die Shell, statt `claude` ein zweites Mal zu suchen.
+ */
+const claudeTerminalCommand = (args: readonly string[]): string =>
+  `alias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec ${claudeCommand(args)} || exit\n` +
+  claudeCommand(args)
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
 export type LoginShell = (
@@ -101,7 +116,8 @@ export interface UnixFlavor {
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
-  direct: DirectRun = runDirect
+  direct: DirectRun = runDirect,
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
@@ -164,7 +180,7 @@ export function createUnixPlatform(
       const startMarker = newMarker()
       return {
         file: flavor.shell,
-        args: shellArgs(`printf %s ${startMarker}\n${claudeCommand(args)}`),
+        args: shellArgs(`printf %s ${startMarker}\n${claudeTerminalCommand(args)}`),
         env: terminalEnvironment(process.env, flavor.fallbackLocale),
         startMarker
       }
@@ -187,7 +203,8 @@ export function createUnixPlatform(
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
-    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash'
+    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
+    shellTerminal: () => unixShellCommand(flavor, shellHost)
   }
 }
 

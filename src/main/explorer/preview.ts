@@ -1,4 +1,5 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
 import { decodeText, stripBom } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
@@ -9,8 +10,8 @@ const noPreview: FilePreview = { kind: 'none' }
 /** Was die Vorschau zeigt, wenn `readBytes` keine Bytes liefert. */
 async function withoutBytes(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   reason: BytesRefusal['reason']
 ): Promise<FilePreview> {
   switch (reason) {
@@ -38,10 +39,9 @@ async function withoutBytes(
  */
 export async function readPreview(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: unknown
+  environmentPath: AbsolutePath,
+  entry: EntryPath
 ): Promise<FilePreview> {
-  if (typeof entry !== 'string') return missing
   const preview = previewClassOf(entry)
   if (preview.kind === 'image') {
     const read = await files.readBytes(environmentPath, entry, PREVIEW_IMAGE_BYTES)

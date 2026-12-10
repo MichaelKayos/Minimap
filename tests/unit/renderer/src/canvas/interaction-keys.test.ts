@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doubleClickAddsText, isTypingTarget, keyBelongsHere } from '../../../../../src/renderer/src/canvas/interaction'
+import { doubleClickAddsText, isTypingTarget, keyBelongsHere } from '@src/renderer/src/canvas/interaction'
 
 describe('isTypingTarget', () => {
   it('erkennt Eingabefelder und bearbeitbare Elemente', () => {

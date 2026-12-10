@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../../../src/shared/setup/decisions'
-import { SECTION_START } from '../../../../src/shared/setup/model'
-import { firstFeature } from '../../../../src/shared/setup/templates'
+import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '@src/shared/setup/decisions'
+import { SECTION_START } from '@src/shared/setup/model'
+import { firstFeature } from '@src/shared/setup/templates'
+import { entryPath } from '@src/shared/brands'
 
 const BOM = String.fromCharCode(0xfeff)
 
@@ -23,17 +24,17 @@ describe('resolveTemplates', () => {
 describe('firstFeatureFiles', () => {
   const folder = firstFeature.de.folder
   it('ein neuer Ordner bekommt das erste Feature', () => {
-    expect(firstFeatureFiles('.scratch', 'new', 'de').map(([path]) => path)).toEqual([
+    expect(firstFeatureFiles(entryPath('.scratch'), 'new', 'de').map(([path]) => path)).toEqual([
       `.scratch/${folder}/spec.md`,
       `.scratch/${folder}/issues/${firstFeature.de.ticket}`
     ])
   })
   it('ein vorhandenes anderes Feature verhindert es, Verstecktes, Dateien und das eigene nicht', () => {
-    expect(firstFeatureFiles('.scratch', [{ name: 'andere', kind: 'folder' }], 'de')).toEqual([])
-    expect(firstFeatureFiles('.scratch', [{ name: 'l', kind: 'link' }], 'de')).toEqual([])
+    expect(firstFeatureFiles(entryPath('.scratch'), [{ name: 'andere', kind: 'folder' }], 'de')).toEqual([])
+    expect(firstFeatureFiles(entryPath('.scratch'), [{ name: 'l', kind: 'link' }], 'de')).toEqual([])
     expect(
       firstFeatureFiles(
-        '.scratch',
+        entryPath('.scratch'),
         [
           { name: '.git', kind: 'folder' },
           { name: 'x.md', kind: 'file' },
@@ -44,7 +45,7 @@ describe('firstFeatureFiles', () => {
     ).toHaveLength(2)
   })
   it('ein nicht lesbarer Ordner bekommt keines', () => {
-    expect(firstFeatureFiles('.scratch', undefined, 'de')).toEqual([])
+    expect(firstFeatureFiles(entryPath('.scratch'), undefined, 'de')).toEqual([])
   })
 })
 

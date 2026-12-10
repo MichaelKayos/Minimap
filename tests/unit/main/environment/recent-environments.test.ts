@@ -10,9 +10,10 @@ import {
   rememberEnvironment,
   restoreEnvironment,
   toEnvironment
-} from '../../../../src/main/environment/recent-environments'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { AppData } from '../../../../src/main/ports/app-data'
+} from '@src/main/environment/recent-environments'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { AppData } from '@src/main/ports/app-data'
+import { absolutePath } from '@src/shared/brands'
 
 let folder: string
 let file: string
@@ -142,7 +143,7 @@ describe('restoreEnvironment (U19)', () => {
     rememberEnvironment(data, '/b')
     forgetEnvironment(data, '/a')
 
-    restoreEnvironment(data, { path: '/a', openedAt: 100 })
+    restoreEnvironment(data, { path: absolutePath('/a'), openedAt: 100 })
 
     expect(listRecentEnvironments(data)).toEqual([
       { path: '/b', name: 'b', openedAt: 200 },
@@ -155,7 +156,7 @@ describe('restoreEnvironment (U19)', () => {
     vi.setSystemTime(300)
     rememberEnvironment(data, '/a')
 
-    restoreEnvironment(data, { path: '/a', openedAt: 100 })
+    restoreEnvironment(data, { path: absolutePath('/a'), openedAt: 100 })
 
     expect(listRecentEnvironments(data)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
   })

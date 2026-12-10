@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contractEntries } from '../../../../src/shared/contract/index'
+import { contractEntries } from '@src/shared/contract/index'
 
 const channels = contractEntries.map((entry) => entry.channel)
 

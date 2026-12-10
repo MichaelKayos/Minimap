@@ -1,8 +1,15 @@
 /** Vertrag für den Bereich Terminal. */
 import * as v from 'valibot'
-import type { TerminalData, PtyExit, TerminalExit, TerminalScreen, TerminalScreenRequest } from '../terminal'
+import type {
+  AttachSessionResult,
+  TerminalData,
+  PtyExit,
+  TerminalExit,
+  TerminalScreen,
+  TerminalScreenRequest
+} from '../terminal'
 import { event, message, request, schemaOf } from './define'
-import { index, MAX_CELLS, requestId, sessionId, size, terminalText } from './values'
+import { failure, index, MAX_CELLS, requestId, sessionId, size, terminalText } from './values'
 
 /** Eine Zeile des Bildschirms: höchstens so viele Zeichen, wie Zellen darin Platz haben, mit Luft für breite Zeichen. */
 const screenText = v.pipe(v.string(), v.maxLength(MAX_CELLS * 4))
@@ -30,8 +37,15 @@ export const ptyExit = schemaOf<PtyExit>()(
   ])
 )
 
+const attachResult = schemaOf<AttachSessionResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), attached: v.boolean() }),
+    v.object({ ok: v.literal(false), failure })
+  ])
+)
+
 const terminalExit = schemaOf<TerminalExit>()(
-  v.object({ sessionId: v.string(), exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
+  v.object({ sessionId, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
 )
 
 export const terminal = {
@@ -41,13 +55,13 @@ export const terminal = {
    */
   showElsewhere: request('terminal.show-elsewhere', { in: sessionId, out: v.boolean() }),
   /** Dieses Fenster soll die offene Session zeigen. */
-  show: event('terminal.show', v.string()),
+  show: event('terminal.show', sessionId),
   /**
    * Hängt die App an die Session an. Die Ausgabe kommt über `data`,
-   * darum vorher dort anmelden. `false` heißt: Ein anderes Fenster hat sie
-   * schon offen.
+   * darum vorher dort anmelden. `attached: false` heißt: Ein anderes Fenster hat sie
+   * schon offen. Scheitert es (`busy`, `elsewhere`), steht der Grund im Ergebnis.
    */
-  attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: v.boolean(), reads: true }),
+  attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: attachResult, reads: true }),
   write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }), reads: true }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }), reads: true }),
   /**
@@ -61,13 +75,13 @@ export const terminal = {
   /** Die Antwort auf `readScreen`. */
   sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }), reads: true }),
   /** Die Ausgabe eines Terminals, je Session: `onData(sessionId, …)`. */
-  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId: v.string(), data: v.string() })), {
+  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId, data: v.string() })), {
     key: 'sessionId'
   }),
   /** Der Hauptprozess will wissen, was ein Terminal zeigt. Je Session wie `data`. */
   readScreen: event(
     'terminal.read-screen',
-    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId: v.string() })),
+    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId })),
     { key: 'sessionId' }
   )
 }

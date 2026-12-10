@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import CanvasToolbar from '../../../../../../src/renderer/src/components/canvas/CanvasToolbar.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import CanvasToolbar from '@src/renderer/src/components/canvas/CanvasToolbar.vue'
 
 function open(disabled = false) {
   return mountWithApp(CanvasToolbar, { props: { disabled }, attach: true })

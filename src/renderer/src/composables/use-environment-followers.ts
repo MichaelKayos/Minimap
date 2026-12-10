@@ -1,0 +1,53 @@
+import type { WindowCommandId } from '../../../shared/app-menu-commands'
+import type { Handlers } from '../../../shared/commands'
+import { onWindowNotice } from '../frame/window-notices'
+import { followCommands } from '../menus/window-commands'
+import { useDeletingStore } from '../stores/deleting'
+import { useDialogsStore } from '../stores/dialogs'
+import { useEditingStore } from '../stores/editing'
+import { useEntryMenuStore } from '../stores/entry-menu'
+import { useExplorerStore } from '../stores/explorer'
+import { useLayoutMemoryStore } from '../stores/layout-memory'
+import { useNewSessionStore } from '../stores/new-session'
+import { useNoticesStore } from '../stores/notices'
+import { useSessionMenuStore } from '../stores/session-menu'
+import { useSessionsStore } from '../stores/sessions'
+import { useShellsStore } from '../stores/shells'
+import { useSidebarStore } from '../stores/sidebar'
+import { useTerminalsStore } from '../stores/terminals'
+import { useWorkflowBoardStore } from '../stores/workflow-board'
+import { useWorktreesStore } from '../stores/worktrees'
+import { followOnce, useFollowers } from './use-followers'
+
+/**
+ * Die Stores, die dem Hauptprozess folgen, solange die Umgebung steht, und die Befehle
+ * und Meldungen des Hauptprozesses für dieses Fenster (U8). `EnvironmentView` ruft es
+ * auf; alles läuft in ihrem Scope und endet mit ihr (technik/179, app-rahmen/51).
+ */
+export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void>): void {
+  const notices = useNoticesStore()
+  const windowCommands = {
+    follow: followOnce(() => [
+      followCommands(commands),
+      onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
+    ])
+  }
+  useFollowers([
+    useShellsStore(),
+    useEditingStore(),
+    useDeletingStore(),
+    useTerminalsStore(),
+    useNewSessionStore(),
+    useDialogsStore(),
+    useSessionMenuStore(),
+    useEntryMenuStore(),
+    useWorkflowBoardStore(),
+    // Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08).
+    useWorktreesStore(),
+    useSessionsStore(),
+    useExplorerStore(),
+    useLayoutMemoryStore(),
+    useSidebarStore(),
+    windowCommands
+  ])
+}

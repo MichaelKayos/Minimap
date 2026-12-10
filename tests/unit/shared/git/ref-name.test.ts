@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSafeRefName } from '../../../../src/shared/git/ref-name'
+import { isSafeRefName } from '@src/shared/git/ref-name'
 
 describe('isSafeRefName: nur Namen, die git nie als Option liest', () => {
   it.each([

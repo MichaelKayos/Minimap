@@ -8,18 +8,24 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { oneLine } from '../../stores/workflow-epics'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ mode: 'new' | 'register' | 'edit'; epicId?: string | undefined }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 
-const entry = computed(() => workflow.config?.epics.find(({ id }) => id === props.epicId))
+const entry = computed(() => board.config?.epics.find(({ id }) => id === props.epicId))
 const title = ref(entry.value?.title ?? '')
 const description = ref(entry.value?.description ?? '')
 const busy = ref(false)
@@ -35,7 +41,7 @@ const heading = computed(() =>
 )
 /** Die ID: beim Anlegen die, die der Titel ergibt; sonst die feste. */
 const shownId = computed(() =>
-  props.mode === 'new' ? (title.value.trim() ? workflow.epicWork.idFor(title.value) : '…') : (props.epicId ?? '')
+  props.mode === 'new' ? (title.value.trim() ? board.epicWork.idFor(title.value) : '…') : (props.epicId ?? '')
 )
 const idHint = computed(() =>
   props.mode === 'edit'
@@ -66,8 +72,8 @@ async function save(): Promise<void> {
   try {
     const result =
       props.mode === 'edit'
-        ? await workflow.epicWork.changeEpic(props.epicId ?? '', title.value, description.value)
-        : await workflow.epicWork.addEpic(
+        ? await board.epicWork.changeEpic(props.epicId ?? '', title.value, description.value)
+        : await board.epicWork.addEpic(
             title.value,
             description.value,
             props.mode === 'register' ? props.epicId : undefined
@@ -78,8 +84,8 @@ async function save(): Promise<void> {
     }
     const shown = oneLine(title.value)
     emit('close')
-    if (props.mode === 'new') workflow.showEpic(result.id)
-    workflow.notifyPage(
+    if (props.mode === 'new') navigation.showEpic(result.id)
+    boardNotices.notifyPage(
       props.mode === 'edit'
         ? words.value.edit.saved
         : props.mode === 'register'
@@ -93,7 +99,9 @@ async function save(): Promise<void> {
 
 function remove(): void {
   if (busy.value || !props.epicId) return
-  workflow.epicDialog = { kind: 'delete', id: props.epicId }
+  // Wechselt zu „Löschen“: erst dieser Dialog zu, dann der neue auf (`dialogs.show`).
+  workflowDialogs.close()
+  workflowDialogs.openEpic({ kind: 'delete', id: props.epicId })
 }
 </script>
 

@@ -12,8 +12,9 @@ import type { ClaudeProblem, ClaudeStatus } from '../../../shared/claude-check'
 import { followValue } from '../../../shared/contract/follow-value'
 import { announce } from '../composables/use-announcer'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 
 /** Was der Statusbereich außer der Prüfung nennen kann. */
 type BackgroundTask = 'overviews'
@@ -77,13 +78,14 @@ export const useStartupStore = defineStore('startup', () => {
   }
 
   /** Einmal je Fenster: Stand holen und Änderungen folgen. */
-  function follow(): void {
-    if (following.value) return
-    following.value = true
-    followValue(api.app.onClaudeStatusChanged, api.app.claudeStatus, apply, {
-      onError: (error) => reportError('Stand der Prüfung von Claude Code', error)
-    })
-  }
+  const follow = followOnce(
+    () => [
+      followValue(api.app.onClaudeStatusChanged, api.app.claudeStatus, apply, {
+        onError: (error) => reportError('Stand der Prüfung von Claude Code', error)
+      })
+    ],
+    following
+  )
 
   async function recheck(): Promise<void> {
     if (rechecking.value) return

@@ -1,8 +1,10 @@
+import { absolutePath, type SessionId } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalScreen } from '../../../../src/shared/terminal'
-import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import { renameSession, type RenameDependencies } from '../../../../src/main/rename'
+import type { TerminalScreen } from '@src/shared/terminal'
+import type { ListedNow } from '@src/shared/sessions/listed-activity'
+import { useLanguage } from '@src/shared/i18n/current'
+import { renameSession, type RenameDependencies } from '@src/main/rename'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const line = '─'.repeat(60)
 
@@ -36,20 +38,20 @@ function fakeTerminal(label = 'Alt') {
 interface Setup {
   /** Nach der ID, was `claude agents --json` sagt. */
   listed?: Record<string, ListedNow>
-  continuedIn?: Record<string, string>
+  continuedIn?: Record<string, SessionId>
   terminal?: ReturnType<typeof fakeTerminal>
-  sessions?: { id: string; cwd: string; replaces?: string[] }[]
+  sessions?: { id: SessionId; cwd: string; replaces?: SessionId[] }[]
 }
 
 function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}) {
   /** Wie der Zugang in `terminals.ts`: je Session ein Umbenennen. */
-  const renaming = new Set<string>()
+  const renaming = new Set<SessionId>()
   return {
-    beginRename: (sessionId: string) => !renaming.has(sessionId) && !!renaming.add(sessionId),
-    endRename: (sessionId: string) => void renaming.delete(sessionId),
-    sessionsOf: vi.fn(async () => sessions ?? [{ id: 'eins', cwd: '/projekt/unter' }]),
-    listedAfresh: vi.fn(async (id: string): Promise<ListedNow | undefined> => listed[id]),
-    continuationOf: vi.fn(async (id: string) => continuedIn[id]),
+    beginRename: (sessionId: SessionId) => !renaming.has(sessionId) && !!renaming.add(sessionId),
+    endRename: (sessionId: SessionId) => void renaming.delete(sessionId),
+    sessionsOf: vi.fn(async () => sessions ?? [{ id: sid('eins'), cwd: '/projekt/unter' }]),
+    listedAfresh: vi.fn(async (id: SessionId): Promise<ListedNow | undefined> => listed[id]),
+    continuationOf: vi.fn(async (id: SessionId) => continuedIn[id]),
     isChanging: vi.fn(() => false),
     terminalOf: vi.fn(() => terminal),
     writeTitle: vi.fn(async () => {}),
@@ -58,7 +60,8 @@ function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}
   } satisfies RenameDependencies
 }
 
-const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') => renameSession(deps, '/projekt', id, name)
+const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') =>
+  renameSession(deps, absolutePath('/projekt'), sid(id), name)
 
 const free: ListedNow = { location: 'background', status: 'free', name: 'Alt' }
 const notFree = { ok: false, failure: { kind: 'busy', message: 'Geht, sobald die Session frei ist.' } }
@@ -86,15 +89,35 @@ describe('Umbenennen im Terminal der App', () => {
     expect(terminal.written).toEqual([])
   })
 
-  it.each(['running', 'needs-you', undefined] as const)(
-    'tippt nichts, wenn die frische Abfrage %s nennt',
+  // `/rename` wirkt auch mitten im Turn sofort (Versuche in sessions/20).
+  it.each(['running', 'needs-you'] as const)('tippt /rename auch bei %s', async (status) => {
+    const terminal = fakeTerminal()
+    const deps = setup({ listed: { eins: { ...free, status } }, terminal })
+    expect(await rename(deps)).toEqual({ ok: true })
+    expect(terminal.written).toEqual(['/rename Neu', '\r'])
+  })
+
+  it.each(['running', 'needs-you'] as const)(
+    'tippt nichts bei %s, wenn das Terminal eine Erlaubnis-Abfrage zeigt',
     async (status) => {
       const terminal = fakeTerminal()
+      terminal.screen = async () => ({
+        rows: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'].map((text) => ({ text, solid: text })),
+        cursorRow: 1,
+        cursorColumn: 3
+      })
       const deps = setup({ listed: { eins: { ...free, status } }, terminal })
-      expect(await rename(deps)).toEqual(notFree)
+      expect((await rename(deps)).ok).toBe(false)
       expect(terminal.written).toEqual([])
     }
   )
+
+  it('tippt nichts, wenn die frische Abfrage keinen Status nennt', async () => {
+    const terminal = fakeTerminal()
+    const deps = setup({ listed: { eins: { ...free, status: undefined } }, terminal })
+    expect(await rename(deps)).toEqual(notFree)
+    expect(terminal.written).toEqual([])
+  })
 
   it('tippt nichts, wenn die Session laut Abfrage in einem Terminal läuft', async () => {
     const terminal = fakeTerminal()
@@ -235,7 +258,7 @@ describe('Umbenennen einer Session, die nirgends läuft', () => {
   it('schreibt nicht, wenn sie unter einer neuen ID läuft', async () => {
     const deps = setup({
       listed: { zwei: { location: 'background' } },
-      continuedIn: { eins: 'zwei' }
+      continuedIn: { eins: sid('zwei') }
     })
     expect((await rename(deps)).ok).toBe(false)
     expect(deps.writeTitle).not.toHaveBeenCalled()
@@ -243,7 +266,7 @@ describe('Umbenennen einer Session, die nirgends läuft', () => {
 
   // Nach `/bg` und Ende kann die Oberfläche noch die frühere ID nennen.
   it('benennt die Session unter ihrer heutigen ID um', async () => {
-    const deps = setup({ sessions: [{ id: 'zwei', cwd: '/projekt', replaces: ['eins'] }] })
+    const deps = setup({ sessions: [{ id: sid('zwei'), cwd: '/projekt', replaces: sids('eins') }] })
     await rename(deps)
     expect(deps.writeTitle).toHaveBeenCalledExactlyOnceWith('zwei', 'Neu', '/projekt')
     expect(deps.listedAfresh).toHaveBeenCalledWith('zwei')
@@ -291,7 +314,7 @@ describe('Meldungen auf Englisch', () => {
       ok: false,
       failure: { kind: 'invalid-input', message: 'The name must not be empty.' }
     })
-    expect(await rename(setup({ listed: { eins: { ...free, status: 'running' } }, terminal }))).toEqual({
+    expect(await rename(setup({ listed: { eins: { ...free, status: undefined } }, terminal }))).toEqual({
       ok: false,
       failure: { kind: 'busy', message: 'Available once the session is ready.' }
     })

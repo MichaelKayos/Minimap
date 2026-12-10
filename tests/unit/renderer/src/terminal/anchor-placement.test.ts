@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { placeWithoutAnchor } from '../../../../../src/renderer/src/terminal/anchor-placement'
+import { placeWithoutAnchor } from '@src/renderer/src/terminal/anchor-placement'
 
 const rect = (r: { top: number; bottom: number; left: number; right: number }) => () =>
   ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
@@ -25,7 +25,8 @@ describe('placeWithoutAnchor', () => {
       { width: 220, height: 200 }
     )
     placeWithoutAnchor(boxEl, anchorEl, { align: 'start' })
-    expect([boxEl.style.top, boxEl.style.left, boxEl.style.margin]).toEqual(['', '', ''])
+    expect([boxEl.style.top, boxEl.style.left]).toEqual(['', ''])
+    expect(boxEl.classList.contains('anchor-fallback')).toBe(false)
   })
 
   it('steht linksbündig mit Versatz unter dem Knopf', () => {
@@ -36,6 +37,7 @@ describe('placeWithoutAnchor', () => {
     )
     placeWithoutAnchor(boxEl, anchorEl, { align: 'start', inset: 6 })
     expect([boxEl.style.top, boxEl.style.left]).toEqual(['128px', '44px'])
+    expect(boxEl.classList.contains('anchor-fallback')).toBe(true)
   })
 
   it('klappt nach oben, wenn unten kein Platz ist', () => {

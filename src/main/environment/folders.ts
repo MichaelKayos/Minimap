@@ -1,4 +1,5 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { FolderList } from '../../shared/new-session'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -13,16 +14,19 @@ export const PARALLEL_READS = 32
  * nicht lesen lässt, ist keiner. Für Ordner, die nicht zu einer Umgebung
  * gehören müssen (der Arbeitsordner einer Session).
  */
-export const isFolder = (files: Pick<EnvironmentFiles, 'folderAt'>, path: string): Promise<boolean> =>
+export const isFolder = (files: Pick<EnvironmentFiles, 'folderAt'>, path: AbsolutePath): Promise<boolean> =>
   files.folderAt(path)
 
 /** Ein nicht lesbarer Ordner hat für die Liste keine Unterordner. */
-async function subfoldersOf(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<string[]> {
+async function subfoldersOf(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  folder: EntryPath
+): Promise<EntryPath[]> {
   const entries = await files.list(environmentPath, folder)
   // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
   return (Array.isArray(entries) ? entries : [])
-    .filter((entry) => entry.kind === 'folder')
-    .map((entry) => join(folder, entry.name))
+    .flatMap((entry) => (entry.kind === 'folder' ? (childEntry(folder, entry.name) ?? []) : []))
     .sort((a, b) => a.localeCompare(b))
 }
 
@@ -30,8 +34,8 @@ async function subfoldersOf(files: EnvironmentFiles, environmentPath: string, fo
  * Alle Ordner, ohne Ausnahmen, relativ zur Umgebung. Ebene für Ebene, damit
  * bei einer gekürzten Liste die tiefsten fehlen. Zuerst die Umgebung (`''`).
  */
-export async function listFolders(files: EnvironmentFiles, environmentPath: string): Promise<FolderList> {
-  const folders = ['']
+export async function listFolders(files: EnvironmentFiles, environmentPath: AbsolutePath): Promise<FolderList> {
+  const folders = [ROOT_ENTRY]
   for (let next = 0; next < folders.length && folders.length <= MAX_FOLDERS;) {
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
@@ -48,13 +52,14 @@ export async function listFolders(files: EnvironmentFiles, environmentPath: stri
  */
 export async function resolveFolder(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   folder: string
-): Promise<string | undefined> {
+): Promise<AbsolutePath | undefined> {
   if (join(environmentPath, folder) === join(environmentPath)) {
-    return (await files.kind(environmentPath, '')) === 'folder' ? environmentPath : undefined
+    return (await files.kind(environmentPath, ROOT_ENTRY)) === 'folder' ? environmentPath : undefined
   }
   const found = await files.resolve(environmentPath, folder)
   if (found.kind !== 'entry') return undefined
-  return (await files.kind(environmentPath, folder)) === 'folder' ? found.target : undefined
+  // Was `resolve` angenommen hat, ist ein Eintrag der Umgebung.
+  return (await files.kind(environmentPath, found.entry)) === 'folder' ? found.target : undefined
 }

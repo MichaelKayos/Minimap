@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters } from '../../../../../src/shared/terminal/vt-control'
-import { attachCommand, checkedAttachId, claudeCli } from '../../../../../src/main/adapters/claude-cli'
+import { stripVTControlCharacters } from '@src/shared/terminal/vt-control'
+import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import { sid } from '@tests/fakes/session-id'
 
 describe('Fehler von claude agents (A15)', () => {
   it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {
@@ -116,13 +117,13 @@ describe('Start mit den Variablen des Worktrees (worktree-management/07)', () =>
   it('auch beim Fortsetzen einer Session im Worktree', async () => {
     const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     const cli = claudeCli({ runClaude })
-    await cli.resumeInBackground('s1', '/w', { MINIMAP_PORT_BASE: '41020' })
+    await cli.resumeInBackground(sid('s1'), '/w', { MINIMAP_PORT_BASE: '41020' })
     expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], {
       cwd: '/w',
       timing: 'bg',
       env: { MINIMAP_PORT_BASE: '41020' }
     })
-    await cli.resumeInBackground('s1', '/w')
+    await cli.resumeInBackground(sid('s1'), '/w')
     expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], { cwd: '/w', timing: 'bg' })
   })
 })

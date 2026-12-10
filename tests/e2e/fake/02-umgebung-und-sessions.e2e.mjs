@@ -108,12 +108,12 @@ nordlicht(({ openProject, start, startPage }) => {
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
 
-      // Eine Datei im Feld ist ausgegraut (aria-disabled): Playwright klickt sie nur mit `force`, die Maus kann es (app-rahmen/39).
-      await explorerRow('README.md').click({ force: true })
+      // Ein Klick auf eine Datei im Feld macht ihr Feld aktiv (app-rahmen/39).
+      await explorerRow('README.md').click()
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
       await toggle().click()
-      await explorerRow('README.md').click({ force: true })
+      await explorerRow('README.md').click()
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 
@@ -185,7 +185,11 @@ nordlicht(({ openProject, start, startPage }) => {
     await expect(find('h1=Archiv')).toBeVisible()
     await find('button.title', listEntry(sessionTitles.archived)).click()
     await expect(find(`h1=${sessionTitles.archived}`)).toBeVisible()
-    await expect(find('[aria-label="Verlauf"]')).toContainText('Die Skizze hält die Ansichten', innerText)
+    // Sie kommt in ein neues Feld neben der Leseansicht von eben (terminal/35).
+    await expect(find('section.field.active [aria-label="Verlauf"]')).toContainText(
+      'Die Skizze hält die Ansichten',
+      innerText
+    )
     await backToGrid()
     await expect(sessionHeading(sessionTitles.active)).toBeVisible()
   })
@@ -344,7 +348,7 @@ nordlicht(({ openProject, start, startPage }) => {
       await expect(find('header.bar')).toBeVisible()
       // „Session daneben öffnen“ bietet nur die Sessions des Rasters an.
       await find('.fullscreen:not(.hidden) button.split-session').click()
-      const picker = find('[role="dialog"][aria-label="Session daneben öffnen"]')
+      const picker = find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
       await expect(find('[data-session="00000000-0000-4000-8000-000000000001"]', picker)).toBeVisible()
       await expect(find(`[data-session="${finishedId}"]`, picker)).not.toBeAttached()
       await keys(Key.Escape)

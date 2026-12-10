@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createLifecycle } from '../../../../src/main/app/lifecycle'
-import { ownTerminalDrain, terminalDrain } from '../../../../src/main/app/quit-drain'
-import { quitFlow, type QuitStep } from '../../../../src/main/app/quit-flow'
+import { createLifecycle } from '@src/main/app/lifecycle'
+import { ownTerminalDrain, terminalDrain } from '@src/main/app/quit-drain'
+import { quitFlow, type QuitStep } from '@src/main/app/quit-flow'
 
 type QuitEvent = 'before-quit' | 'will-quit' | 'query-session-end' | 'session-end'
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import WorktreeMergePicker from '../../../../../../src/renderer/src/components/sessions/WorktreeMergePicker.vue'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
+import { mountWithApp } from '@tests/unit/mount'
+import { sid } from '@tests/fakes/session-id'
+import WorktreeMergePicker from '@src/renderer/src/components/sessions/WorktreeMergePicker.vue'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { seedWorkflow, templateFile } from '../workflow/test-support'
 
 const path = '/repo.worktrees/terminal-35'
@@ -48,7 +49,7 @@ describe('WorktreeMergePicker (worktree-management/10)', () => {
   it('startet die gewählte Vorlage im vorhandenen Worktree und schließt die Auswahl', async () => {
     const { wrapper, store, api } = mountPicker()
     api.newSession.choices.mockResolvedValue({ folder: '' })
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     await wrapper.get('form').trigger('submit')
     expect(store.merging).toBeUndefined()
     await vi.waitFor(() => expect(api.newSession.start).toHaveBeenCalled())

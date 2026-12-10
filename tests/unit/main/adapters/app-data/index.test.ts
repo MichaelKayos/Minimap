@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { APP_FILES, type AppData } from '../../../../../src/main/ports/app-data'
-import { createAppData } from '../../../../../src/main/adapters/app-data'
+import { APP_FILES, type AppData } from '@src/main/ports/app-data'
+import { createAppData } from '@src/main/adapters/app-data'
 
 let folder: string
 let data: AppData

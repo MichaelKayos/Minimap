@@ -2,9 +2,9 @@
  * Die Konformitätssuite gegen das Fake-PTY (`tests/fakes/pty.ts`): Es ist nur
  * ein Ersatz für die Adapter, wenn es dieselben Fälle besteht (technik/115).
  */
-import { fakePtyPort, type FakePty } from '../../../../fakes/pty'
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
+import { fakePtyPort, type FakePty } from '@tests/fakes/pty'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from '@tests/pty/programs'
 
 const later = (action: () => void, ms = 0): void => void setTimeout(action, ms)
 
@@ -28,6 +28,8 @@ const scripts: ProgramHandlers<[FakePty], void> = {
     later(() => (pty.output(text.slice(at)), pty.exit()), 20)
   },
   stubborn: (_program, pty) => later(() => pty.output('ready')),
+  // Nur für Treiber mit echten Prozessen (`needs: processes`).
+  tree: still,
   'size-report': (_program, pty) =>
     later(() => {
       const [cols, rows] = pty.resized.at(-1) ?? [pty.request.cols, pty.request.rows]
@@ -58,10 +60,10 @@ const driver: ConformanceDriver = {
     })
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        ports.port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows })
+        ports.port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows, tree })
         const pty = ports.last()
         const kills: string[] = []
         programs.set(pty, program)
@@ -71,6 +73,7 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => ports.port.shutdown(),
+      beginQuit: () => ports.port.beginQuit(),
       cleanup: () => ports.spawned.forEach((pty) => pty.exit())
     }
   }

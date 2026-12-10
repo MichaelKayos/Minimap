@@ -14,7 +14,7 @@ import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
 import { worktreeStateWord } from '../../sessions/worktree-facts'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore, type WorktreeBusyQuestion } from '../../stores/worktrees'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 
 const props = defineProps<{ question: WorktreeBusyQuestion }>()

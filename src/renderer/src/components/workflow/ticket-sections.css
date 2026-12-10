@@ -23,6 +23,13 @@
   gap: 8px;
 }
 
+/* Leiser Text in den Teilen: fehlt, unbekannt, ohne Wert. */
+.ticket-details .muted {
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
 .ticket-details h3 {
   margin: 0;
   font-size: var(--text-m);

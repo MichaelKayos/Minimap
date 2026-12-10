@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { mergeRequest, mergeSubject } from '../../../../../src/renderer/src/sessions/worktree-merge'
-import { fillPrompt } from '../../../../../src/shared/workflow/prompt'
-import { builtinTemplates } from '../../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
+import { mergeRequest, mergeSubject } from '@src/renderer/src/sessions/worktree-merge'
+import { fillPrompt } from '@src/shared/workflow/prompt'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
 
 describe('„Zusammenführen …“ an einem Worktree (worktree-management/10)', () => {
   it('füllt die Vorlage mit Name, Branch und Basis des Worktrees', () => {

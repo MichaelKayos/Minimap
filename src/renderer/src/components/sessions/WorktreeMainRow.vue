@@ -7,7 +7,7 @@
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { useGitBranchStore } from '../../stores/git-branch'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ sessions: Session[]; active: boolean; current: boolean }>()
 const emit = defineEmits<{ open: [] }>()

@@ -4,10 +4,12 @@ import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
 import { FILE_REASONS } from '../file-problem'
 import { event, message, request, schemaOf } from './define'
-import { MAX_SHOWN_FOLDERS, filledPath, path, revision } from './values'
+import { MAX_SHOWN_FOLDERS, entry, filledEntry, revision } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
+/** Der Name der Session in „In … einfügen“; die Oberfläche kürzt ihn vorher. */
+const MAX_INSERT_TITLE = 200
 
 const listing = schemaOf<ExplorerListing>()(
   v.object({
@@ -49,7 +51,7 @@ export const explorer = {
    * vorher anmelden.
    */
   showFolders: message('explorer.show-folders', {
-    in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)),
+    in: v.pipe(v.array(entry), v.maxLength(MAX_SHOWN_FOLDERS)),
     reads: true
   }),
   listing: event('explorer.listing', listing),
@@ -57,7 +59,8 @@ export const explorer = {
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
    * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
-   * Eintrag noch gibt. `canOpenBeside`: ebenso „Rechts daneben öffnen“ und
+   * Eintrag noch gibt. `insertTitle`: der Name der Session, in die eingefügt
+   * wird; der Eintrag nennt ihn. `canOpenBeside`: ebenso „Rechts daneben öffnen“ und
    * „Darunter öffnen“ über `besideChosen`, mit der Seite des neuen Feldes. `newSession`: „Neue Session mit Datei…“ steht im Menü
    * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
    * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
@@ -67,8 +70,9 @@ export const explorer = {
    */
   showMenu: message('explorer.show-menu', {
     in: v.object({
-      path,
+      path: entry,
       canInsert: v.boolean(),
+      insertTitle: v.optional(v.pipe(v.string(), v.maxLength(MAX_INSERT_TITLE))),
       canOpenBeside: v.boolean(),
       inPane: v.optional(v.boolean()),
       newSession: v.boolean(),
@@ -81,6 +85,8 @@ export const explorer = {
   activateChosen: event('explorer.activate-chosen', v.string()),
   besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
   newSessionChosen: event('explorer.new-session-chosen', v.string()),
+  /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */
+  terminalChosen: event('explorer.terminal-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', v.string()),
   /**
@@ -88,7 +94,7 @@ export const explorer = {
    * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
    */
   delete: request('explorer.delete', {
-    in: v.object({ paths: v.pipe(v.array(filledPath), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
+    in: v.object({ paths: v.pipe(v.array(filledEntry), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
     out: deleteOutcomes
   })
 }

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  sessionWorktree,
-  tileWorktree,
-  worktreeStateWord
-} from '../../../../../src/renderer/src/sessions/worktree-facts'
-import type { WorktreeView } from '../../../../../src/shared/git/worktrees'
+import { sessionWorktree, tileWorktree, worktreeStateWord } from '@src/renderer/src/sessions/worktree-facts'
+import type { WorktreeView } from '@src/shared/git/worktrees'
 
 describe('Zustand eines Worktrees als Wort (Q11)', () => {
   it.each([

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spawnFailure } from '../../../../src/shared/util/spawn-failure'
+import { spawnFailure } from '@src/shared/util/spawn-failure'
 
 describe('spawnFailure', () => {
   it('nennt eine fehlende Datei „missing“', () => {

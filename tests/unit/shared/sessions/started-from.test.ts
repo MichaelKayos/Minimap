@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
-import { matchStarts, withStartedFrom } from '../../../../src/shared/sessions/started-from'
+import type { Session } from '@src/shared/session'
+import { matchStarts, withStartedFrom } from '@src/shared/sessions/started-from'
+import { session as buildSession } from '@tests/unit/builders'
+import { sid } from '@tests/fakes/session-id'
 
-const parentId = 'aaaaaaaa-0000-4000-8000-000000000001'
-const childId = 'b2818665-0000-4000-8000-000000000002'
+const parentId = sid('aaaaaaaa-0000-4000-8000-000000000001')
+const childId = sid('b2818665-0000-4000-8000-000000000002')
 const start = { attachId: 'b2818665', commandAt: 1_000_000, resultAt: 1_010_000 }
 const child = (createdAt?: number) => ({ id: childId, ids: [{ id: childId, createdAt }] })
 const parent = { id: parentId, ids: [{ id: parentId }] }
@@ -15,8 +17,8 @@ describe('Zuordnung der Starts zu Sessions', () => {
 
   it('erkennt die Session auch an einer früheren ID (nach /bg)', () => {
     const renamed = {
-      id: 'ffffffff-0000-4000-8000-000000000009',
-      ids: [{ id: 'ffffffff-0000-4000-8000-000000000009' }, { id: childId }]
+      id: sid('ffffffff-0000-4000-8000-000000000009'),
+      ids: [{ id: sid('ffffffff-0000-4000-8000-000000000009') }, { id: childId }]
     }
     expect(matchStarts([{ id: parentId, starts: [start] }], [parent, renamed])).toEqual({ [renamed.id]: parentId })
   })
@@ -31,7 +33,7 @@ describe('Zuordnung der Starts zu Sessions', () => {
 
   it('nimmt bei verschachtelten Aufrufen die innere Session, die zuletzt aufrief', () => {
     // Die äußere ruft `claude -p '… claude --bg …'` auf, die innere führt `claude --bg` aus.
-    const outerId = 'eeeeeeee-0000-4000-8000-000000000005'
+    const outerId = sid('eeeeeeee-0000-4000-8000-000000000005')
     const outer = {
       id: outerId,
       starts: [{ ...start, commandAt: start.commandAt - 20_000, resultAt: start.resultAt + 5_000 }]
@@ -47,7 +49,7 @@ describe('Zuordnung der Starts zu Sessions', () => {
   })
 
   it('lässt bei gleichem Zeitpunkt die erste Elternsession gelten, auch ohne Zeitpunkte', () => {
-    const otherId = 'cccccccc-0000-4000-8000-000000000003'
+    const otherId = sid('cccccccc-0000-4000-8000-000000000003')
     const other = { id: otherId, ids: [{ id: otherId }] }
     const first = { id: parentId, starts: [start] }
     const second = { id: otherId, starts: [start] }
@@ -66,7 +68,7 @@ describe('Zuordnung der Starts zu Sessions', () => {
   })
 
   it('nimmt ohne Aufruf den Zeitpunkt der Antwort', () => {
-    const otherId = 'cccccccc-0000-4000-8000-000000000003'
+    const otherId = sid('cccccccc-0000-4000-8000-000000000003')
     const answered = { id: otherId, starts: [{ attachId: start.attachId, resultAt: start.commandAt + 1 }] }
     expect(matchStarts([{ id: parentId, starts: [start] }, answered], [child()])).toEqual({ [childId]: otherId })
     const silent = { id: otherId, starts: [{ attachId: start.attachId }] }
@@ -74,7 +76,7 @@ describe('Zuordnung der Starts zu Sessions', () => {
   })
 
   it('ordnet mehrere Kinder aus mehreren Starts einer Session zu', () => {
-    const secondId = 'd0d0d0d0-0000-4000-8000-000000000004'
+    const secondId = sid('d0d0d0d0-0000-4000-8000-000000000004')
     const second = { id: secondId, ids: [{ id: secondId }] }
     const starts = [start, { ...start, attachId: 'd0d0d0d0' }]
     expect(matchStarts([{ id: parentId, starts }], [parent, child(), second])).toEqual({
@@ -85,12 +87,12 @@ describe('Zuordnung der Starts zu Sessions', () => {
 })
 
 function session(id: string, replaces?: string[]): Session {
-  return { id, cwd: '/p', lastActivity: 0, archived: false, replaces }
+  return buildSession({ id, cwd: '/p', ...(replaces ? { replaces } : {}) })
 }
 
 describe('startedFrom an den Sessions', () => {
   it('setzt es nur, wenn die Elternsession in der Liste steht, auch unter früherer ID', () => {
-    const pairs = { [childId]: parentId, 'x-ohne-eltern': 'fehlt' }
+    const pairs = { [childId]: parentId, 'x-ohne-eltern': sid('fehlt') }
     const sessions = [session('p-neu', [parentId]), session(childId), session('x-ohne-eltern')]
     const [first, second, third] = withStartedFrom(sessions, pairs)
     expect(first!.startedFrom).toBeUndefined()

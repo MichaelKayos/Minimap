@@ -1,13 +1,12 @@
 /**
  * Port „Menüs“ (technik/169): das Menü der App und Kontextmenüs. Ein
  * Kontextmenü ist eine Liste von Einträgen (Daten); heraus kommt die Kennung
- * der Wahl. Das Menü der App baut die Umsetzung aus `MenuActions` und
- * `MenuState` für ihr System, eine Aktion je Eintrag (bis Paket 3.1).
+ * der Wahl. Das Menü der App baut die Umsetzung aus dem Register, `MenuActions`
+ * und `MenuState` für ihr System.
  * Umgesetzt in `adapters/electron/menus.ts`.
  */
-import type { GoCommand } from '../../shared/contract/go'
+import type { MainCommandId, WindowCommandId } from '../../shared/app-menu-commands'
 import type { LanguageSetting, Messages } from '../../shared/i18n'
-import type { ZoomStep } from './app-windows'
 import type { Page } from './page'
 
 /** Ein Eintrag eines Kontextmenüs. `separated`: ein Strich davor. */
@@ -18,38 +17,25 @@ export interface PopupEntry<Id extends string = string> {
   separated?: boolean
 }
 
+/** Wo ein Befehl des App-Menüs gewählt wurde. */
+export interface MenuContext {
+  /** Die Seite des Fensters, in dem geklickt wurde, nicht das Fenster (technik/118); `null`: kein Fenster der App. */
+  page: Page | null
+  /** Bei einem Eintrag mit Häkchen: der neue Stand, den Electron schon gesetzt hat. */
+  checked: boolean
+}
+
 /**
- * Die Befehle des App-Menüs bekommen die Seite des Fensters, in dem geklickt
- * wurde, nicht das Fenster (technik/118); `null`: kein Fenster der App.
+ * Was ein Eintrag des App-Menüs auslöst. Welcher Befehl ans Fenster geht und
+ * welchen der Hauptprozess ausführt, sagt das Register (`window` in
+ * `shared/app-menu-commands.ts`, app-rahmen/49); die Umsetzung ordnet nichts einzeln zu.
  */
 export interface MenuActions {
-  newSession(page: Page | null): void
-  newSessionDialog(page: Page | null): void
-  fileSearch(page: Page | null): void
-  openFolder(page: Page | null): void
-  /** „Projekt einrichten …“ geht an das Fenster der Umgebung (setup-onboarding/01). */
-  setup(page: Page | null): void
-  /** „Speichern“ geht an die Vorschau des Fensters. */
-  save(page: Page | null): void
-  /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
-  setAutoSave(on: boolean): void
-  /** „Ansicht → Seitenleiste“: Das Fenster vorn klappt sie ein oder aus, im schmalen Fenster öffnet es die Schublade. */
-  toggleSidebar(page: Page | null): void
-  /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
-  go(page: Page | null, command: GoCommand): void
-  startPage(): void
-  startDiagnostics(): void
-  stopDiagnostics(): void
-  openDiagnosticFolder(): void
-  /** „Über Minimap“ unter Windows: die Versionen von Minimap, Electron und `claude`. */
-  about(page: Page | null): void
-  openLogFolder(): void
+  /** Ein Befehl mit `window: true`: geht an das Fenster, in dem gewählt wurde. */
+  toWindow(context: MenuContext, id: WindowCommandId): void
+  /** Ein Befehl, den der Hauptprozess ausführt (Tabelle in `menu/menu.ts`). */
+  run(context: MenuContext, id: MainCommandId): void
   setLanguage(setting: LanguageSetting): void
-  /**
-   * Vergrößern, Verkleinern, Originalgröße. Nicht über die Rollen von Electron:
-   * Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
-   */
-  zoom(page: Page | null, step: ZoomStep): void
 }
 
 /** Was das Menü außer den Befehlen braucht. */

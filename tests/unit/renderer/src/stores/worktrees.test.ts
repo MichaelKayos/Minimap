@@ -3,11 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import { useWorktreesStore } from '../../../../../src/renderer/src/stores/worktrees'
-import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { session } from '../../../builders'
-import { NO_WORKTREE } from '../../../../../src/renderer/src/sessions/worktree-choice'
+import { sid } from '@tests/fakes/session-id'
+import { NO_WORKTREE } from '@src/renderer/src/sessions/worktree-choice'
 
 let api: FakeApi
 beforeEach(() => {
@@ -122,7 +123,7 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
   it('läuft im Worktree schon eine Session, fragt der Start; „Neuen Worktree“ startet in einem neuen', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
     await store.start(request, undefined, { ticket: ticketPath, feature: 'board' })
     expect(store.busyQuestion).toMatchObject({ path: own.path, sessionId: 'a' })
@@ -142,7 +143,7 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
 
   it('jeder Start mit Auftrag im Worktree bekommt den Absatz für den Agenten, ein Schnellstart nicht (07, Q24)', async () => {
     const store = ready([own])
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const request = {
       folder: '',
       name: '',
@@ -174,7 +175,7 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
   it('„Neuen Worktree“ in der Rückfrage tauscht den Absatz des Dialogs für den besetzten Worktree aus', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const shown =
       'Du arbeitest im Worktree board-12 (Branch minimap/board/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst.'
     const request = {
@@ -199,7 +200,7 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
   it('„Trotzdem hier starten“ startet wie gedacht, „Abbrechen“ nichts; eine beendete Session fragt nicht', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
     await store.start(request)
     await store.answerBusy('cancel')
@@ -217,7 +218,7 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
   it('Schnellstart dort, wo man ist: im gezeigten Worktree, im Hauptordner ohne, im Raster nach der Voreinstellung', async () => {
     const store = ready([own])
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     // Ansicht eines Worktrees: dort, auch ohne Voreinstellung.
     expect(store.quickStartIn(own.path, false)).toBe(true)
     await flushPromises()
@@ -248,7 +249,7 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
 
   it('schließt die Auswahl und startet im vorhandenen Worktree', async () => {
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const store = useWorktreesStore()
     store.merge('/repo.worktrees/a')
     await store.startMerge('Worktree zusammenführen', 'Führe den Worktree a zusammen.')
@@ -268,7 +269,7 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
 
   it('läuft im Worktree schon eine Session, fragt es erst, ohne „Neuen Worktree“ und ohne Absatz (Q12)', async () => {
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     useSessionsStore().sessions = [
       session({ id: 'a', worktree: '/repo.worktrees/a', status: 'running', location: 'app' })
     ]

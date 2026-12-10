@@ -6,8 +6,9 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
+import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { fileProblem } from '../../shared/file-problem'
-import { basename, dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type { FileWatcher } from '../ports/file-watcher'
 import { collect } from '../../shared/util/collect'
 import {
@@ -28,13 +29,23 @@ import {
 } from '../../shared/workflow/templates'
 import type { EnvironmentFiles, TextVersion, UpdateOptions } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import { checkReference, writeOutcome, type WriteOutcome } from './write-queue'
+import { checkReference, writeOutcome, type WriteOutcome } from './entries'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
-export type TemplateStore = { origin: 'repo'; environmentPath: string } | { origin: 'local'; folder: string }
+export type TemplateStore = { origin: 'repo'; environmentPath: AbsolutePath } | LocalTemplates
+
+/**
+ * Der lokale Ordner als Wurzel und Eintrag für den Datei-Port: der Ordner
+ * darüber (`root`, der Benutzerdatenordner) und der Ordner selbst darin (`entry`).
+ */
+export interface LocalTemplates {
+  origin: 'local'
+  root: AbsolutePath
+  entry: EntryPath
+}
 
 /** Der Ordner der Repo-Vorlagen auf der Platte, auch wenn es ihn noch nicht gibt. */
-export const repoTemplatesFolder = (environmentPath: string): string =>
+export const repoTemplatesFolder = (environmentPath: AbsolutePath): string =>
   join(environmentPath, ...REPO_TEMPLATES_PATH.split('/'))
 
 /**
@@ -42,22 +53,22 @@ export const repoTemplatesFolder = (environmentPath: string): string =>
  * in der Umgebung, bei `local` im Ordner darüber. So gilt auch dort: Gelesen
  * und geschrieben wird nur, was nach dem Auflösen von Verweisen darin liegt.
  */
-function folderOf(store: TemplateStore): { root: string; entry: string } {
-  return store.origin === 'repo'
-    ? { root: store.environmentPath, entry: REPO_TEMPLATES_PATH }
-    : { root: dirname(store.folder), entry: basename(store.folder) }
+function folderOf(store: TemplateStore): { root: AbsolutePath; entry: EntryPath } {
+  return store.origin === 'repo' ? { root: store.environmentPath, entry: REPO_TEMPLATES_PATH } : store
 }
 
-/** Die Datei einer Vorlage, als Wurzel und Eintrag (`folderOf`). */
-function locate(store: TemplateStore, id: string): { root: string; entry: string } {
+/** Die Datei einer Vorlage, als Wurzel und Eintrag (`folderOf`); `undefined`, wenn `id` keinen Dateinamen ergibt. */
+function locate(store: TemplateStore, id: string): { root: AbsolutePath; entry: EntryPath } | undefined {
   const { root, entry } = folderOf(store)
-  return { root, entry: `${entry}/${templateFileName(id)}` }
+  const file = childEntry(entry, templateFileName(id))
+  return file && { root, entry: file }
 }
 
 /** Der Text einer Vorlagen-Datei und seine Version, wenn sie lesbar ist und im Ordner liegt. */
 async function readFileOf(files: EnvironmentFiles, store: TemplateStore, id: string): Promise<TextVersion | undefined> {
-  const { root, entry } = locate(store, id)
-  const read = await files.readText(root, entry)
+  const file = locate(store, id)
+  if (!file) return undefined
+  const read = await files.readText(file.root, file.entry)
   return 'text' in read ? read : undefined
 }
 
@@ -93,28 +104,29 @@ export async function readTemplates(
 /** Die Vorlagen aus dem geöffneten Ordner und aus dem lokalen Ordner, noch nicht zusammengeführt. */
 export async function readTemplateLists(
   files: EnvironmentFiles,
-  environmentPath: string,
-  localFolder: string
+  environmentPath: AbsolutePath,
+  localStore: LocalTemplates
 ): Promise<TemplateLists> {
   const [repo, local] = await Promise.all([
     readTemplates(files, { origin: 'repo', environmentPath }),
-    readTemplates(files, { origin: 'local', folder: localFolder })
+    readTemplates(files, localStore)
   ])
   return { repo: repo.templates, local: local.templates, invalid: [...repo.invalid, ...local.invalid] }
 }
 
 /** Ob der Ort einer Datei taugt: gültige ID und, im Repository, kein Verweis nach draußen. */
 async function allowed(files: EnvironmentFiles, store: TemplateStore, id: string): Promise<boolean> {
-  if (!isTemplateId(id)) return false
-  const { root, entry } = locate(store, id)
+  const file = locate(store, id)
+  if (!isTemplateId(id) || !file) return false
   // Auch `.minimap` und `templates` dürfen nicht über einen Verweis nach draußen führen.
-  return store.origin === 'local' || (await checkReference(files, root, entry)) !== undefined
+  return store.origin === 'local' || (await checkReference(files, file.root, file.entry)) !== undefined
 }
 
 /** Gibt es dort etwas, und ist es eine normale Datei (kein Verweis, kein Ordner)? */
 async function existing(files: EnvironmentFiles, store: TemplateStore, id: string): Promise<'none' | 'file' | 'other'> {
-  const { root, entry } = locate(store, id)
-  const found = await files.kind(root, entry, { follow: false })
+  const file = locate(store, id)
+  if (!file) return 'other'
+  const found = await files.kind(file.root, file.entry, { follow: false })
   if (typeof found === 'object') return found.reason === 'missing' ? 'none' : 'other'
   return found === 'file' ? 'file' : 'other'
 }
@@ -140,8 +152,9 @@ export async function writeTemplate(
   content: TemplateContent,
   expected?: string | null
 ): Promise<TemplateWriteResult> {
-  if (!(await allowed(files, store, id))) return { kind: 'refused' }
-  const { root, entry } = locate(store, id)
+  const file = locate(store, id)
+  if (!file || !(await allowed(files, store, id))) return { kind: 'refused' }
+  const { root, entry } = file
   const text = serializeTemplate(content)
   const folder = await files.makeFolder(root, folderOf(store).entry, { parents: true })
   if (typeof folder === 'object') return templateOutcome(writeOutcome(folder, entry), id, store)
@@ -166,8 +179,9 @@ export async function deleteTemplate(
   id: string,
   expected?: string
 ): Promise<TemplateDeleteResult> {
-  if (!(await allowed(files, store, id))) return { kind: 'refused' }
-  const { root, entry } = locate(store, id)
+  const file = locate(store, id)
+  if (!file || !(await allowed(files, store, id))) return { kind: 'refused' }
+  const { root, entry } = file
   // Erneut, unmittelbar vor dem Löschen: Inzwischen kann ein Ordner des Pfads ein Verweis nach draußen sein.
   if (!(await allowed(files, store, id))) return { kind: 'refused' }
   const found = await existing(files, store, id)

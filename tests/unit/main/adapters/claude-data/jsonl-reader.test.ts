@@ -2,9 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import summaryCases from '../../../../../fixtures/claude-data/expected/summary.json'
-import lines from '../../../../../fixtures/claude-data/lines.json'
-import { readTranscriptSummary, summarizeTranscript } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
+import summaryCases from '@fixtures/claude-data/expected/summary.json'
+import lines from '@fixtures/claude-data/lines.json'
+import {
+  readTranscriptJob,
+  readTranscriptSummary,
+  summarizeTranscript
+} from '@src/main/adapters/claude-data/jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
 
@@ -216,5 +220,53 @@ describe('Aus der Datei lesen', () => {
     expect(await readTranscriptSummary(join(folder, 'fehlt.jsonl'))).toEqual({})
     expect(await readTranscriptSummary(fileWith('leer.jsonl', ''))).toEqual({})
     expect(await readTranscriptSummary(folder)).toEqual({})
+  })
+})
+
+describe('Job einer Session im Hintergrund', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'minimap-job-'))
+  afterAll(() => rmSync(folder, { recursive: true, force: true }))
+  const write = (name: string, ...entries: object[]): string => {
+    const file = join(folder, name)
+    writeFileSync(file, transcript(...entries.map((entry) => JSON.stringify(entry))))
+    return file
+  }
+  const snapshot = (path: string) => ({
+    type: 'attachment',
+    sessionKind: 'bg',
+    attachment: {
+      type: 'prompt_snapshot',
+      systemPrompt: [`Use \`$CLAUDE_JOB_DIR/tmp\` (\`${path}\`) for temporary files.`]
+    }
+  })
+  const answer = {
+    type: 'assistant',
+    sessionKind: 'bg',
+    message: { role: 'assistant', content: [{ type: 'text', text: 'Fertig.' }] }
+  }
+
+  it('liest ihn aus dem Prompt-Schnappschuss, auch mit Windows-Pfad', async () => {
+    expect(await readTranscriptJob(write('mac.jsonl', snapshot('/Users/a/.claude/jobs/3BCD584A/tmp'), answer))).toEqual(
+      { job: '3bcd584a', settled: true }
+    )
+    expect(await readTranscriptJob(write('win.jsonl', snapshot('C:\\Users\\a\\.claude\\jobs\\0b2bcfa8\\tmp')))).toEqual(
+      { job: '0b2bcfa8', settled: true }
+    )
+  })
+
+  it('sucht nach der ersten Antwort nicht weiter, liest aber eine halb geschriebene Datei neu', async () => {
+    expect(await readTranscriptJob(write('ohne.jsonl', answer, snapshot('/x/jobs/3bcd584a/tmp')))).toEqual({
+      settled: true
+    })
+    expect(
+      await readTranscriptJob(write('anfang.jsonl', { type: 'user', message: { role: 'user', content: 'Hallo' } }))
+    ).toEqual({ settled: false })
+  })
+
+  it('erkennt Zeilen aus dem Hintergrund', () => {
+    expect(summarizeTranscript(transcript(JSON.stringify(answer))).background).toBe(true)
+    expect(
+      summarizeTranscript(transcript(JSON.stringify({ ...answer, sessionKind: undefined }))).background
+    ).toBeUndefined()
   })
 })

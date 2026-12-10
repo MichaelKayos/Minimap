@@ -1,7 +1,6 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
 import type { FileProblem } from '../file-problem'
-import { BACKLOG_SECTIONS, type BacklogSection } from '../workflow/backlog'
 import {
   isEpicId,
   MAX_COLUMN_TITLE,
@@ -19,7 +18,6 @@ import {
   MAX_TICKET_IMAGES,
   ticketImageTypes,
   triageStatuses,
-  type BoardPreferences,
   type CreateResult,
   type EpicAssignment,
   type TicketImageFile,
@@ -47,7 +45,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, fileProblemFields, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import { bytes, entry, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -116,6 +114,10 @@ const change = schemaOf<TicketChange>()(
     v.object({ kind: v.literal('addReference'), path: filledPath }),
     v.object({ kind: v.literal('removeReference'), path: filledPath }),
     v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) }),
+    v.object({
+      kind: v.literal('unlinkSession'),
+      sessionIds: v.pipe(v.array(sessionId), v.minLength(1), v.maxLength(50))
+    }),
     v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
   ])
 )
@@ -153,7 +155,7 @@ const templateContent = schemaOf<TemplateContent>()(
 const rootProblem = schemaOf<RootProblem>()(v.picklist(['invalid', 'outside', 'missing', 'not-folder', 'unreadable']))
 
 const ticket = v.object({
-  path: v.string(),
+  path: entry,
   feature: v.string(),
   number: v.string(),
   title: v.string(),
@@ -165,7 +167,7 @@ const ticket = v.object({
   blockedBy: v.array(v.string()),
   criteria: v.array(v.object({ checked: v.boolean(), label: v.string() })),
   references: v.array(v.string()),
-  sessions: v.array(v.string()),
+  sessions: v.array(sessionId),
   archivedFrom: v.string(),
   resolvedFrom: v.string(),
   sunsetFrom: v.string(),
@@ -185,7 +187,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
     features: v.array(
       v.object({
         id: v.string(),
-        path: v.string(),
+        path: entry,
         title: v.string(),
         description: v.string(),
         hasSpec: v.boolean(),
@@ -194,6 +196,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         sunset: v.boolean(),
         sunsetReason: v.string(),
         epic: v.string(),
+        sessions: v.array(sessionId),
         specHash: v.string()
       })
     ),
@@ -213,15 +216,6 @@ const configState = schemaOf<WorkflowConfigState>()(
 )
 
 const failed = v.object({ kind: v.literal('failed'), ...fileProblemFields })
-
-const boardPreferences = schemaOf<BoardPreferences>()(
-  v.object({
-    openOnly: v.boolean(),
-    layout: v.picklist(['board', 'list']),
-    ticketSession: v.optional(v.boolean()),
-    bugSession: v.optional(v.boolean())
-  })
-)
 
 const ticketWriteResult = schemaOf<TicketWriteResult>()(
   v.variant('kind', [
@@ -332,11 +326,17 @@ const seedEntries = schemaOf<SeedEntry[]>()(
   )
 )
 
-/** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
+/**
+ * Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die
+ * Spalte, in die es dabei wechselt. Mit `feature` (sessions/54) ist `path` der
+ * Ordner eines Features und die Session soll ans Feature selbst.
+ */
 export interface PendingLink {
-  sessionId: string
+  /** Die Marke `SessionId`, wie das Schema `sessionId` sie liest. */
+  sessionId: v.InferOutput<typeof sessionId>
   path: string
   stage?: string | undefined
+  feature?: true | undefined
 }
 
 export type SaveConfigResult =
@@ -359,7 +359,14 @@ type StoreInRepoResult =
   | ({ kind: 'failed' } & FileProblem)
 
 const pendingLinks = schemaOf<PendingLink[]>()(
-  v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) }))
+  v.array(
+    v.object({
+      sessionId,
+      path: v.string(),
+      stage: v.optional(v.string()),
+      feature: v.optional(v.literal(true))
+    })
+  )
 )
 
 const saveConfigResult = schemaOf<SaveConfigResult>()(
@@ -406,45 +413,11 @@ export const workflow = {
   storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: storeInRepoResult }),
   /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
   configChanged: event('workflow.config-changed', configState),
-  /**
-   * „Nur offene“, Board oder Liste und die letzte Wahl „Danach gleich eine
-   * Session starten“ je Dialog: gilt für alle Boards, gemerkt in den
-   * Einstellungen des Nutzers.
-   */
-  preferences: request('workflow.preferences', { in: none, out: boardPreferences, reads: true }),
-  setPreferences: message('workflow.set-preferences', {
-    in: v.partial(
-      v.object({
-        openOnly: v.boolean(),
-        layout: v.picklist(['board', 'list']),
-        ticketSession: v.boolean(),
-        bugSession: v.boolean()
-      })
-    )
-  }),
-  /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
-  preferencesChanged: event('workflow.preferences-changed', boardPreferences),
-  /**
-   * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,
-   * Entscheidung 5), gemerkt in den Einstellungen des Nutzers (technik/144); leer, solange nichts gewählt ist.
-   */
-  backlogCollapsed: request('workflow.backlog-collapsed', {
-    in: none,
-    out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))),
-    reads: true
-  }),
-  /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
-  setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
-    in: v.object({
-      environment: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)),
-      sections: v.pipe(v.array(v.picklist(BACKLOG_SECTIONS)), v.maxLength(BACKLOG_SECTIONS.length))
-    })
-  }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
-    in: v.object({ path: filledPath, hash: text(128), change }),
+    in: v.object({ path: filledEntry, hash: text(128), change }),
     out: ticketWriteResult
   }),
   createTicket: request('workflow.create-ticket', {
@@ -517,6 +490,26 @@ export const workflow = {
     out: featureEditResult
   }),
   /**
+   * Verknüpft eine Session mit dem Feature selbst (sessions/54): ergänzt
+   * `sessions:` in seiner `spec.md` oder legt sie an. Ohne `hash`: Die
+   * Verknüpfung ergänzt nur und gilt für den Stand beim Schreiben.
+   */
+  linkFeatureSession: request('workflow.link-feature-session', {
+    in: v.object({ feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)), sessionId }),
+    out: featureEditResult
+  }),
+  /**
+   * Löst eine Session vom Feature selbst (sessions/55): entfernt ihre IDs
+   * (heutige und frühere) aus `sessions:` der `spec.md`; ohne `hash`, wie das Verknüpfen.
+   */
+  unlinkFeatureSession: request('workflow.unlink-feature-session', {
+    in: v.object({
+      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      sessionIds: v.pipe(v.array(sessionId), v.minLength(1), v.maxLength(50))
+    }),
+    out: featureEditResult
+  }),
+  /**
    * Setzt `epic:` in der `spec.md` von Features (`epic` leer: entfernt es) und
    * sonst nichts, je Feature nur über den gelesenen Stand `hash`. Das Ergebnis
    * sagt je Feature, was geschah (workflow-board/50).
@@ -553,7 +546,12 @@ export const workflow = {
    */
   pendingLinks: request('workflow.pending-links', { in: none, out: pendingLinks, reads: true }),
   rememberLink: message('workflow.remember-link', {
-    in: v.object({ sessionId, path: filledPath, stage: v.optional(columnId) })
+    in: v.object({
+      sessionId,
+      path: filledPath,
+      stage: v.optional(columnId),
+      feature: v.optional(v.literal(true))
+    })
   }),
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */

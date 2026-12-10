@@ -6,13 +6,14 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
+import { type AbsolutePath, childEntry, ROOT_ENTRY } from '../../shared/brands'
 import type { FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { configText, parsedJson, parseRepoConfig } from '../../shared/workflow/repo-config'
 import { REPO_CONFIG_PATH, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import type { AppData } from '../ports/app-data'
 import { workflowConfig, workflowDefaults } from './config-store'
-import { writeOutcome, type WriteOutcome } from './write-queue'
+import { writeOutcome, type WriteOutcome } from './entries'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 type RepoRead =
@@ -23,7 +24,7 @@ type RepoRead =
 /** Liest `.minimap/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
 export async function readRepoConfig(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   language: Language
 ): Promise<RepoRead> {
   const read = await files.readText(environmentPath, REPO_CONFIG_PATH)
@@ -40,7 +41,7 @@ export async function readRepoConfig(
 export async function workflowConfigState(
   data: AppData,
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   language: Language
 ): Promise<WorkflowConfigState> {
   const repo = await readRepoConfig(files, environmentPath, language)
@@ -69,7 +70,7 @@ type RepoWriteResult =
  */
 export async function writeRepoConfig(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   config: WorkflowConfig,
   expected: string | null,
   withPrompts = true,
@@ -77,7 +78,7 @@ export async function writeRepoConfig(
 ): Promise<RepoWriteResult> {
   if (expected === null) {
     // Auch `.minimap` darf nicht über einen Verweis nach draußen führen; das prüft der Port.
-    const folder = await files.makeFolder(environmentPath, REPO_CONFIG_PATH.split('/')[0]!, { parents: true })
+    const folder = await files.makeFolder(environmentPath, childEntry(ROOT_ENTRY, '.minimap'), { parents: true })
     if (typeof folder === 'object') return repoOutcome(writeOutcome(folder, REPO_CONFIG_PATH))
   }
   // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft `expect`.

@@ -2064,15 +2064,14 @@
       ]
     },
     {
-      "note": "Lücke terminal/32: Ist die neue ID nach /clear schon offen, laufen kurz zwei attach für denselben Job",
-      "knownGap": "terminal/32",
+      "note": "/clear, die neue ID ist schon offen (ihr Anhängen läuft): Der Hauptprozess meldet den Wechsel (cleared); das alte attach endet, das neue startet erst danach. Die Meldung der Kachel danach ändert nichts (terminal/32)",
       "steps": [
         {
           "event": {
             "type": "terminal",
             "event": {
               "type": "attach",
-              "sessionId": "neu",
+              "sessionId": "alt",
               "owner": 1,
               "size": {
                 "cols": 80,
@@ -2083,7 +2082,7 @@
           "effects": [
             {
               "kind": "spawn",
-              "sessionId": "neu",
+              "sessionId": "alt",
               "pty": 1,
               "size": {
                 "cols": 80,
@@ -2105,35 +2104,83 @@
           "event": {
             "type": "terminal",
             "event": {
-              "type": "attach",
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "cleared",
               "sessionId": "alt",
-              "owner": 1,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
+              "movedTo": "neu"
             }
           },
           "effects": [
             {
-              "kind": "spawn",
-              "sessionId": "alt",
-              "pty": 2,
-              "size": {
-                "cols": 80,
-                "rows": 24
-              }
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
             },
             {
               "kind": "set-timer",
-              "pty": 2,
-              "timer": "show-all",
-              "ms": 10000
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
             },
             {
               "kind": "changed"
             }
           ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": []
         },
         {
           "event": {
@@ -2145,23 +2192,194 @@
               "movedTo": "neu"
             }
           },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              }
+            }
+          },
           "effects": [
             {
               "kind": "clear-timer",
-              "pty": 2,
-              "timer": "show-all"
+              "timer": "force",
+              "pty": 1
             },
             {
-              "kind": "end-output",
-              "pty": 2
+              "kind": "settled",
+              "pty": 1
             },
             {
-              "kind": "kill",
-              "mode": "hangup",
-              "pty": 2
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "neu",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
             },
             {
               "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Neuladen (terminal/48): Die Reservierung des Fensters endet wie beim Schließen, seine Shell bleibt mit Frist; beim Schließen endet sie",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "shell-open",
+              "owner": 1,
+              "shellId": "a",
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         }

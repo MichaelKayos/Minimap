@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ignoredPreview, keptBranches, lostSessions } from '../../../../../src/renderer/src/sessions/worktree-cleanup'
+import { ignoredPreview, keptBranches, lostSessions } from '@src/renderer/src/sessions/worktree-cleanup'
 import { session } from '../../../builders'
 
 describe('Sessions, die sich nach dem Aufräumen nicht mehr fortsetzen lassen (Q18)', () => {

@@ -8,9 +8,9 @@ import type { DialogHost } from '../ports/host-dialog'
 import type { AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
 import { messages } from '../../shared/i18n/current'
-import { watchPageHealth } from '../page/page-health'
+import { watchPageHealth, type PageTrouble, type TroubleAnswer } from '../page/page-health'
 import { environments as contract } from '../../shared/contract/environments'
-import type { Environment, RecentEnvironment } from '../../shared/environment'
+import type { RecentEnvironment } from '../../shared/environment'
 import { publish } from '../page/publish'
 import type { AppLanguage } from '../i18n'
 import { windowTitle } from './attention'
@@ -19,7 +19,7 @@ import { rememberWindowState, windowStateOf } from './window-state-store'
 import type { Leave } from './leave'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
-import type { WindowRegistry } from '../ports/window-registry'
+import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 import { createAttention } from './attention-window'
 import { createWindowTitles } from './window-title'
 import type { AppWindow, Rectangle, WindowHost, WindowState, ZoomStep } from '../ports/app-windows'
@@ -29,13 +29,18 @@ import type { PlatformId } from '../ports/host-platform'
 export interface WindowParts {
   /** Das System, für Symbol und Zeichen am Fenster. */
   host: PlatformId
-  appFiles: Pick<AppFiles, 'info' | 'bundled'>
+  appFiles: Pick<AppFiles, 'info' | 'bundled' | 'logFolder'>
   appData: AppData
   language: Pick<AppLanguage, 'chosenLanguage'>
   dialog: Pick<DialogHost, 'message'>
   scopeOf: ScopeOf
   /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
   leave: Pick<Leave, 'askToLeave'>
+  /**
+   * Nach der Frage nach ungespeicherten Änderungen: `true`, wenn das Fenster schließen darf,
+   * obwohl in seinen Shells Programme laufen; ohne solche ohne Frage (terminal/44).
+   */
+  mayCloseShells(page: Page): Promise<boolean>
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -49,19 +54,24 @@ export interface WindowParts {
 
 export function createWindows(
   native: WindowHost,
-  { host, appFiles, appData, language, dialog, scopeOf, leave, log, workAreas, quitting }: WindowParts
+  { host, appFiles, appData, language, dialog, scopeOf, leave, mayCloseShells, log, workAreas, quitting }: WindowParts
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
   const { showAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
-  const environmentWindows = new Map<string, { window: AppWindow; environment: Environment }>()
+  const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
+
+  /** Seiten, deren Shells schon gefragt sind, nach ihrer `id`: Das nächste Schließen fragt nicht noch einmal danach. */
+  const shellsAsked = new Set<number>()
 
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
-   * Änderungen nach. Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt
-   * es offen.
+   * Änderungen nach, danach bei Shells, in denen ein Programm läuft (terminal/44).
+   * Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt es offen.
+   * Ein Wechsel der Umgebung fragt nach den Shells schon vor dem Öffnen
+   * (Entscheidung 18) und schließt dann mit `shellsAsked` (`closePage`).
    */
   function askBeforeClosing(window: AppWindow): void {
     let confirmed = false
@@ -69,14 +79,19 @@ export function createWindows(
     window.on('close', (event) => {
       if (quitting() || confirmed) return
       event.preventDefault()
+      // Gilt nur für dieses eine Schließen, auch wenn schon eine Frage aussteht; ein abgelehntes fragt beim nächsten Mal wieder.
+      const skipShells = shellsAsked.delete(window.page.id)
       if (asking) return
       asking = true
       void leave
         .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
-          confirmed = true
-          window.close()
+          return (skipShells ? Promise.resolve(true) : mayCloseShells(window.page)).then((shellsAllowed) => {
+            if (!shellsAllowed || window.isDestroyed()) return
+            confirmed = true
+            window.close()
+          })
         })
         .catch((error: unknown) => log.error('Fenster schließen', error))
         .finally(() => (asking = false))
@@ -106,25 +121,39 @@ export function createWindows(
     // Titel und Fortschritt gelten nach der `id` der Seite; nach `closed` ist sie nicht mehr zu lesen.
     const pageId = window.page.id
     window.on('closed', () => titles.forgetTitle(pageId))
-    // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
+    // Nach einem Absturz, beim Hängen und wenn das Laden scheitert nicht leer stehen bleiben (A15, technik/182).
     watchPageHealth(
       window.page,
-      async () => {
-        const text = messages().dialogs.crash
-        const answer = await dialog.message(window.page, {
-          kind: 'error',
-          message: text.message,
-          detail: text.detail,
-          buttons: [text.reload, text.close],
-          defaultId: 0,
-          cancelId: 1
-        })
-        return answer === 0 ? 'reload' : 'close'
-      },
+      (trouble) => askAboutPage(window.page, trouble),
       () => window.close(),
       log
     )
     return window
+  }
+
+  /** Die Rückfrage über dem Fenster: neu laden, oder schließen bzw. bei einer hängenden Seite warten. */
+  async function askAboutPage(page: Page, trouble: PageTrouble): Promise<TroubleAnswer> {
+    const text = messages().dialogs
+    const { message, detail, reload, other, otherAnswer } =
+      trouble === 'crashed'
+        ? { ...text.crash, other: text.crash.close, otherAnswer: 'close' as const }
+        : trouble === 'unresponsive'
+          ? { ...text.unresponsive, other: text.unresponsive.wait, otherAnswer: 'wait' as const }
+          : {
+              ...text.loadFailed,
+              detail: text.loadFailed.detail(appFiles.logFolder()),
+              other: text.loadFailed.close,
+              otherAnswer: 'close' as const
+            }
+    const answer = await dialog.message(page, {
+      kind: 'error',
+      message,
+      detail,
+      buttons: [reload, other],
+      defaultId: 0,
+      cancelId: 1
+    })
+    return answer === 0 ? 'reload' : otherAnswer
   }
 
   /** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
@@ -147,7 +176,7 @@ export function createWindows(
    * Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn,
    * und `opened` ist `false`.
    */
-  function showEnvironmentWindow(environment: Environment): { page: Page; opened: boolean } {
+  function showEnvironmentWindow(environment: OpenEnvironment): { page: Page; opened: boolean } {
     const open = environmentWindows.get(environment.path)
     if (open) {
       open.window.bringToFront()
@@ -165,6 +194,11 @@ export function createWindows(
   /** Zoomt das Fenster der Seite aus dem Menü; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
   function zoomPage(page: Pick<Page, 'id'>, step: ZoomStep): void {
     native.zoom(page, step)
+  }
+
+  /** Die Entwicklerwerkzeuge der Seite, aus dem Menü „Diagnose“ (technik/182). */
+  function openDevTools(page: Pick<Page, 'id'>): void {
+    native.openDevTools(page)
   }
 
   function updateStartWindow(environments: RecentEnvironment[]): void {
@@ -203,8 +237,11 @@ export function createWindows(
       return startWindow?.page ?? null
     },
 
-    closePage(pageId) {
-      native.ofPage({ id: pageId })?.close()
+    closePage(pageId, { shellsAsked: asked = false } = {}) {
+      const window = native.ofPage({ id: pageId })
+      if (!window) return
+      if (asked) shellsAsked.add(pageId)
+      window.close()
     },
 
     setProgress(pageId, text) {
@@ -233,6 +270,7 @@ export function createWindows(
     showStartWindow,
     showEnvironmentWindow,
     zoomPage,
+    openDevTools,
     updateStartWindow
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTO_SAVE_DELAY_MS, createAutoSaver } from '../../../../../src/renderer/src/preview/auto-saver'
+import { AUTO_SAVE_DELAY_MS, createAutoSaver } from '@src/renderer/src/preview/auto-saver'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())

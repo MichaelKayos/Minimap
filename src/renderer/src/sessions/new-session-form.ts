@@ -1,5 +1,5 @@
 import type { Effort, Model, NewSessionRequest, PermissionMode } from '../../../shared/new-session'
-import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
+import type { DialogPreset, SessionLink } from './dialog-preset'
 
 /** Die Eingaben des Dialogs; `''` steht in jeder Auswahl für „Standard“. */
 export interface NewSessionInput {
@@ -75,10 +75,18 @@ export function withSetup(
   return { ...request, worktree: setup === undefined ? { kind: 'existing', path } : { kind: 'existing', path, setup } }
 }
 
-/** Mit welchem Ticket die neue Session verknüpft wird, und ob es dabei die Spalte wechselt. */
-export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): TicketLink | undefined {
+/**
+ * Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein
+ * Ticket dabei die Spalte wechselt. Ohne Ticket-Vorgabe gilt die Wahl im Feld
+ * „Verknüpfen mit“ (`picked`, sessions/60), die mit `preset.link` beginnt.
+ */
+export function ticketLinkFor(
+  preset: DialogPreset | undefined,
+  moveTicket: boolean,
+  picked: SessionLink | undefined
+): SessionLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }
-  return preset?.link
+  return picked
 }
 
 /** Strg+Enter (auf dem Mac Cmd+Enter) startet, einmal je Druck und nicht mitten in einer Texteingabe per IME. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeStyle, nodeStyle } from '../../../../../src/renderer/src/canvas/style'
+import { edgeStyle, nodeStyle } from '@src/renderer/src/canvas/style'
 
 describe('nodeStyle', () => {
   it('nimmt Standardwerte ohne Angabe und bei Fremdem', () => {

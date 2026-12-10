@@ -2,7 +2,7 @@
 /** Unter dem Basisordner in „Workflow konfigurieren“: was die Prüfung ergab, oder der Hinweis, solange sie läuft. */
 import type { RootProblem } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{
   root: string
@@ -26,14 +26,9 @@ const t = useMessages()
       {{ t.workflow.features.rootProblem(root, problem) }}
       <template v-if="problem === 'missing'"> {{ t.workflow.features.missingRootHint }}</template>
     </template>
-    <template v-else-if="checked"><AppIcon name="check" /> {{ t.workflow.config.rootOk }}</template>
+    <template v-else-if="checked"><AppIcon name="check" class="small" /> {{ t.workflow.config.rootOk }}</template>
     <template v-else>{{ t.workflow.config.rootHint }}</template>
   </small>
 </template>
 
-<style scoped>
-.workflow-config small.root-state .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-</style>
+<style scoped></style>

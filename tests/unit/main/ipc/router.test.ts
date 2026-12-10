@@ -1,14 +1,14 @@
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
-import { event, message, none, request, nothing } from '../../../../src/shared/contract/define'
-import { environments } from '../../../../src/shared/contract/environments'
-import { sessions } from '../../../../src/shared/contract/sessions'
-import { terminal } from '../../../../src/shared/contract/terminal'
-import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../../../src/shared/contract/values'
-import { Failed, remoteFailure } from '../../../../src/shared/failure'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { IpcEventLike, RouterIpc } from '../../../../src/main/ports/app-shell'
-import { createRouter } from '../../../../src/main/ipc/router'
+import { event, message, none, request, nothing } from '@src/shared/contract/define'
+import { environments } from '@src/shared/contract/environments'
+import { sessions } from '@src/shared/contract/sessions'
+import { terminal } from '@src/shared/contract/terminal'
+import { MAX_NAME, MAX_TERMINAL_TEXT } from '@src/shared/contract/values'
+import { Failed, remoteFailure } from '@src/shared/failure'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { IpcEventLike, RouterIpc } from '@src/main/ports/app-shell'
+import { createRouter } from '@src/main/ipc/router'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */
 function fakeIpc() {
@@ -174,7 +174,7 @@ describe('Router für Anfragen', () => {
     expect(log).toHaveBeenCalledTimes(1)
     expect(log).toHaveBeenCalledWith('Anfrage test.open', thrown)
     // Über IPC geht er als `unexpected`; was die Oberfläche daraus zeigt, prüft
-    // `tests/unit/renderer/src/shell/readable-error.test.ts` mit demselben Text.
+    // `tests/unit/renderer/src/errors/readable-error.test.ts` mit demselben Text.
     expect(remoteFailure(rejected)).toEqual({ kind: 'unexpected', message: thrown.message })
   })
 

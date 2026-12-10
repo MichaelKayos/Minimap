@@ -4,6 +4,8 @@
  * selbst: Daten von außen kann jedes Programm beliebig füllen.
  */
 import type { PaneId } from '../../../shared/pane'
+import type { NewKind } from '../sessions/session-picker'
+import type { SessionId } from '../../../shared/brands'
 
 const DRAG_TYPE = 'application/x-minimap-file'
 
@@ -51,9 +53,9 @@ export function droppedPath(data: DataTransfer | null): string | undefined {
 const SESSION_TYPE = 'application/x-minimap-session'
 
 /** Der neueste Zug einer Session aus dem Popup, mit eigener Marke. */
-let latestSession: { token: string; sessionId: string } | undefined
+let latestSession: { token: string; sessionId: SessionId } | undefined
 
-export function startSessionDrag(data: DataTransfer, sessionId: string): void {
+export function startSessionDrag(data: DataTransfer, sessionId: SessionId): void {
   latestSession = { token: crypto.randomUUID(), sessionId }
   data.setData(SESSION_TYPE, latestSession.token)
   data.effectAllowed = 'move'
@@ -71,25 +73,41 @@ export function startPaneDrag(data: DataTransfer, pane: PaneId): void {
   data.effectAllowed = 'move'
 }
 
-/** Datei, Session oder Feld: das nehmen die Randzonen an, einen Ordner nicht. */
+const NEW_TYPE = 'application/x-minimap-new'
+
+/** Der neueste Zug einer der Karten „Neue Session“ und „Neues Terminal“ aus dem Popup (terminal/56). */
+let latestNew: { token: string; what: NewKind } | undefined
+
+/** Eine der beiden neuen Karten wird gezogen: Am Rand öffnet sie sich wie mit einer Seite gewählt. */
+export function startNewDrag(data: DataTransfer, what: NewKind): void {
+  latestNew = { token: crypto.randomUUID(), what }
+  data.setData(NEW_TYPE, latestNew.token)
+  data.effectAllowed = 'move'
+}
+
+/** Was am Rand losgelassen wird: eine Datei, eine Session, ein Feld oder etwas Neues (`fresh`). */
+export type Dropped = { path: string } | { sessionId: SessionId } | { pane: PaneId } | { fresh: NewKind }
+
+/** Datei, Session, Feld oder etwas Neues: das nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {
   return (
     (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) ||
     !!data?.types.includes(SESSION_TYPE) ||
-    !!data?.types.includes(PANE_TYPE)
+    !!data?.types.includes(PANE_TYPE) ||
+    !!data?.types.includes(NEW_TYPE)
   )
 }
 
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
-export function droppedTarget(
-  data: DataTransfer | null
-): { path: string } | { sessionId: string } | { pane: PaneId } | undefined {
+export function droppedTarget(data: DataTransfer | null): Dropped | undefined {
   const path = droppedPath(data)
   if (path !== undefined) return { path }
   const paneToken = data?.getData(PANE_TYPE)
   if (paneToken && paneToken === latestPane?.token) return { pane: latestPane.pane }
   const token = data?.getData(SESSION_TYPE)
   if (token && token === latestSession?.token) return { sessionId: latestSession.sessionId }
+  const newToken = data?.getData(NEW_TYPE)
+  if (newToken && newToken === latestNew?.token) return { fresh: latestNew.what }
   return undefined
 }
 

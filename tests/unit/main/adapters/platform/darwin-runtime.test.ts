@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  parseClaudeRuntime,
-  RESOLVE_SCRIPT,
-  type ClaudeRuntime
-} from '../../../../../src/main/adapters/platform/darwin-runtime'
+import { parseClaudeRuntime, RESOLVE_SCRIPT, type ClaudeRuntime } from '@src/main/adapters/platform/darwin-runtime'
 
 /** Ausgabe des Skripts und erwartete Laufzeit, auch für eine zweite Implementierung (technik/62). */
 interface RuntimeCase {

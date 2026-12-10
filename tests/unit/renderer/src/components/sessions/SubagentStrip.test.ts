@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Subagent } from '../../../../../../src/shared/session'
-import SubagentStrip from '../../../../../../src/renderer/src/components/sessions/SubagentStrip.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Subagent } from '@src/shared/session'
+import SubagentStrip from '@src/renderer/src/components/sessions/SubagentStrip.vue'
 
 const subagents: Subagent[] = [
   { id: 'a', name: 'general-purpose · Review Tickets', status: 'finished' },

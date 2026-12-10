@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { ARROWS } from '../../../../../../src/shared/canvas/model'
-import CanvasMarkers from '../../../../../../src/renderer/src/components/canvas/CanvasMarkers.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { ARROWS } from '@src/shared/canvas/model'
+import CanvasMarkers from '@src/renderer/src/components/canvas/CanvasMarkers.vue'
 
 describe('CanvasMarkers', () => {
   it('legt je Farbe neun Spitzen mit eindeutiger Kennung an', () => {

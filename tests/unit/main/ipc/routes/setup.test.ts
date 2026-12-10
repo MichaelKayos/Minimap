@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
-import { setup } from '../../../../../src/shared/contract/setup'
-import type { SetupStatus } from '../../../../../src/shared/setup/model'
-import { routeHarness } from '../../../../support/route-harness'
-import { routeSetup } from '../../../../../src/main/ipc/routes/setup'
-import { memoryFiles } from '../../../../fakes/memory-files'
-import { createAppData } from '../../../../../src/main/adapters/app-data'
-import type { SetupParts } from '../../../../../src/main/ipc/routes/setup'
+import { setup } from '@src/shared/contract/setup'
+import type { SetupStatus } from '@src/shared/setup/model'
+import { routeHarness } from '@tests/support/route-harness'
+import { routeSetup } from '@src/main/ipc/routes/setup'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createSettings } from '@src/main/settings'
+import type { SetupParts } from '@src/main/ipc/routes/setup'
 
 type FakeWindow = {
   environment: { path: string }
@@ -24,8 +25,8 @@ const state = vi.hoisted(() => ({
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
-vi.mock('../../../../../src/main/setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
-vi.mock('../../../../../src/main/setup/setup', () => ({
+vi.mock('@src/main/setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
+vi.mock('@src/main/setup/setup', () => ({
   setupState: () => Promise.resolve(state.configured ? { configured: true, newer: false } : { configured: false }),
   planSetup: vi.fn(),
   runSetup: vi.fn()
@@ -48,7 +49,11 @@ function routes() {
   // Die Einrichtung selbst ist ersetzt: Der Datei-Port wird nur weitergereicht.
   const parts = {
     files: memoryFiles({}),
-    appData: createAppData((name) => `${state.userData}/${name}`),
+    settings: createSettings({
+      appData: createAppData((name) => `${state.userData}/${name}`),
+      broadcast: vi.fn(),
+      log
+    }),
     appFiles: {
       file: (name: string) => `${state.userData}/${name}`,
       info: () => ({ version: '1.0.0', packaged: true, runtime: '1' })

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { conptyPrologue } from '../../../../../../src/main/adapters/node-pty/win32/da1'
+import { conptyPrologue } from '@src/main/adapters/node-pty/win32/da1'
 
 /**
  * Die gemessenen Stücke des Vorspanns und Ausgabe des Programms, auch für eine

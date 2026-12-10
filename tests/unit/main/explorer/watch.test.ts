@@ -1,34 +1,46 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExplorerListing } from '../../../../src/shared/explorer'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
+import type { ExplorerListing } from '@src/shared/explorer'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
 
 /** Der Wächter, von Hand bedient; je Test neu. */
 let fake: FakeFileWatcher
 
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { createExplorerWatch, type ExplorerWatch } from '@src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentFiles, environmentPath, folders, target, scopes.scopeOf, log, fake)
+/** Der Explorer eines Falls; das Dateisystem und der Wächter sind beim Bau fest. */
+const explorerOf = (files: EnvironmentFiles): ExplorerWatch['showExplorerFolders'] =>
+  createExplorerWatch({ files, watcher: fake, scopeOf: scopes.scopeOf, log }).showExplorerFolders
 
-let environment: string
+let show: ExplorerWatch['showExplorerFolders']
+
+const showExplorerFolders = (environmentPath: AbsolutePath, folders: readonly string[], target: WebContents): void =>
+  show(
+    environmentPath,
+    folders.map((folder) => entryPath(folder)),
+    target
+  )
+
+let environment: AbsolutePath
 let listings: ExplorerListing[]
 let contents: WebContents
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-'))))
   fake = fakeFileWatcher()
+  show = explorerOf(environmentFiles)
   listings = []
   contents = {
     isDestroyed: () => false,
@@ -103,7 +115,7 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
         return Array.isArray(found) && ++reads % 2 === 0 ? found.toReversed() : found
       }
     }
-    show(reversing, environment, [''], contents, scopes.scopeOf, log, fake)
+    explorerOf(reversing)(environment, [entryPath('')], contents)
     await vi.waitFor(() => expect(listings).toHaveLength(1))
     const watcher = fake.watches[0]
     touched(watcher, 'a.md')

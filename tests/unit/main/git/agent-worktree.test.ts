@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { agentWorktree } from '../../../../src/main/git/agent-worktree'
+import { agentWorktree } from '@src/main/git/agent-worktree'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 

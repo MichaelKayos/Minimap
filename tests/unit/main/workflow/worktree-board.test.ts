@@ -2,16 +2,17 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { createWorkflowReader } from '../../../../src/main/workflow/read'
-import { readTicketImage } from '../../../../src/main/workflow/images'
-import { copyOfTicket, readBoard, ticketCopy } from '../../../../src/main/workflow/worktree-board'
-import { createSerially, type BoardState } from '../../../../src/main/workflow/write-queue'
-import { createTicket, updateTicket } from '../../../../src/main/workflow/write-ticket'
-import { setFeatureSunset } from '../../../../src/main/workflow/write-sunset'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { memoryFiles } from '../../../fakes/memory-files'
-import type { BoardWorktree } from '../../../../src/shared/workflow/worktree-tickets'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { createWorkflowReader } from '@src/main/workflow/read'
+import { readTicketImage } from '@src/main/workflow/images'
+import { copyOfTicket, readBoard, ticketCopy } from '@src/main/workflow/worktree-board'
+import { createSerially, type BoardState, type BoardWrite } from '@src/main/workflow/board'
+import { createTicket, updateTicket } from '@src/main/workflow/write-ticket'
+import { setFeatureSunset } from '@src/main/workflow/write-sunset'
+import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import type { BoardWorktree } from '@src/shared/workflow/worktree-tickets'
 
 const config = defaultConfig(
   { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' },
@@ -23,12 +24,12 @@ const log = { error: () => undefined }
 const ticketText = (title: string, checked = ' '): string =>
   `# ${title}\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [${checked}] a\n\n## Comments\n`
 
-const KARTE = '.scratch/board/issues/12-karte.md'
-const LISTE = '.scratch/board/issues/13-liste.md'
-const NEU = '.scratch/board/issues/15-neu.md'
+const KARTE = entryPath('.scratch/board/issues/12-karte.md')
+const LISTE = entryPath('.scratch/board/issues/13-liste.md')
+const NEU = entryPath('.scratch/board/issues/15-neu.md')
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let worktree: BoardWorktree
 let counter = 0
 
@@ -39,7 +40,7 @@ afterAll(() => rm(temp, { recursive: true, force: true }))
 
 beforeEach(async () => {
   counter++
-  environment = join(temp, `app-${counter}`)
+  environment = absolutePath(join(temp, `app-${counter}`))
   worktree = {
     path: join(temp, `app-${counter}.worktrees`, 'board-12'),
     owner: { kind: 'ticket', feature: 'board', number: '12' },
@@ -59,6 +60,15 @@ async function put(base: string, path: string, text: string): Promise<void> {
 }
 
 const text = (base: string, path: string): Promise<string> => readFile(join(base, path), 'utf8')
+
+/** Was ein Schreiber des Boards bekommt (`boardWriteOf` in `ipc/routes/workflow.ts`). */
+const writeOf = (state: BoardState): BoardWrite => ({
+  state,
+  files: environmentFiles,
+  environmentPath: environment,
+  config,
+  language: 'de'
+})
 
 describe('Das Board liest die Worktrees (worktree-management/12)', () => {
   it('zeigt die Fassung des Worktrees seines Tickets und darin neue Tickets, die übrigen aus dem Hauptordner', async () => {
@@ -87,8 +97,8 @@ describe('Das Board liest die Worktrees (worktree-management/12)', () => {
     // Im Speicher hat jede Datei gleich ihren Stempel; Hauptordner und Worktree lesen dieselben Dateien.
     const files = memoryFiles({ '.scratch/board/spec.md': '# Board\n', [KARTE]: ticketText('12: Karte') })
     const read = createWorkflowReader()
-    const first = await readBoard(read, files, '/app', '.scratch', [worktree], log)
-    const second = await readBoard(read, files, '/app', '.scratch', [worktree], log)
+    const first = await readBoard(read, files, absolutePath('/app'), '.scratch', [worktree], log)
+    const second = await readBoard(read, files, absolutePath('/app'), '.scratch', [worktree], log)
     expect(second.tickets[0]).toBe(first.tickets[0])
     expect(second.tickets[0]!.worktree).toBe(worktree.path)
   })
@@ -120,16 +130,12 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     }
     const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [worktree], log)
     const card = shown.tickets.find(({ path }) => path === KARTE)!
-    const result = await updateTicket(
-      board,
-      environmentFiles,
-      environment,
-      config,
-      KARTE,
-      card.hash,
-      { kind: 'criterion', index: 0, label: 'a', checked: true },
-      'de'
-    )
+    const result = await updateTicket(writeOf(board), KARTE, card.hash, {
+      kind: 'criterion',
+      index: 0,
+      label: 'a',
+      checked: true
+    })
     expect(result.kind).toBe('saved')
     expect(result.kind === 'saved' && result.ticket.worktree).toBe(worktree.path)
     expect(await text(worktree.path, KARTE)).toBe(ticketText('12: Karte', 'x'))
@@ -144,16 +150,12 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     }
     const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [], log)
     const card = shown.tickets.find(({ path }) => path === KARTE)!
-    const result = await updateTicket(
-      board,
-      environmentFiles,
-      environment,
-      config,
-      KARTE,
-      card.hash,
-      { kind: 'criterion', index: 0, label: 'a', checked: true },
-      'de'
-    )
+    const result = await updateTicket(writeOf(board), KARTE, card.hash, {
+      kind: 'criterion',
+      index: 0,
+      label: 'a',
+      checked: true
+    })
     expect(result.kind).toBe('saved')
     expect(await text(environment, KARTE)).toBe(ticketText('12: Karte', 'x'))
     expect(await text(worktree.path, KARTE)).toBe(ticketText('12: Karte'))
@@ -169,16 +171,12 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     // Der Stand des Hauptordners, etwa von vor dem Anlegen des Worktrees.
     const stale = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [], log)
     const card = stale.tickets.find(({ path }) => path === KARTE)!
-    const result = await updateTicket(
-      board,
-      environmentFiles,
-      environment,
-      config,
-      KARTE,
-      card.hash,
-      { kind: 'criterion', index: 0, label: 'a', checked: true },
-      'de'
-    )
+    const result = await updateTicket(writeOf(board), KARTE, card.hash, {
+      kind: 'criterion',
+      index: 0,
+      label: 'a',
+      checked: true
+    })
     expect(result.kind).toBe('changed')
     expect(result.kind === 'changed' && [result.ticket?.title, result.ticket?.worktree]).toEqual([
       'Karte im Worktree',
@@ -201,8 +199,7 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     }
     const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [worktree], log)
     const card = shown.tickets.find(({ path }) => path === LISTE)!
-    const close = () =>
-      updateTicket(board, environmentFiles, environment, config, LISTE, card.hash, { kind: 'resolve' }, 'de')
+    const close = () => updateTicket(writeOf(board), LISTE, card.hash, { kind: 'resolve' })
     expect((await close()).kind).toBe('saved')
   })
 
@@ -220,16 +217,7 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     }
     const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [], log)
     const card = shown.tickets.find(({ path }) => path === LISTE)!
-    const result = await updateTicket(
-      board,
-      environmentFiles,
-      environment,
-      config,
-      LISTE,
-      card.hash,
-      { kind: 'resolve' },
-      'de'
-    )
+    const result = await updateTicket(writeOf(board), LISTE, card.hash, { kind: 'resolve' })
     expect(result).toEqual({ kind: 'refused', reason: 'blocked' })
   })
 })
@@ -274,16 +262,12 @@ describe('Der Worktree eines Features spricht nur für dort geänderte Tickets (
       log
     )
     const card = shown.tickets.find(({ path }) => path === LISTE)!
-    const result = await updateTicket(
-      board,
-      environmentFiles,
-      environment,
-      config,
-      LISTE,
-      card.hash,
-      { kind: 'criterion', index: 0, label: 'a', checked: true },
-      'de'
-    )
+    const result = await updateTicket(writeOf(board), LISTE, card.hash, {
+      kind: 'criterion',
+      index: 0,
+      label: 'a',
+      checked: true
+    })
     expect(result.kind).toBe('saved')
     expect(await text(environment, LISTE)).toBe(ticketText('13: Liste', 'x'))
     expect(await text(worktree.path, LISTE)).toBe(ticketText('13: Liste'))
@@ -319,14 +303,7 @@ describe('Einstellen und Anlegen mit Worktrees (worktree-management/12)', () => 
   })
 
   it('Einstellen schreibt `wontfix` in die geltende Fassung im Worktree, nicht in den Hauptordner', async () => {
-    const result = await setFeatureSunset(
-      boardOf([worktree]),
-      environmentFiles,
-      environment,
-      config,
-      { feature: 'board', reason: 'alt' },
-      'de'
-    )
+    const result = await setFeatureSunset(writeOf(boardOf([worktree])), { feature: 'board', reason: 'alt' })
     expect(result.kind).toBe('saved')
     expect(await text(worktree.path, KARTE)).toContain('wontfix')
     expect(await text(environment, KARTE)).toBe(ticketText('12: Karte'))
@@ -335,14 +312,12 @@ describe('Einstellen und Anlegen mit Worktrees (worktree-management/12)', () => 
 
   it('eine neue Nummer ist auch in keinem aktiven Worktree vergeben', async () => {
     await put(worktree.path, NEU, ticketText('15: Neu'))
-    const result = await createTicket(
-      boardOf([worktree]),
-      environmentFiles,
-      environment,
-      config,
-      { feature: 'board', title: 'Noch eins', type: 'task', description: '' },
-      'de'
-    )
+    const result = await createTicket(writeOf(boardOf([worktree])), {
+      feature: 'board',
+      title: 'Noch eins',
+      type: 'task',
+      description: ''
+    })
     expect(result).toEqual({ kind: 'created', path: '.scratch/board/issues/16-noch-eins.md' })
     expect((await readdir(join(environment, '.scratch/board/issues'))).sort()).toContain('16-noch-eins.md')
   })

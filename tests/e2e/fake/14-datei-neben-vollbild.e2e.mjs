@@ -28,6 +28,7 @@ import {
   treeRow,
   menuOf,
   chooseInEntryMenu,
+  enabledInsert,
   restoreMenus,
   expectLive
 } from './support/shared.mjs'
@@ -115,7 +116,7 @@ nordlicht(({ openProject }) => {
       await rm(join(project, second), { force: true })
     })
 
-    test('fügt über das Menü nur in die aktive Hälfte ein', async () => {
+    test('fügt über das Menü in die aktive Session ein, auch wenn ein Feld mit Datei aktiv ist (app-rahmen/39)', async () => {
       await runInBackground('geteilt8')
       await openProject()
       await tile().click()
@@ -125,16 +126,21 @@ nordlicht(({ openProject }) => {
       await release()
       await expect(previews()).toHaveCount(1)
       try {
-        // Aktiv ist die Datei in der zweiten Hälfte: kein Terminal, ausgegraut.
-        expect(await menuOf(fileRow(second))).toContainEqual(['In Session einfügen', false])
-        // Ein Klick in die Session macht sie aktiv.
-        await terminalHost().click()
-        await waitUntil(async () =>
-          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled)
-        )
-        await chooseInEntryMenu('In Session einfügen')
+        // Aktiv ist die Datei im zweiten Feld: Der Eintrag nennt die zuletzt aktive Session und fügt dort ein.
+        let label
+        await waitUntil(async () => (label = enabledInsert(await menuOf(fileRow(second)))) !== undefined)
+        expect(label).toMatch(/^In „.+“ einfügen$/)
+        await chooseInEntryMenu(label)
         await waitUntil(async () => (await received('geteilt8')).includes(second))
-        expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
+        const first = `\x1b[200~@${second} \x1b[201~`
+        expect(await received('geteilt8')).toBe(first)
+
+        // Die Datei im Feld lässt sich weiter aufs Terminal ziehen, nur nicht an eine Randzone.
+        await expect(fileRow('README.md')).toHaveAttribute('draggable', 'true')
+        await fileRow('README.md').dragTo(terminalHost())
+        await waitUntil(async () => (await received('geteilt8')).includes('README'))
+        expect(await received('geteilt8')).toBe(`${first}\x1b[200~@README.md \x1b[201~`)
+        await expect(previews()).toHaveCount(1)
       } finally {
         await restoreMenus()
       }
@@ -220,10 +226,12 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await received('geteilt4')).includes('x'))
       expect(await received('geteilt4')).not.toContain('abc')
 
-      // Ein Klick im Baum ersetzt nur die aktive Hälfte, hier die Session: Datei + Datei.
+      // Ein Klick im Baum ersetzt nichts: Die Datei bekommt ein neues Feld neben der aktiven Session (terminal/35).
       await fileRow(second).click()
       await waitUntil(async () => (await previews().count()) === 2)
-      await expect(find('.fullscreen:not(.hidden)')).not.toBeAttached()
+      await expect(find('.fullscreen:not(.hidden)')).toBeAttached()
+      expect(await closeButtons().count()).toBe(3)
+      expect(await received('geteilt4')).not.toContain(second)
     })
 
     test('behält mit ◀ Raster die Teilung hinter dem Raster und lässt die Session angehängt (app-rahmen/43)', async () => {
@@ -457,20 +465,27 @@ nordlicht(({ openProject }) => {
       await expect(find('section.field button[aria-label="Feld schließen"]')).not.toBeAttached()
     })
 
-    test('ein leeres Feld bietet Session, neue Session und Datei; Abbrechen lässt es leer', async () => {
+    test('ein leeres Feld bietet Session, neue Session, neues Terminal und Datei; Abbrechen lässt es leer', async () => {
       await openProject()
       await fileRow('README.md').click()
       await goTo('splitRight')
       await expect(fields()).toHaveCount(2)
       const empty = () => find('section.field.active')
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
-      await expect(findAll('.choices button', empty())).toHaveText(['Session wählen', 'Neue Session', 'Datei wählen'])
+      await expect(findAll('.choices button', empty())).toHaveText([
+        'Session wählen',
+        'Neue Session',
+        'Neues Terminal',
+        'Datei wählen'
+      ])
 
       // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
       await find('button.choose-session', empty()).click()
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).toBeVisible()
+      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')).toBeVisible()
       await keys(Key.Escape)
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).not.toBeAttached()
+      await expect(
+        find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')
+      ).not.toBeAttached()
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
 
       // Datei wählen: die Dateisuche; die gewählte Datei kommt in dieses Feld.
@@ -1062,25 +1077,24 @@ nordlicht(({ openProject }) => {
       await rm(join(project, third), { force: true })
     })
 
-    test('Explorer: Eine Datei im Feld ist ausgegraut, nicht ziehbar und öffnet sich nicht zweimal', async () => {
+    test('Explorer: Eine Datei im Feld trägt „im Feld“, geht nur aufs Terminal und öffnet sich nicht zweimal', async () => {
       await openProject()
       await fileRow('README.md').click()
       await expect(fields()).toHaveCount(1)
-      // Eine Datei im Vollbild steht schon in einem Feld: ausgegraut, mit dem Wort dazu.
-      await expect(fileRow('README.md')).toHaveAttribute('aria-disabled', 'true')
-      await expect(fileRow('README.md')).toHaveAttribute('draggable', 'false')
+      // Eine Datei im Vollbild steht schon in einem Feld: mit dem Wort dazu, klickbar.
+      await expect(fileRow('README.md')).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow('README.md')).toHaveAttribute('draggable', 'true')
       await expect(fileRow('README.md')).toContainText('· im Feld', innerText)
-      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
       await expect(fileRow(second)).toHaveAttribute('draggable', 'true')
       try {
         await menuOf(fileRow(second))
         await chooseInEntryMenu('Rechts daneben öffnen')
         await expect(fields()).toHaveCount(2)
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-        await expect(fileRow(second)).toHaveAttribute('aria-disabled', 'true')
+        await expect(fileRow(second)).toContainText('· im Feld', innerText)
 
         // Ein Klick auf die Datei im ersten Feld macht dieses Feld aktiv: kein drittes Feld, kein Ersetzen.
-        await fileRow('README.md').click({ force: true })
+        await fileRow('README.md').click()
         await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
         await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(second, innerText)
@@ -1095,20 +1109,20 @@ nordlicht(({ openProject }) => {
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
 
-        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick ersetzt das aktive Feld.
+        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick öffnet ein neues Feld neben dem aktiven (terminal/35).
         expect((await menuOf(fileRow(third))).map(([label]) => label)).not.toContain('Feld aktivieren')
       } finally {
         await restoreMenus()
       }
       await fileRow(third).click()
-      await expect(fields()).toHaveCount(2)
+      await expect(fields()).toHaveCount(3)
       await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
       await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README', innerText)
-      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
-      await expect(fileRow(third)).toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow(second)).toContainText('· im Feld', innerText)
+      await expect(fileRow(third)).toContainText('· im Feld', innerText)
     })
 
-    test('Session-Baum: Eine Session im Feld ist ausgegraut; freie Sessions lassen sich an den Rand ziehen', async () => {
+    test('Session-Baum: Eine Session im Feld trägt „im Feld“ und bleibt klickbar; freie Sessions lassen sich an den Rand ziehen', async () => {
       await runInBackground()
       await openProject()
       await tileOf(sessionTitles.finished).click()
@@ -1117,13 +1131,12 @@ nordlicht(({ openProject }) => {
       await sidebarTab('sessions').click()
       try {
         const inField = treeRow(sessionTitles.finished)
-        await expect(inField).toHaveAttribute('aria-disabled', 'true')
+        await expect(inField).not.toHaveAttribute('aria-disabled', 'true')
         await expect(inField).toHaveAttribute('draggable', 'false')
         await expect(inField).toContainText('· im Feld', innerText)
         // Das Statuswort bleibt im Namen der Zeile.
         await expect(inField).toHaveAttribute('aria-label', /^Startseite entwerfen, .+, im Feld$/)
         const free = treeRow(sessionTitles.review)
-        await expect(free).not.toHaveAttribute('aria-disabled', 'true')
         await expect(free).toHaveAttribute('draggable', 'true')
 
         // Eine freie Session an den Rand des Feldes ziehen: Vorschau erst darüber, geteilt wird beim Loslassen.
@@ -1134,12 +1147,12 @@ nordlicht(({ openProject }) => {
         await releaseInput()
         await expect(fields()).toHaveCount(2)
         await attachStarted('popup01')
-        await expect(free).toHaveAttribute('aria-disabled', 'true')
+        await expect(free).toHaveAttribute('draggable', 'false')
         await expect(free).toContainText('· im Feld', innerText)
 
         // Ein Klick auf die Session im Feld macht ihr Feld aktiv, statt sie zu ersetzen oder zu verdoppeln.
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-        await inField.click({ force: true })
+        await inField.click()
         await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
 
@@ -1212,7 +1225,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       // Der Teiler zwei Schritte nach rechts, dann wird das linke Feld aktiv.
       await find('[role="separator"][aria-label="Teiler zwischen den Feldern"]').focus()
       await keys(Key.ArrowRight, Key.ArrowRight)
@@ -1284,23 +1297,25 @@ nordlicht(({ openProject }) => {
       await host.quit()
       await cancel()
       await expect(openLayout()).toBeVisible()
-      // Eine Kachel, deren Session in keinem Feld steht, ersetzte das aktive Feld mit der Datei.
+      // Eine Kachel, deren Session in keinem Feld steht, bekommt ein neues Feld neben dem aktiven mit der
+      // Datei: Die Datei verlässt ihr Feld nicht, also fragt nichts (terminal/35).
       await tileOf(sessionTitles.review).click()
-      await cancel()
-      await expect(fields()).toHaveCount(2)
-      await expect(fields().nth(1)).toBeVisible()
+      await expect(fields()).toHaveCount(3)
+      await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
+      await expect(find('section.field:nth-of-type(3) .reading')).toBeVisible()
+      await expect(askDialog()).not.toBeAttached()
       await expect(editor()).toHaveValue('notiz neu')
       await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
-      // ✕ am Feld der Datei.
+      // ✕ am Feld der Datei: Sie verlässt ihr Feld, das fragt.
       await find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
       await cancel()
-      await expect(fields()).toHaveCount(2)
+      await expect(fields()).toHaveCount(3)
       await expect(editor()).toHaveValue('notiz neu')
 
       // Speichern, damit nichts offen bleibt.
       await fields().nth(1).click()
       await host.menu.click(['Datei', 'Speichern'], { window: projectName })
-      await expect(find('section.field .unsaved')).not.toBeAttached()
+      await expect(find('section.field .file-label .dirty')).not.toBeAttached()
       expect(await readFile(join(project, note), 'utf8')).toBe('notiz neu')
       await writeFile(join(project, note), 'notiz')
     })
@@ -1350,7 +1365,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder ersetzt das aktive; nach dem Neustart erst das Raster', async () => {
+    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder füllt das leere aktive; nach dem Neustart erst das Raster', async () => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       await expect(openLayout()).not.toBeAttached()
@@ -1366,7 +1381,7 @@ nordlicht(({ openProject }) => {
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
-      // Eine Kachel, deren Session in keinem Feld steht: Sie ersetzt das aktive (leere) Feld.
+      // Eine Kachel, deren Session in keinem Feld steht: Sie füllt das aktive, leere Feld (terminal/35).
       await tileOf(sessionTitles.active).click()
       await expect(fields()).toHaveCount(2)
       await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
@@ -1402,6 +1417,53 @@ nordlicht(({ openProject }) => {
       // „Anordnung öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
       await backToGrid()
       await expect(openLayout()).toBeVisible()
+    })
+
+    test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld rechts neben dem aktiven; ist es zu schmal, darunter (terminal/35)', async () => {
+      await openProject()
+      const size = await inPage(() => ({ width: window.innerWidth, height: window.innerHeight }))
+      // Breit genug, dass das linke von zwei Feldern Platz für zwei Felder von 240 px hat.
+      await host.window.resizeContent(projectName, 1600, 900)
+      try {
+        await tileOf(sessionTitles.review).click()
+        await expect(find('.reading')).toBeVisible()
+        try {
+          await menuOf(fileRow('README.md'))
+          await chooseInEntryMenu('Rechts daneben öffnen')
+        } finally {
+          await restoreMenus()
+        }
+        await expect(fields()).toHaveCount(2)
+        // Aktiv ist das linke Feld mit der Leseansicht.
+        await fields().nth(0).click()
+        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        const [left] = await fieldBoxes()
+        expect(left.width).toBeGreaterThanOrEqual(480)
+        await backToGrid()
+
+        // Die Kachel öffnet ein drittes Feld rechts neben dem aktiven; die anderen bleiben.
+        await tileOf(sessionTitles.active).click()
+        await expect(fields()).toHaveCount(3)
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+        await expect(find('section.field:nth-of-type(1) .reading')).toBeVisible()
+        await expect(find('section.field:nth-of-type(2) .reading')).toBeVisible()
+        await expect(find('section.field:nth-of-type(3) .file-preview')).toBeVisible()
+        const [kept, added] = await fieldBoxes()
+        expect(added.y).toBe(kept.y)
+        expect(Math.abs(added.x - (kept.x + kept.width))).toBeLessThanOrEqual(2)
+        expect(added.width).toBeLessThan(480)
+
+        // Das neue Feld ist zu schmal für zwei: Eine Datei kommt darunter.
+        await fileRow(note).click()
+        await expect(fields()).toHaveCount(4)
+        await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
+        const boxes = await fieldBoxes()
+        expect(boxes[2].x).toBe(boxes[1].x)
+        expect(Math.abs(boxes[2].y - (boxes[1].y + boxes[1].height))).toBeLessThanOrEqual(2)
+        await backToGrid()
+      } finally {
+        await host.window.resizeContent(projectName, size.width, size.height)
+      }
     })
   })
 
@@ -1551,7 +1613,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       await goTo('closePane')
       await expect(find('dialog.ask-dialog')).toBeVisible()
       await expect(fields()).toHaveCount(2)
@@ -1691,7 +1753,7 @@ nordlicht(({ openProject }) => {
       await rm(join(project, note), { force: true })
     })
 
-    test('Teilen, Ersetzen und Schließen ergeben je einen Eintrag; Zurück stellt drei Schritte mit ihrem aktiven Feld wieder her, Aktivieren, Teiler und Vergrößern zählen nicht', async () => {
+    test('Teilen, Öffnen und Schließen ergeben je einen Eintrag; Zurück stellt drei Schritte mit ihrem aktiven Feld wieder her, Aktivieren, Teiler und Vergrößern zählen nicht', async () => {
       await openProject()
       await fileRow('README.md').click()
       await expectFields(['README.md'])
@@ -1708,23 +1770,25 @@ nordlicht(({ openProject }) => {
       await expect(restoreButton()).toBeVisible()
       await goTo('maximize')
       await expect(restoreButton()).not.toBeAttached()
-      // Ersetzen: Ein Klick im Explorer zeigt die Notiz im aktiven Feld.
+      // Öffnen: Ein Klick im Explorer bringt die Notiz in ein neues Feld neben dem aktiven (terminal/35),
+      // rechts oder darunter; in Lesereihenfolge folgt sie so oder so dem README.
       await fileRow(note).click()
-      await expectFields([note, second, third], 0)
-      // Schließen: ✕ am Feld rechts oben.
-      await find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
-      await expectFields([note, third], 0)
+      await expectFields(['README.md', note, second, third], 1)
+      // Schließen: ✕ am Feld der zweiten Datei.
+      await find(`section.field:has(.file-label h1[title="${second}"]) button[aria-label="Feld schließen"]`).click()
+      await expectFields(['README.md', note, third], 1)
       // Zurück hebt das Vergrößern auf.
       await goTo('maximize')
       await expect(restoreButton()).toBeVisible()
 
       await backButton().click()
-      await expectFields([note, second, third], 0)
+      await expectFields(['README.md', note, second, third], 1)
       await expect(restoreButton()).not.toBeAttached()
       await expect(askDialog()).not.toBeAttached()
-      // Die wiederhergestellte Teilung beginnt mit dem Teiler in der Mitte.
-      const { area, fields: restored } = await shown()
-      expect(near(restored[0].width * 2, area)).toBe(true)
+      // Die wiederhergestellte Teilung beginnt mit gleichen Anteilen: Die Spalte des README ist so breit
+      // wie die der zweiten Datei, ob die Notiz rechts daneben oder darunter kam.
+      const { fields: restored } = await shown()
+      expect(near(restored[0].width, restored[2].width)).toBe(true)
       await backButton().click()
       await expectFields(['README.md', second, third], 0)
       await backButton().click()
@@ -1750,9 +1814,9 @@ nordlicht(({ openProject }) => {
       await forwardButton().click()
       await expectFields(['README.md', second, third], 0)
       await forwardButton().click()
-      await expectFields([note, second, third], 0)
+      await expectFields(['README.md', note, second, third], 1)
       await forwardButton().click()
-      await expectFields([note, third], 0)
+      await expectFields(['README.md', note, third], 1)
       await expect(forwardButton()).toBeDisabled()
     })
 
@@ -1768,7 +1832,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       // Dieselbe Ansicht der Datei: Eine Marke an ihrem Element überlebt nur, wenn nichts neu lädt.
       await inPage(() => (document.querySelectorAll('section.field .file-preview')[1].dataset.e2e = 'gleich'))
       await openBeside(second, 'Darunter öffnen')
@@ -1813,9 +1877,9 @@ nordlicht(({ openProject }) => {
         await fileRow('README.md').click()
         await openBeside(gone, 'Rechts daneben öffnen')
         await expectFields(['README.md', gone], 1)
-        // Ersetzen: Die dritte Datei kommt ins aktive Feld.
+        // Die dritte Datei kommt in ein neues Feld neben dem aktiven (terminal/35).
         await fileRow(third).click()
-        await expectFields(['README.md', third], 1)
+        await expectFields(['README.md', gone, third], 2)
         await rm(join(project, gone), { force: true })
         await expect(fileRow(gone)).not.toBeAttached()
 
@@ -1830,7 +1894,7 @@ nordlicht(({ openProject }) => {
         // Der nächste Schritt zurück zeigt etwas anderes, nicht dieselbe Anordnung noch einmal.
         await backButton().click()
         await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
-        // Vor führt wieder in die Anordnung, dann zur dritten Datei.
+        // Vor führt wieder in die Anordnung, dann zur dritten Datei; die gelöschte fehlt auch dort.
         await forwardButton().click()
         await expectFields(['README.md'])
         await forwardButton().click()
@@ -1844,7 +1908,7 @@ nordlicht(({ openProject }) => {
       await openProject()
       await fileRow('README.md').click()
       // Leere Felder rechts, bis die Mindestbreite den Hauptbereich zum Rollen bringt.
-      for (let more = 0; more < 6; more += 1) await goTo('splitRight')
+      for (let more = 0; more < 8; more += 1) await goTo('splitRight')
       await waitUntil(
         () =>
           inPage(() => {
@@ -1853,13 +1917,14 @@ nordlicht(({ openProject }) => {
           }),
         { timeoutMsg: 'Der Hauptbereich rollt nicht.' }
       )
+      // Aktiv wird das erste leere Feld, gleich rechts neben dem README.
       const count = await inPage(() => document.querySelectorAll('section.field').length)
-      for (let step = 0; step < count; step += 1) await goTo('paneLeft')
-      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
-      const firstInView = () =>
+      for (let step = 0; step < count - 2; step += 1) await goTo('paneLeft')
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      const activeInView = () =>
         inPage(() => {
           const area = document.querySelector('.arrangement').getBoundingClientRect()
-          const field = document.querySelector('section.field').getBoundingClientRect()
+          const field = document.querySelector('section.field.active').getBoundingClientRect()
           return Math.min(field.right, area.right) - Math.max(field.left, area.left) >= Math.min(field.width, 200) - 1
         })
       const scrollAway = () =>
@@ -1867,19 +1932,21 @@ nordlicht(({ openProject }) => {
           const area = document.querySelector('.arrangement')
           area.scrollTo(area.scrollWidth, 0)
         })
-      // Ersetzen im ersten Feld: dieselbe ID, dieselbe Zahl der Felder.
+      // Die Datei füllt das leere aktive Feld (terminal/35): dieselbe ID, dieselbe Zahl der Felder.
       await fileRow(second).click()
-      await expect(find('section.field:nth-of-type(1) .file-label h1')).toHaveAttribute('title', second)
+      await expect(find('section.field:nth-of-type(2) .file-label h1')).toHaveAttribute('title', second)
+      await expect(fields()).toHaveCount(count)
       await scrollAway()
-      await waitUntil(async () => !(await firstInView()), { timeoutMsg: 'Das erste Feld rollt nicht aus dem Bild.' })
+      await waitUntil(async () => !(await activeInView()), { timeoutMsg: 'Das aktive Feld rollt nicht aus dem Bild.' })
 
       await backButton().click()
-      await expect(find('section.field:nth-of-type(1) .file-label h1')).toHaveAttribute('title', 'README.md')
-      await waitUntil(firstInView, { timeoutMsg: 'Das aktive Feld ist nach Zurück nicht im Bild.' })
+      await expect(find(`section.field .file-label h1[title="${second}"]`)).not.toBeAttached()
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      await waitUntil(activeInView, { timeoutMsg: 'Das aktive Feld ist nach Zurück nicht im Bild.' })
       await scrollAway()
       await forwardButton().click()
-      await expect(find('section.field:nth-of-type(1) .file-label h1')).toHaveAttribute('title', second)
-      await waitUntil(firstInView, { timeoutMsg: 'Das aktive Feld ist nach Vor nicht im Bild.' })
+      await expect(find('section.field:nth-of-type(2) .file-label h1')).toHaveAttribute('title', second)
+      await waitUntil(activeInView, { timeoutMsg: 'Das aktive Feld ist nach Vor nicht im Bild.' })
     })
   })
 })

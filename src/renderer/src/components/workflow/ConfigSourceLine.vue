@@ -9,8 +9,8 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 
 const props = defineProps<{
@@ -22,11 +22,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ reload: []; keep: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 
-const repo = computed(() => workflow.configSource === 'repo')
-const offerStore = computed(() => !repo.value && !workflow.configProblem)
+const repo = computed(() => board.configSource === 'repo')
+const offerStore = computed(() => !repo.value && !board.configProblem)
 const sourceIcon = computed(() => (repo.value ? 'branch' : 'app'))
 const whereText = computed(() =>
   repo.value ? t.value.workflow.configSource.repo : t.value.workflow.configSource.local
@@ -52,7 +52,7 @@ async function store(): Promise<void> {
   storing.value = true
   result.value = undefined
   try {
-    result.value = await workflow.storeConfigInRepo()
+    result.value = await board.storeConfigInRepo()
   } finally {
     storing.value = false
   }
@@ -81,7 +81,7 @@ async function store(): Promise<void> {
       </button>
     </div>
     <p v-if="result" class="source-result" :class="{ error: !result.ok }" :role="resultRole">
-      <AppIcon v-if="result.ok" name="check" />
+      <AppIcon v-if="result.ok" name="check" class="small" />
       <span
         ><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span
       >
@@ -90,9 +90,9 @@ async function store(): Promise<void> {
 
     <!-- Die Datei taugt nicht: Es gilt die lokale. Rot, weil die Datei im Repository repariert werden muss. -->
     <!-- Ein `span` um den Satz: Sonst wäre jedes Stück ein eigenes Flex-Element, und der Dateiname stünde abgesetzt in eigener Zeile. -->
-    <p v-if="workflow.configProblem" class="config-notice error" role="alert">
+    <p v-if="board.configProblem" class="config-notice error" role="alert">
       <span
-        ><ConfigCodeText v-slot="{ text }" :text="t.workflow.configSource.problem[workflow.configProblem]"
+        ><ConfigCodeText v-slot="{ text }" :text="t.workflow.configSource.problem[board.configProblem]"
           ><code>{{ text }}</code></ConfigCodeText
         ></span
       >
@@ -193,8 +193,6 @@ code {
 
 .source-result .ui-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--text);
 }
 

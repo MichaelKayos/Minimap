@@ -1,9 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { paneIdOf, type PaneId } from '../../../shared/pane'
+import type { PaneId } from '../../../shared/pane'
 import {
-  adoptIds,
-  followSession,
   neighbour,
   paneById,
   paneOfFile as findFilePane,
@@ -11,17 +9,34 @@ import {
   panes as panesOf,
   setShare,
   setShares,
-  withSharesOf,
   type Content,
   type Edge,
   type Layout,
   type LayoutNode,
   type NodePath
-} from '../shell/layout'
-import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
+} from '../frame/layout'
+import { fromStored, refresh, storedPaneCount, type Resolve } from '../frame/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
-import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
-import type { View } from '../shell/view-history'
+import {
+  activePaneOf,
+  advance,
+  arrangementOf,
+  fileOf,
+  layoutOf,
+  leavingOf,
+  leftContents,
+  readingOf,
+  terminalOf,
+  viaOf,
+  type Frame,
+  type NavigationStep,
+  type Step
+} from '../frame/main-view'
+import { pageOf } from '../frame/pages'
+import type { View } from '../frame/view-history'
+import { sideFor } from '../sessions/split-view'
+import { useLeaveGuardsStore } from './leave-guards'
+import type { SessionId } from '../../../shared/brands'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {
@@ -29,13 +44,24 @@ export interface DropTarget {
   edge: Edge
 }
 
+/** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
+export interface ViewChange {
+  before: View
+  after: View
+  left: readonly Content[]
+}
+
 /**
  * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.
- * Alles andere liest sie hier ab; ändern geht über `dispatch` (`main-view.ts`)
- * oder, bei Zurück und Vor, über `set`. Eine offene Ansicht ist eine Anordnung
- * von Feldern (`layout.ts`); die IDs neuer Felder zählt dieser Store hoch.
+ * Alles andere liest sie hier ab. Ändern geht nur über `navigate` (technik/178):
+ * erst rechnet der Reducer (`advance` in `main-view.ts`), dann fragen die
+ * Wächter, falls ein Feld mit Ungespeichertem geht, dann steht der neue Stand,
+ * und zuletzt hören Eintritt und Austritt davon (`onNavigated`). Eine offene
+ * Ansicht ist eine Anordnung von Feldern (`layout.ts`); die IDs neuer Felder
+ * zählt dieser Store hoch.
  */
 export const useViewStore = defineStore('view', () => {
+  const guards = useLeaveGuardsStore()
   const view = shallowRef<View>({ kind: 'grid' })
   /** Über dieser Randzone schwebt gerade etwas, das man zieht. Noch ist nichts geteilt. */
   const hovering = ref<DropTarget>()
@@ -58,6 +84,8 @@ export const useViewStore = defineStore('view', () => {
    * (`layout`) oder behalten (`parked`).
    */
   const parked = shallowRef<Layout>()
+  /** Wie groß der Hauptbereich zuletzt war (`LayoutArea.vue`); 0 × 0, bis er gemessen ist. */
+  const viewport = shallowRef({ width: 0, height: 0 })
   /**
    * Zählt jedes Wiederherstellen durch Zurück und Vor (app-rahmen/44): Danach
    * rollt der Hauptbereich das aktive Feld ins Bild, auch wenn es dieselbe ID hat.
@@ -65,50 +93,72 @@ export const useViewStore = defineStore('view', () => {
   const restorations = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
+  /** Wer nach jedem Wechsel Eintritt und Austritt behandelt (Terminals, Board, Verlauf). */
+  const listeners = new Set<(change: ViewChange) => void>()
 
-  function apply(after: View): void {
-    view.value = after
-    // Zeigt der Hauptbereich eine Anordnung, ist es die einzige.
-    if (after.kind === 'open') parked.value = undefined
-    // Nur das aktive Feld bleibt vergrößert; ist es weg oder wechselt die Tastatur, endet das Vergrößern.
-    const layout = layoutOf(after)
-    if (maximized.value !== undefined && (!layout || layout.active !== maximized.value)) maximized.value = undefined
+  const frameNow = (): Frame => ({
+    view: view.value,
+    parked: parked.value,
+    maximized: maximized.value,
+    paneCount
+  })
+
+  /** Setzt den neuen Stand, an der einen Stelle; hat sich die Anordnung oder Ansicht geändert, hören die Zuhörer davon. */
+  function commit(after: Frame): void {
+    const before = frameNow()
+    view.value = after.view
+    parked.value = after.parked
+    maximized.value = after.maximized
+    paneCount = after.paneCount
+    if (after.view === before.view && after.parked === before.parked) return
+    const change = {
+      before: before.view,
+      after: after.view,
+      left: leftContents(arrangementOf(before), arrangementOf(after))
+    }
+    for (const listener of [...listeners]) listener(change)
   }
+
+  const run = (steps: readonly Step[]): Frame => steps.reduce(advance, frameNow())
 
   /**
-   * Zurück und Vor setzen die Ansicht (app-rahmen/44). Eine Anordnung aus dem
-   * Verlauf wird die Anordnung des Fensters: Was darin schon in einem Feld
-   * steht, gezeigt oder behalten, bleibt in diesem Feld (`adoptIds`), alles
-   * andere bekommt ein neues. Ist schon dieselbe Teilung da, behält sie ihre
-   * Anteile; sonst stehen die Teiler in der Mitte. Führt der Schritt zu Raster,
-   * Liste oder Board, bleibt die gezeigte Anordnung behalten wie bei Zurück zum
-   * Raster. Das Vergrößern endet.
+   * Der eine Weg, die Ansicht zu ändern. Mehrere Schritte gelten als ein
+   * Wechsel: Der Verlauf sieht nur das Ergebnis, etwa „zurück zum Raster, dann
+   * das Board“. Geht dabei ein Feld mit ungespeicherten Änderungen (Datei oder
+   * Canvas), fragt erst sein Wächter; mit „Abbrechen“ bleibt alles (`false`).
+   * Sonst wirkt der Wechsel sofort, noch vor dem Ende des Aufrufs.
+   * `ask: false` für Wege, die von selbst geschehen (gelöschte Datei, beendete
+   * Session, `/clear`): Sie fragen nicht.
    */
-  function set(after: View): void {
-    maximized.value = undefined
-    if (after.kind !== 'open') {
-      if (layout.value) parked.value = layout.value
-      apply(after)
-      return
+  function navigate(steps: NavigationStep | readonly NavigationStep[], how: { ask?: boolean } = {}): Promise<boolean> {
+    const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
+    const planned = run(list)
+    const leaving = leavingOf(arrangementOf(frameNow()), arrangementOf(planned))
+    if (how.ask === false || !guards.hasUnsaved(leaving)) {
+      commit(planned)
+      if (list.some(({ type }) => type === 'restore')) restorations.value += 1
+      return Promise.resolve(true)
     }
-    const before = arrangement.value
-    const adopted = adoptIds(after.layout, before, () => paneIdOf(++paneCount))
-    apply({ ...after, layout: before ? withSharesOf(adopted, before) : adopted })
-    restorations.value += 1
+    return guards.confirm(leaving).then((allowed) => {
+      if (allowed) return navigate(list as readonly NavigationStep[], { ask: false })
+      return false
+    })
   }
 
-  function dispatch(event: ViewEvent): void {
-    // Auch die behaltene Anordnung folgt einer Session auf ihre neue ID.
-    if (event.type === 'follow' && parked.value) parked.value = followSession(parked.value, event.from, event.to)
-    // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
-    if (event.type === 'show' && parked.value && !layoutOf(view.value)) unpark()
-    // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
-    if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate')
-      maximized.value = undefined
-    const after = next(view.value, event, paneIdOf(paneCount + 1))
-    if (after === view.value) return
-    paneCount += 1
-    apply(after)
+  /** Meldet einen Zuhörer an, der nach jedem Wechsel läuft; zurück kommt die Abmeldung. */
+  function onNavigated(listener: (change: ViewChange) => void): () => void {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
+  /** Zurück zum Raster (app-rahmen/43): Die Anordnung bleibt, wie sie ist; ohne Anordnung geht das Vollbild. */
+  function park(): Promise<boolean> {
+    return navigate({ type: 'park' })
+  }
+
+  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
+  function unpark(): Promise<boolean> {
+    return navigate({ type: 'unpark' })
   }
 
   /** Die Anordnung der offenen Ansicht. */
@@ -121,25 +171,6 @@ export const useViewStore = defineStore('view', () => {
   const sessionsInArrangement = computed(
     () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
   )
-
-  /**
-   * Zurück zum Raster (app-rahmen/43): Die Anordnung geht aus dem Bild, bleibt
-   * aber, wie sie ist; ein Board darunter kommt wieder nach vorn. Das Vergrößern
-   * endet. Ohne Anordnung geschieht nichts.
-   */
-  function park(): void {
-    const now = view.value
-    if (now.kind !== 'open') return
-    maximized.value = undefined
-    view.value = next(now, { type: 'leave' }, paneIdOf(paneCount + 1))
-    parked.value = now.layout
-  }
-
-  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
-  function unpark(): void {
-    const kept = parked.value
-    if (kept && !layoutOf(view.value)) dispatch({ type: 'arrange', layout: kept })
-  }
 
   /** Die behaltene Anordnung auf dem Stand von heute (`refresh`): Was es nicht mehr gibt, fällt weg. */
   function refreshParked(resolve: Resolve): void {
@@ -174,10 +205,8 @@ export const useViewStore = defineStore('view', () => {
   const terminalIds = computed(() => panes.value.flatMap(({ content }) => terminalOf(content) ?? []))
   /** Der Hauptbereich zeigt die neue Session, die noch keine ID hat. */
   const newSessionShown = computed(() => view.value.kind === 'starting')
-  /** Statt des Rasters die archivierten oder die beendeten Sessions. */
-  const list = computed(() =>
-    view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined
-  )
+  /** Die Seite statt des Rasters (`pages.ts`): Archiv, Beendete, Features oder Board; nicht unter einem Vollbild. */
+  const page = computed(() => pageOf(view.value))
   /** Statt des ganzen Rasters die Sessions eines Worktrees; `path` `null` heißt Hauptordner (worktree-management/09). */
   const worktree = computed(() => (view.value.kind === 'worktree' ? { path: view.value.path } : undefined))
   /** Features oder Board, auch unter einem Vollbild. */
@@ -191,7 +220,7 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Das Feld mit der Session, als Terminal oder Leseansicht. */
-  function paneOfSession(sessionId: string): PaneId | undefined {
+  function paneOfSession(sessionId: SessionId): PaneId | undefined {
     return layout.value && findSessionPane(layout.value, sessionId)?.id
   }
 
@@ -210,12 +239,12 @@ export const useViewStore = defineStore('view', () => {
   )
 
   /** Das Feld mit dem Terminal der Session. */
-  function paneOfTerminal(sessionId: string): PaneId | undefined {
+  function paneOfTerminal(sessionId: SessionId): PaneId | undefined {
     return panes.value.find(({ content }) => terminalOf(content) === sessionId)?.id
   }
 
   /** Ob das Terminal der Session die Tastatur bekommt: wenn es im aktiven Feld steht. */
-  function hasKeys(sessionId: string): boolean {
+  function hasKeys(sessionId: SessionId): boolean {
     const pane = paneOfTerminal(sessionId)
     return pane !== undefined && pane === activePane.value
   }
@@ -238,13 +267,13 @@ export const useViewStore = defineStore('view', () => {
 
   /** Ein Klick in ein Feld macht es aktiv. Ohne Feld geschieht nichts. */
   function activate(pane: PaneId | undefined): void {
-    if (pane !== undefined) dispatch({ type: 'activate', pane })
+    if (pane !== undefined) void navigate({ type: 'activate', pane })
   }
 
   /**
    * Das Nachbarfeld in Richtung `edge` wird aktiv (app-rahmen/41). Ohne Nachbarn
    * geschieht nichts. Ein vergrößertes Feld stellt dabei die Anordnung wieder her:
-   * Das Vergrößern endet, sobald ein anderes Feld aktiv wird (`apply`).
+   * Das Vergrößern endet, sobald ein anderes Feld aktiv wird (`advance`).
    */
   function activateNeighbour(edge: Edge): void {
     const now = layout.value
@@ -252,12 +281,9 @@ export const useViewStore = defineStore('view', () => {
     if (next !== undefined) activate(next)
   }
 
-  /** Die Anordnung ändert sich ohne neues Feld, etwa am Teiler. */
+  /** Die Anordnung ändert sich ohne neues Feld, etwa am Teiler: kein Weg, der fragt. */
   function changeLayout(change: (layout: Layout) => Layout): void {
-    const now = view.value
-    if (now.kind !== 'open') return
-    const after = change(now.layout)
-    if (after !== now.layout) view.value = { ...now, layout: after }
+    commit(run([{ type: 'reshape', change }]))
   }
 
   /**
@@ -277,18 +303,94 @@ export const useViewStore = defineStore('view', () => {
     dividerMoving.value = moving
   }
 
+  /** Der Hauptbereich hat seine Größe gemessen. */
+  function measured(size: { width: number; height: number }): void {
+    viewport.value = size
+  }
+
+  /**
+   * Öffnet `content` ohne zu ersetzen (terminal/35): ein neues Feld rechts neben
+   * dem aktiven oder, wenn dort kein Platz ist, darunter (`sideFor`). Eine
+   * behaltene Anordnung kommt dabei zurück.
+   */
+  function open(content: Content): Promise<boolean> {
+    return navigate([{ type: 'unpark' }, { type: 'open', content, edge: side() }])
+  }
+
+  /** Die Seite, an der ein neues Feld neben dem aktiven entsteht, auch in der behaltenen Anordnung; ohne Anordnung rechts. */
+  function side(): Edge {
+    return arrangement.value ? sideFor(arrangement.value, viewport.value) : 'right'
+  }
+
+  /**
+   * Zeigt die Datei im Hauptbereich (Explorer, Cmd+P, Board): in ihrem Feld oder
+   * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
+   * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
+   * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
+   */
+  async function showFile(path: string): Promise<void> {
+    await open({ kind: 'file', path })
+  }
+
+  /**
+   * „Rechts daneben öffnen“ und „Darunter öffnen“: die Datei im neuen Feld neben
+   * dem aktiven, ohne zu ziehen (U20). Zeigt der Hauptbereich nichts, öffnet sie
+   * sich dort.
+   */
+  function showFileBeside(path: string, edge: Edge = 'right'): void {
+    if (!arrangement.value) return void showFile(path)
+    void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
+  }
+
+  /**
+   * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
+   * äußeren Rand, mit `content` oder leer (terminal/56). Es wird aktiv. Gibt
+   * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
+   * offene Anordnung, oder `content` stand schon in einem Feld).
+   */
+  function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
+    const before = new Set(panes.value.map(({ id }) => id))
+    if (target.pane === 'root') void navigate({ type: 'splitRoot', edge: target.edge, content })
+    else void navigate({ type: 'split', pane: target.pane, edge: target.edge, content })
+    const pane = activePane.value
+    return pane !== undefined && !before.has(pane) ? pane : undefined
+  }
+
+  /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
+  function showFileAt(target: DropTarget, path: string): void {
+    splitAt(target, { kind: 'file', path })
+  }
+
+  /**
+   * Schließt die Felder mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
+   * zum Löschen hat Ungespeichertes schon genannt (dateien/24). Bleibt kein
+   * Feld, geht das Vollbild.
+   */
+  function closeDeletedFiles(gone: (path: string) => boolean): void {
+    refreshParked((content) => (content.kind === 'file' && gone(content.path) ? undefined : content))
+    const deleted = panes.value.filter(({ content }) => content?.kind === 'file' && gone(content.path))
+    if (!deleted.length) return
+    const steps: Step[] = deleted.map(({ id }) => ({ type: 'close', pane: id }))
+    // Das letzte Feld schließt nicht (`close`): Waren alle gelöscht, geht das Vollbild.
+    if (deleted.length === panes.value.length) steps.push({ type: 'leave' })
+    void navigate(steps as NavigationStep[], { ask: false })
+  }
+
   /** Etwas schwebt über einer Randzone, oder mit `undefined` nicht mehr. */
   function hover(target: DropTarget | undefined): void {
     hovering.value = target
   }
 
   return {
-    view,
-    set,
-    restorations,
-    dispatch,
+    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    view: computed(() => view.value),
+    navigate,
+    onNavigated,
+    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    restorations: computed(() => restorations.value),
     layout,
-    parked,
+    /** Nur zum Lesen: Die behaltene Anordnung ändern `navigate`, `refreshParked` und `offerRemembered`. */
+    parked: computed(() => parked.value),
     arrangement,
     arrangementPanes,
     sessionsInArrangement,
@@ -305,11 +407,12 @@ export const useViewStore = defineStore('view', () => {
     activeFile,
     terminalIds,
     newSessionShown,
-    list,
+    page,
     worktree,
     workflowView,
     epic,
-    hovering,
+    /** Nur zum Lesen: Ändern geht über `hover`. */
+    hovering: computed(() => hovering.value),
     contentOf,
     paneOfSession,
     paneOfFile,
@@ -319,10 +422,20 @@ export const useViewStore = defineStore('view', () => {
     hasKeys,
     activate,
     activateNeighbour,
-    maximized,
+    open,
+    showFile,
+    showFileBeside,
+    showFileAt,
+    splitAt,
+    closeDeletedFiles,
+    side,
+    measured,
+    /** Nur zum Lesen: Ändern gehen `toggleMaximized` und `restore`. */
+    maximized: computed(() => maximized.value),
     toggleMaximized,
     restore,
-    dividerMoving,
+    /** Nur zum Lesen: Ändern geht über `setDividerMoving`. */
+    dividerMoving: computed(() => dividerMoving.value),
     moveDivider,
     takeShares,
     setDividerMoving,

@@ -7,24 +7,24 @@
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
-import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from './template-tab'
+import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from '../../workflow/template-tab'
 
 const props = defineProps<{ target: string | undefined }>()
 /** Der Wert des Felds; `WORKFLOW_TARGET` heißt „wie in der Konfiguration“ (`withTarget`). */
 const emit = defineEmits<{ change: [value: string] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
 const columns = computed(() => {
-  const config = workflow.config
+  const config = board.config
   return config ? config.columns.filter(({ id }) => id !== config.mapping.resolved) : []
 })
 const workflowTarget = computed(() => {
-  const config = workflow.config
+  const config = board.config
   const column = config?.columns.find(({ id }) => id === config.sessionTarget)
   return words.value.targetWorkflow(column ? column.title || column.id : words.value.targetStays)
 })

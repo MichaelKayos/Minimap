@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { MAX_PATH } from '../../../../../src/shared/contract/values'
-import {
-  FIT_MARGIN,
-  createFirstFit,
-  fitPadding,
-  toFlow,
-  visiblePaths
-} from '../../../../../src/renderer/src/canvas/flow'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import { MAX_PATH } from '@src/shared/contract/values'
+import { FIT_MARGIN, createFirstFit, fitPadding, toFlow, visiblePaths } from '@src/renderer/src/canvas/flow'
 
 function node(id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode {
   return { id, type: 'text', x, y, width: 100, height: 60, text: id, ...extra }

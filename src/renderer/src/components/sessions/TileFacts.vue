@@ -4,7 +4,7 @@
  * Punkt, der Name des Worktrees direkt danach (Q27), Model und letzte
  * Aktivität. Ohne Worktree steht die Zeile wie vor worktree-management/08.
  */
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import WorktreeName from './WorktreeName.vue'
 
@@ -29,7 +29,7 @@ const t = useMessages()
     <span class="status-word" :class="{ empty: !status }" :title="statusTitle">{{ status }}</span>
     <!-- Gekürzt trägt der Tooltip den ganzen Namen. -->
     <WorktreeName v-if="worktree" :name="worktree" :title="worktree" />
-    <span class="model" :title="model">{{ modelText }}</span>
+    <span class="model truncate" :title="model">{{ modelText }}</span>
     <time
       v-if="lastActivity !== undefined"
       :datetime="new Date(lastActivity).toISOString()"
@@ -113,10 +113,7 @@ time {
 
 .model {
   max-width: 100%;
-  overflow: hidden;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */

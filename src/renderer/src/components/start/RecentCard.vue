@@ -3,10 +3,10 @@ import { commandKeys } from '../../../../shared/commands'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { SessionOverview } from '../../../../shared/session'
 import { api } from '../../app/api'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../sessions/status'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StartCardLabel from './StartCardLabel.vue'
 
 /** Ein zuletzt geöffneter Ordner auf der Startseite, mit seiner Übersicht, soweit es eine gibt. */
@@ -80,7 +80,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
         :disabled="opening !== undefined"
         @click="$emit('forget')"
       >
-        <AppIcon name="close" />
+        <AppIcon name="close" class="small" />
       </button>
     </template>
   </li>
@@ -159,11 +159,6 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 .cards li:hover .forget,
 .forget:focus-visible {
   opacity: 1;
-}
-
-.forget .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Name und Pfad: StartCardLabel.vue. */

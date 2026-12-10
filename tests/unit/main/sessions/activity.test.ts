@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { watchActivity } from '../../../../src/main/sessions/activity'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import { STARTING_HOLD_MS, watchActivity } from '@src/main/sessions/activity'
+import { sid } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
 
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -118,10 +120,11 @@ describe('Abbau (technik/148)', () => {
  * die Liste als JSON, ein Fehler lässt die Abfrage scheitern. Abfragen laufen
  * ohne Verzögerung, also genau alle 2 Sekunden.
  */
-function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string) => boolean = () => false) {
+function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: SessionId) => boolean = () => false) {
   vi.useFakeTimers()
   vi.setSystemTime(0)
   const changed = vi.fn()
+  const cleared = vi.fn()
   const runClaude = vi.fn(async () => {
     const answer = answers.shift() ?? []
     if (answer instanceof Error) throw answer
@@ -132,11 +135,13 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string
     () => true,
     changed,
     openInApp,
-    () => false
+    () => false,
+    () => true,
+    cleared
   )
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
-  return { watch, changed, runClaude, afterPoll }
+  return { watch, changed, cleared, runClaude, afterPoll }
 }
 
 const session = (fields: Record<string, unknown>) => ({ sessionId: 's1', ...fields })
@@ -150,7 +155,7 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     const { watch, afterPoll } = watchWith([[session({ status: listed })]])
     await afterPoll(1)
 
-    expect(watch.activityOf('s1').status).toBe(status)
+    expect(watch.activityOf(sid('s1')).status).toBe(status)
   })
 
   it.each([
@@ -161,7 +166,7 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     const { watch, afterPoll } = watchWith([[session({ kind })]])
     await afterPoll(1)
 
-    expect(watch.activityOf('s1').location).toBe(location)
+    expect(watch.activityOf(sid('s1')).location).toBe(location)
   })
 
   it('zeigt bei idle erst nach 5 Sekunden am Stück frei, bis dahin den bisherigen Status', async () => {
@@ -173,20 +178,20 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
       [session({ status: 'idle' })] // 8 s
     ])
     await afterPoll(1)
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
     await afterPoll(2)
     await afterPoll(3)
     await afterPoll(4)
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
     await afterPoll(5)
-    expect(watch.activityOf('s1').status).toBe('free')
+    expect(watch.activityOf(sid('s1')).status).toBe('free')
   })
 
   it('kennt bei idle ohne bisherigen Status keinen', async () => {
     const { watch, afterPoll } = watchWith([[session({ status: 'idle' })]])
     await afterPoll(1)
 
-    expect(watch.activityOf('s1').status).toBeUndefined()
+    expect(watch.activityOf(sid('s1')).status).toBeUndefined()
   })
 
   it('beginnt die Zeit für frei neu, wenn idle unterbrochen wird', async () => {
@@ -199,7 +204,7 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     ])
     for (let n = 1; n <= 5; n++) await afterPoll(n)
 
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
   })
 
   // Hintergrund-Sessions: `state` auch ohne Prozess (E1, aufgezeichnet mit Claude Code 2.1.337).
@@ -219,14 +224,14 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     const { watch, afterPoll } = watchWith([[session({ kind: 'background', ...fields })]])
     await afterPoll(1)
 
-    expect(watch.activityOf('s1')).toMatchObject({ status, waitingFor })
+    expect(watch.activityOf(sid('s1'))).toMatchObject({ status, waitingFor })
   })
 
   it('wartet bei idle mit done die 5 Sekunden wie bisher', async () => {
     const { watch, afterPoll } = watchWith([[session({ status: 'idle', state: 'done' })]])
     await afterPoll(1)
 
-    expect(watch.activityOf('s1').status).toBeUndefined()
+    expect(watch.activityOf(sid('s1')).status).toBeUndefined()
   })
 
   it('meldet einen neuen Grund als Änderung', async () => {
@@ -250,8 +255,8 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
     ])
     await afterPoll(1)
 
-    expect(watch.detailsOf('s1')).toEqual({ cwd: '/projekt', runningSince: 42, name: undefined })
-    expect(watch.detailsOf('s2')).toEqual({ cwd: undefined, runningSince: undefined, name: 'Mein Name' })
+    expect(watch.detailsOf(sid('s1'))).toEqual({ cwd: '/projekt', runningSince: 42, name: undefined })
+    expect(watch.detailsOf(sid('s2'))).toEqual({ cwd: undefined, runningSince: undefined, name: 'Mein Name' })
   })
 })
 
@@ -262,8 +267,8 @@ describe('Fehlerzählung', () => {
     await afterPoll(1)
     await afterPoll(2)
 
-    expect(watch.activityOf('s1').status).toBe('running')
-    expect(watch.activityOf('anders')).toEqual({ status: 'ended', location: 'nowhere' })
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
+    expect(watch.activityOf(sid('anders'))).toEqual({ status: 'ended', location: 'nowhere' })
   })
 
   it('beginnt nach einem Fehler die Zeit für frei neu', async () => {
@@ -279,7 +284,7 @@ describe('Fehlerzählung', () => {
     for (let n = 1; n <= 6; n++) await afterPoll(n)
 
     // Ohne Fehler wäre seit 2 s idle, also frei. So erst seit 8 s.
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
   })
 
   it('vergisst den Stand nach 5 Fehlern am Stück und meldet das', async () => {
@@ -294,12 +299,12 @@ describe('Fehlerzählung', () => {
     ])
     vi.spyOn(console, 'error').mockImplementation(() => {})
     for (let n = 1; n <= 5; n++) await afterPoll(n)
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
     changed.mockClear()
 
     await afterPoll(6)
 
-    expect(watch.activityOf('s1')).toEqual({ status: undefined, location: undefined, hostApp: undefined })
+    expect(watch.activityOf(sid('s1'))).toEqual({ status: undefined, location: undefined, hostApp: undefined })
     expect(changed).toHaveBeenCalledTimes(1)
   })
 
@@ -320,13 +325,13 @@ describe('Fehlerzählung', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     for (let n = 1; n <= 10; n++) await afterPoll(n)
 
-    expect(watch.activityOf('s1').status).toBe('running')
+    expect(watch.activityOf(sid('s1')).status).toBe('running')
   })
 
   describe('nach /clear im Hintergrund: dieselbe ID für attach unter neuer Session-ID', () => {
-    const before = 'aaaaaaaa-0000-4000-8000-000000000001'
-    const after = 'bbbbbbbb-0000-4000-8000-000000000002'
-    const job = (sessionId: string) => ({ sessionId, id: 'aaaaaaaa', kind: 'background', status: 'idle' })
+    const before = sid('aaaaaaaa-0000-4000-8000-000000000001')
+    const after = sid('bbbbbbbb-0000-4000-8000-000000000002')
+    const job = (sessionId: SessionId) => ({ sessionId, id: 'aaaaaaaa', kind: 'background', status: 'idle' })
 
     it('nennt zur neuen ID die alte', async () => {
       const { watch, afterPoll } = watchWith([[job(before)], [job(after)]])
@@ -347,13 +352,60 @@ describe('Fehlerzählung', () => {
       expect(watch.activityOf(before)).toEqual({ status: 'ended', location: 'nowhere' })
     })
 
+    it('meldet den Wechsel einmal, in der Abfrage, die ihn sieht (terminal/32)', async () => {
+      const { cleared, afterPoll } = watchWith([[job(before)], [job(after)], [job(after)]])
+      await afterPoll(1)
+      expect(cleared).not.toHaveBeenCalled()
+
+      await afterPoll(2)
+      await afterPoll(3)
+      expect(cleared.mock.calls).toEqual([[before, after]])
+    })
+
     it('folgt auch einem zweiten /clear', async () => {
-      const third = 'cccccccc-0000-4000-8000-000000000003'
+      const third = sid('cccccccc-0000-4000-8000-000000000003')
       const { watch, afterPoll } = watchWith([[job(before)], [job(after)], [job(third)]])
       for (let n = 1; n <= 3; n++) await afterPoll(n)
 
       expect(watch.clearedFrom(third)).toBe(after)
       expect(watch.clearedFrom(after)).toBe(before)
+    })
+
+    describe('beim Fortsetzen: die vorläufige ID des startenden Prozesses (holdStarting)', () => {
+      const running = (sessionId: SessionId) => ({ ...job(sessionId), pid: 7 })
+
+      it('zählt nicht als eigene Session und nicht als /clear', async () => {
+        const { watch, afterPoll, cleared } = watchWith([[job(before)], [running(after)], [running(before)]])
+        await afterPoll(1)
+        watch.holdStarting(checkedAttachId('aaaaaaaa'), before)
+
+        await afterPoll(2)
+        expect(watch.activityOf(after)).toEqual({ status: 'ended', location: 'nowhere' })
+        expect(watch.clearedFrom(after)).toBeUndefined()
+
+        await afterPoll(3)
+        expect(watch.activityOf(before).location).toBe('background')
+        expect(cleared).not.toHaveBeenCalled()
+      })
+
+      it('endet, sobald der Prozess unter ihrer ID läuft: danach gilt derselbe Wechsel wieder als /clear', async () => {
+        const { watch, afterPoll } = watchWith([[running(before)], [running(after)]])
+        watch.holdStarting(checkedAttachId('aaaaaaaa'), before)
+        await afterPoll(1)
+
+        await afterPoll(2)
+        expect(watch.clearedFrom(after)).toBe(before)
+      })
+
+      it('endet nach STARTING_HOLD_MS auch ohne laufenden Prozess', async () => {
+        const { watch, afterPoll } = watchWith([[job(before)], [running(after)]])
+        await afterPoll(1)
+        watch.holdStarting(checkedAttachId('aaaaaaaa'), before)
+        vi.setSystemTime(Date.now() + STARTING_HOLD_MS)
+
+        await afterPoll(2)
+        expect(watch.clearedFrom(after)).toBe(before)
+      })
     })
 
     it('verbindet zwei Sessions nicht, solange die alte noch gelistet ist', async () => {

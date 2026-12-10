@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { gitCliOn } from '../../../../../src/main/adapters/git-cli/git-cli'
-import type { HostPlatform } from '../../../../../src/main/ports/host-platform'
+import { gitCliOn } from '@src/main/adapters/git-cli/git-cli'
+import type { HostPlatform } from '@src/main/ports/host-platform'
 
 describe('gitCliOn', () => {
   const ok = { stdout: '', stderr: '', exitCode: 0 }

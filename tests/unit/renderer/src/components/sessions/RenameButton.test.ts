@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import RenameButton from '../../../../../../src/renderer/src/components/sessions/RenameButton.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import RenameButton from '@src/renderer/src/components/sessions/RenameButton.vue'
 
 function mountButton(fields: Parameters<typeof session>[0]) {
   const mounted = mountWithApp(RenameButton, { props: { session: session({ id: 's1', ...fields }) } })
@@ -16,7 +16,7 @@ describe('RenameButton', () => {
     expect(button.attributes('aria-label')).toBe('Umbenennen')
     expect(button.attributes('aria-disabled')).toBe('false')
     await button.trigger('click')
-    expect(dialogs.renameId).toBe('s1')
+    expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 's1' })
   })
 
   it('ist in einem Terminal gesperrt und nennt den Grund im Hinweis', async () => {
@@ -27,11 +27,16 @@ describe('RenameButton', () => {
     expect(button.attributes('title')).toBe('Im Terminal /rename tippen.')
     expect(button.attributes('aria-label')).toContain('Im Terminal /rename tippen.')
     await button.trigger('click')
-    expect(dialogs.renameId).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
   })
 
-  it('sperrt eine Session, die gerade arbeitet', () => {
-    const { wrapper } = mountButton({ location: 'app', status: 'running' })
+  it.each(['running', 'needs-you'] as const)('gibt eine Session in der App auch bei %s frei', (status) => {
+    const { wrapper } = mountButton({ location: 'app', status })
+    expect(wrapper.get('button').attributes('aria-disabled')).toBe('false')
+  })
+
+  it('sperrt eine Session in der App ohne bekannten Status', () => {
+    const { wrapper } = mountButton({ location: 'app', status: undefined })
     expect(wrapper.get('button').attributes('aria-disabled')).toBe('true')
   })
 

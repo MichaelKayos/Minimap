@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import { showGitBranch, showGitCheckout, type Worktrees } from '../../git'
+import type { BranchWatch, GitCheckoutWatch, Worktrees } from '../../git'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { ShellHost } from '../../ports/host-shell'
@@ -11,28 +11,35 @@ import type { ScopeOf } from '../../page/window-scope'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 
+/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11). */
+export interface WorktreeRouteParts {
+  worktrees: Pick<
+    Worktrees,
+    'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
+  >
+  shell: Pick<ShellHost, 'openPath'>
+  sessions: Pick<Sessions, 'environmentSessions'>
+  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
+}
+
 export function routeGit(
   router: AppRouter,
   gitFiles: GitFiles,
   gitCli: GitCli,
   registry: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf,
-  worktrees: Pick<
-    Worktrees,
-    'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
-  >,
-  shell: Pick<ShellHost, 'openPath'>,
-  sessions: Pick<Sessions, 'environmentSessions'>,
-  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
+  branches: BranchWatch,
+  checkouts: GitCheckoutWatch,
+  { worktrees, shell, sessions, terminals }: WorktreeRouteParts
 ): Disposable {
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showGitBranch(environment.path, sender, scopeOf, gitFiles)
+      if (environment) branches.showGitBranch(environment.path, sender, scopeOf, gitFiles)
     },
     watchCheckout: (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showGitCheckout(environment.path, sender, scopeOf, { cli: gitCli, files: gitFiles })
+      if (environment) checkouts.showGitCheckout(environment.path, sender, scopeOf, { cli: gitCli, files: gitFiles })
     },
     watchWorktrees: (_input, sender) => {
       const environment = registry.environmentOf(sender)

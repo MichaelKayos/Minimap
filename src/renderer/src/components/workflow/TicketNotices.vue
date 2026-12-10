@@ -9,27 +9,33 @@ import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
-import AppIcon from '../frame/AppIcon.vue'
-import { pendingText as pendingTextOf } from './ticket-view'
+import AppIcon from '../ui/AppIcon.vue'
+import { pendingText as pendingTextOf } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const writes = useWorkflowWritesStore()
+const workflowBoard = useWorkflowBoardStore()
 const notices = useNoticesStore()
 const t = useMessages()
 
 /** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
-const pending = computed(() => workflow.pending.get(props.ticket.path))
+const pending = computed(() => board.pending.get(props.ticket.path))
 const pendingText = computed(() => pendingTextOf(pending.value, t.value.workflow))
 /** Die Meldung, außer sie sagt nur, was der Kasten zur Änderung ohnehin sagt. */
 const notice = computed(() => {
-  const current = workflow.ticketNotice
+  const current = boardNotices.ticketNotice
   return current && current.text !== pendingText.value ? current : undefined
 })
 const tone = computed(() => (notice.value ? noticeTone(notice.value) : 'success'))
-const failedLinks = computed(() => workflow.failedLinksOf(props.ticket.path))
+const failedLinks = computed(() => writes.failedLinksOf(props.ticket.path))
 const visible = computed(() =>
   showsNotices({
     ticketPath: props.ticket.path,
@@ -52,13 +58,13 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
     <div v-if="pending" class="ticket-notice error" role="alert">
       <p>{{ pendingText }}</p>
       <div class="notice-actions">
-        <button type="button" class="button" :disabled="busy" @click="workflow.reapply(ticket.path)">
+        <button type="button" class="button" :disabled="busy" @click="writes.reapply(ticket.path)">
           {{ retryLabel }}
         </button>
-        <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">
+        <button type="button" class="button quiet" @click="writes.discardConflict(ticket.path)">
           {{ t.workflow.pending.discard }}
         </button>
-        <button v-if="showViewFile" type="button" class="text-button" @click="workflow.openTicketFile(ticket)">
+        <button v-if="showViewFile" type="button" class="text-button" @click="workflowBoard.openTicketFile(ticket)">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>
@@ -66,10 +72,10 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
     <div v-for="link in failedLinks" :key="link.sessionId" class="ticket-notice error" role="alert">
       <p>{{ t.workflow.ticket.linkFailed }}</p>
       <div class="notice-actions">
-        <button type="button" class="button" @click="workflow.retryLink(link.sessionId)">
+        <button type="button" class="button" @click="writes.retryLink(link.sessionId)">
           {{ t.workflow.ticket.retryLink }}
         </button>
-        <button type="button" class="button quiet" @click="workflow.discardLink(link.sessionId)">
+        <button type="button" class="button quiet" @click="writes.discardLink(link.sessionId)">
           {{ t.workflow.ticketDetails.discardLink }}
         </button>
       </div>
@@ -94,7 +100,7 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
         class="icon-button dismiss"
         :aria-label="t.workflow.ticketDetails.dismiss"
         :title="t.workflow.ticketDetails.dismiss"
-        @click="workflow.dismissNotice()"
+        @click="boardNotices.dismissNotice()"
       >
         <AppIcon name="close" />
       </button>

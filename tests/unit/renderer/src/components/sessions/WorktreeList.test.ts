@@ -1,13 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import WorktreeList from '../../../../../../src/renderer/src/components/sessions/WorktreeList.vue'
-import type { WorktreeState, WorktreeView } from '../../../../../../src/shared/git/worktrees'
-import type { Session } from '../../../../../../src/shared/session'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
+import WorktreeList from '@src/renderer/src/components/sessions/WorktreeList.vue'
+import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
+import type { Session } from '@src/shared/session'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {
@@ -124,7 +124,7 @@ describe('Reiter „Worktrees“ (worktree-management/09)', () => {
 
   it('die offene Ansicht ist markiert und trägt die Tab-Stelle', async () => {
     const { wrapper } = await list()
-    useViewStore().dispatch({ type: 'worktree', path: old.path })
+    await useViewStore().navigate({ type: 'worktree', path: old.path })
     await flushPromises()
     const item = wrapper.get(`[data-path="${old.path}"]`)
     expect(item.classes()).toContain('current')

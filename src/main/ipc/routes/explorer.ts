@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { showEntryMenu, deleteEntries, showExplorerFolders } from '../../explorer'
+import { showEntryMenu, deleteEntries, type ExplorerWatch } from '../../explorer'
 import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -23,6 +23,8 @@ interface ExplorerParts {
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
+  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/177). */
+  explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
 }
 
@@ -32,15 +34,17 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
   return router.area(explorer, {
     showFolders: (folders, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment)
-        showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
+      if (environment) parts.explorers.showExplorerFolders(environment.path, folders, sender)
     },
-    showMenu: ({ path, canInsert, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 }, sender) =>
+    showMenu: (
+      { path, canInsert, insertTitle, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 },
+      sender
+    ) =>
       showEntryMenu(
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, canOpenBeside, inPane, newSession, newSessionFiles },
+        { canInsert, insertTitle, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
     delete: ({ paths, permanent }, sender) =>

@@ -25,7 +25,7 @@ import {
   statusColumn,
   ticketSessionState,
   triageLimit
-} from '../../../../src/shared/workflow/board'
+} from '@src/shared/workflow/board'
 import {
   changeResolvedColumn,
   defaultConfig,
@@ -36,10 +36,10 @@ import {
   newColumnId,
   normalizeConfig,
   removeColumn
-} from '../../../../src/shared/workflow/config'
-import type { Language } from '../../../../src/shared/i18n'
-import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '../../../../src/shared/workflow/model'
-import { relativePath } from '../../../../src/shared/workflow/paths'
+} from '@src/shared/workflow/config'
+import type { Language } from '@src/shared/i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '@src/shared/workflow/model'
+import { relativePath } from '@src/shared/workflow/paths'
 import {
   boardSessionPrompt as fillBoard,
   defaultBoardPrompts,
@@ -49,7 +49,10 @@ import {
   sessionPhase,
   sessionPrompt as fillTicket,
   type PromptFeature
-} from '../../../../src/shared/workflow/prompt'
+} from '@src/shared/workflow/prompt'
+import { feature as buildFeature, ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (
@@ -81,30 +84,8 @@ const config = defaultConfig(
   'B {{name}} {{folder}} {{spezifikation}} {{y}}'
 )
 
-function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/f/issues/${number}-t.md`,
-    feature: 'f',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+function ticket(number: string, fields: Parameters<typeof buildTicket>[0] = {}): Ticket {
+  return buildTicket({ path: `.scratch/f/issues/${number}-t.md`, feature: 'f', number, title: `T${number}`, ...fields })
 }
 
 describe('Spalte eines Tickets', () => {
@@ -180,19 +161,12 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = {
+  const feature = buildFeature({
     id: 'ai-workflow',
     path: '.scratch/workflow-board',
     title: 'Workflow-Board',
-    description: 'Tickets neben dem Raster.',
-    hasSpec: true,
-    hasMap: false,
-    hasIssues: true,
-    sunset: false,
-    sunsetReason: '',
-    epic: '',
-    specHash: ''
-  }
+    description: 'Tickets neben dem Raster.'
+  })
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -305,7 +279,7 @@ describe('Pfade und erste Nachricht', () => {
   it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -314,6 +288,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe(
@@ -325,7 +300,7 @@ describe('Pfade und erste Nachricht', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -334,6 +309,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
@@ -347,7 +323,7 @@ describe('Pfade und erste Nachricht', () => {
   it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -356,6 +332,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.en }
@@ -389,7 +366,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
-    const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
+    const feature = { title: 'Alpha', path: entryPath('.scratch/alpha'), hasSpec: true }
     // Die eigene Vorlage mit deutschen und englischen Platzhaltern; Unbekanntes bleibt stehen.
     expect(boardSessionPrompt(feature, config, 'de')).toBe('B Alpha .scratch/alpha .scratch/alpha/spec.md {{y}}')
     const de = boardSessionPrompt(feature, { ...config, boardPrompt: defaultBoardPrompts.de }, 'de')
@@ -403,7 +380,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {
-    const feature = { title: 'Beta', path: '.scratch/beta', description: 'Kurz.' }
+    const feature = { title: 'Beta', path: entryPath('.scratch/beta'), description: 'Kurz.' }
     expect(featureSessionPrompt(feature, config, 'de')).toBe(
       'F Beta .scratch/beta .scratch/beta/spec.md Bisherige Beschreibung: Kurz.\n\n{{x}}'
     )
@@ -526,7 +503,7 @@ describe('Triage-Regel', () => {
   it('gibt „Nachprüfen“ den Prüf-Auftrag', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -535,6 +512,7 @@ describe('Triage-Regel', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.de }
@@ -549,10 +527,10 @@ describe('Triage-Regel', () => {
 
 describe('Was dich braucht', () => {
   const sessions = [
-    { id: 'a', status: 'needs-you' as const },
-    { id: 'b', status: 'running' as const, replaces: ['b-alt'] },
-    { id: 'c', status: 'free' as const },
-    { id: 'd', status: 'ended' as const }
+    { id: sid('a'), status: 'needs-you' as const },
+    { id: sid('b'), status: 'running' as const, replaces: sids('b-alt') },
+    { id: sid('c'), status: 'free' as const },
+    { id: sid('d'), status: 'ended' as const }
   ]
   const find = sessionLookup(sessions)
 
@@ -609,12 +587,12 @@ describe('Was dich braucht', () => {
 
 describe('Laufende Session vor einem neuen Start (session-templates/11)', () => {
   const sessions = [
-    { id: 'frei', status: 'free' as const, location: 'app' as const },
-    { id: 'wartet', status: 'needs-you' as const, location: 'terminal' as const },
-    { id: 'neu', status: undefined, location: 'background' as const },
-    { id: 'vorbei', status: 'ended' as const, location: 'nowhere' as const },
-    { id: 'ohne-ort', status: 'free' as const, location: undefined },
-    { id: 'archiviert', status: 'free' as const, location: 'app' as const, archived: true }
+    { id: sid('frei'), status: 'free' as const, location: 'app' as const },
+    { id: sid('wartet'), status: 'needs-you' as const, location: 'terminal' as const },
+    { id: sid('neu'), status: undefined, location: 'background' as const },
+    { id: sid('vorbei'), status: 'ended' as const, location: 'nowhere' as const },
+    { id: sid('ohne-ort'), status: 'free' as const, location: undefined },
+    { id: sid('archiviert'), status: 'free' as const, location: 'app' as const, archived: true }
   ]
   const find = sessionLookup(sessions)
   const live = (...ids: string[]): string | undefined => liveSession(ticket('01', { sessions: ids }), find)?.id
@@ -663,7 +641,7 @@ describe('Status vor stage (workflow-board/44)', () => {
 describe('Nachprüfen schließt (workflow-board/40)', () => {
   const feature = {
     id: 'f',
-    path: '.scratch/f',
+    path: entryPath('.scratch/f'),
     title: 'F',
     description: '',
     hasSpec: true,
@@ -672,6 +650,7 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: ''
   }
   const real = { ...config, prompt: defaultPrompts.de }

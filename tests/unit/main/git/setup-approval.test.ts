@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createSetupApprovals } from '../../../../src/main/git/setup-approval'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { PathPlatform } from '../../../../src/shared/path-containment'
+import { createSetupApprovals } from '@src/main/git/setup-approval'
+import type { AppData } from '@src/main/ports/app-data'
+import type { PathPlatform } from '@src/shared/path-containment'
 
 function approvalsOf(read: () => unknown, platform: PathPlatform = 'posix') {
   const setKey = vi.fn()

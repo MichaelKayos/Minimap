@@ -1,6 +1,6 @@
 /**
  * Die Sprache der Oberfläche, reaktiv. Das Fenster kennt sie beim Laden
- * (`window.minimap.language`) und folgt danach dem Menü (`app.onLanguageChanged`).
+ * (`window.minimap.language`); dem Menü folgt `followLanguage` (`use-follow-language.ts`).
  *
  * `m()` liest den Katalog der aktuellen Sprache. In Vorlagen, `computed` und
  * Funktionen, die von dort aufgerufen werden, folgt der Text so jedem Wechsel.
@@ -8,7 +8,6 @@
  */
 import { computed, ref, type ComputedRef } from 'vue'
 import { localeOf, messagesFor, type Language, type Messages } from '../../../shared/i18n'
-import type { MinimapApi } from '../../../shared/contract'
 
 const language = ref<Language>('de')
 const messages = computed(() => messagesFor(language.value))
@@ -35,12 +34,4 @@ export function useMessages(): ComputedRef<Messages> {
 export function setLanguage(next: Language): void {
   language.value = next
   if (typeof document !== 'undefined') document.documentElement.lang = next
-}
-
-/** Einmal beim Start der Oberfläche. */
-export function followLanguage(api: Pick<MinimapApi, 'language' | 'app'>): void {
-  setLanguage(api.language)
-  api.app.onLanguageChanged(setLanguage)
-  // Nach „Neu laden“ ist der Wert vom Öffnen des Fensters vielleicht veraltet.
-  void api.app.language().then(setLanguage, () => undefined)
 }

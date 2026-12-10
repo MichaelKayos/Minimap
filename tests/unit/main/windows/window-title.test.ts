@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import { createFakeWindow } from '../../fake-window'
-import { createWindowTitles, type WindowTitles } from '../../../../src/main/windows/window-title'
+import { createWindowTitles, type WindowTitles } from '@src/main/windows/window-title'
 
 /** Je Fall neue Titel: Sie gehören zu den Fenstern des Zusammenbaus, nicht zum Modul (technik/170). */
 let titles: WindowTitles

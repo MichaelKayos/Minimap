@@ -1,10 +1,12 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
 import { inEnvironment } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/util/timing'
+import { follow } from '../../shared/util/follow'
 import { sameList } from '../../shared/util/same-list'
 import type {
   ClaudeData,
@@ -13,7 +15,7 @@ import type {
   TranscriptChange,
   TranscriptIndex
 } from '../ports/claude-data'
-import type { ClaudeCli } from '../ports/claude-cli'
+import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
@@ -30,10 +32,19 @@ import {
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
+import type { Page } from '../ports/page'
 import type { Logger } from '../ports/logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
+
+/** Ein gelesener Stand aller offenen Fenster, bereit zum Schicken. */
+interface ListState {
+  revision: number
+  windows: { page: Page; path: AbsolutePath; name: string; sessions: Session[] }[]
+  /** Die Startseite, wenn sie offen ist. */
+  start: { page: Page; overviews: SessionOverviews } | undefined
+}
 
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 interface SessionSources {
@@ -45,16 +56,18 @@ interface SessionSources {
   /** Ein Fenster der App bekommt den Fokus. Die Abfrage des Status läuft dann sofort (sessions/47). */
   onFocus(listener: () => void): Disposable
   /** Hat die App ein Terminal der Session offen? (`terminals.ts`) */
-  isAttached(sessionId: string): boolean
+  isAttached(sessionId: SessionId): boolean
   /**
    * Ein Terminal geht auf oder zu (`onAttachmentsChanged` in `terminals.ts`); hat
    * sich sein `attach` von selbst beendet, kommt die ID mit. Der Abbau meldet ab.
    */
-  onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable
+  onAttachmentsChanged(listener: (exitedId?: SessionId) => void): Disposable
+  /** Die Session läuft nach `/clear` unter der neuen ID `movedTo` (`clearedTerminal` in `terminals.ts`, terminal/32). */
+  sessionCleared(sessionId: SessionId, movedTo: SessionId): void
   /** Hält die App die Session gerade an? (`stop.ts`) */
-  isStopping(sessionId: string): boolean
+  isStopping(sessionId: SessionId): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
-  recentEnvironments(): readonly { path: string }[]
+  recentEnvironments(): readonly { path: AbsolutePath }[]
   /**
    * Die Ordner der Worktrees einer Umgebung, sofort aus dem letzten Stand
    * (`createWorktrees` in `src/main/git/`); leer ohne Git und solange kein
@@ -68,7 +81,7 @@ interface SessionSources {
   removedWorktreesOf?(environmentPath: string): readonly string[]
   /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere. */
   sessionCwdsChanged?(environmentPath: string): void
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error' | 'info'>
 }
 
 /** Dieselben Einträge in derselben Reihenfolge. */
@@ -84,6 +97,7 @@ export function createSessions({
   registry,
   isAttached,
   onAttachmentsChanged,
+  sessionCleared,
   isStopping,
   recentEnvironments,
   worktreeRootsOf,
@@ -93,7 +107,7 @@ export function createSessions({
   log
 }: SessionSources) {
   /** Die Umgebung mit ihren Worktrees, wie die Zuordnung der Sessions sie braucht. */
-  const foldersOf = (path: string): EnvironmentFolders => ({
+  const foldersOf = (path: AbsolutePath): EnvironmentFolders => ({
     path,
     roots: worktreeRootsOf(path),
     removed: removedWorktreesOf(path)
@@ -122,10 +136,6 @@ export function createSessions({
   let jobs: Promise<{ close(): void }> | undefined
   let focusListener: Disposable | undefined
   let activity: ActivityWatch | undefined
-  let pushTimer: NodeJS.Timeout | undefined
-  /** Der laufende Lauf von `push`. */
-  let pushing: Promise<void> | undefined
-  let changedAgain = false
   let metadataTimer: NodeJS.Timeout | undefined
   let lastAppendAt = -Infinity
   /** Nach `dispose`: kein Zeitgeber und keine Abfrage mehr (technik/148). */
@@ -176,7 +186,8 @@ export function createSessions({
         schedulePush,
         isAttached,
         isStopping,
-        () => registry.focusedPage() !== null
+        () => registry.focusedPage() !== null,
+        sessionCleared
       )
       activity = created
       // Nach dem Abbau startet nichts mehr.
@@ -192,22 +203,26 @@ export function createSessions({
     return activity
   }
 
-  function listedNow(sessionId: string): Promise<ListedNow | undefined> {
+  function listedNow(sessionId: SessionId): Promise<ListedNow | undefined> {
     return watchedActivity().listedNow(sessionId)
   }
 
-  function listedAfresh(sessionId: string): Promise<ListedNow | undefined> {
+  function listedAfresh(sessionId: SessionId): Promise<ListedNow | undefined> {
     return watchedActivity().listedAfresh(sessionId)
   }
 
-  function whereabouts(sessionId: string): Promise<Whereabouts> {
+  function whereabouts(sessionId: SessionId): Promise<Whereabouts> {
     return watchedActivity().whereabouts(sessionId)
   }
 
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
-  async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
+  async function cwdInEnvironment(
+    environmentPath: AbsolutePath,
+    sessionId: SessionId
+  ): Promise<AbsolutePath | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
+    // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
     return info && inEnvironment(environmentPath, info.cwd, roots, pathPlatform) ? info.cwd : undefined
   }
 
@@ -216,29 +231,33 @@ export function createSessions({
    * (worktree-management/11)? Solche Sessions sind nur lesbar: Ihr Verlauf
    * bleibt (`cwdInEnvironment`), Fortsetzen nicht.
    */
-  function inRemovedWorktree(environmentPath: string, cwd: string): boolean {
+  function inRemovedWorktree(environmentPath: AbsolutePath, cwd: string): boolean {
     return inRemoved(cwd, foldersOf(environmentPath)) === true
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
-  async function continuationOf(sessionId: string): Promise<string | undefined> {
+  async function continuationOf(sessionId: SessionId): Promise<SessionId | undefined> {
     return (await (await watchedTranscripts()).summaryOf(sessionId)).continuedIn
   }
 
-  function sessionIdOfAttachId(attachId: string): Promise<string | undefined> {
+  function sessionIdOfAttachId(attachId: string): Promise<SessionId | undefined> {
     return watchedActivity().sessionIdOf(attachId)
   }
 
-  function forgetLocation(sessionId: string): void {
+  function holdStarting(attachId: AttachId, sessionId: SessionId): void {
+    watchedActivity().holdStarting(attachId, sessionId)
+  }
+
+  function forgetLocation(sessionId: SessionId): void {
     watchedActivity().forgetLocation(sessionId)
   }
 
-  async function sessionHistory(sessionId: string): Promise<HistoryEntry[]> {
+  async function sessionHistory(sessionId: SessionId): Promise<HistoryEntry[]> {
     return (await watchedTranscripts()).historyOf(sessionId)
   }
 
   async function environmentSessions(
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     { fresh = false }: { fresh?: boolean } = {}
   ): Promise<Session[]> {
     const liveActivity = watchedActivity()
@@ -255,7 +274,7 @@ export function createSessions({
   let pushedCwds = new Map<string, readonly string[]>()
 
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
-  async function environmentList(environmentPath: string): Promise<SessionList> {
+  async function environmentList(environmentPath: AbsolutePath): Promise<SessionList> {
     const counted = ++revision
     return { revision: counted, sessions: await environmentSessions(environmentPath) }
   }
@@ -264,7 +283,7 @@ export function createSessions({
    * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
    * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
    */
-  async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
+  async function sessionInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<boolean> {
     const liveActivity = watchedActivity()
     return (
       isSessionInside(foldersOf(environmentPath), sessionId, await sessionList.read(), liveActivity) ||
@@ -295,6 +314,7 @@ export function createSessions({
     return Object.fromEntries(
       await Promise.all(
         recentEnvironments().map(async ({ path }) => {
+          // Gespeichert, wie das Öffnen ihn aufgelöst hat (`open-environment.ts`), markiert beim Lesen.
           const overview = await overviewOf(foldersOf(path), all, watched, desktop, liveActivity)
           return [path, overview] as const
         })
@@ -309,12 +329,20 @@ export function createSessions({
     return overviewsOf(await sessionList.read(), watched, desktop)
   }
 
-  // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
-  // schreibt, käme sonst nie in der Oberfläche an.
+  // Ohne Vergleich: Jeder gelesene Stand geht an alle offenen Fenster (sessions/49).
+  // `follow` schiebt bei neuen Änderungen nicht auf, liest nie zweimal zugleich
+  // und liest nach einem Lesen noch einmal, wenn währenddessen etwas kam.
+  const lists = follow<ListState | undefined>({
+    read: readListState,
+    same: () => false,
+    publish: sendListState,
+    collectMs: PUSH_DELAY_MS,
+    // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
+    failed: (error) => log.error('Sessions neu lesen', error)
+  })
+
   function schedulePush(): void {
-    if (disposed) return
-    if (pushing) changedAgain = true
-    else pushTimer ??= setTimeout(() => void startPush(), PUSH_DELAY_MS)
+    lists.touch()
   }
 
   /** Änderungen am Inventar, nicht bloß an Status oder Terminal. */
@@ -328,74 +356,65 @@ export function createSessions({
    * das Lesen, steht das nur im Protokoll.
    */
   async function pushNow(): Promise<void> {
-    // Ein laufender Lauf kann vom Stand davor sein.
-    while (pushing) await pushing
+    // Ein laufendes Lesen kann vom Stand davor sein: `now` wartet es ab und liest dann frisch.
     sessionList.invalidate()
-    await startPush()
+    await lists.now()
   }
 
-  function startPush(): Promise<void> {
-    clearTimeout(pushTimer)
-    pushTimer = undefined
-    pushing = push().finally(() => {
-      pushing = undefined
-      if (changedAgain) {
-        changedAgain = false
-        schedulePush()
-      }
-    })
-    return pushing
-  }
-
-  /** Schickt jedem Fenster seinen neuen Stand. Nie zwei Läufe zugleich. */
-  async function push(): Promise<void> {
-    try {
-      const targets = registry.environmentPages()
-      if (!hasOpenWindow()) return
-      const counted = ++revision
-      const watched = await watchedTranscripts()
-      const desktop = await watchedDesktopArchive()
-      const all = await sessionList.read()
-      const cwds = new Map<string, readonly string[]>()
-      for (const { environment, page } of targets) {
-        const live = watchedActivity()
-        const sessions = await timeOperation('sessions.project', () =>
-          sessionsOf(foldersOf(environment.path), all, watched, desktop, live, startedFrom())
-        )
-        cwds.set(
-          environment.path,
-          sessions.map((session) => session.cwd)
-        )
-        // Das Fenster kann inzwischen zu sein.
-        if (page.isDestroyed()) continue
-        publish(page, contract.changed, { revision: counted, sessions })
-        registry.showAttention(page.id, environment.name, sessions)
-      }
-      const before = pushedCwds
-      pushedCwds = cwds
-      for (const [path, now] of cwds) if (!sameList(before.get(path), now)) sessionCwdsChanged(path)
-      const start = registry.startPage()
-      if (start && !start.isDestroyed()) {
-        const overviews = await overviewsOf(all, watched, desktop)
-        publish(start, contract.overviewsChanged, overviews)
-      }
-    } catch (error) {
-      // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
-      log.error('Sessions neu lesen', error)
+  /** Liest den Stand jedes offenen Fensters; ohne offenes Fenster nichts. */
+  async function readListState(): Promise<ListState | undefined> {
+    const targets = registry.environmentPages()
+    if (!hasOpenWindow()) return undefined
+    // Vor dem Lesen vergeben (technik/149), siehe `revision`.
+    const counted = ++revision
+    const watched = await watchedTranscripts()
+    const desktop = await watchedDesktopArchive()
+    const all = await sessionList.read()
+    const windows: ListState['windows'] = []
+    for (const { environment, page } of targets) {
+      const live = watchedActivity()
+      const sessions = await timeOperation('sessions.project', () =>
+        sessionsOf(foldersOf(environment.path), all, watched, desktop, live, startedFrom())
+      )
+      windows.push({ page, path: environment.path, name: environment.name, sessions })
     }
+    const start = registry.startPage()
+    const home =
+      start && !start.isDestroyed() ? { page: start, overviews: await overviewsOf(all, watched, desktop) } : undefined
+    return { revision: counted, windows, start: home }
+  }
+
+  /** Schickt jedem Fenster seinen Stand. */
+  function sendListState(state: ListState | undefined): void {
+    if (!state) return
+    const cwds = new Map<string, readonly string[]>()
+    for (const { page, path, name, sessions } of state.windows) {
+      cwds.set(
+        path,
+        sessions.map((session) => session.cwd)
+      )
+      // Das Fenster kann inzwischen zu sein.
+      if (page.isDestroyed()) continue
+      publish(page, contract.changed, { revision: state.revision, sessions })
+      registry.showAttention(page.id, name, sessions)
+    }
+    const before = pushedCwds
+    pushedCwds = cwds
+    for (const [path, now] of cwds) if (!sameList(before.get(path), now)) sessionCwdsChanged(path)
+    const { start } = state
+    if (start && !start.page.isDestroyed()) publish(start.page, contract.overviewsChanged, start.overviews)
   }
 
   /**
-   * Der Abbau (technik/148): Die Abfrage des Status endet, die Zeitgeber fürs
-   * Melden und für die Titel auch, und die Wächter über Transkripte und Archiv
-   * schließen. Ein laufender Lauf von `push` endet noch, plant aber nichts mehr.
+   * Der Abbau (technik/148): Die Abfrage des Status endet, das Melden und der
+   * Zeitgeber für die Titel auch, und die Wächter über Transkripte und Archiv
+   * schließen. Ein laufendes Lesen der Liste meldet nichts mehr.
    */
   function dispose(): void {
     if (disposed) return
     disposed = true
     activity?.dispose()
-    clearTimeout(pushTimer)
-    pushTimer = undefined
+    lists.close()
     clearTimeout(metadataTimer)
     metadataTimer = undefined
     const closed = (error: unknown) => log.error('Sessions abbauen', error)
@@ -422,6 +441,7 @@ export function createSessions({
     inRemovedWorktree,
     continuationOf,
     sessionIdOfAttachId,
+    holdStarting,
     forgetLocation,
     sessionHistory,
     environmentSessions,

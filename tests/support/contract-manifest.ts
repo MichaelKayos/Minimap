@@ -24,7 +24,8 @@ interface ManifestEntry {
 const config: ConversionConfig = {
   errorMode: 'throw',
   // Eine eigene Prüfung lässt sich nicht beschreiben; der Typ davor gilt.
-  ignoreActions: ['check', 'trim'],
+  // Eine Marke (technik/185) gibt es nur für den Übersetzer, im JSON ist sie der Typ davor.
+  ignoreActions: ['brand', 'check', 'trim'],
   overrideSchema: ({ valibotSchema }) => {
     switch (valibotSchema.type) {
       case 'undefined':

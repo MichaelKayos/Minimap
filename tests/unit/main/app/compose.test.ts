@@ -4,252 +4,15 @@
  * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
  * Sessions und Routen sind die echten.
  */
-import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { compose, type AppParts } from '../../../../src/main/app/compose'
-import type { MenuParts } from '../../../../src/main/menu/menu'
-import type { Diagnostics } from '../../../../src/main/ports/diagnostics'
-import type { MenuHost } from '../../../../src/main/ports/menu-host'
-import type { AppShell, AppShellEvents } from '../../../../src/main/ports/app-shell'
-import type { ClaudeCli } from '../../../../src/main/ports/claude-cli'
-import type { ClaudeData } from '../../../../src/main/ports/claude-data'
-import type { GitFiles, PreparationFiles, WorktreeFiles } from '../../../../src/main/ports/git-files'
-import { fakeSetupShell } from '../../../fakes/setup-shell'
-import { fakeGitCli } from '../../../fakes/git-cli'
-import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
-import type { Page } from '../../../../src/main/ports/page'
-import type { PtyPort } from '../../../../src/main/ports/pty'
-import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
-import type { ScopeOf } from '../../../../src/main/page/window-scope'
-import type { AppWindows, WindowParts } from '../../../../src/main/windows/windows'
-import type { Leave } from '../../../../src/main/windows/leave'
-import { app } from '../../../../src/shared/contract/app'
-import { memoryFiles } from '../../../fakes/memory-files'
-import { fakeSystemHost } from '../../fake-system-host'
-import { fakeFileWatcher } from '../../../fakes/file-watcher'
-import { asContents, createFakeWebContents } from '../../fake-window'
+import { describe, expect, it, vi } from 'vitest'
+import { compose } from '@src/main/app/compose'
+import { createFakeWebContents } from '@tests/unit/fake-window'
+import { fakeShell, host, parts, processListeners, run, settle, started, useComposeFolder } from './compose-fakes'
+import type { PtyPort } from '@src/main/ports/pty'
 
-/** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
-const started = { order: [] as string[], pages: [] as unknown[] }
-/** Was die Teile vom Zusammenbau bekommen: den Bereich der Fenster und wie viele Menüs gerade angemeldet sind. */
-const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0, windowParts: [] as WindowParts[] }
-
-/** Die Fenster: zählen nur mit; `scopeOf` hält der Test fest (technik/156). */
-function fakeWindows(windowParts: WindowParts): AppWindows {
-  const { scopeOf } = windowParts
-  const step = (name: string) => vi.fn(() => void started.order.push(name))
-  started.order.push('fenster.anlegen')
-  host.scopeOf = scopeOf
-  host.windowParts.push(windowParts)
-  return {
-    isAppPage: () => true,
-    // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
-    hasAppWindow: () => true,
-    showAppMenu: vi.fn(),
-    showStartWindow: step('fenster.start'),
-    bringAppToFront: step('fenster.nachVorn'),
-    showEnvironmentWindow: vi.fn(),
-    updateStartWindow: vi.fn(),
-    zoomPage: vi.fn(),
-    registry: {
-      pages: () => started.pages,
-      focusedPage: () => null,
-      environmentPages: () => [],
-      startPage: () => null,
-      focusPage: () => {
-        throw new Error('Fenster weg')
-      }
-    }
-  } as unknown as AppWindows
-}
-
-/** Das Menü: Fehlt im Zusammenbau das `own(...)` darum, bleibt es nach dem Abbau angemeldet. */
-function fakeMenu(_parts: MenuParts) {
-  started.order.push('menü')
-  host.menus++
-  return { dispose: () => void host.menus-- }
-}
-
-/** Das native Menü und die Kontextmenüs (Port `MenuHost`): Hier geht kein Menü auf. */
-function fakeMenus(): MenuHost {
-  return {
-    popup: vi.fn(async () => undefined),
-    setAppMenu: vi.fn(),
-    setEnabled: vi.fn(),
-    setChecked: vi.fn(),
-    popupAppMenu: vi.fn()
-  }
-}
-
-/** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
-function fakeDiagnostics(): Diagnostics {
-  return {
-    diagnosticFolder: () => join(folder, 'diagnostics'),
-    diagnosticsRecording: () => false,
-    startDiagnostics: vi.fn(async () => {}),
-    stopDiagnostics: vi.fn(async () => {}),
-    finishDiagnostics: () => undefined
-  }
-}
-
-/** Der PTY-Port: Sein Ende steht in der Reihenfolge (technik/148, technik/163). */
-function fakePty(): PtyPort {
-  return {
-    spawn: vi.fn(),
-    warmUp: vi.fn(),
-    waitsForExitsOnQuit: false,
-    shutdown: vi.fn(() => void started.order.push('pty.ende'))
-  }
-}
-
-/** Die CLI: Die Prüfung von Claude Code bekommt Antworten, die nicht passen; das genügt hier. */
-const fakeCli = (): ClaudeCli => {
-  const empty = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-  return { probeList: empty, probeAttach: empty, listAgents: async () => [] } as unknown as ClaudeCli
-}
-
-type Listener = (...args: never[]) => void
-
-/** Die Hülle als Fake: merkt sich, was angemeldet ist, und wann. */
-function fakeShell({ single = true, ready = Promise.resolve() }: { single?: boolean; ready?: Promise<void> } = {}) {
-  const { order } = started
-  const handlers = new Map<string, unknown>()
-  const listeners = new Map<string, unknown>()
-  const events = new Map<keyof AppShellEvents, Set<Listener>>()
-  const permissions = { active: 0, allows: undefined as ((permission: string) => boolean) | undefined }
-  let isReady = false
-  const shell = {
-    setAppUserModelId: vi.fn(() => void order.push('hülle.appId')),
-    requestSingleInstance: vi.fn(() => {
-      order.push('hülle.einzigeInstanz')
-      return single
-    }),
-    info: vi.fn(() => {
-      order.push('hülle.angaben')
-      return {
-        userData: folder,
-        logs: join(folder, 'logs'),
-        appPath: folder,
-        version: '1.0.0',
-        packaged: false,
-        runtime: '1'
-      }
-    }),
-    whenReady: vi.fn(() =>
-      ready.then(() => {
-        isReady = true
-        order.push('hülle.bereit')
-      })
-    ),
-    isReady: () => isReady,
-    ipc: {
-      handle: (channel: string, listener: unknown) => void handlers.set(channel, listener),
-      removeHandler: (channel: string) => void handlers.delete(channel),
-      on: (channel: string, listener: unknown) => void listeners.set(channel, listener),
-      removeListener: (channel: string) => void listeners.delete(channel)
-    },
-    restrictPermissions: vi.fn((allows: (permission: string) => boolean) => {
-      order.push('hülle.rechte')
-      permissions.active++
-      permissions.allows = allows
-      return { dispose: () => void permissions.active-- }
-    }),
-    on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]) {
-      order.push(`hülle.on:${event}`)
-      const set = events.get(event) ?? new Set<Listener>()
-      events.set(event, set.add(listener))
-      return { dispose: () => void set.delete(listener) }
-    },
-    useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
-    workAreas: () => [{ x: 0, y: 0, width: 1920, height: 1040 }],
-    preferredLanguages: vi.fn(() => {
-      order.push('sprache')
-      return ['de-DE']
-    }),
-    quit: vi.fn(),
-    exit: vi.fn()
-  } satisfies AppShell<AppIpcEvent>
-  /** Löst ein Ereignis aus, wie die Hülle es täte. */
-  const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
-    (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und das Menü. */
-  const registered = () => ({
-    ipc: handlers.size + listeners.size,
-    events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
-    permissions: permissions.active,
-    menus: host.menus
-  })
-  /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
-  const send = (channel: string, page: object, ...args: unknown[]): void => {
-    const frame = { url: 'app://index.html' }
-    const sender = { isDestroyed: () => false, ...page, mainFrame: frame }
-    ;(listeners.get(channel) as (event: unknown, ...given: unknown[]) => void)({ sender, senderFrame: frame }, ...args)
-  }
-  return { shell: shell as AppShell<AppIpcEvent>, spy: shell, emit, registered, permissions, send }
-}
-
-function platformFor(id: PlatformId): HostPlatform {
-  return {
-    id,
-    findClaude: async () => {
-      started.order.push('claude.prüfen')
-      return { stdout: '/bin/claude', stderr: '', exitCode: 0 }
-    },
-    runClaude: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
-    readsLocalSettingsAtRepositoryRoot: false,
-    shellVariables: async () => ({}),
-    managedSettingsDir: () => folder,
-    claudeDir: () => folder,
-    desktopSessionsDirs: () => [],
-    claudeInstallCommand: 'npm i -g claude'
-  } as unknown as HostPlatform
-}
-
-/** Die Teile von außen; `system` hält der Test, `logged` gibt sie dem Zusammenbau. */
-function parts(id: PlatformId = 'linux') {
-  const system = fakeSystemHost()
-  const pty = fakePty()
-  return {
-    system,
-    pty: vi.fn(() => pty),
-    platform: platformFor(id),
-    files: memoryFiles({}),
-    watcher: fakeFileWatcher(),
-    gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
-    gitCli: fakeGitCli(),
-    setupShell: fakeSetupShell(),
-    cli: fakeCli(),
-    appData: createAppData,
-    windows: fakeWindows,
-    menus: fakeMenus(),
-    menu: fakeMenu,
-    diagnostics: fakeDiagnostics,
-    logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
-  } satisfies AppParts & { system: unknown }
-}
-
-/** Bis alle Versprechen des Starts durch sind. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-
-const processListeners = () =>
-  process.listenerCount('unhandledRejection') + process.listenerCount('uncaughtExceptionMonitor')
-
-let folder: string
-
-beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'minimap-compose-'))
-  started.order.length = 0
-  started.pages = []
-  host.scopeOf = undefined
-  host.menus = 0
-  host.windowParts = []
-})
-
-afterEach(() => rmSync(folder, { recursive: true, force: true }))
+useComposeFolder()
 
 describe('compose', () => {
   it('startet in fester Reihenfolge: erst die Instanz, dann Ordner und Ereignisse, nach „bereit“ Rechte, Routen, Menü und Fenster', async () => {
@@ -262,7 +25,11 @@ describe('compose', () => {
       'hülle.einzigeInstanz',
       'hülle.angaben',
       'fenster.anlegen',
+      // Vor „bereit“ (technik/183).
+      'absturzberichte',
       'hülle.dunkel',
+      'hülle.on:web-contents-created',
+      // Der Schutz jeder Seite, vor dem ersten Fenster (technik/182).
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
@@ -310,7 +77,7 @@ describe('compose', () => {
     expect(registered().events).toContain('web-contents-created')
 
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
-    const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({
       dispose: () => {
@@ -319,7 +86,7 @@ describe('compose', () => {
     })
     page.emit('destroyed')
 
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
+    const lines = readFileSync(join(run.folder, 'logs', 'main.log'), 'utf8')
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -327,7 +94,7 @@ describe('compose', () => {
       expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' })
     )
 
-    const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
+    const later = createFakeWebContents()
     const held = { dispose: vi.fn() }
     host.scopeOf!(later).own(held)
     composed.dispose()
@@ -358,7 +125,7 @@ describe('compose', () => {
     compose(parts('win32'), shell)
     await settle()
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
-    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0
@@ -477,82 +244,6 @@ describe('compose', () => {
     composed.dispose()
   })
 
-  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (technik/147)', async () => {
-    const { shell, send } = fakeShell()
-    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const composed = compose(parts(), shell)
-    await settle()
-    // Die Route der App meldet einen Fehler der Oberfläche über ihr Protokoll.
-    send(
-      app.reportError.channel,
-      { id: 1 },
-      { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] }
-    )
-    // Der Router protokolliert eine gescheiterte Nachricht.
-    send(app.focusWindow.channel, { id: 2 })
-    await settle()
-
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(lines).toContainEqual(
-      expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' })
-    )
-    expect(lines).toContainEqual(
-      expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' })
-    )
-    printed.mockRestore()
-    composed.dispose()
-  })
-
-  it('schreibt eine Zeile „start“ mit den Abschnitten, sobald die Oberfläche bedienbar ist (technik/151)', async () => {
-    const { shell, send } = fakeShell()
-    let at = 5_000
-    const startClock = { origin: 5_000, now: () => (at += 40) }
-
-    const composed = compose({ ...parts(), startClock }, shell)
-    await settle()
-    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_300, usable: 5_450 })
-    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_500, usable: 5_900 })
-    await settle()
-
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(lines.filter((line) => line['operation'] === 'start')).toEqual([
-      expect.objectContaining({ level: 'info', ready: 40, window: 80, 'first-paint': 300, usable: 450 })
-    ])
-    composed.dispose()
-  })
-
-  it('verweigert jedes Recht und folgt dem Lebenszyklus', async () => {
-    const { shell, spy, emit, permissions } = fakeShell()
-
-    const composed = compose(parts(), shell)
-    await settle()
-    for (const permission of ['media', 'geolocation', 'notifications', 'clipboard-read', 'openExternal', 'unknown']) {
-      expect(permissions.allows?.(permission), permission).toBe(false)
-    }
-
-    // Ein zweiter Start holt die App nach vorn.
-    emit('second-instance')
-    expect(started.order).toContain('fenster.nachVorn')
-    // Ohne Fenster öffnet die Aktivierung die Startseite.
-    started.order.length = 0
-    emit('activate')
-    expect(started.order).toEqual(['fenster.start'])
-    started.pages = [{ id: 1 } satisfies Pick<Page, 'id'>]
-    emit('activate')
-    expect(started.order).toEqual(['fenster.start'])
-    // Unter Linux endet die App mit dem letzten Fenster, über den Ablauf zum Beenden.
-    emit('window-all-closed')
-    expect(spy.quit).toHaveBeenCalledOnce()
-    composed.dispose()
-  })
-
   it('bleibt auf macOS ohne Fenster offen', async () => {
     const { shell, spy, emit } = fakeShell()
     const composed = compose(parts('darwin'), shell)
@@ -562,43 +253,5 @@ describe('compose', () => {
 
     expect(spy.quit).not.toHaveBeenCalled()
     composed.dispose()
-  })
-})
-
-describe('zwei Aufrufe von compose (technik/170)', () => {
-  it('teilen keinen Zustand: Eine offene Rückfrage der einen Instanz sieht die andere nicht', async () => {
-    const first = fakeShell()
-    const second = fakeShell()
-    const one = compose(parts(), first.shell)
-    const two = compose(parts(), second.shell)
-    await settle()
-    const [windowsOne, windowsTwo] = host.windowParts
-    expect(host.windowParts).toHaveLength(2)
-    // Die Fenster nehmen nur `askToLeave`; das Objekt dahinter hat auch `answerLeave`.
-    const leaveOne = windowsOne!.leave as Leave
-    const leaveTwo = windowsTwo!.leave as Leave
-    // Eigene Bereiche der Fenster und eigene Rückfragen je Instanz.
-    expect(windowsOne!.scopeOf).not.toBe(windowsTwo!.scopeOf)
-    expect(leaveOne).not.toBe(leaveTwo)
-
-    const page = createFakeWebContents()
-    first.emit('web-contents-created', {}, page)
-    let settled: boolean | undefined
-    const asked = leaveOne
-      .askToLeave(asContents(page), { message: vi.fn(async () => 1) }, windowsOne!.scopeOf)
-      .then((allowed) => (settled = allowed))
-    const requestId = page.send.mock.lastCall![1] as number
-
-    // Die andere Instanz kennt die Nummer nicht: Ihre Antwort ändert nichts.
-    leaveTwo.answerLeave(requestId, true, asContents(page))
-    await settle()
-    expect(settled).toBeUndefined()
-
-    leaveOne.answerLeave(requestId, false, asContents(page))
-    await asked
-    expect(settled).toBe(false)
-
-    one.dispose()
-    two.dispose()
   })
 })

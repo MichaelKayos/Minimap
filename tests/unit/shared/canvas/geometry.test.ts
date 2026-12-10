@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../src/shared/canvas/model'
-import { edgePath, groupContents, nearestSide } from '../../../../src/shared/canvas/geometry'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import { edgePath, groupContents, nearestSide } from '@src/shared/canvas/geometry'
 
 function node(
   id: string,
