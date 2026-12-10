@@ -3,7 +3,7 @@
  * aufgelöst und geprüft (`resolve.ts`).
  */
 import { constants } from 'node:fs'
-import { open, readdir, stat, type FileHandle } from 'node:fs/promises'
+import { lstat, open, readdir, stat, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { decodeText } from '../../../shared/text-shape'
 import { openNoFollow } from './no-follow'
@@ -97,10 +97,35 @@ export function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSym
 /** So viele Verweise eines Ordners prüft die App gleichzeitig. */
 const PARALLEL_LINKS = 32
 
-/** Die Einträge von `folder`; mit `environment` steht bei jedem Verweis, wohin er zeigt. */
-export async function readDir(folder: string, environment?: string): Promise<FolderEntry[]> {
+/**
+ * So lange nach einer Änderung gilt der Stempel einer Datei nicht (technik/54).
+ * Die Zeitstempel der Dateisysteme sind grob: ext4 und APFS zählen Nanosekunden,
+ * aber der Kern setzt sie nach einem Takt von einigen Millisekunden; NTFS rechnet
+ * in 100 ns, ändert die Zeit einer offenen Datei aber erst beim Schließen; HFS+
+ * kennt Sekunden, FAT zwei. Zwei Änderungen im selben Takt mit gleicher Größe
+ * hätten denselben Stempel. Wie bei Git („racy“): Was jünger ist, bekommt
+ * keinen Stempel und wird gelesen, bis es zur Ruhe gekommen ist. Eine Zeit in
+ * der Zukunft (Uhren, Netzlaufwerk) zählt als jung.
+ */
+export const STAMP_SETTLE_MS = 3_000
+
+/** Der Stempel einer Datei, oder `undefined`, solange er nicht trägt (`STAMP_SETTLE_MS`). */
+async function stampOf(path: string, now: number): Promise<string | undefined> {
+  const { dev, ino, mode, size, mtimeNs, ctimeNs } = await lstat(path, { bigint: true })
+  const changedMs = Number((mtimeNs > ctimeNs ? mtimeNs : ctimeNs) / 1_000_000n)
+  if (now - changedMs < STAMP_SETTLE_MS) return undefined
+  return [dev, ino, mode, size, mtimeNs, ctimeNs].join(':')
+}
+
+/** Die Einträge von `folder`; mit `environment` steht bei jedem Verweis, wohin er zeigt, mit `stamps` bei jeder Datei ihr Stempel. */
+export async function readDir(
+  folder: string,
+  options: { environment?: string | undefined; stamps?: boolean | undefined } = {}
+): Promise<FolderEntry[]> {
   const found = await readdir(folder, { withFileTypes: true })
   const entries: FolderEntry[] = found.map((entry) => ({ name: entry.name, kind: kindOf(entry) }))
+  const { environment, stamps } = options
+  if (stamps) await stampFiles(folder, entries)
   if (environment === undefined) return entries
   const links = entries.filter(({ kind }) => kind === 'link')
   for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
@@ -111,6 +136,19 @@ export async function readDir(folder: string, environment?: string): Promise<Fol
     })
   }
   return entries
+}
+
+/** Setzt den Stempel jeder Datei in `entries`, je `PARALLEL_LINKS` zugleich; was sich nicht lesen lässt, bleibt ohne. */
+async function stampFiles(folder: string, entries: FolderEntry[]): Promise<void> {
+  const files = entries.filter(({ kind }) => kind === 'file')
+  const now = Date.now()
+  for (let next = 0; next < files.length; next += PARALLEL_LINKS) {
+    const batch = files.slice(next, next + PARALLEL_LINKS)
+    const stamps = await Promise.all(batch.map(({ name }) => stampOf(join(folder, name), now).catch(() => undefined)))
+    batch.forEach((file, index) => {
+      file.stamp = stamps[index]
+    })
+  }
 }
 
 /** Ob an `path` ein Ordner liegt, auch über einen Verweis. Was sich nicht lesen lässt, ist keiner. */

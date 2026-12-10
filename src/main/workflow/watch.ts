@@ -16,6 +16,7 @@ import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
 import { readWorkflow, resolveRoot } from './read'
+import { sameWorkflow } from './same-workflow'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
 
 /** So lange sammelt die App Änderungen, bevor sie neu liest. */
@@ -116,7 +117,7 @@ class WorkflowOfWindow implements Disposable {
   private reading = false
   private stale = false
   private closed = false
-  private sent?: string | undefined
+  private sent?: WorkflowSnapshot | undefined
   private key = ''
   /** Zählt Änderungen. Ein Lesen, das eine neuere überholt hat, meldet nichts: Sein Stand ist alt. */
   private changes = 0
@@ -241,9 +242,8 @@ class WorkflowOfWindow implements Disposable {
     // Hört das Ändern nicht auf, geht nach `HOLD_MS` trotzdem dieser Stand, damit das Board nicht stehen bleibt.
     const overtaken = changes !== this.changes && Date.now() - this.sentAt < HOLD_MS
     if (key === this.key && !overtaken) {
-      const state = JSON.stringify(snapshot)
-      if (state !== this.sent && !this.contents.isDestroyed()) {
-        this.sent = state
+      if (!sameWorkflow(this.sent, snapshot) && !this.contents.isDestroyed()) {
+        this.sent = snapshot
         this.sentAt = Date.now()
         publish(this.contents, workflow.snapshot, { ...snapshot, revision: ++this.revision })
       }
