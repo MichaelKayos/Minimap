@@ -28,15 +28,8 @@ import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../shell/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
-import { useWorktreesStore } from '../../stores/worktrees'
-import {
-  NEW_WORKTREE,
-  NO_WORKTREE,
-  dirtyWarning,
-  worktreeField,
-  worktreeRequest,
-  type WorktreeChoice
-} from '../../sessions/worktree-choice'
+import { NO_WORKTREE, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
 
 /**
@@ -85,10 +78,6 @@ const startup = useStartupStore()
 const worktreeChoice = ref<WorktreeChoice>(NO_WORKTREE)
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()
-const worktrees = useWorktreesStore()
-const field = computed(() => worktreeField(worktreeInfo.value, worktrees.worktrees))
-const warnDirty = computed(() => dirtyWarning(worktreeChoice.value, worktreeInfo.value))
-const newWorktree = computed(() => (worktreeChoice.value === NEW_WORKTREE ? worktreeInfo.value?.names : undefined))
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -305,52 +294,8 @@ function keydown(event: KeyboardEvent): void {
         <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
 
-      <!-- Unter dem Startordner: wo die Session arbeitet; ohne Git aus, mit dem Grund als Wort. -->
-      <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.worktree.label }}</span>
-        <select
-          v-model="worktreeChoice"
-          class="worktree-choice"
-          :disabled="!worktreeInfo || !!field.unavailable"
-          :aria-describedby="warnDirty ? 'worktree-dirty' : undefined"
-        >
-          <option v-if="field.unavailable" :value="NO_WORKTREE">{{ field.unavailable }}</option>
-          <template v-else>
-            <option :value="NO_WORKTREE">{{ t.sessionDialogs.newSession.worktree.none }}</option>
-            <option :value="NEW_WORKTREE" :disabled="!field.canCreate">
-              {{ t.sessionDialogs.newSession.worktree.new }}
-            </option>
-            <optgroup v-if="field.existing.length" :label="t.sessionDialogs.newSession.worktree.existing">
-              <option v-for="option in field.existing" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </optgroup>
-          </template>
-        </select>
-        <small v-if="warnDirty" id="worktree-dirty" class="mode-note danger worktree-dirty">
-          {{ t.sessionDialogs.newSession.worktree.dirty }}
-        </small>
-      </label>
-
-      <template v-if="newWorktree && worktreeInfo">
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.worktree.base }}</span>
-          <select v-model="worktreeBase" class="worktree-base">
-            <option v-for="base in worktreeInfo.bases" :key="base" :value="base">{{ base }}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="caption">{{ t.sessionDialogs.newSession.worktree.branch }}</span>
-          <input
-            type="text"
-            class="worktree-branch"
-            :value="newWorktree.branch"
-            readonly
-            aria-describedby="worktree-path"
-          />
-          <small id="worktree-path" class="mode-note"><code class="worktree-path">{{ newWorktree.path }}</code></small>
-        </label>
-      </template>
+      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
     </div>
 
     <div class="actions">
@@ -507,15 +452,6 @@ function keydown(event: KeyboardEvent): void {
 
 .reset {
   margin-right: auto;
-}
-
-/* Branch und Ort eines neuen Worktrees in Mono, wie im Reiter „Worktrees“. */
-.worktree-branch {
-  font-family: var(--mono);
-}
-
-.worktree-path {
-  overflow-wrap: anywhere;
 }
 
 /* Aussehen der Felder: styles/fields.css. */

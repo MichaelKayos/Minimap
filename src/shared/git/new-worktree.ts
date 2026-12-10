@@ -19,7 +19,7 @@ export type WorktreePurpose =
   | { kind: 'none' }
 
 /** Der Ordnername des Worktrees und sein neuer Branch. */
-export interface WorktreeNames {
+interface WorktreeNames {
   name: string
   branch: string
 }

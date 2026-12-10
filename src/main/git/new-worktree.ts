@@ -28,7 +28,7 @@ import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { WorktreeMemory } from './worktree-memory'
-import { listOf, NOT_MAIN } from './worktree-watch'
+import { listOf, NOT_MAIN } from './worktree-list'
 
 /** Was Anlegen und Auswahl brauchen. */
 export interface NewWorktreeSources {
