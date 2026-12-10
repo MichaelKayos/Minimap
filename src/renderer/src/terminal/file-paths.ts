@@ -1,11 +1,12 @@
 /**
  * Ein Dateipfad aus dem Terminal als Eintrag der Umgebung (terminal/55):
- * relativ zuerst gegen den Arbeitsordner der Session, sonst gegen die Wurzel;
+ * relativ zuerst gegen den Arbeitsordner der Session, sonst gegen die Wurzel
+ * (in einem Worktree von Claude Code gegen den Worktree);
  * absolut nur, wenn er in der Umgebung liegt. Ob die Datei existiert, fragt
  * der Aufrufer den Hauptprozess.
  */
 import { entryPath, type EntryPath } from '../../../shared/brands'
-import { containsPath, entryInside, type PathPlatform } from '../../../shared/path-containment'
+import { entryInside, type PathPlatform } from '../../../shared/path-containment'
 
 /** Wogegen ein Pfad aufgelöst wird. */
 export interface PathContext {
@@ -19,13 +20,33 @@ export interface PathContext {
 /** `/` am Anfang, ein Laufwerk oder `\\server`: ein Pfad, der nicht von einem Ordner abhängt. */
 const ABSOLUTE = /^(?:\/|[a-z]:\/)/i
 
+/** Die Ordner `.claude/worktrees/<name>`, in denen Claude Code seine Worktrees anlegt. */
+const CLAUDE_WORKTREE = [/^\.claude$/i, /^worktrees$/i]
+
 /**
- * Wogegen ein relativer Pfad gilt, in dieser Reihenfolge. Liegt der
- * Arbeitsordner außerhalb der Umgebung (eine Session im Worktree) oder ist er
- * unbekannt, gegen nichts: Seine Pfade meinen vielleicht nicht die Dateien der Umgebung.
+ * Der Eintrag des Worktrees von Claude Code (`.claude/worktrees/<name>`), in
+ * dem der Eintrag `cwd` liegt; sonst `undefined`. Groß und klein zählen
+ * nicht: Ein falscher Treffer verbietet nur die Wurzel als Rückfall.
+ */
+function claudeWorktreeOf(cwd: string): string | undefined {
+  const parts = cwd.split('/')
+  const isWorktree = parts.length >= 3 && CLAUDE_WORKTREE.every((pattern, index) => pattern.test(parts[index] ?? ''))
+  return isWorktree ? parts.slice(0, 3).join('/') : undefined
+}
+
+/**
+ * Wogegen ein relativer Pfad gilt, in dieser Reihenfolge: der Arbeitsordner,
+ * dann die Wurzel. In einem Worktree von Claude Code (in der Umgebung unter
+ * `.claude/worktrees/<name>`) statt der Wurzel der Worktree: Die Wurzel hätte
+ * eine andere Fassung derselben Datei. Liegt der Arbeitsordner außerhalb der
+ * Umgebung (ein Worktree daneben) oder ist er unbekannt, gegen nichts: Seine
+ * Pfade meinen vielleicht nicht die Dateien der Umgebung.
  */
 function basesOf({ root, cwd, platform }: PathContext): string[] {
-  return cwd !== undefined && containsPath(root, cwd, platform) ? [cwd, root] : []
+  const inside = cwd === undefined ? undefined : entryInside(root, cwd, platform)
+  if (cwd === undefined || inside === undefined) return []
+  const worktree = claudeWorktreeOf(inside)
+  return [cwd, worktree === undefined ? root : `${root}/${worktree}`]
 }
 
 /**

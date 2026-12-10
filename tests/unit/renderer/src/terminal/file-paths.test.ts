@@ -51,6 +51,42 @@ describe('entriesOf', () => {
   })
 })
 
+describe('entriesOf in einem Worktree von Claude Code unter .claude/worktrees', () => {
+  const inWorktree: PathContext = { ...unix, cwd: '/home/a/app/.claude/worktrees/feature' }
+
+  it('löst relativ nur gegen den Worktree auf, nie gegen die Wurzel: Dort läge eine andere Fassung', () => {
+    expect(entriesOf('src/foo.ts', inWorktree)).toEqual(['.claude/worktrees/feature/src/foo.ts'])
+  })
+
+  it('löst aus einem Unterordner des Worktrees gegen ihn und dann den Worktree auf', () => {
+    const deeper = { ...inWorktree, cwd: '/home/a/app/.claude/worktrees/feature/packages/web' }
+    expect(entriesOf('src/foo.ts', deeper)).toEqual([
+      '.claude/worktrees/feature/packages/web/src/foo.ts',
+      '.claude/worktrees/feature/src/foo.ts'
+    ])
+  })
+
+  it('nimmt einen absoluten Pfad im Worktree und in der Umgebung wie sonst', () => {
+    expect(entriesOf('/home/a/app/.claude/worktrees/feature/src/foo.ts', inWorktree)).toEqual([
+      '.claude/worktrees/feature/src/foo.ts'
+    ])
+    expect(entriesOf('/home/a/app/src/foo.ts', inWorktree)).toEqual(['src/foo.ts'])
+  })
+
+  it('erkennt den Worktree unter Windows ohne Groß-/Kleinschreibung', () => {
+    const context: PathContext = { ...windows, cwd: 'C:\\Projekte\\App\\.Claude\\Worktrees\\fix' }
+    expect(entriesOf('src\\foo.ts', context)).toEqual(['.Claude/Worktrees/fix/src/foo.ts'])
+  })
+
+  it('behandelt .claude ohne worktrees und den Ordner worktrees selbst wie einen Unterordner', () => {
+    expect(entriesOf('x.md', { ...unix, cwd: '/home/a/app/.claude/agents' })).toEqual(['.claude/agents/x.md', 'x.md'])
+    expect(entriesOf('x.md', { ...unix, cwd: '/home/a/app/.claude/worktrees' })).toEqual([
+      '.claude/worktrees/x.md',
+      'x.md'
+    ])
+  })
+})
+
 describe('pathOfFileUri', () => {
   it('liest Pfade unter Windows und Unix, ohne Prozentzeichen', () => {
     expect(pathOfFileUri('file:///C:/Projekte/App/src/foo.ts')).toBe('C:/Projekte/App/src/foo.ts')
