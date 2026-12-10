@@ -8,7 +8,7 @@
  * Dieser Vermerk gilt vor dem Schluss aus `backgrounded`. Die Zuordnung selbst
  * ist rein und steht in `src/shared/sessions/started-from.ts`.
  */
-import { asObject } from '../../shared/util/as-object'
+import * as v from 'valibot'
 import { matchStarts, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { TranscriptIndex } from '../ports/claude-data'
@@ -16,6 +16,26 @@ import { sessionIdFrom } from '../../shared/brands'
 
 /** So viele Paare bleiben gespeichert. Die ältesten fallen weg. */
 const STARTED_FROM_KEPT = 2000
+
+/** Die gespeicherte Datei: ein Objekt, kein Array; alles andere gilt als leer. */
+const storedPairsSchema = v.fallback(
+  v.pipe(
+    // `v.record` nähme auch ein Array (nach seinen Indizes); ein gespeichertes Array gilt wie bisher als leer.
+    v.custom<unknown>((stored) => !Array.isArray(stored)),
+    v.record(v.string(), v.unknown())
+  ),
+  {}
+)
+
+/** Die gespeicherten Paare; ein Wert, der keine ID ist, fällt weg. */
+export function pairsFrom(stored: unknown): StartedFromPairs {
+  const pairs: StartedFromPairs = {}
+  for (const [child, parent] of Object.entries(v.parse(storedPairsSchema, stored))) {
+    const parentId = sessionIdFrom(parent)
+    if (parentId) pairs[child] = parentId
+  }
+  return pairs
+}
 
 interface StartedFromStore {
   pairs(): StartedFromPairs
@@ -32,18 +52,15 @@ export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT):
   let pairs: StartedFromPairs | undefined
 
   function load(): StartedFromPairs | undefined {
-    if (!pairs) {
-      const loaded: StartedFromPairs = {}
-      try {
-        for (const [child, parent] of Object.entries(asObject(data.read(APP_FILES.startedFrom)))) {
-          const parentId = sessionIdFrom(parent)
-          if (parentId) loaded[child] = parentId
-        }
-      } catch {
-        return undefined
-      }
-      pairs = loaded
+    if (pairs) return pairs
+    let stored: unknown
+    try {
+      stored = data.read(APP_FILES.startedFrom)
+    } catch {
+      // Der Port wirft, wenn die Datei nicht lesbar ist (`AppData.read`): Nicht lesbar heißt nicht leer.
+      return undefined
     }
+    pairs = pairsFrom(stored)
     return pairs
   }
 

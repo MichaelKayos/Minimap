@@ -57,7 +57,8 @@ jobs:
       # Budget des Einstiegs am gebauten Paket (codebase-quality/74).
       - run: npm run build
       - run: npm run budget
-      # Berichtend: Befunde lassen den Schritt nicht fehlschlagen, ein Fehler im Werkzeug schon.
+      # Blockierend (Deckel in scripts/quality/quality.mjs): toter Code, Kreise, Grenzen, Komplexität und CRAP über
+      # dem Deckel und zu viele lange Dateien lassen den Schritt fehlschlagen; Duplikate berichten nur.
       - run: npm run quality
       # Echtes node-pty (technik/103); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
       - run: npm run test:pty

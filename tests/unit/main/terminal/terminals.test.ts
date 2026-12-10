@@ -10,6 +10,7 @@ import type { PtyPort } from '@src/main/ports/pty'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import type { AttachSessionResult } from '@src/shared/terminal'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage, type FakePage } from '@tests/fakes/page'
 import type { SessionId } from '@src/shared/brands'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
@@ -95,10 +96,7 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
       platform,
       { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' },
       { cols: 80, rows: 24 },
-      {
-        id: pageId(),
-        isDestroyed: () => true
-      } as Page,
+      { ...fakePage(pageId()), isDestroyed: () => true },
       ptys.port,
       log,
       scopes.scopeOf
@@ -125,7 +123,7 @@ it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () =
   const recorded: TimedOperation[] = []
   collectTimings((timing) => recorded.push(timing))
   const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
-  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const owner = fakePage(pageId())
   try {
     attachTerminal(
       platform,
@@ -158,7 +156,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
   it('schickt nach 3 s force hinterher', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort()
-    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+    const owner = fakePage(pageId())
     try {
       attachTerminal(
         platform,
@@ -184,7 +182,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
   it('zählt die 3 s erst ab dem Start der PTY', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort({ startedAtOnce: false })
-    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+    const owner = fakePage(pageId())
     try {
       attachTerminal(
         platform,
@@ -211,7 +209,7 @@ describe('Trennen: erst hangup, nach 3 s force', () => {
 
 it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
   const ptys = fakePtyPort()
-  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const owner = fakePage(pageId())
   attachTerminal(
     platform,
     { id: sid('bereich-test'), attachId: checkedAttachId('abc'), cwd: '' },
@@ -231,8 +229,8 @@ it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
 
 it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', async () => {
   const ptys = fakePtyPort()
-  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
-  const other = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const owner = fakePage(pageId())
+  const other = fakePage(pageId())
   const done = attachStarting(sid('groesse-test'), owner)
   resizeTerminal(sid('groesse-test'), { cols: 120, rows: 40 }, owner)
   // Ein anderes Fenster ändert nichts an diesem Anhängen.
@@ -271,9 +269,7 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', asy
 
 it('meldet eine verlorene Verbindung als PtyExit', () => {
   const ptys = fakePtyPort()
-  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & {
-    send: ReturnType<typeof vi.fn>
-  }
+  const owner = fakePage(pageId())
   attachTerminal(
     platform,
     { id: sid('verloren-test'), attachId: checkedAttachId('abc'), cwd: '' },
@@ -292,9 +288,7 @@ it('meldet eine verlorene Verbindung als PtyExit', () => {
 
 it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', () => {
   const ptys = fakePtyPort()
-  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & {
-    send: ReturnType<typeof vi.fn>
-  }
+  const owner = fakePage(pageId())
   attachTerminal(
     platform,
     { id: sid('hinweis-test'), attachId: checkedAttachId('abc'), cwd: '' },
@@ -332,17 +326,15 @@ it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 
     vi.advanceTimersByTime(500)
     const sent = owner.send.mock.calls
       .filter(([channel]) => channel === terminal.data.channel)
-      .map(([, value]) => value.data)
+      .map(([, value]) => (value as { data: string }).data)
     expect(sent).toEqual(['\x1b[H> hallo\x1b[34;12H'])
   } finally {
     vi.useRealTimers()
   }
 })
 
-function window(): Page & { send: ReturnType<typeof vi.fn> } {
-  return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & {
-    send: ReturnType<typeof vi.fn>
-  }
+function window(): FakePage {
+  return fakePage(pageId())
 }
 
 describe('Wem ein Terminal gehört', () => {
@@ -570,7 +562,7 @@ describe('Wem ein Terminal gehört', () => {
 })
 
 describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
-  const owner = (): Page => ({ id: pageId(), isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+  const owner = (): Page => fakePage(pageId())
   const session = (id: string) => ({ id: sid(id), attachId: checkedAttachId('abc'), cwd: '' })
 
   it('gilt nach der letzten Grenze als verloren: `ending` endet auch ohne Ende-Meldung', async () => {

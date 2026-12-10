@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { nextTick, shallowReactive, shallowRef, watch } from 'vue'
-import { attachLimitFor, attachQueue, type AttachRank } from '../sessions/attach-queue'
+import { attachLimitFor, attachTurns, turnKey } from '../sessions/attach-queue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
@@ -94,43 +94,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const tileOrder = shallowRef<SessionId[]>([])
   /** Kacheln, die gerade im sichtbaren Teil des Rasters liegen. */
   const visibleTiles = shallowReactive(new Set<SessionId>())
-  /**
-   * Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`).
-   * Nach `turnKey`: Ein neu verbundenes Terminal ist ein anderes als das alte.
-   */
+  /** Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`), nach `turnKey`. */
   const waitingTurns = shallowReactive(new Set<string>())
+  const turns = attachTurns(
+    attachLimitFor(api.host),
+    () => ({ fields: view.terminalIds, tileOrder: tileOrder.value, visibleTiles }),
+    waitingTurns
+  )
+  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => turns.update())
 
-  /** Die Felder zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
-  function attachRank(key: string): AttachRank {
-    // Der Schlüssel ist Text (`turnKey`); verglichen wird darum mit `===`, nicht über `includes`.
-    const isIt = (id: SessionId): boolean => id === key.slice(0, key.lastIndexOf('#'))
-    if (view.terminalIds.some(isIt)) return [0]
-    const index = tileOrder.value.findIndex(isIt)
-    const place = index < 0 ? tileOrder.value.length : index
-    return [...visibleTiles].some(isIt) ? [1, place] : [2, place]
-  }
-  const attachTurns = attachQueue(attachLimitFor(api.host), attachRank, (key, waiting) => {
-    if (waiting) waitingTurns.add(key)
-    else waitingTurns.delete(key)
-  })
-  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
-
-  /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
-  function turnKey(sessionId: SessionId, attempt: number): string {
-    return `${sessionId}#${attempt}`
-  }
-  /** Das Terminal darf anhängen, sobald es dran ist. */
-  function attachTurn(key: string): Promise<void> {
-    return new Promise((start) => attachTurns.request(key, start))
-  }
-  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
-  function attachDone(key: string): void {
-    attachTurns.release(key)
-  }
   /** Wartet die Session mit ihrem Terminal noch aufs Anhängen? */
-  function waitsForTurn(sessionId: SessionId): boolean {
-    return waitingTurns.has(turnKey(sessionId, attempts.get(sessionId) ?? 0))
-  }
+  const waitsForTurn = (sessionId: SessionId): boolean => turns.waitsForTurn(sessionId, attempts.get(sessionId) ?? 0)
   function setTileOrder(sessionIds: SessionId[]): void {
     tileOrder.value = sessionIds
   }
@@ -353,20 +327,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else back()
   }
 
+  /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */
+  const showElsewhere = (sessionId: SessionId): Promise<boolean> => api.terminal.showElsewhere(sessionId)
+
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
   async function leaveToOtherWindow(sessionId: SessionId): Promise<void> {
     const wanted = shownInPane(sessionId)
     remove(sessionId)
-    if (wanted) await api.terminal.showElsewhere(sessionId)
+    if (wanted) await showElsewhere(sessionId)
   }
-
-  /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */
-  const showElsewhere = (sessionId: SessionId): Promise<boolean> => api.terminal.showElsewhere(sessionId)
 
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
-    if (!here && (await api.terminal.showElsewhere(sessionId))) return
+    if (!here && (await showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -682,8 +656,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     show,
     turnKey,
     waitsForTurn,
-    attachTurn,
-    attachDone,
+    attachTurn: turns.attachTurn,
+    attachDone: turns.attachDone,
     setTileOrder,
     setTileVisible
   }
