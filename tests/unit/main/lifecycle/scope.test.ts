@@ -5,12 +5,14 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createLifecycle } from '@src/main/app/lifecycle'
+import type { Scope } from '@src/main/lifecycle'
 import { createWindowScopes, WindowScope } from '@src/main/page/window-scope'
 
-const users = [
-  ['Lebenszyklus', (log: (operation: string, error: unknown) => void) => createLifecycle({ error: log })],
-  ['Fensterbereich', (log: (operation: string, error: unknown) => void) => new WindowScope(log)]
-] as const
+type Create = (log: (operation: string, error: unknown) => void) => Pick<Scope, 'own' | 'dispose'>
+const users: [string, Create][] = [
+  ['Lebenszyklus', (log) => createLifecycle({ error: log })],
+  ['Fensterbereich', (log) => new WindowScope(log)]
+]
 
 describe.each(users)('%s', (_name, create) => {
   it('gibt frei, was own nach dem Ende bekommt, sofort und nur einmal', () => {
@@ -63,5 +65,18 @@ describe('Bereich eines Fensters als Kind der Liste der App', () => {
 
     expect(held.dispose).toHaveBeenCalledOnce()
     expect(scopeOf({ id: 3, isDestroyed: () => false }).alive).toBe(false)
+  })
+})
+
+describe('Was ein Bereich hält', () => {
+  it('ein Fensterbereich nimmt nur, was dispose hat; die Liste der App auch ein Shutdown', () => {
+    const scope = new WindowScope(vi.fn())
+    // @ts-expect-error Ein Fensterbereich hält nur Disposable (technik/177).
+    scope.own({ name: 'ohne dispose' })
+    const lifecycle = createLifecycle({ error: vi.fn() })
+    lifecycle.own({ name: 'aufzeichnung', shutdown: vi.fn() })
+
+    expect(lifecycle.quitSteps().map((step) => step.name)).toEqual(['aufzeichnung', 'dispose'])
+    expect(() => scope.dispose()).not.toThrow()
   })
 })

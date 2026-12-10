@@ -29,7 +29,7 @@ describe('createLifecycle', () => {
     for (const step of steps) await step.run()
 
     expect(order).toEqual(['neu.shutdown', 'alt.shutdown', 'neu.dispose', 'bereiche.dispose', 'pty.dispose'])
-    expect(lifecycle.disposed).toBe(true)
+    expect(lifecycle.alive).toBe(false)
   })
 
   it('gibt nur einmal frei; was danach kommt, endet sofort', () => {

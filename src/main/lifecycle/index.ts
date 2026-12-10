@@ -19,25 +19,30 @@ export function disposeAll(all: readonly Disposable[], log: Pick<Logger, 'error'
   }
 }
 
-/** Was ein Bereich hält; ohne `dispose` zählt es nur für eine Sicht, etwa die Schritte beim Beenden. */
-type Owned = object
+const releasable = <T extends object>(one: T): one is T & Disposable =>
+  'dispose' in one && typeof one.dispose === 'function'
 
-const releasable = (one: Owned): one is Disposable => 'dispose' in one && typeof one.dispose === 'function'
+/** Ein Elternbereich, gleich was er sonst hält: Er nimmt einen Bereich an und gibt ihn wieder ab. */
+export type ParentScope = Pick<Scope, 'own' | 'disown'>
 
 /**
  * Das eine Besitz-Primitiv (technik/177): Was `own` bekommt, endet mit dem
  * Bereich, das Jüngste zuerst, nur einmal, Fehler je Eintrag über `disposeAll`;
  * nach dem Ende sofort. Ein Kind (`parent`) endet mit dem Elternbereich oder vorher
  * für sich. Die Methoden sind gebunden, man darf sie weitergeben.
+ *
+ * `O` ist, was der Bereich hält: sonst nur `Disposable`. Ein Eintrag ohne
+ * `dispose` (etwa ein `Shutdown` der App) zählt nur für eine Sicht, etwa die
+ * Schritte beim Beenden; der Abbau überspringt ihn.
  */
-export class Scope implements Disposable {
+export class Scope<O extends object = Disposable> implements Disposable {
   /** In der Reihenfolge von `own`. */
-  protected readonly owned = new Set<Owned>()
+  protected readonly owned = new Set<O>()
   private ended = false
-  private readonly release: (all: Owned[]) => void
-  private readonly parent: Scope | undefined
+  private readonly release: (all: O[]) => void
+  private readonly parent: ParentScope | undefined
 
-  constructor(log: Pick<Logger, 'error'>, operation = 'Abbau', parent?: Scope) {
+  constructor(log: Pick<Logger, 'error'>, operation = 'Abbau', parent?: ParentScope) {
     this.release = (all) => disposeAll(all.filter(releasable), log, operation).dispose()
     this.parent = parent
     parent?.own(this)
@@ -47,14 +52,14 @@ export class Scope implements Disposable {
     return !this.ended
   }
 
-  readonly own = <R extends Owned>(resource: R): R => {
+  readonly own = <R extends O>(resource: R): R => {
     if (this.ended) this.release([resource])
     else this.owned.add(resource)
     return resource
   }
 
   /** Für etwas, das vorher von selbst endet. */
-  readonly disown = (resource: Owned): void => void this.owned.delete(resource)
+  readonly disown = (resource: O): void => void this.owned.delete(resource)
 
   readonly dispose = (): void => {
     if (this.ended) return
