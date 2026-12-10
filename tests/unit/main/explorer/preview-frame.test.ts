@@ -105,8 +105,12 @@ describe('frameResponse', () => {
     expect(text(response)).toBe('')
   })
 
-  it('liefert eine Datei mit Leerzeichen, Umlaut, # und ? im Namen', async () => {
-    const { url, dispose } = urlFor(await file('Über uns #1?.html', '<p>ok</p>'))
+  it.for([
+    { characters: 'Leerzeichen, Umlaut und #', name: 'Über uns #1.html' },
+    { characters: '?', name: 'Wer sind wir?.html' }
+  ])('liefert eine Datei mit $characters im Namen', async ({ name }, { skip }) => {
+    if (process.platform === 'win32' && name.includes('?')) skip('Windows erlaubt kein ? in Dateinamen.')
+    const { url, dispose } = urlFor(await file(name, '<p>ok</p>'))
     const response = await frameResponse(environmentFiles, tickets, url)
     dispose()
     expect(response.status).toBe(200)
