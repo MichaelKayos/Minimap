@@ -1,6 +1,6 @@
 /** Regeln des Boards: Spalte, Blockaden, Zähler und was mit einem Ticket geht. */
 import { splitBlockerId, statusLineWord } from './markdown'
-import { sessionStatuses, type Session, type SessionStatus } from '../session'
+import { sessionRank, type Session, type SessionStatus } from '../session'
 import type { Feature, Ticket, WorkflowConfig } from './model'
 
 export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'resolved'
@@ -263,8 +263,9 @@ export function sessionLookup<T extends LinkedSession>(sessions: readonly T[]): 
   return (id) => byId.get(id)
 }
 
+/** Ohne Status (`'none'`) steht eine Session hinter allen, auch hinter den beendeten. */
 const urgency = (state: TicketSessionState): number =>
-  state === 'none' ? sessionStatuses.length : sessionStatuses.indexOf(state)
+  state === 'none' ? Object.keys(sessionRank).length : sessionRank[state]
 
 /** Die verknüpften Sessions eines Tickets, die es noch gibt, die dringendste zuerst; jede nur einmal. */
 export function linkedSessions<T extends LinkedSession>(
