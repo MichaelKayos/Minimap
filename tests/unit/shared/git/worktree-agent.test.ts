@@ -9,6 +9,7 @@ import {
   freePortBase,
   isPortBase,
   placeWorktreeParagraph,
+  promptForWorktree,
   worktreeEnvironment,
   worktreeParagraph,
   type ParagraphState
@@ -86,5 +87,41 @@ describe('Der Absatz im Auftrag der Vorschau (fixtures/git/worktree-agent.json)'
   it.each(table.placement)('$name', ({ text, inserted, next, expected }) => {
     const placed = placeWorktreeParagraph(text, stateOf(inserted), next ?? undefined)
     expect({ text: placed.text, inserted: tableOf(placed.state) }).toEqual(expected)
+  })
+})
+
+describe('Der Absatz bei einem Start ohne Vorschau (worktree-management/07, Q24)', () => {
+  const template =
+    'Du arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). Committe auf diesem Branch und merge nicht selbst.'
+
+  it('kommt mit Platzhaltern ans Ende; der Start setzt den Worktree ein, in dem die Session wirklich startet', () => {
+    const prompt = promptForWorktree('Bau die Karte.', { inWorktree: true, ticket: undefined, language: 'de' })
+    expect(prompt).toBe(`Bau die Karte.\n\n${template}`)
+    expect(fillWorktreePlaceholders(prompt, { name: 'karte-12', branch: 'minimap/b/12-karte', base: 'main' })).toBe(
+      'Bau die Karte.\n\nDu arbeitest im Worktree karte-12 (Branch minimap/b/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst.'
+    )
+  })
+
+  it('mit Ticket nennt er dessen Pfad; zweimal angewandt steht er einmal da', () => {
+    const once = promptForWorktree('Los', { inWorktree: true, ticket: '.scratch/b/issues/12-karte.md', language: 'en' })
+    expect(once).toMatch(/Your ticket is in the worktree at \.scratch\/b\/issues\/12-karte\.md\.$/)
+    expect(promptForWorktree(once, { inWorktree: true, ticket: '.scratch/b/issues/12-karte.md', language: 'en' })).toBe(
+      once
+    )
+  })
+
+  it('ohne Auftrag oder ohne Worktree bleibt der Auftrag, wie er ist', () => {
+    expect(promptForWorktree('', { inWorktree: true, ticket: undefined, language: 'de' })).toBe('')
+    expect(promptForWorktree('  \n', { inWorktree: true, ticket: undefined, language: 'de' })).toBe('  \n')
+    expect(promptForWorktree('Los', { inWorktree: false, ticket: undefined, language: 'de' })).toBe('Los')
+  })
+
+  it('der Absatz der Vorschau für einen anderen Worktree weicht dem neuen, solange er unverändert dasteht', () => {
+    const shown =
+      'Du arbeitest im Worktree karte-12 (Branch minimap/b/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst.'
+    const options = { inWorktree: true, ticket: undefined, language: 'de' as const, shown }
+    expect(promptForWorktree(`Los\n\n${shown}`, options)).toBe(`Los\n\n${template}`)
+    // Vom Nutzer geändert: Der Text gehört ihm.
+    expect(promptForWorktree('Los\n\nMein eigener Absatz.', options)).toBe('Los\n\nMein eigener Absatz.')
   })
 })

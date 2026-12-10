@@ -142,7 +142,17 @@ export function worktreeNote(
   if (kind === 'new') {
     return form.names && worktreeParagraph({ name: form.names.name, branch: form.names.branch, base }, ticket, language)
   }
-  const found = worktrees.find((worktree) => worktree.path === choice)
+  return existingWorktreeNote(choice, worktrees, ticket, language)
+}
+
+/** Der Absatz, den die Vorschau für den vorhandenen Worktree `path` einsetzt; `undefined`, wenn er unbekannt ist. */
+export function existingWorktreeNote(
+  path: string,
+  worktrees: readonly WorktreeView[],
+  ticket: string | undefined,
+  language: Language
+): string | undefined {
+  const found = worktrees.find((worktree) => worktree.path === path)
   if (!found) return undefined
   return worktreeParagraph(
     { name: worktreeName(found.path), branch: found.branch ?? '', base: found.base ?? '' },

@@ -175,6 +175,11 @@ nordlicht(({ openProject }) => {
       await expect(prompt).not.toHaveValue(/merge nicht selbst/)
       await find('button*=Session starten', picker).click()
 
+      // Im Worktree läuft schon eine Session: erst die Rückfrage (Q12), ohne „Neuen Worktree“.
+      const question = find('dialog[open].worktree-busy')
+      await expect(find('h1', question)).toHaveText('In karte-12 läuft schon eine Session')
+      await expect(find('button.busy-new', question)).not.toBeAttached()
+      await find('button.busy-here', question).click()
       await expect(find('dialog[open]')).not.toBeAttached()
       // Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen in den Worktree.
       await waitUntil(async () => (await shownInStartTerminal()).includes('Vertraust du diesem Ordner?'))

@@ -407,7 +407,13 @@ describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
     workflow.startSession(path, { template: workflow.defaultTemplate('ticket')!, text: 'Eigen' })
     await flush()
     expect(started).toHaveBeenLastCalledWith(
-      expect.objectContaining({ prompt: 'Eigen', worktree: { kind: 'existing', path: own.path } }),
+      expect.objectContaining({
+        // Mit dem Absatz für den Agenten (worktree-management/07, Q24); der Start setzt den Worktree ein.
+        prompt: expect.stringMatching(
+          /^Eigen\n\nDu arbeitest im Worktree \{\{worktree\}\} .* Dein Ticket liegt im Worktree unter /
+        ),
+        worktree: { kind: 'existing', path: own.path }
+      }),
       { path, stage: 'verify' }
     )
   })
