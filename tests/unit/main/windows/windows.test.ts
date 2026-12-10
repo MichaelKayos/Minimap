@@ -17,7 +17,8 @@ const electron = vi.hoisted(() => ({
   focused: undefined as unknown,
   zoomFactor: 1,
   openExternal: vi.fn(),
-  app: { isPackaged: true }
+  app: { isPackaged: true },
+  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() }
 }))
 
 vi.mock('electron', async () => {
@@ -39,7 +40,6 @@ vi.mock('electron', async () => {
         }),
         maximize: vi.fn(),
         loadURL: vi.fn(() => Promise.resolve()),
-        loadFile: vi.fn(() => Promise.resolve()),
         setTitleBarOverlay: vi.fn()
       })
       Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })
@@ -51,6 +51,7 @@ vi.mock('electron', async () => {
     app: electron.app,
     BrowserWindow,
     shell: { openExternal: electron.openExternal },
+    protocol: electron.protocol,
     // Für den Punkt am Fenster (`attention-window.ts`).
     nativeImage: { createFromBitmap: () => ({}) }
   }
@@ -190,7 +191,7 @@ describe('Umgebungs-Fenster', () => {
     window.emit('page-title-updated', title)
     expect(title.preventDefault).toHaveBeenCalled()
 
-    window.webContents.url = 'file:///app/index.html'
+    window.webContents.url = 'app://minimap/index.html'
     const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
     window.webContents.emit('will-navigate', away)
     expect(away.preventDefault).toHaveBeenCalled()
@@ -370,8 +371,18 @@ describe('Startseite und nach vorn holen', () => {
     expect(window.focus).toHaveBeenCalledOnce()
   })
 
-  it('isAppPage: im Paket nur die Seite der App', () => {
-    expect(windows.isAppPage('https://fremd.example/')).toBe(false)
+  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (technik/181)', () => {
+    const urls = ['app://minimap/index.html', 'file:///app/index.html', 'https://fremd.example/']
+    expect(urls.map((url) => windows.isAppPage(url))).toEqual([true, false, false])
+  })
+
+  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (technik/181)', () => {
+    windows.showStartWindow()
+    expect(created()[0]!['loadURL' as never]).toHaveBeenCalledWith('app://minimap/index.html')
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+    ])
+    expect(electron.protocol.handle).toHaveBeenCalledWith('app', expect.any(Function))
   })
 })
 
