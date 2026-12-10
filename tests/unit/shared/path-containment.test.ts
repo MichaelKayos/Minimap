@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../fixtures/path-containment/path-containment.json'
-import { containsPath, cwdMatches, pathPlatformFor, type PathPlatform } from '../../../src/shared/path-containment'
+import {
+  containsPath,
+  cwdMatches,
+  entryInside,
+  pathPlatformFor,
+  type PathPlatform
+} from '../../../src/shared/path-containment'
 import { entryNamesAllowed } from '../../../src/shared/workflow/paths'
 
 describe('containsPath', () => {
@@ -25,5 +31,24 @@ describe('entryNamesAllowed', () => {
 describe('pathPlatformFor', () => {
   it('kennt Windows und macOS, alles andere vergleicht wie Linux', () => {
     expect(['win32', 'darwin', 'linux', 'freebsd'].map(pathPlatformFor)).toEqual(['win32', 'darwin', 'posix', 'posix'])
+  })
+})
+
+describe('entryInside', () => {
+  it('gibt den Eintrag relativ zur Wurzel, mit / und in der Schreibweise des Pfads', () => {
+    expect(entryInside('C:\\Projekt', 'c:/projekt/Src\\Foo.ts', 'win32')).toBe('Src/Foo.ts')
+    expect(entryInside('/home/a/projekt', '/home/a/projekt/src/./x/../foo.ts', 'posix')).toBe('src/foo.ts')
+    expect(entryInside('\\\\server\\share\\p', '\\\\SERVER\\Share\\p\\Neu.md', 'win32')).toBe('Neu.md')
+  })
+
+  it('gibt für die Wurzel selbst einen leeren Eintrag', () => {
+    expect(entryInside('/projekt', '/projekt/', 'posix')).toBe('')
+  })
+
+  it('kennt keinen Eintrag außerhalb der Wurzel, auch nicht über ..', () => {
+    expect(entryInside('/projekt', '/projekt/../anderes/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('/projekt', '/projekt-2/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('C:\\projekt', 'D:\\projekt\\foo.ts', 'win32')).toBeUndefined()
+    expect(entryInside('/projekt', 'src/foo.ts', 'posix')).toBeUndefined()
   })
 })
