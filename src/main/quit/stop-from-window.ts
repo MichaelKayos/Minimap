@@ -5,7 +5,6 @@ import { timeOperation } from '../../shared/util/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Page } from '../ports/page'
 import { askStop } from './stop-question'
-import { hasTerminalWork } from '../terminal/terminals'
 import { detailOf, showNotice } from '../windows/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import type { ScopeOf } from '../page/window-scope'
@@ -88,7 +87,9 @@ export async function stopFromWindow(
   const request: StopRequest = { deps, sessionId, title, contents, progress }
   try {
     const fresh = deps.platform.id === 'win32'
-    return fresh && hasTerminalWork(sessionId) ? await stopWithTerminal(request) : await stopListed(request, fresh)
+    return fresh && deps.terminals.hasTerminalWork(sessionId)
+      ? await stopWithTerminal(request)
+      : await stopListed(request, fresh)
   } catch (error) {
     // Im Fenster, das gefragt hat (U8). Ist es zu, als Dialog.
     showNotice(deps.dialog, contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })

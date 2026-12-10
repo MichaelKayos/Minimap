@@ -4,7 +4,7 @@ import type { ResumeSessionResult } from '../../../shared/session'
 import { timeOperation } from '../../../shared/util/timing'
 import { archiveSession, type ArchiveDependencies } from '../../sessions/archive'
 import { renameSession, type RenameDependencies } from '../../rename/rename'
-import { resumeSession, resumingWindow, type ResumeDependencies } from '../../sessions/resume'
+import { resumeSession, type ResumeDependencies } from '../../sessions/resume'
 import { showSessionMenu } from '../../menu/session-menu'
 import type { Sessions } from '../../sessions'
 import { historyInEnvironment } from '../../sessions/session-history'
@@ -12,7 +12,7 @@ import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../quit/stop-from-window'
 import { stopAnswerReceived } from '../../quit/stop-question'
-import { terminalOwner } from '../../terminal/terminals'
+import type { Terminals } from '../../terminal/terminals'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -36,24 +36,26 @@ export interface SessionsDependencies {
     | 'sessionInEnvironment'
   >
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
   log: Pick<Logger, 'error'>
 }
 
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
 async function resumeFrom(
   dependencies: ResumeDependencies,
-  { list, registry }: Pick<SessionsDependencies, 'list' | 'registry'>,
+  { list, registry, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'terminals'>,
   sessionId: string,
   asking: Page
 ): Promise<ResumeSessionResult> {
-  if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry })) return { outcome: 'elsewhere' }
-  if (terminalOwner(sessionId)) return { outcome: 'resumed' }
+  if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry, terminals }))
+    return { outcome: 'elsewhere' }
+  if (terminals.terminalOwner(sessionId)) return { outcome: 'resumed' }
   const path = environmentPathIn(registry)(asking)
   const result = await resumeSession(dependencies, path, sessionId, asking)
   if (result.outcome === 'elsewhere') {
     // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
-    const other = resumingWindow(sessionId)
-    if (other) registry.focusPage(other.id)
+    const other = terminals.resumingWindow(sessionId)
+    if (other !== undefined) registry.focusPage(other)
   }
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   list.schedulePush()

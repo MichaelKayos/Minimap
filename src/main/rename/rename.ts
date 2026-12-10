@@ -35,6 +35,9 @@ export interface RenameDependencies {
   isChanging(sessionId: string): boolean
   /** Das Terminal, wenn die Session in der App offen ist. */
   terminalOf(sessionId: string): RenameTerminal | undefined
+  /** `false`: Die Session wird schon umbenannt (`terminal/terminals.ts`, sessions/48). */
+  beginRename(sessionId: string): boolean
+  endRename(sessionId: string): void
   /** `renameSession` aus dem Agent SDK. */
   writeTitle(sessionId: string, title: string, folder: string): Promise<void>
   schedulePush(): void
@@ -124,9 +127,6 @@ function blockedBy({ location }: { location?: string | undefined }, message: str
   return new Failed(location === 'terminal' ? 'elsewhere' : 'busy', message)
 }
 
-/** Sessions, die gerade umbenannt werden. */
-const renaming = new Set<string>()
-
 /**
  * Gibt der Session den Namen. `requestedId` darf eine frühere ID sein: Nach
  * `/bg` kann ein Fenster noch sie nennen. Ein Fehler ist ein normales Ergebnis.
@@ -143,15 +143,14 @@ export async function renameSession(
     const sessions = await deps.sessionsOf(environmentPath)
     const session = sessionByAnyId(sessions, requestedId)
     if (!session) throw new Failed('gone', text().sessionGone)
-    if (renaming.has(session.id)) throw new Failed('busy', text().renaming)
-    renaming.add(session.id)
+    if (!deps.beginRename(session.id)) throw new Failed('busy', text().renaming)
     try {
       const terminal = deps.terminalOf(session.id)
       if (!terminal) await renameEnded(deps, session.id, session.cwd, name)
       else if (deps.isChanging(session.id)) throw new Failed('busy', text().changing)
       else await typeRename(deps, terminal, session.id, name)
     } finally {
-      renaming.delete(session.id)
+      deps.endRename(session.id)
     }
     return { ok: true }
   } catch (error) {
