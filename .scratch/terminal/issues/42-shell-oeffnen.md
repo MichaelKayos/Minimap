@@ -6,7 +6,7 @@
 
 **Blocked by:** 41, 35, app-rahmen/39
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 
@@ -38,3 +38,4 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell. `terminal/25` ist Voraussetzung, weil eine Shell mit Dev-Server sonst beim Schließen Waisen hinterlässt.
 - 2026-12-10: `terminal/25` blockiert dieses Ticket nicht mehr, nur noch 43: Erst das Schließen braucht das Beenden des ganzen Baums.
+- 2026-12-10, Triage: Gebaut auf PR 20 (Stand `1edd67c4`, mit 35 und app-rahmen/39) im Zweig `feature/terminal-42-shell-oeffnen`. Alle Kriterien sind hier baubar; das Kriterium zu macOS prüft die E2E-Matrix der CI (`electron-e2e.yml`), nicht der lokale Lauf unter Windows. Bremse der Ausgabe nur, wenn die Messung sie verlangt; die Zielwerte entscheidet `terminal/21`. Neuladen beendet die Shell bis Ticket 48 (Fenster-Bereich).
