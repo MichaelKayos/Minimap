@@ -15,6 +15,7 @@ import {
   ownerOfBranch,
   worktreeRootOf,
   worktreeState,
+  type WorktreeState,
   type WorktreeView
 } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
@@ -106,6 +107,32 @@ async function aheadOf(
   return ahead
 }
 
+/** Was der Zustand eines Worktrees braucht: die Umgebung, der Hauptordner und was schon bekannt ist. */
+interface StateInputs {
+  environmentPath: string
+  main: WorktreeEntry | undefined
+  cli: GitCli
+  memory: WorktreeMemory
+  cache: AheadCache
+}
+
+/** Der Zustand eines Worktrees mit Session; „hatte Commits“ merkt sich das Gedächtnis. */
+async function stateOf(
+  entry: WorktreeEntry,
+  folder: boolean,
+  base: string | null,
+  { environmentPath, main, cli, memory, cache }: StateInputs
+): Promise<WorktreeState | null> {
+  if (!folder) return { kind: 'missing' }
+  const baseHead = base === main?.branch ? (main?.head ?? null) : null
+  const changes = await changesIn(entry.path, cli)
+  const ahead = await aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache)
+  const gained = typeof ahead === 'number' && ahead > 0
+  if (gained && entry.branch) memory.rememberCommits(environmentPath, entry.path, entry.branch)
+  const hadCommits = memory.recall(environmentPath, entry.path, entry.branch).hadCommits
+  return worktreeState({ folder, changes, ahead, hadCommits })
+}
+
 /**
  * Die Worktrees der Umgebung mit Besitzer und, wo eine Session darin arbeitet,
  * Zustand. `roots` erfährt die Ordner vor dem Blick auf die Sessions; deren
@@ -134,21 +161,15 @@ async function readWorktrees(
   for (const path of cache.keys()) if (!paths.includes(path)) cache.delete(path)
   const cwds = paths.length ? sources.sessionCwdsOf(environmentPath) : []
   const used = new Set(cwds.map((cwd) => worktreeRootOf(cwd, paths, platform)))
+  const inputs: StateInputs = { environmentPath, main: list.main, cli, memory, cache }
   return Promise.all(
     list.linked.map(async (entry): Promise<WorktreeView> => {
       const known = memory.recall(environmentPath, entry.path, entry.branch)
       const owner = ownerOfBranch(entry.branch) ?? known.owner ?? { kind: 'none' }
-      const view = { path: entry.path, branch: entry.branch, owner }
       const folder = (await files.kind(entry.path)) === 'directory'
-      if (folder && !used.has(entry.path)) return { ...view, state: null }
       const base = known.base ?? list.main?.branch ?? null
-      const baseHead = base === list.main?.branch ? (list.main?.head ?? null) : null
-      const changes = folder ? await changesIn(entry.path, cli) : null
-      const ahead = folder ? await aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache) : null
-      const gained = typeof ahead === 'number' && ahead > 0
-      if (gained && entry.branch) memory.rememberCommits(environmentPath, entry.path, entry.branch)
-      const hadCommits = known.hadCommits || gained
-      return { ...view, state: worktreeState({ folder, changes, ahead, hadCommits }) }
+      const state = folder && !used.has(entry.path) ? null : await stateOf(entry, folder, base, inputs)
+      return { path: entry.path, branch: entry.branch, owner, state }
     })
   )
 }

@@ -87,7 +87,8 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
  */
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
-const originText = computed(() => originWord(session.value ?? {}))
+/** Im Worktree stehen Worktree und Branch an Stelle des Orts (Clickdummy worktree-management). */
+const originText = computed(() => (worktree.value ? '' : originWord(session.value ?? {})))
 /** Der Worktree der Session: Name, Zustand als Wort und Branch (worktree-management/08). */
 const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees))
 /** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
@@ -110,8 +111,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
           <SessionWorktree v-if="worktree" class="fact" :worktree="worktree" />
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
-          <!-- Im Worktree stehen Worktree und Branch an Stelle des Orts (Clickdummy worktree-management). -->
-          <span v-if="originText && !worktree" class="fact" :title="originTitle(session ?? {})">
+          <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
           </span>
           <span v-if="agentCount && !reading" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
