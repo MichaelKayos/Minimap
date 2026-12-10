@@ -656,10 +656,11 @@ nordlicht(({ openProject }) => {
     }
   })
 
-  test('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
+  // Zwanzig Kacheln, darunter vier Shells (terminal/42): Auch sie zeichnen mit WebGL, und unter macOS bleibt es unter der Grenze der Kontexte (ADR 0003).
+  test('behält bei zwanzig Kacheln, darunter Shells, in jeder Kachel Bild und Spaltenzahl', async () => {
     const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
-    const running = Array.from({ length: 20 }, (_, index) => ({
+    const running = Array.from({ length: 16 }, (_, index) => ({
       sessionId: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, '0')}`,
       id: `zwanzig${index}`,
       kind: 'background',
@@ -685,7 +686,15 @@ nordlicht(({ openProject }) => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
       await openProject()
+      await waitUntil(async () => (await tiles()).length === 16)
+      for (let shell = 0; shell < 4; shell += 1) {
+        await backToGrid()
+        await find('.new-actions button.new-terminal').click()
+        await expect(findAll('.shell-pane .stage .xterm')).toHaveCount(shell + 1)
+      }
+      await backToGrid()
       await waitUntil(async () => (await tiles()).length === 20)
+      await expect(findAll('.raster > article.shell')).toHaveCount(4)
       await waitUntil(async () => (await tiles()).every((tile) => tile.shown), {
         timeout: 60_000,
         timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.'

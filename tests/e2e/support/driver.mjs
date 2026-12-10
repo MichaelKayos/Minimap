@@ -511,7 +511,7 @@ export const host = {
     },
 
     /**
-     * Ereignisschleife und Nachrichten `terminal.data` an `window`: `start`, dann
+     * Ereignisschleife und Nachrichten `terminal.data` und `shell.data` (terminal/42) an `window`: `start`, dann
      * `stop` mit Verzögerung, Zahl der Nachrichten und Dauer in s.
      */
     terminalTraffic: {
@@ -530,7 +530,7 @@ export const host = {
             }
           }
           target.webContents.send = (channel, ...args) => {
-            if (channel === 'terminal.data') globalThis.m08.data += 1
+            if (channel === 'terminal.data' || channel === 'shell.data') globalThis.m08.data += 1
             send(channel, ...args)
           }
         }),

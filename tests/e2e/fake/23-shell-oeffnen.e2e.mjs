@@ -1,0 +1,175 @@
+// Shell öffnen (terminal/42): „Neues Terminal“ in der Karte und im leeren Feld, Kopfzeile,
+// Kachel hinter den Sessions, Fokus, Ordner und Umgebung, und die Ausgabe unter Last.
+// Die Shell ist in der E2E `tests/e2e/fixtures/fake-shell.cjs` (`tests/fakes/platform.ts`);
+// die Wahl der echten Shell und ihre Umgebung prüfen die Unit-Tests von `shell-launch.ts`.
+import { expect, find, findAll, inPage, innerText, keys, test, waitUntil } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
+import { projectName } from '../fixtures/fixtures.mjs'
+import { backToGrid, capture, goTo, project } from './support/shared.mjs'
+import { nordlicht } from './support/nordlicht.mjs'
+
+/** Die letzten Zeilen in den Puffern der Shells in den Feldern, als Text. */
+const screenOf = () =>
+  inPage(() =>
+    [...document.querySelectorAll('.shell-pane .stage .host')]
+      .map((host) => {
+        const buffer = host.minimapTerminal?.buffer.active
+        if (!buffer) return ''
+        const rows = []
+        for (let row = Math.max(0, buffer.length - 60); row < buffer.length; row += 1) {
+          rows.push(buffer.getLine(row)?.translateToString(true) ?? '')
+        }
+        return rows.join('\n')
+      })
+      .join('\n')
+  )
+
+/** Ob die Tastatur in einem Terminal im aktiven Feld einer Shell steht. */
+const keysInShell = () => inPage(() => !!document.activeElement?.closest('.shell-pane .stage .xterm'))
+
+nordlicht(({ openProject }) => {
+  test('„Neues Terminal“ öffnet eine Shell im Vollbild mit Fokus, Kopfzeile und Kachel hinter den Sessions', async () => {
+    await openProject()
+    const counts = find('[aria-label="Sessions je Status"]')
+    const before = await counts.innerText()
+    const button = find('.new-actions button.new-terminal')
+    await expect(button).toHaveText('Neues Terminal', innerText)
+    await expect(button).toBeEnabled()
+    await button.click()
+
+    const header = find('.shell-pane .bar')
+    await expect(header.locator('h1')).toHaveText(`Terminal · ${projectName}`, innerText)
+    await expect(header.locator('.state-word')).toHaveText('offen', innerText)
+    await expect(header.locator('.facts')).toContainText('fake-shell', innerText)
+    await expect(header.locator('.facts')).toContainText(project, innerText)
+    await waitUntil(async () => (await screenOf()).includes('fake$'), { timeoutMsg: 'Die Shell meldet sich nicht.' })
+    await expect(find('.shell-pane .connecting')).not.toBeAttached()
+    await waitUntil(keysInShell, { timeoutMsg: 'Die Schreibmarke steht nicht in der Shell.' })
+
+    // Ohne Klick: Die Tastatur geht gleich an die Shell. Sie läuft im Wurzelordner, mit bereinigter Umgebung.
+    await keys('pwd', 'Enter')
+    await waitUntil(async () => (await screenOf()).includes(project), { timeoutMsg: 'pwd nennt nicht die Umgebung.' })
+    await keys('env TERM', 'Enter')
+    await waitUntil(async () => (await screenOf()).includes('TERM=xterm-256color'))
+    await keys('env CLAUDECODE', 'Enter')
+    await waitUntil(async () => (await screenOf()).includes('CLAUDECODE=(leer)'))
+    await capture('shell-vollbild')
+
+    // Im Raster: die Kachel hinter allen Sessions, „offen“ als Wort, in der Anordnung; die Zähler bleiben.
+    await backToGrid()
+    const tiles = findAll('.raster > article')
+    const last = tiles.last()
+    await expect(last).toHaveClass(/\bshell\b/)
+    await expect(last.locator('.state-word')).toHaveText('offen', innerText)
+    await expect(last.locator('.in-layout')).toBeVisible()
+    await expect(last.locator('.location')).not.toBeAttached()
+    await expect(findAll('.raster > article.shell')).toHaveCount(1)
+    await expect(counts).toHaveText(before, innerText)
+    await waitUntil(() => inPage(() => !!document.querySelector('article.shell .live .host')?.minimapTerminal))
+    await capture('shell-kachel')
+
+    // Ein Klick auf die Kachel führt in ihr Feld, ohne zweite Shell.
+    await last.locator('.open-session').click()
+    await expect(find('.shell-pane')).toBeVisible()
+    await expect(findAll('.shell-pane')).toHaveCount(1)
+    await waitUntil(keysInShell)
+  })
+
+  test('das leere Feld bietet „Neues Terminal“; die Shell füllt genau dieses Feld', async () => {
+    await openProject()
+    await find('.new-actions button.new-terminal').click()
+    await expect(find('.shell-pane')).toBeVisible()
+    await goTo('splitRight')
+    const empty = find('.empty-pane')
+    await expect(empty).toBeVisible()
+    await empty.locator('button.new-terminal-here').click()
+    await expect(find('.empty-pane')).not.toBeAttached()
+    await expect(findAll('.shell-pane')).toHaveCount(2)
+    await waitUntil(keysInShell)
+    await backToGrid()
+    await expect(findAll('.raster > article.shell')).toHaveCount(2)
+  })
+
+  test('misst die Ausgabe einer Shell unter Last: Fenster und andere Shell bleiben bedienbar', async () => {
+    await openProject()
+    // Zwei Shells nebeneinander: In der ersten läuft die Flut, die zweite misst das Echo.
+    await find('.new-actions button.new-terminal').click()
+    await waitUntil(async () => (await screenOf()).includes('fake$'))
+    await backToGrid()
+    await find('.new-actions button.new-terminal').click()
+    await expect(findAll('.shell-pane')).toHaveCount(2)
+    await waitUntil(() => inPage(() => document.querySelectorAll('.shell-pane .stage .host').length === 2))
+    await inPage(() => {
+      window.m42 = { tasks: [], echoes: [] }
+      new PerformanceObserver((list) => window.m42.tasks.push(...list.getEntries().map((e) => e.duration))).observe(
+        /** @type {*} */ ({ type: 'longtask' })
+      )
+      window.m42.echo = async () => {
+        for (let i = 0; i < 20; i++) {
+          const mark = String.fromCharCode(97 + (i % 26))
+          const start = performance.now()
+          await new Promise((done) => {
+            const stop = window.minimap.shell.onData('2', ({ data }) => {
+              if (!data.includes(mark)) return
+              stop()
+              done(undefined)
+            })
+            window.minimap.shell.write({ shellId: '2', data: mark })
+          })
+          window.m42.echoes.push(performance.now() - start)
+          await new Promise((done) => setTimeout(done, 20))
+        }
+      }
+    })
+    await host.measure.terminalTraffic.start(projectName)
+    const started = Date.now()
+    await inPage(() => {
+      window.minimap.shell.write({ shellId: '1', data: 'flut\r' })
+      window.m42.echoRun = window.m42.echo()
+    })
+    // Aus dem Puffer gelesen: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+    await waitUntil(
+      () =>
+        inPage(() =>
+          [...document.querySelectorAll('.shell-pane .stage .host')].some((host) => {
+            const buffer = host.minimapTerminal?.buffer.active
+            if (!buffer) return false
+            for (let row = Math.max(0, buffer.length - 200); row < buffer.length; row += 1) {
+              if (/ENDE \d+/.test(buffer.getLine(row)?.translateToString(true) ?? '')) return true
+            }
+            return false
+          })
+        ),
+      { timeout: 120_000, interval: 250, timeoutMsg: 'Die Flut kam nicht bis zum Ende.' }
+    )
+    const seconds = (Date.now() - started) / 1000
+    await inPage(() => window.m42.echoRun)
+    const ui = await inPage(() => ({
+      longestTaskMs: Math.round(Math.max(0, ...window.m42.tasks)),
+      tasksOver50: window.m42.tasks.filter((d) => d > 50).length,
+      echoMs: window.m42.echoes.map(Math.round),
+      longtask: /** @type {*} */ (PerformanceObserver).supportedEntryTypes.includes('longtask')
+    }))
+    const mainStats = await host.measure.terminalTraffic.stop()
+    const echo = [...ui.echoMs].sort((a, b) => a - b)
+    console.log(
+      'MESSUNG42',
+      JSON.stringify({
+        floodMegabytes: 5,
+        floodSeconds: seconds,
+        longtaskSupported: ui.longtask,
+        uiLongestTaskMs: ui.longestTaskMs,
+        uiTasksOver50: ui.tasksOver50,
+        mainMaxDelayMs: mainStats.mainMaxDelayMs,
+        mainP99Ms: mainStats.mainP99Ms,
+        ipcDataPerSecond: Math.round(mainStats.dataMessages / mainStats.seconds),
+        ipcDataTotal: mainStats.dataMessages,
+        echoMedianMs: echo[Math.floor(echo.length / 2)],
+        echoMaxMs: echo.at(-1)
+      })
+    )
+    // Bedienbar heißt: Jedes Echo kommt, und das Fenster antwortet noch während der Flut.
+    expect(ui.echoMs).toHaveLength(20)
+    await expect(find('.shell-pane')).toBeVisible()
+  })
+})
