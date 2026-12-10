@@ -285,6 +285,19 @@ const allowedCalls = {
     message:
       'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
+  // Feste Inline-Stile setzt kein Skript (codebase-quality/87): Feste Werte gehören in eine Klasse unter styles/. Berechnete
+  // Werte, das Leeren (`''`, `null`) und Custom Properties (`--name`) bleiben erlaubt.
+  staticStyle: {
+    selectors: [
+      "AssignmentExpression[left.object.property.name='style'][right.type='Literal'][right.value!='']:not([right.raw='null'])",
+      "AssignmentExpression[left.object.property.name='style'][right.type='TemplateLiteral'][right.expressions.length=0]",
+      "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!=''][arguments.1.expressions.length!=1]",
+      "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']"
+    ],
+    in: ['src/renderer/src/**'],
+    message:
+      'Kein fester Inline-Stil aus Skript: Feste Werte gehören in eine Klasse unter src/renderer/src/styles/. Berechnete Werte, das Leeren und Custom Properties sind erlaubt.'
+  },
   // Zuhörer an `window`, `document`, `globalThis`, `self` (Tasten auch ohne Objekt) und `setInterval` enden mit dem Besitzer
   // (technik/137, 179); `once: true` gibt sich selbst frei.
   windowEvents: {
