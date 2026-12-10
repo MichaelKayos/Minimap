@@ -66,7 +66,8 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     const first = rowOf(wrapper, 'sh:1')
     expect(first.attributes('aria-label')).toBe('Terminal · Minimap, Terminal, offen, im Feld')
     expect(first.attributes('title')).toBe('Terminal · Minimap · offen')
-    expect(first.attributes('aria-disabled')).toBe('true')
+    // Wie eine Session im Feld seit app-rahmen/39 (Nacharbeit): markiert, aber nicht ausgegraut, ohne aria-disabled.
+    expect(first.attributes('aria-disabled')).toBeUndefined()
     expect(first.attributes('aria-current')).toBe('true')
     expect(first.classes()).toContain('in-field')
     expect(first.find('.dot').exists()).toBe(false)
