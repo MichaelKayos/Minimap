@@ -9,6 +9,8 @@ Beispiele: der Explorer `src/main/explorer/watch.ts` und das Board `src/main/wor
 - **Mit dem Wächter** (`follow`): Das Ding liegt an einer festen Stelle in der Umgebung, ein Ordner oder eine Datei. Der Port `FileWatcher` (`src/main/ports/file-watcher.ts`) meldet, `follow` sammelt, liest eins zur Zeit, verwirft einen gleichen Stand und zählt die Stände.
 - **Mit Nachsehen** (`poll`): Der Wächter reicht nicht, etwa weil ein Verweis auf dem Weg woanders hinzeigen kann oder die Stelle über der Umgebung liegt (`.git`). `poll` sieht mit einem günstigen Blick nach (`stat`, ein Stand), liest nur bei einem anderen Blick und sieht seltener nach, solange sich nichts ändert: den Grundabstand 5 s lang, dann das Doppelte, ab 30 s das Vierfache. Der Leistungsvertrag dazu steht in `tests/unit/main/explorer/preview-watch.test.ts` (Abfragen je Minute einer unveränderten Vorschau).
 
+Auch ohne Wächter folgt die Sessionliste (`src/main/sessions/sessions.ts`, sessions/49): Meldungen kommen aus Transkripten, Terminals und Aktionen, gelesen wird für alle offenen Fenster, ohne Vergleich (`same: () => false`). Muss ein Aufrufer auf den neuen Stand warten, ruft er `now()` (dort `pushNow`, etwa vor dem Trennen beim Beenden einer Session).
+
 Nicht für die Status-Abfrage der Sessions: Sie hat ihre eigene Regel (`src/shared/sessions/poll-interval.ts`, sessions/47).
 
 ## Dateien
