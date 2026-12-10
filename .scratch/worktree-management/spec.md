@@ -55,7 +55,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 ### Tickets und Board
 
-- **Das Board liest auch die aktiven Worktrees** (Q3, Q10): Ist ein Ticket in einem Worktree geändert, zeigt das Board diese Fassung mit dem Hinweis „im Worktree <Name>“. Tickets, die der Agent dort neu anlegt, erscheinen ebenso. So landen Code und Ticket-Status gemeinsam im selben Commit. Geändert heißt (2026-12-10, Ticket 12): Der Worktree eines Tickets spricht für sein Ticket; der eines Features nur für Tickets seines Features, deren Fassung vom Hauptordner abweicht und die `git status` dort als geändert oder neu nennt. Alte Kopien aus dem Anlegen verdrängen so nie den Hauptordner.
+- **Das Board liest auch die aktiven Worktrees** (Q3, Q10): Ist ein Ticket in einem Worktree geändert, zeigt das Board diese Fassung mit dem Hinweis „im Worktree <Name>“. Tickets, die der Agent dort neu anlegt, erscheinen ebenso. So landen Code und Ticket-Status gemeinsam im selben Commit. Geändert heißt (2026-12-10, Ticket 12): Der Worktree eines Tickets spricht für sein Ticket; der eines Features nur für Tickets seines Features, deren Fassung vom Hauptordner abweicht und die dort geändert sind: `git status` nennt sie als geändert oder neu, oder sie sind auf seinem Branch seit der Abzweigung von der Basis committet. Bilder im Ticket und „Datei öffnen“ meinen dieselbe Fassung. Alte Kopien aus dem Anlegen verdrängen so nie den Hauptordner.
 - **Änderungen der App gehen in die Kopie im Worktree** (Q10): Verschieben, Session verknüpfen und Abhaken an einem solchen Ticket schreibt Minimap in den Worktree, nicht in den Hauptordner, damit der Merge keine Konflikte bringt.
 
 ### Anzeige und Verwaltung
