@@ -35,6 +35,21 @@ describe('Fensterlage je Umgebung', () => {
     expect(windowStateOf('/a')).toEqual({ width: 1200, height: 800, maximized: false })
   })
 
+  it('nimmt bei kaputtem Inhalt der Datei die Standardgröße', () => {
+    for (const content of ['{ kein json', '[1,2]', '{"/a": "groß"}', '{"/a": {"width": "x", "height": 5}}']) {
+      writeFileSync(file(), content)
+      expect(windowStateOf('/a')).toEqual({ width: 1200, height: 800, maximized: false })
+    }
+  })
+
+  it('ignoriert eine Lage mit falschen Typen und behält die Größe', () => {
+    writeFileSync(
+      file(),
+      JSON.stringify({ version: 1, '/a': { x: 'links', y: null, width: 900, height: 600, maximized: 'ja' } })
+    )
+    expect(windowStateOf('/a')).toEqual({ width: 900, height: 600, maximized: false })
+  })
+
   it('merkt beim Schließen die Lage je Umgebung und gibt sie wieder', () => {
     const one = createFakeWindow({ bounds: { x: 10, y: 20, width: 1000, height: 700 } })
     const two = createFakeWindow({ bounds: { x: 50, y: 60, width: 900, height: 600 } })

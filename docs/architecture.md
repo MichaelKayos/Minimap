@@ -88,7 +88,9 @@ Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein
 
 ## Fehler und Ergebnisse
 
-Heutiger Stand; das Muster legt Paket 2.12 fest.
+Das Muster (Paket 2.12, technik/173): Ein Ergebnis trägt den Wert (Aktionen: `{ ok: true, … }`) oder einen `reason` aus einer geschlossenen Menge von Zeichenketten (Ports: `Refused<R>`; Aktionen an Sessions: `{ ok: false, failure }`), nie einen freien Text. Eine Ausnahme ist nur für das, was nicht vorkommen darf (`Failed` bis zu `ipcError`). Neue Stellen folgen dem Muster, vorhandene bei Berührung; die alten `*Result`-Formen (siehe unten) werden nicht auf einen Schlag umgebaut.
+
+Gespeicherte und fremde Dateien (Einstellungen, Fensterzustand, zuletzt geöffnete Umgebungen, Auswahl für neue Sessions) liest man mit Valibot-Schemas statt mit Casts: ungültige Teile fallen auf Vorgabewerte (`orUndefined` in `src/shared/util/lenient.ts` für „ungültig gilt als nicht gesetzt“), nie auf einen Absturz. „Ist ein Objekt“ beantwortet nur `isRecord` in `src/shared/util/as-object.ts` (`asObject` macht daraus ein leeres Objekt).
 
 - Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` (Liste in `src/shared/file-problem.ts`, Bedeutung an `src/main/ports/environment-files.ts`), etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`. Beim Schreiben im Board übersetzt nur `writeOutcome` aus `FileReason` (`changed`, `exists`, `refused`, sonst `failed` mit `FileProblem`); daneben Canvas (`src/main/explorer/canvas-file.ts`) und Editor (`saveProblemText`, Meldung als Text).
 - Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/shell/readable-error.ts`). Seit technik/164.

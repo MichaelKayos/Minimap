@@ -3,6 +3,8 @@
  * Entscheidung, was davon beim Öffnen gilt; gemerkt wird in
  * `window-state-store.ts`.
  */
+import * as v from 'valibot'
+import { orUndefined } from '../../shared/util/lenient'
 
 interface Rectangle {
   x: number
@@ -34,7 +36,15 @@ function overlap(a: Rectangle, b: Rectangle): { width: number; height: number } 
   }
 }
 
-const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const finite = v.pipe(v.number(), v.finite())
+/** Größe ist Pflicht; Lage und „maximiert“ gelten nur, wenn sie taugen. */
+const savedSchema = v.object({
+  x: orUndefined(finite),
+  y: orUndefined(finite),
+  width: finite,
+  height: finite,
+  maximized: v.optional(v.unknown())
+})
 
 /**
  * Was vom Gemerkten beim Öffnen gilt. Unlesbares ergibt die Standardgröße.
@@ -43,15 +53,15 @@ const isNumber = (value: unknown): value is number => typeof value === 'number' 
  */
 export function restoredState(saved: unknown, workAreas: readonly Rectangle[]): WindowState {
   const fallback: WindowState = { ...DEFAULT_SIZE, maximized: false }
-  if (typeof saved !== 'object' || saved === null) return fallback
-  const { x, y, width, height, maximized } = saved as Record<string, unknown>
-  if (!isNumber(width) || !isNumber(height)) return fallback
+  const parsed = v.safeParse(savedSchema, saved)
+  if (!parsed.success) return fallback
+  const { x, y, width, height, maximized } = parsed.output
   const size = {
     width: Math.max(MIN_SIZE.width, Math.round(width)),
     height: Math.max(MIN_SIZE.height, Math.round(height))
   }
   const state: WindowState = { ...size, maximized: maximized === true }
-  if (!isNumber(x) || !isNumber(y)) return state
+  if (x === undefined || y === undefined) return state
   // Die Titelleiste oben muss greifbar sein, nicht nur irgendeine Ecke.
   const top = { x: Math.round(x), y: Math.round(y), width: size.width, height: GRIP.height }
   const visible = workAreas.some((area) => {

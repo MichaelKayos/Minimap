@@ -22,3 +22,12 @@ Bezug: Review 7. **Was:** `shared/workflow/config.ts`, Fensterzustand, zuletzt g
 ## Comments
 
 - 2026-12-10, angelegt aus dem Plan Politur, Welle 2.
+- 2026-12-10, umgesetzt (Branch `pol/technik-173`):
+  - `src/shared/workflow/config.ts` liest Spalten und Epics mit Valibot-Schemas (`columnSchema`, `epicSchema`), die Zuordnung über `mapStatuses` statt `Object.fromEntries(...) as Record`; Eingabe über `isRecord`. Fensterzustand (`window-state.ts`), zuletzt geöffnete Umgebungen (`recent-environments.ts`) und Auswahl für neue Sessions (`new-session-choices.ts`) lesen mit Schemas; neu `src/shared/util/lenient.ts` (`orUndefined`).
+  - Ein Helfer „ist ein Objekt“: `isRecord` in `src/shared/util/as-object.ts`; der lokale in `config.ts` und `isPlainObject` in `adapters/app-data/index.ts` entfallen. `isObject` in `claude-data/transcript-lines.ts` (Typ `Json`) blieb: sonst vier Guards statt drei, jetzt zwei.
+  - Muster für Ergebnisse in `docs/architecture.md` (Abschnitt „Fehler und Ergebnisse“) und `CLAUDE.md` (Conventions, mit Beispiel).
+  - Zahlen: `as` (ohne `as const`) in `src/shared/workflow/config.ts` 11 auf 0 (`as const` in Zeile 29 bleibt). Casts in den anderen Dateien: `window-state.ts` 1 auf 0, `recent-environments.ts` 1 auf 0, `new-session-choices.ts` 1 auf 0, `as-object.ts` 1 auf 0, `app-data/index.ts` 0.
+  - Ergebnis-Typen: nicht zusammengelegt, also keine Zählung (nicht verlangt, siehe Plan); die sieben Typen aus technik/166 bleiben.
+  - Tests mit kaputtem Inhalt neu: Config (Nicht-Objekte, falsche Feldtypen in Spalten und Epics), Fensterzustand (kaputte Datei, falsche Typen), Auswahl für neue Sessions (kaputte Datei, falsche Typen), `isRecord`. Zuletzt geöffnete Umgebungen hatte schon einen.
+  - Abweichung: Einträge in `environments.json` verlieren beim nächsten Schreiben Schlüssel außer `path` und `openedAt` (das Schema entfernt sie); die App schreibt keine anderen.
+  - Nicht geprüft: `npm run check`, E2E, Fallow-Audit der Gesamtänderung außerhalb von `quality:change`.

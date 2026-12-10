@@ -1,6 +1,6 @@
 /** Der Speicher der App-Daten über JSON-Dateien im Nutzerdatenordner. */
 import { renameSync } from 'node:fs'
-import { asObject } from '../../../shared/util/as-object'
+import { asObject, isRecord } from '../../../shared/util/as-object'
 import type { AppData, AppFile } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
 import { platform } from '../platform'
@@ -14,9 +14,6 @@ function isNewer(value: unknown): boolean {
   return typeof version === 'number' && version > VERSION
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * Jede Datei ist ein Objekt und trägt `version`. Fassung 1 ohne `version` kannte
  * `environments.json` als Liste; sie wird beim Lesen zu `{ entries }`.
@@ -27,7 +24,7 @@ function normalised(file: AppFile, value: unknown): unknown {
 
 /** Der Inhalt ohne `version`: Die Aufrufer sehen nur ihre Schlüssel. */
 function withoutVersion(value: unknown): unknown {
-  if (!isPlainObject(value)) return value
+  if (!isRecord(value)) return value
   const { version: _version, ...rest } = value
   return rest
 }
@@ -44,7 +41,7 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
       return undefined
     }
     // Gültiges JSON in falscher Form (Liste, Zahl, `null`) gilt wie eine kaputte Datei.
-    const wrongShape = !read.corrupt && value !== undefined && !isPlainObject(value)
+    const wrongShape = !read.corrupt && value !== undefined && !isRecord(value)
     if (read.corrupt || wrongShape) {
       // Die kaputte Datei bleibt als Sicherung, bevor etwas an ihre Stelle tritt.
       const backup = `${path}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
@@ -56,7 +53,7 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
   }
 
   function save(path: string, value: unknown): void {
-    if (!isPlainObject(value)) throw new TypeError(`app-data: ${path} must be a JSON object`)
+    if (!isRecord(value)) throw new TypeError(`app-data: ${path} must be a JSON object`)
     writeJsonFile(path, { version: VERSION, ...value }, retry)
   }
 
