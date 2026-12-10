@@ -17,6 +17,10 @@ Plan: [spec.md](../spec.md), Abschnitt „Anzeige und Verwaltung“.
 - [ ] Aktionen „Im Explorer öffnen“ und „Im Terminal öffnen“ (Shell im Worktree).
 - [ ] Platz für „Zusammenführen …“ (Ticket 10) und „Aufräumen“ (Ticket 11).
 - [ ] Klick auf einen Worktree öffnet die Worktree-Ansicht in der Arbeitsfläche (spec Q28): seine Sessions, Kopf mit Zustand, Besitzer, Branch und Basis, Aktionen, „Neue Session“ in diesem Worktree.
+- [ ] Erste Zeile „Hauptordner · Branch“ mit der Zahl seiner Sessions, nicht mitgezählt, ohne Menü; Klick öffnet seine Ansicht (spec Q29).
+- [ ] Aufbau je Worktree: Zustand · Besitzer, `Branch ← Basis`, höchstens zwei Sessions nach Dringlichkeit, „+n“ öffnet die Ansicht; feste Reihenfolge, neueste zuerst; Abschnitt „Zusammengeführt (n)“.
+- [ ] Session-Zeilen wie im Session-Baum: Statuswort als Tooltip und zugänglicher Name (spec Q32).
+- [ ] Menü ⋯ auch per Rechtsklick, mit „Pfad kopieren“ (Q30); Tastatur: eine Tab-Stelle, Pfeile, Pos1/Ende, Enter, Umschalt+F10.
 - [ ] Ohne Git zeigt der Reiter „Kein Git“ statt einer leeren Liste.
 - [ ] Komponententests; e2e für das Öffnen einer Session aus dem Reiter.
 

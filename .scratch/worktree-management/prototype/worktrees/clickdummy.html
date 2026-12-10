@@ -357,6 +357,11 @@ button, input, select, textarea { font: inherit; }
 .wt-section { margin: 12px 0 4px; padding: 0 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
 .wt-offer { display: flex; padding: 4px 0 0 21px; }
 .wt-offer .button { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+.wt-main { display: flex; align-items: center; gap: 7px; height: 30px; margin: 0 8px 6px; padding: 0 8px; color: var(--text); font-size: var(--text-m); white-space: nowrap; }
+.wt-main .ui-icon { flex: none; width: 14px; height: 14px; color: var(--hidden); }
+.wt-main .wt-main-name { flex: none; font-weight: 600; }
+.wt-main .wt-main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.wt-main .count { flex: none; color: var(--muted); font-size: var(--text-s); }
 .wt-caption { flex-shrink: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
 .wt-item { cursor: pointer; }
 /* Neu: Ansicht eines Worktrees in der Arbeitsfläche (wie „Alle Sessions“, nur seine Sessions). */
@@ -619,7 +624,7 @@ const $ = (sel) => document.querySelector(sel)
 function esc(text) { return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) }
 function icon(name, cls = 'ui-icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>` }
 const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
-function wtById(id) { return S.worktrees.find((w) => w.id === id) }
+function wtById(id) { return id === 'main' ? MAIN : S.worktrees.find((w) => w.id === id) }
 function sessionById(id) { return S.sessions.find((s) => s.id === id) }
 function ticketOf(feature, number) { return S.tickets.find((t) => t.feature === feature && t.number === number) }
 function stateWord(wt) {
@@ -633,7 +638,9 @@ function stateWord(wt) {
   return ''
 }
 function stateHtml(wt) { return `<span class="wt-state ${wt.state === 'missing' ? 'missing' : ''}">${esc(stateWord(wt))}</span>` }
-function sessionsIn(wt) { return S.sessions.filter((s) => s.wt === wt.id && !s.removed) }
+/* Hauptordner als eigene Zeile und Ansicht (Q29): kein Worktree, zählt nicht mit, nichts zum Zusammenführen oder Aufräumen. */
+const MAIN = { id: 'main', name: 'Hauptordner', main: true, state: 'main', branch: MAIN_BRANCH, base: '', owner: null, ignored: [] }
+function sessionsIn(wt) { return wt.main ? S.sessions.filter((s) => !s.wt && !s.removed) : S.sessions.filter((s) => s.wt === wt.id && !s.removed) }
 function liveIn(wt) { return sessionsIn(wt).filter((s) => s.status !== 'ended') }
 /* Aufräumen nur, wenn zusammengeführt, sauber (merged heißt hier beides) und keine Session darin läuft (Q17). */
 function canClean(wt) { return wt.state === 'merged' && liveIn(wt).length === 0 }
@@ -824,6 +831,7 @@ function renderDialog() {
   if (!d) { closeDialog(); return }
   if (d.kind === 'new') renderNewDialog(el, d)
   if (d.kind === 'busy') renderBusyDialog(el, d)
+  if (d.kind === 'prune') { renderPruneDialog(el, d); setTimeout(() => el.querySelector('[data-autofocus]')?.focus(), 0) }
   if (d.kind === 'cleanup') { renderCleanupDialog(el, d); setTimeout(() => el.querySelector('[data-autofocus]')?.focus(), 0) }
   if (d.kind === 'merge') renderMergeDialog(el, d)
   if (!el.open) el.showModal()
@@ -891,6 +899,22 @@ function renderBusyDialog(el, d) {
       <button type="button" class="button" data-act="busy-new">Neuen Worktree</button>
       <button type="button" class="button" data-act="busy-here">Trotzdem hier starten</button>
       <button type="button" class="button primary" data-act="busy-switch">Zur Session wechseln</button>
+    </div>`
+}
+
+function renderPruneDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg question-dialog'
+  const gone = S.worktrees.filter((w) => w.state === 'missing')
+  el.innerHTML = `
+    <header class="dialog-heading"><h1>${gone.length === 1 ? 'Eintrag entfernen?' : `${gone.length} Einträge entfernen?`}</h1>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    <dl class="facts-list">
+      <dt>Ordner fehlen</dt><dd class="mono"><ul>${gone.map((w) => `<li>${esc(worktreePath(w.name))}</li>`).join('')}</ul></dd>
+      <dt>Bleibt</dt><dd class="mono"><ul>${gone.map((w) => `<li>${esc(w.branch)}</li>`).join('')}</ul></dd>
+    </dl>
+    <div class="actions">
+      <button type="button" class="button quiet" data-act="dlg-cancel" data-autofocus>Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button danger" data-act="prune-go">Entfernen</button>
     </div>`
 }
 
@@ -995,7 +1019,7 @@ function sidebarSessions() {
 
 function sessionRow(s, depth) {
   const place = s.removed ? '<span class="place">Worktree entfernt</span>' : ''
-  return `<li><div class="row status-${s.status}${s.status === 'ended' ? ' ended' : ''}${S.openSession === s.id && S.view === 'session' ? ' current' : ''}" style="--depth:${depth}" data-open="${s.id}" title="${esc(STATUS[s.status])}"><span class="dot"></span><span class="title">${esc(s.title)}</span>${place}</div></li>`
+  return `<li><div class="row status-${s.status}${s.status === 'ended' ? ' ended' : ''}${S.openSession === s.id && S.view === 'session' ? ' current' : ''}" style="--depth:${depth}" data-open="${s.id}" title="${esc(STATUS[s.status])}" aria-label="${esc(s.title)}, ${esc(STATUS[s.status])}"><span class="dot"></span><span class="title">${esc(s.title)}</span>${place}</div></li>`
 }
 
 function sidebarExplorer() {
@@ -1014,7 +1038,7 @@ function wtItemHtml(wt) {
         <button type="button" class="icon-button" data-wt-menu="${wt.id}" tabindex="-1" aria-label="Aktionen für ${esc(wt.name)}" aria-haspopup="menu">${icon('more')}</button></div>
       <div class="wt-line">${stateHtml(wt)}<span>·</span><span class="owner">${ownerHtml(wt)}</span></div>
       <div class="wt-line branch" title="${esc(wt.branch)} ← ${esc(wt.base)}"><span class="b">${esc(wt.branch)}</span><span class="base">← ${esc(wt.base)}</span></div>
-      ${shown.length ? `<ul class="wt-sessions">${shown.map((x) => `<li><div class="row status-${x.status}${x.status === 'ended' ? ' ended' : ''}" data-open="${x.id}" title="${esc(STATUS[x.status])}"><span class="dot"></span><span class="title">${esc(x.title)}</span></div></li>`).join('')}${rest > 0 ? `<li><span class="more" data-select-wt="${wt.id}">+${rest}</span></li>` : ''}</ul>` : ''}
+      ${shown.length ? `<ul class="wt-sessions">${shown.map((x) => `<li><div class="row status-${x.status}${x.status === 'ended' ? ' ended' : ''}" data-open="${x.id}" title="${esc(STATUS[x.status])}" aria-label="${esc(x.title)}, ${esc(STATUS[x.status])}"><span class="dot"></span><span class="title">${esc(x.title)}</span></div></li>`).join('')}${rest > 0 ? `<li><span class="more" data-select-wt="${wt.id}">+${rest}</span></li>` : ''}</ul>` : ''}
       ${canClean(wt) ? `<div class="wt-offer"><button type="button" class="button" data-cleanup="${wt.id}">Aufräumen</button></div>` : ''}
     </li>`
 }
@@ -1023,14 +1047,16 @@ function sidebarWorktrees() {
   if (!S.git) return '<p class="panel-empty">Kein Git</p>'
   const n = S.worktrees.length
   const caption = `<div class="wt-caption">${n === 1 ? '1 Worktree' : `${n} Worktrees`}</div>`
-  if (!n) return caption + '<p class="panel-empty">Keine Worktrees</p>'
+  const mainCount = sessionsIn(MAIN).length
+  const mainRow = `<div class="wt-item wt-main${S.view === 'worktree' && S.selectedWt === 'main' ? ' current' : ''}" data-select-wt="main" tabindex="-1">${icon('folder')}<span class="wt-main-name">Hauptordner</span><span class="wt-main-branch" title="${esc(MAIN_BRANCH)}">${esc(MAIN_BRANCH)}</span><span class="count">${mainCount}</span></div>`
+  if (!n) return caption + `<div class="scroller" data-wt-scroller>${mainRow.replace('tabindex="-1"', 'tabindex="0"')}<p class="panel-empty">Keine Worktrees</p></div>`
   /* Feste Reihenfolge: neueste zuerst, nichts springt, wenn sich ein Status ändert. Zusammengeführte unten. */
   const open = S.worktrees.filter((wt) => wt.state !== 'merged')
   const merged = S.worktrees.filter((wt) => wt.state === 'merged')
   const list = (items) => `<ul class="wt-list">${items.map(wtItemHtml).join('')}</ul>`
-  const body = list(open) + (merged.length ? `<h3 class="wt-section">Zusammengeführt (${merged.length})</h3>${list(merged)}` : '')
+  const body = mainRow + list(open) + (merged.length ? `<h3 class="wt-section">Zusammengeführt (${merged.length})</h3>${list(merged)}` : '')
   /* Eine Tab-Stelle für die ganze Liste: der gewählte Worktree, sonst der erste. */
-  const roving = S.view === 'worktree' && S.worktrees.some((wt) => wt.id === S.selectedWt) ? `data-select-wt="${S.selectedWt}" tabindex="-1"` : 'tabindex="-1"'
+  const roving = S.view === 'worktree' && (S.selectedWt === 'main' || S.worktrees.some((wt) => wt.id === S.selectedWt)) ? `data-select-wt="${S.selectedWt}" tabindex="-1"` : 'tabindex="-1"'
   const tabbed = body.replace(roving, roving.replace('tabindex="-1"', 'tabindex="0"'))
   return caption + `<div class="scroller" data-wt-scroller>${tabbed}</div>`
 }
@@ -1053,7 +1079,7 @@ function worktreeHtml() {
   ss.forEach((x) => { counts[x.status]++ })
   const missing = wt.state === 'missing'
   const actions = [
-    wt.state !== 'merged' && !missing ? '<button type="button" class="button" data-wt-act="merge">Zusammenführen …</button>' : '',
+    wt.state !== 'merged' && !missing && !wt.main ? '<button type="button" class="button" data-wt-act="merge">Zusammenführen …</button>' : '',
     `<button type="button" class="button" data-wt-act="explorer"${missing ? ' disabled' : ''}>Im Explorer öffnen</button>`,
     `<button type="button" class="button" data-wt-act="terminal"${missing ? ' disabled' : ''}>Im Terminal öffnen</button>`,
     canClean(wt) ? `<button type="button" class="button" data-cleanup="${wt.id}">Aufräumen</button>` : '',
@@ -1067,8 +1093,8 @@ function worktreeHtml() {
     </div>`
   return `<div class="overview">
     <div class="top">
-      <div class="overview-title wt-view-title"><h1>${icon('branch')}<bdi>${esc(wt.name)}</bdi></h1><div class="list-buttons">${actions}</div></div>
-      <p class="wt-view-meta">${stateHtml(wt)}<span class="sep">·</span>${ownerHtml(wt)}<span class="sep">·</span><span class="mono">${esc(wt.branch)}</span><span class="sep">←</span><span class="mono">${esc(wt.base)}</span></p>
+      <div class="overview-title wt-view-title"><h1>${icon(wt.main ? 'folder' : 'branch')}<bdi>${esc(wt.name)}</bdi></h1><div class="list-buttons">${actions}</div></div>
+      <p class="wt-view-meta">${wt.main ? `<span class="mono">${esc(wt.branch)}</span>` : `${stateHtml(wt)}<span class="sep">·</span>${ownerHtml(wt)}<span class="sep">·</span><span class="mono">${esc(wt.branch)}</span><span class="sep">←</span><span class="mono">${esc(wt.base)}</span>`}</p>
       <ul class="counts">
         ${Object.entries(counts).map(([k, n]) => `<li class="status-${k}"><span class="status-dot"></span><strong>${n}</strong> ${STATUS[k]}</li>`).join('')}
       </ul>
@@ -1240,13 +1266,16 @@ function render() {
 
 function openMenu(wtId, anchor) {
   const wt = wtById(wtId)
+  if (wt.main) return
   const missing = wt.state === 'missing'
   const items = [
     ['explorer', 'Im Explorer öffnen', missing],
     ['terminal', 'Im Terminal öffnen', missing],
     null,
+    ['copy', 'Pfad kopieren', false],
+    null,
     ['merge', 'Zusammenführen …', missing || wt.state === 'merged'],
-    ['cleanup', 'Aufräumen', !canClean(wt), true],
+    missing ? ['prune', 'Eintrag entfernen …', false, true] : ['cleanup', 'Aufräumen', !canClean(wt), true],
   ]
   const r = anchor.getBoundingClientRect()
   $('#menu-root').innerHTML = `<div class="context-menu" role="menu" style="left:${Math.min(r.left, innerWidth - 220)}px;top:${r.bottom + 4}px">${items.map((it) => it ? `<button type="button" role="menuitem" data-menu="${it[0]}" data-wt="${wtId}"${it[2] ? ' aria-disabled="true"' : ''} class="${it[3] ? 'danger' : ''}">${it[1]}</button>` : '<div class="separator"></div>').join('')}</div>`
@@ -1273,6 +1302,8 @@ document.addEventListener('click', (event) => {
     if (d.menu === 'terminal') log('pty', `Shell in ${worktreePath(wt.name)}`)
     if (d.menu === 'merge') openDialog({ kind: 'merge', wt: wt.id })
     if (d.menu === 'cleanup') openDialog({ kind: 'cleanup', wt: wt.id })
+    if (d.menu === 'copy') log('clipboard', worktreePath(wt.name))
+    if (d.menu === 'prune') openDialog({ kind: 'prune', wt: wt.id })
     return
   }
   if (d.cleanup) { event.stopPropagation(); openDialog({ kind: 'cleanup', wt: d.cleanup }); return }
@@ -1280,8 +1311,9 @@ document.addEventListener('click', (event) => {
   if (d.wtAct) {
     const wt = wtById(S.selectedWt)
     if (d.wtAct === 'merge') openDialog({ kind: 'merge', wt: wt.id })
-    if (d.wtAct === 'explorer') log('explorer', `öffnet ${worktreePath(wt.name)}`)
-    if (d.wtAct === 'terminal') log('pty', `Shell in ${worktreePath(wt.name)}`)
+    const where = wt.main ? 'Hauptordner' : worktreePath(wt.name)
+    if (d.wtAct === 'explorer') log('explorer', `öffnet ${where}`)
+    if (d.wtAct === 'terminal') log('pty', `Shell in ${where}`)
     return
   }
   if (d.ended !== undefined) { S.endedOpen[d.ended] = !S.endedOpen[d.ended]; renderSidebar(); return }
@@ -1297,8 +1329,16 @@ document.addEventListener('click', (event) => {
       break
     }
     case 'new-options': newDialog('free', null, null); break
-    case 'wt-quick': { const wt = wtById(S.selectedWt); requestStart({ choice: wt.id, feature: wt.owner?.feature, ticket: wt.owner?.kind === 'ticket' ? wt.owner.number : null, prompt: '', title: 'Neue Session', move: false }); break }
-    case 'wt-options': { const wt = wtById(S.selectedWt); openDialog({ kind: 'new', from: 'free', feature: wt.owner?.feature, ticket: null, choice: wt.id, base: wt.base, prompt: '', edited: null, move: false }); break }
+    case 'prune-go': {
+      const gone = S.worktrees.filter((w) => w.state === 'missing')
+      log('git', 'git worktree prune')
+      S.sessions.forEach((x) => { if (gone.some((w) => w.id === x.wt)) { x.wt = null; x.removed = true; x.status = 'ended' } })
+      S.worktrees = S.worktrees.filter((w) => w.state !== 'missing')
+      if (gone.some((w) => w.id === S.selectedWt)) S.view = 'grid'
+      closeDialog(); render(); break
+    }
+    case 'wt-quick': { const wt = wtById(S.selectedWt); requestStart({ choice: wt.main ? 'none' : wt.id, feature: wt.owner?.feature, ticket: wt.owner?.kind === 'ticket' ? wt.owner.number : null, prompt: '', title: 'Neue Session', move: false }); break }
+    case 'wt-options': { const wt = wtById(S.selectedWt); openDialog({ kind: 'new', from: 'free', feature: wt.owner?.feature, ticket: null, choice: wt.main ? 'none' : wt.id, base: wt.base, prompt: '', edited: null, move: false }); break }
     case 'toggle-ticket': {
       const tk = ticketOf('worktree-management', S.selectedTicket)
       const cur = ticketChoice(tk) !== 'none'
@@ -1401,6 +1441,7 @@ function jump(where) {
   if (where === 'grid') { S.view = 'grid' }
   if (where === 'board') { S.view = 'board'; S.selectedTicket = '04' }
   if (where === 'worktrees') { S.tab = 'worktrees' }
+  if (where === 'prune') { S.tab = 'worktrees'; render(); openDialog({ kind: 'prune', wt: 'w5' }); return }
   if (where === 'cleanup') { S.tab = 'worktrees'; render(); openDialog({ kind: 'cleanup', wt: 'w2' }); return }
   if (where === 'busy') { render(); requestStart({ choice: 'w1', feature: 'worktree-management', ticket: '04', prompt: '/implement …', title: 'Worktree anlegen' }); return }
   render()
@@ -1432,6 +1473,7 @@ function applyHash() {
     case 'busy': jump('busy'); break
     case 'cleanup': S.tab = 'worktrees'; render(); openDialog({ kind: 'cleanup', wt: 'w2' }); break
     case 'merge': S.tab = 'worktrees'; render(); openDialog({ kind: 'merge', wt: 'w1' }); break
+    case 'prune': S.tab = 'worktrees'; render(); openDialog({ kind: 'prune', wt: 'w5' }); break
   }
   if (opts.build) {
     if (opts.build === 'failed') S.fail = true

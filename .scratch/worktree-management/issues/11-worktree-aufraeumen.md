@@ -17,6 +17,8 @@ Plan: [spec.md](../spec.md), Abschnitt „Zusammenführen und Aufräumen“.
 - [ ] Ausführung: Sperre lösen, `git worktree remove` ohne `--force`, dann `git branch -d`. Scheitert ein Schritt, bleibt alles stehen und der Grund steht da.
 - [ ] Ein Worktree mit ungespeicherter Arbeit oder nicht zusammengeführten Commits wird nie gelöscht; ist sein Ticket geschlossen, zeigt der Reiter den Zustand.
 - [ ] Sessions eines aufgeräumten Worktrees stehen danach unter „n beendet“, nur lesbar, mit dem Ort „Worktree entfernt“.
+- [ ] Bei „fehlt“ bietet das Menü „Eintrag entfernen …“ (spec Q30): Rückfrage nennt alle verwaisten Einträge und die Branches, die bleiben; dann `git worktree unlock` für die eigenen, `git worktree prune`. Kein Löschen von Branches.
+- [ ] Kein „Alle aufräumen“ (spec Q31).
 - [ ] Unit-Tests für die Bedingung des Angebots; e2e für Aufräumen mit dem Ersatzteil von `git`.
 
 ## Comments
