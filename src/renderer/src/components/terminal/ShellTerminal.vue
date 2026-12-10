@@ -146,11 +146,10 @@ function followTitle(): void {
   )
 }
 
-async function start(): Promise<void> {
+/** Eingabe und Größe gehen an die Shell; bis nach dem Puffer keine Antworten (`replaying`). */
+function forward(): void {
   const entry = shells.byId(props.shellId)
   replaying = entry?.fromReload === true || entry?.connected === true
-  listen()
-  followTitle()
   const input = terminal.onData((data) => {
     if (!replaying) api.shell.write({ shellId: props.shellId, data })
   })
@@ -159,6 +158,12 @@ async function start(): Promise<void> {
     () => input.dispose(),
     () => resize.dispose()
   )
+}
+
+async function start(): Promise<void> {
+  listen()
+  followTitle()
+  forward()
   try {
     const folder = shells.byId(props.shellId)?.startIn
     const size = { cols: terminal.cols, rows: terminal.rows }
