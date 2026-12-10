@@ -4,7 +4,7 @@
 
 **Type:** prototype
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Plan: [spec.md](../spec.md).
 
@@ -44,3 +44,5 @@ Plan: [spec.md](../spec.md).
 - Grundlinie von Status und Worktree auf Kachel und in der Kopfzeile korrigiert.
 - Messung bei „Viele“ (14 Worktrees, 1280×900): 7 statt 6 Worktrees ganz sichtbar, höchstes Element 157 px.
 - Offen für die Spec: Zeile für den Hauptordner, „Pfad kopieren“, Eintrag eines fehlenden Worktrees entfernen (`git worktree prune` wirkt auf alle), „Alle aufräumen …“, und ob Session-Zeilen in Baum und Reiter das Statuswort statt nur Punkt und Tooltip zeigen müssen.
+
+**2026-12-10:** Vom Nutzer nach Runde 3 abgenommen; die Umsetzung beginnt mit 03.
