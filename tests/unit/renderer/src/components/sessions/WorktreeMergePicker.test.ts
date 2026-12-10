@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fakeApi } from '../../../../api-module'
 import { mountWithApp } from '../../../../mount'
 import WorktreeMergePicker from '../../../../../../src/renderer/src/components/sessions/WorktreeMergePicker.vue'
 import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
@@ -8,7 +7,6 @@ import { seedWorkflow, templateFile } from '../workflow/test-support'
 const path = '/repo.worktrees/terminal-35'
 
 function mountPicker(lists = {}) {
-  const api = fakeApi()
   const seeded = seedWorkflow({ lists })
   const store = useWorktreesStore(seeded.pinia)
   store.worktrees = [
@@ -23,7 +21,7 @@ function mountPicker(lists = {}) {
   ]
   store.merge(path)
   const mounted = mountWithApp(WorktreeMergePicker, { props: { path }, pinia: seeded.pinia, attach: true })
-  return { ...mounted, store, api }
+  return { ...mounted, store }
 }
 
 describe('WorktreeMergePicker (worktree-management/10)', () => {
@@ -47,13 +45,21 @@ describe('WorktreeMergePicker (worktree-management/10)', () => {
     wrapper.unmount()
   })
 
-  it('startet die gewählte Vorlage mit gefülltem Auftrag über den Store', async () => {
-    const { wrapper, store } = mountPicker()
-    const startMerge = vi.spyOn(store, 'startMerge').mockResolvedValue()
+  it('startet die gewählte Vorlage im vorhandenen Worktree und schließt die Auswahl', async () => {
+    const { wrapper, store, api } = mountPicker()
+    api.newSession.choices.mockResolvedValue({ folder: '' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await wrapper.get('form').trigger('submit')
-    expect(startMerge).toHaveBeenCalledWith(
-      'Worktree zusammenführen',
-      expect.stringContaining('Führe den Worktree terminal-35 zusammen.')
+    expect(store.merging).toBeUndefined()
+    await vi.waitFor(() => expect(api.newSession.start).toHaveBeenCalled())
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          name: 'Worktree zusammenführen',
+          prompt: expect.stringContaining('Führe den Worktree terminal-35 zusammen.'),
+          worktree: { kind: 'existing', path }
+        })
+      })
     )
     wrapper.unmount()
   })
