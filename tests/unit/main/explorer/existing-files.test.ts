@@ -45,6 +45,11 @@ describe('existingFiles', () => {
     expect(await ask('SRC/inner/foo.TS', 'readme.md')).toEqual(['src/Inner/Foo.ts', 'README.md'])
   })
 
+  it('behält den Eintrag unter einem verwiesenen Ordner, statt ins Ziel zu wechseln', async () => {
+    await symlink(join(env, 'src'), join(env, 'verweis'), process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await ask('verweis/Inner/Foo.ts')).toEqual(['verweis/Inner/Foo.ts'])
+  })
+
   it('behält den Eintrag eines Verweises, statt dem Ziel zu folgen', async () => {
     const made = await symlink(join(env, 'README.md'), join(env, 'Verweis.md'), 'file').then(
       () => true,
