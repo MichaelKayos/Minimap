@@ -431,7 +431,7 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
       worktreeForm(environmentPath, subject, sources),
     /** Was der Agent über einen Worktree erfährt, mit seinem Port-Block (worktree-management/07). */
     agentWorktreeOf: (environmentPath: string, worktreePath: string) =>
-      agentWorktree(environmentPath, worktreePath, sources.cli, memory),
+      agentWorktree(environmentPath, worktreePath, sources, memory),
     viewsOf,
     onViewsChanged,
     /** Was die Rückfrage beim Aufräumen nennt. */

@@ -20,7 +20,7 @@ export const NOT_MAIN = 'not-main'
  */
 export async function listOf(
   environmentPath: string,
-  { cli, files, platform }: { cli: GitCli; files: WorktreeFiles; platform: PathPlatform }
+  { cli, files, platform }: { cli: Pick<GitCli, 'listWorktrees'>; files: WorktreeFiles; platform: PathPlatform }
 ) {
   const run = await cli.listWorktrees(environmentPath)
   if ('reason' in run || run.exitCode !== 0) return undefined
