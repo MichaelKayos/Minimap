@@ -19,6 +19,42 @@ const titles = {
 }
 const config = defaultConfig(titles, 'P', 'F', 'B')
 
+describe('normalizeConfig: kaputter Inhalt', () => {
+  it('nimmt für alles, was kein Objekt ist, die Vorgabe', () => {
+    for (const value of [undefined, null, 7, 'text', [], [1, 2]]) {
+      expect(normalizeConfig(value, config)).toEqual(config)
+    }
+  })
+
+  it('übernimmt Spalten mit falschen Feldtypen nur, soweit sie taugen', () => {
+    const changed = normalizeConfig(
+      {
+        columns: [
+          { id: 'a', title: 5, color: 'teal' },
+          { id: 'b', title: 'B', color: 42 },
+          { id: 7, title: 'Zahl als ID' },
+          [],
+          'text'
+        ]
+      },
+      config
+    )
+    // Zwei brauchbare Spalten: Titel fällt auf die ID zurück, unbekannte Farbe auf `slate`.
+    expect(changed.columns).toEqual([
+      { id: 'a', title: 'a', color: 'teal' },
+      { id: 'b', title: 'B', color: 'slate' }
+    ])
+  })
+
+  it('übernimmt Epics mit falschen Feldtypen nur, soweit sie taugen', () => {
+    const changed = normalizeConfig(
+      { epics: [{ id: 'a', title: 'A', description: 5 }, { id: 'b', title: 6 }, null, 'x'] },
+      config
+    )
+    expect(changed.epics).toEqual([{ id: 'a', title: 'A', description: '' }])
+  })
+})
+
 describe('normalizeConfig: Spalten', () => {
   it('nimmt höchstens MAX_COLUMNS Spalten und kürzt lange Namen', () => {
     const many = Array.from({ length: MAX_COLUMNS + 3 }, (_, index) => ({
