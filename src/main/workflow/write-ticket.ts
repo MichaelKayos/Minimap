@@ -24,6 +24,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot } from './read'
+import { ticketCopy } from './worktree-board'
 import { checkReference, namesIn, queueKey, readEntry, writeOutcome, type BoardState } from './write-queue'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
@@ -60,7 +61,9 @@ async function gatherFacts(
 
 /**
  * Wendet `change` auf das Ticket an, wenn die Datei noch den Stand `hash` hat.
- * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt.
+ * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt. Gilt
+ * die Fassung aus einem Worktree, geht das Schreiben in dessen Datei
+ * (`ticketCopy`, worktree-management/12).
  */
 export async function updateTicket(
   board: BoardState,
@@ -74,7 +77,8 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const entry = ticketTarget(config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return writeTicket(board, files, environmentPath, config, entry, hash, change, language)
+  const copy = await ticketCopy(files, environmentPath, entry, board.worktreesOf?.(environmentPath) ?? [])
+  return writeTicket(board, files, environmentPath, config, entry, hash, change, language, copy)
 }
 
 type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
@@ -84,7 +88,9 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  * (relativ zur Umgebung, `ticketEntry`) mit `applyTicketChange`, in einem
  * Aufruf von `update`. `hash`: die Version, gegen die es schreibt; ohne gilt
  * der jeweils gelesene Stand, und ändert sich die Datei dazwischen, rechnet es
- * mit dem neuen noch einmal (Einstellen und Wiederbeleben).
+ * mit dem neuen noch einmal (Einstellen und Wiederbeleben). `copy`: der
+ * Worktree, in dessen Datei es schreibt; die Fakten (Verweise, Board,
+ * Einstellen) gelten weiter für die Umgebung. Das Ticket danach trägt ihn.
  */
 export async function writeTicket(
   board: BoardState,
@@ -94,11 +100,15 @@ export async function writeTicket(
   path: string,
   hash: string | undefined,
   change: Change,
-  language: Language
+  language: Language,
+  copy?: string
 ): Promise<TicketWriteResult> {
   let refused: TicketRefusal | undefined
+  const base = copy ?? environmentPath
+  const marked = (ticket: Ticket | undefined): Ticket | undefined =>
+    ticket && copy !== undefined ? { ...ticket, worktree: copy } : ticket
   const result = await files.update(
-    environmentPath,
+    base,
     path,
     async (text, version) => {
       const ticket = readTicket(path, text, version)
@@ -117,11 +127,11 @@ export async function writeTicket(
   const outcome = writeOutcome(result, path)
   switch (outcome.kind) {
     case 'saved':
-      return { kind: 'saved', ticket: readTicket(path, outcome.text, outcome.version)! }
+      return { kind: 'saved', ticket: marked(readTicket(path, outcome.text, outcome.version))! }
     case 'changed':
     case 'exists': {
-      const current = await readEntry(files, environmentPath, path)
-      return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
+      const current = await readEntry(files, base, path)
+      return { kind: 'changed', ticket: marked(current && readTicket(path, current.text, current.version)) }
     }
     case 'refused':
       return { kind: 'refused', reason: 'outside' }

@@ -20,8 +20,8 @@ let current: WorkflowSnapshot
 let rootMissing = false
 
 vi.mock('../../../../src/main/workflow/read', () => ({
-  resolveRoot: async (_files: unknown, _environment: string, root: string) =>
-    rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }
+  resolveRoot: async (_files: unknown, environment: string, root: string) =>
+    rootMissing ? { problem: 'missing' } : { path: `${environment}/${root}` }
 }))
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
@@ -29,6 +29,7 @@ const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 import { createBoardWatch, type BoardWatch } from '../../../../src/main/workflow/watch'
+import type { BoardWorktree } from '../../../../src/shared/workflow/worktree-tickets'
 
 /** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
 let watch: BoardWatch
@@ -208,5 +209,65 @@ describe('Wächter des Workflow-Boards', () => {
     expect(local[0]!.closed).toBe(false)
     scopes.endScopeOf(other)
     expect(local[0]!.closed).toBe(true)
+  })
+
+  it('liest und beobachtet den Basisordner jedes aktiven Worktrees und folgt deren Änderung (worktree-management/12)', async () => {
+    let active: BoardWorktree[] = [{ path: '/wt/board-12', owner: { kind: 'ticket', feature: 'alpha', number: '01' } }]
+    const reads: [string, boolean][] = []
+    const copy = { ...current.tickets[0]!, title: 'im Worktree', worktree: '/wt/board-12' }
+    watch = createBoardWatch({
+      files: memoryFiles({}),
+      watcher: fake,
+      scopeOf: scopes.scopeOf,
+      log,
+      readWorkflow: async (_files, environment, _root, options) => {
+        reads.push([environment, !!options?.worktree])
+        return options?.worktree ? { ...current, tickets: [copy] } : current
+      },
+      worktreesOf: () => active
+    })
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(reads).toEqual([
+      ['/env', false],
+      ['/wt/board-12', true]
+    ])
+    expect(
+      snapshots()
+        .at(-1)
+        ?.tickets.map(({ title }) => title)
+    ).toEqual(['im Worktree'])
+    const copyWatcher = fake.at('/wt/board-12/.scratch')!
+    expect(copyWatcher.rule).toEqual({ depth: 2 })
+
+    // Eine Änderung im Worktree liest neu.
+    reads.length = 0
+    copyWatcher.touch('alpha')
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(reads).toEqual([
+      ['/env', false],
+      ['/wt/board-12', true]
+    ])
+
+    // Zusammengeführt oder aufgeräumt: wieder nur der Hauptordner, ohne Wächter im Worktree.
+    active = []
+    watch.worktreesChanged('/env')
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(copyWatcher.closed).toBe(true)
+    expect(
+      snapshots()
+        .at(-1)
+        ?.tickets.map(({ title }) => title)
+    ).toEqual(['eins'])
+  })
+
+  it('eine Änderung der Worktrees einer anderen Umgebung lässt das Fenster in Ruhe', async () => {
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    const before = published().length
+    current = snapshotOf('zwei')
+    watch.worktreesChanged('/anders')
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(published()).toHaveLength(before)
   })
 })

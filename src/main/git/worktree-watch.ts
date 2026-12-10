@@ -299,6 +299,32 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
+  /** Die zuletzt gemeldeten Worktrees je Beobachter, für das Board (worktree-management/12). */
+  const shown = new Map<WorktreesOfWindow, { environmentPath: string; views: WorktreeView[] }>()
+  /** Wer erfährt, dass sich die gemeldeten Worktrees einer Umgebung geändert haben. */
+  const viewListeners = new Set<(environmentPath: string) => void>()
+
+  /** Die zuletzt gemeldeten Worktrees der Umgebung, aus allen ihren Fenstern; leer ohne Fenster. */
+  function viewsOf(environmentPath: string): readonly WorktreeView[] {
+    const seen = new Map<string, WorktreeView>()
+    for (const entry of shown.values()) {
+      if (entry.environmentPath !== environmentPath) continue
+      for (const view of entry.views) if (!seen.has(view.path)) seen.set(view.path, view)
+    }
+    return [...seen.values()]
+  }
+
+  function setViews(owner: WorktreesOfWindow, environmentPath: string, views: WorktreeView[] | undefined): void {
+    if (views) shown.set(owner, { environmentPath, views })
+    else if (!shown.delete(owner)) return
+    for (const listener of viewListeners) listener(environmentPath)
+  }
+
+  /** Meldet jede Änderung der Worktrees einer Umgebung, auch wenn ihr letztes Fenster sie nicht mehr beobachtet. */
+  function onViewsChanged(listener: (environmentPath: string) => void): Disposable {
+    viewListeners.add(listener)
+    return { dispose: () => viewListeners.delete(listener) }
+  }
 
   function rootsOf(environmentPath: string): readonly string[] {
     const paths = [...watched.values()].flatMap((entry) =>
@@ -322,10 +348,16 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     owner.dispose()
     // Eine Seite, die schon weg ist, bekommt keinen Beobachter mehr.
     if (!scope.alive) return
-    owner.release = () => setRoots(owner, environmentPath, undefined)
+    owner.release = () => {
+      setRoots(owner, environmentPath, undefined)
+      setViews(owner, environmentPath, undefined)
+    }
     owner.watch = watchWorktrees(
       environmentPath,
-      (worktrees) => publish(contents, git.worktrees, worktrees),
+      (worktrees) => {
+        publish(contents, git.worktrees, worktrees)
+        setViews(owner, environmentPath, worktrees)
+      },
       (paths) => setRoots(owner, environmentPath, paths),
       sources,
       memory
@@ -337,7 +369,7 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     for (const [owner, entry] of watched) if (entry.environmentPath === environmentPath) owner.watch?.now()
   }
 
-  return { rootsOf, show, sessionsChanged }
+  return { rootsOf, show, sessionsChanged, viewsOf, onViewsChanged }
 }
 
 /** Die Worktrees, wie `createWorktrees` sie anlegt. */
