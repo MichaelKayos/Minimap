@@ -139,6 +139,31 @@ describe('follow', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(publish).not.toHaveBeenCalled()
   })
+  it('now wartet ein laufendes Lesen ab, liest dann ohne Sammelzeit und endet mit dem Melden', async () => {
+    const { read, finish } = controlledRead<string>()
+    const publish = vi.fn()
+    const follower = follow({ read, same: () => false, publish, collectMs: 250, failed: vi.fn() })
+    void follower.refresh()
+    // Gesammelte Meldungen und solche während des Lesens deckt das eine Lesen von now ab.
+    follower.touch()
+    let done = false
+    const now = follower.now().then(() => (done = true))
+    finish('alt')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(publish).toHaveBeenLastCalledWith('alt', 1)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(done).toBe(false)
+
+    finish('neu')
+    await now
+    expect(publish).toHaveBeenLastCalledWith('neu', 2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(read).toHaveBeenCalledTimes(2)
+
+    follower.close()
+    await follower.now()
+    expect(read).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('poll', () => {

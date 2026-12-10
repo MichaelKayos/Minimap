@@ -5,6 +5,7 @@ import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../..
 import { cwdMatches } from '../../shared/path-containment'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/util/timing'
+import { follow } from '../../shared/util/follow'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -21,10 +22,19 @@ import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type Started
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
+import type { Page } from '../ports/page'
 import type { Logger } from '../ports/logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
+
+/** Ein gelesener Stand aller offenen Fenster, bereit zum Schicken. */
+interface ListState {
+  revision: number
+  windows: { page: Page; name: string; sessions: Session[] }[]
+  /** Die Startseite, wenn sie offen ist. */
+  start: { page: Page; overviews: SessionOverviews } | undefined
+}
 
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 interface SessionSources {
@@ -89,10 +99,6 @@ export function createSessions({
   let jobs: Promise<{ close(): void }> | undefined
   let focusListener: Disposable | undefined
   let activity: ActivityWatch | undefined
-  let pushTimer: NodeJS.Timeout | undefined
-  /** Der laufende Lauf von `push`. */
-  let pushing: Promise<void> | undefined
-  let changedAgain = false
   let metadataTimer: NodeJS.Timeout | undefined
   let lastAppendAt = -Infinity
   /** Nach `dispose`: kein Zeitgeber und keine Abfrage mehr (technik/148). */
@@ -260,12 +266,20 @@ export function createSessions({
     return overviewsOf(await sessionList.read(), watched, desktop)
   }
 
-  // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
-  // schreibt, käme sonst nie in der Oberfläche an.
+  // Ohne Vergleich: Jeder gelesene Stand geht an alle offenen Fenster (sessions/49).
+  // `follow` schiebt bei neuen Änderungen nicht auf, liest nie zweimal zugleich
+  // und liest nach einem Lesen noch einmal, wenn währenddessen etwas kam.
+  const lists = follow<ListState | undefined>({
+    read: readListState,
+    same: () => false,
+    publish: sendListState,
+    collectMs: PUSH_DELAY_MS,
+    // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
+    failed: (error) => log.error('Sessions neu lesen', error)
+  })
+
   function schedulePush(): void {
-    if (disposed) return
-    if (pushing) changedAgain = true
-    else pushTimer ??= setTimeout(() => void startPush(), PUSH_DELAY_MS)
+    lists.touch()
   }
 
   /** Änderungen am Inventar, nicht bloß an Status oder Terminal. */
@@ -279,66 +293,57 @@ export function createSessions({
    * das Lesen, steht das nur im Protokoll.
    */
   async function pushNow(): Promise<void> {
-    // Ein laufender Lauf kann vom Stand davor sein.
-    while (pushing) await pushing
+    // Ein laufendes Lesen kann vom Stand davor sein: `now` wartet es ab und liest dann frisch.
     sessionList.invalidate()
-    await startPush()
+    await lists.now()
   }
 
-  function startPush(): Promise<void> {
-    clearTimeout(pushTimer)
-    pushTimer = undefined
-    pushing = push().finally(() => {
-      pushing = undefined
-      if (changedAgain) {
-        changedAgain = false
-        schedulePush()
-      }
-    })
-    return pushing
-  }
-
-  /** Schickt jedem Fenster seinen neuen Stand. Nie zwei Läufe zugleich. */
-  async function push(): Promise<void> {
-    try {
-      const targets = registry.environmentPages()
-      if (!hasOpenWindow()) return
-      const counted = ++revision
-      const watched = await watchedTranscripts()
-      const desktop = await watchedDesktopArchive()
-      const all = await sessionList.read()
-      for (const { environment, page } of targets) {
-        const live = watchedActivity()
-        const sessions = await timeOperation('sessions.project', () =>
-          sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
-        )
-        // Das Fenster kann inzwischen zu sein.
-        if (page.isDestroyed()) continue
-        publish(page, contract.changed, { revision: counted, sessions })
-        registry.showAttention(page.id, environment.name, sessions)
-      }
-      const start = registry.startPage()
-      if (start && !start.isDestroyed()) {
-        const overviews = await overviewsOf(all, watched, desktop)
-        publish(start, contract.overviewsChanged, overviews)
-      }
-    } catch (error) {
-      // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
-      log.error('Sessions neu lesen', error)
+  /** Liest den Stand jedes offenen Fensters; ohne offenes Fenster nichts. */
+  async function readListState(): Promise<ListState | undefined> {
+    const targets = registry.environmentPages()
+    if (!hasOpenWindow()) return undefined
+    // Vor dem Lesen vergeben (technik/149), siehe `revision`.
+    const counted = ++revision
+    const watched = await watchedTranscripts()
+    const desktop = await watchedDesktopArchive()
+    const all = await sessionList.read()
+    const windows: ListState['windows'] = []
+    for (const { environment, page } of targets) {
+      const live = watchedActivity()
+      const sessions = await timeOperation('sessions.project', () =>
+        sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
+      )
+      windows.push({ page, name: environment.name, sessions })
     }
+    const start = registry.startPage()
+    const home =
+      start && !start.isDestroyed() ? { page: start, overviews: await overviewsOf(all, watched, desktop) } : undefined
+    return { revision: counted, windows, start: home }
+  }
+
+  /** Schickt jedem Fenster seinen Stand. */
+  function sendListState(state: ListState | undefined): void {
+    if (!state) return
+    for (const { page, name, sessions } of state.windows) {
+      // Das Fenster kann inzwischen zu sein.
+      if (page.isDestroyed()) continue
+      publish(page, contract.changed, { revision: state.revision, sessions })
+      registry.showAttention(page.id, name, sessions)
+    }
+    const { start } = state
+    if (start && !start.page.isDestroyed()) publish(start.page, contract.overviewsChanged, start.overviews)
   }
 
   /**
-   * Der Abbau (technik/148): Die Abfrage des Status endet, die Zeitgeber fürs
-   * Melden und für die Titel auch, und die Wächter über Transkripte und Archiv
-   * schließen. Ein laufender Lauf von `push` endet noch, plant aber nichts mehr.
+   * Der Abbau (technik/148): Die Abfrage des Status endet, das Melden und der
+   * Zeitgeber für die Titel auch, und die Wächter über Transkripte und Archiv
+   * schließen. Ein laufendes Lesen der Liste meldet nichts mehr.
    */
   function dispose(): void {
     if (disposed) return
     disposed = true
     activity?.dispose()
-    clearTimeout(pushTimer)
-    pushTimer = undefined
+    lists.close()
     clearTimeout(metadataTimer)
     metadataTimer = undefined
     const closed = (error: unknown) => log.error('Sessions abbauen', error)
