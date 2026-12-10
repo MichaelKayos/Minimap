@@ -37,7 +37,7 @@ const node = computed(() => props.row.node)
 const kindClass = computed(() => [
   `kind-${node.value.kind}`,
   node.value.kind === 'session' && statusClass(node.value.session.status),
-  { current: props.current, 'in-field': props.inField }
+  { current: props.current, 'in-field': props.inField, busy: !!props.busy }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
@@ -85,7 +85,6 @@ function ticketClicked(event: MouseEvent): void {
       <template v-if="node.kind === 'session'">
         <MarkedText :text="node.title" :query="query" />
         <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
-        <span v-if="busy" class="busy-label"> · {{ busy }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
@@ -95,12 +94,10 @@ function ticketClicked(event: MouseEvent): void {
           ><MarkedText :text="node.ticket.title" :query="query"
         /></span>
       </template>
-      <template v-else-if="node.kind === 'fold'"
-        >{{ t.sidebar.ended(node.children.length) }}<span v-if="busy" class="busy-label"> · {{ busy }}</span></template
-      >
+      <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="busy" class="spinner" aria-hidden="true"></span>
+    <span v-if="busy" class="busy-label"><span class="spinner" aria-hidden="true"></span>{{ busy }}</span>
     <span v-if="node.kind === 'session'" class="dot status-dot" aria-hidden="true"></span>
     <span v-else-if="headingNeedsYou" class="dot status-dot status-needs-you" aria-hidden="true"></span>
   </li>
@@ -188,7 +185,23 @@ function ticketClicked(event: MouseEvent): void {
   box-sizing: border-box;
 }
 
-.busy-label,
+/* Solange etwas läuft, steht das Wort gleich hinter dem Titel; der Punkt bleibt rechts. */
+.row.busy .title {
+  flex: 0 1 auto;
+}
+
+.busy-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding-left: 6px;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
 .in-field-label {
   color: var(--hidden);
   white-space: nowrap;

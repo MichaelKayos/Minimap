@@ -47,6 +47,8 @@ export const useDeletingStore = defineStore('deleting', () => {
   const notices = useNoticesStore()
   const entryMenu = useEntryMenuStore()
   const current = shallowRef<DeleteRun>()
+  /** Die Einträge, die gerade wirklich gelöscht werden (nach der Rückfrage), für die Anzeige im Baum. */
+  const inProgress = shallowRef<string[]>([])
 
   /** Die Dateien der Felder, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
   function openFiles(targets: string[]): { path: string; pane: PaneId; unsaved: boolean }[] {
@@ -131,6 +133,15 @@ export const useDeletingStore = defineStore('deleting', () => {
    * das Gelöschte nach und nach in `deleted`: Bricht es ab, steht dort, was schon fort ist.
    */
   async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
+    inProgress.value = targets
+    try {
+      await deleteTargets(targets, deleted)
+    } finally {
+      inProgress.value = []
+    }
+  }
+
+  async function deleteTargets(targets: string[], deleted: string[]): Promise<void> {
     const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
     const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
     const failures: DeleteOutcome[] = outcomes.filter(
@@ -158,5 +169,5 @@ export const useDeletingStore = defineStore('deleting', () => {
     })
   ])
 
-  return { current, remove, follow }
+  return { current, inProgress, remove, follow }
 })

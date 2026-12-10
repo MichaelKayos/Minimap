@@ -444,6 +444,21 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
     expect(cursor(wrapper)).toBe('start.txt')
   })
 
+  it('zeigt Kreis und Wort an Einträgen, die gerade gelöscht werden, und nimmt sie danach zurück', async () => {
+    const { wrapper, deleting } = await mountTree()
+    deleting.inProgress = ['docs']
+    await flushPromises()
+    const busy = row(wrapper, 'docs')
+    expect(busy.attributes('aria-busy')).toBe('true')
+    expect(busy.text()).toContain('wird gelöscht …')
+    expect(busy.find('.spinner').exists()).toBe(true)
+    expect(row(wrapper, 'start.txt').attributes('aria-busy')).toBeUndefined()
+    deleting.inProgress = []
+    await flushPromises()
+    expect(row(wrapper, 'docs').attributes('aria-busy')).toBeUndefined()
+    expect(row(wrapper, 'docs').text()).not.toContain('wird gelöscht')
+  })
+
   it('lässt Auswahl und Cursor stehen, wenn das Löschen abgebrochen wurde', async () => {
     const { wrapper, deleting } = await mountTree()
     vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)

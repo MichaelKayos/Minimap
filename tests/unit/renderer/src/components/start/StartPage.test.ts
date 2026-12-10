@@ -298,6 +298,46 @@ describe('StartPage', () => {
     wrapper.unmount()
   })
 
+  describe('Ordnerdialog', () => {
+    const mountChoose = (choose: () => Promise<void>) =>
+      mountPage(undefined, {
+        api: {
+          environments: { recent: () => Promise.resolve([env('Nordlicht')]), choose },
+          sessions: { overviews: () => Promise.resolve({}) }
+        }
+      })
+
+    it('sperrt den Knopf, solange die Auswahl läuft, und gibt ihn danach frei (auch nach Abbruch)', async () => {
+      let finish!: () => void
+      const choose = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+      const { wrapper } = await mountChoose(choose)
+      const button = wrapper.get('button.open')
+      await button.trigger('click')
+      expect(button.attributes('aria-busy')).toBe('true')
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.find('.spinner').exists()).toBe(true)
+      expect(wrapper.text()).toContain(de.start.opening)
+      // Abbruch im Dialog löst den Aufruf ohne Fehler auf.
+      finish()
+      await flushPromises()
+      expect(button.attributes('aria-busy')).toBeUndefined()
+      expect(button.attributes('disabled')).toBeUndefined()
+      expect(button.find('.spinner').exists()).toBe(false)
+      expect(wrapper.find('.notice.error').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('zeigt einen Hinweis, wenn das Öffnen scheitert, und gibt den Knopf frei', async () => {
+      const { wrapper } = await mountChoose(() => Promise.reject(new Error('nein')))
+      await wrapper.get('button.open').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.notice.error').attributes('role')).toBe('alert')
+      expect(wrapper.get('.notice.error').text()).toContain('Der Ordner ließ sich nicht öffnen')
+      expect(wrapper.get('button.open').attributes('disabled')).toBeUndefined()
+      wrapper.unmount()
+    })
+  })
+
   it('zeigt auf Englisch Titel, Intro und die Zahl der Sessions englisch', async () => {
     const { wrapper } = await mountPage(undefined, {
       language: 'en',

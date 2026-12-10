@@ -119,8 +119,23 @@ onUnmounted(() => {
   clearTimeout(forgottenTimer)
 })
 
-// Im Template gibt es `window` nicht.
-const { choose: chooseEnvironment } = api.environments
+/** Der Ordnerdialog ist offen oder der gewählte Ordner öffnet sich: `choose` meldet beides erst am Ende. */
+const choosing = ref(false)
+/** Ein Ordner öffnet sich, aus der Liste oder über den Dialog. */
+const busy = computed(() => opening.value !== undefined || choosing.value)
+
+async function chooseEnvironment(): Promise<void> {
+  if (busy.value) return
+  choosing.value = true
+  actionFailure.value = undefined
+  try {
+    await api.environments.choose()
+  } catch (error) {
+    actionFailure.value = { action: 'openFailed', error: readableError(error) }
+  } finally {
+    choosing.value = false
+  }
+}
 
 /** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
 const forgotten = ref<RecentEnvironment>()
@@ -172,7 +187,7 @@ async function undoForget(): Promise<void> {
 }
 
 async function openRecent(path: string): Promise<void> {
-  if (opening.value) return
+  if (busy.value) return
   opening.value = path
   actionFailure.value = undefined
   try {
@@ -206,9 +221,12 @@ function moveFocus(event: KeyboardEvent): void {
         class="button primary open"
         :title="shortcut.titled(t.start.openFolder, 'open-folder')"
         :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
+        :disabled="choosing"
+        :aria-busy="choosing || undefined"
         @click="chooseEnvironment()"
       >
-        <AppIcon name="plus" />
+        <!-- Solange der Ordner aufgeht, dreht sich der Kreis an der Stelle des Plus. -->
+        <span class="open-icon" :class="{ spinner: choosing }" aria-hidden="true"><AppIcon name="plus" /></span>
         {{ t.start.openFolder }}
       </button>
       <!-- Zwei Sätze für den ersten Start: was Minimap tut und der nächste Schritt (L8, U4). -->
@@ -239,7 +257,7 @@ function moveFocus(event: KeyboardEvent): void {
         <span>{{ t.start.overviewFailed }}</span>
         <button type="button" class="button quiet" @click="loadOverviews()">{{ t.start.retry }}</button>
       </p>
-      <LoadingNotice v-if="opening" class="visually-hidden" :label="t.start.opening" />
+      <LoadingNotice v-if="busy" class="visually-hidden" :label="t.start.opening" />
     </div>
 
     <div class="section-head">
@@ -307,6 +325,23 @@ h1 {
 
 .open {
   grid-area: action;
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.open-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.open-icon.spinner {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+}
+
+.open-icon.spinner > * {
+  display: none;
 }
 
 .intro {

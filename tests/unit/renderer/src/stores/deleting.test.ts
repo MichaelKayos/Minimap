@@ -49,6 +49,21 @@ describe('„Löschen …“ aus dem Menü des Hauptprozesses (technik/179)', ()
   })
 })
 
+describe('Anzeige beim Löschen', () => {
+  it('nennt die Ziele erst nach der Rückfrage, solange der Papierkorb arbeitet, und danach nicht mehr', async () => {
+    let finish: (outcomes: DeleteOutcome[]) => void = () => {}
+    api.answer(contract.explorer.delete, () => new Promise<DeleteOutcome[]>((resolve) => (finish = resolve)))
+    const run = deleting.remove(['docs'])
+    const ask = await question()
+    expect(deleting.inProgress).toEqual([])
+    ask.resolve('delete')
+    await vi.waitFor(() => expect(deleting.inProgress).toEqual(['docs']))
+    finish([{ path: 'docs', result: 'deleted' }])
+    expect(await run).toEqual(['docs'])
+    expect(deleting.inProgress).toEqual([])
+  })
+})
+
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
     await useViewStore().showFile('plan.canvas')
