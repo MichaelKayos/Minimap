@@ -12,6 +12,7 @@ import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
+import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
@@ -55,6 +56,8 @@ export interface RouteDependencies {
   sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log' | 'quit'>
   windows: AppWindowShell
   gitFiles: GitFiles
+  /** `git` für den Zustand des Checkouts (ADR 0017). */
+  gitCli: GitCli
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -99,6 +102,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     terminals,
     sessions,
     gitFiles,
+    gitCli,
     files,
     watcher,
     registry,
@@ -128,7 +132,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         scopeOf,
         log
       }),
-      routeGit(router, gitFiles, registry, scopeOf),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),

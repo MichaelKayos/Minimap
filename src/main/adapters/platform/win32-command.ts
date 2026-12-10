@@ -12,21 +12,35 @@ export interface WindowsCommand {
   /** Aus `claudeEnvironment`, damit Terminal und Pipes dieselbe Umgebung haben. */
   env: Record<string, string | undefined>
   timing?: string | undefined
+  /** Ohne Angabe das Zeitlimit für Claude Code. */
+  timeoutMs?: number | undefined
   /** Meldungen in der Sprache der App: Der Worker kennt sie nicht. */
   texts: { timeout: string; ended: string }
 }
 
-/** `notStarted`: Der Prozess kam nie zustande; ein zweiter Versuch startet nichts doppelt. */
-export type WindowsCommandResult = ({ result: ShellResult } | { error: string; notStarted?: boolean }) & {
+/**
+ * `notStarted`: Der Prozess kam nie zustande; ein zweiter Versuch startet nichts doppelt.
+ * `timedOut`: Er lief bis zum Zeitlimit und wurde beendet.
+ */
+export type WindowsCommandResult = (
+  | { result: ShellResult }
+  | { error: string; notStarted?: boolean; timedOut?: boolean }
+) & {
   timings: TimedOperation[]
 }
 
 /** Fehler, bevor der Prozess lief (etwa die Datei fehlt). */
 class NotStarted extends Error {}
 
+/** Das Zeitlimit lief ab. */
+class TimedOut extends Error {}
+
 const CLAUDE_TIMEOUT_MS = 30_000
 
-function run({ file, args, cwd, env, timing, texts }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
+function run(
+  { file, args, cwd, env, timing, timeoutMs = CLAUDE_TIMEOUT_MS, texts }: WindowsCommand,
+  timings: TimedOperation[]
+): Promise<ShellResult> {
   function record(phase: string, start: number, end: number, failed = false): void {
     if (timing)
       timings.push({
@@ -54,8 +68,8 @@ function run({ file, args, cwd, env, timing, texts }: WindowsCommand, timings: T
       child.kill()
       child.stdout.destroy()
       child.stderr.destroy()
-      reject(new Error(texts.timeout))
-    }, CLAUDE_TIMEOUT_MS)
+      reject(new TimedOut(texts.timeout))
+    }, timeoutMs)
 
     let started = false
     child.on('spawn', () => (started = true))
@@ -85,6 +99,7 @@ if (port && workerData?.kind === 'minimap.windows-command') {
       port.postMessage({
         error: error instanceof Error ? error.message : String(error),
         notStarted: error instanceof NotStarted,
+        timedOut: error instanceof TimedOut,
         timings
       } satisfies WindowsCommandResult)
   )

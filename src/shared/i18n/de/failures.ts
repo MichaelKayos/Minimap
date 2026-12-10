@@ -99,6 +99,8 @@ export const failures = {
     claudeExeMissing: 'Weder claude.exe noch claude.cmd wurde im PATH oder im Benutzerordner gefunden.',
     claudeTimeout: 'Zeitlimit für Claude Code überschritten.',
     claudeEnded: 'Claude Code wurde vorzeitig beendet.',
+    gitTimeout: 'Zeitlimit für git überschritten.',
+    gitEnded: 'git wurde vorzeitig beendet.',
     workerEnded: (code: number) => `CLI-Arbeits-Thread wurde beendet (Code ${code}).`,
     workerNoMemory: (detail: string) =>
       `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,

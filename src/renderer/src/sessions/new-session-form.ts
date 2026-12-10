@@ -12,7 +12,7 @@ export interface NewSessionInput {
 }
 
 /** Eine Einstellung der eingeklappten Zeile: welche, und der Name der Wahl. */
-export interface OptionSummaryItem {
+interface OptionSummaryItem {
   key: 'model' | 'effort' | 'permissionMode'
   value: string
 }

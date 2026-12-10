@@ -39,6 +39,7 @@ import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
+import type { GitCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -59,6 +60,8 @@ export interface AppParts {
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
   gitFiles: GitFiles
+  /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
+  gitCli: GitCli
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
   /**
@@ -149,7 +152,7 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, watcher, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -269,6 +272,7 @@ function build(
           showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
         },
         gitFiles,
+        gitCli,
         files,
         watcher,
         board,

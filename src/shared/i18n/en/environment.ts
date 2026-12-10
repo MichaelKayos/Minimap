@@ -75,7 +75,21 @@ export const environment: EnvironmentMessages = {
     closeNotice: 'Close',
     stopped: 'Session ended',
     stopFailed: 'Could not end the session.',
-    branch: (name) => `Branch: ${name}`
+    branch: (name) => `Branch: ${name}`,
+    checkout: {
+      clean: 'clean',
+      changes: (count) => (count === 1 ? '1 change' : `${count} changes`),
+      conflicts: (count) => (count === 1 ? '1 conflict' : `${count} conflicts`),
+      ahead: (count) => `${count} ahead`,
+      behind: (count) => `${count} behind`,
+      operation: {
+        rebase: 'Rebase in progress',
+        merge: 'Merge in progress',
+        'cherry-pick': 'Cherry-pick in progress',
+        revert: 'Revert in progress',
+        bisect: 'Bisect in progress'
+      }
+    }
   },
   sessionHeader: {
     status: 'Status',

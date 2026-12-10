@@ -8,6 +8,9 @@ import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../../../src/shared/util/timing'
 import { startFilter } from '../../../../../src/shared/terminal/terminal-output'
+import type { GitRun } from '../../../../../src/main/ports/git-cli'
+import { parseCheckoutStatus } from '../../../../../src/shared/git/checkout-status'
+import { gitVersionSuffices } from '../../../../../src/shared/git/git-version'
 import {
   ClaudeNotStarted,
   createWindowsPlatform,
@@ -44,7 +47,9 @@ describe('claude unter Windows einmal suchen (A7)', () => {
       run: vi.fn(async (file: string) => {
         if (!present.has(file)) throw new ClaudeNotStarted('spawn ENOENT')
         return ok
-      })
+      }),
+      findGit: vi.fn(() => undefined),
+      runGit: vi.fn(async () => ok)
     }
     return { deps, present, platform: createWindowsPlatform(deps) }
   }
@@ -223,4 +228,58 @@ describe('Arbeits-Thread startet nicht (Nachlauf 02)', () => {
     const other = new Error('anders')
     expect(readableWorkerFailure(other)).toBe(other)
   })
+})
+
+describe('git unter Windows (ADR 0017)', () => {
+  const ok = { stdout: 'git version 2.48.1.windows.1', stderr: '', exitCode: 0 }
+
+  function platformWith(git: string | undefined) {
+    const deps = {
+      find: vi.fn(() => undefined),
+      exists: vi.fn(() => false),
+      run: vi.fn(async () => ok),
+      findGit: vi.fn(() => git),
+      runGit: vi.fn(async (): Promise<GitRun> => ok)
+    }
+    return { deps, platform: createWindowsPlatform(deps) }
+  }
+
+  it('sucht git einmal und startet es mit Ordner und Zeitlimit', async () => {
+    const { deps, platform } = platformWith('C:/Git/cmd/git.exe')
+    await platform.runGit(['--version'], { timeoutMs: 100 })
+    await platform.runGit(['status'], { cwd: 'C:/repo', timeoutMs: 200 })
+    expect(deps.findGit).toHaveBeenCalledTimes(1)
+    expect(deps.runGit).toHaveBeenLastCalledWith('C:/Git/cmd/git.exe', ['status'], 'C:/repo', 200)
+  })
+
+  it('ohne git: „missing“, ohne etwas zu starten', async () => {
+    const { deps, platform } = platformWith(undefined)
+    expect(await platform.runGit(['--version'], { timeoutMs: 100 })).toEqual({ reason: 'missing' })
+    expect(deps.runGit).not.toHaveBeenCalled()
+  })
+
+  it('sucht nach „missing“ beim nächsten Aufruf neu', async () => {
+    const { deps, platform } = platformWith('C:/git.exe')
+    deps.runGit.mockResolvedValueOnce({ reason: 'missing' })
+    await platform.runGit(['--version'], { timeoutMs: 100 })
+    await platform.runGit(['--version'], { timeoutMs: 100 })
+    expect(deps.findGit).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe.runIf(process.platform === 'win32')('git unter Windows, echt (ADR 0017)', () => {
+  it('findet git.exe im PATH und liest Version und Zustand über den Worker', async () => {
+    const platform = createWindowsPlatform()
+    const version = await platform.runGit(['--version'], { timeoutMs: 20_000 })
+    // Ohne Git auf dem Rechner gibt es nichts zu prüfen.
+    if ('reason' in version) return expect(version).toEqual({ reason: 'missing' })
+    expect(gitVersionSuffices(version.stdout)).toBe(true)
+    const status = await platform.runGit(['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], {
+      cwd: process.cwd(),
+      timeoutMs: 20_000
+    })
+    expect('reason' in status ? status : parseCheckoutStatus(status.stdout)).toMatchObject({
+      changes: expect.any(Number)
+    })
+  }, 30_000)
 })

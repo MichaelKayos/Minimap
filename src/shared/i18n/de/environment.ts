@@ -1,4 +1,5 @@
 /** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
+import type { CheckoutOperation } from '../../git/checkout-status'
 import type { HostApp } from '../../session'
 
 const hostApps: Record<HostApp, string> = {
@@ -88,7 +89,22 @@ export const environment = {
     stopped: 'Session beendet',
     stopFailed: 'Die Session ließ sich nicht beenden.',
     /** Tooltip am Git-Branch in der Statusleiste. */
-    branch: (name: string) => `Branch: ${name}`
+    branch: (name: string) => `Branch: ${name}`,
+    /** Zustand des Checkouts neben dem Branch (app-rahmen/38, ADR 0017). */
+    checkout: {
+      clean: 'sauber',
+      changes: (count: number) => (count === 1 ? '1 Änderung' : `${count} Änderungen`),
+      conflicts: (count: number) => (count === 1 ? '1 Konflikt' : `${count} Konflikte`),
+      ahead: (count: number) => `${count} voraus`,
+      behind: (count: number) => `${count} zurück`,
+      operation: {
+        rebase: 'Rebase läuft',
+        merge: 'Merge läuft',
+        'cherry-pick': 'Cherry-pick läuft',
+        revert: 'Revert läuft',
+        bisect: 'Bisect läuft'
+      } satisfies Record<CheckoutOperation, string>
+    }
   },
   sessionHeader: {
     status: 'Status',

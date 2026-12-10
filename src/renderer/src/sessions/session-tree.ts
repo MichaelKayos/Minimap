@@ -74,7 +74,7 @@ export const LOOSE_KEY = 'f:loose'
 export const HOSTED_KEY = 'f:hosted'
 
 /** Die Überschriften der Gruppen ohne Ticket, in der Sprache der App. */
-export interface GroupTitles {
+interface GroupTitles {
   loose: string
   hosted: string
 }

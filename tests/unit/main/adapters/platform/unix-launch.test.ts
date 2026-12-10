@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DirectRun, LoginShell } from '../../../../../src/main/adapters/platform/unix'
-import { createUnixPlatform, type UnixFlavor } from '../../../../../src/main/adapters/platform/unix'
+import { createUnixPlatform, loginShellResult, type UnixFlavor } from '../../../../../src/main/adapters/platform/unix'
 import table from '../../../../../fixtures/platform/unix-launch.json'
 
 // Die Startregel der POSIX-Plattformen als Tabelle (technik/105), auch für eine
@@ -76,4 +76,23 @@ describe('Unix-Start: das Terminal', () => {
       for (const name of expected.absent ?? []) expect(terminal.env[name]).toBeUndefined()
     }
   )
+})
+
+describe('loginShellResult', () => {
+  const marker = '__minimap_m__'
+
+  it('nur, was zwischen den Marken steht', () => {
+    expect(loginShellResult(0, `rc-ausgabe${marker}ok${marker}`, `${marker}warn${marker}`, marker)).toEqual({
+      stdout: 'ok',
+      stderr: 'warn',
+      exitCode: 0
+    })
+  })
+
+  it('ohne Marken oder ohne Exit-Code ein Fehler ohne die Ausgabe der Shell', () => {
+    const missing = loginShellResult(1, 'geheim', '', marker)
+    expect(missing).toBeInstanceOf(Error)
+    expect((missing as Error).message).not.toContain('geheim')
+    expect(loginShellResult(null, `${marker}${marker}`, `${marker}${marker}`, marker)).toBeInstanceOf(Error)
+  })
 })

@@ -19,6 +19,7 @@ import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
+import { refreshGitCheckout } from './checkout-watch'
 import { poll } from '../../shared/util/follow'
 
 /** So oft sieht die App nach dem Branch, solange sich etwas ändert. */
@@ -64,5 +65,13 @@ export function showGitBranch(environmentPath: string, contents: Page, scopeOf: 
   watcher.dispose()
   // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
   if (!scope.alive) return
-  watcher.close = watchGitBranch(environmentPath, (branch) => publish(contents, git.branch, branch ?? null), files)
+  watcher.close = watchGitBranch(
+    environmentPath,
+    (branch) => {
+      publish(contents, git.branch, branch ?? null)
+      // Neuer Branch, neuer Zustand: nicht auf den nächsten Abstand warten.
+      refreshGitCheckout(contents, scopeOf)
+    },
+    files
+  )
 }
