@@ -11,8 +11,11 @@
  * mitliest. Die Research (Abschnitt 6) empfiehlt den Ringpuffer. Die Grenze:
  * Fällt vorn ab, was eine Betriebsart einschaltete (etwa den zweiten
  * Bildschirm eines Vollbild-Programms), fehlt sie beim Wiederherstellen; der
- * Titel (OSC 0 und 2) bleibt, er steht vorn noch einmal.
+ * Titel (OSC 0 und 2) bleibt, er steht vorn noch einmal. Abfragen an das
+ * Terminal (DA, DSR, Farben) fallen weg: Das frische xterm.js beantwortete sie
+ * sonst in die Shell (`escape-sequences.ts`).
  */
+import { lastTitle, withoutQueries } from './escape-sequences'
 
 export const SHELL_REPLAY = {
   /** Rund 1 MiB: Ein Zeichen in JavaScript sind 2 Byte (UTF-16). */
@@ -24,15 +27,11 @@ export const SHELL_REPLAY = {
 /** Kleine Stücke werden zusammengelegt, damit das Abschneiden vorn nicht an Tausenden von Einzelzeichen hängt. */
 const JOIN_BELOW_CHARS = 4096
 
-/** Der letzte Titel aus OSC 0 oder 2, mit BEL oder ST beendet. */
-// oxlint-disable-next-line no-control-regex -- Der Titel steht zwischen Steuerfolgen.
-const TITLE = /\x1b\][02];([^\x07\x1b]*)(?:\x07|\x1b\\)/g
-
 export interface ShellReplay {
   push(data: string): void
   /** Die Zahl der Zeilen des Bildschirms: Der Puffer hält sie zusätzlich zu `scrollbackLines`. */
   resize(rows: number): void
-  /** Was die neue Seite schreibt: der letzte Titel, dann die Ausgabe ab einem Zeilenanfang. */
+  /** Was die neue Seite schreibt: der letzte Titel, dann die Ausgabe ab einem Zeilenanfang, ohne Abfragen an das Terminal. */
   text(): string
 }
 
@@ -84,14 +83,10 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
     dropFront(lineEnd === -1 ? cut : lineEnd + 1)
   }
 
-  function rememberTitle(data: string): void {
-    for (const match of data.matchAll(TITLE)) title = match[1]
-  }
-
   return {
     push(data: string): void {
       if (!data) return
-      rememberTitle(data)
+      title = lastTitle(data) ?? title
       const last = chunks.length - 1
       if (last >= 0 && chunks[last]!.length < JOIN_BELOW_CHARS) {
         chunks[last] += data
@@ -110,7 +105,7 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
     },
     text(): string {
       const named = title === undefined ? '' : `\x1b]0;${title}\x07`
-      return named + chunks.join('')
+      return named + withoutQueries(chunks.join(''))
     }
   } satisfies ShellReplay
 }
