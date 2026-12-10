@@ -245,7 +245,7 @@ describe('NewSessionDialog', () => {
     expect(wrapper.find('button.options-summary').exists()).toBe(false)
     expect(wrapper.get('#new-session-options').isVisible()).toBe(true)
     await startButton(wrapper).trigger('click')
-    expect(wrapper.emitted('start')![0]![1]).toBe(link)
+    expect(wrapper.emitted('start')![0]![1]).toEqual(link)
     wrapper.unmount()
   })
 })
