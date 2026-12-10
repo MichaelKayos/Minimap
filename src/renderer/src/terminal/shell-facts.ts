@@ -74,3 +74,16 @@ export function shellStateWord(shell: ShellFacts, texts: ShellTexts): string {
       return texts.ended
   }
 }
+
+/**
+ * Was vor den Nummern der Shells einer Seite steht (terminal/48): Die erste
+ * Seite des Fensters zählt ab „1“. Eine neu geladene Seite setzt ihren
+ * Startzeitpunkt davor; so kommt keine Nummer zweimal, solange das Fenster
+ * lebt, auch nicht die einer Shell, die vor dem Neuladen schon geschlossen war.
+ * `navigation`: `performance.getEntriesByType('navigation')`; ohne Eintrag gilt die Seite als erste.
+ */
+export function shellIdPrefix(navigation: readonly object[], timeOrigin: number): string {
+  const [entry] = navigation
+  const type = entry && 'type' in entry ? entry.type : 'navigate'
+  return type === 'navigate' ? '' : `${Math.round(timeOrigin).toString(36)}-`
+}

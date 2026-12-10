@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
-import { Terminal } from '@xterm/xterm'
-import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { outputAcks } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { m } from '../../composables/use-i18n'
-import { loadTerminalFont } from '../../composables/use-terminal-font'
+import { useXterm } from '../../composables/use-xterm'
 import { reportError } from '../../errors/report-error'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import { pasteStepOf } from '../../terminal/clipboard-paste'
-import { keyInputOf, terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
-import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
+import { terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
 import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../terminal/terminal-sizing'
 import { titlePerFrame } from '../../terminal/shell-title'
 
@@ -30,6 +25,7 @@ import { titlePerFrame } from '../../terminal/shell-title'
  * die erste Ausgabe kommt, steht dort kurz „Terminal wird verbunden“. Nach dem
  * Neuladen des Fensters öffnet es so die Shell, die weiterlief: Ihr Puffer kommt
  * als erste Ausgabe, bei einer beendeten danach ihr Ende (terminal/48).
+ * Aufbau, Größe, WebGL und Tasten wie beim Terminal einer Session (`useXterm`).
  */
 const props = defineProps<{
   shellId: string
@@ -45,49 +41,32 @@ const dialogs = useDialogsStore()
 const drag = useDragStore()
 const host = useTemplateRef('host')
 
-const terminal = new Terminal(terminalLookFor(api.host))
-const fitAddon = new FitAddon()
+const { terminal, open, fit, useWebgl, bindKeys } = useXterm(host, {
+  addons: () => [new WebLinksAddon((_event, url) => api.app.openExternal({ url }))],
+  resized: () => fits.request(props.fullscreen)
+})
 /** Kopieren und Einfügen mit Strg unter Windows und Linux, wie im Terminal einer Session. */
 const keys = terminalKeysFor(api.host)
-/** Mit WebGL oder im DOM, wie die Terminals der Sessions (ADR 0003, `terminal-look.ts`). */
-const drawing = terminalDrawingFor(api.host)
 const sizing = terminalSizingFor(api.host)
-const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
-let unmounted = false
-let webgl: WebglAddon | undefined
-
-/** Passt die Zeichenzahl an; ohne Platz gibt es nichts zu rechnen. */
-function fit(): void {
-  if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
-}
 const fits = fitScheduler(fit, sizing)
 /** Neue Größen gehen gebremst an die PTY, wie bei den Sessions. */
 const resizes = resizeThrottle((size) => api.shell.resize({ shellId: props.shellId, size }), sizing.resizeIntervalMs)
+const cleanups: (() => void)[] = [() => fits.dispose(), () => resizes.dispose()]
+let unmounted = false
 
 /**
- * WebGL wie bei den Terminals der Sessions, auch auf der Kachel, soweit der
- * Browser Kontexte hergibt; verliert es einen, zeichnet es bis zum nächsten
- * Feld im DOM (ADR 0003).
+ * Nach dem Neuladen schreibt der Puffer der Shell in ein frisches Terminal. Was
+ * darin eine Anfrage an das Terminal war (etwa nach Farben oder der Lage der
+ * Schreibmarke), beantwortete xterm.js noch einmal, und die Antwort käme als
+ * Eingabe in die Shell. Darum geht bis nach dem Puffer nichts aus dem Terminal
+ * an die Shell; kommt keiner, ab der Antwort auf `shell.open`.
  */
-function drawWithWebgl(): void {
-  if (webgl || !drawing.webgl) return
-  const addon = new WebglAddon()
-  addon.onContextLoss(() => {
-    addon.dispose()
-    if (webgl === addon) webgl = undefined
-  })
-  try {
-    terminal.loadAddon(addon)
-    webgl = addon
-  } catch (error) {
-    reportError('Shell ohne WebGL', error)
-  }
-}
+let replaying = false
 
 /** Die Tastatur nur im aktiven Feld; ein Dialog oder die Suche behält sie. */
 function activate(): void {
   if (!props.fullscreen) return terminal.blur()
-  drawWithWebgl()
+  useWebgl()
   fit()
   if (!shells.hasKeys(props.shellId)) return terminal.blur()
   if (props.target?.closest('.shell-pane')?.contains(document.activeElement)) return
@@ -107,25 +86,6 @@ async function perform(action: TerminalAction): Promise<void> {
   if (step.kind === 'insert') terminal.paste(step.text)
 }
 
-function bindKeys(found: NonNullable<typeof keys>, element: HTMLElement): void {
-  terminal.attachCustomKeyEventHandler((event) => {
-    const action = found.keyActionOf(keyInputOf(event), terminal.hasSelection())
-    if (action.kind === 'pass') return true
-    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
-    if (action.kind === 'menu') return false
-    event.preventDefault()
-    void perform(action)
-    return false
-  })
-  const menu = (event: MouseEvent): void => {
-    if (!props.fullscreen) return
-    event.preventDefault()
-    void perform(found.mouseActionOf(terminal.hasSelection()))
-  }
-  element.addEventListener('contextmenu', menu)
-  cleanups.push(() => element.removeEventListener('contextmenu', menu))
-}
-
 /**
  * Hört auf Ausgabe und Ende, bevor die Shell startet. Was xterm gezeichnet hat,
  * bestätigt es dem Hauptprozess (Flusskontrolle, `output-flow.ts`): Bei
@@ -138,6 +98,15 @@ useDomEvent('document', 'visibilitychange', () => {
   if (document.visibilityState === 'hidden') acks?.hidden()
 })
 
+/** Nach dem ersten Stück, dem Puffer, darf das Terminal wieder antworten (`replaying`). */
+function afterReplay(done: (() => void) | undefined): (() => void) | undefined {
+  if (!replaying) return done
+  return () => {
+    replaying = false
+    done?.()
+  }
+}
+
 function listen(): void {
   const { shellId } = props
   const flow = outputAcks((chars) => api.shell.ack({ shellId, chars }))
@@ -145,7 +114,7 @@ function listen(): void {
   cleanups.push(
     api.shell.onData(shellId, ({ data }) => {
       shells.connected(shellId)
-      terminal.write(data, flow.received(data.length, document.visibilityState !== 'hidden'))
+      terminal.write(data, afterReplay(flow.received(data.length, document.visibilityState !== 'hidden')))
     }),
     api.shell.onExit(shellId, ({ exit }) => {
       // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
@@ -168,9 +137,12 @@ function followTitle(): void {
 }
 
 async function start(): Promise<void> {
+  replaying = shells.byId(props.shellId)?.fromReload === true
   listen()
   followTitle()
-  const input = terminal.onData((data) => api.shell.write({ shellId: props.shellId, data }))
+  const input = terminal.onData((data) => {
+    if (!replaying) api.shell.write({ shellId: props.shellId, data })
+  })
   const resize = terminal.onResize((size) => resizes.request(size))
   cleanups.push(
     () => input.dispose(),
@@ -180,9 +152,12 @@ async function start(): Promise<void> {
     const folder = shells.byId(props.shellId)?.startIn
     const size = { cols: terminal.cols, rows: terminal.rows }
     const result = await api.shell.open({ shellId: props.shellId, size, ...(folder ? { folder } : {}) })
+    // Der Puffer kommt vor der Antwort; ohne Puffer (leer) antwortet das Terminal ab jetzt.
+    if (!shells.byId(props.shellId)?.connected) replaying = false
     if (!unmounted) shells.opened(props.shellId, result)
   } catch (error) {
     reportError('Shell öffnen', error)
+    replaying = false
     if (!unmounted) shells.ended(props.shellId, { kind: 'start-failed' })
   }
 }
@@ -190,25 +165,18 @@ async function start(): Promise<void> {
 onMounted(async () => {
   // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
-  // Die Zeichenbreite misst xterm.js beim Öffnen.
-  await loadTerminalFont(drawing.font)
-  if (unmounted) return
+  if (!(await open())) return
   const element = host.value!
-  terminal.loadAddon(fitAddon)
-  terminal.loadAddon(new WebLinksAddon((_event, url) => api.app.openExternal({ url })))
-  terminal.open(element)
   if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
-  drawWithWebgl()
+  useWebgl()
   fit()
   activate()
-  if (keys) bindKeys(keys, element)
-  const observer = new ResizeObserver(() => fits.request(props.fullscreen))
-  observer.observe(element)
-  cleanups.push(() => {
-    observer.disconnect()
-    fits.dispose()
-    resizes.dispose()
-  })
+  if (keys)
+    bindKeys(
+      keys,
+      (action) => void perform(action),
+      () => props.fullscreen
+    )
   await start()
 })
 
@@ -231,7 +199,6 @@ watch(
 onUnmounted(() => {
   unmounted = true
   cleanups.forEach((cleanup) => cleanup())
-  terminal.dispose()
 })
 </script>
 

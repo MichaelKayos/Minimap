@@ -20,7 +20,6 @@ import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
-  keyInputOf,
   terminalIsOperable,
   terminalKeysFor,
   type TerminalAction
@@ -82,7 +81,13 @@ function answerLink(open: boolean): void {
   void nextTick(() => terminal.focus())
 }
 
-const { terminal, open, fit, useWebgl } = useXterm(host, {
+const {
+  terminal,
+  open,
+  fit,
+  useWebgl,
+  bindKeys: bindTerminalKeys
+} = useXterm(host, {
   options: {
     // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
     macOptionClickForcesSelection: true,
@@ -217,10 +222,8 @@ function showPasteNotice(): void {
 }
 
 /** Rechtsklick nur im bedienbaren Terminal. */
-function contextMenu(event: MouseEvent): void {
-  if (!keys || !terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })) return
-  event.preventDefault()
-  void perform(keys.mouseActionOf(terminal.hasSelection()))
+function operable(): boolean {
+  return terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })
 }
 
 /**
@@ -462,18 +465,7 @@ function drop(event: DragEvent): void {
 
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
-  terminal.attachCustomKeyEventHandler((event) => {
-    const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
-    if (action.kind === 'pass') return true
-    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
-    if (action.kind === 'menu') return false
-    // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
-    event.preventDefault()
-    void perform(action)
-    return false
-  })
-  element.addEventListener('contextmenu', contextMenu)
-  cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  bindTerminalKeys(keys, (action) => void perform(action), operable)
   for (const type of ['mousedown', 'mouseup'] as const) {
     element.addEventListener(type, keepRightButton, true)
     cleanups.push(() => element.removeEventListener(type, keepRightButton, true))

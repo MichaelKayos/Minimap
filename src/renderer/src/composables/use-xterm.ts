@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css'
 import { onUnmounted, type Ref } from 'vue'
 import { api } from '../app/api'
 import { reportError } from '../errors/report-error'
+import { keyInputOf, type TerminalAction, type TerminalKeys } from '../terminal/terminal-keys'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal/terminal-look'
 import { loadTerminalFont } from './use-terminal-font'
 
@@ -29,6 +30,12 @@ export interface Xterm {
   fit: () => void
   /** Zeichnet mit WebGL, wo das System es vorsieht und solange der Browser den Kontext lässt. */
   useWebgl: () => void
+  /**
+   * Eigene Tasten und der Rechtsklick unter Windows und Linux (`terminal-keys.ts`),
+   * nach `open`: Was sie auslösen, tut `perform`; den Rechtsklick nur, solange
+   * `menuAllowed` es sagt. Sie gelten, bis die Komponente geht.
+   */
+  bindKeys: (keys: TerminalKeys, perform: (action: TerminalAction) => void, menuAllowed: () => boolean) => void
 }
 
 /**
@@ -88,11 +95,33 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     return true
   }
 
+  function bindKeys(keys: TerminalKeys, perform: (action: TerminalAction) => void, menuAllowed: () => boolean): void {
+    const element = host.value
+    if (!element) return
+    terminal.attachCustomKeyEventHandler((event) => {
+      const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
+      if (action.kind === 'pass') return true
+      // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
+      if (action.kind === 'menu') return false
+      // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
+      event.preventDefault()
+      perform(action)
+      return false
+    })
+    const contextMenu = (event: MouseEvent): void => {
+      if (!menuAllowed()) return
+      event.preventDefault()
+      perform(keys.mouseActionOf(terminal.hasSelection()))
+    }
+    element.addEventListener('contextmenu', contextMenu)
+    cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  }
+
   onUnmounted(() => {
     disposed = true
     for (const cleanup of cleanups) cleanup()
     terminal.dispose()
   })
 
-  return { terminal, open, fit, useWebgl }
+  return { terminal, open, fit, useWebgl, bindKeys }
 }

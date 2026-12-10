@@ -188,7 +188,7 @@ watch(newSessionOpen, (open) => {
 useDomEvent('window', 'dragend', () => drag.fileDragEnded())
 useDomEvent('window', 'drop', () => drag.fileDragEnded())
 
-// Vor den Stores, die folgen: Die Shells vom Neuladen kommen zurück, bevor das Fenster neue Nummern vergibt (terminal/48).
+// Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
 onMounted(() => void shells.restore())
 useEnvironmentFollowers({
   'sidebar-toggle': () => void toggleSidebar(),
