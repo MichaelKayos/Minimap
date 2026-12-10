@@ -26,6 +26,8 @@ export interface EntryMenuOffer {
   inPane?: boolean | undefined
   /** „Im Standardprogramm öffnen“ ist wählbar: Es gibt ein Ziel in der Umgebung. */
   canOpenDefault: boolean
+  /** Der Eintrag ist ein Ordner der Umgebung: „Terminal hier öffnen“ steht im Menü (terminal/46). Entscheidet der Hauptprozess. */
+  folder?: boolean | undefined
 }
 
 interface EntryMenuState extends EntryMenuOffer {
@@ -48,6 +50,8 @@ export const entryMenuCommands = {
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },
+  // Auch ohne Claude Code (Entscheidung 4).
+  'entry-terminal-here': { title: (m) => m.dialogs.entryMenu.terminalHere, visible: (s) => !!s.folder },
   'entry-activate': { title: (m) => m.dialogs.entryMenu.activatePane, visible: (s) => !!s.inPane },
   // Der zweite Weg neben dem Ziehen an eine Randzone (U20): ein neues Feld neben dem aktiven (app-rahmen/38).
   'entry-beside': { title: (m) => m.dialogs.entryMenu.openBeside, enabled: canOpenBeside },

@@ -20,6 +20,7 @@ export const sidebar: SidebarMessages = {
   newSession: 'New session',
   loose: 'No ticket',
   hosted: 'In another app',
+  shells: { group: 'Terminals', kind: 'Terminal' },
   ended: (count) => `${count} ended`,
   endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),

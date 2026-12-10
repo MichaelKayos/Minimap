@@ -29,7 +29,7 @@ const ticket = (number: string, feature: string, sessions: string[]) => ({
 const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] =>
   sessionTree<TestSession>(
     { sessions: [], tickets: [], features: [], titleOf: (s) => s.title ?? `Session ${s.id}`, now: NOW, ...input },
-    { loose: 'Ohne Ticket', hosted: 'In anderer App' }
+    { loose: 'Ohne Ticket', hosted: 'In anderer App', terminals: 'Terminals' }
   )
 
 const outline = (nodes: readonly TreeNode<TestSession>[], depth = 0): string[] =>

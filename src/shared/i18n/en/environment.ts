@@ -194,6 +194,29 @@ export const environment: EnvironmentMessages = {
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'
   },
+  /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'New terminal',
+    /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    open: 'open',
+    ended: 'exited',
+    connecting: 'Connecting terminal',
+    openNamed: (title: string) => `Open terminal: ${title}`,
+    endedCode: (code) => `exited (code ${code})`,
+    endedSignal: (signal) => `exited (signal ${signal})`,
+    stopped: 'ended by Minimap',
+    lost: 'connection lost',
+    startFailed: 'failed to start',
+    numbered: (title, number) => `${title} (${number})`
+  },
+  shellClose: {
+    close: 'Close terminal',
+    reopen: 'Reopen',
+    running: (command) => `"${command}" is still running. Close?`,
+    runningUnnamed: 'A program is still running. Close?',
+    cancel: 'Cancel'
+  },
   subagents: {
     label: 'Subagents',
     status: 'Subagent status',

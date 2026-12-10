@@ -20,6 +20,8 @@ export const sidebar = {
   loose: 'Ohne Ticket',
   /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
   hosted: 'In anderer App',
+  /** Die Gruppe der Shells (terminal/45); `kind` steht im Namen ihrer Zeilen für Vorleser. */
+  shells: { group: 'Terminals', kind: 'Terminal' },
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),

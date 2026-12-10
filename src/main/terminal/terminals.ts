@@ -1,7 +1,7 @@
 /**
  * Baustein „Terminal“: der Zugang zu den Sessions (Start, Fortsetzen, Beenden,
  * Umbenennen, Anhängen) und der Lebenszyklus ihrer Terminals, auch der
- * Start-Terminals. Was wann geschieht, entscheidet `nextAccess`
+ * Start-Terminals und der Shells (Terminals ohne Claude, terminal/42). Was wann geschieht, entscheidet `nextAccess`
  * (`shared/sessions/session-access.ts`, sessions/48) mit `next` aus
  * `shared/terminal/terminal-lifecycle.ts` darin. Hier steht `dispatch`, der
  * einzige Ausführer ihrer Wirkungen (technik/129, terminal/29), mit dem Zustand
@@ -22,9 +22,17 @@ import {
   type AccessEffect,
   type AccessEvent
 } from '../../shared/sessions/session-access'
+import { outputFlow } from '../../shared/terminal/output-flow'
+import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
+import { shell } from '../../shared/contract/shell'
+import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
-import type { AttachSessionResult, TerminalScreen, TerminalSize } from '../../shared/terminal'
+import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
+import type { ShellCommand } from '../ports/host-platform'
+import { ptyEnvironment } from './terminal-pty'
+import { shellReplay } from './shell-replay'
+import { keptShellsOf, openShellInfo, shellProgramsOf, type ShellProgramOf, type ShellQuery } from './shell-queries'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
@@ -111,11 +119,17 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
 
   /**
    * Was das Fenster hält (Terminals, Starts, Reservierungen, Fortsetzen,
-   * Anhängen), endet mit seinem Bereich (Schließen, Absturz, Neuladen).
+   * Anhängen), endet mit seinem Bereich (Schließen, Absturz, Neuladen). Lädt es
+   * neu, bleiben seine Shells (terminal/48) und gehören sofort dem neuen
+   * Bereich: Schließt das Fenster danach, enden sie mit ihm, ohne auf die Frist zu warten.
    */
   function endWithWindow(owner: Page, scope = scopeOf(owner)): void {
     windows.of(scope, () => ({
-      dispose: () => void dispatch({ type: 'window-gone', owner: owner.id })
+      dispose() {
+        if (!scope.reloading) return void dispatch({ type: 'window-gone', owner: owner.id })
+        dispatch({ type: 'window-gone', owner: owner.id, reload: true })
+        if (!owner.isDestroyed()) endWithWindow(owner)
+      }
     }))
   }
 
@@ -264,6 +278,8 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     return result
   }
 
+  const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
+
   return {
     attachTerminal,
     attachSession,
@@ -367,7 +383,8 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     pendingTerminalExits(): Promise<void>[] {
       const lifecycle = state.terminals
       const endingStarts = Object.keys(lifecycle.starts).filter((pty) => lifecycle.starts[pty]!.ending)
-      return [...Object.keys(lifecycle.ending), ...endingStarts].flatMap(
+      const endingShells = Object.keys(lifecycle.shells).filter((pty) => lifecycle.shells[pty]!.ending)
+      return [...Object.keys(lifecycle.ending), ...endingStarts, ...endingShells].flatMap(
         (pty) => runtimes.get(Number(pty))?.settled ?? []
       )
     },
@@ -399,6 +416,103 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     /** Die App beendet genau diesen Start (`openStartTerminal`). */
     stopStartTerminal(pty: number): void {
       dispatchTerminal({ type: 'start-stop', pty })
+    },
+
+    /**
+     * Öffnet die Shell `shellId` des Fensters mit `command` in `cwd` (terminal/42).
+     * Läuft sie schon, startet nichts; ihre Flusskontrolle beginnt neu, denn das
+     * alte Terminal bestätigt nichts mehr (terminal/42). Nach dem Neuladen bekommt
+     * die neue Seite ihren Puffer, eine beendete auch ihr Ende (terminal/48). Sie
+     * endet mit dem Bereich des Fensters.
+     * Ihre Ausgabe geht ohne Filter ans Fenster: Eine Shell zeigt alles von Anfang an.
+     * Mit Flusskontrolle: Bestätigt das Fenster zu lange nichts, liest die PTY nicht weiter.
+     */
+    openShell(
+      owner: Page,
+      shellId: string,
+      size: TerminalSize,
+      { command, cwd }: { command: ShellCommand; cwd: string }
+    ): { shell: string; folder: string } {
+      dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
+        const pty = ptyParts.pty.spawn({
+          file: command.file,
+          args: command.args,
+          cwd,
+          env: ptyEnvironment(command.env),
+          cols: effect.size.cols,
+          rows: effect.size.rows,
+          tree: 'session'
+        })
+        const flow = outputFlow(pty)
+        const replay = shellReplay(effect.size.rows)
+        const send = (data: string): void => {
+          replay.push(data)
+          flow.sent(data.length)
+          publish(owner, shell.data, { shellId, data })
+        }
+        return trackPty(
+          effect.pty,
+          {
+            pty,
+            owner,
+            log: ptyParts.log,
+            filter: startFilter(null, send),
+            cursor: { push: send, end() {} },
+            shellId,
+            flow,
+            replay,
+            shellInfo: { shell: command.name, folder: cwd }
+          },
+          dispatchTerminal
+        )
+      })
+      endWithWindow(owner)
+      // Eine schon offene behält, womit und wo sie startete.
+      const kept = keptShells(owner).find((one) => one.shellId === shellId)
+      return kept ? { shell: kept.shell, folder: kept.folder } : { shell: command.name, folder: cwd }
+    },
+    shellsOf: keptShells,
+    /**
+     * Merkt sich die Nummer gleicher Titel, die das Fenster seiner Shell gab
+     * (Entscheidung 19); `shellsOf` gibt sie nach dem Neuladen zurück. Nur das
+     * Fenster, das sie geöffnet hat; eine unbekannte oder endende Shell bleibt ohne.
+     */
+    numberShell(owner: Page, shellId: string, number: number): void {
+      const info = openShellInfo(state.terminals.shells, runtimes, owner, shellId)
+      if (info) info.number = number
+    },
+    /** Das Fenster braucht die beendete Shell nicht mehr; nach dem Neuladen kommt sie nicht wieder. */
+    forgetShell(owner: Page, shellId: string): void {
+      dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })
+    },
+    /**
+     * Das Fenster schließt seine Shell (terminal/43): Eine offene endet wie beim
+     * Schließen des Fensters, mit allem, was an ihrem Terminal hängt (Zusage am
+     * PTY-Port, `tree: 'session'`, ADR 0018); ihr Ende meldet niemandem etwas. Eine beendete fällt heraus.
+     */
+    closeShell(owner: Page, shellId: string): void {
+      dispatchTerminal({ type: 'shell-close', owner: owner.id, shellId })
+    },
+    /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
+    writeShell(owner: Page, shellId: string, data: string): void {
+      dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
+    },
+    resizeShell(owner: Page, shellId: string, size: TerminalSize): void {
+      dispatchTerminal({ type: 'shell-resize', owner: owner.id, shellId, size })
+    },
+    /** Das Fenster hat `chars` Zeichen der Ausgabe verarbeitet. */
+    ackShell(owner: Page, shellId: string, chars: number): void {
+      dispatchTerminal({ type: 'shell-ack', owner: owner.id, shellId, chars })
+    },
+    /**
+     * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf
+     * Anfrage, nie laufend; alle zugleich. Ohne `owner` die Shells aller Fenster
+     * (Beenden der App, terminal/44), mit `shellId` nur diese. Endende und
+     * beendete Shells (terminal/48) fehlen. Was sich nicht feststellen lässt, gilt als laufend,
+     * mit `limitMs` auch, was bis dahin nicht feststeht (Rückfragen, terminal/44).
+     */
+    shellPrograms(which: ShellQuery = {}): Promise<ShellProgramOf[]> {
+      return shellProgramsOf(state.terminals.shells, runtimes, which)
     }
   }
 }

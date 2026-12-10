@@ -41,8 +41,13 @@ describe('Lebenszyklus der Terminals (fixtures/terminal-lifecycle)', () => {
     })
     // Was danach noch bekannt ist, wo der Fall es nennt: kein Eintrag bleibt zurück.
     if (left) {
-      const known = { attached: Object.keys(state.attached), ending: Object.keys(state.ending) }
-      expect('starts' in left ? { ...known, starts: Object.keys(state.starts) } : known).toEqual(left)
+      const known = {
+        attached: Object.keys(state.attached),
+        ending: Object.keys(state.ending),
+        ...('starts' in left && { starts: Object.keys(state.starts) }),
+        ...('shells' in left && { shells: Object.keys(state.shells) })
+      }
+      expect(known).toEqual(left)
     }
   })
 })

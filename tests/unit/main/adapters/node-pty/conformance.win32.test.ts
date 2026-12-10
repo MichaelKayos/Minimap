@@ -10,7 +10,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
-import { scriptedProcess, treeChildOf, type ScriptedProcess } from '@tests/pty/scripted'
+import { scriptedProcess, type ScriptedProcess } from '@tests/pty/scripted'
 import type { ConformanceProgram } from '@tests/pty/programs'
 import { ptyHost, type PtyMessage, type PtyRequest } from '@src/main/adapters/node-pty/win32/host'
 import { windowsPty } from '@src/main/adapters/node-pty/win32/pty'
@@ -20,7 +20,9 @@ const START_LIMIT_MS = 30_000
 
 /** Was der nachgebaute `utilityProcess.fork` startet; die Sitzung setzt es. */
 const helpers = vi.hoisted(() => ({ fork: (): unknown => undefined }))
-vi.mock('electron', () => ({ utilityProcess: { fork: () => helpers.fork() } }))
+vi.mock('electron', () => ({
+  utilityProcess: { fork: () => helpers.fork() }
+}))
 vi.mock('@src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
 vi.mock('@src/shared/util/timing', () => ({
   timeOperation: (_name: string, run: () => unknown) => run()
@@ -43,7 +45,7 @@ interface Launch {
 }
 
 /** Ein Helfer mit dem echten `ptyHost`, dessen Terminals geskriptete Programme sind. */
-function fakeHelper(launches: Map<string, Launch>, living: Set<number>) {
+function fakeHelper(launches: Map<string, Launch>) {
   const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), postMessage, kill: () => crash(0) })
   const byPid = new Map<number, { process: ScriptedProcess; kills: string[] }>()
   let alive = true
@@ -61,16 +63,17 @@ function fakeHelper(launches: Map<string, Launch>, living: Set<number>) {
         rows: options.rows ?? 0
       })
       byPid.set(process.pid, { process, kills: launch.kills })
-      living.add(process.pid)
-      process.onExit(() => living.delete(process.pid))
-      // Das Kind von `tree` erreicht erst ein Job-Objekt (bekannte Lücke, terminal/55).
-      if (launch.program.kind === 'tree') living.add(treeChildOf(process.pid))
       return {
         pid: process.pid,
         write: (data) => process.write(data),
         resize: (cols, rows) => process.resize(cols, rows),
+        pause: () => process.pause(),
+        resume: () => process.resume(),
         kill() {
           launch.kills.push('close')
+          // Wie ConPTY: Liegt ungelesene Ausgabe in der Leitung, kann das Schließen hängen,
+          // und mit ihm der ganze Helfer (terminal/42).
+          if (process.holding()) return hang()
           process.signal('hangup')
         },
         onData: (listener) => process.onData(listener),
@@ -93,6 +96,11 @@ function fakeHelper(launches: Map<string, Launch>, living: Set<number>) {
     deliver(request, (copy) => alive && host.handle(copy))
   }
 
+  /** Der Helfer hängt: Er nimmt nichts mehr an und meldet nichts mehr, auch kein Ende. */
+  function hang(): void {
+    alive = false
+  }
+
   function crash(code: number): void {
     if (!alive) return
     alive = false
@@ -107,22 +115,20 @@ const driver: ConformanceDriver = {
     const workDir = 'C:\\Arbeits Ordner'
     const launches = new Map<string, Launch>()
     let current: ReturnType<typeof fakeHelper> | undefined
-    const living = new Set<number>()
-    helpers.fork = () => (current = fakeHelper(launches, living)).child
+    helpers.fork = () => (current = fakeHelper(launches)).child
     const port = windowsPty(log)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const file = `programm-${launches.size + 1}.exe`
         const kills: string[] = []
         launches.set(file, { program, kills })
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows }), rawKills: kills }
+        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows, tree }), rawKills: kills }
       },
       shutdown: () => port.shutdown(),
       beginQuit: () => port.beginQuit(),
-      alive: (pid) => living.has(pid),
       helper: {
         passStartLimit: () => void vi.advanceTimersByTime(START_LIMIT_MS),
         crash: () => current?.crash(1)
@@ -132,7 +138,4 @@ const driver: ConformanceDriver = {
   }
 }
 
-describeConformance('PtyPort-Konformität: Windows-Adapter über eine Schleife', driver, {
-  helper: true,
-  adapter: 'win32'
-})
+describeConformance('PtyPort-Konformität: Windows-Adapter über eine Schleife', driver, { helper: true })

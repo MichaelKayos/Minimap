@@ -15,6 +15,7 @@ import { sid, sids } from '@tests/fakes/session-id'
 
 const readOnly = (one: Session): boolean => one.location === 'terminal' || one.location === 'nowhere'
 const file = (path: string) => ({ kind: 'file' as const, path })
+const shell = (id: string) => ({ kind: 'shell' as const, shell: id })
 const terminal = (id: string) => ({ kind: 'session' as const, id: sid(id), reading: false })
 
 /** Drei Felder: links eine Datei, rechts oben die Session a, rechts unten die Session b (aktiv). */
@@ -63,6 +64,30 @@ describe('toStored (app-rahmen/43)', () => {
     const withEmpty = split(single('p1', terminal('a')), 'p1', 'right', 'p2')
     expect(toStored(withEmpty)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
     expect(toStored(single('p1'))).toBeUndefined()
+  })
+
+  it('merkt Shells mit ihrer Nummer, damit ihr Feld das Neuladen übersteht (terminal/48)', () => {
+    const withShell = split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1'))
+    const stored = toStored(withShell)!
+    expect(stored.active).toBe(1)
+    expect(stored.root).toEqual({
+      kind: 'split',
+      direction: 'row',
+      children: [
+        { kind: 'pane', content: terminal('a') },
+        { kind: 'pane', content: shell('1') }
+      ],
+      shares: expect.any(Array)
+    })
+  })
+
+  it('nach dem Neuladen kommen die Felder der Shells zurück, die das Fenster noch hat; nach einem Neustart fallen sie weg (terminal/48)', () => {
+    const stored = toStored(split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1')))!
+    const reloaded = fromStored(stored, 1, resolveWith([running('a')], readOnly, { shells: new Set(['1']) }))!
+    expect(contents(reloaded)).toEqual([terminal('a'), shell('1')])
+    expect(reloaded.active).toBe('p2')
+    const restarted = fromStored(stored, 1, resolveWith([running('a')], readOnly))!
+    expect(contents(restarted)).toEqual([terminal('a')])
   })
 })
 
@@ -146,6 +171,13 @@ describe('refresh', () => {
       resolveWith([running('a2', { replaces: sids('a') })], readOnly, { keepUnknown: true })
     )
     expect(contents(today)).toEqual([terminal('x'), terminal('a2')])
+  })
+
+  it('behält nur Shells, die das Fenster noch hat (terminal/42)', () => {
+    const layout = split(single('p1', shell('1')), 'p1', 'right', 'p2', shell('2'))
+    const today = refresh(layout, resolveWith([], readOnly, { shells: new Set(['2']) }))
+    expect(contents(today)).toEqual([shell('2')])
+    expect(refresh(layout, resolveWith([], readOnly))).toBeUndefined()
   })
 })
 

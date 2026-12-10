@@ -499,6 +499,20 @@ export const host = {
 
   /** Messungen im Hauptprozess. */
   measure: {
+    /**
+     * Speicher jetzt (terminal/42): Hauptprozess (RSS und Heap in MB) und je Art der
+     * Prozesse der App (`app.getAppMetrics`, Working Set in MB, etwa `Tab` für die Fenster).
+     */
+    memory: () =>
+      main((electron) => {
+        const mb = (bytes) => Math.round((bytes / 1024 / 1024) * 10) / 10
+        const usage = process.memoryUsage()
+        const byType = {}
+        for (const metric of electron.app.getAppMetrics()) {
+          byType[metric.type] = mb((byType[metric.type] ?? 0) * 1024 * 1024 + metric.memory.workingSetSize * 1024)
+        }
+        return { mainRssMb: mb(usage.rss), mainHeapMb: mb(usage.heapUsed), byType }
+      }),
     /** Verzögerung der Ereignisschleife: `start`, dann `stop` mit Höchstwert und 99. Perzentil in ms. */
     eventLoopDelay: {
       start: () =>
@@ -517,7 +531,7 @@ export const host = {
     },
 
     /**
-     * Ereignisschleife und Nachrichten `terminal.data` an `window`: `start`, dann
+     * Ereignisschleife und Nachrichten `terminal.data` und `shell.data` (terminal/42) an `window`: `start`, dann
      * `stop` mit Verzögerung, Zahl der Nachrichten und Dauer in s.
      */
     terminalTraffic: {
@@ -536,7 +550,7 @@ export const host = {
             }
           }
           target.webContents.send = (channel, ...args) => {
-            if (channel === 'terminal.data') globalThis.m08.data += 1
+            if (channel === 'terminal.data' || channel === 'shell.data') globalThis.m08.data += 1
             send(channel, ...args)
           }
         }),

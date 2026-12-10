@@ -5,7 +5,8 @@
  * Ausgeführt werden die Wirkungen nur von `dispatch` in `terminals.ts`
  * (technik/129, terminal/29); hier steht, was eine einzelne Wirkung tut.
  */
-import { startFilter, steadyCursor, type OutputFilter } from '../../shared/terminal/terminal-output'
+import type { OutputFlow } from '../../shared/terminal/output-flow'
+import { startFilter, steadyCursor, type OutputBatcher, type OutputFilter } from '../../shared/terminal/terminal-output'
 import {
   LOST_AFTER_MS,
   type Lifecycle,
@@ -14,6 +15,7 @@ import {
   type LifecycleTimer
 } from '../../shared/terminal/terminal-lifecycle'
 import { terminal } from '../../shared/contract/terminal'
+import { shell } from '../../shared/contract/shell'
 import type { PtyExit, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
@@ -23,6 +25,7 @@ import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
+import type { ShellReplay } from './shell-replay'
 import type { SessionId } from '../../shared/brands'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
@@ -34,7 +37,7 @@ export interface Runtime {
   timings?: TerminalTimings
   /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
   filter: OutputFilter
-  cursor: ReturnType<typeof steadyCursor>
+  cursor: OutputBatcher
   timers: ReturnType<typeof namedTimers<LifecycleTimer>>
   /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
   settled: Promise<void>
@@ -43,6 +46,18 @@ export interface Runtime {
   log: Pick<Logger, 'info'>
   /** Nur beim Start-Terminal: sein Ende, ohne `exit`, wenn die App den Prozess verloren gab. */
   ended?(exit?: PtyExit): void
+  /** Nur bei einer Shell: ihre Nummer im Fenster, für Ausgabe und Ende. */
+  shellId?: string
+  /** Nur bei einer Shell: die Flusskontrolle ihrer Ausgabe (`output-flow.ts`). */
+  flow?: OutputFlow
+  /** Nur bei einer Shell: ihre letzte Ausgabe fürs Neuladen des Fensters (terminal/48). */
+  replay?: ShellReplay
+  /**
+   * Nur bei einer Shell: welche es ist und wo sie startete, für die neue Seite
+   * nach dem Neuladen; `number` ist die Nummer gleicher Titel, die das Fenster
+   * vergab (`shell.numbered`, Entscheidung 19).
+   */
+  shellInfo?: { shell: string; folder: string; number?: number }
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */
@@ -87,6 +102,7 @@ export function lifecyclePerformers(
     resize({ pty, size }) {
       const own = runtime(pty)
       own?.timings?.resized()
+      own?.replay?.resize(size.rows)
       own?.pty.resize(size.cols, size.rows)
     },
     kill({ pty, mode }) {
@@ -107,7 +123,25 @@ export function lifecyclePerformers(
     refused() {},
     settled: ({ pty }) => runtime(pty)?.settle(),
     lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS }),
-    'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit)
+    'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit),
+    'shell-exit'({ pty, exit }) {
+      const own = runtime(pty)
+      if (own?.shellId !== undefined) publish(own.owner, shell.exit, { shellId: own.shellId, exit })
+    },
+    'shell-acked': ({ pty, chars }) => runtime(pty)?.flow?.acked(chars),
+    'shell-reopened': ({ pty }) => runtime(pty)?.flow?.reset(),
+    'shell-hold': ({ pty, data }) => runtime(pty)?.replay?.push(data),
+    'shell-away': ({ pty }) => runtime(pty)?.flow?.reset(),
+    'shell-replay'({ pty }) {
+      const own = runtime(pty)
+      if (own?.shellId === undefined || !own.replay) return
+      // Über denselben Weg wie jede Ausgabe: Das Fenster bestätigt auch den Puffer.
+      own.flow?.reset()
+      const data = own.replay.text()
+      if (!data) return
+      own.flow?.sent(data.length)
+      publish(own.owner, shell.data, { shellId: own.shellId, data })
+    }
   }
 }
 
@@ -115,7 +149,8 @@ export function lifecyclePerformers(
 export function forgetUnknown(runtimes: Map<number, Runtime>, lifecycle: Lifecycle): void {
   const attached = new Set(Object.values(lifecycle.attached).map((open) => open.pty))
   for (const pty of runtimes.keys()) {
-    if (!(pty in lifecycle.ending || pty in lifecycle.starts || attached.has(pty))) runtimes.delete(pty)
+    if (!(pty in lifecycle.ending || pty in lifecycle.starts || pty in lifecycle.shells || attached.has(pty)))
+      runtimes.delete(pty)
   }
 }
 
@@ -152,7 +187,8 @@ export function openAttachPty(
     cwd: session.cwd,
     env: ptyEnvironment(command.env),
     cols: size.cols,
-    rows: size.rows
+    rows: size.rows,
+    tree: 'descendants'
   })
   const cursor = steadyCursor((data) => {
     publish(owner, terminal.data, { sessionId: session.id, data })

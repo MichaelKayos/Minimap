@@ -12,12 +12,14 @@ import { hasId, rasterTiles, tileAction, type RasterTile } from '../../sessions/
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import NewSessionCard from './NewSessionCard.vue'
 import OverviewTop from './OverviewTop.vue'
 import RasterNotice from '../frame/RasterNotice.vue'
 import SessionTile from './SessionTile.vue'
+import ShellTile from '../terminal/ShellTile.vue'
 import type { SessionId } from '../../../../shared/brands'
 
 defineProps<{ hidden: boolean }>()
@@ -26,10 +28,13 @@ const emit = defineEmits<{
   openLayout: []
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
   slot: [sessionId: SessionId, element: HTMLElement | undefined]
+  /** Die Stelle einer Shell-Kachel für ihr Terminal (`ShellTile.vue`, terminal/42). */
+  shellSlot: [shellId: string, element: HTMLElement | undefined]
 }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
 const overview = ref<HTMLElement>()
@@ -150,7 +155,11 @@ defineExpose({
       @toggle="toggleFilter"
       @show-all="showAll"
     />
-    <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
+    <div
+      class="raster"
+      :class="{ empty: store.sessions && !tiles.length && !shells.shells.length }"
+      @keydown="moveInRaster"
+    >
       <NewSessionCard />
       <RasterNotice :empty="!tiles.length" />
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -162,6 +171,14 @@ defineExpose({
         :provisional="tile.provisional"
         @open="openTile(tile)"
         @slot="(id, slot) => emit('slot', id, slot)"
+      />
+      <!-- Die Shells als eigener Block hinter allen Sessions, nach Erstellung; kein Status, also kein Filter (terminal/42). -->
+      <ShellTile
+        v-for="shell in shells.shells"
+        :key="`shell:${shell.id}`"
+        :class="{ 'filtered-out': !!statusFilter }"
+        :shell="shell"
+        @slot="(id, slot) => emit('shellSlot', id, slot)"
       />
     </div>
   </div>

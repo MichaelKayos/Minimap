@@ -1,10 +1,10 @@
 /**
  * Die Terminals beim Ende der App, zwei Schritte des Ablaufs beim
  * Beenden (`quit-flow.ts`): Zuerst enden alle `attach`-Prozesse. Muss der PTY-Port
- * vor seinem Schließen auf sie warten (`waitsForExitsOnQuit`, auf allen
- * Systemen), wartet das Beenden höchstens `waitMs` ab dem Trennen. Danach endet
- * die App, auch wenn ein Terminal nicht geantwortet hat; sonst bliebe ein Prozess
- * ohne Fenster zurück.
+ * vor seinem Schließen auf sie warten (`waitsForExitsOnQuit`, seit terminal/25
+ * auf allen Systemen), wartet das Beenden höchstens `waitMs` ab dem Trennen. Danach endet die App,
+ * auch wenn ein Terminal nicht geantwortet hat; sonst bliebe ein Prozess ohne
+ * Fenster zurück.
  */
 import type { PlatformId } from '../ports/host-platform'
 import type { PtyPort } from '../ports/pty'

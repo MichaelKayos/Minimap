@@ -41,7 +41,7 @@ const ended = {
   activityOf: () => ({ status: 'ended', location: 'nowhere' })
 } as unknown as ActivityWatch
 
-async function readModel() {
+async function readModel(sessions: LocatedSession[] = listed) {
   const data = claudeData(
     {
       claudeDir: () => home,
@@ -51,7 +51,7 @@ async function readModel() {
     },
     { error: vi.fn(), info: vi.fn() },
     fakeFileWatcher(),
-    { listSessions: async () => listed, renameSession: vi.fn(), archiveSession: vi.fn() }
+    { listSessions: async () => sessions, renameSession: vi.fn(), archiveSession: vi.fn() }
   )
   const all = await data.listSessions()
   const transcripts = await data.watchTranscripts(vi.fn())
@@ -156,5 +156,36 @@ describe('Lesemodell aus Beispieldateien', () => {
     await vi.waitFor(() => expect(found).toHaveBeenCalled())
     const next = await sessionsOf(environment, all, withStarts, desktop, ended, source)
     expect(next.map((session) => session.startedFrom)).toEqual([undefined, drafted])
+  })
+
+  it('zeigt einen Job von `claude --bg` nach `/clear` nur einmal, unter der jüngsten ID', async () => {
+    // Jedes `/clear` führt den Job unter neuer ID weiter. Die alten Transkripte
+    // bleiben mit demselben Namen liegen und nennen die neue ID nicht; die App
+    // hat den Wechsel nicht miterlebt (`clearedFrom` der Abfragen fehlt).
+    const first = sid('1a2b3c4d-0000-4000-8000-000000000011')
+    const second = sid('2b3c4d5e-0000-4000-8000-000000000012')
+    const current = sid('3c4d5e6f-0000-4000-8000-000000000013')
+    const rounds: LocatedSession[] = [first, second, current].map((sessionId, index) => ({
+      sessionId,
+      cwd: environment,
+      summary: 'Plugin bauen',
+      createdAt: 10 + index,
+      lastModified: 10 + index
+    }))
+    const { all, transcripts, desktop } = await readModel(rounds)
+    const running = {
+      ...ended,
+      activityOf: (sessionId: string) =>
+        sessionId === current ? { status: 'running', location: 'background' } : { status: 'ended', location: 'nowhere' }
+    } as unknown as ActivityWatch
+
+    const sessions = await sessionsOf(environment, all, transcripts, desktop, running)
+
+    expect(sessions.map((session) => session.id)).toEqual([current])
+    expect(sessions[0]).toMatchObject({
+      title: 'Plugin bauen',
+      replaces: [second, first],
+      lastMessage: 'Runde 3 erledigt.'
+    })
   })
 })

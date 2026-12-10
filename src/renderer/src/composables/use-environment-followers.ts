@@ -12,6 +12,7 @@ import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
 import { useSessionsStore } from '../stores/sessions'
+import { useShellsStore } from '../stores/shells'
 import { useSidebarStore } from '../stores/sidebar'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
@@ -31,6 +32,7 @@ export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void
     ])
   }
   useFollowers([
+    useShellsStore(),
     useEditingStore(),
     useDeletingStore(),
     useTerminalsStore(),

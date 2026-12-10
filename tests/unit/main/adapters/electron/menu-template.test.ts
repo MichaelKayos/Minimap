@@ -63,6 +63,8 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(own.map((item) => [item.label, item.accelerator])).toEqual([
       ['Neue Session', `${mod}+N`],
       ['Neue Session mit Optionen …', `${mod}+Shift+N`],
+      // Ctrl auch unter macOS (Entscheidung 17).
+      ['Neues Terminal', 'Control+Shift+`'],
       ['Datei suchen …', `${mod}+P`],
       ['Ordner öffnen …', host === 'darwin' ? 'Command+O' : 'Control+Shift+O'],
       ['Projekt einrichten …', undefined],
@@ -100,6 +102,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(off).toEqual([
       'Neue Session',
       'Neue Session mit Optionen …',
+      'Neues Terminal',
       'Datei suchen …',
       'Projekt einrichten …',
       'Speichern',
@@ -120,6 +123,13 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       'Aufzeichnung speichern'
     ])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
+  })
+
+  it('„Neues Terminal“ zeigt das Kürzel nur: Das Fenster erkennt es an der Lage der Taste (terminal/46)', () => {
+    const entry = all.find((item) => item.id === 'new-terminal')!
+    expect(entry.registerAccelerator).toBe(false)
+    entry.click!(undefined as never, {} as never, undefined as never)
+    expect(actions.toWindow).toHaveBeenCalledWith({ page: clickedPage, checked: false }, 'new-terminal')
   })
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {

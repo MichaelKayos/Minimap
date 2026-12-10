@@ -26,6 +26,7 @@
     "test": "vitest run --passWithNoTests --coverage",
     "test:watch": "vitest --project node --project dom --project ssr",
     "test:pty": "vitest run -c vitest.pty.config.ts",
+    "native:job-object": "node scripts/native/build-job-object.mjs",
     "quality": "node scripts/quality/quality.mjs",
     "budget": "node scripts/quality/entry-budget.mjs",
     "quality:change": "node scripts/quality/quality.mjs --change",

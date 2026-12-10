@@ -15,6 +15,17 @@ interface GitRunOptions {
 
 export type PlatformId = 'darwin' | 'win32' | 'linux'
 
+/** Wie eine Shell für „Neues Terminal“ startet (terminal/42). */
+export interface ShellCommand {
+  /** Immer ein absoluter Pfad. */
+  file: string
+  args: string[]
+  /** Bereinigt wie für `claude`, ohne dessen Zusätze; was fehlt, ist nicht gesetzt. */
+  env: Record<string, string | undefined>
+  /** Für die Kopfzeile, etwa `pwsh` oder `zsh`. */
+  name: string
+}
+
 export interface HostPlatform extends ClaudeProcess {
   /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
   readonly id: PlatformId
@@ -41,4 +52,9 @@ export interface HostPlatform extends ClaudeProcess {
   desktopSessionsDirs(): string[]
   /** Befehl, den der Nutzer selbst eintippt, um Claude Code zu installieren. */
   claudeInstallCommand: string
+  /**
+   * Die Shell des Systems für „Neues Terminal“, ohne Claude (terminal/42, Plan
+   * `.scratch/terminal/specs/shell.md`, Entscheidungen 5 und 13).
+   */
+  shellTerminal(): ShellCommand
 }

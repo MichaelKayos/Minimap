@@ -4,6 +4,7 @@ import { openView } from '@tests/unit/builders'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import EmptyPane from '@src/renderer/src/components/frame/EmptyPane.vue'
 
@@ -18,7 +19,7 @@ function mountEmpty() {
 }
 
 describe('EmptyPane (app-rahmen/38)', () => {
-  it('fragt, was hier stehen soll, mit drei Wegen; die Kopfzeile nennt das leere Feld', async () => {
+  it('fragt, was hier stehen soll, mit vier Wegen; die Kopfzeile nennt das leere Feld', async () => {
     const { wrapper } = mountEmpty()
     await wrapper.vm.$nextTick()
     expect(wrapper.get('h1').text()).toBe('Leeres Feld')
@@ -26,6 +27,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual([
       'Session wählen',
       'Neue Session',
+      'Neues Terminal',
       'Datei wählen'
     ])
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
@@ -36,6 +38,15 @@ describe('EmptyPane (app-rahmen/38)', () => {
     await wrapper.get('button.choose-session').trigger('click')
     expect(mainView.activePane).toBe('p2')
     expect(useDragStore().pickerFor).toEqual({ pane: 'p2', mode: 'into' })
+  })
+
+  it('„Neues Terminal“ füllt dieses Feld mit einer neuen Shell und macht es aktiv (terminal/42)', async () => {
+    const { wrapper, mainView } = mountEmpty()
+    await wrapper.get('button.new-terminal-here').trigger('click')
+    expect(mainView.activePane).toBe('p2')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'shell', shell: '1' })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(useShellsStore().shells).toEqual([{ id: '1', state: 'open', connected: false }])
   })
 
   it('„Datei wählen“ öffnet die Dateisuche mit diesem Feld als Ziel', async () => {

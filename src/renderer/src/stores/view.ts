@@ -340,10 +340,18 @@ export const useViewStore = defineStore('view', () => {
     void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
   }
 
-  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
-  function splitAt(target: DropTarget, content: Content): void {
+  /**
+   * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
+   * äußeren Rand, mit `content` oder leer (terminal/56). Es wird aktiv. Gibt
+   * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
+   * offene Anordnung, oder `content` stand schon in einem Feld).
+   */
+  function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
+    const before = new Set(panes.value.map(({ id }) => id))
     if (target.pane === 'root') void navigate({ type: 'splitRoot', edge: target.edge, content })
     else void navigate({ type: 'split', pane: target.pane, edge: target.edge, content })
+    const pane = activePane.value
+    return pane !== undefined && !before.has(pane) ? pane : undefined
   }
 
   /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */

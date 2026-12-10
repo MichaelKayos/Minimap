@@ -29,6 +29,8 @@ function fakeNodePty() {
     pid: 4242,
     write: () => {},
     resize: () => {},
+    pause: () => {},
+    resume: () => {},
     kill: () => {},
     onData(listener: (data: string) => void) {
       listeners.push(listener)
@@ -47,10 +49,12 @@ function counting() {
   const scopes = createWindowScopes(vi.fn())
   const terminals = createTerminals({
     platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
-    // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
+    // Ein System ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
     pty: unixPty(log, node.spawn, {
-      processes: { list: () => Promise.resolve([]), listNow: () => [], signal: () => {} },
-      wait: () => Promise.resolve()
+      self: 1,
+      snapshot: () => Promise.resolve(undefined),
+      snapshotNow: () => undefined,
+      kill() {}
     }),
     log,
     scopeOf: scopes.scopeOf

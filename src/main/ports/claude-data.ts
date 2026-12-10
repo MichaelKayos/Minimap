@@ -31,6 +31,8 @@ export interface TranscriptSummary {
   recentMessages?: string[] | undefined
   /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
   continuedIn?: SessionId | undefined
+  /** Die Session lief im Hintergrund (`claude --bg`). */
+  background?: boolean | undefined
 }
 
 export interface SubagentMeta {
@@ -98,6 +100,12 @@ export interface TranscriptIndex {
   neighboursOf(sessionIds: SessionId[]): SessionId[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
   historyOf(sessionId: SessionId): Promise<HistoryEntry[]>
+  /**
+   * Die kurze ID des Jobs von `claude --bg`, den das Transkript am Anfang nennt.
+   * Fehlt bei Sessions außerhalb eines Jobs und in der ersten Runde eines Jobs,
+   * deren ID mit der kurzen ID beginnt.
+   */
+  jobOf(sessionId: SessionId): Promise<string | undefined>
   /** Beendet das Beobachten. Die App beobachtet, solange sie läuft; Tests beenden es. */
   close(): void
 }

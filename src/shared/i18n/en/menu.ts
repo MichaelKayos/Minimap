@@ -13,6 +13,7 @@ export const menu: MenuMessages = {
     label: 'File',
     newSession: 'New Session',
     newSessionDialog: 'New Session with Options …',
+    newTerminal: 'New Terminal',
     fileSearch: 'Find File …',
     setup: 'Set Up Project …',
     openFolder: 'Open Folder …',

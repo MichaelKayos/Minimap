@@ -1,76 +1,16 @@
-import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import type { PtyExit } from '@src/main/ports/pty'
-import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
-import type { ProcessRow, SessionProcesses } from '@src/main/adapters/node-pty/session'
+import { unixPty } from '@src/main/adapters/node-pty/unix'
+import { fakeNodePty, request } from './unix-fakes'
 
-/** Die PID des Terminals im Fake; node-pty startet es mit `setsid`, seine Gruppe und Sitzung tragen sie. */
-const LEADER = 4242
-
-/** Die Prozessliste je Aufruf von `list` (`listNow` liefert `now`) und was an Signalen an Gruppen und Prozesse ging. */
-function fakeSession(lists: ProcessRow[][] = [], now: ProcessRow[] = []) {
-  const signals: Array<[number, string]> = []
-  let calls = 0
-  const processes: SessionProcesses = {
-    list: () => Promise.resolve(lists[calls++] ?? []),
-    listNow: () => now,
-    signal: (pid, signal) => void signals.push([pid, signal])
-  }
-  return { session: { processes, wait: () => Promise.resolve() }, signals, lists: () => calls }
-}
-
-/** Bis alles erledigt ist, was schon ansteht (Liste, Wartezeit, Signale). */
-const flush = (): Promise<void> => new Promise((done) => setTimeout(done))
-
-/** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
-function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
-  const events = new EventEmitter()
-  const calls: { spawn: unknown[]; kill: Array<string | undefined>; write: string[]; resize: Array<[number, number]> } =
-    { spawn: [], kill: [], write: [], resize: [] }
-  const spawn: NodePtySpawn = (...args) => {
-    calls.spawn.push(args)
-    return {
-      pid: LEADER,
-      write: (data: string | Buffer) => void calls.write.push(String(data)),
-      resize(cols: number, rows: number) {
-        if (options.resizeThrows) throw new Error('kaputt')
-        calls.resize.push([cols, rows])
-      },
-      kill(signal?: string) {
-        if (options.killThrows) throw new Error('ESRCH')
-        calls.kill.push(signal)
-      },
-      onData: (listener: (data: string) => void) => {
-        events.on('data', listener)
-        return { dispose: () => void events.off('data', listener) }
-      },
-      onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => {
-        events.on('exit', listener)
-        return { dispose: () => void events.off('exit', listener) }
-      }
-    }
-  }
-  return { spawn, calls, emit: (name: 'data' | 'exit', value: unknown) => events.emit(name, value) }
-}
-
-const request = {
-  file: '/bin/claude',
-  args: ['attach', 'abc'],
-  cwd: '/projekt',
-  env: { LANG: 'de_DE.UTF-8' },
-  cols: 80,
-  rows: 24
-}
-
-function setup(options?: Parameters<typeof fakeNodePty>[0], lists?: ProcessRow[][]) {
+function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
   const log = { error: vi.fn(), info: vi.fn() }
-  const fake = fakeSession(lists)
-  const port = unixPty(log, node.spawn, fake.session)
+  const port = unixPty(log, node.spawn)
   const pty = port.spawn(request)
   const exits: PtyExit[] = []
   pty.onExit((exit) => exits.push(exit))
-  return { node, log, port, pty, exits, fake }
+  return { node, log, port, pty, exits }
 }
 
 describe('PTY unter Unix (node-pty)', () => {
@@ -84,15 +24,30 @@ describe('PTY unter Unix (node-pty)', () => {
       ]
     ])
     await expect(pty.started).resolves.toBe(true)
+    // terminal/25: Das Beenden der App wartet, bis die Terminals geendet haben.
     expect(port.waitsForExitsOnQuit).toBe(true)
   })
 
-  it('hangup und terminate gehen als SIGHUP und SIGTERM an den Prozess, force als SIGKILL', async () => {
+  it('hält node-pty an und liest weiter, je Wechsel einmal; vor dem Beenden liest es weiter (terminal/42)', () => {
+    const { node, pty } = setup()
+    pty.pause()
+    pty.pause()
+    pty.resume()
+    pty.pause()
+    pty.kill('hangup')
+    expect(node.calls.flow).toEqual(['pause', 'resume', 'pause', 'resume'])
+    expect(node.calls.kill).toEqual(['SIGHUP'])
+    pty.resume()
+    expect(node.calls.flow).toHaveLength(4)
+  })
+
+  it('bildet hangup, terminate und force auf SIGHUP, SIGTERM und SIGKILL ab', async () => {
     const { node, pty } = setup()
     pty.kill('hangup')
     pty.kill('terminate')
     pty.kill('force')
-    await flush()
+    await pty.started
+    await Promise.resolve()
     expect(node.calls.kill).toEqual(['SIGHUP', 'SIGTERM', 'SIGKILL'])
   })
 
@@ -103,20 +58,21 @@ describe('PTY unter Unix (node-pty)', () => {
     pty.kill('force')
     pty.kill('force')
     pty.kill('hangup')
-    await flush()
+    await pty.started
+    await Promise.resolve()
     expect(node.calls.kill).toEqual(['SIGHUP', 'SIGKILL'])
   })
 
   it('nach dem Ende: kein Signal, kein Schreiben, keine Größe, und kein Fehler', async () => {
-    const { node, pty, log, fake } = setup()
+    const { node, pty, log } = setup()
     node.emit('exit', { exitCode: 0 })
     pty.kill('hangup')
     pty.kill('force')
     pty.write('x')
     pty.resize(100, 30)
-    await flush()
+    await pty.started
+    await Promise.resolve()
     expect(node.calls).toMatchObject({ kill: [], write: [], resize: [] })
-    expect(fake.signals).toEqual([])
     expect(log.error).not.toHaveBeenCalled()
   })
 
@@ -197,86 +153,6 @@ describe('PTY unter Unix (node-pty)', () => {
   })
 })
 
-describe('force beendet die ganze Sitzung (terminal/54)', () => {
-  /** Das Terminal, ein Kind in seiner Gruppe und ein Hintergrund-Job in eigener Gruppe, beide in seiner Sitzung. */
-  const session: ProcessRow[] = [
-    { pid: 1, parent: 0, group: 1, session: 1 },
-    { pid: LEADER, parent: process.pid, group: LEADER, session: LEADER },
-    { pid: 5000, parent: LEADER, group: LEADER, session: LEADER },
-    { pid: 5001, parent: LEADER, group: 5001, session: LEADER }
-  ]
-  /** Nach dem Ende des Terminals: Das Kind hängt an PID 1, der Job hat ein Kind bekommen. */
-  const after: ProcessRow[] = [
-    { pid: 1, parent: 0, group: 1, session: 1 },
-    { pid: 5000, parent: 1, group: LEADER, session: LEADER },
-    { pid: 5001, parent: 1, group: 5001, session: LEADER },
-    { pid: 5002, parent: 5001, group: 5001, session: LEADER },
-    { pid: 6000, parent: 1, group: 6000, session: 6000 }
-  ]
-
-  it('liest erst die Liste, dann SIGKILL an den Prozess und SIGHUP an die Gruppen, nach der Wartezeit SIGKILL an den Rest', async () => {
-    const { node, pty, fake } = setup({}, [session, after])
-    pty.kill('force')
-    await flush()
-    expect(fake.lists()).toBe(2)
-    expect(node.calls.kill).toEqual(['SIGKILL'])
-    expect(fake.signals).toEqual([
-      [-LEADER, 'SIGHUP'],
-      [-5001, 'SIGHUP'],
-      [5000, 'SIGKILL'],
-      [5001, 'SIGKILL'],
-      [5002, 'SIGKILL']
-    ])
-  })
-
-  it('SIGKILL an die Sitzung kommt erst nach der Wartezeit, auch wenn das Terminal vorher endet', async () => {
-    const node = fakeNodePty()
-    const fake = fakeSession([session, after])
-    let waited: (() => void) | undefined
-    const wait = vi.fn(() => new Promise<void>((done) => (waited = done)))
-    const port = unixPty({ error: vi.fn(), info: vi.fn() }, node.spawn, { processes: fake.session.processes, wait })
-    const pty = port.spawn(request)
-    pty.kill('force')
-    await flush()
-    expect(wait).toHaveBeenCalledWith(1_000)
-    node.emit('exit', { exitCode: 0, signal: 9 })
-    expect(fake.signals.filter(([, signal]) => signal === 'SIGKILL')).toEqual([])
-    waited?.()
-    await flush()
-    expect(fake.signals.filter(([, signal]) => signal === 'SIGKILL').map(([pid]) => pid)).toEqual([5000, 5001, 5002])
-  })
-
-  it('ohne lesbare Prozessliste trifft force den Prozess und seine Gruppe', async () => {
-    const { node, pty, fake } = setup()
-    pty.kill('force')
-    await flush()
-    expect(node.calls.kill).toEqual(['SIGKILL'])
-    expect(fake.signals).toEqual([[-LEADER, 'SIGHUP']])
-  })
-
-  it('wirft das Beenden des Prozesses, gehen die Signale an die Sitzung trotzdem; der Fehler steht im Protokoll', async () => {
-    const { pty, fake, log } = setup({ killThrows: true }, [session, after])
-    pty.kill('force')
-    await flush()
-    expect(log.error).toHaveBeenCalledWith('Terminal beenden', expect.any(Error))
-    expect(fake.signals).toContainEqual([5002, 'SIGKILL'])
-  })
-
-  it('scheitert das Beenden der Sitzung, steht es im Protokoll', async () => {
-    const node = fakeNodePty()
-    const log = { error: vi.fn(), info: vi.fn() }
-    const processes: SessionProcesses = {
-      list: () => Promise.reject(new Error('kaputt')),
-      listNow: () => [],
-      signal: vi.fn()
-    }
-    const pty = unixPty(log, node.spawn, { processes, wait: () => Promise.resolve() }).spawn(request)
-    pty.kill('force')
-    await flush()
-    expect(log.error).toHaveBeenCalledWith('Sitzung des Terminals beenden', expect.any(Error))
-  })
-})
-
 describe('Zusagen des PTY-Ports unter Unix', () => {
   it('spawn wirft nie: scheitert node-pty, ist started false und das Ende open-failed', async () => {
     const log = { error: vi.fn(), info: vi.fn() }
@@ -318,19 +194,14 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
     expect(late).toEqual([])
   })
 
-  it('shutdown: jedes lebende Terminal endet genau einmal mit host-lost, SIGKILL geht an den Prozess', () => {
+  it('shutdown: jedes lebende Terminal endet genau einmal mit host-lost, SIGHUP geht an den Prozess', () => {
     const nodes: ReturnType<typeof fakeNodePty>[] = []
     const log = { error: vi.fn(), info: vi.fn() }
-    const fake = fakeSession()
-    const port = unixPty(
-      log,
-      (...args) => {
-        const node = fakeNodePty()
-        nodes.push(node)
-        return node.spawn(...args)
-      },
-      fake.session
-    )
+    const port = unixPty(log, (...args) => {
+      const node = fakeNodePty()
+      nodes.push(node)
+      return node.spawn(...args)
+    })
     const ended = port.spawn(request)
     const living = port.spawn(request)
     const endedExits: PtyExit[] = []
@@ -342,104 +213,11 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
     port.shutdown()
     expect(endedExits).toEqual([{ kind: 'exited', code: 0, beforeOutput: true, killed: false }])
     expect(livingExits).toEqual([{ kind: 'host-lost' }])
-    expect(nodes.map((node) => node.calls.kill)).toEqual([[], ['SIGKILL']])
+    expect(nodes.map((node) => node.calls.kill)).toEqual([[], ['SIGHUP']])
 
     // Das späte Ende des Prozesses und ein zweites shutdown ändern nichts.
     nodes[1]!.emit('exit', { exitCode: 0, signal: 1 })
     port.shutdown()
     expect(livingExits).toHaveLength(1)
-  })
-})
-
-describe('shutdown beendet die Sitzungen hart (terminal/54, Beenden der App)', () => {
-  const living: ProcessRow[] = [
-    { pid: 1, parent: 0, group: 1, session: 1 },
-    { pid: LEADER, parent: process.pid, group: LEADER, session: LEADER },
-    { pid: 5000, parent: LEADER, group: LEADER, session: LEADER },
-    { pid: 5001, parent: LEADER, group: 5001, session: LEADER },
-    { pid: 6000, parent: 1, group: 6000, session: 6000 }
-  ]
-
-  it('lebt das Terminal: sofort SIGKILL an seine Sitzung und den Prozess, kein SIGHUP, alles noch im Aufruf', () => {
-    const node = fakeNodePty()
-    const fake = fakeSession([], living)
-    const port = unixPty({ error: vi.fn(), info: vi.fn() }, node.spawn, fake.session)
-    const exits: PtyExit[] = []
-    port.spawn(request).onExit((exit) => exits.push(exit))
-    port.shutdown()
-    expect(fake.signals).toEqual([
-      [-LEADER, 'SIGKILL'],
-      [-5001, 'SIGKILL'],
-      [LEADER, 'SIGKILL'],
-      [5000, 'SIGKILL'],
-      [5001, 'SIGKILL']
-    ])
-    expect(node.calls.kill).toEqual(['SIGKILL'])
-    expect(exits).toEqual([{ kind: 'host-lost' }])
-  })
-
-  it('läuft force noch (Terminal schon beendet, Wartezeit offen): shutdown holt das SIGKILL sofort nach', async () => {
-    const node = fakeNodePty()
-    const after: ProcessRow[] = [
-      { pid: 1, parent: 0, group: 1, session: 1 },
-      { pid: 5000, parent: 1, group: LEADER, session: LEADER },
-      { pid: 5001, parent: 1, group: 5001, session: LEADER },
-      { pid: 6000, parent: 1, group: 6000, session: 6000 }
-    ]
-    const fake = fakeSession([living], after)
-    const wait = vi.fn(() => new Promise<void>(() => {}))
-    const port = unixPty({ error: vi.fn(), info: vi.fn() }, node.spawn, { processes: fake.session.processes, wait })
-    port.spawn(request).kill('force')
-    await flush()
-    node.emit('exit', { exitCode: 0, signal: 9 })
-    fake.signals.length = 0
-    port.shutdown()
-    expect(fake.signals).toEqual([
-      [-LEADER, 'SIGKILL'],
-      [-5001, 'SIGKILL'],
-      [5000, 'SIGKILL'],
-      [5001, 'SIGKILL']
-    ])
-  })
-
-  it('nach beginQuit: endet das Terminal auf hangup, bekommt seine Sitzung bei shutdown trotzdem SIGKILL', () => {
-    // macOS: keine Sitzung in der Liste; das Kind fände sich nach dem Ende nur über beginQuit.
-    const mac = living.map(({ session: _session, ...row }) => row)
-    const after: ProcessRow[] = [
-      { pid: 5001, parent: 1, group: 5001 },
-      { pid: 6000, parent: 1, group: 6000 }
-    ]
-    const node = fakeNodePty()
-    let now = mac
-    const fake = fakeSession()
-    const processes = { ...fake.session.processes, listNow: () => now }
-    const port = unixPty({ error: vi.fn(), info: vi.fn() }, node.spawn, { processes, wait: fake.session.wait })
-    port.spawn(request).kill('hangup')
-    port.beginQuit()
-    node.emit('exit', { exitCode: 0, signal: 1 })
-    now = after
-    port.shutdown()
-    expect(fake.signals).toEqual([
-      [-5001, 'SIGKILL'],
-      [5001, 'SIGKILL']
-    ])
-  })
-
-  it('ein Terminal, das vor beginQuit ohne force endete, berührt shutdown nicht', () => {
-    const { node, port, fake } = setup({}, [])
-    node.emit('exit', { exitCode: 0 })
-    port.beginQuit()
-    port.shutdown()
-    expect(fake.signals).toEqual([])
-  })
-
-  it('ein abgeschlossenes force berührt shutdown nicht', async () => {
-    const { node, port, pty, fake } = setup({}, [living, []])
-    pty.kill('force')
-    await flush()
-    node.emit('exit', { exitCode: 0, signal: 9 })
-    fake.signals.length = 0
-    port.shutdown()
-    expect(fake.signals).toEqual([])
   })
 })

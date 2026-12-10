@@ -11,8 +11,16 @@
 import type { PaneId } from '../../../shared/pane'
 import type { SessionId } from '../../../shared/brands'
 
-/** Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
-export type Content = { kind: 'file'; path: string } | { kind: 'session'; id: SessionId; reading: boolean }
+/**
+ * Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal.
+ * `shell`: die Nummer einer Shell dieses Fensters (terminal/42); sie lebt so
+ * lange wie das Fenster, über ein Neuladen hinweg (terminal/48). Gemerkt wird
+ * sie fürs Neuladen; nach einem Neustart fällt ihr Feld weg (`layout-memory.ts`).
+ */
+export type Content =
+  | { kind: 'file'; path: string }
+  | { kind: 'session'; id: SessionId; reading: boolean }
+  | { kind: 'shell'; shell: string }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -86,6 +94,11 @@ export function findPane(layout: Layout, match: (content: Content) => boolean): 
 /** Das Feld mit der Session, als Terminal oder als Leseansicht. */
 export function paneOfSession(layout: Layout, sessionId: SessionId): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'session' && content.id === sessionId)
+}
+
+/** Das Feld mit der Shell. */
+export function paneOfShell(layout: Layout, shellId: string): Pane | undefined {
+  return findPane(layout, (content) => content.kind === 'shell' && content.shell === shellId)
 }
 
 /** Das Feld mit der Datei, relativ zur Umgebung. */
@@ -464,9 +477,11 @@ export function structureKey(layout: Layout): string {
   return JSON.stringify(sketch(layout.root))
 }
 
-/** Dasselbe in einem Feld: dieselbe Datei oder dieselbe Session, als Terminal oder Leseansicht. */
-const sameThing = (a: Content, b: Content): boolean =>
-  a.kind === 'file' ? b.kind === 'file' && a.path === b.path : b.kind === 'session' && a.id === b.id
+/** Dasselbe in einem Feld: dieselbe Datei, Shell oder Session, diese als Terminal oder Leseansicht. */
+function sameThing(a: Content, b: Content): boolean {
+  if (a.kind === 'session') return b.kind === 'session' && a.id === b.id
+  return sameContent(a, b)
+}
 
 /**
  * `layout` mit den IDs der Felder von `current` (app-rahmen/44): Ein Feld, dessen

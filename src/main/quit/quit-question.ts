@@ -4,7 +4,7 @@
  * Nur ohne ein Fenster mit bereiter Oberfläche fragt die App mit einer Meldung
  * des Systems (ADR 0011).
  */
-import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } from '../../shared/contract/app'
+import { app as appContract, type QuitChoice, type QuitQuestion } from '../../shared/contract/app'
 import { messages } from '../../shared/i18n/current'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
@@ -32,31 +32,60 @@ export function questionPage(
   return order.find((page): page is Page => !!page && ready(page))
 }
 
-function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
+/**
+ * Die Texte der Rückfrage beim Beenden. Ohne Shells genau wie vor terminal/44.
+ * Mit laufender Session hängt der Titel die Shells an; ohne Session nennt er
+ * nur sie, und es gibt nur „Minimap beenden“ und „Abbrechen“ (Entscheidung 20: kein Erklärsatz).
+ */
+export function questionText(count: number, shells = 0): Omit<QuitQuestion, 'requestId'> {
   const text = messages().dialogs.quit
-  return {
+  const shellText = messages().dialogs.shells
+  if (!count)
+    return { message: shellText.quit(shells), keep: shellText.quitButton, cancel: text.cancel, focusCancel: true }
+  const question = {
     message: text.stillRunning(count),
     detail: text.stillRunningDetail,
     keep: text.keep,
     stop: text.stopAll(count),
     cancel: text.cancel
   }
+  return shells
+    ? { ...question, message: `${question.message} ${shellText.closing(shells)}`, focusCancel: true }
+    : question
 }
 
-/** Die Meldung des Systems, wenn kein Fenster fragen kann. */
+/** Die Texte der Rückfrage beim Schließen eines Fensters mit Shells, in denen ein Programm läuft. */
+export function closeWindowText(shells: number): Omit<QuitQuestion, 'requestId'> {
+  const text = messages().dialogs.shells
+  return {
+    message: text.closeWindow(shells),
+    keep: text.closeButton,
+    cancel: messages().dialogs.quit.cancel,
+    focusCancel: true
+  }
+}
+
+/**
+ * Die Meldung des Systems, wenn kein Fenster fragen kann. Die Knöpfe gelten nach
+ * ihrer Wahl, nicht nach ihrer Stelle: Ohne `stop` ist der zweite „Abbrechen“.
+ */
 async function askNatively(
   question: Omit<QuitQuestion, 'requestId'>,
-  dialog: Pick<DialogHost, 'message'>
+  dialog: Pick<DialogHost, 'message'>,
+  parent: Page | null = null
 ): Promise<QuitChoice> {
-  const response = await dialog.message(null, {
+  const choices: QuitChoice[] = question.stop === undefined ? ['keep', 'cancel'] : ['keep', 'stop', 'cancel']
+  const labels: Record<QuitChoice, string> = { keep: question.keep, stop: question.stop ?? '', cancel: question.cancel }
+  const cancelId = choices.indexOf('cancel')
+  const response = await dialog.message(parent, {
     kind: 'question',
     message: question.message,
-    detail: question.detail,
-    buttons: [question.keep, question.stop, question.cancel],
-    defaultId: 0,
-    cancelId: 2
+    ...(question.detail === undefined ? {} : { detail: question.detail }),
+    buttons: choices.map((choice) => labels[choice]),
+    defaultId: question.focusCancel ? cancelId : 0,
+    cancelId
   })
-  return QUIT_CHOICES[response] ?? 'cancel'
+  return choices[response] ?? 'cancel'
 }
 
 /** Was die Rückfrage braucht: den Dialog des Systems und die offenen Fenster. */
@@ -70,8 +99,9 @@ export interface QuitQuestionHost {
 export function createQuitQuestion() {
   const questions = windowQuestions<QuitChoice>('cancel')
 
-  function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost): Promise<QuitChoice> {
-    const question = questionText(count)
+  /** `shells`: Shells, in denen ein Programm läuft (terminal/44); sie enden mit der App. */
+  function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost, shells = 0): Promise<QuitChoice> {
+    const question = questionText(count, shells)
     const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
     if (!page) return askNatively(question, dialog)
     windows.focusPage(page.id)
@@ -84,8 +114,38 @@ export function createQuitQuestion() {
     )
   }
 
+  /**
+   * Vor dem Schließen eines Fensters mit Shells, in denen ein Programm läuft
+   * (terminal/44), in seiner eigenen Oberfläche; es kommt dafür nach vorn. Ist
+   * sie nicht bereit oder antwortet nicht, fragt das System. Schließt das Fenster
+   * oder lädt es neu, solange die Frage offen ist, bleibt es: `true` nur nach „Schließen“.
+   */
+  async function askCloseWindow(
+    page: Page,
+    shells: number,
+    {
+      dialog,
+      windows,
+      scopeOf
+    }: Pick<QuitQuestionHost, 'dialog' | 'scopeOf'> & {
+      windows: Pick<WindowRegistry, 'focusPage'>
+    }
+  ): Promise<boolean> {
+    const question = closeWindowText(shells)
+    if (!ready(page)) return (await askNatively(question, dialog, page.isDestroyed() ? null : page)) === 'keep'
+    windows.focusPage(page.id)
+    const choice = await questions.ask(
+      page,
+      scopeOf,
+      (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
+      () => askNatively(question, dialog, page)
+    )
+    return choice === 'keep'
+  }
+
   return {
     askQuit,
+    askCloseWindow,
     /** Nur das Fenster, das gefragt wurde, darf antworten. */
     quitAnswerReceived: questions.answer
   }

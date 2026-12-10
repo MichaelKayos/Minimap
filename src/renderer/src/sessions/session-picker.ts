@@ -20,3 +20,14 @@ export function cardTitle(
   if (state.openHere) return words.withReason(title, words.alreadyOpen)
   return state.unavailable ? words.withReason(title, words.locationUnknown) : title
 }
+
+/** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */
+export type NewKind = 'session' | 'shell'
+
+/** Was im Fenster „Daneben“ gewählt ist: eine Session oder eine der beiden neuen Karten. */
+export type PickerChoice = { kind: 'session'; id: string } | { kind: 'new'; what: NewKind }
+
+/** Nur „Neue Session“ braucht Claude Code; „Neues Terminal“ sperrt nichts (Entscheidung 23). */
+export function isNewBlocked(what: NewKind, sessionBlock: string | undefined): boolean {
+  return what === 'session' && sessionBlock !== undefined
+}

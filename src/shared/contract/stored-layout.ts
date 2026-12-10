@@ -3,7 +3,8 @@
  * `.scratch/app-rahmen/specs/felder.md`, „Merken je Umgebung“): der Baum der
  * Felder mit ihren Inhalten und den Anteilen der Teiler, dazu das aktive Feld
  * als Stelle in Lesereihenfolge. Ohne IDs der Felder: Die vergibt das Fenster
- * beim Laden neu. Ohne leere Felder und ohne das Vergrößern.
+ * beim Laden neu. Ohne leere Felder und ohne das Vergrößern. Shells stehen
+ * mit der Nummer ihres Fensters darin; nach einem Neustart gibt es sie nicht mehr.
  *
  * Steht in `layouts.json` im Benutzerdatenordner (`main/windows/layout-store.ts`)
  * und geht so über den Vertrag (`app.layout`, `app.setLayout`). Pfade stehen
@@ -15,9 +16,14 @@ import type { SessionId } from '../brands'
 
 /**
  * Was ein gemerktes Feld zeigt; wie `Content` in `renderer/src/frame/layout.ts`.
+ * Eine Shell steht darin, damit ihr Feld das Neuladen des Fensters übersteht
+ * (terminal/48); beim Laden bleibt sie nur, wenn das Fenster sie noch hat.
  * `Id` ist gelesen die Marke `SessionId`, ungelesen ein `string` (technik/186).
  */
-type StoredContent<Id = SessionId> = { kind: 'file'; path: string } | { kind: 'session'; id: Id; reading: boolean }
+export type StoredContent<Id = SessionId> =
+  | { kind: 'file'; path: string }
+  | { kind: 'session'; id: Id; reading: boolean }
+  | { kind: 'shell'; shell: string }
 
 export type StoredNode<Id = SessionId> =
   | { kind: 'pane'; content: StoredContent<Id> }
@@ -52,7 +58,8 @@ const relativePath = v.pipe(
 
 const content: v.GenericSchema<StoredContent<string>, StoredContent> = v.variant('kind', [
   v.object({ kind: v.literal('file'), path: relativePath }),
-  v.object({ kind: v.literal('session'), id: sessionId, reading: v.boolean() })
+  v.object({ kind: v.literal('session'), id: sessionId, reading: v.boolean() }),
+  v.object({ kind: v.literal('shell'), shell: v.pipe(v.string(), v.nonEmpty(), v.maxLength(64)) })
 ])
 
 const share = v.pipe(v.number(), v.minValue(0), v.maxValue(100))

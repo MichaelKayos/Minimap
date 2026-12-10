@@ -19,7 +19,7 @@ import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { createQuit } from '../quit'
+import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
@@ -50,6 +50,7 @@ import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
+import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
 import { guardEveryPage } from '../page/page-guards'
 import { createBoard, followWorkflow } from '../workflow'
@@ -69,7 +70,7 @@ export interface AppParts {
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
    */
-  pty(log: Logger): PtyPort
+  pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
@@ -179,7 +180,7 @@ function build(
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log)
+  const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
@@ -198,6 +199,11 @@ function build(
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
+  // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
+  const mayCloseShells = async (page: Page): Promise<boolean> => {
+    const count = await runningShells(terminals, page)
+    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+  }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -207,6 +213,7 @@ function build(
     dialog,
     scopeOf,
     leave,
+    mayCloseShells,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -218,7 +225,8 @@ function build(
     appData,
     dialog,
     registry,
-    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
+    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
+    mayCloseShells
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
@@ -330,7 +338,14 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({
+          ...actions.stop,
+          openSessions: sessions.openWindowSessions,
+          runningShells: () => runningShells(terminals),
+          dialog,
+          windows: registry,
+          log
+        }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,

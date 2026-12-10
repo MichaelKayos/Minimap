@@ -4,6 +4,7 @@ import {
   defineAsyncComponent,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowReactive,
   useTemplateRef,
@@ -15,6 +16,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
 import { useGoCommands } from '../../composables/use-go-commands'
+import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
@@ -24,6 +26,7 @@ import { useDragStore } from '../../stores/drag'
 import { useExplorerStore } from '../../stores/explorer'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -35,6 +38,7 @@ import OperationStack from './OperationStack.vue'
 import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
+import ShellTerminal from '../terminal/ShellTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -45,6 +49,7 @@ const props = defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
@@ -72,6 +77,15 @@ function setSlot(slots: Map<string, HTMLElement>, key: string, slot: HTMLElement
 function targetOf(sessionId: SessionId): HTMLElement | undefined {
   const pane = mainView.paneOfTerminal(sessionId)
   return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
+}
+
+/** Nach der Nummer der Shell die Stelle auf ihrer Kachel (`ShellTile.vue`, terminal/42). */
+const shellSlots = shallowReactive(new Map<string, HTMLElement>())
+
+/** Wohin das Terminal der Shell gehört: in ihr Feld, sonst auf ihre Kachel. */
+function shellTargetOf(shellId: string): HTMLElement | undefined {
+  const pane = shells.paneOf(shellId)
+  return pane === undefined ? shellSlots.get(shellId) : paneStages.get(pane)
 }
 
 /** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
@@ -160,6 +174,8 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
+// Strg+Umschalt+` öffnet eine Shell (terminal/46).
+useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
 watch(newSessionOpen, (open) => {
@@ -173,6 +189,8 @@ watch(newSessionOpen, (open) => {
 useDomEvent('window', 'dragend', () => drag.fileDragEnded())
 useDomEvent('window', 'drop', () => drag.fileDragEnded())
 
+// Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
+onMounted(() => void shells.restore())
 useEnvironmentFollowers({
   'sidebar-toggle': () => void toggleSidebar(),
   ...useGoCommands({
@@ -222,6 +240,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
           :hidden="fullscreen || !!mainView.page"
           @open-layout="openArrangement"
           @slot="(id, slot) => setSlot(tileSlots, id, slot)"
+          @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
         />
         <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
         <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid" />
@@ -261,6 +280,13 @@ onBeforeUnmount(() => navigation.withoutEpic())
             :session-id="id"
             :fullscreen="mainView.paneOfTerminal(id) !== undefined"
             :target="targetOf(id)"
+          />
+          <ShellTerminal
+            v-for="shell in shells.shells"
+            :key="`shell:${shell.id}`"
+            :shell-id="shell.id"
+            :fullscreen="shells.paneOf(shell.id) !== undefined"
+            :target="shellTargetOf(shell.id)"
           />
         </div>
       </div>

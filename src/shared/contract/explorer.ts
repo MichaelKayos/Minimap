@@ -85,6 +85,8 @@ export const explorer = {
   activateChosen: event('explorer.activate-chosen', v.string()),
   besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
   newSessionChosen: event('explorer.new-session-chosen', v.string()),
+  /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */
+  terminalChosen: event('explorer.terminal-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', v.string()),
   /**

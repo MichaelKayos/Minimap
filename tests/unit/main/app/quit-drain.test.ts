@@ -3,7 +3,7 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { quitWaitMs, terminalDrain } from '@src/main/app/quit-drain'
 import { unixPty } from '@src/main/adapters/node-pty/unix'
 
-/** `waitsForExitsOnQuit`: wie auf jedem System seit terminal/54; `waitMs` wie unter Windows. */
+/** `waitsForExitsOnQuit`: wie bei beiden Adaptern seit terminal/25; `waitMs` wie unter Windows. */
 function setup(exits: Promise<void>[], waitsForExitsOnQuit = true, waitMs = 5_000) {
   const pty = fakePtyPort({ waitsForExitsOnQuit })
   const deps = {
@@ -54,12 +54,9 @@ describe('Ende der App mit hängenden Terminals', () => {
     expect(quitWaitMs('darwin')).toBe(3_000)
     vi.useFakeTimers()
     try {
-      // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
-      const session = {
-        processes: { list: () => Promise.resolve([]), listNow: () => [], signal: () => {} },
-        wait: () => Promise.resolve()
-      }
-      const unix = unixPty({ error: vi.fn(), info: vi.fn() }, undefined, session)
+      // Ein System ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
+      const system = { self: 1, snapshot: () => Promise.resolve(undefined), snapshotNow: () => undefined, kill() {} }
+      const unix = unixPty({ error: vi.fn(), info: vi.fn() }, undefined, system)
       const deps = { pty: unix, detachAll: vi.fn(), pendingExits: () => [new Promise<void>(() => {})] }
       const drain = terminalDrain({ ...deps, waitMs: quitWaitMs('linux') })
       drain.detach()

@@ -9,6 +9,11 @@ import type { PtyExit } from './terminal'
 
 type TerminalTexts = Messages['failures']['terminal']
 
+/** Ein gescheiterter Start: kein Wort vom Programm, nicht von der App beendet. */
+export function failedToStart(exit: Extract<PtyExit, { kind: 'exited' }>): boolean {
+  return exit.beforeOutput && !exit.killed && exit.code !== 0
+}
+
 /**
  * Der Hinweis zum Ende, mit den Zeilenumbrüchen fürs Terminal; `undefined`,
  * wenn es nichts zu sagen gibt. `texts`: die Sprache, sonst die des Prozesses.
@@ -22,7 +27,6 @@ export function terminalNotice(exit: PtyExit, texts: TerminalTexts = messages().
     case 'host-lost':
       return `\r\n${texts.connectionLost}\r\n`
     case 'exited':
-      // Ein gescheiterter Start: kein Wort vom Programm, nicht von der App beendet.
-      return exit.beforeOutput && !exit.killed && exit.code !== 0 ? `${texts.startFailed(exit.code)}\r\n` : undefined
+      return failedToStart(exit) ? `${texts.startFailed(exit.code)}\r\n` : undefined
   }
 }

@@ -6,9 +6,9 @@
  * sich abbildet.
  */
 import { describe, expect, it } from 'vitest'
-import type { PtyExit, PtyHandle } from '../../src/main/ports/pty'
+import type { PtyExit, PtyHandle, PtyProcessTree } from '../../src/main/ports/pty'
 import cases from '../../fixtures/pty/conformance-cases.json'
-import { printed, treePids, type ConformanceProgram } from './programs'
+import { printed, type ConformanceProgram } from './programs'
 
 type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -17,13 +17,18 @@ type Step =
   | { write: string }
   | { resize: [number, number] }
   | { kill: KillMode }
+  /** Flusskontrolle (terminal/42): `pause` oder `resume` des Handles. */
+  | { flow: 'pause' | 'resume' }
   | { waitData: string }
+  /** Diese Ausgabe ist bis jetzt nicht angekommen. */
+  | { noData: string }
   | { waitExit: true }
   | { pause: number }
   | { assertRunning: true }
   | { listen: string; throws?: boolean }
   | { unlisten: string }
   | { shutdown: true }
+  /** `PtyPort.beginQuit` (terminal/54). */
   | { beginQuit: true }
   | { passStartLimit: true }
   | { crashHelper: true }
@@ -35,30 +40,38 @@ interface Expectation {
   /** Das Programm ließ sich nicht starten: `exited` mit Code ≠ 0, oder `open-failed` mit `started: false`. */
   failedStart?: boolean
   output?: { contains?: string; equals?: string; whole?: boolean; noReplacement?: boolean; wholeCodePoints?: boolean }
+  /**
+   * Nach dem Ende lebt kein Prozess des Programms mehr (terminal/25): Der Prozess
+   * aus `survivor <PID>` ist spätestens `TREE_LIMIT_MS` nach dem Ende weg.
+   */
+  treeEnds?: boolean
+  /**
+   * Der Prozess aus `survivor <PID>` lebt `SURVIVES_MS` nach dem Ende noch: Das
+   * harte Ende hat ihn ausgelassen (terminal/25, `descendants`, entschieden 2026-12-10).
+   */
+  treeSurvives?: boolean
   /** Was beim Programm an Beenden ankam: nichts, oder je Art höchstens einmal und mindestens eins. */
   rawKills?: 'none' | 'once-per-mode'
   /** Je Zuhörer aus einem `listen`-Schritt: wie oft das Ende und welche Ausgabe kam. */
   listeners?: Record<string, { exits: number; output?: string }>
-  /** `none`: Von den PIDs, die das Programm meldet (`tree`), lebt nach dem Ende bald keine mehr. */
-  survivors?: 'none'
 }
 
 interface ConformanceCase {
   name: string
-  /** `helper`: nur für Adapter, deren Terminals in einem Helfer laufen. */
-  needs?: 'helper'
+  /**
+   * `helper`: nur für Adapter, deren Terminals in einem Helfer laufen.
+   * `processes`: nur für Treiber mit echten Prozessen (`ConformanceSession.processes`).
+   */
+  needs?: 'helper' | 'processes'
   program: ConformanceProgram
+  /** `PtySpawnRequest.tree`; ohne Angabe `session`. */
+  tree?: PtyProcessTree
   size?: [number, number]
   steps?: Step[]
   expect: Expectation
   /** Ein zweites Terminal derselben Sitzung, gleichzeitig gestartet, mit eigener Erwartung. */
   alongside?: { program: ConformanceProgram; expect: Expectation }
-  /** Bekannte Lücke je Adapter mit Ticket: Dort muss der Fall scheitern, bis das Ticket sie schließt. */
-  knownGap?: Partial<Record<Adapter, string>>
 }
-
-/** Die Adapter, für die ein Fall eine bekannte Lücke nennen kann. */
-type Adapter = 'win32'
 
 /** Ein gestartetes Terminal und was beim Programm an rohen Kills ankam (Signal, Schließen …). */
 interface DriverTerminal {
@@ -70,7 +83,7 @@ interface DriverTerminal {
 interface ConformanceSession {
   /** Arbeitsordner jedes Terminals der Sitzung. */
   readonly workDir: string
-  spawn(program: ConformanceProgram, cols: number, rows: number): DriverTerminal
+  spawn(program: ConformanceProgram, cols: number, rows: number, tree: PtyProcessTree): DriverTerminal
   /** `PtyPort.shutdown`. */
   shutdown(): void
   /** `PtyPort.beginQuit`. */
@@ -82,8 +95,11 @@ interface ConformanceSession {
     /** Der Helfer endet unerwartet. */
     crash(): void
   }
-  /** Lebt der Prozess noch? Ein Zombie zählt als beendet. Für Fälle mit `survivors`. */
-  alive(pid: number): boolean
+  /** Nur bei Treibern mit echten Prozessen: ob eine PID lebt, und hart beenden beim Aufräumen. */
+  processes?: {
+    alive(pid: number): boolean
+    reap(pid: number): void
+  }
   /** Räumt Reste weg, auch nach einem gescheiterten Fall. */
   cleanup(): void
 }
@@ -94,6 +110,10 @@ export interface ConformanceDriver {
 
 const WAIT_MS = 5000
 const SETTLE_MS = 100
+/** So lange nach dem Ende darf ein Prozess des Baums noch leben (eine Sekunde bis zum harten Ende, dazu Luft). */
+const TREE_LIMIT_MS = 3000
+/** So lange nach dem Ende muss ein ausgelassener Prozess noch leben: über die Sekunde bis zum harten Ende hinaus. */
+const SURVIVES_MS = 2000
 const DEFAULT_SIZE: [number, number] = [80, 24]
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -183,7 +203,10 @@ const steps: { [K in StepKey]: (run: Run, step: StepOf<K>) => void | Promise<voi
   write: ({ main }, step) => main.terminal.pty.write(step.write),
   resize: ({ main }, step) => main.terminal.pty.resize(...step.resize),
   kill: ({ main }, step) => main.terminal.pty.kill(step.kill),
+  flow: ({ main }, step) => main.terminal.pty[step.flow](),
   waitData: ({ main }, step) => until(() => main.chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`),
+  noData: ({ main }, step) =>
+    void expect(main.chunks.join(''), `Ausgabe „${step.noData}“ kam zu früh`).not.toContain(step.noData),
   waitExit: ({ main }) => until(() => main.exits.length > 0, 'Ende'),
   pause: (_run, step) => sleep(step.pause),
   assertRunning: ({ main }) => void expect(main.exits, 'das Programm sollte noch laufen').toHaveLength(0),
@@ -274,6 +297,40 @@ function checkListeners(want: Expectation['listeners'], named: Map<string, Liste
   }
 }
 
+/** Die PID aus `survivor <PID>` in der Ausgabe eines `tree`-Programms. */
+const survivorOf = (seen: Observed): number | undefined => {
+  const match = /survivor (\d+)/.exec(seen.chunks.join(''))
+  return match ? Number(match[1]) : undefined
+}
+
+/** Der Prozess aus `survivor <PID>` und wie der Treiber ihn sieht. */
+function survivorIn(session: ConformanceSession, seen: Observed) {
+  const processes = session.processes
+  if (!processes) throw new Error('Der Fall braucht einen Treiber mit echten Prozessen')
+  const survivor = survivorOf(seen)
+  expect(survivor, 'survivor <PID> in der Ausgabe').toBeDefined()
+  return { pid: survivor!, alive: () => processes.alive(survivor!) }
+}
+
+async function checkTreeEnds(session: ConformanceSession, seen: Observed): Promise<void> {
+  const survivor = survivorIn(session, seen)
+  const deadline = Date.now() + TREE_LIMIT_MS
+  while (survivor.alive() && Date.now() < deadline) await sleep(20)
+  expect(survivor.alive(), `Prozess ${survivor.pid} lebt ${TREE_LIMIT_MS} ms nach dem Ende noch`).toBe(false)
+}
+
+async function checkTreeSurvives(session: ConformanceSession, seen: Observed): Promise<void> {
+  const survivor = survivorIn(session, seen)
+  await sleep(SURVIVES_MS)
+  expect(survivor.alive(), `Prozess ${survivor.pid} lebt ${SURVIVES_MS} ms nach dem Ende nicht mehr`).toBe(true)
+}
+
+/** `treeEnds` und `treeSurvives`: was das Beenden mit dem Prozess aus `survivor <PID>` tat. */
+async function checkTree(session: ConformanceSession, seen: Observed, want: Expectation): Promise<void> {
+  if (want.treeEnds) await checkTreeEnds(session, seen)
+  if (want.treeSurvives) await checkTreeSurvives(session, seen)
+}
+
 async function checkTerminal(seen: Observed, want: Expectation, whole: string | undefined): Promise<void> {
   await checkStarted(want.started, seen)
   checkExit(want, seen.exits)
@@ -288,60 +345,48 @@ async function checkTerminal(seen: Observed, want: Expectation, whole: string | 
   checkStartedMatchesExit(seen)
 }
 
-/** Wartet, bis keiner der gemeldeten Prozesse mehr lebt (das Beenden der Sitzung darf nach dem Ende kommen). */
-async function checkSurvivors(session: ConformanceSession, seen: Observed): Promise<void> {
-  const pids = treePids(seen.chunks.join(''))
-  expect(pids, 'gemeldete PIDs').toHaveLength(2)
-  await until(() => !pids.some((pid) => session.alive(pid)), `Ende von ${pids.join(', ')}`).catch(() => {
-    expect(
-      pids.filter((pid) => session.alive(pid)),
-      'lebt noch'
-    ).toEqual([])
-  })
-}
-
 async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
   const session = driver.open()
+  let main: Observed | undefined
   try {
     const [cols, rows] = test.size ?? DEFAULT_SIZE
-    const main = observe(session.spawn(test.program, cols, rows))
-    const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows))
+    const tree = test.tree ?? 'session'
+    main = observe(session.spawn(test.program, cols, rows, tree))
+    const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows, tree))
     const run: Run = { session, main, all: other ? [main, other] : [main] }
     for (const step of test.steps ?? []) await playStep(run, step)
     await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
     await sleep(SETTLE_MS)
     await checkTerminal(main, test.expect, printed(test.program, session.workDir))
-    if (test.expect.survivors === 'none') await checkSurvivors(session, main)
+    await checkTree(session, main, test.expect)
     if (other && test.alongside)
       await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
   } finally {
+    // Was den Fall überlebt hat, endet hier hart.
+    const survivor = main && survivorOf(main)
+    if (survivor !== undefined) session.processes?.reap(survivor)
     session.cleanup()
   }
-}
-
-interface RegisterOptions {
-  helper?: boolean
-  /** Welcher Adapter; ein Fall mit `knownGap` für ihn muss scheitern (`it.fails`). */
-  adapter?: Adapter
 }
 
 /**
  * Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer.
  * Fälle mit `needs: helper` laufen nur, wenn der Treiber `helper` meldet.
  */
-export function registerConformance(driver: ConformanceDriver, options: RegisterOptions = {}): void {
+export function registerConformance(
+  driver: ConformanceDriver,
+  options: { helper?: boolean; processes?: boolean } = {}
+): void {
   for (const test of cases.cases as ConformanceCase[]) {
-    if (test.needs === 'helper' && !options.helper) continue
-    const gap = options.adapter && test.knownGap?.[options.adapter]
-    if (gap) it.fails(`${test.name} (bekannte Lücke: ${gap})`, () => runCase(driver, test), 15_000)
-    else it(test.name, () => runCase(driver, test), 15_000)
+    if (test.needs && !options[test.needs]) continue
+    it(test.name, () => runCase(driver, test), 15_000)
   }
 }
 
 export function describeConformance(
   name: string,
   driver: ConformanceDriver,
-  options: RegisterOptions & { skip?: boolean } = {}
+  options: { skip?: boolean; helper?: boolean; processes?: boolean } = {}
 ): void {
   describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
 }
