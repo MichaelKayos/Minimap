@@ -50,14 +50,28 @@ export interface PtyHandle {
    * hangup und terminate bitten den Prozess zu enden, force beendet ihn hart.
    * Der erste Aufruf je Art gilt, jeder weitere ist ohne Wirkung; force wartet
    * auf `started`.
+   *
+   * Zusage über den Prozessbaum (terminal/25, ADR 0018): Hat die App ein
+   * Terminal beendet, lebt spätestens 1 s nach dem ersten `kill` kein Prozess
+   * mehr, den es gestartet hat, auch wenn das Terminal selbst schon geendet hat;
+   * nach `force` sofort. Gilt für Sessions und Shells. Das harte Ende trifft auch
+   * den Prozess des Terminals selbst; die Stufe `force` des Lebenszyklus nach 3 s
+   * kommt darum kaum noch an. Ausgenommen ist, wer sich ausdrücklich löst: unter
+   * Unix mit einer eigenen Sitzung (`setsid`), unter Windows mit
+   * `CREATE_BREAKAWAY_FROM_JOB` oder ein Kind aus den ersten Millisekunden, bevor
+   * die PID feststeht. Der Hintergrunddienst von Claude Code hängt unter Windows
+   * an keinem Terminal (gemessen); unter Unix ist das angenommen (`terminal/54`).
+   * Unter Windows nur mit geladenem Addon; fehlt es, steht das im Protokoll.
+   * Endet ein Terminal von selbst, bleibt, was es gestartet hat.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
   /**
    * Die Prozesse unter dem Prozess des Terminals, nur auf Anfrage, nie laufend
-   * (terminal/49): unter Unix seine Nachkommen, flachste zuerst. Unter Windows
-   * noch `undefined`; der Weg dort ist offen (Ticket terminal/49, Kommentare).
-   * `undefined`: ließ sich nicht feststellen. Nach dem Ende `[]`. Wirft nie und
-   * erfüllt sich binnen 2 s; viele Aufrufe zugleich teilen sich eine Abfrage.
+   * (terminal/49): seine Nachkommen, flachste zuerst. Unter Unix aus `ps` mit
+   * Befehlszeile, viele Aufrufe zugleich teilen sich eine Abfrage; unter Windows
+   * aus seinem Job-Objekt (terminal/25), nur der Dateiname (`node.exe`), ohne
+   * Addon `undefined`. `undefined`: ließ sich nicht feststellen. Nach dem Ende
+   * `[]`. Wirft nie und erfüllt sich binnen 2 s.
    */
   processes(): Promise<readonly PtyProcess[] | undefined>
   /**
@@ -87,12 +101,16 @@ export interface PtyPort {
   spawn(request: PtySpawnRequest): PtyHandle
   /** Bereitet vor, was das erste Terminal sonst abwarten müsste. */
   warmUp(): void
-  /** Ob das Beenden der App auf das Ende der Terminals warten muss. */
+  /**
+   * Ob das Beenden der App auf das Ende der Terminals warten muss. Bei beiden
+   * Adaptern ja: Erst danach beendet `shutdown` die Prozessbäume hart.
+   */
   readonly waitsForExitsOnQuit: boolean
   /**
    * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau
    * einmal, noch während des Aufrufs, mit `host-lost`; danach kommt von ihm
-   * nichts mehr.
+   * nichts mehr. Sein Prozessbaum und jeder, der nach einem `kill` noch auf das
+   * harte Ende wartet, endet dabei sofort (Zusage an `kill`).
    */
   shutdown(): void
 }

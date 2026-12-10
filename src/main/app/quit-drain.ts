@@ -1,8 +1,8 @@
 /**
  * Die Terminals beim Ende der App, zwei Schritte des Ablaufs beim
  * Beenden (`quit-flow.ts`): Zuerst enden alle `attach`-Prozesse. Muss der PTY-Port
- * vor seinem Schließen auf sie warten (unter Windows, `waitsForExitsOnQuit`),
- * wartet das Beenden höchstens `waitMs` ab dem Trennen. Danach endet die App,
+ * vor seinem Schließen auf sie warten (`waitsForExitsOnQuit`, seit terminal/25
+ * auf allen Systemen), wartet das Beenden höchstens `waitMs` ab dem Trennen. Danach endet die App,
  * auch wenn ein Terminal nicht geantwortet hat; sonst bliebe ein Prozess ohne
  * Fenster zurück.
  */
@@ -10,7 +10,7 @@ import type { PtyPort } from '../ports/pty'
 import type { Shutdown } from './lifecycle'
 
 interface QuitDrainDependencies {
-  /** Unter macOS und Linux wartet nichts: Der Port hält keinen eigenen Prozess. */
+  /** Ob gewartet wird, sagt der Port; ein Port ohne eigene Prozesse wartet nicht. */
   pty: Pick<PtyPort, 'waitsForExitsOnQuit'>
   detachAll(): void
   pendingExits(): Promise<void>[]

@@ -1,6 +1,18 @@
 import type { IPtyForkOptions } from 'node-pty'
 import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
+import type { ContainedJob, JobProcess, JobsUnavailable, ProcessJobs } from './job-object'
+
+/**
+ * Ein Prozess unter dem Prozess eines Terminals (Ticket 49 wird daraus
+ * `PtyProcess`). `command` ist nur der Dateiname des Programms, etwa
+ * `node.exe`; die Befehlszeile läse nur der fremde Prozess selbst.
+ */
+export interface TreeProcess {
+  pid: number
+  ppid?: number
+  command: string
+}
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
 export type PtyRequest =
@@ -12,9 +24,13 @@ export type PtyRequest =
   | { kind: 'kill'; id: number }
   /** Zweite Stufe: Der Prozess endet nicht. Ein zweites `kill` der PTY ließe den Helfer abstürzen (#983). */
   | { kind: 'force'; id: number }
+  /** Welche Prozesse unter dem Prozess des Terminals laufen (Job-Objekt, terminal/25). Antwort mit `request`. */
+  | { kind: 'processes'; id: number; request: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
-type SwallowedErrors = Partial<Record<'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'force' | 'socket', number>>
+type SwallowedErrors = Partial<
+  Record<'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'force' | 'socket' | 'job', number>
+>
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
@@ -39,12 +55,25 @@ export type PtyMessage =
       killed: boolean
       swallowed?: SwallowedErrors
     }
-  /** Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY. */
-  | { kind: 'hello'; nodePty: string; conpty: { present: boolean; path: string } }
+  /**
+   * Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY,
+   * und ob es Job-Objekte gibt (terminal/25); ohne sie gilt die Zusage über den Prozessbaum nicht.
+   */
+  | {
+      kind: 'hello'
+      nodePty: string
+      conpty: { present: boolean; path: string }
+      jobs: { loaded: true } | ({ loaded: false } & JobsUnavailable)
+    }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
   /** `spawn` warf. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
   | { kind: 'open-failed'; id: number; error: string }
+  /**
+   * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
+   * Prozess des Terminals; ohne Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
+   */
+  | { kind: 'processes'; request: number; processes?: TreeProcess[] }
   /** Eine Ausnahme, die den Helfer beendet. Kommt vor seinem Ende. */
   | { kind: 'fatal'; stack: string }
 
@@ -72,6 +101,8 @@ interface PtyHostDependencies {
   /** Ob das mitgelieferte ConPTY da ist. */
   conpty(): { present: boolean; path: string }
   killProcess(pid: number): void
+  /** Ein Job-Objekt je Terminal (terminal/25); fehlt das Addon, ohne. */
+  jobs?: ProcessJobs
   /** Bündeln (Feinschliff 08, `outputBatcher`): so viele ms je Terminal. */
   batchMs: number
 }
@@ -101,7 +132,16 @@ interface Running {
   output: boolean
   swallowed: SwallowedErrors
   batch: OutputBatcher
+  /** Das Job-Objekt des Prozessbaums, sobald die PID feststeht (terminal/25). */
+  job?: ContainedJob | undefined
+  /** Ob die Aufnahme ins Job-Objekt schon versucht wurde; nur einmal. */
+  jobTried: boolean
+  /** Bis zum harten Ende des Baums nach dem ersten Beenden. */
+  treeTimer?: ReturnType<typeof setTimeout>
 }
+
+/** So lange nach dem ersten Beenden durch die App endet der ganze Baum hart (Plan Shell, Entscheidung 15). */
+export const TREE_KILL_AFTER_MS = 1_000
 
 /**
  * Alle PTYs eines Fensters und der App in einem Prozess. Jede Nachricht trägt
@@ -120,6 +160,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    * Ausgabe des Programms. So ist „erste Ausgabe“ die von `claude`.
    */
   function output(id: number, terminal: Running, data: string): void {
+    // Die PID steht vor der ersten Ausgabe (dem Vorspann des ConPTY) fest.
+    contain(terminal)
     if (terminal.flow === 'draining') {
       terminal.flow = 'reading'
       // Erst im nächsten Durchlauf: Der Socket liest dann schon weiter.
@@ -159,9 +201,11 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         prologue: '',
         output: false,
         swallowed: {},
-        batch
+        batch,
+        jobTried: false
       }
       running.set(id, terminal)
+      contain(terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
       pty.onError(() => {
@@ -171,6 +215,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       pty.onExit((exit) => {
         running.delete(id)
         terminal.closing?.()
+        // Von selbst geendet: Was es gestartet hat, bleibt. Nach einem Beenden der App endet es mit dem Zeitgeber.
+        if (!terminal.killed) releaseTree(terminal)
         // Das letzte Stück geht sofort, vor dem Ende.
         terminal.batch.end()
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
@@ -181,6 +227,33 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       send({ kind: 'open-failed', id, error: String(error) })
       send({ kind: 'exit', id, exitCode: 1, beforeOutput: true, killed: false })
     }
+  }
+
+  /**
+   * Nimmt den Prozess in ein eigenes Job-Objekt, sobald seine PID feststeht.
+   * Was er vorher gestartet hat, gehört nicht dazu: Unter der Beta steht die PID
+   * erst nach dem Start des Prozesses fest (gemessen rund 250 ms nach `spawn`).
+   */
+  function contain(terminal: Running): void {
+    const { jobs } = dependencies
+    if (!jobs || terminal.jobTried || terminal.pty.pid <= 0) return
+    terminal.jobTried = true
+    const contained = jobs.contain(terminal.pty.pid)
+    if ('job' in contained) terminal.job = contained.job
+    else terminal.swallowed.job = (terminal.swallowed.job ?? 0) + 1
+  }
+
+  /** Beendet den ganzen Baum hart, höchstens einmal. */
+  function endTree(terminal: Running): void {
+    clearTimeout(terminal.treeTimer)
+    terminal.job?.terminate()
+    terminal.job = undefined
+  }
+
+  function releaseTree(terminal: Running): void {
+    clearTimeout(terminal.treeTimer)
+    terminal.job?.release()
+    terminal.job = undefined
   }
 
   /**
@@ -228,28 +301,53 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
 
   /** Je Art einer Nachricht an ein laufendes Terminal, was der Helfer tut. */
   const actions: {
-    [K in Exclude<PtyRequest['kind'], 'start'>]: (terminal: Running, request: Extract<PtyRequest, { kind: K }>) => void
+    [K in Exclude<PtyRequest['kind'], 'start' | 'processes'>]: (
+      terminal: Running,
+      request: Extract<PtyRequest, { kind: K }>
+    ) => void
   } = {
     write: (terminal, request) => terminal.pty.write(request.data),
     resize: (terminal, request) => terminal.pty.resize(request.cols, request.rows),
     pause: (terminal) => flow(terminal, 'pause'),
     resume: (terminal) => flow(terminal, 'resume'),
-    kill(terminal, request) {
-      terminal.killed = true
-      killOnce(request.id, terminal)
-    },
-    force(terminal, request) {
-      terminal.killed = true
-      // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
-      // träfe den Helfer selbst und mit ihm alle Terminals.
-      if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
-      else killOnce(request.id, terminal)
+    kill: (terminal, request) => end(request.id, terminal, 'kill'),
+    force: (terminal, request) => end(request.id, terminal, 'force')
+  }
+
+  /**
+   * Das Beenden durch die App: die PTY oder der Prozess, dazu der ganze Baum
+   * (terminal/25). Die Sekunde bis zum harten Ende des Baums zählt ab dem
+   * ersten Beenden, auch wenn `killOnce` das Schließen noch aufschiebt, bis die
+   * PTY wieder liest (terminal/42).
+   */
+  function end(id: number, terminal: Running, kind: 'kill' | 'force'): void {
+    terminal.killed = true
+    contain(terminal)
+    if (kind === 'force') endTree(terminal)
+    else terminal.treeTimer ??= setTimeout(() => endTree(terminal), TREE_KILL_AFTER_MS)
+    if (kind === 'kill') killOnce(id, terminal)
+    // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
+    // träfe den Helfer selbst und mit ihm alle Terminals.
+    else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
+    else killOnce(id, terminal)
+  }
+
+  function processes(request: Extract<PtyRequest, { kind: 'processes' }>): void {
+    const terminal = running.get(request.id)
+    let found: readonly JobProcess[] | undefined
+    try {
+      found = terminal?.job?.processes()
+    } catch {
+      found = undefined
     }
+    const tree = terminal && found && descendants(terminal.pty.pid, found)
+    send({ kind: 'processes', request: request.request, ...(tree && { processes: tree }) })
   }
 
   return {
     handle(request) {
       if (request.kind === 'start') return start(request)
+      if (request.kind === 'processes') return processes(request)
       const terminal = running.get(request.id)
       if (!terminal) return
       try {
@@ -261,6 +359,28 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       }
     }
   }
+}
+
+/** Der Dateiname aus dem Pfad eines Programms. */
+const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1)
+
+/**
+ * Die Prozesse des Jobs ohne `root`, die flachsten zuerst: erst die Kinder von
+ * `root`, dann deren Kinder. Wessen Eltern schon geendet haben, kommt danach.
+ */
+export function descendants(root: number, found: readonly JobProcess[]): TreeProcess[] {
+  const rest = found.filter((process) => process.pid !== root)
+  const ordered: JobProcess[] = []
+  let parents = new Set([root])
+  while (parents.size) {
+    const level = rest.filter(
+      (process) => process.ppid !== undefined && parents.has(process.ppid) && !ordered.includes(process)
+    )
+    ordered.push(...level)
+    parents = new Set(level.map((process) => process.pid))
+  }
+  ordered.push(...rest.filter((process) => !ordered.includes(process)))
+  return ordered.map(({ pid, ppid, name }) => ({ pid, ...(ppid !== undefined && { ppid }), command: fileName(name) }))
 }
 
 interface FatalExitDependencies {

@@ -64,6 +64,10 @@ win:
     extraResources:
       - from: build/licenses
         to: licenses
+      # Job-Objekt je Terminal (terminal/25, ADR 0018): der Prebuild, außerhalb des asar-Archivs.
+      # Der Helfer lädt ihn aus resources/job-object (`jobObjectAddon` in win32/pty.ts).
+      - from: native/job-object/prebuilds/win32-x64/job_object.node
+        to: job-object/job_object.node
 # Linux: ein Ordner zum Starten (dist/linux-unpacked/minimap) und ein AppImage.
 # Wie unter Windows die volle Liste, damit nicht das ganze Repository ins Paket kommt.
 linux:

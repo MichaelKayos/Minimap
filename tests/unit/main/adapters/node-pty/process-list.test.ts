@@ -7,8 +7,12 @@ import {
   sharedProcessList,
   type ListProcesses
 } from '../../../../../src/main/adapters/node-pty/process-list'
+import type { SessionProcesses } from '../../../../../src/main/adapters/node-pty/session-groups'
 import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
 import { shellProgram } from '../../../../../src/shared/terminal/shell-program'
+
+/** Keine Sitzung, die beendet würde (terminal/25): Diese Tests fragen nur nach Prozessen. */
+const noGroups: SessionProcesses = { groups: async () => [], groupsNow: () => [], kill() {} }
 
 describe('Prozesse unter der Shell aus der Prozessliste (fixtures/shell-program, terminal/49)', () => {
   it.each(table.cases)('$system: $note', ({ ps, shellPid, expected, program }) => {
@@ -74,13 +78,13 @@ const ps = [
 describe('PTY unter Unix: die Prozesse unter dem Terminal (terminal/49)', () => {
   it('nennt die Nachkommen der Shell; zwei Shells zugleich kosten ein ps', async () => {
     const list = vi.fn<ListProcesses>(async () => ps)
-    const port = unixPty(log, nodePty(200).spawn, list)
-    const other = unixPty(log, nodePty(300).spawn, list)
+    const port = unixPty(log, nodePty(200).spawn, noGroups, list)
+    const other = unixPty(log, nodePty(300).spawn, noGroups, list)
     const [busy, idle] = [port.spawn(request), other.spawn(request)]
     expect(await busy.processes()).toEqual([{ command: 'npm run dev' }])
     expect(await idle.processes()).toEqual([])
 
-    const shared = unixPty(log, nodePty(200).spawn, list)
+    const shared = unixPty(log, nodePty(200).spawn, noGroups, list)
     list.mockClear()
     const [a, b] = [shared.spawn(request), shared.spawn(request)]
     await Promise.all([a.processes(), b.processes()])
@@ -89,12 +93,12 @@ describe('PTY unter Unix: die Prozesse unter dem Terminal (terminal/49)', () => 
 
   it('ohne ps oder ohne PID: nicht feststellbar', async () => {
     expect(
-      await unixPty(log, nodePty(200).spawn, async () => undefined)
+      await unixPty(log, nodePty(200).spawn, noGroups, async () => undefined)
         .spawn(request)
         .processes()
     ).toBeUndefined()
     expect(
-      await unixPty(log, nodePty(undefined).spawn, async () => ps)
+      await unixPty(log, nodePty(undefined).spawn, noGroups, async () => ps)
         .spawn(request)
         .processes()
     ).toBeUndefined()
@@ -103,7 +107,7 @@ describe('PTY unter Unix: die Prozesse unter dem Terminal (terminal/49)', () => 
   it('nach dem Ende keine Prozesse, ohne ps', async () => {
     const list = vi.fn<ListProcesses>(async () => ps)
     const node = nodePty(200)
-    const pty = unixPty(log, node.spawn, list).spawn(request)
+    const pty = unixPty(log, node.spawn, noGroups, list).spawn(request)
     node.exit()
     await vi.waitFor(() => expect(pty.processes()).resolves.toEqual([]))
     expect(list).not.toHaveBeenCalled()

@@ -68,7 +68,7 @@ export interface AppParts {
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
    */
-  pty(log: Logger): PtyPort
+  pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
@@ -180,7 +180,7 @@ function build(
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log)
+  const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
   const scopes = createWindowScopes(log.error)

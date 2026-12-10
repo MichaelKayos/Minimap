@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für shellProgram() aus src/shared/terminal/shell-program.ts (terminal/49): Läuft in einer Shell gerade ein Programm? processes sind die Prozesse unter der Shell, wie die PTY sie nennt (PtyProcess im Port), flachste bzw. älteste zuerst; null heißt nicht feststellbar. system sagt nur, woher die Liste stammt: Unix nennt die Befehlszeile (ps args). Unter Windows ist der Weg offen (Kommentare in Ticket terminal/49); die Fälle mit system win32 zeigen, wie Namen und Befehlszeilen von dort gelesen würden. Mit dem Namen allein ist eine Shell zum Tippen nicht von einer mit Skript zu unterscheiden und zählt nicht.",
+  "about": "Fälle für shellProgram() aus src/shared/terminal/shell-program.ts (terminal/49): Läuft in einer Shell gerade ein Programm? processes sind die Prozesse unter der Shell, wie die PTY sie nennt (PtyProcess im Port), flachste bzw. älteste zuerst; null heißt nicht feststellbar. system sagt nur, woher die Liste stammt: Unix nennt die Befehlszeile (ps args). Windows nennt aus dem Job-Objekt des Terminals (terminal/25) nur den Dateinamen (node.exe); die Fälle mit Befehlszeile unter win32 zeigen, wie eine von dort gelesen würde. Mit dem Namen allein ist eine Shell zum Tippen nicht von einer mit Skript zu unterscheiden und zählt nicht.",
   "cases": [
     {
       "note": "nichts unter der Shell: kein Programm",
@@ -93,6 +93,18 @@
       "system": "win32",
       "processes": [{ "command": "" }, { "command": "ping.exe" }],
       "expected": { "running": true, "command": "ping.exe" }
+    },
+    {
+      "note": "Windows aus dem Job-Objekt: npm als cmd.exe ohne Befehlszeile zählt nicht, node.exe darunter zählt",
+      "system": "win32",
+      "processes": [{ "command": "cmd.exe" }, { "command": "powershell.exe" }, { "command": "node.exe" }],
+      "expected": { "running": true, "command": "node.exe" }
+    },
+    {
+      "note": "Windows aus dem Job-Objekt: nur eine Shell darunter, ohne Befehlszeile: kein Programm (Grenze der Dateinamen)",
+      "system": "win32",
+      "processes": [{ "command": "cmd.exe" }],
+      "expected": { "running": false }
     },
     {
       "note": "nur Prozesse ohne Namen: läuft, ohne Namen",

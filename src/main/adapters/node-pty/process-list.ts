@@ -24,13 +24,14 @@ export const listProcesses: ListProcesses = () =>
   new Promise((resolve) => {
     execFile(
       'ps',
-      ['-A', '-ww', '-o', 'pid=,ppid=,args='],
+      // Je Spalte ein eigenes `-o`: Nach POSIX und unter macOS gilt nach `=` der Rest als Überschrift (wie `session-groups.ts`).
+      ['-A', '-ww', '-o', 'pid=', '-o', 'ppid=', '-o', 'args='],
       { timeout: LIST_LIMIT_MS, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout) => resolve(error ? undefined : stdout)
     )
   })
 
-/** Liest die Ausgabe von `ps -o pid=,ppid=,args=`; unlesbare Zeilen fallen weg. */
+/** Liest die Ausgabe von `ps -o pid= -o ppid= -o args=`; unlesbare Zeilen fallen weg. */
 export function parseProcessList(text: string): ProcessRow[] {
   return text.split('\n').flatMap((line) => {
     const match = /^\s*(\d+)\s+(\d+)\s?(.*)$/.exec(line)
