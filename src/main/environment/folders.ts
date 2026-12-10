@@ -27,7 +27,7 @@ async function subfoldersOf(
   // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
   return (Array.isArray(entries) ? entries : [])
     .filter((entry) => entry.kind === 'folder')
-    .map((entry) => entryPath(join(folder, entry.name)))
+    .map((entry) => entryPath(folder, entry.name))
     .sort((a, b) => a.localeCompare(b))
 }
 

@@ -24,19 +24,19 @@ async function pollWith(stdout: string, polls: number) {
 const known = { sessionId: 's1', kind: 'background', status: 'busy', state: 'working' }
 
 it('protokolliert eine erfundene unbekannte Art genau einmal, ohne Inhalt, und ändert die Anzeige nicht', async () => {
-  const withInvented = JSON.stringify([{ ...known, kind: 'geheimer-wert-xyz' }])
-  const plain = JSON.stringify([{ ...known, kind: 'background' }])
-  const invented = await pollWith(withInvented, 4)
-  const normal = await pollWith(plain, 4)
+  const invented = { sessionId: 's2', kind: 'geheimer-wert-xyz', status: 'busy', state: 'working' }
+  const withInvented = await pollWith(JSON.stringify([known, invented]), 4)
+  const without = await pollWith(JSON.stringify([known]), 4)
 
-  expect(invented.log.info).toHaveBeenCalledTimes(1)
-  expect(invented.log.info).toHaveBeenCalledWith('Abweichung von Claude Code', { kind: 'unknown-kind', count: 1 })
-  expect(JSON.stringify(invented.log.info.mock.calls)).not.toContain('geheimer-wert-xyz')
-  expect(normal.log.info).not.toHaveBeenCalled()
-  // Die Anzeige bleibt, wie sie ohne Protokoll wäre: Status aus `busy`, nur der Ort fehlt bei der unbekannten Art.
-  expect(invented.changed).toHaveBeenCalledTimes(1)
-  expect(invented.watch.activityOf('s1')).toMatchObject({ status: 'running', location: undefined })
-  expect(normal.watch.activityOf('s1')).toMatchObject({ status: 'running', location: 'background' })
+  expect(withInvented.log.info).toHaveBeenCalledTimes(1)
+  expect(withInvented.log.info).toHaveBeenCalledWith('Abweichung von Claude Code', { kind: 'unknown-kind', count: 1 })
+  expect(JSON.stringify(withInvented.log.info.mock.calls)).not.toContain('geheimer-wert-xyz')
+  expect(without.log.info).not.toHaveBeenCalled()
+  // Dieselbe Eingabe mit und ohne die unbekannte Zeile: Die bekannte Session sieht gleich aus.
+  expect(withInvented.watch.activityOf('s1')).toEqual(without.watch.activityOf('s1'))
+  expect(withInvented.watch.activityOf('s1')).toMatchObject({ status: 'running', location: 'background' })
+  // Die unbekannte Art behält den Status aus `busy`; nur der Ort fehlt.
+  expect(withInvented.watch.activityOf('s2')).toMatchObject({ status: 'running', location: undefined })
 })
 
 it('zählt unbekannte Status, Zustände und unlesbare Zeilen je Art einmal', async () => {

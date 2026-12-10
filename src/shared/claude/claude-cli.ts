@@ -66,12 +66,7 @@ export function attachIdFrom(value: unknown): AttachId | undefined {
 
 // --- Lesen der Ausgabe ------------------------------------------------------
 
-/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg. */
-export function parseAgents(output: string, text: Messages): ListedAgent[] {
-  return readAgents(output, text).agents
-}
-
-/** Wie `parseAgents`, dazu die Zahl der Einträge, die dabei wegfielen (für das Protokoll, ohne Inhalt). */
+/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg; ihre Zahl steht dabei (für das Protokoll, ohne Inhalt). */
 export function readAgents(output: string, text: Messages): { agents: ListedAgent[]; unreadable: number } {
   const data: unknown = JSON.parse(output)
   if (!Array.isArray(data)) throw new Error(text.failures.common.agentsNoList)
