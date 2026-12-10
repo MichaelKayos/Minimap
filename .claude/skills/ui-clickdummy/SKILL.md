@@ -54,4 +54,9 @@ Every decision the user takes during iteration goes into the area's `spec.md` as
 
 ## Follow-up
 
-Once the user accepts the clickdummy, close its ticket and offer the implementation of the next ticket with the `implement-ticket` skill, naming that ticket and its open blockers.
+Once the user accepts the clickdummy, close its ticket. Then ask the user with `AskUserQuestion` how to go on:
+
+1. **Build the whole feature now (Recommended):** the `implement-feature` skill builds every ticket of the area in parallel waves, then verifies, reviews and polishes the whole, up to the review column.
+2. **Hand over to the Autopilot:** the `ready-for-orchestrator` skill checks every ticket of the area and hands the ready ones to the Autopilot.
+3. **Build one ticket:** the `implement-ticket` skill for the next ticket, naming that ticket and its open blockers.
+4. **Another round:** keep iterating the clickdummy.
