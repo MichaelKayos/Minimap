@@ -3,9 +3,11 @@ import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/d
 import {
   fatalExit,
   ptyHost,
+  TREE_KILL_AFTER_MS,
   type FakeablePty,
   type PtyMessage
 } from '../../../../../../src/main/adapters/node-pty/win32/host'
+import type { ProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {
@@ -39,11 +41,31 @@ function fakePty(pid: number) {
   return pty satisfies FakeablePty & object
 }
 
-function setup(pid = (index: number) => 100 + index) {
+/** Job-Objekte zum Zusehen: welche PIDs hineinkamen und was mit jedem Job geschah (terminal/25). */
+function fakeJobs(fails = false) {
+  const contained: number[] = []
+  const events: string[] = []
+  const jobs: ProcessJobs = {
+    contain(pid) {
+      contained.push(pid)
+      if (fails) return { error: 5 }
+      return {
+        job: {
+          terminate: () => void events.push(`terminate ${pid}`),
+          release: () => void events.push(`release ${pid}`)
+        }
+      }
+    }
+  }
+  return { jobs, contained, events }
+}
+
+function setup(pid = (index: number) => 100 + index, jobs?: ProcessJobs) {
   const sent: PtyMessage[] = []
   const ptys: ReturnType<typeof fakePty>[] = []
   const killProcess = vi.fn()
   const host = ptyHost({
+    ...(jobs && { jobs }),
     send: (message) => sent.push(message),
     spawn: () => {
       const pty = fakePty(pid(ptys.length))
@@ -402,5 +424,84 @@ describe('Absturz des Helfers (Nachlauf 02)', () => {
       defer: (run) => run()
     })
     expect(exit).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('Job-Objekt je Terminal (terminal/25)', () => {
+  it('nimmt den Prozess auf, sobald die PID feststeht: unter der Beta mit der ersten Ausgabe, nur einmal', () => {
+    const { jobs, contained } = fakeJobs()
+    let pid = 0
+    const { ptys, start } = setup(() => 0, jobs)
+    start(1)
+    expect(contained).toEqual([])
+    ptys[0]!.pid = pid = 4711
+    ptys[0]!.output('\x1b[?25l')
+    ptys[0]!.output('mehr')
+    expect(contained).toEqual([pid])
+  })
+
+  it('steht die PID schon beim Start fest, gleich dort', () => {
+    const { jobs, contained } = fakeJobs()
+    const { start } = setup(() => 200, jobs)
+    start(1)
+    expect(contained).toEqual([200])
+  })
+
+  it('nach kill endet der ganze Baum 1 s später hart, auch wenn der Prozess schon geendet hat', () => {
+    vi.useFakeTimers()
+    try {
+      const { jobs, events } = fakeJobs()
+      const { host, ptys, start } = setup(() => 200, jobs)
+      start(1)
+      host.handle({ kind: 'kill', id: 1 })
+      ptys[0]!.end(0)
+      vi.advanceTimersByTime(TREE_KILL_AFTER_MS - 1)
+      expect(events).toEqual([])
+      vi.advanceTimersByTime(1)
+      expect(events).toEqual(['terminate 200'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('force beendet den ganzen Baum sofort und nur einmal, dazu den Prozess', () => {
+    vi.useFakeTimers()
+    try {
+      const { jobs, events } = fakeJobs()
+      const { host, start, killProcess } = setup(() => 200, jobs)
+      start(1)
+      host.handle({ kind: 'kill', id: 1 })
+      host.handle({ kind: 'force', id: 1 })
+      expect(events).toEqual(['terminate 200'])
+      expect(killProcess).toHaveBeenCalledWith(200)
+      vi.advanceTimersByTime(TREE_KILL_AFTER_MS)
+      expect(events).toEqual(['terminate 200'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('endet der Prozess von selbst, gibt der Helfer den Job frei: Was er gestartet hat, bleibt', () => {
+    vi.useFakeTimers()
+    try {
+      const { jobs, events } = fakeJobs()
+      const { ptys, start } = setup(() => 200, jobs)
+      start(1)
+      ptys[0]!.end(0)
+      vi.advanceTimersByTime(TREE_KILL_AFTER_MS)
+      expect(events).toEqual(['release 200'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('scheitert die Aufnahme, läuft das Terminal wie vorher, und das Ende nennt es', () => {
+    const { jobs } = fakeJobs(true)
+    const { host, sent, ptys, start, killProcess } = setup(() => 200, jobs)
+    start(1)
+    host.handle({ kind: 'force', id: 1 })
+    expect(killProcess).toHaveBeenCalledWith(200)
+    ptys[0]!.end(1)
+    expect(sent.at(-1)).toMatchObject({ kind: 'exit', id: 1, killed: true, swallowed: { job: 1 } })
   })
 })

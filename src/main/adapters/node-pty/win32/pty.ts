@@ -11,7 +11,8 @@
  * Fehler beim Start sind Fakten im `PtyExit`; den Text im Terminal baut der
  * Aufrufer mit `terminalNotice` (`src/shared/terminal-notice.ts`).
  */
-import { utilityProcess, type UtilityProcess } from 'electron'
+import { join } from 'node:path'
+import { app, utilityProcess, type UtilityProcess } from 'electron'
 import { timeOperation } from '../../../../shared/util/timing'
 import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyPort } from '../../../ports/pty'
@@ -64,6 +65,16 @@ function slot<T>() {
   }
 }
 
+/**
+ * Das Addon für das Job-Objekt (terminal/25): im Paket unter `resources/job-object/`
+ * (`extraResources` in `electron-builder.yml`), beim Entwickeln der Prebuild im Repository.
+ */
+function jobObjectAddon(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'job-object', 'job_object.node')
+    : join(app.getAppPath(), 'native', 'job-object', 'prebuilds', 'win32-x64', 'job_object.node')
+}
+
 export function windowsPty(log: Logger): PtyPort {
   let helper: Helper | undefined
   let stopping = false
@@ -76,8 +87,11 @@ export function windowsPty(log: Logger): PtyPort {
       log.info('ConPTY-Helfer gestartet', {
         nodePty: message.nodePty,
         conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
-        ...(message.conpty.present ? {} : { missing: message.conpty.path })
+        ...(message.conpty.present ? {} : { missing: message.conpty.path }),
+        jobObject: message.jobs.loaded ? 'geladen' : message.jobs.reason
       })
+      // Ohne Job-Objekt lebt nach dem Beenden weiter, was sich von der Pseudokonsole gelöst hat (terminal/25).
+      if (!message.jobs.loaded) log.error('Job-Objekt fehlt, Prozessbäume enden nicht ganz', message.jobs.detail)
     } else if (message.kind === 'fatal') {
       log.error('ConPTY-Helfer: Ausnahme', message.stack)
     } else if (message.kind === 'conpty-missing') {
@@ -131,7 +145,7 @@ export function windowsPty(log: Logger): PtyPort {
     stopping = false
     // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll. stdout
     // liest niemand; eine Leitung dafür könnte volllaufen und den Helfer anhalten.
-    const child = utilityProcess.fork(helperPath, [], {
+    const child = utilityProcess.fork(helperPath, [jobObjectAddon()], {
       serviceName: 'Minimap ConPTY',
       stdio: ['ignore', 'ignore', 'pipe']
     })

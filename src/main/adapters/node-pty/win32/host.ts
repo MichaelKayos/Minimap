@@ -1,6 +1,7 @@
 import type { IPtyForkOptions } from 'node-pty'
 import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
+import type { ContainedJob, JobsUnavailable, ProcessJobs } from './job-object'
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
 export type PtyRequest =
@@ -14,7 +15,9 @@ export type PtyRequest =
   | { kind: 'force'; id: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
-type SwallowedErrors = Partial<Record<'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'force' | 'socket', number>>
+type SwallowedErrors = Partial<
+  Record<'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'force' | 'socket' | 'job', number>
+>
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
@@ -39,8 +42,16 @@ export type PtyMessage =
       killed: boolean
       swallowed?: SwallowedErrors
     }
-  /** Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY. */
-  | { kind: 'hello'; nodePty: string; conpty: { present: boolean; path: string } }
+  /**
+   * Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY,
+   * und ob es Job-Objekte gibt (terminal/25); ohne sie gilt die Zusage über den Prozessbaum nicht.
+   */
+  | {
+      kind: 'hello'
+      nodePty: string
+      conpty: { present: boolean; path: string }
+      jobs: { loaded: true } | ({ loaded: false } & JobsUnavailable)
+    }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
   /** `spawn` warf. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
@@ -72,6 +83,8 @@ interface PtyHostDependencies {
   /** Ob das mitgelieferte ConPTY da ist. */
   conpty(): { present: boolean; path: string }
   killProcess(pid: number): void
+  /** Ein Job-Objekt je Terminal (terminal/25); fehlt das Addon, ohne. */
+  jobs?: ProcessJobs
   /** Bündeln (Feinschliff 08, `outputBatcher`): so viele ms je Terminal. */
   batchMs: number
 }
@@ -88,7 +101,16 @@ interface Running {
   output: boolean
   swallowed: SwallowedErrors
   batch: OutputBatcher
+  /** Das Job-Objekt des Prozessbaums, sobald die PID feststeht (terminal/25). */
+  job?: ContainedJob | undefined
+  /** Ob die Aufnahme ins Job-Objekt schon versucht wurde; nur einmal. */
+  jobTried: boolean
+  /** Bis zum harten Ende des Baums nach dem ersten Beenden. */
+  treeTimer?: ReturnType<typeof setTimeout>
 }
+
+/** So lange nach dem ersten Beenden durch die App endet der ganze Baum hart (Plan Shell, Entscheidung 15). */
+export const TREE_KILL_AFTER_MS = 1_000
 
 /**
  * Alle PTYs eines Fensters und der App in einem Prozess. Jede Nachricht trägt
@@ -107,6 +129,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    * Ausgabe des Programms. So ist „erste Ausgabe“ die von `claude`.
    */
   function output(id: number, terminal: Running, data: string): void {
+    // Die PID steht vor der ersten Ausgabe (dem Vorspann des ConPTY) fest.
+    contain(terminal)
     if (!terminal.output) {
       const prologue = conptyPrologue(data)
       if (prologue) {
@@ -132,8 +156,18 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
       const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
       const batch = outputBatcher((data) => send({ kind: 'data', id, data }), dependencies.batchMs)
-      const terminal: Running = { pty, killed: false, closed: false, prologue: '', output: false, swallowed: {}, batch }
+      const terminal: Running = {
+        pty,
+        killed: false,
+        closed: false,
+        prologue: '',
+        output: false,
+        swallowed: {},
+        batch,
+        jobTried: false
+      }
       running.set(id, terminal)
+      contain(terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
       pty.onError(() => {
@@ -142,6 +176,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       })
       pty.onExit((exit) => {
         running.delete(id)
+        // Von selbst geendet: Was es gestartet hat, bleibt. Nach einem Beenden der App endet es mit dem Zeitgeber.
+        if (!terminal.killed) releaseTree(terminal)
         // Das letzte Stück geht sofort, vor dem Ende.
         terminal.batch.end()
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
@@ -152,6 +188,33 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       send({ kind: 'open-failed', id, error: String(error) })
       send({ kind: 'exit', id, exitCode: 1, beforeOutput: true, killed: false })
     }
+  }
+
+  /**
+   * Nimmt den Prozess in ein eigenes Job-Objekt, sobald seine PID feststeht.
+   * Was er vorher gestartet hat, gehört nicht dazu: Unter der Beta steht die PID
+   * erst nach dem Start des Prozesses fest (gemessen rund 250 ms nach `spawn`).
+   */
+  function contain(terminal: Running): void {
+    const { jobs } = dependencies
+    if (!jobs || terminal.jobTried || terminal.pty.pid <= 0) return
+    terminal.jobTried = true
+    const contained = jobs.contain(terminal.pty.pid)
+    if ('job' in contained) terminal.job = contained.job
+    else terminal.swallowed.job = (terminal.swallowed.job ?? 0) + 1
+  }
+
+  /** Beendet den ganzen Baum hart, höchstens einmal. */
+  function endTree(terminal: Running): void {
+    clearTimeout(terminal.treeTimer)
+    terminal.job?.terminate()
+    terminal.job = undefined
+  }
+
+  function releaseTree(terminal: Running): void {
+    clearTimeout(terminal.treeTimer)
+    terminal.job?.release()
+    terminal.job = undefined
   }
 
   /** Das eine `kill` der PTY. Ein zweites ließe den Helfer abstürzen (#983). */
@@ -173,6 +236,9 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         else if (request.kind === 'resume') terminal.pty.resume()
         else {
           terminal.killed = true
+          contain(terminal)
+          if (request.kind === 'force') endTree(terminal)
+          else terminal.treeTimer ??= setTimeout(() => endTree(terminal), TREE_KILL_AFTER_MS)
           if (request.kind === 'kill') killOnce(terminal)
           // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
           // träfe den Helfer selbst und mit ihm alle Terminals.

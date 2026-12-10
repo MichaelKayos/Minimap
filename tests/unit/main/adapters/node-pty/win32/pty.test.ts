@@ -9,16 +9,19 @@ type Helper = EventEmitter & {
 }
 const forks = vi.hoisted(() => [] as unknown[])
 const forkOptions = vi.hoisted(() => [] as unknown[])
+const forkArgs = vi.hoisted(() => [] as string[][])
 /** Lässt den nächsten Start des Helfers scheitern. */
 const forkFails = vi.hoisted(() => ({ next: false }))
 vi.mock('electron', () => ({
+  app: { isPackaged: false, getAppPath: () => '/app' },
   utilityProcess: {
-    fork: (_path: string, _args: string[], options: unknown) => {
+    fork: (_path: string, args: string[], options: unknown) => {
       if (forkFails.next) {
         forkFails.next = false
         throw new Error('fork kaputt')
       }
       forkOptions.push(options)
+      forkArgs.push(args)
       const process = Object.assign(new EventEmitter(), {
         postMessage: vi.fn(),
         kill: vi.fn(),
@@ -224,10 +227,16 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
 
   it('schreibt Version und ConPTY, Absturz-Stack, open-failed und verschluckte Fehler ins Protokoll', () => {
     port.warmUp()
-    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: true, path: 'conpty.dll' } })
+    helper().emit('message', {
+      kind: 'hello',
+      nodePty: '1.2.0-beta.19',
+      conpty: { present: true, path: 'conpty.dll' },
+      jobs: { loaded: true }
+    })
     expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
       nodePty: '1.2.0-beta.19',
-      conpty: 'mitgeliefert'
+      conpty: 'mitgeliefert',
+      jobObject: 'geladen'
     })
     helper().emit('message', { kind: 'fatal', stack: 'Error: kaputt\n    at x' })
     expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer: Ausnahme', 'Error: kaputt\n    at x')
@@ -255,12 +264,14 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     helper().emit('message', {
       kind: 'hello',
       nodePty: '1.2.0-beta.19',
-      conpty: { present: false, path: 'conpty.dll' }
+      conpty: { present: false, path: 'conpty.dll' },
+      jobs: { loaded: true }
     })
     expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
       nodePty: '1.2.0-beta.19',
       conpty: 'eingebaut',
-      missing: 'conpty.dll'
+      missing: 'conpty.dll',
+      jobObject: 'geladen'
     })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
@@ -268,6 +279,24 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
       ([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten'
     )
     expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'conpty.dll']])
+  })
+
+  it('gibt dem Helfer den Pfad zum Addon des Job-Objekts mit; fehlt es, steht das im Protokoll (terminal/25)', () => {
+    port.warmUp()
+    expect(forkArgs.at(-1)?.[0]?.replaceAll('\\', '/')).toBe(
+      '/app/native/job-object/prebuilds/win32-x64/job_object.node'
+    )
+    helper().emit('message', {
+      kind: 'hello',
+      nodePty: '1.2.0-beta.19',
+      conpty: { present: true, path: 'conpty.dll' },
+      jobs: { loaded: false, reason: 'unloadable', detail: 'job_object.node: kaputt' }
+    })
+    expect(log.info).toHaveBeenCalledWith(
+      'ConPTY-Helfer gestartet',
+      expect.objectContaining({ jobObject: 'unloadable' })
+    )
+    expect(log.error).toHaveBeenCalledWith('Job-Objekt fehlt, Prozessbäume enden nicht ganz', 'job_object.node: kaputt')
   })
 
   it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {
