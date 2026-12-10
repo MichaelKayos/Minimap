@@ -34,18 +34,23 @@ describe('Eingeklappte Zeile der Optionen', () => {
     ]
   }
 
-  it('sagt dreimal „Standard“, wenn nichts gewählt ist', () => {
-    expect(optionSummary(options, input(), 'Standard')).toBe('Standard · Standard · Standard')
+  const values = (fields: Partial<NewSessionInput>) =>
+    optionSummary(options, input(fields), 'Standard').map((item) => `${item.key}=${item.value}`)
+
+  it('sagt je Einstellung „Standard“, wenn nichts gewählt ist', () => {
+    expect(values({})).toEqual(['model=Standard', 'effort=Standard', 'permissionMode=Standard'])
   })
 
   it('nennt die Beschriftung der Wahl', () => {
-    expect(optionSummary(options, input({ model: 'opus', permissionMode: 'plan' }), 'Standard')).toBe(
-      'Opus · Standard · Planen'
-    )
+    expect(values({ model: 'opus', permissionMode: 'plan' })).toEqual([
+      'model=Opus',
+      'effort=Standard',
+      'permissionMode=Planen'
+    ])
   })
 
   it('fällt auf den Wert zurück, wenn die Liste ihn nicht kennt', () => {
-    expect(optionSummary(options, input({ effort: 'max' }), 'Standard')).toBe('Standard · max · Standard')
+    expect(values({ effort: 'max' })).toEqual(['model=Standard', 'effort=max', 'permissionMode=Standard'])
   })
 })
 

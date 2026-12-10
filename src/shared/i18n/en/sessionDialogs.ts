@@ -27,7 +27,7 @@ export const sessionDialogs: SessionDialogsMessages = {
     name: 'Name',
     prompt: 'First message',
     optional: '(optional)',
-    options: 'Model · effort · permissions',
+    summaryLabels: { model: 'Model', effort: 'Effort', permissionMode: 'Permissions' },
     standardShort: 'Default',
     change: 'change',
     collapse: 'collapse',

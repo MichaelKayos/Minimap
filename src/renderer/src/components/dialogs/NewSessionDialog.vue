@@ -103,8 +103,9 @@ onMounted(() => {
     .catch((error: unknown) => (failure.value = readableError(error)))
 })
 
-/** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
+/** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
 const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
+const summaryLabels = computed(() => t.value.sessionDialogs.newSession.summaryLabels)
 const summaryToggle = computed(() =>
   optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
 )
@@ -212,8 +213,16 @@ function keydown(event: KeyboardEvent): void {
         :aria-expanded="optionsOpen"
         @click="optionsOpen = !optionsOpen"
       >
-        <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
-        <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
+        <span
+          v-for="item in optionSummary"
+          :key="item.key"
+          class="summary-item"
+          :class="{ danger: item.key === 'permissionMode' && bypass }"
+        >
+          <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
+          <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{ item.value }}</span
+          >{{ ' ' }}</span
+        >
         <span class="summary-toggle">{{ summaryToggle }}</span>
       </button>
 
@@ -335,7 +344,7 @@ function keydown(event: KeyboardEvent): void {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
+  gap: 2px 18px;
   min-height: 34px;
   box-sizing: border-box;
   padding: 6px 8px;
@@ -357,12 +366,16 @@ function keydown(event: KeyboardEvent): void {
   outline-offset: 1px;
 }
 
-.summary-values {
+/* Je Einstellung Name und Wahl nebeneinander: „Modell Standard“. */
+.summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.summary-values.danger {
+.summary-item.danger .summary-value {
   color: var(--red);
   font-weight: 600;
 }
