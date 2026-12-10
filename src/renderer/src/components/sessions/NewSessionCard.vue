@@ -19,7 +19,6 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
-import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import { useWorktreesStore } from '../../stores/worktrees'
 import WorktreeSwitch from './WorktreeSwitch.vue'
 
@@ -40,8 +39,7 @@ let stopChoices: (() => void) | undefined
 function newSessionClicked(event: MouseEvent): void {
   if (event.altKey) return newSessions.openDialog()
   // Mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (worktree-management/05).
-  const choice = worktrees.choiceFor(freeSession, workflow.worktreeDefault)
-  if (choice !== NO_WORKTREE) return void worktrees.quickStart(choice)
+  if (worktrees.quickStartFree(workflow.worktreeDefault)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
   const clickedAt = performance.now()
   void newSessions.startNewSession()

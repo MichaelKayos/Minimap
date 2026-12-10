@@ -23,6 +23,7 @@ export const sessionDialogs: SessionDialogsMessages = {
       },
       switchNamed: (name) => `Worktree ${name}`,
       newFailed: (reason) => `No new worktree: ${reason}`,
+      noName: 'no free name or location',
       busy: {
         title: (name) => `A session is already running in ${name}`,
         session: 'Session',

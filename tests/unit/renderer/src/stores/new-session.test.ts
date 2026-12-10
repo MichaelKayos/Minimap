@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
@@ -243,5 +244,23 @@ describe('Neuer Worktree und ein zweiter Versuch (worktree-management/04)', () =
     await newSessions.startNewSession(request)
     expect(terminals.newSession?.inTerminal).toBe(true)
     expect(terminals.newSession?.request?.worktree).toEqual({ kind: 'existing', path: created })
+  })
+})
+
+describe('Schnellstart aus Menü und Kürzel mit Schalter „Worktree“ (worktree-management/05)', () => {
+  it('übernimmt der Schalter, startet der Store nicht selbst; sonst wie bisher', async () => {
+    let inWorktree = true
+    const route = vi.fn(() => inWorktree)
+    newSessions.onQuickStart(route)
+    newSessions.follow()
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.emit('newSession.requested', undefined)
+    await flushPromises()
+    expect(route).toHaveBeenCalledTimes(1)
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    inWorktree = false
+    api.emit('newSession.requested', undefined)
+    await flushPromises()
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
   })
 })

@@ -139,10 +139,11 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     if (choice === NO_WORKTREE) return {}
     if (choice !== NEW_WORKTREE) return { worktree: { kind: 'existing', path: choice } }
     const form = await api.newSession.worktreeForm(subject)
-    const worktree = worktreeRequest(choice, form, form.base ?? '', subject)
+    // Ohne Name und Ort (kein freier Name, Ort nicht nutzbar) scheiterte der Start erst im Hauptprozess.
+    const worktree = form.names && worktreeRequest(choice, form, form.base ?? '', subject)
     if (worktree) return { worktree }
     const words = m().sessionDialogs.newSession.worktree
-    notices.showNotice(words.newFailed(words.unavailable[form.unavailable ?? 'no-git']))
+    notices.showNotice(words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName))
     return undefined
   }
 
@@ -196,6 +197,18 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     }
   }
 
+  /**
+   * Der Schnellstart einer freien Session (Karte, Menü, Kürzel, Baum): `true`,
+   * wenn der Schalter oder die Voreinstellung einen Worktree will; dann startet
+   * er dort. Sonst bleibt der Schnellstart, wie er ist.
+   */
+  function quickStartFree(preferNew: boolean): boolean {
+    const choice = choiceFor({}, preferNew)
+    if (choice === NO_WORKTREE) return false
+    void quickStart(choice)
+    return true
+  }
+
   /** „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart in diesem Worktree. */
   function startSessionIn(path: string): Promise<void> {
     return quickStart(path)
@@ -212,6 +225,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     start,
     answerBusy,
     quickStart,
+    quickStartFree,
     follow,
     offers: OFFERS,
     openFolder,

@@ -156,7 +156,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     await flushPromises()
     // In board-12 läuft schon eine Session: Erst die Rückfrage, dann „Trotzdem hier starten“.
     expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(wrapper.get('.worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
+    expect(wrapper.get('dialog[open].worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
     await wrapper.get('.worktree-busy .busy-here').trigger('click')
     await flushPromises()
     expect(api.newSession.start).toHaveBeenCalledWith(

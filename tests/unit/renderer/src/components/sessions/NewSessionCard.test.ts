@@ -82,7 +82,13 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     await toggle.trigger('click')
     expect(toggle.attributes('aria-pressed')).toBe('true')
 
-    api.newSession.worktreeForm.mockResolvedValue({ base: 'main', bases: ['main'], dirty: false, short: 'ab12' })
+    api.newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await wrapper.get('button.new-session').trigger('click')
     await flushPromises()

@@ -415,7 +415,13 @@ describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
   it('ein anderes Ticket des Features nach der Voreinstellung in einem neuen; ohne sie im Ordner', async () => {
     const other = '.scratch/alpha/issues/02-t.md'
     workflow.config = { ...workflow.config!, worktreeDefault: true }
-    fakeApi().newSession.worktreeForm.mockResolvedValue({ base: 'main', bases: ['main'], dirty: false, short: 'ab12' })
+    fakeApi().newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
     workflow.startSession(other)
     await flush()
     expect(started).toHaveBeenLastCalledWith(

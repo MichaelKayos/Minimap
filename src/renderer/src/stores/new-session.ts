@@ -49,6 +49,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function onTicketSessionStarted(link: (link: TicketLink, sessionId: string) => void): void {
     linkTicket = link
   }
+  /**
+   * Der Schnellstart aus Menü und Kürzel: `true`, wenn ihn der Schalter
+   * „Worktree“ der freien Session übernommen hat (worktree-management/05).
+   */
+  let quickStartInWorktree: (() => boolean) | undefined
+  function onQuickStart(route: () => boolean): void {
+    quickStartInWorktree = route
+  }
 
   /**
    * Die neue Session im Vollbild. Eine gezeigte Anordnung bleibt behalten wie
@@ -279,7 +287,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function follow(): void {
     if (following) return
     following = true
-    api.newSession.onRequested(() => void startNewSession())
+    api.newSession.onRequested(() => {
+      if (!quickStartInWorktree?.()) void startNewSession()
+    })
     api.newSession.onDialogRequested(() => openDialog())
     api.sessions.onProgress(showProgress)
   }
@@ -293,6 +303,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startInTerminal,
     showStarting,
     onTicketSessionStarted,
+    onQuickStart,
     openDialog,
     submitDialog,
     follow

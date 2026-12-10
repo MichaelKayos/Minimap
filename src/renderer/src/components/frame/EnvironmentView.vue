@@ -368,7 +368,7 @@ const sidebarStyle = computed(() => ({
 /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
 function newSessionFromTree(): void {
   closeSidebar()
-  void newSessions.startNewSession()
+  if (!worktrees.quickStartFree(workflow.worktreeDefault)) void newSessions.startNewSession()
 }
 
 /** „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis. */
@@ -679,6 +679,8 @@ onMounted(() => {
   deleting.follow()
   terminals.follow()
   newSessions.follow()
+  // Menü und Kürzel „Neue Session“ folgen dem Schalter der Karte (worktree-management/05).
+  newSessions.onQuickStart(() => worktrees.quickStartFree(workflow.worktreeDefault))
   dialogs.follow()
   sessionMenu.follow()
   entryMenu.follow()

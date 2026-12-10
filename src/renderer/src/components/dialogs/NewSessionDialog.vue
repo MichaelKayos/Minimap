@@ -28,7 +28,7 @@ import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../shell/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
-import { worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import { NO_WORKTREE, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
 import { useWorkflowStore } from '../../stores/workflow'
 import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionWorktree from './NewSessionWorktree.vue'
@@ -80,7 +80,10 @@ const startup = useStartupStore()
  * steht, sagt der Hauptprozess; die vorhandenen Worktrees kennt das Fenster schon.
  */
 const subject = presetSubject(props.preset)
-const worktreeChoice = ref<WorktreeChoice>(useWorktreesStore().choiceFor(subject, useWorkflowStore().worktreeDefault))
+// Ein Start, der nur verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue Feature ist noch nicht committet.
+const worktreeChoice = ref<WorktreeChoice>(
+  props.preset?.link ? NO_WORKTREE : useWorktreesStore().choiceFor(subject, useWorkflowStore().worktreeDefault)
+)
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */

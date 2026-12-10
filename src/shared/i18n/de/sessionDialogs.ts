@@ -29,6 +29,8 @@ export const sessionDialogs = {
       switchNamed: (name: string) => `Worktree ${name}`,
       /** Ein neuer Worktree ließ sich für den Start nicht vorbereiten: das Wort, warum. */
       newFailed: (reason: string) => `Kein neuer Worktree: ${reason}`,
+      /** Kein freier Name oder kein nutzbarer Ort für einen neuen Worktree. */
+      noName: 'kein freier Name oder Ort',
       /** Rückfrage, wenn im gewählten Worktree schon eine Session läuft (Q12). */
       busy: {
         title: (name: string) => `In ${name} läuft schon eine Session`,

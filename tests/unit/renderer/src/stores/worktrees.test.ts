@@ -102,6 +102,13 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     expect(useNoticesStore().notice?.text).toContain('Kein Hauptordner')
   })
 
+  it('ohne freien Namen oder Ort startet nichts', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue({ base: 'main', bases: ['main'], dirty: false, short: 'x' })
+    expect(await store.requestFor('new', {})).toBeUndefined()
+    expect(useNoticesStore().notice?.text).toBe('Kein neuer Worktree: kein freier Name oder Ort')
+  })
+
   it('läuft im Worktree schon eine Session, fragt der Start; „Neuen Worktree“ startet in einem neuen', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]

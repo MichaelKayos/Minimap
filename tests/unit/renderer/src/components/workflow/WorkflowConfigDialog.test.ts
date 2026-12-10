@@ -173,6 +173,20 @@ describe('WorkflowConfigDialog: Basisordner', () => {
 })
 
 describe('WorkflowConfigDialog: Speichern', () => {
+  it('nur die Voreinstellung der Worktrees geändert: Speichern schreibt sie, Schließen fragt erst (worktree-management/05)', async () => {
+    const { wrapper, api } = await mountDialog()
+    await wrapper.get('.worktree-default').setValue(true)
+    await wrapper.get('button.close').trigger('click')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.saveConfig.mock.calls[0]![0].config).toMatchObject({
+      worktreeDefault: true,
+      worktreeLocation: ''
+    })
+    wrapper.unmount()
+  })
+
   it('speichert Basisordner, Spaltennamen und die Haken für den Session-Start', async () => {
     const { wrapper, api, notice } = await mountDialog()
     await typeRoot(wrapper, ' docs/features/ ')

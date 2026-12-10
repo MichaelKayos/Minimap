@@ -419,4 +419,15 @@ describe('NewSessionDialog: Vorauswahl wie am Einstieg (worktree-management/05)'
     })
     wrapper.unmount()
   })
+
+  it('ein Start, der nur verknüpft (nach „Neues Feature“), bleibt im Ordner, auch mit Voreinstellung', async () => {
+    const pinia = windowWith([], true)
+    const { wrapper } = await mountDialog(
+      { name: 'Beta', prompt: 'F', link: { path: '.scratch/beta/issues/01-erstes-konzept.md' } },
+      { newSession: { worktreeForm: () => Promise.resolve(form) } },
+      pinia
+    )
+    expect((wrapper.get('select.worktree-choice').element as HTMLSelectElement).value).toBe('none')
+    wrapper.unmount()
+  })
 })
