@@ -433,7 +433,6 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
-            :aria-disabled="inField(row) || undefined"
             :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"

@@ -1066,25 +1066,24 @@ nordlicht(({ openProject }) => {
       await rm(join(project, third), { force: true })
     })
 
-    test('Explorer: Eine Datei im Feld ist ausgegraut, nicht ziehbar und öffnet sich nicht zweimal', async () => {
+    test('Explorer: Eine Datei im Feld trägt „im Feld“, ist nicht ziehbar und öffnet sich nicht zweimal', async () => {
       await openProject()
       await fileRow('README.md').click()
       await expect(fields()).toHaveCount(1)
-      // Eine Datei im Vollbild steht schon in einem Feld: ausgegraut, mit dem Wort dazu.
-      await expect(fileRow('README.md')).toHaveAttribute('aria-disabled', 'true')
+      // Eine Datei im Vollbild steht schon in einem Feld: mit dem Wort dazu, klickbar.
+      await expect(fileRow('README.md')).not.toHaveAttribute('aria-disabled', 'true')
       await expect(fileRow('README.md')).toHaveAttribute('draggable', 'false')
       await expect(fileRow('README.md')).toContainText('· im Feld', innerText)
-      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
       await expect(fileRow(second)).toHaveAttribute('draggable', 'true')
       try {
         await menuOf(fileRow(second))
         await chooseInEntryMenu('Rechts daneben öffnen')
         await expect(fields()).toHaveCount(2)
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-        await expect(fileRow(second)).toHaveAttribute('aria-disabled', 'true')
+        await expect(fileRow(second)).toHaveAttribute('draggable', 'false')
 
         // Ein Klick auf die Datei im ersten Feld macht dieses Feld aktiv: kein drittes Feld, kein Ersetzen.
-        await fileRow('README.md').click({ force: true })
+        await fileRow('README.md').click()
         await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
         await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(second, innerText)
@@ -1108,8 +1107,8 @@ nordlicht(({ openProject }) => {
       await expect(fields()).toHaveCount(3)
       await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
       await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README', innerText)
-      await expect(fileRow(second)).toHaveAttribute('aria-disabled', 'true')
-      await expect(fileRow(third)).toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow(second)).toContainText('· im Feld', innerText)
+      await expect(fileRow(third)).toContainText('· im Feld', innerText)
     })
 
     test('Session-Baum: Eine Session im Feld trägt „im Feld“ und bleibt klickbar; freie Sessions lassen sich an den Rand ziehen', async () => {
