@@ -127,4 +127,73 @@ describe('installMenu', () => {
     expect(native.menus.setChecked).toHaveBeenLastCalledWith('sidebar-toggle', true)
     menu.dispose()
   })
+
+  describe('Diagnose aufzeichnen', () => {
+    /** Das Menü mit einer Diagnose, die der Test steuert; heraus kommen die Befehle des Menüs und die Meldung. */
+    function withDiagnostics(overrides: Record<string, unknown>) {
+      const made = menuParts()
+      let recording = false
+      const page = { isDestroyed: () => false, send: vi.fn() }
+      Object.assign(made.parts, {
+        registry: { focusedPage: () => page, environmentOf: () => ({ path: '/a' }) },
+        diagnostics: {
+          diagnosticsRecording: () => recording,
+          startDiagnostics: vi.fn(() => {
+            recording = true
+            return Promise.resolve()
+          }),
+          stopDiagnostics: vi.fn(() => {
+            recording = false
+            return Promise.resolve()
+          }),
+          ...overrides
+        }
+      })
+      installMenu(made.parts).dispose()
+      const actions = made.native.menus.setAppMenu.mock.calls[0]?.[0] as {
+        startDiagnostics(): void
+        stopDiagnostics(): void
+      }
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+      return { ...made, actions, page, settle }
+    }
+
+    it('startet die Aufzeichnung und schaltet danach „Stopp“ ein, „Start“ aus', async () => {
+      const { actions, native, settle } = withDiagnostics({})
+      actions.startDiagnostics()
+      expect(native.switched.get('diagnostics-start')).toBe(false)
+      await settle()
+      expect(native.switched.get('diagnostics-start')).toBe(false)
+      expect(native.switched.get('diagnostics-stop')).toBe(true)
+    })
+
+    it('beendet die Aufzeichnung und schaltet „Start“ wieder ein', async () => {
+      const { actions, native, settle } = withDiagnostics({ diagnosticsRecording: () => false })
+      actions.stopDiagnostics()
+      await settle()
+      expect(native.switched.get('diagnostics-start')).toBe(true)
+      expect(native.switched.get('diagnostics-stop')).toBe(false)
+    })
+
+    it('meldet einen Fehler beim Start im Fenster und schaltet nach dem Stand der Aufzeichnung', async () => {
+      const failure = new Error('kaputt')
+      const { actions, parts, page, native, settle } = withDiagnostics({
+        startDiagnostics: () => Promise.reject(failure)
+      })
+      actions.startDiagnostics()
+      await settle()
+      expect(parts.log.error).toHaveBeenCalledWith('diagnostics.start', failure)
+      expect(page.send).toHaveBeenCalledOnce()
+      expect(native.switched.get('diagnostics-start')).toBe(true)
+    })
+
+    it('meldet einen Fehler beim Beenden unter eigenem Namen', async () => {
+      const failure = new Error('kaputt')
+      const { actions, parts, page, settle } = withDiagnostics({ stopDiagnostics: () => Promise.reject(failure) })
+      actions.stopDiagnostics()
+      await settle()
+      expect(parts.log.error).toHaveBeenCalledWith('diagnostics.stop', failure)
+      expect(page.send).toHaveBeenCalledOnce()
+    })
+  })
 })
