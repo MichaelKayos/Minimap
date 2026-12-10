@@ -142,5 +142,17 @@ export const useDialogsStore = defineStore('dialogs', () => {
     })
   ])
 
-  return { open, busy, show, close, openRename, openSearch, question, confirm, answer, follow }
+  return {
+    /** Nur zum Lesen: Öffnen und Schließen gehen über `show` und `close`. */
+    open: computed(() => open.value),
+    busy,
+    show,
+    close,
+    openRename,
+    openSearch,
+    question,
+    confirm,
+    answer,
+    follow
+  }
 })

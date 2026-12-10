@@ -23,6 +23,7 @@ import { errorText } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
 import type { TemplateChoice, TicketStart } from '../workflow/template-picker'
 import { phaseAction, phaseExplain } from '../workflow/ticket-words'
+import type { SessionLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
@@ -205,6 +206,12 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     })
   }
 
+  /** Startet gleich eine Session mit den gemerkten Optionen des Formulars, im Ordner der Umgebung, ohne Dialog. */
+  async function startFromForm(name: string, prompt: string, link?: SessionLink): Promise<void> {
+    const { choices } = await api.newSession.form()
+    await newSessions.startNewSession({ ...choices, folder: '', name, prompt }, link)
+  }
+
   /**
    * Eine Session am Ticket, ohne Dialog: mit der Vorlage aus `start` (sonst
    * der Standard-Vorlage des Einstiegs) und den gemerkten Optionen, im Ordner
@@ -228,8 +235,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       return
     }
     try {
-      const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
+      await startFromForm(sessionName(found), prompt, { path, stage })
     } catch (error) {
       reportError('Session zum Ticket starten', error)
       notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
@@ -247,11 +253,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     wait = 5000
   ): Promise<void> {
     const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
-    const { choices } = await api.newSession.form()
-    await newSessions.startNewSession(
-      { ...choices, folder: '', name: start.name, prompt: start.prompt },
-      linked ? { path: start.ticket! } : undefined
-    )
+    await startFromForm(start.name, start.prompt, linked ? { path: start.ticket! } : undefined)
   }
 
   /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
@@ -331,8 +333,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       // Nach dem Start hängt die Session am Feature selbst (sessions/54).
       const link = { feature: owner.id }
       if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, link })
-      const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt }, link)
+      await startFromForm(owner.title, prompt, link)
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))

@@ -376,7 +376,8 @@ export const useViewStore = defineStore('view', () => {
     view: computed(() => view.value),
     navigate,
     onNavigated,
-    restorations,
+    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    restorations: computed(() => restorations.value),
     layout,
     /** Nur zum Lesen: Die behaltene Anordnung ändern `navigate`, `refreshParked` und `offerRemembered`. */
     parked: computed(() => parked.value),
@@ -399,7 +400,8 @@ export const useViewStore = defineStore('view', () => {
     page,
     workflowView,
     epic,
-    hovering,
+    /** Nur zum Lesen: Ändern geht über `hover`. */
+    hovering: computed(() => hovering.value),
     contentOf,
     paneOfSession,
     paneOfFile,
@@ -417,10 +419,12 @@ export const useViewStore = defineStore('view', () => {
     closeDeletedFiles,
     side,
     measured,
-    maximized,
+    /** Nur zum Lesen: Ändern gehen `toggleMaximized` und `restore`. */
+    maximized: computed(() => maximized.value),
     toggleMaximized,
     restore,
-    dividerMoving,
+    /** Nur zum Lesen: Ändern geht über `setDividerMoving`. */
+    dividerMoving: computed(() => dividerMoving.value),
     moveDivider,
     takeShares,
     setDividerMoving,
