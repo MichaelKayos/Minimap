@@ -185,7 +185,7 @@ When Minimap creates a worktree for a session, it prepares it before `claude` st
 
 - `setup.windows` runs in `cmd.exe`, `setup.posix` in `/bin/sh` on macOS and Linux, each in the worktree, one after the other; a single command may be a string. An empty list means no preparation. Invalid entries count as missing.
 - Without commands for the system, Minimap installs by lockfile in the worktree root, one per ecosystem: `bun.lock`/`bun.lockb` `bun install`, `pnpm-lock.yaml` `pnpm install`, `yarn.lock` `yarn`, `package-lock.json`/`npm-shrinkwrap.json` `npm ci`, `uv.lock` `uv sync`, `poetry.lock` `poetry install`, `Pipfile.lock` `pipenv sync`, `Gemfile.lock` `bundle install`, `composer.lock` `composer install`. Without a lockfile there is no preparation step. `node_modules` is never linked to the main folder.
-- The commands get `MINIMAP_WORKTREE` (name), `MINIMAP_WORKTREE_BRANCH` and `MINIMAP_WORKTREE_BASE`. Their output can be expanded under the step. If a step fails, it stays as failed with "Trotzdem starten" (start in the worktree without the rest of the preparation) and "Abbrechen"; the worktree remains either way.
+- The commands get `MINIMAP_WORKTREE` (name), `MINIMAP_WORKTREE_BRANCH`, `MINIMAP_WORKTREE_BASE` and `MINIMAP_PORT_BASE`, like the session started there. Their output can be expanded under the step. If a step fails, it stays as failed with "Trotzdem starten" (start in the worktree without the rest of the preparation) and "Abbrechen"; the worktree remains either way.
 
 ### Setup record: `.minimap/setup.json`
 
