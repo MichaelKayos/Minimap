@@ -93,7 +93,7 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
 
 /* Bis zu vier Antworten in einer Zeile: breiter als die übrigen Rückfragen. */
 .worktree-busy {
-  width: min(720px, calc(100vw - 24px));
+  width: min(780px, calc(100vw - 24px));
 }
 
 /* „·“ zwischen den Angaben, wie in der Kopfzeile der Session. */
