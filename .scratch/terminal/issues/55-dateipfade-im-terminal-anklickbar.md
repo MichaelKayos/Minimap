@@ -1,3 +1,7 @@
+---
+stage: "build"
+---
+
 # 55: Dateipfade im Terminal anklickbar
 
 **What to build:** Ein Dateipfad in der Ausgabe einer Session (etwa `src/foo.ts:42` oder `Update(src/foo.ts)`) ist ein Link: Ein Klick öffnet die Datei in der App wie Cmd+P.
@@ -43,3 +47,4 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q1 bis Q12, Q17).
 ## Comments
 
 - 2026-12-10, angelegt aus dem Grilling „Dateipfade im Terminal anklickbar“.
+- 2026-12-10, gebaut in Welle 1, Prüfung am Ende: ae017271, c46d4579, 983e814c, aa6d48b5, 551008d3. Neue Anfrage `explorer.filesExist`; Erkennung `src/renderer/src/terminal/path-candidates.ts`, Auflösung `file-paths.ts`, Anbieter `file-links.ts`. Ohne Arbeitsordner in der Umgebung (Worktree, unbekannt) keine relativen Links (Entscheidung 3).
