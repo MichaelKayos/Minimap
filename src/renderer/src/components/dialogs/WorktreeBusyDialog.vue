@@ -25,6 +25,7 @@ const t = useMessages()
 const words = computed(() => t.value.sessionDialogs.newSession.worktree.busy)
 
 const session = computed(() => sessions.sessions?.find(({ id }) => id === props.question.sessionId))
+const statusWord = computed(() => sessionStatusWord(session.value?.status))
 const title = computed(() => titleOf(session.value))
 /** Der Zustand des Worktrees als Wort, etwa „2 Commits voraus“; leer, solange er nicht feststeht. */
 const state = computed(() =>
@@ -47,14 +48,16 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
     <dl class="busy-facts">
       <dt>{{ words.session }}</dt>
       <dd class="busy-session">
-        <span class="status-word" :class="statusClass(session?.status)">{{ sessionStatusWord(session?.status) }}</span>
-        <span v-if="title" class="fact">{{ title }}</span>
+        <span class="status-word" :class="statusClass(session?.status)">{{ statusWord }}</span>
+        <span v-if="statusWord && title" class="sep" aria-hidden="true">·</span>
+        <span v-if="title">{{ title }}</span>
       </dd>
       <dt>{{ t.sessionDialogs.newSession.worktree.label }}</dt>
       <dd class="busy-worktree">
         <AppIcon name="branch" />
         <bdi class="worktree-name">{{ worktreeName(question.path) }}</bdi>
-        <span v-if="state" class="fact">{{ state }}</span>
+        <span v-if="state" class="sep" aria-hidden="true">·</span>
+        <span v-if="state">{{ state }}</span>
       </dd>
     </dl>
     <template #actions="{ keys, answer: once }">
@@ -97,15 +100,9 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
 }
 
 /* „·“ zwischen den Angaben, wie in der Kopfzeile der Session. */
-.fact::before {
+.sep {
   margin-inline: 6px;
   color: var(--muted);
-  content: '·';
-}
-
-/* Ohne Statuswort kein „·“ vor dem Titel. */
-.status-word:empty + .fact::before {
-  content: none;
 }
 
 .busy-worktree svg {
