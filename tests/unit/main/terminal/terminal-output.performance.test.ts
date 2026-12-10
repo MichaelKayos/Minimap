@@ -9,10 +9,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { terminal } from '@src/shared/contract/terminal'
 import { aid, sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/page'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -51,11 +51,10 @@ function counting() {
     log,
     scopeOf: scopes.scopeOf
   })
-  const send = vi.fn()
-  const page = { id: 1, isDestroyed: () => false, send } as unknown as Page
+  const page = fakePage(1)
   terminals.attachTerminal({ id: sid('leistung'), attachId: aid('abc'), cwd: '' }, { cols: 80, rows: 24 }, page)
   const sent = (): string[] =>
-    send.mock.calls
+    page.send.mock.calls
       .filter(([channel]) => channel === terminal.data.channel)
       .map(([, value]) => (value as { data: string }).data)
   return { sent, push: node.read }
