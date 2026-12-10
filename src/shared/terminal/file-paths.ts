@@ -6,7 +6,7 @@
  * der Aufrufer den Hauptprozess.
  */
 import { entryPath, type EntryPath } from '../brands'
-import { entryInside, type PathPlatform } from '../path-containment'
+import { containsPath, entryInside, type PathPlatform } from '../path-containment'
 
 /** Wogegen ein Pfad aufgelöst wird. */
 export interface PathContext {
@@ -44,13 +44,15 @@ function claudeWorktreeOf(cwd: string): string | undefined {
  * `.claude/worktrees/<name>`) statt der Wurzel der Worktree: Die Wurzel hätte
  * eine andere Fassung derselben Datei. Liegt der Arbeitsordner außerhalb der
  * Umgebung (ein Worktree daneben) oder ist er unbekannt, gegen nichts: Seine
- * Pfade meinen vielleicht nicht die Dateien der Umgebung.
+ * Pfade meinen vielleicht nicht die Dateien der Umgebung. `scope`: wo ein
+ * relativer Pfad bleiben muss, der Worktree oder die Umgebung.
  */
-function basesOf({ root, cwd, platform }: PathContext): string[] {
+function basesOf({ root, cwd, platform }: PathContext): { bases: string[]; scope: string } {
   const inside = cwd === undefined ? undefined : entryInside(root, cwd, platform)
-  if (cwd === undefined || inside === undefined) return []
+  if (cwd === undefined || inside === undefined) return { bases: [], scope: root }
   const worktree = claudeWorktreeOf(inside)
-  return [cwd, worktree === undefined ? root : `${root}/${worktree}`]
+  const scope = worktree === undefined ? root : `${root}/${worktree}`
+  return { bases: [cwd, scope], scope }
 }
 
 /**
@@ -61,25 +63,29 @@ function basesOf({ root, cwd, platform }: PathContext): string[] {
 export function entriesOf(path: string, context: PathContext): EntryPath[] {
   const slashed = path.replaceAll('\\', '/')
   const absolute = ABSOLUTE.test(slashed)
-  const full = absolute ? [slashed] : basesOf(context).map((base) => `${base}/${slashed}`)
-  const entries = full.flatMap((candidate) => entryInside(context.root, candidate, context.platform) || [])
+  const { bases, scope } = absolute ? { bases: [], scope: context.root } : basesOf(context)
+  // Ein relativer Pfad bleibt im Worktree, auch über `..`; sonst in der Umgebung.
+  const full = absolute ? [slashed] : bases.map((base) => `${base}/${slashed}`)
+  const inScope = full.filter((candidate) => containsPath(scope, candidate, context.platform))
+  const entries = inScope.flatMap((candidate) => entryInside(context.root, candidate, context.platform) || [])
   return [...new Set(entries)].map((entry) => entryPath(entry))
 }
 
 /**
  * Die Pfade hinter einer Adresse `file://`, ohne Prozentzeichen; leer, wenn
  * es keine ist. Ein Rechnername (`ls --hyperlink` schreibt ihn hinein) zählt
- * nicht: zuerst der Pfad ohne ihn, dann als Freigabe `//rechner/pfad` (unter
- * Windows `\\rechner\freigabe`). Welcher in der Umgebung liegt, prüft `entriesOf`.
+ * nicht: zuerst der Pfad ohne ihn, unter Windows danach als Freigabe
+ * `//rechner/pfad` (`\\rechner\freigabe`). Welcher in der Umgebung liegt, prüft `entriesOf`.
  */
-export function pathsOfFileUri(uri: string): string[] {
+export function pathsOfFileUri(uri: string, platform: PathPlatform): string[] {
   try {
     const url = new URL(uri)
     if (url.protocol !== 'file:') return []
     const path = decodeURIComponent(url.pathname)
     // `file:///C:/app` hat den Pfad `/C:/app`.
     const local = /^\/[a-z]:\//i.test(path) ? path.slice(1) : path
-    return url.hostname && url.hostname !== 'localhost' ? [local, `//${url.hostname}${path}`] : [local]
+    const remote = url.hostname && url.hostname !== 'localhost' && platform === 'win32'
+    return remote ? [local, `//${url.hostname}${path}`] : [local]
   } catch {
     // Keine gültige Adresse oder kaputte Prozentzeichen: kein Pfad.
     return []
@@ -88,5 +94,5 @@ export function pathsOfFileUri(uri: string): string[] {
 
 /** Der Eintrag der Umgebung hinter einer Adresse `file://`, ob es ihn gibt, klärt der Aufrufer. */
 export function entryOfFileUri(uri: string, context: PathContext): EntryPath | undefined {
-  return pathsOfFileUri(uri).flatMap((path) => entriesOf(path, context))[0]
+  return pathsOfFileUri(uri, context.platform).flatMap((path) => entriesOf(path, context))[0]
 }

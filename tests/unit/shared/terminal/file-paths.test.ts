@@ -66,6 +66,12 @@ describe('entriesOf in einem Worktree von Claude Code unter .claude/worktrees', 
     ])
   })
 
+  it('nimmt einen relativen Pfad, der über .. aus dem Worktree führt, nicht: Er meinte eine andere Fassung', () => {
+    expect(entriesOf('../../../src/foo.ts', inWorktree)).toEqual([])
+    expect(entriesOf('../anderer/src/foo.ts', inWorktree)).toEqual([])
+    expect(entriesOf('./src/../README.md', inWorktree)).toEqual(['.claude/worktrees/feature/README.md'])
+  })
+
   it('nimmt einen absoluten Pfad im Worktree und in der Umgebung wie sonst', () => {
     expect(entriesOf('/home/a/app/.claude/worktrees/feature/src/foo.ts', inWorktree)).toEqual([
       '.claude/worktrees/feature/src/foo.ts'
@@ -89,20 +95,22 @@ describe('entriesOf in einem Worktree von Claude Code unter .claude/worktrees', 
 
 describe('pathsOfFileUri', () => {
   it('liest Pfade unter Windows und Unix, ohne Prozentzeichen', () => {
-    expect(pathsOfFileUri('file:///C:/Projekte/App/src/foo.ts')).toEqual(['C:/Projekte/App/src/foo.ts'])
-    expect(pathsOfFileUri('file:///home/a/app/mit%20Leerzeichen.md')).toEqual(['/home/a/app/mit Leerzeichen.md'])
-    expect(pathsOfFileUri('file://localhost/home/a/x.md')).toEqual(['/home/a/x.md'])
+    expect(pathsOfFileUri('file:///C:/Projekte/App/src/foo.ts', 'win32')).toEqual(['C:/Projekte/App/src/foo.ts'])
+    expect(pathsOfFileUri('file:///home/a/app/mit%20Leerzeichen.md', 'posix')).toEqual([
+      '/home/a/app/mit Leerzeichen.md'
+    ])
+    expect(pathsOfFileUri('file://localhost/home/a/x.md', 'darwin')).toEqual(['/home/a/x.md'])
   })
 
-  it('übergeht den Rechnernamen (ls --hyperlink); als Freigabe //rechner/… gilt er in einer zweiten Lesart', () => {
-    expect(pathsOfFileUri('file://myhost/home/a/x.md')).toEqual(['/home/a/x.md', '//myhost/home/a/x.md'])
-    expect(pathsOfFileUri('file://myhost/C:/App/x.md')).toEqual(['C:/App/x.md', '//myhost/C:/App/x.md'])
+  it('übergeht den Rechnernamen (ls --hyperlink); unter Windows gilt er als Freigabe //rechner/… in einer zweiten Lesart', () => {
+    expect(pathsOfFileUri('file://myhost/home/a/x.md', 'posix')).toEqual(['/home/a/x.md'])
+    expect(pathsOfFileUri('file://myhost/C:/App/x.md', 'win32')).toEqual(['C:/App/x.md', '//myhost/C:/App/x.md'])
   })
 
   it('kennt nur file:, und keine kaputten Adressen', () => {
-    expect(pathsOfFileUri('https://example.com/a.md')).toEqual([])
-    expect(pathsOfFileUri('kein link')).toEqual([])
-    expect(pathsOfFileUri('file:///C:/a%E0.md')).toEqual([])
+    expect(pathsOfFileUri('https://example.com/a.md', 'win32')).toEqual([])
+    expect(pathsOfFileUri('kein link', 'win32')).toEqual([])
+    expect(pathsOfFileUri('file:///C:/a%E0.md', 'win32')).toEqual([])
   })
 })
 
@@ -117,6 +125,11 @@ describe('entryOfFileUri', () => {
   it('nimmt eine Adresse mit Rechnernamen wie ohne, nach derselben Prüfung', () => {
     expect(entryOfFileUri('file://myhost/home/a/app/README.md', unix)).toBe('README.md')
     expect(entryOfFileUri('file://myhost/etc/hosts', unix)).toBeUndefined()
+  })
+
+  it('liest den Rechnernamen nur unter Windows als Freigabe, unter Unix nie als Ordner', () => {
+    const hostAsFolder: PathContext = { root: '/myhost/app', cwd: undefined, platform: 'posix' }
+    expect(entryOfFileUri('file://myhost/app/x.md', hostAsFolder)).toBeUndefined()
   })
 
   it('findet unter Windows eine Umgebung auf einer Freigabe über den Rechnernamen', () => {
