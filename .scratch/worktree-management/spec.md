@@ -87,6 +87,16 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 - Umsetzung ohne Git (eigenes Ticket): Kopie, wo möglich per Copy-on-Write (APFS, btrfs/XFS, Dev Drive), mit Grundstand und Zurückspielen über einen Drei-Wege-Abgleich je Datei. Zu messen: ob `fs.cp` unter Electron auf macOS wirklich klont, und ob eine Kopie ohne Git beim ersten Start die Vertrauensabfrage von Claude Code auslöst.
 
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Einordnung:** Die Recherche sieht den Bereich als erstes Inkrement nach dem Release (G01, US03) und Conductor und Claude Code Desktop als direkten Vergleich.
+- **Vertrauen vor der Vorbereitung** (G02, Invarianten 5.2): Befehle aus `.minimap/worktree.json` und die erkannte Installation über die Lockdatei führen Code des Repos aus, `.worktreeinclude` kopiert Geheimnisse wie `.env`. Vorgeschlagen ist eine ausdrückliche Vertrauensentscheidung je Ordner vor der ersten Ausführung und vor dem ersten Kopieren. Q21 und Q22 sehen das bisher nicht vor.
+- **Keine Sandbox:** Ein Worktree isoliert die Arbeit, nicht die Rechte. Agenten laufen weiter mit den Rechten von Anbieter und System; die Doku sollte das so sagen.
+- **Ressourcen** (Risiko 11.3): Jeder Worktree installiert neu und belegt Ports; Platz und Zeit je Worktree messen.
+- **Integration** (G08): Abweichung zur Basis und Konflikte schon vor „Zusammenführen …“ (10) sichtbar machen; Status von PR und CI lesend. Weiter in [Verified Delivery](../verified-delivery/spec.md).
+
 ## Tickets
 
 [issues/](issues/)

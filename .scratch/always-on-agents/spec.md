@@ -104,6 +104,15 @@ Weggelassen:
 - Kostenbuch je Modellaufruf, OpenTelemetry-Empfänger, Budgets: `kosten` zeigt Summen je Ticket und sieht keine Budgets vor.
 - Freigabe einzelner Schreibvorgänge mit Diff: Der Orchestrator arbeitet im Worktree auf eigenem Branch; zusammenführen tut weiter der Nutzer.
 
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Abdeckung:** Die Entscheidungen oben decken G16, G24 und US06 weitgehend: nur `task` und `bug`, Anspruch über die Zielspalte, begrenzte Gleichzeitigkeit, kein neuer Versuch, kein Merge.
+- **Menschliche Kapazität begrenzen** (G16): Der Wächter holt nichts mehr, wenn eine einstellbare Zahl Tickets in der Prüfspalte wartet oder Sessions auf *braucht dich* stehen. Sonst wächst der Stapel ungeprüfter Arbeit.
+- **Schutzschalter** (Risiko 11.3): Nach mehreren gescheiterten Läufen in Folge hält der Wächter an und sagt warum.
+- **Budgets** (G27): höchstens als Opt-in, und erst wenn `kosten` verlässlich misst; `kosten` schließt Budgets heute aus.
+
 ## Tickets
 
 [issues/](issues/)

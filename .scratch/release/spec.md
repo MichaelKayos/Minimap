@@ -1,0 +1,43 @@
+---
+title: "Early-Access-Release"
+description: "Was vor dem ersten öffentlichen Release stehen muss: Release-Stand, Pakete, Abnahme, aktuelle Doku, Sicherheit und ein Weg, Fehler zu melden."
+epic: "early-access-release"
+---
+
+# Early-Access-Release
+
+Der Bereich sammelt, was einen gebauten Stand zu einem Release macht, das Fremde installieren, verstehen und bei Problemen melden können. Er baut keine neuen Funktionen. Vieles davon steht schon als Ticket in anderen Bereichen; die Tabelle unten verweist dorthin, statt es zu wiederholen. Neue Tickets hier decken nur, was keinem Bereich gehört: Release-Stand, Veröffentlichung, Doku am Release-Stand, Sicherheitsrichtlinie, Meldeweg und die Probe mit externen Nutzern.
+
+Herkunft: Produktrecherche vom 2026-12-10 („Minimap – Product Research & Competitive Review“, lokal unter `docs/research/`, nicht versioniert), Kapitel 6.1 (R01–R10) und 8 (Go/No-Go). Die Research-IDs stehen bei jedem Punkt.
+
+## Vorschlag der Recherche (nicht entschieden)
+
+- Das erste Release ist ein klar gekennzeichnetes **Early Access / Preview**, kein GA. Der Umfang des aktuellen Branches wird eingefroren; neue Funktionen kommen in Folge-PRs.
+- Go erst, wenn kein Freigabekriterium (P0) offen ist. Für bewusst experimentelle Plattformen (Linux) oder ein unsigniertes Paket gilt eine dokumentierte Ausnahme mit Begründung, keine stille Gleichstellung.
+- Ein öffentliches Release ist eine eigene Entscheidung, kein Ergebnis des Merges.
+
+## Freigabekriterien und wo sie stehen
+
+| Research-ID | Kriterium | Tickets |
+|---|---|---|
+| R01 | Release-Stand: SHA, Version, Changelog, Plattformen, bekannte Einschränkungen; beide Workflows am selben SHA grün | [01](issues/01-release-stand-festlegen.md); CI: `technik/06`, `technik/159`, `technik/88` |
+| R02 | Abnahme mit echtem Claude am gebauten Paket: DE-Tastatur, DPI, Zwischenablage, Ziehen, parallele Sessions | `technik/35`, `technik/36`, `terminal/12`, `technik/46`, `technik/91` |
+| R03 | Pakete verlässlich beziehbar: Artefakte, SHA256, Installieren und Deinstallieren, Signierstrategie | [02](issues/02-pakete-veroeffentlichen.md); `technik/107`, `technik/29`, `technik/34`, `technik/45` |
+| R04 | Erstnutzung auf einem sauberen Rechner; unterstützte Versionen von Claude Code dokumentiert | [03](issues/03-erstnutzung-auf-sauberem-rechner.md); `setup-onboarding/01`, `setup-onboarding/02`, `app-rahmen/32`, `app-rahmen/33` |
+| R05 | Einrichtung überschreibt keine vorhandenen Regeln, ist wiederholbar | `setup-onboarding/03`, `setup-onboarding/05` |
+| R06 | Kein Verlust von Dateien oder Sessions | u. a. `dateien/24`, `dateien/28`, `dateien/31`, `technik/96`, `terminal/25`, `terminal/54`, `sessions/46` |
+| R07 | Doku zeigt den ausgelieferten Stand | [04](issues/04-doku-am-release-stand.md) |
+| R08 | Abhängigkeiten und Angriffsfläche des Desktops geprüft; Sicherheitskontakt | [05](issues/05-sicherheitsrichtlinie-und-pruefung.md); `technik/181`, `technik/182`, `technik/184`, `technik/189`, `codebase-quality/08`, `codebase-quality/88` |
+| R09 | Stabil mit 1, 5 und 10 Sessions; Grenzen veröffentlicht | `terminal/17` bis `terminal/21` |
+| R10 | Probleme sicher melden: Vorlagen, FAQ, Diagnose-Export mit Vorschau; Tastatur, Kontrast, DPI, Sprache im Smoke-Satz | [06](issues/06-fehler-melden.md); `app-rahmen/53`, `technik/183`, `app-rahmen/17`, `app-rahmen/19` |
+| Usability | Externe Nutzer erledigen die Kernaufgabe | [07](issues/07-probe-mit-externen-nutzern.md) |
+
+## Offene Entscheidungen (Kapitel 14 der Recherche)
+
+1. Preview, stabile lokale Version oder GA? Vorschlag: Early Access.
+2. Welche Plattformen bekommen verbindlichen Support? Vorschlag: die vollständig abgenommenen; Linux bleibt experimentell (`technik/37`).
+3. Bleibt „Claude-first“ Prinzip? Vorschlag: ja für das erste Release.
+
+## Tickets
+
+[issues/](issues/)

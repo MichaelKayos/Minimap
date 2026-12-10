@@ -80,6 +80,14 @@ Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheit
 
 Der Klick-Dummy (Ticket 01) ist eine eigenständige HTML-Seite unter `prototype/session-templates/`, im Stil des Boards und mit Beispieldaten: Ticket-Karte mit Split-Button, Auswahldialog mit Vorschau und Reiter „Vorlagen“. Er dient nur dazu, den Ablauf zu klären, und wird nicht weiterverwendet: [prototype/session-templates/index.html](prototype/session-templates/index.html).
 
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Vorlagen pflegen** (G13): Vorschau, Version einer Vorlage und sichtbar, wann eine lokale Vorlage die des Repos ersetzt; je Rolle Pflichtkontext und erwartetes Ergebnis. Keine zweite Template-Engine daneben.
+- **Umsetzer und Prüfer** (G07): eingebaute Vorlagen für beide Rollen; der Prüfer liest Auftrag, Diff und Tests. Siehe [Verified Delivery](../verified-delivery/spec.md).
+- **Version im Kontext** (G11): Die Version der Vorlage gehört ins Kontextmanifest einer Session ([Agent and Session Organization](../agent-and-session-organization/spec.md)).
+
 ## Tickets
 
 [issues/](issues/)
