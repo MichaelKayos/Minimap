@@ -222,6 +222,11 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     ])
     expect(visibleTiles()).toEqual(['Im Hauptordner'])
     expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(true)
+    // Wie in der Ansicht eines Worktrees ohne Schalter: Hier startet alles im Hauptordner.
+    expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(false)
+    await wrapper.get('.worktree-top .back-link').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(true)
   })
 
   it('„Raster“ führt zurück zu allen Sessions', async () => {

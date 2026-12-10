@@ -10,8 +10,9 @@ import NewSessionCard from '../../../../../../src/renderer/src/components/sessio
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
 
-const mountCard = (status: ClaudeStatus = failed) =>
+const mountCard = (status: ClaudeStatus = failed, props: { worktree?: string } = {}) =>
   mountWithApp(NewSessionCard, {
+    props,
     stubs: { TemplateSplitButton: true },
     api: {
       app: { claudeStatus: () => Promise.resolve(status) },
@@ -105,5 +106,21 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     useWorkflowStore().config = { worktreeDefault: true } as never
     await flushPromises()
     expect(wrapper.get('button.worktree-switch').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('in der Ansicht des Hauptordners ohne Schalter; „Neue Session“ startet dort, auch mit Voreinstellung (Q29)', async () => {
+    const { wrapper, api } = mountCard({ state: 'ok' }, { worktree: 'none' })
+    useStartupStore().follow()
+    useWorktreesStore().support = 'git'
+    useWorkflowStore().config = { worktreeDefault: true } as never
+    await flushPromises()
+    expect(wrapper.find('button.worktree-switch').exists()).toBe(false)
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await wrapper.get('button.new-session').trigger('click')
+    await flushPromises()
+    expect(api.newSession.worktreeForm).not.toHaveBeenCalled()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({ request: expect.not.objectContaining({ worktree: expect.anything() }) })
+    )
   })
 })

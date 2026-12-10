@@ -40,6 +40,7 @@ import type { Session } from '../../../../shared/session'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { sessionsIn } from '../../sessions/worktree-list'
+import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useSessionMenuStore } from '../../stores/session-menu'
@@ -199,8 +200,8 @@ function outsideWorktree(session: Session): boolean {
 const tileHidden = (session: Session): boolean => filteredOut(session) || outsideWorktree(session)
 /** In der Ansicht eines Worktrees oder des Hauptordners steht der Worktree nicht auf den Kacheln. */
 const inWorktreeView = computed(() => !!worktreeShown.value)
-/** Der gezeigte Worktree; leer im ganzen Raster und in der Ansicht des Hauptordners. */
-const shownWorktreePath = computed(() => worktreeShown.value?.path ?? undefined)
+/** Wo „Neue Session“ startet: im gezeigten Worktree, `NO_WORKTREE` im Hauptordner (Q29), leer im ganzen Raster. */
+const newSessionWorktree = computed(() => worktreeShown.value && (worktreeShown.value.path ?? NO_WORKTREE))
 /** Die Sessions sind gelesen, und keine steht im Raster. */
 const rasterEmpty = computed(() => !!store.sessions && !tiles.value.length)
 /** Der Hinweis zum leeren Raster, nicht in der Ansicht eines Worktrees. */
@@ -806,7 +807,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             @show-all="showAll"
           />
           <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
-            <NewSessionCard :worktree="shownWorktreePath" />
+            <NewSessionCard :worktree="newSessionWorktree" />
             <RasterNotice :empty="noticeEmpty" />
             <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
             <SessionTile

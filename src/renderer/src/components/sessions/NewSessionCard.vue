@@ -6,7 +6,8 @@
  * „Worktree“ daneben legt fest, ob sie in einem neuen Worktree startet
  * (worktree-management/05); der Dialog übernimmt ihn. In der Ansicht eines
  * Worktrees (`worktree`, Q28) startet alles in ihm, ohne Schalter; fehlt sein
- * Ordner, ist die Karte gesperrt.
+ * Ordner, ist die Karte gesperrt. In der Ansicht des Hauptordners (Q29)
+ * ebenso ohne Schalter: Dort startet alles im Hauptordner.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { followValue } from '../../../../shared/contract/follow-value'
@@ -22,10 +23,11 @@ import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import WorktreeSwitch from './WorktreeSwitch.vue'
 
 const props = defineProps<{
-  /** Der Worktree der Ansicht, in dem die Session startet; ohne ihn das ganze Raster oder der Hauptordner. */
+  /** Der Worktree der Ansicht, in dem die Session startet; `NO_WORKTREE` der Hauptordner, ohne ihn das ganze Raster. */
   worktree?: string | undefined
 }>()
 
@@ -41,7 +43,7 @@ const t = useMessages()
 /** Aus: Claude Code ist nicht bereit, oder der Worktree der Ansicht fehlt oder nimmt keine Session. */
 const disabled = computed(() => {
   if (startup.sessionBlock) return true
-  if (props.worktree === undefined) return false
+  if (props.worktree === undefined || props.worktree === NO_WORKTREE) return false
   const state = worktrees.worktrees.find(({ path }) => path === props.worktree)?.state
   return state?.kind === 'missing' || !worktrees.offers.startIn
 })
@@ -59,9 +61,9 @@ function openDialog(prompt?: string): void {
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
   if (event.altKey) return openDialog()
-  if (props.worktree !== undefined) return void worktrees.quickStart(props.worktree)
+  if (props.worktree !== undefined && props.worktree !== NO_WORKTREE) return void worktrees.quickStart(props.worktree)
   // Mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (worktree-management/05).
-  if (worktrees.quickStartFree(workflow.worktreeDefault)) return
+  if (props.worktree === undefined && worktrees.quickStartFree(workflow.worktreeDefault)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
   const clickedAt = performance.now()
   void newSessions.startNewSession()
