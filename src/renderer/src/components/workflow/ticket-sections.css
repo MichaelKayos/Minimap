@@ -1,0 +1,108 @@
+/*
+ * Gemeinsam für die Teile der Ticket-Details (Auftrag, Kriterien, Dateien,
+ * Kommentare): Abschnitt, Kopf, Zeilen. TicketDetails.vue lädt die Datei; die
+ * Teile sind eigene Komponenten, deshalb nicht `scoped`.
+ */
+.ticket-details .section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ticket-details .section:last-child {
+  padding-bottom: 0;
+}
+
+.ticket-details .section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ticket-details h3 {
+  margin: 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.ticket-details .count {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ticket-details .mono {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+/* Zeilen: Kriterien und Dateien. Hover hebt die ganze Zeile. */
+.ticket-details .rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket-details .rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+}
+
+.ticket-details .rows li:hover,
+.ticket-details .rows li:focus-within {
+  background: var(--hover);
+}
+
+.ticket-details .rows li > .row-action {
+  color: var(--hidden);
+}
+
+.ticket-details .rows li:hover > .row-action,
+.ticket-details .rows li:focus-within > .row-action {
+  color: var(--muted);
+}
+
+.ticket-details .rows li > .row-action:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--line);
+}
+
+.ticket-details .rows .reference {
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 20px;
+}
+
+.ticket-details .rows .reference .ui-icon {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.ticket-details .manual {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ticket-details .manual input {
+  flex: 1;
+  min-width: 0;
+}

@@ -66,7 +66,7 @@ const optionCount = (select: string): number => (select.match(/<option /g) ?? []
 describe('WorkflowConfigDialog', () => {
   it('zeigt die Reiter, den Ort der Konfiguration und den Basisordner vor der Prüfung', async () => {
     const html = await render()
-    expect(html).toContain('<dialog class="modal-dialog workflow-dialog wide workflow-config"')
+    expect(html).toContain('<dialog class="modal-dialog workflow-dialog form-dialog wide workflow-config"')
     expect(html).toContain('<p class="intro">Gilt für diesen Ordner.</p>')
     expect(html).toContain(
       '<button id="workflow-tab-workflow" type="button" role="tab" aria-selected="true" aria-controls="workflow-panel-workflow" tabindex="0">'

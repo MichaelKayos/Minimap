@@ -509,15 +509,6 @@ async function save(): Promise<void> {
   max-height: calc(100vh - 34px);
 }
 
-.workflow-config :deep(.dialog-heading),
-.workflow-config :deep(.dialog-actions) {
-  flex-shrink: 0;
-}
-
-.workflow-config :deep(.dialog-actions) {
-  flex-wrap: wrap;
-}
-
 .workflow-config :deep(.fields) {
   flex: 1 1 auto;
   min-height: 0;

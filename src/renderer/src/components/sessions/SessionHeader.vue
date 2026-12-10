@@ -270,11 +270,6 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
   background: transparent;
 }
 
-.actions .button:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
-
 /* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
 .actions .stop:hover:not(:disabled) {
   color: var(--red);

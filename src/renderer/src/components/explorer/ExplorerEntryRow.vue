@@ -22,30 +22,19 @@ const t = useMessages()
 <template>
   <li>
     <span class="disclosure" aria-hidden="true">
-      <svg v-if="expandable" class="icon" viewBox="0 0 20 20">
+      <svg v-if="expandable" class="line-icon" viewBox="0 0 20 20">
         <path :d="expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
       </svg>
     </span>
     <FileGlyph :name="name" :folder="folder" :expanded="expanded" />
     <bdi class="name">{{ visibleName(name) }}</bdi>
-    <svg v-if="link" class="icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
+    <svg v-if="link" class="line-icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
       <path d="M6 14 14 6M7 6h7v7" />
     </svg>
   </li>
 </template>
 
 <style scoped>
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .disclosure {
   display: grid;
   place-items: center;
@@ -54,7 +43,7 @@ const t = useMessages()
   color: var(--hidden);
 }
 
-.disclosure .icon,
+.disclosure .line-icon,
 .link {
   width: 12px;
   height: 12px;

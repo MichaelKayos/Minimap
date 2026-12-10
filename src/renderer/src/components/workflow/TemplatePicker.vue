@@ -210,14 +210,12 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
   </WorkflowDialog>
 </template>
 
-<style>
+<style scoped>
 /* Liste und Vorschau nebeneinander: breiter als die übrigen Workflow-Dialoge. */
 .workflow-dialog.template-picker {
   width: min(820px, calc(100vw - 24px));
 }
-</style>
 
-<style scoped>
 .picker-body {
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);

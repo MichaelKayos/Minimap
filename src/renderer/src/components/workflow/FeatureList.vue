@@ -176,11 +176,11 @@ useWindowKey(onKey)
 </script>
 
 <template>
-  <section class="workflow-page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
+  <section class="page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
     <header v-if="openCard">
       <button
         type="button"
-        class="button quiet back"
+        class="button quiet back back-link"
         :title="t.workflow.board.backTitle"
         @click="workflow.showFeatures()"
       >
@@ -189,7 +189,7 @@ useWindowKey(onKey)
       <div class="title-row">
         <div class="heading">
           <div class="name-line">
-            <h1 id="features-title" tabindex="-1" :class="openCard.listed ? undefined : 'epic-id'">
+            <h1 id="features-title" tabindex="-1" class="page-title" :class="{ 'epic-id': !openCard.listed }">
               {{ openCard.title }}
             </h1>
             <button
@@ -252,7 +252,7 @@ useWindowKey(onKey)
     <header v-else>
       <div class="title-row">
         <div class="heading">
-          <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
+          <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
           <p v-if="workflow.snapshot" class="meta">
             <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
             <code class="root" :title="t.workflow.features.rootLabel">{{ workflow.snapshot.root }}/</code>
@@ -462,14 +462,9 @@ useWindowKey(onKey)
   overflow-wrap: anywhere;
 }
 
-.actions .button[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.actions .button.quiet[aria-disabled='true']:hover {
+.list-heading {
   color: var(--muted);
-  background: transparent;
+  font-size: var(--text-s);
 }
 
 .list-heading:not(.visually-hidden) {
@@ -516,12 +511,6 @@ useWindowKey(onKey)
   padding-bottom: 10px;
 }
 
-.epic-page > header > .back {
-  min-height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-}
-
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;
@@ -543,11 +532,6 @@ useWindowKey(onKey)
 .name-line .edit .ui-icon {
   width: 16px;
   height: 16px;
-}
-
-.name-line .edit[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
 }
 
 .page-description {

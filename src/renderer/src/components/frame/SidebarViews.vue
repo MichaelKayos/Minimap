@@ -129,7 +129,6 @@ const needsYou = computed(() => workflow.needsYouTotal)
 }
 
 .view-add:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -159,7 +158,6 @@ const needsYou = computed(() => workflow.needsYouTotal)
 }
 
 .view-row:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

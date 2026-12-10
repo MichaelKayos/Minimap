@@ -66,7 +66,7 @@ describe('SessionTree', () => {
   it('zeigt das Suchfeld mit Tastenkürzel und beim Laden keinen Baum', async () => {
     const html = await render()
     expect(html).toMatch(
-      /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
+      /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
     )
     expect(attributesOf(html, 'type="search"')).toEqual({
       value: '',
@@ -78,7 +78,9 @@ describe('SessionTree', () => {
       autocomplete: 'off',
       spellcheck: 'false'
     })
-    expect(html).toContain('<kbd aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>')
+    expect(html).toContain(
+      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>'
+    )
     expect(html).not.toContain('role="tree"')
     expect(html).not.toContain('class="empty"')
   })

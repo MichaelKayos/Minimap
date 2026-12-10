@@ -380,12 +380,12 @@ function showMenu(row: EntryRow): void {
         :title="t.files.explorer.searchFileShortcut(searchShortcut)"
         @click="dialogs.openSearch"
       >
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="4.7" />
           <path d="m12 12 4 4" />
         </svg>
         <span>{{ t.files.explorer.searchFile }}</span>
-        <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
+        <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
       </button>
       <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
       <slot name="beside-search" />
@@ -456,17 +456,6 @@ header {
   flex-shrink: 0;
 }
 
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
 .search-row {
   display: flex;
@@ -508,15 +497,6 @@ header {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.search-trigger kbd {
-  flex: none;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
 }
 
 .scroller {

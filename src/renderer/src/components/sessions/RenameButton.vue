@@ -39,11 +39,4 @@ const blocked = computed(() => renameBlock(props.session, t.value))
   min-height: 30px;
   padding: 0;
 }
-
-.button.rename[aria-disabled='true'] {
-  border-color: transparent;
-  background: transparent;
-  opacity: 0.48;
-  cursor: default;
-}
 </style>

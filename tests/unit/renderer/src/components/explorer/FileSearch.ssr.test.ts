@@ -15,6 +15,6 @@ describe('FileSearch', () => {
     expect(html).toContain('<div class="results" aria-busy="true">')
     expect(html).toMatch(/<ul id="file-hits" role="listbox" aria-label="[^"]+">\n<\/ul>/)
     expect(html).toMatch(/<p class="loading-notice hint" role="status">[\s\S]*Dateien werden gelesen/)
-    expect(html).toContain('<footer class="search-footer">\n<span>\n<kbd>↑</kbd>')
+    expect(html).toContain('<footer class="search-footer">\n<span>\n<kbd class="key-hint">↑</kbd>')
   })
 })

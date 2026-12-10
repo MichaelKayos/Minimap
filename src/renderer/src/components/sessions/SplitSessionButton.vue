@@ -67,17 +67,6 @@ svg {
   stroke-width: 1.3;
 }
 
-.button.split-session[aria-disabled='true'] {
-  color: var(--muted);
-  opacity: 0.48;
-  cursor: default;
-}
-
-.button.split-session[aria-disabled='true']:hover {
-  border-color: var(--line);
-  background: var(--surface);
-}
-
 @container (max-width: 310px) {
   .split-session .label {
     display: none;

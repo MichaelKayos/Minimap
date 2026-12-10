@@ -69,7 +69,7 @@ function cancel(): void {
 <template>
   <!-- Während des Umbenennens (`busy`) bleibt der Dialog, auch wenn der Browser ihn schließt. -->
   <ModalDialog
-    class="modal-dialog simple-dialog rename-dialog"
+    class="modal-dialog form-dialog rename-dialog"
     aria-labelledby="rename-title"
     :busy="pending"
     @close="cancel"
@@ -88,8 +88,8 @@ function cancel(): void {
     </header>
     <form @submit.prevent="submit">
       <div class="fields">
-        <label>
-          {{ t.sessionDialogs.rename.newName }}
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.rename.newName }}</span>
           <input
             ref="field"
             v-model="name"
@@ -118,7 +118,7 @@ function cancel(): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; das Feld: `form-dialog` in styles/forms.css. */
 .rename-dialog {
   width: min(470px, calc(100vw - 24px));
   overflow: auto;
@@ -128,13 +128,6 @@ function cancel(): void {
   display: grid;
   gap: 11px;
   padding: 14px 16px;
-}
-
-.fields label {
-  display: grid;
-  gap: 4px;
-  color: var(--muted);
-  font-size: var(--text-s);
 }
 
 /* Aussehen des Felds: styles/fields.css. */
@@ -154,9 +147,5 @@ input {
 
 .failure {
   color: var(--red);
-}
-
-.actions {
-  flex-wrap: wrap;
 }
 </style>

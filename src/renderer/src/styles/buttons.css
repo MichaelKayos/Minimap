@@ -16,12 +16,13 @@
   white-space: nowrap;
 }
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--button-line-hover);
   background: var(--hover);
 }
 
-.button:disabled {
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
   color: var(--muted);
   opacity: 0.48;
   cursor: default;
@@ -34,7 +35,7 @@
   font-weight: 650;
 }
 
-.button.primary:hover:not(:disabled) {
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--primary-fill-hover);
   background: var(--primary-fill-hover);
 }
@@ -47,7 +48,7 @@
   font-weight: 650;
 }
 
-.button.danger:hover:not(:disabled) {
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--danger-fill-hover);
   background: var(--danger-fill-hover);
 }
@@ -67,7 +68,7 @@
   color: var(--muted);
 }
 
-.button.quiet:hover:not(:disabled) {
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--hover);
   color: var(--text);
 }
@@ -88,12 +89,63 @@
   cursor: pointer;
 }
 
-.icon-button:hover:not(:disabled) {
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
   color: var(--text);
   background: var(--hover);
 }
 
-.icon-button:disabled {
-  opacity: 0.4;
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
   cursor: default;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
 }

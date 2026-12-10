@@ -63,3 +63,19 @@
   text-align: center;
   color: var(--muted);
 }
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}

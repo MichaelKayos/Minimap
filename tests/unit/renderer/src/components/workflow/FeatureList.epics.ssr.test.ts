@@ -242,8 +242,8 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
   it('zeigt den Kopf wie im Board: Weg zurück, Titel, „Epic · id · n Features“, Beschreibung, Stand', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions, epicId: 'welt' })
-    expect(html).toContain('class="workflow-page features epic-page"')
-    expect(html).toMatch(/<button[^>]*class="button quiet back"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
+    expect(html).toContain('class="page features epic-page"')
+    expect(html).toMatch(/<button[^>]*class="button quiet back back-link"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
     expect(html).toMatch(
       /<span>Epic<\/span><span aria-hidden="true">·<\/span><code>welt<\/code><span aria-hidden="true">·<\/span><span>5 Features<\/span>/
@@ -282,7 +282,7 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
 
   it('zeigt ein Epic ohne Eintrag unter seiner ID mit Hinweis', async () => {
     const html = await render({ tickets: gameTickets, epicId: 'aussenwelt' })
-    expect(html).toContain('class="epic-id">aussenwelt</h1>')
+    expect(html).toContain('class="epic-id page-title">aussenwelt</h1>')
     expect(html).toContain('Dieses Epic steht in epic: von 1 Feature, aber nicht in workflow.json.')
   })
 

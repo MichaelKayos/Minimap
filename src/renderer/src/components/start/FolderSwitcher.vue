@@ -143,7 +143,7 @@ function showStartPage(): void {
       >
         <AppIcon name="folder" class="icon" />
         <span class="text">{{ title('folder-choose') }}</span>
-        <kbd aria-hidden="true">{{ folderShortcut }}</kbd>
+        <kbd class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
       <button
         type="button"
@@ -320,11 +320,6 @@ function showStartPage(): void {
 
 .item .check.shown {
   visibility: visible;
-}
-
-.item kbd {
-  color: var(--hidden);
-  font: var(--text-s)/1 var(--sans);
 }
 
 /* Schmales Fenster: ohne Branch. */

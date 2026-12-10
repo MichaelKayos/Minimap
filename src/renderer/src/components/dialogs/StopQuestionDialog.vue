@@ -19,7 +19,7 @@ const t = useMessages()
     v-slot="{ close, answer }"
     once
     required
-    class="modal-dialog simple-dialog question-dialog stop-question"
+    class="modal-dialog question-dialog stop-question"
     role="alertdialog"
     aria-labelledby="stop-question-title"
     aria-describedby="stop-question-detail"
@@ -48,7 +48,7 @@ const t = useMessages()
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in styles/dialogs.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog` und `question-dialog` in styles/dialogs.css. */
 .stop-question {
   width: min(430px, calc(100vw - 24px));
 }

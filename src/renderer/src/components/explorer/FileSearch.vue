@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
   >
     <div class="box">
       <div class="search-input-line">
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="4.7" />
           <path d="m12 12 4 4" />
         </svg>
@@ -250,8 +250,9 @@ onBeforeUnmount(() => {
       <footer class="search-footer">
         <span v-if="countText">{{ countText }}</span>
         <span
-          ><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} ·
-          <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span
+          ><kbd class="key-hint">↑</kbd> <kbd class="key-hint">↓</kbd> {{ t.files.fileSearch.choose }} ·
+          <kbd class="key-hint">Enter</kbd> {{ t.files.fileSearch.open }} · <kbd class="key-hint">Esc</kbd>
+          {{ t.files.fileSearch.dismiss }}</span
         >
       </footer>
     </div>
@@ -304,17 +305,6 @@ input {
 
 input::placeholder {
   color: var(--muted);
-}
-
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .close {
@@ -408,12 +398,5 @@ mark {
 
 .search-footer > :last-child {
   margin-inline-start: auto;
-}
-
-kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: inherit;
 }
 </style>

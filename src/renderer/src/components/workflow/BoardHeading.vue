@@ -21,7 +21,7 @@ function showIssues(): void {
 <template>
   <div class="heading">
     <div class="name">
-      <h1 id="board-title" tabindex="-1">{{ title }}</h1>
+      <h1 id="board-title" tabindex="-1" class="page-title">{{ title }}</h1>
       <button
         v-if="workflow.feature"
         type="button"

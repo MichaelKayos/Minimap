@@ -1,13 +1,11 @@
 /*
  * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
  *
- * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier. Breite und Überlauf setzt
- * jeder Dialog selbst.
- *
- * `simple-dialog`: die kleinen Dialoge aus Kopf (`.dialog-heading` mit `h1` und
- * `.close`), Inhalt und Knopfleiste (`.actions`). Die Regeln stehen unter der
- * Klasse des Dialogs und wiegen damit so viel wie zuvor die `scoped` Regeln der
- * Komponenten. Was eine Komponente darüber hinaus braucht, bleibt bei ihr.
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
  *
  * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`) und
  * Antworten, etwa vor dem Beenden einer Session oder der App. Die Breite setzt
@@ -27,34 +25,36 @@
   background: var(--backdrop);
 }
 
-.simple-dialog h1 {
-  margin: 0;
-  font-size: var(--text-l);
-}
-
-.simple-dialog .dialog-heading,
-.simple-dialog .actions {
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 12px 16px;
 }
 
-.simple-dialog .dialog-heading {
+.modal-dialog .dialog-heading {
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
 }
 
-.simple-dialog .close {
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
   width: 30px;
   height: 30px;
   min-height: 0;
   padding: 0;
-}
-
-.simple-dialog .actions {
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
 }
 
 .question-dialog {

@@ -70,7 +70,7 @@ describe('EnvironmentView', () => {
       /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
     )
     expect(html).toMatch(
-      /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1">Sessions<\/h1> <div class="list-buttons">/
+      /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/
     )
     expect(html).not.toContain('context-top')
     expect(html).not.toContain('features-button')
@@ -203,7 +203,7 @@ describe('EnvironmentView', () => {
     let html = await render()
     expect(html).toMatch(/<div class="fullscreen hidden" style="">/)
     expect(html).toContain('<div class="reading" style="">')
-    expect(html).toContain('<dialog class="modal-dialog rename-dialog simple-dialog"')
+    expect(html).toContain('<dialog class="form-dialog modal-dialog rename-dialog"')
 
     setActivePinia(createPinia())
     useSessionsStore().sessions = [session('a')]
