@@ -52,6 +52,19 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     listWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'list', '--porcelain']),
     countCommits: (repo, base, branch) =>
       withRefs([base, branch], () => inRepo(repo, ['rev-list', '--count', `${base}..${branch}`, '--'])),
+    committedPaths: (repo, base, branch, folder) =>
+      withRefs([base, branch], () =>
+        inRepo(repo, [
+          '--literal-pathspecs',
+          'diff',
+          '--name-only',
+          '-z',
+          '--no-renames',
+          `${base}...${branch}`,
+          '--',
+          folder
+        ])
+      ),
     isMerged: (repo, branch, base) =>
       withRefs([branch, base], () => inRepo(repo, ['merge-base', '--is-ancestor', '--', branch, base])),
     unlockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'unlock', '--', path]),

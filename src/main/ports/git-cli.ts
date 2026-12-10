@@ -40,6 +40,13 @@ export interface GitCli {
   listWorktrees(repo: string): Promise<GitRun>
   /** `git rev-list --count <base>..<branch> --`: Commits des Branches, die der Basis fehlen. */
   countCommits(repo: string, base: string, branch: string): Promise<GitRun>
+  /**
+   * `git --literal-pathspecs diff --name-only -z --no-renames <base>...<branch> -- <folder>`:
+   * die Pfade unter `folder` (relativ zum Repo, mit `/`), die auf dem Branch seit
+   * der Abzweigung von der Basis committet sind, nur lesend (worktree-management/12).
+   * `folder` gilt wörtlich, nie als Muster.
+   */
+  committedPaths(repo: string, base: string, branch: string, folder: string): Promise<GitRun>
   /** `git merge-base --is-ancestor -- <branch> <base>`: Exit 0, wenn die Basis den Branch enthält. */
   isMerged(repo: string, branch: string, base: string): Promise<GitRun>
   /** `git worktree unlock -- <path>`: vor `removeWorktree` und `pruneWorktrees` für Worktrees von Minimap. */

@@ -46,6 +46,20 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       ['rev-list', '--count', 'main..minimap/feat/01-a', '--']
     ],
     [
+      'committedPaths: drei Punkte, Pfad wörtlich',
+      (cli) => cli.committedPaths('/repo', 'main', 'minimap/feat/feature', '.scratch/feat/issues/'),
+      [
+        '--literal-pathspecs',
+        'diff',
+        '--name-only',
+        '-z',
+        '--no-renames',
+        'main...minimap/feat/feature',
+        '--',
+        '.scratch/feat/issues/'
+      ]
+    ],
+    [
       'isMerged',
       (cli) => cli.isMerged('/repo', 'minimap/feat/01-a', 'main'),
       ['merge-base', '--is-ancestor', '--', 'minimap/feat/01-a', 'main']
@@ -100,6 +114,7 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       cli.addWorktree('/r', { path: '/w', branch: 'b', base: 'main' }),
       cli.listWorktrees('/r'),
       cli.countCommits('/r', 'main', 'b'),
+      cli.committedPaths('/r', 'main', 'b', '.scratch/f/issues/'),
       cli.isMerged('/r', 'b', 'main'),
       cli.unlockWorktree('/r', '/w'),
       cli.lockWorktree('/r', '/w'),
@@ -124,6 +139,8 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     ['addWorktree (Basis)', (cli, name) => cli.addWorktree('/r', { path: '/w', branch: 'b', base: name })],
     ['countCommits (Basis)', (cli, name) => cli.countCommits('/r', name, 'b')],
     ['countCommits (Branch)', (cli, name) => cli.countCommits('/r', 'main', name)],
+    ['committedPaths (Basis)', (cli, name) => cli.committedPaths('/r', name, 'b', '.scratch/f/issues/')],
+    ['committedPaths (Branch)', (cli, name) => cli.committedPaths('/r', 'main', name, '.scratch/f/issues/')],
     ['isMerged (Branch)', (cli, name) => cli.isMerged('/r', name, 'main')],
     ['isMerged (Basis)', (cli, name) => cli.isMerged('/r', 'b', name)],
     ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)]

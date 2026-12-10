@@ -138,6 +138,24 @@
     { "name": "keine Zahl (von Hand)", "run": { "stdout": "zwei\n", "exitCode": 0 }, "expected": null },
     { "name": "ohne git (von Hand)", "run": { "reason": "missing" }, "expected": null }
   ],
+  "committedPaths": [
+    {
+      "name": "geändert, gelöscht und neu, mit Umlaut im Namen",
+      "run": {
+        "stdout": ".scratch/board/issues/03-alt.md\u0000.scratch/board/issues/04-b.md\u0000.scratch/board/issues/05-neu ä.md\u0000",
+        "exitCode": 0
+      },
+      "expected": [".scratch/board/issues/03-alt.md", ".scratch/board/issues/04-b.md", ".scratch/board/issues/05-neu ä.md"]
+    },
+    { "name": "nichts committet", "run": { "stdout": "", "exitCode": 0 }, "expected": [] },
+    { "name": "unbekannte Basis", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
+    {
+      "name": "Pfad mit Zeilenumbruch bleibt ganz (von Hand)",
+      "run": { "stdout": ".scratch/board/issues/06-a\nb.md\u0000", "exitCode": 0 },
+      "expected": [".scratch/board/issues/06-a\nb.md"]
+    },
+    { "name": "ohne git (von Hand)", "run": { "reason": "missing" }, "expected": null }
+  ],
   "merged": [
     { "name": "in der Basis enthalten", "run": { "stdout": "", "exitCode": 0 }, "expected": true },
     { "name": "eigene Commits", "run": { "stdout": "", "exitCode": 1 }, "expected": false },

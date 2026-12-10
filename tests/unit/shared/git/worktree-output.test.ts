@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../../fixtures/git/worktree.json'
 import type { GitAnswer } from '../../../../src/shared/git/git-availability'
-import { commitCountOf, currentBranchOf, mergedOf, parseWorktreeList } from '../../../../src/shared/git/worktree-output'
+import {
+  commitCountOf,
+  committedPathsOf,
+  currentBranchOf,
+  mergedOf,
+  parseWorktreeList
+} from '../../../../src/shared/git/worktree-output'
 
 describe('Worktrees aus `git worktree list --porcelain` (fixtures/git)', () => {
   it.each(table.worktrees)('$name', ({ output, expected }) => {
@@ -18,6 +24,12 @@ describe('Worktrees aus `git worktree list --porcelain` (fixtures/git)', () => {
 describe('Commits voraus aus `git rev-list --count` (fixtures/git)', () => {
   it.each(table.commitCounts)('$name', ({ run, expected }) => {
     expect(commitCountOf(run as GitAnswer) ?? null).toBe(expected)
+  })
+})
+
+describe('Auf dem Branch committete Pfade aus `git diff --name-only -z` (fixtures/git)', () => {
+  it.each(table.committedPaths)('$name', ({ run, expected }) => {
+    expect(committedPathsOf(run as GitAnswer) ?? null).toEqual(expected)
   })
 })
 

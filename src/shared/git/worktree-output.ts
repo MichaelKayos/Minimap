@@ -84,6 +84,15 @@ export function commitCountOf(run: GitAnswer): number | undefined {
 }
 
 /**
+ * Die Pfade aus `git diff --name-only -z`, je einer bis `\0`, ungequotet; bei
+ * einem Fehler nichts, nie „keine“.
+ */
+export function committedPathsOf(run: GitAnswer): string[] | undefined {
+  if ('reason' in run || run.exitCode !== 0) return undefined
+  return run.stdout.split('\0').filter((path) => path !== '')
+}
+
+/**
  * Aus `git merge-base --is-ancestor <branch> <basis>`: wahr, wenn die Basis jeden
  * Commit des Branches enthält (Exit 0), falsch bei eigenen Commits (Exit 1),
  * sonst nichts. Ein Branch ohne eigenen Commit gilt damit auch als enthalten.
