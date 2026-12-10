@@ -14,6 +14,7 @@ import {
   caretLeft,
   lineTop,
   placementOf,
+  type CaretSpot,
   type LineTarget
 } from '../../preview/line-target'
 
@@ -45,7 +46,7 @@ function charWidth(field: HTMLTextAreaElement): number {
  * und gibt zurück, wo sie im Textfeld steht: oben die Zeile, links die Spalte
  * (ohne Spalte `undefined`). Ohne Editor `undefined`.
  */
-function place(target: LineTarget): { top: number; left: number | undefined } | undefined {
+function place(target: LineTarget): CaretSpot | undefined {
   const field = area.value
   if (!field) return undefined
   const { offset, line, column } = placementOf(field.value, target)

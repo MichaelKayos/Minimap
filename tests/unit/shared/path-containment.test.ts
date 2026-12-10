@@ -39,6 +39,7 @@ describe('entryInside', () => {
     expect(entryInside('C:\\Projekt', 'c:/projekt/Src\\Foo.ts', 'win32')).toBe('Src/Foo.ts')
     expect(entryInside('/home/a/projekt', '/home/a/projekt/src/./x/../foo.ts', 'posix')).toBe('src/foo.ts')
     expect(entryInside('\\\\server\\share\\p', '\\\\SERVER\\Share\\p\\Neu.md', 'win32')).toBe('Neu.md')
+    expect(entryInside('C:\\Projekt', '\\\\?\\c:\\projekt\\Src\\..\\Lib\\A.ts', 'win32')).toBe('Lib/A.ts')
   })
 
   it('gibt für die Wurzel selbst einen leeren Eintrag', () => {

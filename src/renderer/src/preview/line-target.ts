@@ -69,3 +69,39 @@ export function scrollFor(top: number, left: number | undefined, viewport: Viewp
   const scrollLeft = visible ? viewport.scrollLeft : Math.max(0, Math.round(left - viewport.covered - free / 3))
   return { top: scrollTop, left: scrollLeft }
 }
+
+/** Wo die Schreibmarke im Textfeld steht (`FilePreviewCode.vue`): oben die Zeile, links die Spalte, ohne Spalte `undefined`. */
+export interface CaretSpot {
+  top: number
+  left: number | undefined
+}
+
+/** Die linke obere Ecke im Fenster, wie `getBoundingClientRect` sie misst. */
+interface Corner {
+  top: number
+  left: number
+}
+
+/** Was die Vorschau von ihrem rollenden Ausschnitt misst. */
+interface ScrollerMetrics extends Corner {
+  scrollTop: number
+  scrollLeft: number
+  width: number
+  height: number
+}
+
+/**
+ * Wohin die Vorschau rollt, damit die Marke `spot` im Textfeld (Ecke `field`)
+ * im oberen Drittel des Ausschnitts steht. Links vom Textfeld stehen die
+ * Zeilennummern und bleiben beim Rollen stehen: Sie verdecken diesen Teil.
+ */
+export function jumpScroll(spot: CaretSpot, field: Corner, scroller: ScrollerMetrics): { top: number; left: number } {
+  const top = field.top - scroller.top + scroller.scrollTop
+  const left = field.left - scroller.left + scroller.scrollLeft
+  return scrollFor(top + spot.top, spot.left === undefined ? undefined : left + spot.left, {
+    width: scroller.width,
+    height: scroller.height,
+    scrollLeft: scroller.scrollLeft,
+    covered: left
+  })
+}

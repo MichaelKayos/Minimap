@@ -5,6 +5,7 @@ import {
   CODE_PADDING_TOP,
   caretLeft,
   lineTop,
+  jumpScroll,
   placementOf,
   scrollFor
 } from '@src/renderer/src/preview/line-target'
@@ -77,5 +78,23 @@ describe('scrollFor', () => {
     expect(1200).toBeLessThan(right + viewport.width)
     const left = scrollFor(0, 120, { ...viewport, scrollLeft: 500 }).left
     expect(120).toBeGreaterThanOrEqual(left + viewport.covered)
+  })
+})
+
+describe('jumpScroll', () => {
+  // Der Ausschnitt ab (100|20), schon 300 px gerollt; das Textfeld 50 px rechts neben den Zeilennummern.
+  const scroller = { top: 100, left: 20, scrollTop: 300, scrollLeft: 0, width: 600, height: 400 }
+  const field = { top: -188, left: 70 }
+
+  it('rechnet die Zeile vom Textfeld in den Inhalt des Ausschnitts und stellt sie ins obere Drittel', () => {
+    // Das Textfeld beginnt im Inhalt bei 12, die Zeile 1000 darunter: 1012 − 400 / 4.
+    expect(jumpScroll({ top: 1000, left: undefined }, field, scroller)).toEqual({ top: 912, left: 0 })
+  })
+
+  it('nimmt die Zeilennummern links als verdeckt und rollt waagerecht nur, bis die Spalte zu sehen ist', () => {
+    expect(jumpScroll({ top: 0, left: 100 }, field, scroller).left).toBe(0)
+    const { left } = jumpScroll({ top: 0, left: 1200 }, field, scroller)
+    expect(50 + 1200).toBeGreaterThanOrEqual(left + 50)
+    expect(50 + 1200).toBeLessThan(left + 600)
   })
 })

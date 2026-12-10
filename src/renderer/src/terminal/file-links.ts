@@ -34,31 +34,41 @@ export interface BufferReader {
 }
 
 /** Eine Zeile mit ihren umgebrochenen Teilen und je Zeichen (UTF-16) seine Zelle, ab 1 gezählt. */
-export interface JoinedLine {
+interface JoinedLine {
   text: string
   cells: { x: number; y: number; width: number }[]
 }
 
+/** Die erste Zeile (ab 0), die zur Zeile `row` gehört: Davor steht keine, die umbricht. */
+function firstRowOf(buffer: BufferReader, row: number): number {
+  let first = row
+  while (first > 0 && buffer.getLine(first)?.isWrapped) first--
+  return first
+}
+
+/** Hängt die Zeichen der Pufferzeile `row` an. Breite Zeichen belegen zwei Zellen, aber ein Zeichen im Text. */
+function appendRow(joined: JoinedLine, line: LineReader, row: number): void {
+  for (let x = 0; x < line.length; x++) {
+    const cell = line.getCell(x)
+    const width = cell?.getWidth() ?? 1
+    // Die zweite Hälfte eines breiten Zeichens.
+    if (width === 0) continue
+    const chars = cell?.getChars() || ' '
+    joined.text += chars
+    for (let unit = 0; unit < chars.length; unit++) joined.cells.push({ x: x + 1, y: row + 1, width })
+  }
+}
+
 /**
  * Die Zeile `y` (ab 1, wie in `provideLinks`) mit allem, was xterm.js wegen
- * der Breite davor und danach umgebrochen hat (`isWrapped`). Breite Zeichen
- * belegen zwei Zellen, aber ein Zeichen im Text.
+ * der Breite davor und danach umgebrochen hat (`isWrapped`).
  */
 export function joinedLine(buffer: BufferReader, y: number): JoinedLine {
-  let first = y - 1
-  while (first > 0 && buffer.getLine(first)?.isWrapped) first--
+  const first = firstRowOf(buffer, y - 1)
   const joined: JoinedLine = { text: '', cells: [] }
   for (let row = first, line = buffer.getLine(row); line; line = buffer.getLine(++row)) {
     if (row > first && !line.isWrapped) break
-    for (let x = 0; x < line.length; x++) {
-      const cell = line.getCell(x)
-      const width = cell?.getWidth() ?? 1
-      // Die zweite Hälfte eines breiten Zeichens.
-      if (width === 0) continue
-      const chars = cell?.getChars() || ' '
-      joined.text += chars
-      for (let unit = 0; unit < chars.length; unit++) joined.cells.push({ x: x + 1, y: row + 1, width })
-    }
+    appendRow(joined, line, row)
   }
   return joined
 }

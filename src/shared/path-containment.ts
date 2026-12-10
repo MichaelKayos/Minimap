@@ -55,27 +55,16 @@ function windowsPath(root: string, rest: string): ParsedPath | undefined {
   return segments.some((segment) => AMBIGUOUS_SEGMENT.test(segment)) ? undefined : { root, segments }
 }
 
-/**
- * `fold: false` behält die Schreibweise der Teile (für `entryInside`); die
- * Wurzel ist immer gefaltet. Erkannt wird an der gefalteten Schreibweise:
- * `foldAscii` ändert keine Länge, darum passen die Stellen in beiden.
- */
-function parseWindows(path: string, fold: boolean): ParsedPath | undefined {
-  const raw = path.replaceAll('/', '\\')
-  let lower = foldAscii(raw)
-  let text = fold ? lower : raw
-  const drop = (count: number, prefix = ''): void => {
-    lower = prefix + lower.slice(count)
-    text = prefix + text.slice(count)
-  }
+function parseWindows(path: string): ParsedPath | undefined {
+  let text = foldAscii(path.replaceAll('/', '\\'))
   // `\\?\` schaltet nur die Längengrenze ab, der Pfad bleibt derselbe.
-  if (lower.startsWith('\\\\?\\unc\\')) drop('\\\\?\\unc\\'.length, '\\\\')
-  else if (lower.startsWith('\\\\?\\')) drop('\\\\?\\'.length)
-  if (/^[a-z]:\\/.test(lower)) return windowsPath(lower.slice(0, 2), text.slice(3))
+  if (text.startsWith('\\\\?\\unc\\')) text = `\\\\${text.slice('\\\\?\\unc\\'.length)}`
+  else if (text.startsWith('\\\\?\\')) text = text.slice('\\\\?\\'.length)
+  if (/^[a-z]:\\/.test(text)) return windowsPath(text.slice(0, 2), text.slice(3))
   // Ein Laufwerk ohne Buchstaben (`\\?\Volume{…}\`): dieselbe Kennung ist dasselbe Laufwerk.
-  const volume = /^volume\{[0-9a-f-]+\}(?:\\|$)/.exec(lower)?.[0]
+  const volume = /^volume\{[0-9a-f-]+\}(?:\\|$)/.exec(text)?.[0]
   if (volume !== undefined) return windowsPath(volume.replace(/\\$/, ''), text.slice(volume.length))
-  const unc = /^\\\\([^\\]+)\\([^\\]+)(?:\\|$)/.exec(lower)
+  const unc = /^\\\\([^\\]+)\\([^\\]+)(?:\\|$)/.exec(text)
   const [whole, server, share] = unc ?? []
   if (whole !== undefined && server !== undefined && share !== undefined && server !== '?' && server !== '.') {
     return windowsPath(`\\\\${server}\\${share}`, text.slice(whole.length))
@@ -85,8 +74,8 @@ function parseWindows(path: string, fold: boolean): ParsedPath | undefined {
   return undefined
 }
 
-function parse(path: string, platform: PathPlatform, fold = true): ParsedPath | undefined {
-  if (platform === 'win32') return parseWindows(path, fold)
+function parse(path: string, platform: PathPlatform): ParsedPath | undefined {
+  if (platform === 'win32') return parseWindows(path)
   // macOS (APFS, HFS+) behandelt NFC und NFD als denselben Namen, Linux nicht.
   const text = platform === 'darwin' ? path.normalize('NFC') : path
   if (!text.startsWith('/')) return undefined
@@ -139,6 +128,11 @@ export function cwdMatches(environment: string, cwd: string, platform: PathPlatf
 export function entryInside(root: string, candidate: string, platform: PathPlatform): string | undefined {
   if (!containsPath(root, candidate, platform)) return undefined
   const outer = parse(root, platform)
-  const inner = parse(candidate, platform, false)
-  return outer && inner ? inner.segments.slice(outer.segments.length).join('/') : undefined
+  const inner = parse(candidate, platform)
+  if (!outer || !inner) return undefined
+  const count = inner.segments.length - outer.segments.length
+  if (count === 0) return ''
+  // Unter Windows sind die Teile gefaltet: die letzten `count` Teile des Pfads, wie er dasteht.
+  const segments = platform === 'win32' ? resolveSegments(candidate.replaceAll('/', '\\').split('\\')) : inner.segments
+  return segments.slice(-count).join('/')
 }

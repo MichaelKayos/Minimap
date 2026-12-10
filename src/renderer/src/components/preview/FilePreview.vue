@@ -38,7 +38,7 @@ import {
   showsModeSwitch,
   type Rendered
 } from '../../preview/file-view'
-import { scrollFor } from '../../preview/line-target'
+import { jumpScroll, type CaretSpot } from '../../preview/line-target'
 import { createRenderer } from '../../preview/renderer'
 import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
@@ -161,34 +161,40 @@ const body = useTemplateRef<HTMLElement>('body')
 /** Ein Sprung zur Zeile, der auf dieses Feld wartet (terminal/56). */
 const jump = computed(() => mainView.jumpOf(props.pane))
 
+/** Rollt die Vorschau so, dass die Marke im oberen Drittel steht; gemessen wird hier, gerechnet in `jumpScroll`. */
+function scrollToCaret(spot: CaretSpot): void {
+  const field = content.value?.area?.getBoundingClientRect()
+  const view = body.value
+  if (!field || !view) return
+  const frame = view.getBoundingClientRect()
+  const scroll = jumpScroll(spot, field, {
+    top: frame.top,
+    left: frame.left,
+    scrollTop: view.scrollTop,
+    scrollLeft: view.scrollLeft,
+    width: view.clientWidth,
+    height: view.clientHeight
+  })
+  view.scrollTop = scroll.top
+  view.scrollLeft = scroll.left
+}
+
+/** Der Sprung, wenn er dieser Datei gilt und ihre Vorschau steht. */
+const readyJump = () => (jump.value?.path === props.path && preview.value ? jump.value : undefined)
+
 /**
  * Springt zur Zeile, sobald die Vorschau steht, und nur einmal: Danach bewegt
  * sich die Schreibmarke frei, und ein Neuladen springt nicht zurück. Ohne
  * Editor (Leseansicht, Bild, Canvas, nur zum Lesen) verfällt das Ziel still.
  */
 async function jumpToLine(): Promise<void> {
-  const target = jump.value
-  if (!target || target.path !== props.path || !preview.value) return
+  const target = readyJump()
+  if (!target) return
   await nextTick()
   if (jump.value !== target) return
   mainView.takeJump(props.pane, target)
-  const placed = content.value?.place(target)
-  const area = content.value?.area
-  const view = body.value
-  if (!placed || !area || !view) return
-  const box = area.getBoundingClientRect()
-  const frame = view.getBoundingClientRect()
-  const top = box.top - frame.top + view.scrollTop
-  // Links vom Textfeld stehen die Zeilennummern und bleiben beim Rollen stehen.
-  const left = box.left - frame.left + view.scrollLeft
-  const scroll = scrollFor(top + placed.top, placed.left === undefined ? undefined : left + placed.left, {
-    width: view.clientWidth,
-    height: view.clientHeight,
-    scrollLeft: view.scrollLeft,
-    covered: left
-  })
-  view.scrollTop = scroll.top
-  view.scrollLeft = scroll.left
+  const spot = content.value?.place(target)
+  if (spot) scrollToCaret(spot)
 }
 watch([jump, preview], () => void jumpToLine(), { immediate: true })
 
