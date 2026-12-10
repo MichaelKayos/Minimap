@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { showEntryMenu, deleteEntries, showExplorerFolders } from '../../explorer'
+import { showEntryMenu, deleteEntries, type ExplorerWatch } from '../../explorer'
 import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -23,6 +23,8 @@ interface ExplorerParts {
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
+  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/174). */
+  explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
 }
 
@@ -33,7 +35,15 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
     showFolders: (folders, sender) => {
       const environment = registry.environmentOf(sender)
       if (environment)
-        showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
+        parts.explorers.showExplorerFolders(
+          files,
+          environment.path,
+          folders,
+          sender,
+          parts.scopeOf,
+          parts.log,
+          parts.watcher
+        )
     },
     showMenu: ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
       showEntryMenu(

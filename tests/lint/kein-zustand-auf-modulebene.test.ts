@@ -1,4 +1,4 @@
-// Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170): `let`, `new Map`, `new Set` und die
+// Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 174): `let`, `new Map`, `new Set`, `new WindowPart` und die
 // Setter `provide…`/`init…` auf Modulebene meldet ESLint (`moduleState`, `moduleSetter` in eslint.config.js),
 // außer in den Adaptern. Jeder Fall prüft den Text, als stünde er in der genannten ausgedachten Datei.
 import { describe, expect, it } from 'vitest'
@@ -22,7 +22,9 @@ describe('Kein Zustand auf Modulebene im Hauptprozess', { timeout: 30_000 }, () 
     'const weak = new WeakMap<object, number>()',
     'const typed: Map<string, number> = new Map()',
     'const cast = new Map() as Map<string, number>',
-    'export const exported = new Set([1])'
+    'export const exported = new Set([1])',
+    'const parts = new WindowPart<Thing>()',
+    'export const shared = new WindowPart<Thing>()'
   ])('meldet %s in den Ordnern des Hauptprozesses', async (line) => {
     for (const file of [probe.main, probe.windows, probe.workflow, probe.mainRoot, probe.app, probe.ipcRoute]) {
       expect([file, await state(file, line)]).toEqual([file, 1])
@@ -31,7 +33,7 @@ describe('Kein Zustand auf Modulebene im Hauptprozess', { timeout: 30_000 }, () 
 
   it('lässt Konstanten, Zustand in Funktionen, Tests und die Adapter durch', async () => {
     const inFunction =
-      'export function create() {\n  let count = 0\n  const open = new Map<string, number>()\n  return { count, open }\n}'
+      'export function create() {\n  let count = 0\n  const open = new Map<string, number>()\n  const parts = new WindowPart<Thing>()\n  return { count, open, parts }\n}'
     expect(await state(probe.main, 'const LIMIT = 3\nconst NAMES = ["a", "b"] as const')).toBe(0)
     expect(await state(probe.main, 'const stamp = new Date()')).toBe(0)
     expect(await state(probe.main, inFunction)).toBe(0)

@@ -55,14 +55,21 @@ class BranchOfWindow implements Disposable {
   }
 }
 
-const branches = new WindowPart<BranchOfWindow>()
+/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+export function createBranchWatch() {
+  const branches = new WindowPart<BranchOfWindow>()
 
-/** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
-  const scope = scopeOf(contents)
-  const watcher = branches.of(scope, () => new BranchOfWindow())
-  watcher.dispose()
-  // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
-  if (!scope.alive) return
-  watcher.close = watchGitBranch(environmentPath, (branch) => publish(contents, git.branch, branch ?? null), files)
+  /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
+  function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
+    const scope = scopeOf(contents)
+    const watcher = branches.of(scope, () => new BranchOfWindow())
+    watcher.dispose()
+    // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
+    if (!scope.alive) return
+    watcher.close = watchGitBranch(environmentPath, (branch) => publish(contents, git.branch, branch ?? null), files)
+  }
+
+  return { showGitBranch }
 }
+
+export type BranchWatch = ReturnType<typeof createBranchWatch>

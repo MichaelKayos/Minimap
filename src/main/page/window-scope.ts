@@ -8,39 +8,12 @@
 import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
 import { rateLimit } from '../diagnostics'
-import { disposeAll } from '../lifecycle'
+import { Scope } from '../lifecycle'
 
-export class WindowScope implements Disposable {
-  private readonly resources = new Set<Disposable>()
-  private ended = false
-
-  private readonly log: (operation: string, error: unknown) => void
-  constructor(log: (operation: string, error: unknown) => void) {
-    this.log = log
-  }
-
-  get alive(): boolean {
-    return !this.ended
-  }
-
-  /** Endet mit dem Bereich. Ist er schon zu Ende, endet es sofort. */
-  own<D extends Disposable>(resource: D): D {
-    if (this.ended) resource.dispose()
-    else this.resources.add(resource)
-    return resource
-  }
-
-  /** Für etwas, das vorher von selbst endet. */
-  disown(resource: Disposable): void {
-    this.resources.delete(resource)
-  }
-
-  dispose(): void {
-    if (this.ended) return
-    this.ended = true
-    const all = [...this.resources]
-    this.resources.clear()
-    disposeAll(all, { error: this.log }, 'Fenster-Bereich beenden').dispose()
+/** Mit `parent` ist der Bereich ein Kind des App-Bereichs und endet spätestens mit ihm (technik/174). */
+export class WindowScope extends Scope {
+  constructor(log: (operation: string, error: unknown) => void, parent?: Scope) {
+    super({ error: log }, 'Fenster-Bereich beenden', parent)
   }
 }
 
@@ -94,15 +67,15 @@ export interface WindowScopes extends Disposable {
 /** Wer nur den Bereich einer Seite braucht. */
 export type ScopeOf = WindowScopes['scopeOf']
 
-/** `log` bekommt jeder Bereich für Fehler beim Beenden. */
-export function createWindowScopes(log: (operation: string, error: unknown) => void): WindowScopes {
+/** `log` bekommt jeder Bereich für Fehler beim Beenden; mit `parent` ist jeder ein Kind davon. */
+export function createWindowScopes(log: (operation: string, error: unknown) => void, parent?: Scope): WindowScopes {
   /** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
   const scopes = new Map<number, WindowScope>()
 
   function scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope {
     const known = scopes.get(page.id)
     if (known?.alive) return known
-    const scope = new WindowScope(log)
+    const scope = new WindowScope(log, parent)
     // Eine Seite, die schon weg ist, bekommt nichts mehr: Was sie hält, endet sofort,
     // und niemand würde den Eintrag je wieder entfernen.
     if (page.isDestroyed()) scope.dispose()

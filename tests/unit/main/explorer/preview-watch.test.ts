@@ -6,7 +6,7 @@ import { tryFileSymlink } from '../../../file-symlink'
 import type { FilePreview } from '../../../../src/shared/explorer'
 import type { WebContents } from 'electron'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
+import { createPreviewWatch, watchPreview } from '../../../../src/main/explorer/preview-watch'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
 
@@ -28,6 +28,7 @@ afterEach(async () => {
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showPreview } = createPreviewWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 function watch(path: string): void {
