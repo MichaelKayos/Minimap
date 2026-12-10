@@ -336,10 +336,10 @@ function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: string;
  * nichts; ein anderes Fenster wird abgewiesen, ebenso jedes, solange ihr
  * letztes `attach` noch endet. Eine Größe aus dem Anhängen gilt beim Start.
  */
-function attach(
-  state: Lifecycle,
-  { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }
-): LifecycleStep {
+/** Ein Fenster will eine Session in dieser Größe anhängen oder hat ihre Größe geändert. */
+type SizedRequest = { sessionId: string; owner: number; size: TerminalSize }
+
+function attach(state: Lifecycle, { sessionId, owner, size }: SizedRequest): LifecycleStep {
   const open = state.attached[sessionId]
   if (open) return { state, effects: open.owner === owner ? [] : [{ kind: 'refused', reason: 'elsewhere' }] }
   if (endingOf(state, sessionId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
@@ -356,12 +356,11 @@ function attach(
   }
 }
 
-function resize(
-  state: Lifecycle,
-  { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }
-): LifecycleStep {
-  const open = state.attached[sessionId]
-  if (open) return { state, effects: open.owner === owner ? [{ kind: 'resize', pty: open.pty, size }] : [] }
+/** Die Größe gilt für das eigene Terminal, oder sie merkt sich ein Anhängen, das noch wartet. */
+function resize(state: Lifecycle, request: SizedRequest): LifecycleStep {
+  const { sessionId, owner, size } = request
+  const running = state.attached[sessionId]
+  if (running) return { state, effects: running.owner === owner ? [{ kind: 'resize', pty: running.pty, size }] : [] }
   const waiting = state.attaching[sessionId]
   if (waiting?.owner !== owner) return same(state)
   return { state: { ...state, attaching: { ...state.attaching, [sessionId]: { ...waiting, size } } }, effects: [] }

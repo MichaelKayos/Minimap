@@ -6,6 +6,7 @@
  * `fixtures/platform/shell-environment.json`.
  */
 import type { PlatformId } from '../../ports/host-platform'
+import { searchFoldersOf, withoutForeignTerminal } from './win32-launch'
 
 /**
  * Was eine Plattform zum Start einer Shell vom System liest: die Umgebung, die
@@ -24,7 +25,6 @@ export interface ShellHost {
   /** Die Shell des Kontos aus der Passwortdatei, unter Windows ohne Bedeutung. */
   userShell(): string | undefined
 }
-import { searchFoldersOf, withoutForeignTerminal } from './win32-launch'
 
 /** Die gewählte Shell: immer ein absoluter Pfad; `name` steht in der Kopfzeile. */
 interface ShellChoice {
