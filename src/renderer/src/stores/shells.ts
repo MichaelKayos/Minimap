@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { ShellOpened } from '../../../shared/terminal'
+import type { ShellProgram } from '../../../shared/terminal/shell-program'
+import { api } from '../app/api'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
 import { useViewStore } from './view'
@@ -101,5 +103,33 @@ export const useShellsStore = defineStore('shells', () => {
     return pane !== undefined && pane === view.activePane
   }
 
-  return { shells, ids, inArrangement, byId, openNew, openInto, show, opened, connected, ended, paneOf, hasKeys }
+  /**
+   * Läuft in der Shell gerade ein Programm (terminal/49)? Für die Rückfrage beim
+   * Schließen (terminal/43), erst dann gefragt. Eine Shell, die nicht offen ist,
+   * hat keines; ohne Antwort gilt „läuft“ (lieber einmal zu viel fragen).
+   */
+  async function program(id: string): Promise<ShellProgram> {
+    if (byId(id)?.state !== 'open') return { running: false }
+    try {
+      return await api.shell.program({ shellId: id })
+    } catch {
+      return { running: true }
+    }
+  }
+
+  return {
+    shells,
+    ids,
+    inArrangement,
+    byId,
+    openNew,
+    openInto,
+    show,
+    opened,
+    connected,
+    ended,
+    paneOf,
+    hasKeys,
+    program
+  }
 })

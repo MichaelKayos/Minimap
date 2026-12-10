@@ -1,6 +1,7 @@
 /** Anfragen des Bereichs Shell: „Neues Terminal“ (terminal/42). */
 import { shell } from '../../../shared/contract/shell'
 import type { ShellOpened } from '../../../shared/terminal'
+import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Terminals } from '../../terminal'
@@ -9,7 +10,7 @@ import type { Disposable } from '../../ports/disposable'
 
 interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
-  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell'>
+  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell' | 'shellPrograms'>
   registry: Pick<WindowRegistry, 'environmentOf'>
 }
 
@@ -25,6 +26,11 @@ export function routeShell(router: AppRouter, { platform, terminals, registry }:
     },
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),
     resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size),
-    ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars)
+    ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars),
+    /** Nur Shells dieses Fensters; eine, die nicht offen ist, hat kein Programm (terminal/49). */
+    program: async ({ shellId }, sender): Promise<ShellProgram> => {
+      const [found] = await terminals.shellPrograms({ owner: sender, shellId })
+      return found?.program ?? { running: false }
+    }
   })
 }

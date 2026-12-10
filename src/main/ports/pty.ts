@@ -19,6 +19,12 @@ export interface PtySpawnRequest {
   rows: number
 }
 
+/** Ein Prozess unter dem Prozess eines Terminals (terminal/49). */
+export interface PtyProcess {
+  /** Die Befehlszeile, sonst der Name der Datei; leer, wenn beides fehlt. */
+  readonly command: string
+}
+
 export interface PtyHandle {
   /**
    * true: Der Adapter hat den Prozess angelegt; Eingabe, Größe und `force`
@@ -46,6 +52,14 @@ export interface PtyHandle {
    * auf `started`.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
+  /**
+   * Die Prozesse unter dem Prozess des Terminals, nur auf Anfrage, nie laufend
+   * (terminal/49): unter Unix seine Nachkommen, flachste zuerst. Unter Windows
+   * noch `undefined`; der Weg dort ist offen (Ticket terminal/49, Kommentare).
+   * `undefined`: ließ sich nicht feststellen. Nach dem Ende `[]`. Wirft nie und
+   * erfüllt sich binnen 2 s; viele Aufrufe zugleich teilen sich eine Abfrage.
+   */
+  processes(): Promise<readonly PtyProcess[] | undefined>
   /**
    * Nur ganze Codepunkte; Stücke dürfen zusammengefasst sein. Ein Zuhörer, der
    * wirft, hält die anderen nicht auf.

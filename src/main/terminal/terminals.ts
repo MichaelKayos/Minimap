@@ -27,6 +27,7 @@ import {
   type AccessEvent
 } from '../../shared/sessions/session-access'
 import { outputFlow, type OutputFlow } from '../../shared/terminal/output-flow'
+import { shellProgram, type ShellProgram } from '../../shared/terminal/shell-program'
 import { startFilter, steadyCursor, type OutputBatcher, type OutputFilter } from '../../shared/terminal/terminal-output'
 import {
   endingOf,
@@ -134,6 +135,13 @@ const SCREEN_TIMEOUT_MS = 1_000
 interface ScreenRequest {
   owner: Page
   answer(screen: TerminalScreen): void
+}
+
+/** Ob in einer offenen Shell gerade ein Programm läuft, mit ihrem Fenster (terminal/49). */
+interface ShellProgramOf {
+  owner: Page
+  shellId: string
+  program: ShellProgram
 }
 
 export type Terminals = ReturnType<typeof createTerminals>
@@ -654,6 +662,27 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     /** Das Fenster hat `chars` Zeichen der Ausgabe verarbeitet. */
     ackShell(owner: Page, shellId: string, chars: number): void {
       dispatchTerminal({ type: 'shell-ack', owner: owner.id, shellId, chars })
+    },
+    /**
+     * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf
+     * Anfrage, nie laufend; alle zugleich. Ohne `owner` die Shells aller Fenster
+     * (Beenden der App, terminal/44), mit `shellId` nur diese. Endende Shells
+     * fehlen. Was sich nicht feststellen lässt, gilt als laufend.
+     */
+    shellPrograms(which: { owner?: Page; shellId?: string } = {}): Promise<ShellProgramOf[]> {
+      const open = Object.entries(state.terminals.shells).filter(
+        ([, { owner, shellId, ending }]) =>
+          !ending &&
+          (which.owner === undefined || owner === which.owner.id) &&
+          (which.shellId === undefined || shellId === which.shellId)
+      )
+      return Promise.all(
+        open.flatMap(([pty, { shellId }]) => {
+          const own = runtime(Number(pty))
+          if (!own) return []
+          return own.pty.processes().then((below) => ({ owner: own.owner, shellId, program: shellProgram(below) }))
+        })
+      )
     }
   }
 }
