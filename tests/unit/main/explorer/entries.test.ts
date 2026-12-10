@@ -1,21 +1,22 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { listFolders, resolveFolder } from '../../../../src/main/environment/folders'
-import { readEntries, resolveEntry } from '../../../../src/main/explorer/entries'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { listFolders, resolveFolder } from '@src/main/environment/folders'
+import { readEntries, resolveEntry } from '@src/main/explorer/entries'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const windows = process.platform === 'win32'
 
 /** Eine Umgebung mit Ordner, Datei und Verweisen nach innen und außen. */
 let root: string
-let env: string
+let env: AbsolutePath
 let outside: string
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-pfade-')))
-  env = join(root, 'Umgebung')
+  env = absolutePath(join(root, 'Umgebung'))
   outside = join(root, 'Draußen')
   await mkdir(join(env, 'src', 'tief'), { recursive: true })
   await mkdir(outside)
@@ -50,13 +51,16 @@ describe('Startordner prüfen (folders.ts)', () => {
   it('listet Ordner Ebene für Ebene, ohne Verweisen zu folgen', async () => {
     const { folders, truncated } = await listFolders(environmentFiles, env)
     expect(truncated).toBe(false)
-    expect(folders).toEqual(['', 'src', join('src', 'tief')])
+    expect(folders).toEqual(['', 'src', 'src/tief'])
   })
 })
 
 describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   it('lehnt Pfade außerhalb, über .. und die Umgebung selbst ab', async () => {
-    expect(await resolveEntry(environmentFiles, env, join('src', 'a.ts'))).toEqual({ path: join(env, 'src', 'a.ts'), target: join(env, 'src', 'a.ts') })
+    expect(await resolveEntry(environmentFiles, env, join('src', 'a.ts'))).toEqual({
+      path: join(env, 'src', 'a.ts'),
+      target: join(env, 'src', 'a.ts')
+    })
     expect(await resolveEntry(environmentFiles, env, '')).toBeUndefined()
     expect(await resolveEntry(environmentFiles, env, '.')).toBeUndefined()
     expect(await resolveEntry(environmentFiles, env, join('..', 'Draußen', 'geheim.txt'))).toBeUndefined()
@@ -68,25 +72,30 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   })
 
   it('kennt einen Verweis nach außen, gibt aber sein Ziel nicht heraus', async () => {
-    expect(await resolveEntry(environmentFiles, env, 'nach-draussen')).toEqual({ path: join(env, 'nach-draussen'), target: undefined })
+    expect(await resolveEntry(environmentFiles, env, 'nach-draussen')).toEqual({
+      path: join(env, 'nach-draussen'),
+      target: undefined
+    })
     // Durch den Verweis hindurch liegt der Pfad außerhalb.
     expect(await resolveEntry(environmentFiles, env, join('nach-draussen', 'geheim.txt'))).toBeUndefined()
   })
 
   it('liefert unsortiert und markiert Verweise nach innen und außen', async () => {
-    expect(byName(await readEntries(environmentFiles, env, ''))).toEqual([
+    expect(byName(await readEntries(environmentFiles, env, entryPath('')))).toEqual([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
     ])
-    expect(byName(await readEntries(environmentFiles, env, 'src'))).toEqual([
+    expect(byName(await readEntries(environmentFiles, env, entryPath('src')))).toEqual([
       { name: 'a.ts', kind: 'file' },
       { name: 'tief', kind: 'folder' }
     ])
   })
 
   it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
-    await expect(readEntries(environmentFiles, env, 'nach-draussen')).rejects.toThrow('outside: nach-draussen')
-    await expect(readEntries(environmentFiles, env, 'fehlt')).rejects.toThrow('missing: fehlt')
+    await expect(readEntries(environmentFiles, env, entryPath('nach-draussen'))).rejects.toThrow(
+      'outside: nach-draussen'
+    )
+    await expect(readEntries(environmentFiles, env, entryPath('fehlt'))).rejects.toThrow('missing: fehlt')
   })
 })

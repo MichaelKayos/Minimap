@@ -2,10 +2,9 @@
  * Was beide node-pty-Adapter gleich machen: aus einem Terminal mit den
  * Ereignissen von node-pty einen `PtyHandle` mit den Zusagen des Ports.
  */
+import type { Disposable } from '../../ports/disposable'
 import type { Logger } from '../../ports/logger'
 import type { PtyExit, PtyHandle } from '../../ports/pty'
-
-type Disposable = ReturnType<PtyHandle['onData']>
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 

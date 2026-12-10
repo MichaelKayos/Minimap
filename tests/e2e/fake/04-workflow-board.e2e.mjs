@@ -1,8 +1,35 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { Key, containing, exists, expect, find, findAll, holdKey, inPage, innerText, keys, pause, releaseKey, test, textOf, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  containing,
+  exists,
+  expect,
+  find,
+  findAll,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  releaseKey,
+  test,
+  textOf,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, backToGrid, showFeatures, startTitle, lockTicket, expectWindows, showStartPage, capture } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  backToGrid,
+  showFeatures,
+  startTitle,
+  lockTicket,
+  expectWindows,
+  showStartPage,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject, start }) => {
@@ -11,8 +38,9 @@ nordlicht(({ openProject, start }) => {
     // Die geteilte Workflow-Konfiguration liegt in `.minimap/`, unabhängig vom Basisordner.
     const minimapDir = join(project, '.minimap')
     const ticket = (name) => join(scratch, 'alpha', 'issues', name)
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const card = (number) => find(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const card = (number) =>
+      find(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
     const details = () => find('aside.ticket-details')
     /**
      * Wechselt per Tastatur zu einem Ticket. Ein Klick träfe bei schmalem Fenster
@@ -57,16 +85,24 @@ nordlicht(({ openProject, start }) => {
       // Alte Tracker-Dateien ohne Frontmatter, wie im Repo.
       // Die Beschreibung eines Features steht nur im Frontmatter.
       await writeFile(join(scratch, 'alpha', 'spec.md'), '---\ndescription: "Erstes Feature."\n---\n# Alpha\n')
-      await writeFile(ticket('01-eins.md'), '# 01: Eins\n\n**What to build:** Grundlage.\n\n**Status:** resolved\n\n- [x] fertig\n')
-      await writeFile(ticket('02-zwei.md'),
+      await writeFile(
+        ticket('01-eins.md'),
+        '# 01: Eins\n\n**What to build:** Grundlage.\n\n**Status:** resolved\n\n- [x] fertig\n'
+      )
+      await writeFile(
+        ticket('02-zwei.md'),
         '# 02: Zwei\n\n**What to build:** Baut auf Eins auf.\n\n**Blocked by:** 01\n\n' +
-        '**Status:** ready-for-agent — mit Kommentar\n\n## Abnahmekriterien\n\n- [ ] a\n- [ ] b\n\n## Comments\n')
+          '**Status:** ready-for-agent — mit Kommentar\n\n## Abnahmekriterien\n\n- [ ] a\n- [ ] b\n\n## Comments\n'
+      )
       // Ein langer Titel mit einem langen Wort für die Prüfung im schmalen Fenster.
-      await writeFile(ticket('03-drei.md'), '# 03: Drei mit einem langen Titel und der ' +
-        'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsvorschrift\n\n' +
-        // Eine lange Beschreibung: In der Liste darf sie die Tabelle nicht verbreitern (workflow-board/46).
-        `**What to build:** ${'Eine Beschreibung, die über viele Zeilen ginge, wenn sie nicht umbräche. '.repeat(6)}\n\n` +
-        '**Blocked by:** 09\n\n**Status:** needs-info\n')
+      await writeFile(
+        ticket('03-drei.md'),
+        '# 03: Drei mit einem langen Titel und der ' +
+          'Donaudampfschifffahrtsgesellschaftskapitänsmützenhalterungsvorschrift\n\n' +
+          // Eine lange Beschreibung: In der Liste darf sie die Tabelle nicht verbreitern (workflow-board/46).
+          `**What to build:** ${'Eine Beschreibung, die über viele Zeilen ginge, wenn sie nicht umbräche. '.repeat(6)}\n\n` +
+          '**Blocked by:** 09\n\n**Status:** needs-info\n'
+      )
     })
 
     test.afterAll(async () => {
@@ -97,7 +133,8 @@ nordlicht(({ openProject, start }) => {
       await find('main input[type="search"]').click()
       await keys(Key.End, Key.Backspace, Key.Backspace, Key.Backspace, Key.Backspace)
       await expect(find('.result-count')).toHaveText('3 von 3 Tickets', innerText)
-      const toggleTop = () => inPage(() => Math.round(document.querySelector('.filters .toggle').getBoundingClientRect().top))
+      const toggleTop = () =>
+        inPage(() => Math.round(document.querySelector('.filters .toggle').getBoundingClientRect().top))
       const top = await toggleTop()
       await find('label*=Nur offene').click()
       await expect(card('01')).not.toBeAttached()
@@ -108,8 +145,11 @@ nordlicht(({ openProject, start }) => {
       expect(await toggleTop()).toBe(top)
       // Gemerkt in den Einstellungen des Nutzers und in jedem Board gleich.
       const settingsFile = join(await host.paths.userData(), 'settings.json')
-      await waitForFile(settingsFile, (text) => text.includes('"workflowOpenOnly"') && JSON.parse(text).workflowOpenOnly === true,
-        '„Nur offene“ fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => text.includes('"workflowOpenOnly"') && JSON.parse(text).workflowOpenOnly === true,
+        '„Nur offene“ fehlt in settings.json'
+      )
       await mkdir(join(scratch, 'gamma', 'issues'), { recursive: true })
       await writeFile(join(scratch, 'gamma', 'spec.md'), '---\ndescription: "Zweites Feature."\n---\n# Gamma\n')
       // Ohne Tickets zeigt ein Board keine Filter: Gamma bekommt eins.
@@ -129,23 +169,35 @@ nordlicht(({ openProject, start }) => {
       await expect(card('01')).toBeAttached()
       await expect(find('section.column*=Geschlossen')).toBeAttached()
       await expect(find('.result-count')).toHaveText('3 von 3 Tickets', innerText)
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowOpenOnly === false, '„Nur offene“ bleibt in settings.json an')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowOpenOnly === false,
+        '„Nur offene“ bleibt in settings.json an'
+      )
 
       // Liste: dieselben Tickets in der Reihenfolge der Spalten, mit Suche und Filter; gemerkt wie „Nur offene“.
       await find('button*=Liste', find('.layout')).click()
       await expect(find('.columns')).not.toBeAttached()
       // Verschiebbare Zeilen tragen die Spalte als Auswahl, geschlossene und archivierte als Text.
-      const listed = () => inPage(() => [...document.querySelectorAll('.ticket-list tbody tr')]
-        .map((row) => {
-          const select = row.querySelector('select.column-select')
-          const name = select ? select.selectedOptions[0].textContent : row.querySelector('.column-name').textContent
-          return `${row.querySelector('.ticket-id').textContent} ${name.trim()}`
-        }))
+      const listed = () =>
+        inPage(() =>
+          [...document.querySelectorAll('.ticket-list tbody tr')].map((row) => {
+            const select = row.querySelector('select.column-select')
+            const name = select ? select.selectedOptions[0].textContent : row.querySelector('.column-name').textContent
+            return `${row.querySelector('.ticket-id').textContent} ${name.trim()}`
+          })
+        )
       await waitUntil(async () => (await listed()).length === 3, { timeoutMsg: 'Die Liste zeigt nicht alle Tickets.' })
       expect(await listed()).toEqual(['#03 Klären', '#02 Bereit', '#01 Geschlossen'])
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowLayout === 'list', 'Die Liste fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowLayout === 'list',
+        'Die Liste fehlt in settings.json'
+      )
       await find('label*=Nur offene').click()
-      await waitUntil(async () => (await listed()).length === 2, { timeoutMsg: '„Nur offene“ wirkt nicht auf die Liste.' })
+      await waitUntil(async () => (await listed()).length === 2, {
+        timeoutMsg: '„Nur offene“ wirkt nicht auf die Liste.'
+      })
       await find('label*=Nur offene').click()
       await find('button*=Zwei', find('.ticket-list')).click()
       await expect(find('h2', details())).toHaveText('#02 Zwei', innerText)
@@ -154,11 +206,17 @@ nordlicht(({ openProject, start }) => {
       // und rollt nicht seitlich (1200 × 800 emuliert wie unten).
       await host.viewport.set(1200, 800)
       try {
-        await waitUntil(() => inPage(() => window.innerWidth === 1200), { timeoutMsg: 'Das Fenster wird nicht 1200 breit.' })
+        await waitUntil(() => inPage(() => window.innerWidth === 1200), {
+          timeoutMsg: 'Das Fenster wird nicht 1200 breit.'
+        })
         await pause(300)
         const listWidth = await inPage(() => {
           const wrap = document.querySelector('.list-wrap')
-          return { scroll: wrap.scrollWidth, client: wrap.clientWidth, head: getComputedStyle(document.querySelector('.ticket-list thead')).position }
+          return {
+            scroll: wrap.scrollWidth,
+            client: wrap.clientWidth,
+            head: getComputedStyle(document.querySelector('.ticket-list thead')).position
+          }
         })
         expect(listWidth.scroll).toBeLessThanOrEqual(listWidth.client)
         expect(listWidth.head).toBe('absolute')
@@ -167,7 +225,11 @@ nordlicht(({ openProject, start }) => {
         await pause(300)
         const tableWidth = await inPage(() => {
           const wrap = document.querySelector('.list-wrap')
-          return { scroll: wrap.scrollWidth, client: wrap.clientWidth, head: getComputedStyle(document.querySelector('.ticket-list thead')).position }
+          return {
+            scroll: wrap.scrollWidth,
+            client: wrap.clientWidth,
+            head: getComputedStyle(document.querySelector('.ticket-list thead')).position
+          }
         })
         expect(tableWidth.scroll).toBeLessThanOrEqual(tableWidth.client)
         expect(tableWidth.head).not.toBe('absolute')
@@ -179,7 +241,11 @@ nordlicht(({ openProject, start }) => {
       await closeDetails()
       await find('button*=Board', find('.layout')).click()
       await expect(find('.columns')).toBeVisible()
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowLayout === 'board', 'Das Board fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowLayout === 'board',
+        'Das Board fehlt in settings.json'
+      )
 
       await find('.card-title', card('02')).click()
       await expect(find('h2', details())).toHaveText('#02 Zwei', innerText)
@@ -187,12 +253,16 @@ nordlicht(({ openProject, start }) => {
       await inPage(() => document.querySelector('.card-title[data-path$="03-drei.md"]').focus())
       await keys(Key.Enter)
       await expect(find('h2', details())).toContainText('#03 Drei', innerText)
-      await waitUntil(() => inPage(() => document.activeElement === document.querySelector('aside.ticket-details h2')),
-        { timeoutMsg: 'Der Fokus steht nicht auf der Überschrift des neuen Tickets.' })
+      await waitUntil(
+        () => inPage(() => document.activeElement === document.querySelector('aside.ticket-details h2')),
+        { timeoutMsg: 'Der Fokus steht nicht auf der Überschrift des neuen Tickets.' }
+      )
       await openCard('02')
       await expect(details()).toContainText('mit Kommentar', innerText)
       await capture('workflow-ticket')
-      const [width, height] = await host.window.size({ containing: 'Nordlicht' })
+      const size = await host.window.size({ containing: 'Nordlicht' })
+      if (!size) throw new Error('Das Fenster Nordlicht hat keine Größe.')
+      const [width, height] = size
       const resize = (w, h) => host.window.resize({ containing: 'Nordlicht' }, w, h)
       try {
         // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
@@ -200,8 +270,9 @@ nordlicht(({ openProject, start }) => {
         await host.viewport.set(1200, 800)
         let actions
         try {
-          await waitUntil(() => inPage(() => window.innerWidth === 1200 && window.innerHeight === 800),
-            { timeoutMsg: 'Das Fenster wird nicht 1200 × 800.' })
+          await waitUntil(() => inPage(() => window.innerWidth === 1200 && window.innerHeight === 800), {
+            timeoutMsg: 'Das Fenster wird nicht 1200 × 800.'
+          })
           await pause(300)
           actions = await inPage(() => {
             const top = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().top)
@@ -220,16 +291,22 @@ nordlicht(({ openProject, start }) => {
         // Schmales Fenster: Board und Ticket laufen nicht seitlich über.
         await resize(640, height)
         await waitUntil(() => inPage(() => window.innerWidth <= 640), { timeoutMsg: 'Das Fenster wird nicht schmal.' })
-        const overflow = await inPage(() => [document.documentElement, document.querySelector('.workflow')]
-          .some((element) => element.scrollWidth > element.clientWidth))
+        const overflow = await inPage(() =>
+          [document.documentElement, document.querySelector('.workflow')].some(
+            (element) => element.scrollWidth > element.clientWidth
+          )
+        )
         expect(overflow).toBe(false)
         await expect(details()).toBeVisible()
         // Die Liste ebenso: Sie rollt in sich, die Seite läuft nicht über.
         await closeDetails()
         await find('button*=Liste', find('.layout')).click()
         await expect(find('.ticket-list')).toBeVisible()
-        const listOverflow = await inPage(() => [document.documentElement, document.querySelector('.workflow')]
-          .some((element) => element.scrollWidth > element.clientWidth))
+        const listOverflow = await inPage(() =>
+          [document.documentElement, document.querySelector('.workflow')].some(
+            (element) => element.scrollWidth > element.clientWidth
+          )
+        )
         expect(listOverflow).toBe(false)
         await find('button*=Board', find('.layout')).click()
         await find('.card-title', card('02')).click()
@@ -255,16 +332,22 @@ nordlicht(({ openProject, start }) => {
       }
       // Spalte wählen: `stage` kommt ins Frontmatter, der Rest bleibt.
       await find('#ticket-column').selectOption({ value: 'build' })
-      await waitForFile(ticket('02-zwei.md'), (text) => text.startsWith('---\nstage: build\n---\n') && text.includes('— mit Kommentar'),
-        'stage fehlt in der Datei')
+      await waitForFile(
+        ticket('02-zwei.md'),
+        (text) => text.startsWith('---\nstage: build\n---\n') && text.includes('— mit Kommentar'),
+        'stage fehlt in der Datei'
+      )
       await expect(find('.ticket-id=#02', find('section.column*=Bauen'))).toBeVisible()
 
       // Eine Datei aus dem Explorer aufs Ticket ziehen, eine zweite als Pfad, der fehlt.
       await explorerRow('README.md').dragTo(find('.dropzone', details()))
       await waitForFile(ticket('02-zwei.md'), (text) => text.includes('references: ["README.md"]'), 'Referenz fehlt')
       // Dieselbe Datei per Tastatur über die Dateiauswahl: kein zweiter Eintrag.
-      await inPage(() => Array.from(document.querySelectorAll('aside.ticket-details button'))
-        .find((button) => button.textContent.includes('Datei auswählen')).focus())
+      await inPage(() =>
+        Array.from(document.querySelectorAll('aside.ticket-details button'))
+          .find((button) => button.textContent.includes('Datei auswählen'))
+          .focus()
+      )
       await keys(Key.Enter)
       await expect(find('dialog.file-search input')).toBeFocused()
       await keys('README')
@@ -285,7 +368,11 @@ nordlicht(({ openProject, start }) => {
       await expect(find('.ticket-notice.hint', details())).toContainText('nicht in diesem Ordner', innerText)
       await expect(find('.ticket-notice.error', details())).not.toBeAttached()
       await find('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]', details()).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('references: ["README.md"]\n'), 'Referenz nicht entfernt')
+      await waitForFile(
+        ticket('02-zwei.md'),
+        (text) => text.includes('references: ["README.md"]\n'),
+        'Referenz nicht entfernt'
+      )
       await expect(find('li.missing', details())).not.toBeAttached()
 
       // Parallel geändert: Minimap schreibt nichts und bietet das erneute Anwenden an.
@@ -311,7 +398,11 @@ nordlicht(({ openProject, start }) => {
       // Zurück bei #02 steht die Änderung noch zum Anwenden bereit.
       await openCard('02')
       await find('button=Auf neuem Stand anwenden', details()).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('- [x] a') && text.includes('Von außen.'), 'Kriterium fehlt')
+      await waitForFile(
+        ticket('02-zwei.md'),
+        (text) => text.includes('- [x] a') && text.includes('Von außen.'),
+        'Kriterium fehlt'
+      )
 
       // Schließen erst mit allen Kriterien, und nur nach Rückfrage.
       const closeButton = () => find('button*=Ticket schließen', details())
@@ -321,15 +412,21 @@ nordlicht(({ openProject, start }) => {
       await closeButton().click()
       await expect(find('h1=#02 schließen?', find('dialog[open]'))).toBeVisible()
       await find('button[type="submit"]', find('dialog[open]')).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => /\*\*Status:\*\* resolved\n/.test(text) && text.includes('resolved_from:'),
-        'Status resolved fehlt')
+      await waitForFile(
+        ticket('02-zwei.md'),
+        (text) => /\*\*Status:\*\* resolved\n/.test(text) && text.includes('resolved_from:'),
+        'Status resolved fehlt'
+      )
       await expect(find('.ticket-id=#02', find('section.column*=Geschlossen'))).toBeVisible()
       await expect(find('#ticket-column', details())).not.toBeAttached()
 
       // „Wieder öffnen“ holt den Status vor dem Schließen zurück (workflow-board/31).
       await find('button*=Wieder öffnen', find('footer', details())).click()
-      await waitForFile(ticket('02-zwei.md'), (text) => text.includes('**Status:** ready-for-agent') &&
-        !text.includes('resolved_from'), 'Status nicht wiederhergestellt')
+      await waitForFile(
+        ticket('02-zwei.md'),
+        (text) => text.includes('**Status:** ready-for-agent') && !text.includes('resolved_from'),
+        'Status nicht wiederhergestellt'
+      )
       await expect(find('.ticket-id=#02', find('section.column*=Bauen'))).toBeVisible()
       await expect(find('#ticket-column', details())).toHaveValue('build')
 
@@ -353,12 +450,19 @@ nordlicht(({ openProject, start }) => {
         expect(await readFile(join(scratch, 'beta-aendern', 'spec.md'), 'utf8')).toContain('title: "Beta Ändern"')
         const concept = join(scratch, 'beta-aendern', 'issues', '01-erstes-konzept.md')
         expect(await readFile(concept, 'utf8')).toContain('# 01: Erstes Konzept')
-        await waitUntil(async () => (await inPage(() =>
-          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await waitUntil(async () =>
+          (await inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes(
+            'Vertraust du diesem Ordner?'
+          )
+        )
         await keys('j')
         await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
         // Die Session hängt am Ticket. Es ist needs-triage und bleibt darum in seiner Spalte (workflow-board/32).
-        await waitForFile(concept, (text) => /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:'), 'Session fehlt am Ticket „Erstes Konzept“')
+        await waitForFile(
+          concept,
+          (text) => /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:'),
+          'Session fehlt am Ticket „Erstes Konzept“'
+        )
         await expect(find('.bar .ticket-link')).toContainText('#01', innerText)
         await backToGrid()
         await expect(find('h1=Beta Ändern')).toBeVisible()
@@ -382,8 +486,10 @@ nordlicht(({ openProject, start }) => {
         await expect(find('.features .empty')).toHaveText('Kein Feature passt zu „xyz“.', innerText)
         await keys(Key.Backspace, Key.Backspace, Key.Backspace)
         // Ohne Suche steht die Zahl nur für Screenreader da: darum über den Inhalt.
-        await waitUntil(() => inPage(() => document.querySelector('#feature-list-heading').textContent.trim() === '2 Features'),
-          { timeoutMsg: 'Die Übersicht zählt nicht 2 Features.' })
+        await waitUntil(
+          () => inPage(() => document.querySelector('#feature-list-heading').textContent.trim() === '2 Features'),
+          { timeoutMsg: 'Die Übersicht zählt nicht 2 Features.' }
+        )
 
         // Namenskollision: Vorhandenes bleibt.
         await find('button*=Neues Feature').click()
@@ -394,7 +500,9 @@ nordlicht(({ openProject, start }) => {
         await keys(Key.Escape)
         await find('button=Verwerfen', find('dialog[open]')).click()
         await expect(find('dialog[open]')).not.toBeAttached()
-        expect(await readFile(join(scratch, 'alpha', 'spec.md'), 'utf8')).toBe('---\ndescription: "Erstes Feature."\n---\n# Alpha\n')
+        expect(await readFile(join(scratch, 'alpha', 'spec.md'), 'utf8')).toBe(
+          '---\ndescription: "Erstes Feature."\n---\n# Alpha\n'
+        )
 
         await find('button.feature-row*=Alpha').click()
         await find('button*=Neues Ticket').click()
@@ -405,8 +513,11 @@ nordlicht(({ openProject, start }) => {
         await expect(find('.start-terminal')).toBeVisible()
         expect(await readFile(ticket('04-vier.md'), 'utf8')).toContain('**Status:** needs-triage')
         // Die nachgebaute CLI fragt nach dem Vertrauen: Nein. Ein abgelehnter Start lässt das Ticket, wie es ist.
-        await waitUntil(async () => (await inPage(() =>
-          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await waitUntil(async () =>
+          (await inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes(
+            'Vertraust du diesem Ordner?'
+          )
+        )
         await keys('n')
         await expect(find('.start-steps li.failed')).toBeVisible()
         expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('sessions:')
@@ -416,8 +527,11 @@ nordlicht(({ openProject, start }) => {
         const unlock = await lockTicket(ticket('04-vier.md'))
         try {
           await find('button=In Minimap bestätigen').click()
-          await waitUntil(async () => (await inPage(() =>
-            document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+          await waitUntil(async () =>
+            (await inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes(
+              'Vertraust du diesem Ordner?'
+            )
+          )
           await keys('j')
           await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
           await expect(find('.window-notice')).toContainText('Verknüpfung mit dem Ticket ist gescheitert', innerText)
@@ -429,7 +543,11 @@ nordlicht(({ openProject, start }) => {
         await expect(find('h2', details())).toHaveText('#04 Vier', innerText)
         await find('button=Erneut verknüpfen', details()).click()
         // Das Ticket bekommt die Session-ID. Es steht noch in der Triage und bleibt darum im Eingang.
-        await waitForFile(ticket('04-vier.md'), (text) => /sessions: \["[^"]+"\]/.test(text), 'Session-ID fehlt am Ticket')
+        await waitForFile(
+          ticket('04-vier.md'),
+          (text) => /sessions: \["[^"]+"\]/.test(text),
+          'Session-ID fehlt am Ticket'
+        )
         expect(await readFile(ticket('04-vier.md'), 'utf8')).not.toContain('stage:')
         await expect(find('.ticket-id=#04', find('section.column*=Eingang'))).toBeVisible()
 
@@ -441,7 +559,6 @@ nordlicht(({ openProject, start }) => {
         const form = find('dialog.template-picker')
         await expect(find('h1', form)).toHaveText('Session mit Vorlage starten', innerText)
         await expect(form).toContainText('Standard', innerText)
-        await expect(form).toContainText('Vorgabe', innerText)
         await expect(find('input[type="radio"]:checked', form)).toBeFocused()
         await expect(find('textarea', form)).toHaveValue(containing('.scratch/alpha/issues/04-vier.md'))
         await expect(find('textarea', form)).toHaveValue(containing('.scratch/alpha/spec.md'))
@@ -499,7 +616,9 @@ nordlicht(({ openProject, start }) => {
         const bugText = await readFile(ticket('06-absturz.md'), 'utf8')
         expect(bugText).toContain('**Type:** bug')
         expect(bugText).toContain('**What to build:** Die App stürzt ab.')
-        expect(bugText).toContain('## Was passiert\n\nDie App stürzt ab.\n\n## Was passieren sollte\n\nDie Datei öffnet sich.\n\n## Schritte zum Nachstellen\n\n1. Datei öffnen\n')
+        expect(bugText).toContain(
+          '## Was passiert\n\nDie App stürzt ab.\n\n## Was passieren sollte\n\nDie Datei öffnet sich.\n\n## Schritte zum Nachstellen\n\n1. Datei öffnen\n'
+        )
         expect(bugText).toContain('- [ ] Ein Test stellt den Fehler nach')
         await expect(find('.kind.bug', card('06'))).toHaveText('Bug', innerText)
         await closeDetails()
@@ -520,20 +639,30 @@ nordlicht(({ openProject, start }) => {
 
     test('speichert Basisordner und Spalten je Umgebung und liest nach dem Wiederöffnen vom neuen Ort', async () => {
       await mkdir(join(project, 'docs', 'features', 'gamma', 'issues'), { recursive: true })
-      await writeFile(join(project, 'docs', 'features', 'gamma', 'issues', '01-g.md'), '# 01: G\n\n**Status:** claimed\n')
+      await writeFile(
+        join(project, 'docs', 'features', 'gamma', 'issues', '01-g.md'),
+        '# 01: G\n\n**Status:** claimed\n'
+      )
       try {
         await openProject()
         await showFeatures()
         await find('button*=Workflow konfigurieren').click()
         // Die Abschlussspalte bleibt: Ihr Knopf zum Entfernen ist per Tab erreichbar und nennt den Grund (workflow-board/29).
-        const closedRow = find('//dialog[@open]//li[contains(@class, "column-row")][.//input[@aria-label="Name der Spalte 6"]]')
+        const closedRow = find(
+          '//dialog[@open]//li[contains(@class, "column-row")][.//input[@aria-label="Name der Spalte 6"]]'
+        )
         await expect(closedRow).toContainText('Abschlussspalte', innerText)
         await find('input[aria-label="Name der Spalte 6"]', closedRow).click()
-        await waitUntil(async () => {
-          await keys(Key.Tab)
-          return inPage(() => document.activeElement?.classList.contains('remove') ?? false)
-        }, { timeout: 3000, interval: 50, timeoutMsg: 'Tab erreicht den Knopf zum Entfernen nicht.' })
-        expect(await inPage(() => document.activeElement.closest('li').querySelector('input').value)).toBe('Geschlossen')
+        await waitUntil(
+          async () => {
+            await keys(Key.Tab)
+            return inPage(() => document.activeElement?.classList.contains('remove') ?? false)
+          },
+          { timeout: 3000, interval: 50, timeoutMsg: 'Tab erreicht den Knopf zum Entfernen nicht.' }
+        )
+        expect(await inPage(() => document.activeElement.closest('li').querySelector('input').value)).toBe(
+          'Geschlossen'
+        )
         await expect(find('button.remove', closedRow)).toHaveAttribute('aria-disabled', 'true')
         await expect(find('button.remove', closedRow)).toHaveAttribute('aria-label', containing('bleibt'))
         await keys(Key.Enter)
@@ -567,7 +696,9 @@ nordlicht(({ openProject, start }) => {
         await find('button*=Ticket anlegen', find('dialog[open]')).click()
         await expect(find('aside.ticket-details h2')).toHaveText('#01 Eins', innerText)
         await expect(find('.start-terminal')).not.toBeAttached()
-        expect(await readFile(join(project, 'docs', 'features', 'delta', 'issues', '01-eins.md'), 'utf8')).not.toContain('sessions:')
+        expect(
+          await readFile(join(project, 'docs', 'features', 'delta', 'issues', '01-eins.md'), 'utf8')
+        ).not.toContain('sessions:')
         await backToFeatures()
 
         // Erst auf die Startseite wechseln, dann das Projektfenster schließen: Der Treiber
@@ -581,7 +712,7 @@ nordlicht(({ openProject, start }) => {
         await expect(find('.ticket-id=#01', find('section.column*=Umsetzen'))).toBeVisible()
       } finally {
         // Zurücksetzen für die anderen Fälle.
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'profile', 'workflow.json'), { force: true })
+        await rm(join(e2eRoot, 'profile', 'workflow.json'), { force: true })
       }
     })
 
@@ -628,8 +759,11 @@ nordlicht(({ openProject, start }) => {
       await find('button*=Anlegen + Ticket bearbeiten', find('dialog[open]')).click()
       await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
       await expect(find('h1=Alpha')).not.toBeVisible()
-      await waitForFile(ticket('04-direkt.md'), (text) => text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]'),
-        'Die Session hängt nicht am Ticket.')
+      await waitForFile(
+        ticket('04-direkt.md'),
+        (text) => text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]'),
+        'Die Session hängt nicht am Ticket.'
+      )
       await expect(find('.bar .ticket-link')).toContainText('#04', innerText)
       await backToGrid()
       await expect(find('h1=Alpha')).toBeVisible()
@@ -638,7 +772,11 @@ nordlicht(({ openProject, start }) => {
       // Neue Tickets stehen ohne `stage` in der Spalte von needs-triage (workflow-board/44).
       expect(await readFile(ticket('04-direkt.md'), 'utf8')).not.toContain('stage:')
       await expect(find('.ticket-id=#04', find('section.column*=Eingang'))).toBeVisible()
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowTicketSession === true, 'Die Wahl fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowTicketSession === true,
+        'Die Wahl fehlt in settings.json'
+      )
 
       // Gemerkt: Der nächste Dialog beginnt mit der Wahl. Abbrechen merkt nichts.
       await openTicketDialog()
@@ -652,7 +790,11 @@ nordlicht(({ openProject, start }) => {
       await find('dialog[open] input[type="text"]').fill('Ohne')
       await find('button*=Ticket anlegen', find('dialog[open]')).click()
       await expect(find('h2', details())).toHaveText('#05 Ohne', innerText)
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowTicketSession === false, 'Die neue Wahl fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowTicketSession === false,
+        'Die neue Wahl fehlt in settings.json'
+      )
       await openTicketDialog()
       await expect(ticketBox()).not.toBeChecked()
       await dismiss()
@@ -668,7 +810,11 @@ nordlicht(({ openProject, start }) => {
       await find('textarea', find('label*=Was passiert', find('dialog[open]'))).fill('Etwas.')
       await find('button*=Bug anlegen', find('dialog[open]')).click()
       await expect(find('h2', details())).toHaveText('#06 Bug ohne Session', innerText)
-      await waitForFile(settingsFile, (text) => JSON.parse(text).workflowBugSession === false, 'Die Wahl für Bugs fehlt in settings.json')
+      await waitForFile(
+        settingsFile,
+        (text) => JSON.parse(text).workflowBugSession === false,
+        'Die Wahl für Bugs fehlt in settings.json'
+      )
       // Ticket wieder an: Der Bug bleibt aus.
       await openTicketDialog()
       await setBox(true)
@@ -690,7 +836,9 @@ nordlicht(({ openProject, start }) => {
       // Esc in der Auswahl ist verbraucht: Wer im Fenster danach auf Esc hört (etwa der Filter des Rasters), lässt es.
       await inPage(() => {
         window.minimapEscapes = []
-        window.minimapEscapeSpy = (event) => { if (event.key === 'Escape') window.minimapEscapes.push(event.defaultPrevented) }
+        window.minimapEscapeSpy = (event) => {
+          if (event.key === 'Escape') window.minimapEscapes.push(event.defaultPrevented)
+        }
         window.addEventListener('keydown', window.minimapEscapeSpy)
       })
       try {
@@ -699,12 +847,15 @@ nordlicht(({ openProject, start }) => {
         const form = find('dialog.new-session-dialog')
         await arrow.click()
         await expect(find('h1', picker)).toHaveText('Neue Session mit Vorlage', innerText)
-        await expect(picker).toContainText('Ohne Feature.', innerText)
         // Der Pfeil liegt über der Fläche von „Neue Session“: Er startet keine Session.
         await expect(find('.start-steps')).not.toBeAttached()
         // Die Vorgaben für „Session ohne Feature“, keine davon ist Standard.
-        expect((await findAll('.option-name', picker).allInnerTexts()).map((name) => name.trim()))
-          .toEqual(['Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        expect((await findAll('.option-name', picker).allInnerTexts()).map((name) => name.trim())).toEqual([
+          'Grilling ohne Ticket',
+          'Idee zu Feature',
+          'Recherche ohne Ticket',
+          'Worktree vorbereiten'
+        ])
         await expect(find('.chip.standard', picker)).not.toBeAttached()
         await expect(find('textarea', picker)).toHaveValue(/^\/grilling\n\n/)
         await keys(Key.Escape)
@@ -788,13 +939,22 @@ nordlicht(({ openProject, start }) => {
         expect(await readFile(zwei, 'utf8')).toBe(before)
 
         // Eine laufende Session am Ticket: im Hintergrund, nach fünf Sekunden *frei*. Die Karte bietet Öffnen und Start.
-        const live = { sessionId: '00000000-0000-4000-8000-000000000003', id: 'rueckfrage11', kind: 'background',
-          status: 'idle', cwd: project, startedAt: Date.now() }
+        const live = {
+          sessionId: '00000000-0000-4000-8000-000000000003',
+          id: 'rueckfrage11',
+          kind: 'background',
+          status: 'idle',
+          cwd: project,
+          startedAt: Date.now()
+        }
         await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), live]))
-        await writeFile(zwei, `---
+        await writeFile(
+          zwei,
+          `---
 sessions: ["${live.sessionId}"]
 ---
-${before}`)
+${before}`
+        )
         await expect(find('.state.session', card('02'))).toContainText('frei', { ...innerText, timeout: 20_000 })
         const linked = await readFile(zwei, 'utf8')
         const question = find('dialog[open]')
@@ -833,8 +993,11 @@ ${before}`)
         await find('button*=Trotzdem neue starten', question).click()
         await expect(find('.start-terminal')).toBeVisible()
         // Die nachgebaute CLI fragt nach dem Vertrauen: Nein. So bleibt das Ticket, wie es ist.
-        await waitUntil(async () => (await inPage(() =>
-          document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+        await waitUntil(async () =>
+          (await inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes(
+            'Vertraust du diesem Ordner?'
+          )
+        )
         await keys('n')
         await expect(find('.start-steps li.failed')).toBeVisible()
         expect(await readFile(zwei, 'utf8')).toBe(linked)

@@ -4,20 +4,19 @@
  */
 import { readFile } from 'node:fs/promises'
 import type { HistoryEntry } from '../../../shared/session'
-import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from '../../../shared/claude-data/transcript-lines'
+import { asTyped, MARKERS, messageLine, textOf, type Json } from '../../../shared/claude-data/transcript-lines'
+import { isRecord } from '../../../shared/util/as-object'
 
 /** Namen der Werkzeuge, die einen Subagent starten. */
 const SUBAGENT_TOOLS = new Set(['Agent', 'Task'])
 
 function toolEntry(block: Json): HistoryEntry | undefined {
   if (block['type'] !== 'tool_use' || typeof block['name'] !== 'string' || !block['name']) return undefined
-  const input = isObject(block['input']) ? block['input'] : {}
+  const input = isRecord(block['input']) ? block['input'] : {}
   const kind = typeof input['subagent_type'] === 'string' ? input['subagent_type'] : undefined
   // Auch ein Werkzeug mit anderem Namen, das einen Subagent-Typ angibt.
   const subagent = SUBAGENT_TOOLS.has(block['name']) || kind !== undefined
-  const label = [input['description'], kind].find(
-    (value): value is string => typeof value === 'string' && value !== ''
-  )
+  const label = [input['description'], kind].find((value): value is string => typeof value === 'string' && value !== '')
   return { kind: 'tool', name: subagent && label ? label : block['name'], subagent }
 }
 
@@ -43,9 +42,9 @@ function entriesOf({ role, message }: NonNullable<ReturnType<typeof messageLine>
 
 /** Ein Block einer Antwort: Text, sonst ein Werkzeug-Aufruf. */
 function assistantEntry(block: unknown): HistoryEntry | undefined {
-  const blockText = textOf(isObject(block) ? [block] : block).trim()
+  const blockText = textOf(isRecord(block) ? [block] : block).trim()
   if (blockText && !MARKERS.test(blockText)) return { kind: 'message', role: 'assistant', text: blockText }
-  return isObject(block) ? toolEntry(block) : undefined
+  return isRecord(block) ? toolEntry(block) : undefined
 }
 
 /** Liest den Verlauf aus einer Datei. Ist sie nicht lesbar, ist er leer. */

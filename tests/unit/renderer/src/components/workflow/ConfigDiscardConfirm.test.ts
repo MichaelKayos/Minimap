@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import ConfigDiscardConfirm from '../../../../../../src/renderer/src/components/workflow/ConfigDiscardConfirm.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import ConfigDiscardConfirm from '@src/renderer/src/components/workflow/ConfigDiscardConfirm.vue'
 
 describe('ConfigDiscardConfirm', () => {
   it('fragt als Hinweis und bietet „Weiter bearbeiten“ und „Verwerfen“ an', () => {
     const { wrapper } = mountWithApp(ConfigDiscardConfirm, { attach: true })
     expect(wrapper.get('.discard-question').text()).toBe('Änderungen verwerfen?')
     expect(wrapper.get('.discard-question').attributes('role')).toBe('alert')
-    expect(wrapper.findAll('button').map((b) => [b.text(), b.classes().includes('danger')])).toEqual([['Weiter bearbeiten', false], ['Verwerfen', true]])
+    expect(wrapper.findAll('button').map((b) => [b.text(), b.classes().includes('danger')])).toEqual([
+      ['Weiter bearbeiten', false],
+      ['Verwerfen', true]
+    ])
     wrapper.unmount()
   })
 

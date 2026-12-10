@@ -1,12 +1,9 @@
 import type { Session } from '../../../shared/session'
 import { canOpen } from './session-facts'
 
-/** Jede Session ist höchstens einmal offen: die aktive oder gelesene und die zweite Hälfte. */
-export function openHereIds(
-  firstId: string | null | undefined,
-  secondId: string | null | undefined
-): Set<string> {
-  return new Set([firstId, secondId].filter((id): id is string => !!id))
+/** Jede Session ist höchstens einmal offen: die Sessions aller Felder, ohne Leeres. */
+export function openHereIds(ids: Iterable<string | null | undefined>): Set<string> {
+  return new Set([...ids].filter((id): id is string => !!id))
 }
 
 /** Eine Karte ist gesperrt, wenn die Session schon hier offen ist oder ihr Ort unbekannt (und sie nirgends angehängt). */

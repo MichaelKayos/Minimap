@@ -1,10 +1,47 @@
-import { access, mkdir, rm, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, open, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canvasPlan, liveFilename } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, fromCenter, holdKey, inPage, innerText, keys, pause, releaseKey, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  fromCenter,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  releaseKey,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, sidebarTab, isMac, menuOf, chooseInEntryMenu, restoreMenus, capture } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  sidebarTab,
+  isMac,
+  menuOf,
+  chooseInEntryMenu,
+  restoreMenus,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
+
+/**
+ * Hält `folder` an seinem Platz, bis die zurückgegebene Funktion es freigibt:
+ * Papierkorb und Probe des Datei-Ports scheitern daran. Unter Windows hält eine
+ * offene Datei darin den Ordner, sonst fehlen im Ordner darüber die Rechte.
+ */
+async function pinned(folder) {
+  if (process.platform === 'win32') {
+    const handle = await open(join(folder, 'test.json'), 'r')
+    return () => handle.close()
+  }
+  const { mode } = await stat(project)
+  await chmod(project, 0o555)
+  return () => chmod(project, mode)
+}
 
 nordlicht(({ openProject }) => {
   test('aktualisiert den Explorer und öffnet den Dialog für eine neue Session', async () => {
@@ -60,9 +97,10 @@ nordlicht(({ openProject }) => {
     await expect(searchTrigger).toBeVisible()
 
     // Tippen springt zum ersten Eintrag mit diesem Anfang; nach einer Pause beginnt ein neues Wort.
-    const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
-    const expectCursor = (path) => waitUntil(async () => (await cursor()) === path,
-      { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
+    const cursor = () =>
+      inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const expectCursor = (path) =>
+      waitUntil(async () => (await cursor()) === path, { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
     await inPage(() => document.querySelector('#environment-explorer [role="tree"]').focus())
     // Auch die erste Taste direkt nach dem Neuladen springt (dateien/27).
     await keys('p')
@@ -75,7 +113,9 @@ nordlicht(({ openProject }) => {
     await expectCursor('src')
     // Bild auf und ab: eine Seite weiter, hier bis an den Rand des kurzen Baums.
     const [firstRow, lastRow] = await inPage(() => {
-      const rows = [...document.querySelectorAll('#sidebar-panel-explorer [role="treeitem"]')].map((row) => row.title.split('\n')[0])
+      const rows = [...document.querySelectorAll('#sidebar-panel-explorer [role="treeitem"]')].map(
+        (row) => row.title.split('\n')[0]
+      )
       return [rows[0], rows.at(-1)]
     })
     await keys(Key.PageUp)
@@ -90,10 +130,19 @@ nordlicht(({ openProject }) => {
     const row = (name) => find(`#environment-explorer [role="treeitem"][title="${name}"]`)
     const dialog = () => find('dialog.ask-dialog')
     // (`onDisk` statt `exists`: so heißt eine Funktion des Gerüsts.)
-    const onDisk = (name) => access(join(project, name)).then(() => true, () => false)
-    const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
-    const selectedRows = () => inPage(() =>
-      [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+    const onDisk = (name) =>
+      access(join(project, name)).then(
+        () => true,
+        () => false
+      )
+    const cursor = () =>
+      inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const selectedRows = () =>
+      inPage(() =>
+        [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map(
+          (item) => item.title.split('\n')[0]
+        )
+      )
     const deleteKeys = isMac ? [Key.Meta, Key.Backspace] : [Key.Delete]
     try {
       await openProject()
@@ -116,8 +165,9 @@ nordlicht(({ openProject }) => {
       await find('button=Löschen', dialog()).click()
       await expect(row('loeschen-1.md')).not.toBeAttached()
       expect(await onDisk('loeschen-1.md')).toBe(false)
-      await waitUntil(async () => (await cursor()) === 'loeschen-2.md',
-        { timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.' })
+      await waitUntil(async () => (await cursor()) === 'loeschen-2.md', {
+        timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.'
+      })
 
       // Zwei per Mehrfachauswahl: Die erste ist offen, die Rückfrage nennt sie, ihre Vorschau schließt.
       await row('loeschen-2.md').click()
@@ -127,11 +177,12 @@ nordlicht(({ openProject }) => {
       expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
       await keys(Key.Escape)
       await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md')
-      await row('loeschen-2.md').click()
+      await row('loeschen-2.md').click({ force: true })
       // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
       await keys(Key.Shift, Key.ArrowDown)
-      await waitUntil(async () =>
-        (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', { timeoutMsg: 'Umschalt+Pfeil wählte nicht.' })
+      await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', {
+        timeoutMsg: 'Umschalt+Pfeil wählte nicht.'
+      })
       const toggleKey = isMac ? Key.Meta : Key.Ctrl
       await row('loeschen-4.md').click({ modifiers: [toggleKey] })
       expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
@@ -164,7 +215,10 @@ nordlicht(({ openProject }) => {
       await menuOf(row('loeschen-5.txt'))
       await chooseInEntryMenu('Löschen …')
       await expect(dialog()).toBeVisible()
-      await expect(find('#ask-detail', dialog())).toContainText('Ungespeicherte Änderungen gehen verloren: loeschen-5.txt', innerText)
+      await expect(find('#ask-detail', dialog())).toContainText(
+        'Ungespeicherte Änderungen gehen verloren: loeschen-5.txt',
+        innerText
+      )
       // Vorgewählt ist hier „Abbrechen“: Enter löscht nicht gleich.
       await expect(find('button=Abbrechen', dialog())).toBeFocused()
       await find('button=Trotzdem löschen', dialog()).click()
@@ -191,13 +245,18 @@ nordlicht(({ openProject }) => {
     await writeFile(join(settings, 'test.json'), '{}\n')
     const row = (path) => find(`#environment-explorer [role="treeitem"][title^="${path}"]`)
     const dialog = () => find('dialog.ask-dialog')
-    const onDisk = (path) => access(path).then(() => true, () => false)
+    const onDisk = (path) =>
+      access(path).then(
+        () => true,
+        () => false
+      )
     const deleteVia = async (path) => {
       await menuOf(row(path))
       await chooseInEntryMenu('Löschen …')
       await expect(dialog()).toBeVisible()
     }
     let trash
+    let unpin
     try {
       await openProject()
       // Ein aufgeklappter Ordner, eine Datei darin offen: eine Rückfrage, die sie nennt, keine zweite.
@@ -220,7 +279,14 @@ nordlicht(({ openProject }) => {
         const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
         const cx = pane.x + pane.width / 2
         const cy = pane.y + pane.height / 2
-        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+        for (const [dx, dy] of [
+          [0, 150],
+          [0, -150],
+          [250, 100],
+          [-250, 100],
+          [250, -100],
+          [-250, -100]
+        ]) {
           if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
         }
         return null
@@ -230,7 +296,10 @@ nordlicht(({ openProject }) => {
       await expect(find('.canvas-view textarea')).toBeFocused()
       await keys('Noch nicht geschrieben')
       await deleteVia('loesch.canvas')
-      await expect(find('#ask-detail', dialog())).toContainText('Ungespeicherte Änderungen gehen verloren: loesch.canvas', innerText)
+      await expect(find('#ask-detail', dialog())).toContainText(
+        'Ungespeicherte Änderungen gehen verloren: loesch.canvas',
+        innerText
+      )
       await find('button=Trotzdem löschen', dialog()).click()
       await expect(row('loesch.canvas')).not.toBeAttached()
       await expect(find('.canvas-view')).not.toBeAttached()
@@ -254,7 +323,10 @@ nordlicht(({ openProject }) => {
       expect(await onDisk(single)).toBe(false)
 
       // Andere Fehler: ein Hinweis, der den Eintrag und den Grund nennt; nichts wird endgültig gelöscht.
+      // Den Grund liefert die Probe des Datei-Ports, nicht die Meldung des Papierkorbs (technik/164):
+      // `.minimap` lässt sich wirklich nicht bewegen.
       await trash.rejectWith('EACCES: permission denied')
+      unpin = await pinned(settings)
       await deleteVia('.minimap')
       // Heikle Ordner an der Wurzel: eigene Warnung, „Abbrechen“ vorgewählt.
       await expect(find('#ask-warning', dialog())).toContainText('„.minimap“', innerText)
@@ -262,10 +334,15 @@ nordlicht(({ openProject }) => {
       await find('button=Löschen', dialog()).click()
       const notice = find('.window-notice')
       await expect(notice).toContainText('Ein Eintrag ließ sich nicht löschen.', innerText)
-      await expect(find('.notice-detail', notice)).toHaveText('.minimap: EACCES: permission denied', innerText)
+      await expect(find('.notice-detail', notice)).toHaveText(
+        /^\.minimap: (Dafür fehlen die Rechte\.|Ein anderes Programm hält die Datei\.)$/,
+        innerText
+      )
+      await expect(find('.notice-detail', notice)).not.toContainText('EACCES', innerText)
       await expect(dialog()).not.toBeAttached()
       expect(await onDisk(join(settings, 'test.json'))).toBe(true)
     } finally {
+      await unpin?.()
       await trash?.restore()
       await restoreMenus()
       await rm(folder, { recursive: true, force: true })

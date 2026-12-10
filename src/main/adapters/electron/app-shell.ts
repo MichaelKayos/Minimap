@@ -1,11 +1,44 @@
-/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `protocol` und `session` von Electron (technik/123). */
-import { app, ipcMain, nativeTheme, protocol, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
-import type { AppShell } from '../../ports/app-shell'
+/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `protocol`, `screen`, `session` und `webFrameMain` von Electron (technik/123). */
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  protocol,
+  screen,
+  session,
+  webFrameMain,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent
+} from 'electron'
+import type { AppShell, AppShellEvents } from '../../ports/app-shell'
+import type { Disposable } from '../../ports/disposable'
 
 /** Ohne Rechte: nach dem Abbau. Ohne Handler gäbe Electron jedes Recht. */
 const denyAll = (): void => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
+}
+
+/**
+ * Abmelden und Herunterfahren unter Windows meldet Electron nur an den Fenstern
+ * (`BaseWindow`, Electron 45), nicht an `app`: Der Zuhörer hängt an jedem
+ * Fenster, das es gibt oder noch entsteht (app-rahmen/37).
+ */
+const windowEvents: ReadonlySet<keyof AppShellEvents> = new Set(['query-session-end', 'session-end'] as const)
+
+function onEveryWindow(event: string, listener: Parameters<NodeJS.EventEmitter['on']>[1]): Disposable {
+  // Die Überladungen der Fenster kennen nur je ein Ereignis; der Emitter nimmt jedes.
+  const windows = (): NodeJS.EventEmitter[] => BrowserWindow.getAllWindows()
+  const created = (_event: unknown, window: NodeJS.EventEmitter): void => void window.on(event, listener)
+  for (const window of windows()) window.on(event, listener)
+  app.on('browser-window-created', created)
+  return {
+    dispose() {
+      app.removeListener('browser-window-created', created)
+      for (const window of windows()) window.removeListener(event, listener)
+    }
+  }
 }
 
 export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
@@ -29,6 +62,7 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     return { dispose: denyAll }
   },
   on(event, listener) {
+    if (windowEvents.has(event)) return onEveryWindow(event, listener)
     // Die Überladungen von `app.on` kennen nur je ein Ereignis; der Emitter nimmt jedes.
     const emitter: NodeJS.EventEmitter = app
     emitter.on(event, listener)
@@ -42,9 +76,12 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     })
     return { dispose: () => protocol.unhandle(scheme) }
   },
+  frameOf: (processId, routingId) => webFrameMain.fromId(processId, routingId) ?? null,
   useDarkTheme: () => {
     nativeTheme.themeSource = 'dark'
   },
+  preferredLanguages: () => app.getPreferredSystemLanguages(),
+  workAreas: () => screen.getAllDisplays().map(({ workArea }) => workArea),
   // Der einzige Aufrufer ist der Ablauf zum Beenden (`app/quit-flow.ts`).
   quit: () => app.quit(),
   exit: (code) => app.exit(code)

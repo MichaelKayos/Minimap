@@ -1,57 +1,55 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SplitSessionButton from '../../../../../../src/renderer/src/components/sessions/SplitSessionButton.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { View } from '@src/renderer/src/frame/view-history'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SplitSessionButton from '@src/renderer/src/components/sessions/SplitSessionButton.vue'
 
-const primary: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false } }
+const base: View = openView({ kind: 'session', id: 'a', reading: false })
 
-function mountButton(props: { disabled?: boolean } = {}) {
+function mountButton(props: { disabled?: boolean; pane?: string } = {}) {
   const mounted = mountWithApp(SplitSessionButton, { props })
   const drag = useDragStore()
   const mainView = useViewStore()
-  mainView.set(primary)
+  void mainView.navigate({ type: 'restore', view: base })
   return { ...mounted, drag, mainView }
 }
 
 describe('SplitSessionButton', () => {
-  it('öffnet das Popup mit dem Raster', async () => {
-    const { wrapper, drag } = mountButton()
+  it('öffnet das Popup mit dem Raster für sein Feld', async () => {
+    const { wrapper, drag } = mountButton({ pane: 'p1' })
     const button = wrapper.get('button')
     expect(button.attributes('aria-label')).toBe('Daneben')
     expect(button.attributes('aria-haspopup')).toBe('dialog')
     expect(button.attributes('aria-expanded')).toBe('false')
-    expect(button.attributes('aria-disabled')).toBeUndefined()
     await button.trigger('click')
     expect(drag.picker).toBe('open')
+    expect(drag.pickerFor).toEqual({ pane: 'p1', mode: 'beside' })
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
   })
 
-  it('ist bei zwei Hälften nur „aria-disabled“ und nennt den Grund', async () => {
-    const { wrapper, mainView } = mountButton()
-    mainView.dispatch({ type: 'split', side: 'right', content: { kind: 'file', path: 'a.md' } })
+  it('bleibt bedienbar, wie viele Felder auch offen sind (app-rahmen/38)', async () => {
+    const { wrapper, drag, mainView } = mountButton({ pane: 'p2' })
+    for (let at = 0; at < 5; at++)
+      void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: `${at}.md` } })
     await wrapper.vm.$nextTick()
     const button = wrapper.get('button')
-    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.attributes('aria-disabled')).toBeUndefined()
     expect(button.attributes('disabled')).toBeUndefined()
-    expect(button.attributes('title')).toBe('Es sind bereits zwei Hälften geöffnet.')
-    const reason = wrapper.get('.visually-hidden')
-    expect(reason.text()).toBe('Es sind bereits zwei Hälften geöffnet.')
-    expect(button.attributes('aria-describedby')).toBe(reason.attributes('id'))
+    await button.trigger('click')
+    expect(drag.pickerFor).toEqual({ pane: 'p2', mode: 'beside' })
   })
 
-  it('öffnet bei zwei Hälften kein Popup', async () => {
-    const { wrapper, drag, mainView } = mountButton()
-    mainView.dispatch({ type: 'split', side: 'right', content: { kind: 'file', path: 'a.md' } })
+  it('zeigt sich nur geöffnet, wenn das Popup für sein Feld offen ist', async () => {
+    const { wrapper, drag } = mountButton({ pane: 'p1' })
+    drag.openPicker('p2')
     await wrapper.vm.$nextTick()
-    await wrapper.get('button').trigger('click')
-    expect(drag.picker).toBe('closed')
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
   })
 
   it('ist ohne Session ausgegraut', () => {
     const { wrapper } = mountButton({ disabled: true })
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('.visually-hidden').exists()).toBe(false)
   })
 })

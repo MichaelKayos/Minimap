@@ -68,7 +68,7 @@ Umgesetzt auf `html-vorschau-19`. `npm run check` und `npm run quality:change --
 - Ein vorgesetztes Skript, das `RTCPeerConnection` entfernt, reicht nicht: Ein `iframe srcdoc` in der Datei hat sein eigenes.
 Der Fall steht als `test.fixme('WebRTC aus dem Rahmen erreicht keinen STUN- oder TURN-Server', …)` in `tests/e2e/fake/23-html-vorschau.e2e.mjs` (ohne `fixme` rot, geprüft). Nach der Entscheidung: Sperre bauen und `fixme` entfernen, oder die Lücke als Grenze in Spec 4.4 übernehmen und den Fall streichen. Bis dahin bleibt das erste Kriterium offen.
 
-Befunde (alle in ADR 0016):
+Befunde (alle in ADR 0018):
 - **Eigener Prozess:** ja. Der Rahmen hat einen anderen `osProcessId` als die Seite der App (`webFrameMain.framesInSubtree`). Mit `while (true) {}` bleibt die App bedienbar: „Quelltext“ und eine andere Datei öffnen gehen sofort (E2E-Fall „eine Endlosschleife …“).
 - **`preconnect`:** erreicht den Lauscher nicht (eigener Lauscher nur dafür).
 - **`dns-prefetch`:** Im Netzprotokoll (`netLog`, `captureMode: 'everything'`) keine Auflösung des Namens, auch nicht in einer Probe ohne `X-DNS-Prefetch-Control: off`. Ob Chromium im Rahmen überhaupt vorab auflöst, ist damit nicht gezeigt (Gegenprobe mit Auflösung fehlt). Die Kopfzeile bleibt.
@@ -96,7 +96,7 @@ E2E-Läufe (macOS, 9. Dezember 2026, abends):
 
 Nach dem Merge von `html-vorschau` (5c76463b, nichts Neues, „Already up to date“): `npm run check` zweimal rot, beide Male nur Unit-Tests mit Zeitgrenzen (Lauf 1: 5 Komponententests mit je ~1011 s Laufzeit; Lauf 2: 11 andere, Datei-Wächter, PTY-Konformität, Lint-Tests mit `Test timed out`). Der Rechner ging in der Nacht laut `pmset -g log` wiederholt in den Ruhezustand (DarkWake); derselbe Stand war vor dem Commit grün. Nachzuholen an einem wachen Rechner.
 
-**Entscheidung des Nutzers, 10. Dezember 2026: WebRTC bleibt als bekannte Grenze, mit Folgeticket.** Eingetragen in Spec 4.4/4.5 und ADR 0016 (mit Gründen und den geprüften Varianten: IP-Richtlinie, toter Proxy, vorgesetztes Skript). Der `test.fixme`-Fall zu WebRTC und seine Lauscher für TURN/STUN sind entfernt; der E2E-Fall prüft WebRTC nicht und sagt das im Kommentar. Folgeticket für eine saubere Sperre: [28](28-webrtc-in-der-html-vorschau-sperren.md) (`needs-triage`). Damit ist das erste Kriterium erfüllt: Der Fall zählt an seinen Lauschern (Netz, `preconnect`) keine Verbindung, die nicht über „Im Browser öffnen“ kam; WebRTC ist die benannte Ausnahme.
+**Entscheidung des Nutzers, 10. Dezember 2026: WebRTC bleibt als bekannte Grenze, mit Folgeticket.** Eingetragen in Spec 4.4/4.5 und ADR 0018 (mit Gründen und den geprüften Varianten: IP-Richtlinie, toter Proxy, vorgesetztes Skript). Der `test.fixme`-Fall zu WebRTC und seine Lauscher für TURN/STUN sind entfernt; der E2E-Fall prüft WebRTC nicht und sagt das im Kommentar. Folgeticket für eine saubere Sperre: [33](33-webrtc-in-der-html-vorschau-sperren.md) (`needs-triage`). Damit ist das erste Kriterium erfüllt: Der Fall zählt an seinen Lauschern (Netz, `preconnect`) keine Verbindung, die nicht über „Im Browser öffnen“ kam; WebRTC ist die benannte Ausnahme.
 
 Nachlauf am 10. Dezember 2026 (Rechner wach gehalten mit `caffeinate -di`): `npm run check` grün (5411 bestanden), `npm run quality:change -- --base 68f84120` grün, `npm run build:e2e` und Stufe `fake` grün (106 bestanden, 6 übersprungen), Stufe `englisch` grün. Die roten Läufe von vorher gingen damit auf den schlafenden Rechner zurück. Stufen `real` und `sprache` sowie `npm run check:full` nicht gelaufen (nur auf Anfrage), darum das Kriterium zu `check:full` offen.
 
@@ -104,8 +104,8 @@ Offen für den Nutzer: `docs/clickdummy.html` von Hand durchklicken, allein und 
 
 
 **Nacharbeit nach der Review (10. Dezember 2026, Zweig `html-vorschau-review`).** Behoben:
-- **P5:** `LINK_GUARD_SCRIPT` endet mit `void 0` und fängt, was die Seite wirft; ein überschriebenes `addEventListener` trägt so weder Wert noch Fehler in den Hauptprozess, das Ergebnis von `executeJavaScript` wird verworfen (Tests mit `node:vm`). Hinweis: Überschreibt die Seite `addEventListener`, `closest` oder `location.assign` oder hält sie den Klick vorher an, schaltet sie nur den Klick-Wächter für sich selbst ab; jede Navigation hält weiter der Wächter für `will-frame-navigate` auf (ADR 0016).
-- **P6:** Das Ticket kennt seine aktuelle Version (`nextUrl`). Navigieren und Laden geht nur zu ihr, dieselbe Version lädt höchstens zehnmal in zehn Sekunden (`LOADS_PER_VERSION`), sonst 404. Als Grenze in Spec 4.4 und ADR 0016 (keine Nutzerentscheidung).
+- **P5:** `LINK_GUARD_SCRIPT` endet mit `void 0` und fängt, was die Seite wirft; ein überschriebenes `addEventListener` trägt so weder Wert noch Fehler in den Hauptprozess, das Ergebnis von `executeJavaScript` wird verworfen (Tests mit `node:vm`). Hinweis: Überschreibt die Seite `addEventListener`, `closest` oder `location.assign` oder hält sie den Klick vorher an, schaltet sie nur den Klick-Wächter für sich selbst ab; jede Navigation hält weiter der Wächter für `will-frame-navigate` auf (ADR 0018).
+- **P6:** Das Ticket kennt seine aktuelle Version (`nextUrl`). Navigieren und Laden geht nur zu ihr, dieselbe Version lädt höchstens zehnmal in zehn Sekunden (`LOADS_PER_VERSION`), sonst 404. Als Grenze in Spec 4.4 und ADR 0018 (keine Nutzerentscheidung).
 - **S1:** `AppShell.handleScheme` liefert `SchemeResponse` (`status`, `headers`, `body: Uint8Array`); die `Response` baut der Electron-Adapter.
 - **S2/S8:** `frameNavigation`, `linkRequestOf`, `framed`, `opensElsewhere` und `externalUrl` liegen in `src/shared` (`preview-frame.ts`, `external-url.ts`); `preview-frame.ts` in `main` liefert nur noch aus. Der Versionszähler steckt jetzt im Ticket (Zustand, bleibt im Hauptprozess). `isHtmlFile` liegt in `shared/explorer.ts`, damit der Einstieg der Oberfläche im Budget bleibt.
 - **S3:** Zufall über einen Parameter von `createPreviewTickets` (Vorgabe Web Crypto, kein `node:crypto`).
@@ -114,8 +114,15 @@ Offen für den Nutzer: `docs/clickdummy.html` von Hand durchklicken, allein und 
 - **S7:** `htmlMode` (berechnet) und `htmlModeOf` (Funktion) in `FilePreview.vue`; die Prop von `HtmlView` heißt `previewSlot`, nicht `slot`: `slot` als Attribut verbietet `vue/no-deprecated-slot-attribute`.
 - **S9:** `htmlLimit` entfällt; `nothingOf` nimmt `htmlTooLarge` wie die Prop. `tooLargeToRender` (Vertrag) und `show: 'too-large'` (Ansicht) bleiben: zwei Ebenen, kein Umweg.
 - **S10:** Verweis auf Plan, „Worauf die Review achtet“, Punkt 5.
-- **P1, P4, P7:** Spec 6 nennt WebRTC als nicht geprüfte bekannte Grenze; die drei Grenzen aus 18 in Spec 4.4 und ADR 0016 als Entscheidung des Nutzers vom 10. Dezember 2026; Stand der Spec auf 10. Dezember 2026.
+- **P1, P4, P7:** Spec 6 nennt WebRTC als nicht geprüfte bekannte Grenze; die drei Grenzen aus 18 in Spec 4.4 und ADR 0018 als Entscheidung des Nutzers vom 10. Dezember 2026; Stand der Spec auf 10. Dezember 2026.
 
 Nicht geändert: **S11** (`--page-paper` in `DESIGN.md`): Die Palette dort führt nur Farben der Oberfläche, auch `--checker-*` und `--logo-*` stehen nicht darin. P2, P3 laut Review nicht zu tun.
 
 Läufe (macOS, `caffeinate -di`): `npm run check` grün (5422 bestanden), `npm run quality:change -- --base 68f84120` ohne Befund, `MINIMAP_E2E_GREP="HTML-Vorschau" npm run test:e2e -- --stage=fake` grün (3 Fälle), Stufe `englisch` grün.
+
+**10. Dezember 2026, Merge von `feature/new-areas-codebase-quality-session-templates` (PR 27):** Die Basis hatte den Hauptprozess umgebaut. Was sich für die Vorschau ändert:
+
+- **Wächter:** `guardPreviewFrames` hängt jetzt wie `guardEveryPage` an `web-contents-created` und gilt so für jede Seite (technik/182), nicht mehr nur für Fenster aus `createWindows`. Den geladenen Rahmen liefert der Port (`AppShell.frameOf`).
+- **CSP der App:** Die Basis hatte `frame-src 'none'` gesetzt, im `<meta>` und als Kopfzeile von `app://` (technik/181). Beide tragen jetzt `frame-src minimap-preview: http: https:` nach der Entscheidung vom 9. Dezember; `object-src 'none'` bleibt.
+- **Felder statt Hälften:** Ein Ticket gilt für ein Feld (`PaneId`) und endet auch, wenn das Feld schließt.
+- **Nummern:** Das ADR heißt jetzt 0018, das Folgeticket zu WebRTC 33; 0016 und 28 waren in der Basis schon vergeben.

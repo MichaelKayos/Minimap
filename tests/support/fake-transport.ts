@@ -16,9 +16,15 @@
  * `emit`.
  */
 import * as v from 'valibot'
-import { contract } from '../../src/shared/contract'
+import { contractEntries } from '../../src/shared/contract'
 import type { Transport } from '../../src/shared/contract/client'
-import { outgoingProblem, type EventEntry, type MessageEntry, type RequestEntry, type ValueOf } from '../../src/shared/contract/define'
+import {
+  outgoingProblem,
+  type EventEntry,
+  type MessageEntry,
+  type RequestEntry,
+  type ValueOf
+} from '../../src/shared/contract/define'
 import { ipcError } from '../../src/shared/failure'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
@@ -27,11 +33,6 @@ type AnyRequest = RequestEntry<v.GenericSchema, unknown>
 type AnyMessage = MessageEntry<v.GenericSchema>
 type AnyEvent = EventEntry<unknown>
 export type FakeEntry = AnyRequest | AnyMessage | AnyEvent
-
-/** Die Einträge des Vertrags, flach. */
-function contractEntries(): FakeEntry[] {
-  return Object.values(contract).flatMap((section) => Object.values<FakeEntry>(section))
-}
 
 /** Der Handler zu einem Eintrag: Eingabe nach dem Schema, Ergebnis nur bei einer Anfrage. */
 type Handler<E> =
@@ -68,7 +69,7 @@ export interface FakeTransportOptions {
 
 export function createFakeTransport(options: FakeTransportOptions = {}): FakeTransport {
   const known = new Map<string, FakeEntry>()
-  for (const entry of [...contractEntries(), ...(options.entries ?? [])]) known.set(entry.channel, entry)
+  for (const entry of [...contractEntries, ...(options.entries ?? [])]) known.set(entry.channel, entry)
   const handlers = new Map<string, (input: unknown) => unknown>()
   const receivers = new Map<string, (value: unknown) => void>()
 
@@ -83,7 +84,9 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
     if (entry.kind === 'event') throw new Error(`${channel} ist ein Ereignis, keine Anfrage und keine Nachricht.`)
     const result = v.safeParse(entry.input, structuredClone(input))
     if (!result.success) {
-      const issues = result.issues.map((item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`)
+      const issues = result.issues.map(
+        (item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`
+      )
       throw new Error(`Ungültige Eingabe für ${channel}: ${issues.join('; ')}`)
     }
     return result.output
@@ -107,7 +110,8 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
   }
 
   return {
-    answer: (entry: FakeEntry, handler: (input: never) => unknown) => answerChannel(entry.channel, handler as (input: unknown) => unknown),
+    answer: (entry: FakeEntry, handler: (input: never) => unknown) =>
+      answerChannel(entry.channel, handler as (input: unknown) => unknown),
     emit: (entry, value) => emitChannel(entry.channel, value),
     answerChannel,
     emitChannel,

@@ -42,7 +42,10 @@ export interface Host {
     /** Die Beschriftungen der obersten Ebene. */
     labels(): Promise<string[]>
     /** Klickt den Eintrag unter `path`; liefert Kürzel und Haken. */
-    click(path: string[], options?: { window?: WindowSelector }): Promise<{ accelerator: string | undefined; checked: boolean }>
+    click(
+      path: string[],
+      options?: { window?: WindowSelector }
+    ): Promise<{ accelerator: string | undefined; checked: boolean }>
     /** Klickt den Eintrag mit dieser ID. */
     clickId(id: string, options?: { window?: WindowSelector }): Promise<void>
     /** Klickt den Eintrag mit dieser ID im Fenster, das `page` zeigt. */
@@ -78,7 +81,7 @@ export interface Host {
 
   /** Ersetzt eine Methode des Ports `DialogHost` (`message`, `chooseFolder`, `fatal`). */
   mockDialog(method: string): Promise<HostMock>
-  /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `reveal`, `trash`). */
+  /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `openFolder`, `reveal`, `trash`). */
   mockShell(method: string): Promise<HostMock>
 
   /** Die Fenster der App. */

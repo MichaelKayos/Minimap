@@ -151,7 +151,10 @@ export function reconnectEdge(doc: CanvasDoc, id: string, end: EdgeEnd, node: st
   const other = end === 'from' ? found.toNode : found.fromNode
   if (node === other) return doc
   const fields = end === 'from' ? { fromNode: node, fromSide: side } : { toNode: node, toSide: side }
-  if (end === 'from' ? found.fromNode === node && found.fromSide === side : found.toNode === node && found.toSide === side) return doc
+  if (
+    end === 'from' ? found.fromNode === node && found.fromSide === side : found.toNode === node && found.toSide === side
+  )
+    return doc
   return setEdgeFields(doc, [id], fields)
 }
 
@@ -189,7 +192,10 @@ const LABEL_CHARS = 40
 /** Wie der Inhalt einen Knoten nennt, je Art; `undefined`: Er sagt nichts, dann zählen Name und id. */
 const CONTENT_LABEL: Partial<Record<CanvasNode['type'], (node: CanvasNode) => string | undefined>> = {
   text: (node) => {
-    const first = (node.text ?? '').split('\n').find((line) => line.trim())?.trim()
+    const first = (node.text ?? '')
+      .split('\n')
+      .find((line) => line.trim())
+      ?.trim()
     if (!first) return undefined
     return first.length > LABEL_CHARS ? `${first.slice(0, LABEL_CHARS)}…` : first
   },
@@ -215,12 +221,17 @@ export function isTypingTarget(target: { isContentEditable?: boolean; tagName?: 
  * Gehört die Taste dieser Hälfte? Nur, wenn der Fokus in ihr liegt oder nirgends (auf dem `body`); Baum, Teiler
  * und Leisten anderer Hälften gehören sich selbst.
  */
-export function keyBelongsHere(target: unknown, body: unknown, scope: { contains(other: Node | null): boolean }): boolean {
+export function keyBelongsHere(
+  target: unknown,
+  body: unknown,
+  scope: { contains(other: Node | null): boolean }
+): boolean {
   return target instanceof Node && (target === body || scope.contains(target))
 }
 
 /** Die Bereiche, in denen ein Doppelklick keinen Textknoten anlegt: Knoten, Kanten, Auswahl und die Leisten. */
-const DOUBLE_CLICK_EXCLUDED = '.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars'
+const DOUBLE_CLICK_EXCLUDED =
+  '.vue-flow__node, .vue-flow__edge, .vue-flow__nodesselection, .vue-flow__selection, .canvas-bars'
 
 /** Legt ein Doppelklick auf `target` einen Textknoten an? Nur auf der leeren Fläche von Vue Flow. */
 export function doubleClickAddsText(editable: boolean, target: EventTarget | null): boolean {

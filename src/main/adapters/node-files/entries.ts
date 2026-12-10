@@ -5,8 +5,8 @@
  * hier zu Gründen (`FileReason`); Codes und Meldungen des Systems bleiben hier.
  */
 import { randomBytes } from 'node:crypto'
-import { constants } from 'node:fs'
-import { access, lstat, rename, stat as statOf } from 'node:fs/promises'
+import { constants, type Stats } from 'node:fs'
+import { access, link, lstat, readdir, readlink, rename, stat as statOf, symlink, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type {
   BytesRefusal,
@@ -17,7 +17,6 @@ import type {
   ReadTextResult,
   Refused,
   TextOptions,
-  UpdateResult,
   WriteExpectation,
   Resolved,
   WriteTextResult
@@ -31,9 +30,6 @@ import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, writ
 
 /** So groß darf ein Text ohne `maxBytes` sein. */
 const TEXT_BYTES = 1_000_000
-
-/** So oft beginnt `update` von vorn, wenn sich die Datei zwischen Lesen und Ersetzen ändert. */
-const UPDATE_TRIES = 3
 
 /** Der Grund zu einem Fehler des Systems. */
 function reasonOf(error: unknown): Refused {
@@ -101,7 +97,9 @@ async function place(environment: string, entry: string): Promise<Place> {
 }
 
 /** Der Grund zu einem Lesen ohne Bytes. */
-function readRefusal(kind: Exclude<ReadResult['kind'], 'bytes'>): Refused<'missing' | 'not-a-file' | 'too-large' | 'failed'> {
+function readRefusal(
+  kind: Exclude<ReadResult['kind'], 'bytes'>
+): Refused<'missing' | 'not-a-file' | 'too-large' | 'failed'> {
   switch (kind) {
     case 'missing':
       return { reason: 'missing' }
@@ -146,50 +144,46 @@ export async function readText(environment: string, entry: string, options: Text
 }
 
 /** Das Ergebnis eines Schreibens an `target`: die `version` von `text` oder der Grund. */
-async function written(target: string, run: () => Promise<'saved' | 'changed' | 'exists'>, text: string): Promise<WriteTextResult> {
+async function written(
+  target: string,
+  run: () => Promise<'saved' | 'changed' | 'exists'>,
+  text: string
+): Promise<WriteTextResult> {
   const result = await caught(run)
   // Unter Windows scheitert das Ersetzen eines Ordners mit `EPERM`, nicht mit `EISDIR`.
-  if (typeof result === 'object' && result.reason === 'locked' && (await isFolder(target))) return { reason: 'not-a-file' }
+  if (typeof result === 'object' && result.reason === 'locked' && (await isFolder(target)))
+    return { reason: 'not-a-file' }
   if (typeof result === 'object') return result as WriteTextResult
   return result === 'saved' ? { version: sha256OfText(text) } : { reason: result }
 }
 
-const isFolder = (path: string): Promise<boolean> => lstat(path).then((found) => found.isDirectory(), () => false)
+const isFolder = (path: string): Promise<boolean> =>
+  lstat(path).then(
+    (found) => found.isDirectory(),
+    () => false
+  )
 
 const asTarget = (expect: WriteExpectation): 'absent' | 'any' | { sha256: string } =>
   typeof expect === 'string' ? expect : { sha256: expect.version }
 
-export async function writeText(environment: string, entry: string, text: string, expect: WriteExpectation): Promise<WriteTextResult> {
-  const found = await place(environment, entry)
-  if ('reason' in found) return found
-  return locked(found.target, () => written(found.target, () => writeUnlocked(found.target, text, asTarget(expect)), text))
-}
-
-export async function update(
+export async function writeText(
   environment: string,
   entry: string,
-  change: (text: string) => string | undefined,
-  options: TextOptions = {}
-): Promise<UpdateResult> {
+  text: string,
+  expect: WriteExpectation
+): Promise<WriteTextResult> {
   const found = await place(environment, entry)
   if ('reason' in found) return found
-  if (!found.exists) return { reason: 'missing' }
-  const { target } = found
-  return locked(target, async (): Promise<UpdateResult> => {
-    for (let attempt = 0; attempt < UPDATE_TRIES; attempt++) {
-      const current = await readAt(target, options.maxBytes ?? TEXT_BYTES)
-      if ('reason' in current) return current
-      const next = change(current.text)
-      if (next === undefined || next === current.text) return { ...current, written: false }
-      const result = await written(target, () => writeUnlocked(target, next, { sha256: current.version }), next)
-      if ('version' in result) return { text: next, version: result.version, written: true }
-      if (result.reason !== 'changed') return result
-    }
-    return { reason: 'changed' }
-  })
+  return locked(found.target, () =>
+    written(found.target, () => writeUnlocked(found.target, text, asTarget(expect)), text)
+  )
 }
 
-export async function createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused> {
+export async function createExclusive(
+  environment: string,
+  entry: string,
+  data: string | Uint8Array
+): Promise<{ version: string } | Refused> {
   const found = await place(environment, entry)
   if ('reason' in found) return found
   if (found.exists) return { reason: 'exists' }
@@ -199,7 +193,11 @@ export async function createExclusive(environment: string, entry: string, data: 
   return { version: typeof data === 'string' ? sha256OfText(data) : sha256OfBytes(data) }
 }
 
-export async function makeFolder(environment: string, entry: string, options: { parents?: boolean } = {}): Promise<'created' | 'exists' | Refused> {
+export async function makeFolder(
+  environment: string,
+  entry: string,
+  options: { parents?: boolean } = {}
+): Promise<'created' | 'exists' | Refused> {
   if (options.parents) {
     // Der vorhandene Teil des Pfads muss in der Umgebung liegen; der Rest entsteht.
     const relative = await checkReference(environment, entry)
@@ -215,17 +213,77 @@ export async function makeFolder(environment: string, entry: string, options: { 
   return caught(() => makeFolderAt(found.target, false))
 }
 
-export async function remove(environment: string, entry: string, options: { recursive?: boolean } = {}): Promise<'removed' | Refused> {
+export async function remove(
+  environment: string,
+  entry: string,
+  options: { recursive?: boolean; expect?: { version: string } } = {}
+): Promise<'removed' | Refused> {
   const found = await resolve(environment, entry)
   if (found.kind !== 'entry' && found.kind !== 'link') return notThere(found)
   // Der Eintrag selbst, bei einem Verweis der Verweis.
-  const result = await caught(() => removeAt(found.path, options.recursive ?? false))
-  return result === 'missing' ? { reason: 'missing' } : result
+  const expected = options.expect && { sha256: options.expect.version }
+  const result = await caught(() => removeAt(found.path, options.recursive ?? false, expected))
+  return typeof result === 'string' && result !== 'removed' ? { reason: result } : result
+}
+
+const PROBE_STALE_MS = 60 * 60 * 1000
+const PROBE_NAME = /^\.(.+)\.minimap-[0-9a-f]{12}\.probe$/
+
+/**
+ * Benennt eine Probe zurück, ohne zu überschreiben, was inzwischen unter dem
+ * Namen entstanden ist: `rename` überschriebe unter POSIX eine Datei ohne
+ * Rückfrage. Eine Datei bekommt den Namen mit `link` (scheitert mit `EEXIST`
+ * an allem, was dort liegt) und verliert dann den Probenamen; ohne harte
+ * Verweise (FAT, exFAT, manche Netzlaufwerke) bleibt sie als Probe liegen,
+ * lieber als zu überschreiben. Ein Verweis entsteht neu mit `symlink`, das
+ * ebenso an allem scheitert; unter Windows (Art des Verweises, Rechte) bleibt
+ * er liegen. Ein Ordner geht nur mit `rename`: Unter POSIX ersetzt das nur
+ * einen leeren Ordner (sonst `ENOTEMPTY`, auf eine Datei `ENOTDIR`), unter
+ * Windows gar nichts. Die Lücke ist also ein leerer Ordner, der zwischen der
+ * Prüfung und dem Umbenennen entsteht: Er geht verloren, Inhalt nicht.
+ */
+async function restoreProbe(probe: string, original: string, found: Stats): Promise<void> {
+  if (found.isDirectory()) {
+    await rename(probe, original)
+    return
+  }
+  if (found.isSymbolicLink()) {
+    if (platform.id === 'win32') return
+    await symlink(await readlink(probe), original)
+  } else {
+    await link(probe, original)
+  }
+  await unlink(probe)
+}
+
+/**
+ * Eine `.probe`-Datei ist der Eintrag selbst unter dem Namen der Probe, nicht
+ * ein Rest: Bricht die App zwischen Umbenennen und Zurückbenennen ab, liegt er
+ * dort, und löschen darf ihn niemand. Aufräumen heißt zurückbenennen, wenn der
+ * Name wieder frei ist, ohne zu überschreiben (`restoreProbe`). Frisch
+ * Umbenanntes (Änderungszeit unter einer Stunde) gehört einer laufenden Probe
+ * und bleibt.
+ */
+async function restoreProbes(folder: string): Promise<void> {
+  const names = await readdir(folder).catch(() => [] as string[])
+  for (const name of names) {
+    const original = PROBE_NAME.exec(name)?.[1]
+    if (original === undefined) continue
+    const probe = join(folder, name)
+    const found = await lstat(probe).catch(() => undefined)
+    if (!found || Date.now() - found.ctimeMs <= PROBE_STALE_MS) continue
+    const taken = await lstat(join(folder, original)).then(
+      () => true,
+      () => false
+    )
+    if (!taken) await restoreProbe(probe, join(folder, original), found).catch(() => undefined)
+  }
 }
 
 /** Benennt `path` kurz um und zurück, siehe `probeMove` im Port. */
 function probeAt(path: string): Promise<'movable' | (Refused & { leftAs?: string })> {
   return marked(path, async () => {
+    await restoreProbes(dirname(path))
     const probe = join(dirname(path), `.${basename(path)}.minimap-${randomBytes(6).toString('hex')}.probe`)
     try {
       await rename(path, probe)
@@ -241,19 +299,32 @@ function probeAt(path: string): Promise<'movable' | (Refused & { leftAs?: string
   })
 }
 
-export async function probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string })> {
+export async function probeMove(
+  environment: string,
+  entry: string
+): Promise<'movable' | (Refused & { leftAs?: string })> {
   const found = await resolve(environment, entry)
   return found.kind === 'entry' || found.kind === 'link' ? probeAt(found.path) : notThere(found)
 }
 
-export async function list(environment: string, folder: string, options: { links?: boolean } = {}): Promise<FolderEntry[] | Refused> {
+export async function list(
+  environment: string,
+  folder: string,
+  options: { links?: boolean; stamps?: boolean } = {}
+): Promise<FolderEntry[] | Refused> {
   const found = await placeOrRoot(environment, folder)
   if ('reason' in found) return found
   if (!found.exists) return { reason: 'missing' }
-  return caught(() => readDir(found.target, options.links ? environment : undefined))
+  return caught(() =>
+    readDir(found.target, { environment: options.links ? environment : undefined, stamps: options.stamps })
+  )
 }
 
-export async function kind(environment: string, entry: string, options: { follow?: boolean } = {}): Promise<EntryKind | Refused> {
+export async function kind(
+  environment: string,
+  entry: string,
+  options: { follow?: boolean } = {}
+): Promise<EntryKind | Refused> {
   if (entry === '') return caught(async () => kindOf(await statOf(environment)))
   const found = await resolve(environment, entry)
   switch (found.kind) {
@@ -276,7 +347,10 @@ export async function stat(environment: string, entry: string): Promise<EntrySta
     const info = await statOf(found.target, { bigint: true })
     const { dev, ino, mode, size, mtimeNs, ctimeNs } = info
     // `rename` beim Schreiben fragt nur nach den Rechten des Ordners; die Datei selbst zählt hier.
-    const writable = await access(found.target, constants.W_OK).then(() => true, () => false)
+    const writable = await access(found.target, constants.W_OK).then(
+      () => true,
+      () => false
+    )
     return {
       // `stat` folgt dem Verweis: Ein Verweis ist es hier nie.
       kind: kindOf(info) as EntryStat['kind'],

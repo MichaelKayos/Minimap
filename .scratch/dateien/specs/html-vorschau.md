@@ -52,7 +52,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 ### 4.1 Ausliefern
 
 - Ein eigenes Schema, `minimap-preview:`, über `protocol.handle` der Standard-Session. Es bekommt keine Sonderrechte, die es nicht braucht (kein `bypassCSP`, kein `supportFetchAPI`, kein `corsEnabled`).
-- Die Adresse nennt keinen Pfad, sondern ein **Ticket**: ein zufälliger, nicht erratbarer Wert, den der Hauptprozess für eine Hälfte (`PreviewSlot`) eines Fensters und ihre Datei ausstellt. Der Hauptprozess kennt zu jedem Ticket Umgebung und Datei. Ein Ticket gilt, solange diese Hälfte diese Datei zeigt; es endet mit dem Wechsel der Datei und mit dem Fenster-Bereich (`WindowScope`).
+- Die Adresse nennt keinen Pfad, sondern ein **Ticket**: ein zufälliger, nicht erratbarer Wert, den der Hauptprozess für ein Feld (`PaneId`) eines Fensters und ihre Datei ausstellt. Der Hauptprozess kennt zu jedem Ticket Umgebung und Datei. Ein Ticket gilt, solange dieses Feld diese Datei zeigt; es endet mit dem Wechsel der Datei und mit dem Fenster-Bereich (`WindowScope`).
 - `protocol.handle` erfährt nicht, welches Fenster fragt. Der Schutz ist das Ticket selbst: Wer es nicht kennt, bekommt nichts. Eine Bindung an das fragende Fenster gibt es nicht und braucht es nicht.
 - Gelesen wird mit denselben Prüfungen wie in `readPreview` (`resolveEntry`, Ziel in der Umgebung, `O_NOFOLLOW`). Unbekanntes Ticket, fehlende Datei oder zu große Datei: Antwort 404 ohne Inhalt.
 - Grenze für die gerenderte Ansicht: 20 MB (wie `PREVIEW_IMAGE_BYTES`), unabhängig von der Grenze für Text. Der Quelltext bleibt bei 1 MB mit dem bekannten Hinweis.
@@ -60,7 +60,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
   - `Content-Type: text/html; charset=utf-8`
   - `Content-Security-Policy: sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'`
   - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `X-DNS-Prefetch-Control: off`
-- CSP der App: nur `frame-src minimap-preview: http: https:` kommt dazu (Entscheidung des Nutzers, 9. Dezember 2026). Mit `frame-src minimap-preview:` allein sperrt Chromium einen Link nach außen schon an dieser CSP, bevor `will-frame-navigate` feuert; der Wächter erfährt nichts, und der Rahmen endet auf einer Fehlerseite (Befund in Ticket 17). `http`/`https` lässt die Navigation bis zum Wächter kommen, der sie verhindert. Für Skripte wird nichts gelockert.
+- CSP der App, im `<meta>` und als Kopfzeile des Schemas `app://` (technik/181): nur `frame-src minimap-preview: http: https:` kommt dazu, statt `'none'` (Entscheidung des Nutzers, 9. Dezember 2026). Mit `frame-src minimap-preview:` allein sperrt Chromium einen Link nach außen schon an dieser CSP, bevor `will-frame-navigate` feuert; der Wächter erfährt nichts, und der Rahmen endet auf einer Fehlerseite (Befund in Ticket 17). `http`/`https` lässt die Navigation bis zum Wächter kommen, der sie verhindert. Für Skripte wird nichts gelockert.
 
 ### 4.2 Anzeigen
 
@@ -95,7 +95,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 - Der Klick-Wächter für `target="_blank"` greift erst nach `did-frame-finish-load`; ein Klick davor geht verloren (Chromium verwirft ihn still). Entscheidung des Nutzers, 10. Dezember 2026.
 - Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet, wie bei einem Rechtsklick. Entscheidung des Nutzers, 10. Dezember 2026.
 - Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen still (4.3). Entscheidung des Nutzers, 10. Dezember 2026.
-- Ein Rahmen lädt nur die Version, die die App zuletzt ausgegeben hat (`?v=` an der Adresse), und dieselbe Version höchstens zehnmal in zehn Sekunden; darüber antwortet das Schema 404, und der Rahmen bleibt leer, bis die Datei sich ändert oder die Hälfte sie neu öffnet. Grund: Eine Seite, die sich selbst neu lädt (`location.reload`, eine eigene Version an der Adresse), läse sonst die Datei (bis 20 MB) ohne Ende neu. Die App lädt eine Version einmal; der Umschalter „Gerendert / Quelltext“ lädt sie je Wechsel erneut.
+- Ein Rahmen lädt nur die Version, die die App zuletzt ausgegeben hat (`?v=` an der Adresse), und dieselbe Version höchstens zehnmal in zehn Sekunden; darüber antwortet das Schema 404, und der Rahmen bleibt leer, bis die Datei sich ändert oder das Feld sie neu öffnet. Grund: Eine Seite, die sich selbst neu lädt (`location.reload`, eine eigene Version an der Adresse), läse sonst die Datei (bis 20 MB) ohne Ende neu. Die App lädt eine Version einmal; der Umschalter „Gerendert / Quelltext“ lädt sie je Wechsel erneut.
 - WebRTC ist nicht gesperrt: Ein Skript der Datei kann einen STUN- oder TURN-Server seiner Wahl ansprechen und dabei den Inhalt der Datei und die Adresse des Rechners verraten (4.5; Entscheidung des Nutzers, 10. Dezember 2026, Folgeticket 28).
 
 ### 4.5 Wie dicht „kein Netz“ ist
@@ -109,10 +109,10 @@ Nicht von der CSP gedeckt und eigens zu prüfen:
 
 Bleibt eine dieser Lücken offen, steht sie mit Begründung im ADR, und der Nutzer entscheidet, ob das reicht. Eine harte Sperre auf Ebene der Session gäbe nur Weg C.
 
-Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0016](../../../docs/adr/0016-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md)):
+Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0018](../../../docs/adr/0018-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md)):
 
 - `preconnect` erreicht den Lauscher nicht. `dns-prefetch` löst im Netzprotokoll keinen Namen auf, auch ohne `X-DNS-Prefetch-Control: off`; eine Gegenprobe mit Auflösung fehlt.
-- **WebRTC ist offen:** Electron 45 kennt `webrtc 'block'` nicht. Aus dem Rahmen kommen ein STUN-Paket über UDP und eine TURN-Verbindung über TCP am Lauscher an. Die Richtlinie für WebRTC-Adressen allein hält TURN über TCP nicht auf; zusammen mit einem toten Proxy für die Standard-Session blieb an einer Adresse im lokalen Netz alles aus. Entscheidung des Nutzers, 10. Dezember 2026: als bekannte Grenze hingenommen (4.4); eine saubere Sperre sucht [Ticket 28](../issues/28-webrtc-in-der-html-vorschau-sperren.md). Geprüft und verworfen: `setWebRTCIPHandlingPolicy('default_public_interface_only')` (STUN aus, TURN über TCP kommt an), `'disable_non_proxied_udp'` allein (TURN über TCP kommt an), dieselbe Richtlinie mit totem Proxy für die Standard-Session (an einer Adresse im lokalen Netz kommt nichts an, an `127.0.0.1` TURN trotzdem; der Proxy gälte für die ganze Session), ein vorgesetztes Skript ohne `RTCPeerConnection` (ein `iframe srcdoc` hat sein eigenes).
+- **WebRTC ist offen:** Electron 45 kennt `webrtc 'block'` nicht. Aus dem Rahmen kommen ein STUN-Paket über UDP und eine TURN-Verbindung über TCP am Lauscher an. Die Richtlinie für WebRTC-Adressen allein hält TURN über TCP nicht auf; zusammen mit einem toten Proxy für die Standard-Session blieb an einer Adresse im lokalen Netz alles aus. Entscheidung des Nutzers, 10. Dezember 2026: als bekannte Grenze hingenommen (4.4); eine saubere Sperre sucht [Ticket 33](../issues/33-webrtc-in-der-html-vorschau-sperren.md). Geprüft und verworfen: `setWebRTCIPHandlingPolicy('default_public_interface_only')` (STUN aus, TURN über TCP kommt an), `'disable_non_proxied_udp'` allein (TURN über TCP kommt an), dieselbe Richtlinie mit totem Proxy für die Standard-Session (an einer Adresse im lokalen Netz kommt nichts an, an `127.0.0.1` TURN trotzdem; der Proxy gälte für die ganze Session), ein vorgesetztes Skript ohne `RTCPeerConnection` (ein `iframe srcdoc` hat sein eigenes).
 
 ## 5. Vom Umsetzenden zu klären
 
@@ -131,6 +131,6 @@ Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0016](../../../
 
 ## 7. Doku
 
-- ADR 0016 (0009 war schon vergeben): „HTML-Vorschau führt Skripte in einem abgeschotteten Rahmen aus“, mit den verworfenen Wegen und den Grenzen aus 4.4.
+- ADR 0018 (0009 war schon vergeben): „HTML-Vorschau führt Skripte in einem abgeschotteten Rahmen aus“, mit den verworfenen Wegen und den Grenzen aus 4.4.
 - `GLOSSARY.md`: Begriff für das Ticket der Vorschau, falls er im Code bleibt.
 - `README.md` und `docs/user-flows.md`, wo sie die Vorschau beschreiben.

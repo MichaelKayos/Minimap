@@ -1,22 +1,27 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket, WorkflowEpic } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
-import { feature, ticket } from '../../../../builders'
-import { gameAttention, gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
+import { describe, expect, it } from 'vitest'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket, WorkflowEpic } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { feature, ticket, session as buildSession } from '@tests/unit/builders'
+import { gameAttention, gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
 import { renderHtml } from '../render.testutil'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' } as Session)
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 /** Je Feature mit Sessions ein Ticket je Session, damit „braucht dich“ und „läuft“ gezählt werden. */
 function withSessions(): { tickets: Ticket[]; sessions: Session[] } {
@@ -27,7 +32,14 @@ function withSessions(): { tickets: Ticket[]; sessions: Session[] } {
       for (let index = 1; index <= count; index++) {
         const sessionId = `${id}-${word}-${index}`
         sessions.push(session(sessionId, status))
-        tickets.push(ticket({ path: `.scratch/${id}/issues/9${index}-${word}.md`, feature: id, number: `9${index}`, sessions: [sessionId] }))
+        tickets.push(
+          ticket({
+            path: `.scratch/${id}/issues/9${index}-${word}.md`,
+            feature: id,
+            number: `9${index}`,
+            sessions: [sessionId]
+          })
+        )
       }
     }
     add(counts.needsYou, 'needs-you', 'n')
@@ -50,13 +62,19 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  workflow.snapshot = { root: '.scratch', features: setup.features ?? gameFeatures, tickets: setup.tickets ?? [], unreadable: [] }
-  if (setup.config !== false) workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), epics: setup.epics ?? gameEpics }
-  if (setup.epicId) workflow.showEpic(setup.epicId)
-  else workflow.showFeatures()
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  const workflow = useWorkflowStateStore()
+  workflow.snapshot = {
+    root: '.scratch',
+    features: setup.features ?? gameFeatures,
+    tickets: setup.tickets ?? [],
+    unreadable: []
+  }
+  if (setup.config !== false)
+    workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), epics: setup.epics ?? gameEpics }
+  if (setup.epicId) useWorkflowNavigationStore().showEpic(setup.epicId)
+  else useWorkflowNavigationStore().showFeatures()
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   // Ein Tag je Zeile macht der Helfer; hier zusammengezogen, damit Muster über Tags hinweg lesbar bleiben.
   return renderHtml(FeatureList, {}, (app) => app.use(pinia)).then((html) => html.replace(/\n/g, ''))
@@ -65,8 +83,10 @@ function render(setup: Setup = {}): Promise<string> {
 /** Die Titel der Karten und Zeilen in der Reihenfolge, in der sie im Dokument stehen. */
 function order(html: string): string[] {
   const found: [number, string][] = []
-  for (const match of html.matchAll(/class="epic-title"><strong[^>]*>([^<]+)<\/strong>/g)) found.push([match.index, `epic:${match[1]}`])
-  for (const match of html.matchAll(/<span class="name"><strong>([^<]+)<\/strong>/g)) found.push([match.index, `feature:${match[1]}`])
+  for (const match of html.matchAll(/class="epic-title"><strong[^>]*>([^<]+)<\/strong>/g))
+    found.push([match.index, `epic:${match[1]}`])
+  for (const match of html.matchAll(/<span class="name"><strong>([^<]+)<\/strong>/g))
+    found.push([match.index, `feature:${match[1]}`])
   return found.sort((a, b) => a[0] - b[0]).map(([, name]) => name)
 }
 
@@ -75,13 +95,25 @@ describe('FeatureList mit Epics: Übersicht', () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions })
     expect(order(html)).toEqual([
-      'epic:Farm und Wirtschaft', 'epic:Welt', 'epic:Figuren', 'epic:Steuerung', 'epic:Darstellung', 'epic:Werkzeuge', 'epic:Später', 'epic:aussenwelt',
-      'feature:Ideen', 'feature:Notizen'
+      'epic:Farm und Wirtschaft',
+      'epic:Welt',
+      'epic:Figuren',
+      'epic:Steuerung',
+      'epic:Darstellung',
+      'epic:Werkzeuge',
+      'epic:Später',
+      'epic:aussenwelt',
+      'feature:Ideen',
+      'feature:Notizen'
     ])
     // Zwei Abschnitte mit Überschrift, der erste mit der Erklärung in einem Satz, der zweite ohne.
-    expect(html).toMatch(/id="section-epics"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Epics<\/span><span class="count">8<\/span>/)
-    expect(html).toMatch(/id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/)
-    expect(html.match(/class="section-note"/g)).toHaveLength(1)
+    expect(html).toMatch(
+      /id="section-epics"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Epics<\/span><span class="count">8<\/span>/
+    )
+    expect(html).toMatch(
+      /id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/
+    )
+    expect(html.match(/class="section-note truncate"/g)).toHaveLength(1)
     expect(html).toContain('Thematisch zusammengehörige Features')
     expect(html).not.toContain('Ohne Epic')
   })
@@ -89,7 +121,8 @@ describe('FeatureList mit Epics: Übersicht', () => {
   it('zeigt auf der Karte Symbol, „Epic · n Features“, Beschreibung, Stand und, nur wenn etwas los ist, die Zeile mit Namen', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions })
-    const part = (title: string): string => html.split('<li>').find((one) => one.includes(`>${title}</strong>`) && one.includes('epic-card')) ?? ''
+    const part = (title: string): string =>
+      html.split('<li>').find((one) => one.includes(`>${title}</strong>`) && one.includes('epic-card')) ?? ''
     const welt = part('Welt')
     expect(welt).toContain('class="epic-glyph"')
     expect(welt).toContain('Epic · 5 Features')
@@ -115,7 +148,8 @@ describe('FeatureList mit Epics: Übersicht', () => {
 
   it('zeigt das leere Epic mit „Noch keine Features“ ohne Zähler und das nicht eingetragene mit Hinweis in Worten', async () => {
     const html = await render({ tickets: gameTickets })
-    const part = (title: string): string => html.split('<li>').find((one) => one.includes(`>${title}</strong>`) && one.includes('epic-card')) ?? ''
+    const part = (title: string): string =>
+      html.split('<li>').find((one) => one.includes(`>${title}</strong>`) && one.includes('epic-card')) ?? ''
     const empty = part('Später')
     expect(empty).toContain('Noch keine Features')
     expect(empty).not.toContain('class="bar"')
@@ -146,7 +180,9 @@ describe('FeatureList mit Epics: Übersicht', () => {
     const line = html.match(/<p class="needs-line">(.*?)<\/p>/)?.[1] ?? ''
     expect(line).toContain('5 Features brauchen dich:')
     expect(line).toContain('class="chip status-needs-you"')
-    expect(line.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')).toContain('Wege (Welt), Gamepad (Steuerung), Zuschauer (Steuerung), Kamera (Darstellung), Ideen')
+    expect(line.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')).toContain(
+      'Wege (Welt), Gamepad (Steuerung), Zuschauer (Steuerung), Kamera (Darstellung), Ideen'
+    )
     expect(line).not.toContain('Ideen (')
     expect(line).not.toContain('<button')
     expect(line).not.toContain('<a ')
@@ -207,10 +243,12 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
   it('zeigt den Kopf wie im Board: Weg zurück, Titel, „Epic · id · n Features“, Beschreibung, Stand', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions, epicId: 'welt' })
-    expect(html).toContain('class="workflow-page features epic-page"')
-    expect(html).toMatch(/<button[^>]*class="button quiet back"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
+    expect(html).toContain('class="page features epic-page has-back"')
+    expect(html).toMatch(/<button[^>]*class="button quiet back back-link"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
-    expect(html).toMatch(/<span>Epic<\/span><span aria-hidden="true">·<\/span><code>welt<\/code><span aria-hidden="true">·<\/span><span>5 Features<\/span>/)
+    expect(html).toMatch(
+      /<span>Epic<\/span><span aria-hidden="true">·<\/span><code>welt<\/code><span aria-hidden="true">·<\/span><span>5 Features<\/span>/
+    )
     expect(html).toContain('<p class="page-description">Karte, Dorf und Wege.</p>')
     expect(html).toContain('class="epic-summary"')
     expect(html).toContain('braucht dich')
@@ -245,7 +283,7 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
 
   it('zeigt ein Epic ohne Eintrag unter seiner ID mit Hinweis', async () => {
     const html = await render({ tickets: gameTickets, epicId: 'aussenwelt' })
-    expect(html).toContain('class="epic-id">aussenwelt</h1>')
+    expect(html).toContain('class="epic-id page-title">aussenwelt</h1>')
     expect(html).toContain('Dieses Epic steht in epic: von 1 Feature, aber nicht in workflow.json.')
   })
 

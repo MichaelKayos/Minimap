@@ -1,35 +1,54 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket, WorkflowSnapshot } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { describe, expect, it } from 'vitest'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket, WorkflowSnapshot } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 function feature(id: string, fields: Partial<Feature> = {}): Feature {
   return {
-    id, path: `.scratch/${id}`, title: id.toUpperCase(), description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
+    id,
+    path: `.scratch/${id}`,
+    title: id.toUpperCase(),
+    description: '',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    sessions: [],
+    specHash: '',
+    ...fields
   }
 }
 
 function ticket(owner: string, number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/${owner}/issues/${number}-t.md`, feature: owner, number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
+  return buildTicket({
+    path: `.scratch/${owner}/issues/${number}-t.md`,
+    feature: owner,
+    number,
+    title: `T${number}`,
+    ...fields
+  })
 }
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' } as Session)
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 interface Setup {
   snapshot?: Partial<WorkflowSnapshot> | undefined
@@ -42,11 +61,12 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  if (setup.snapshot) workflow.snapshot = { root: '.scratch', features: [], tickets: [], unreadable: [], ...setup.snapshot }
+  const workflow = useWorkflowStateStore()
+  if (setup.snapshot)
+    workflow.snapshot = { root: '.scratch', features: [], tickets: [], unreadable: [], ...setup.snapshot }
   if (setup.config) workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   return renderHtml(FeatureList, {}, (app) => app.use(pinia))
 }
@@ -78,7 +98,10 @@ describe('FeatureList: Kopf', () => {
   it('nennt Basisordner, Zahl der Features und offene Tickets', async () => {
     const html = await render({
       config: true,
-      snapshot: { features: [feature('alpha'), feature('beta')], tickets: [ticket('alpha', '01'), ticket('beta', '01'), ticket('beta', '02', { status: 'resolved' })] }
+      snapshot: {
+        features: [feature('alpha'), feature('beta')],
+        tickets: [ticket('alpha', '01'), ticket('beta', '01'), ticket('beta', '02', { status: 'resolved' })]
+      }
     })
     expect(html).toContain('<code class="root" title="Basisordner">.scratch/</code>')
     expect(html).toContain('<span>2 Features</span>')
@@ -105,7 +128,7 @@ describe('FeatureList: Zeilen', () => {
     const alpha = row(html, 'ALPHA')
     expect(alpha).toContain('class="feature-row"')
     expect(alpha).toContain('<span class="description">Erste Stufe</span>')
-    expect(alpha).toContain('<span class="path">.scratch/alpha/</span>')
+    expect(alpha).toContain('<span class="path truncate">.scratch/alpha/</span>')
     expect(alpha).toContain('<span class="done" style="width:50%;">')
     expect(alpha).toContain('<span class="stuck" style="width:25%;">')
     expect(alpha).toContain('<strong>2</strong> offen')
@@ -117,7 +140,12 @@ describe('FeatureList: Zeilen', () => {
   })
 
   it('sagt „Keine Tickets“ und markiert leere Zähler', async () => {
-    const html = await render({ snapshot: { features: [feature('leer'), feature('fertig')], tickets: [ticket('fertig', '01', { status: 'resolved' })] } })
+    const html = await render({
+      snapshot: {
+        features: [feature('leer'), feature('fertig')],
+        tickets: [ticket('fertig', '01', { status: 'resolved' })]
+      }
+    })
     expect(row(html, 'LEER')).toContain('<span class="none">Keine Tickets</span>')
     expect(row(html, 'LEER')).not.toContain('class="bar"')
     const done = row(html, 'FERTIG')
@@ -165,7 +193,7 @@ describe('FeatureList: Suche und Filter', () => {
     expect(html).toContain('class="filters"')
     expect(html).toContain('type="search" class="search" placeholder="Features suchen" aria-label="Features suchen"')
     expect(html).toContain('aria-controls="feature-list"')
-    expect(html).toMatch(/<kbd aria-hidden="true" title="Suche: [^"]+">/)
+    expect(html).toMatch(/<kbd class="key-hint" aria-hidden="true" title="Suche: [^"]+">/)
     expect(html).not.toContain('class="toggle"')
     expect(html).toMatch(element('p', ['list-heading', 'visually-hidden'], 'role="status"'))
     expect(html).toContain('role="status">1 Feature</p>')
@@ -178,7 +206,7 @@ describe('FeatureList: Suche und Filter', () => {
     expect(found).toMatch(element('p', ['list-heading'], 'role="status"'))
     expect(found).toContain('1 von 2 Features')
     expect(found).not.toContain('<strong>BETA</strong>')
-    expect(found).not.toMatch(/<kbd aria-hidden/)
+    expect(found).not.toMatch(/<kbd class="key-hint" aria-hidden/)
     const none = await render({ snapshot, query: 'zeta' })
     expect(none).toContain('<p class="empty">Kein Feature passt zu „zeta“.</p>')
     expect(none).not.toContain('id="feature-list"')
@@ -188,7 +216,11 @@ describe('FeatureList: Suche und Filter', () => {
 describe('FeatureList: Basisordner und leere Zustände', () => {
   it('meldet einen kaputten Basisordner als Fehler und bis zu drei unlesbare Dateien', async () => {
     const html = await render({
-      snapshot: { problem: 'not-folder', features: [feature('alpha')], unreadable: ['a.md', 'b.md', 'c.md', 'd.md', 'e.md'] }
+      snapshot: {
+        problem: 'not-folder',
+        features: [feature('alpha')],
+        unreadable: ['a.md', 'b.md', 'c.md', 'd.md', 'e.md']
+      }
     })
     expect(html).toMatch(element('p', ['problem', 'error'], 'role="alert"'))
     expect(html).toContain('Basisordner .scratch:')
@@ -214,7 +246,9 @@ describe('FeatureList: Basisordner und leere Zustände', () => {
 
   it('erklärt ohne Features, was eines ist, und sagt, wenn alle eingestellt sind', async () => {
     const empty = await render({ snapshot: {} })
-    expect(empty).toContain('<p class="hint">Ein Feature ist ein Ordner unter .scratch/ mit spec.md, map.md oder issues/.</p>')
+    expect(empty).toContain(
+      '<p class="hint">Ein Feature ist ein Ordner unter .scratch/ mit spec.md, map.md oder issues/.</p>'
+    )
     const sunset = await render({ snapshot: { features: [feature('alt', { sunset: true })] } })
     expect(sunset).toContain('<p class="empty">Alle Features in diesem Ordner sind eingestellt.</p>')
     expect(sunset).not.toContain('empty-action')

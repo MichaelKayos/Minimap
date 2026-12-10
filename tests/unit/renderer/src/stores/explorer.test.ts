@@ -1,14 +1,21 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import { effectScope, nextTick } from 'vue'
-import { useExplorerStore } from '../../../../../src/renderer/src/stores/explorer'
+import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 
-type Listener = (listing: { folder: string; revision: number; entries?: { name: string; kind: 'file' | 'folder' }[] }) => void
+type Listener = (listing: {
+  folder: string
+  revision: number
+  entries?: { name: string; kind: 'file' | 'folder' }[]
+}) => void
 
-const api = vi.hoisted(() => ({
-  explorer: { onListing: vi.fn(), showFolders: vi.fn() }
-}))
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
 
 describe('Beobachten der Ordner im Explorer-Store (technik/143)', () => {
   let listener: Listener
@@ -30,16 +37,22 @@ describe('Beobachten der Ordner im Explorer-Store (technik/143)', () => {
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith([''])
   })
 
-  it('beobachtet weiter, wenn der Bereich, der follow() rief, endet', async () => {
+  it('endet mit dem Scope, der follow() rief, und folgt danach einem neuen (technik/179)', async () => {
     const store = useExplorerStore()
     const owner = effectScope()
     owner.run(() => store.follow())
     await nextTick()
-    owner.stop()
     listener({ folder: '', revision: 1, entries: [{ name: 'docs', kind: 'folder' }] })
+    owner.stop()
     store.toggle('docs')
     await nextTick()
+    expect(api.explorer.showFolders).toHaveBeenCalledOnce()
+
+    const next = effectScope()
+    next.run(() => store.follow())
+    await nextTick()
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith(['', 'docs'])
+    next.stop()
   })
 
   it('ruft follow() ein zweites Mal ohne neue Anmeldung', async () => {

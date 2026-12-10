@@ -3,34 +3,22 @@
 // (`globalThis.open`, `window.navigator.clipboard`), bloße Modulnamen, Node-Globals
 // in shared und ein Alias für `app`. Jeder Fall prüft den Text, als stünde er in
 // der genannten echten Datei, auch in einer .vue-Datei.
-import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { eslintWithoutTypes } from './ohne-typen'
+import { allowedModules, nodeGlobalNames } from '../../eslint.config.js'
+import { findings, probe, source } from './proben'
 
-const eslint = eslintWithoutTypes()
-
-async function findings(filePath: string, code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath })
-  return (result?.messages ?? []).map((message) => `${message.ruleId}: ${message.message}`).sort()
-}
-
-function real(path: string): string {
-  if (!existsSync(path)) throw new Error(`${path} gibt es nicht mehr. Der Test braucht eine echte Datei.`)
-  return path
-}
-
-const main = real('src/main/environment/folders.ts')
-const renderer = real('src/renderer/src/shell/format.ts')
-const vue = real('src/renderer/src/components/frame/AppIcon.vue')
-const shared = real('src/shared/host.ts')
-
-/** Eine Zeile TypeScript als Inhalt der Datei; in .vue-Dateien steht sie im Skript. */
-function source(file: string, line: string): string {
-  return file.endsWith('.vue') ? `<script setup lang="ts">\n${line}\n</script>\n<template><span /></template>\n` : `${line}\n`
-}
+const main = probe.environment
+const renderer = probe.renderer
+const vue = probe.vue
+const shared = probe.shared
 
 const syntax = (re: RegExp): RegExp => new RegExp(`^no-restricted-syntax: .*${re.source}`)
 const globalRule = (re: RegExp): RegExp => new RegExp(`^no-restricted-globals: .*${re.source}`)
+
+// Bloße Node-Module, die die Oberfläche nicht importiert (allowedModules.node in eslint.config.js).
+const nodeModules = (allowedModules.node.paths ?? []).filter((name) =>
+  /^(fs|path|child_process)(\/promises)?$/.test(name)
+)
 
 describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeout: 30_000 }, () => {
   describe('import() und Typimporte', () => {
@@ -58,21 +46,25 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
     ])('meldet %s in der Oberfläche, auch in einer .vue-Datei', async (_name, expression) => {
       for (const file of [renderer, vue]) {
         const line = expression.startsWith('type ') ? `export ${expression}` : `export const x = ${expression}`
-        expect(await findings(file, source(file, line))).toContainEqual(expect.stringMatching(/^no-restricted-syntax: /))
+        expect(await findings(file, source(file, line))).toContainEqual(
+          expect.stringMatching(/^no-restricted-syntax: /)
+        )
       }
     })
 
     it('meldet import() in shared und in ports', async () => {
-      for (const file of [shared, real('src/main/ports/pty.ts')]) {
-        expect(await findings(file, "export const x = import('node:fs')\n")).toContainEqual(expect.stringMatching(syntax(/Node-Module/)))
+      for (const file of [shared, probe.ports]) {
+        expect(await findings(file, "export const x = import('node:fs')\n")).toContainEqual(
+          expect.stringMatching(syntax(/Node-Module/))
+        )
       }
     })
 
     it('lässt import() dort zu, wo der statische Import erlaubt ist, und für andere Pakete', async () => {
-      expect(await findings(real('src/main/app/compose.ts'), "export const x = import('electron')\n")).toEqual([])
-      expect(await findings('src/main/adapters/electron/probe.ts', "export const x = import('electron')\n")).toEqual([])
-      expect(await findings('src/main/adapters/node-pty/probe.ts', "export const x = import('node-pty')\n")).toEqual([])
-      expect(await findings(real('src/preload/index.ts'), "export const x = import('electron')\n")).toEqual([])
+      expect(await findings(probe.app, "export const x = import('electron')\n")).toEqual([])
+      expect(await findings(probe.electronAdapter, "export const x = import('electron')\n")).toEqual([])
+      expect(await findings(probe.ptyAdapter, "export const x = import('node-pty')\n")).toEqual([])
+      expect(await findings(probe.preload, "export const x = import('electron')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('shiki/themes/dark-plus.mjs')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('electron-builder')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('./path-utils')\n")).toEqual([])
@@ -80,11 +72,13 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
   })
 
   describe('bloße Modulnamen in der Oberfläche', () => {
-    it.each(['fs', 'fs/promises', 'path', 'child_process'])('verbietet den Import von %s', async (module) => {
+    it.each(nodeModules)('verbietet den Import von %s', async (module) => {
       for (const file of [renderer, vue]) {
         const found = await findings(file, source(file, `import * as x from '${module}'\nexport const y = x`))
 
-        expect(found).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert keine Node-Module/))
+        expect(found).toContainEqual(
+          expect.stringMatching(/^no-restricted-imports: .*Node-Module .* die Oberfläche laufen ohne Node/)
+        )
       }
     })
   })
@@ -114,7 +108,7 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
 
     it.each([
       ['window.navigator.clipboard', "window.navigator.clipboard.writeText('x')"],
-      ['globalThis.navigator.clipboard', "globalThis.navigator.clipboard.readText()"]
+      ['globalThis.navigator.clipboard', 'globalThis.navigator.clipboard.readText()']
     ])('verbietet %s', async (_name, expression) => {
       for (const file of [renderer, vue]) {
         const found = await findings(file, source(file, `export const x = ${expression}`))
@@ -124,33 +118,39 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
     })
 
     it('lässt window.minimap im API-Zugang zu, die übrigen Globals aber nicht', async () => {
-      const file = 'src/renderer/src/app/probe.ts'
+      const file = probe.rendererApi
 
       expect(await findings(file, 'export const x = globalThis.minimap\n')).toEqual([])
-      expect(await findings(file, 'export const x = globalThis.open\n')).toContainEqual(expect.stringMatching(globalRule(/open\(\)/)))
+      expect(await findings(file, 'export const x = globalThis.open\n')).toContainEqual(
+        expect.stringMatching(globalRule(/open\(\)/))
+      )
     })
 
     it('lässt eigene Namen und andere Eigenschaften zu', async () => {
-      const code = "const print = (text: string): string => text\nexport const x = print('a') + window.innerWidth + globalThis.devicePixelRatio\nexport const y = { open: true }.open\n"
+      const code =
+        "const print = (text: string): string => text\nexport const x = print('a') + window.innerWidth + globalThis.devicePixelRatio\nexport const y = { open: true }.open\n"
 
       expect(await findings(renderer, code)).toEqual([])
     })
   })
 
   describe('Node-Globals in shared', () => {
-    it.each([
-      ['process', 'process.platform'],
-      ['Buffer', "Buffer.from('')"],
-      ['__dirname', '__dirname'],
-      ['process', 'globalThis.process']
-    ])('verbietet %s', async (name, expression) => {
-      const found = await findings(shared, `export const x = ${expression}\n`)
+    it.each(nodeGlobalNames)('verbietet %s', async (name) => {
+      const found = await findings(shared, `export const x = typeof ${name}\n`)
 
       expect(found).toContainEqual(expect.stringMatching(globalRule(new RegExp(`${name} ist ein Node-Global`))))
     })
 
+    it('verbietet process auch über das globale Objekt', async () => {
+      const found = await findings(shared, 'export const x = globalThis.process\n')
+
+      expect(found).toContainEqual(expect.stringMatching(globalRule(/process ist ein Node-Global/)))
+    })
+
     it('gilt nicht für den Hauptprozess', async () => {
-      expect(await findings(main, 'export const x = process.cwd()\nexport const y = Buffer.from(String(x))\n')).toEqual([])
+      expect(await findings(main, 'export const x = process.cwd()\nexport const y = Buffer.from(String(x))\n')).toEqual(
+        []
+      )
     })
   })
 
@@ -164,14 +164,14 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
       ['Klammern', "import { app } from 'electron'\nexport const x = app['isPackaged']"],
       ['Destrukturieren', "import { app } from 'electron'\nconst { getPath } = app\nexport const x = getPath('logs')"]
     ])('meldet %s außerhalb des Zusammenbaus', async (_name, code) => {
-      expect(await findings(real('src/main/page/publish.ts'), `${code}\n`)).toContainEqual(expect.stringMatching(found))
+      expect(await findings(probe.page, `${code}\n`)).toContainEqual(expect.stringMatching(found))
       expect(await findings(main, `${code}\n`)).toContainEqual(expect.stringMatching(found))
     })
 
     it('lässt sie im Zusammenbau zu', async () => {
       const code = "import { app } from 'electron'\nexport const x = app.getAppPath()\n"
 
-      expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
+      expect(await findings(probe.app, code)).toEqual([])
     })
   })
 })

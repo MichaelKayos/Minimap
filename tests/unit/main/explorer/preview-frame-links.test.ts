@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { LINK_GUARD_SCRIPT } from '../../../../src/main/explorer/preview-frame-links'
-import { opensElsewhere } from '../../../../src/shared/preview-frame'
+import { LINK_GUARD_SCRIPT } from '@src/main/explorer/preview-frame-links'
+import { opensElsewhere } from '@src/shared/preview-frame'
 
 const left = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false }
 

@@ -1,9 +1,16 @@
-import type { Session, SessionStatus } from '../../../shared/session'
-import { isComplete, type Build } from '../start/start-steps'
+import { sessionRank, sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
+import { isComplete, type Build } from './start-steps'
 import { canOpen } from './session-facts'
 
-/** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
-const statusOrder = ['needs-you', 'free', 'running', 'ended', undefined] as const
+/**
+ * Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5),
+ * aus `sessionRank`. Ohne bekannten Status steht eine Session hinter allen,
+ * auch hinter den beendeten (anders als im Raster).
+ */
+const statusOrder: readonly (SessionStatus | undefined)[] = [
+  ...[...sessionStatuses].sort((a, b) => sessionRank[a] - sessionRank[b]),
+  undefined
+]
 
 interface SwitcherGroup {
   status: SessionStatus | undefined
@@ -32,7 +39,11 @@ export function othersOf(groups: readonly SwitcherGroup[], activeId: string | un
  * Eine neue Session, die noch startet, steht nicht kurz mit „unbekannt“ oben
  * rechts (T7). `build` ist ihr Start, `newSessionRunning`: Es läuft gerade ein Start.
  */
-export function startsFresh(session: Pick<Session, 'status'>, build: Build | undefined, newSessionRunning: boolean): boolean {
+export function startsFresh(
+  session: Pick<Session, 'status'>,
+  build: Build | undefined,
+  newSessionRunning: boolean
+): boolean {
   if (build?.fresh) return !isComplete(build) || !session.status
   // Die Erkennung kann sie finden, bevor der Start ihre ID kennt, und sie
   // schon im Hintergrund anhängen.
@@ -56,24 +67,19 @@ export function badgeFor(
   return { attention: true, text: shown ? `+${words}` : words }
 }
 
-/** „Name · Status · andere Hälfte“ für Schnellziele. */
-export function shortcutLabel(
-  name: string,
-  status: string,
-  isOtherHalf: boolean,
-  otherHalf: string
-): string {
-  return [name, status, isOtherHalf && otherHalf].filter(Boolean).join(' · ')
+/** „Name · Status · Nebenan geöffnet“ für Schnellziele. */
+export function shortcutLabel(name: string, status: string, isBeside: boolean, besideLabel: string): string {
+  return [name, status, isBeside && besideLabel].filter(Boolean).join(' · ')
 }
 
 /** Was am Ende eines Eintrags steht: „Aktuell“, „Nebenan geöffnet“ oder (`undefined`) ein Pfeil. */
 export function openMarker(
   sessionId: string,
   activeId: string | undefined,
-  otherHalfId: string | undefined
-): 'current' | 'otherHalf' | undefined {
+  besideId: string | undefined
+): 'current' | 'beside' | undefined {
   if (sessionId === activeId) return 'current'
-  return sessionId === otherHalfId ? 'otherHalf' : undefined
+  return sessionId === besideId ? 'beside' : undefined
 }
 
 /** Der Anfang eines Gruppennamens groß. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FilePreview } from '../../../../../src/shared/explorer'
+import type { FilePreview } from '@src/shared/explorer'
 import {
   canOpenExternally,
   canvasBannerKey,
@@ -19,7 +19,7 @@ import {
   shownText,
   showsCanvas,
   showsModeSwitch
-} from '../../../../../src/renderer/src/preview/file-view'
+} from '@src/renderer/src/preview/file-view'
 
 const texts = {
   imageTooLarge: (size: string) => `Bild über ${size}`,
@@ -30,8 +30,10 @@ const texts = {
   imageBroken: 'kaputt'
 }
 const text = (value: string, truncated = false): FilePreview => ({ kind: 'text', text: value, truncated, hash: 'h' })
-const nothing = (preview: FilePreview | undefined, extra: { editable?: boolean; imageBroken?: boolean; htmlTooLarge?: boolean } = {}) =>
-  nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
+const nothing = (
+  preview: FilePreview | undefined,
+  extra: { editable?: boolean; imageBroken?: boolean; htmlTooLarge?: boolean } = {}
+) => nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
 
 describe('megabytes', () => {
   it('rechnet Byte in MB', () => {
@@ -214,10 +216,10 @@ describe('clampSelection', () => {
 
 describe('isOwnUpdate und savesOnRequest', () => {
   it('nimmt nur Stände der eigenen Hälfte und Datei', () => {
-    const own = { half: 'primary', path: 'a.txt' }
-    expect(isOwnUpdate({ slot: 'primary', path: 'a.txt' }, own)).toBe(true)
-    expect(isOwnUpdate({ slot: 'secondary', path: 'a.txt' }, own)).toBe(false)
-    expect(isOwnUpdate({ slot: 'primary', path: 'b.txt' }, own)).toBe(false)
+    const own = { pane: 'p1', path: 'a.txt' }
+    expect(isOwnUpdate({ slot: 'p1', path: 'a.txt' }, own)).toBe(true)
+    expect(isOwnUpdate({ slot: 'p2', path: 'a.txt' }, own)).toBe(false)
+    expect(isOwnUpdate({ slot: 'p1', path: 'b.txt' }, own)).toBe(false)
   })
 
   it('speichert auf Cmd+S nur aktiv und bearbeitbar', () => {

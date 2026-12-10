@@ -1,32 +1,37 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { describe, expect, it } from 'vitest'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
+import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
-    id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: 'Erste Stufe', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
+    id: 'alpha',
+    path: '.scratch/alpha',
+    title: 'Alpha',
+    description: 'Erste Stufe',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    sessions: [],
+    specHash: '',
+    ...fields
   }
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 function render(own: Feature, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = { root: '.scratch', features: [own], tickets, unreadable: [] }
   workflow.featureId = own.id
   return renderHtml(EditFeatureDialog, {}, (app) => app.use(pinia))

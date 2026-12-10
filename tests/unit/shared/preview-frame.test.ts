@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isHtmlFile, type FilePreview } from '../../../src/shared/explorer'
+import { isHtmlFile, type FilePreview } from '@src/shared/explorer'
 import {
   frameAddressOf,
   frameNavigation,
@@ -8,7 +8,7 @@ import {
   linkRequestOf,
   PREVIEW_SCHEME,
   type PreviewTicket
-} from '../../../src/shared/preview-frame'
+} from '@src/shared/preview-frame'
 
 const ticket = 'a'.repeat(64) as PreviewTicket
 
@@ -58,8 +58,14 @@ describe('frameNavigation: Rahmen der HTML-Vorschau bleiben bei ihrem Ticket (ht
   })
 
   it('macht aus http und https eine Anfrage mit genau dieser Adresse', () => {
-    expect(frameNavigation('https://example.com/hilfe', isCurrent)).toEqual({ action: 'ask', address: 'https://example.com/hilfe' })
-    expect(frameNavigation('http://example.com/hilfe', isCurrent)).toEqual({ action: 'ask', address: 'http://example.com/hilfe' })
+    expect(frameNavigation('https://example.com/hilfe', isCurrent)).toEqual({
+      action: 'ask',
+      address: 'https://example.com/hilfe'
+    })
+    expect(frameNavigation('http://example.com/hilfe', isCurrent)).toEqual({
+      action: 'ask',
+      address: 'http://example.com/hilfe'
+    })
   })
 
   it('verhindert alles andere', () => {
@@ -81,8 +87,8 @@ describe('frameNavigation: Rahmen der HTML-Vorschau bleiben bei ihrem Ticket (ht
 
 describe('linkRequestOf', () => {
   it('meldet die Hälfte und die Datei des Rahmens mit der Adresse (Plan, Punkt 4)', () => {
-    expect(linkRequestOf({ slot: 'secondary', entry: 'docs/Seite.html' }, 'https://example.com/')).toEqual({
-      slot: 'secondary',
+    expect(linkRequestOf({ slot: 'p2', entry: 'docs/Seite.html' }, 'https://example.com/')).toEqual({
+      slot: 'p2',
       path: 'docs/Seite.html',
       address: 'https://example.com/'
     })

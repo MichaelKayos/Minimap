@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Ask } from '../../../../../../src/renderer/src/stores/editing'
-import AskDialog from '../../../../../../src/renderer/src/components/dialogs/AskDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ask } from '@src/renderer/src/stores/editing'
+import AskDialog from '@src/renderer/src/components/dialogs/AskDialog.vue'
 
 function ask(fields: Partial<Ask> = {}): Ask {
   return {
@@ -35,7 +35,11 @@ describe('AskDialog', () => {
     const first = mountWithApp(AskDialog, { props: { ask: ask() } }).wrapper
     expect(first.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([true, false, false])
     const chosen = mountWithApp(AskDialog, { props: { ask: ask({ defaultId: 'cancel' }) } }).wrapper
-    expect(chosen.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([false, false, true])
+    expect(chosen.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([
+      false,
+      false,
+      true
+    ])
   })
 
   it('meldet die Wahl, und Esc wählt `cancelId`', async () => {

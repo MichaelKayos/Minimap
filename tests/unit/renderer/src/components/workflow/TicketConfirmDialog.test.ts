@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import TicketConfirmDialog from '../../../../../../src/renderer/src/components/workflow/TicketConfirmDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import TicketConfirmDialog from '@src/renderer/src/components/workflow/TicketConfirmDialog.vue'
 
 function mountConfirm() {
   return mountWithApp(TicketConfirmDialog, {
-    props: { title: '#02 archivieren?', text: 'Das Ticket wandert ins Archiv.', confirm: 'Archivieren', icon: 'archive' },
+    props: {
+      title: '#02 archivieren?',
+      text: 'Das Ticket wandert ins Archiv.',
+      confirm: 'Archivieren',
+      icon: 'archive'
+    },
     attach: true
   })
 }

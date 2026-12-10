@@ -2,17 +2,15 @@
  * Port „Hülle der App“ (technik/123): was der Zusammenbau (`app/compose.ts`)
  * von der Laufzeit braucht, um den Hauptprozess zu starten. Eine Instanz je
  * Profil, Pfade und Angaben der App, „bereit“, IPC, Rechte der Seiten, die
- * Ereignisse des Lebenszyklus und das Thema. Fenster und Menüs gehören nicht
- * dazu: Das bleibt bei `windows.ts` und `menu.ts`.
+ * Ereignisse des Lebenszyklus, das Thema, die Sprachen und die Bildschirme des Systems. Fenster und
+ * Menüs gehören nicht dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts`.
  *
  * Was etwas anmeldet, gibt ein `Disposable` zurück; so baut `compose` alles,
  * was es angemeldet hat, wieder ab. Umgesetzt in `adapters/electron/app-shell.ts`.
  */
+import type { Rectangle } from './app-windows'
+import type { Disposable } from './disposable'
 import type { Page } from './page'
-
-interface Disposable {
-  dispose(): void
-}
 
 export interface IpcEventLike {
   readonly sender: unknown
@@ -26,12 +24,44 @@ export interface RouterIpc<Event extends IpcEventLike> {
   removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
 }
 
-/** Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich (`page/window-scope.ts`). */
-interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed'> {
+/**
+ * Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich
+ * (`page/window-scope.ts`), und der Schutz jeder Seite hängt sich an (`page/page-guards.ts`).
+ */
+export interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed' | 'send'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
+  on(event: 'will-navigate', listener: (event: PreventableEvent & { url: string }) => void): unknown
+  on(event: 'will-attach-webview', listener: (event: PreventableEvent) => void): unknown
+  /** Ein Rahmen der Seite will woanders hin, auch der Hauptrahmen. */
+  on(event: 'will-frame-navigate', listener: (event: FrameNavigationEvent) => void): unknown
+  /** Ein Rahmen hat geladen; mit den Kennungen findet ihn `AppShell.frameOf`. */
+  on(
+    event: 'did-frame-finish-load',
+    listener: (event: unknown, isMainFrame: boolean, frameProcessId: number, frameRoutingId: number) => void
+  ): unknown
+  getURL(): string
+  setWindowOpenHandler(handler: () => { action: 'deny' }): void
 }
 
-/** Abbrechbar: `before-quit` und `will-quit`. */
+interface PreventableEvent {
+  preventDefault(): void
+}
+
+/** Wohin ein Rahmen will (`will-frame-navigate`). */
+export interface FrameNavigationEvent extends PreventableEvent {
+  url: string
+  isMainFrame: boolean
+  /** Der Rahmen, der navigiert, mit seiner Adresse vor der Navigation. */
+  frame: { url: string } | null
+}
+
+/** Ein geladener Rahmen einer Seite. */
+interface LoadedFrame {
+  url: string
+  executeJavaScript(code: string): Promise<unknown>
+}
+
+/** Abbrechbar: `before-quit`, `will-quit` und `query-session-end`. */
 interface QuitEvent {
   preventDefault(): void
 }
@@ -49,6 +79,14 @@ export interface AppShellEvents {
   'web-contents-created': (event: unknown, page: CreatedPage) => void
   /** Ein Fenster der App kommt nach vorn; das Menü schaltet danach seine Einträge (`menu.ts`). */
   'browser-window-focus': () => void
+  /**
+   * Nur Windows: Das System will die Sitzung beenden (Abmelden, Herunterfahren,
+   * Neustart). Anhalten hält die Sitzung an. Electron meldet es je Fenster, also
+   * auch mehrmals; ohne Fenster gar nicht.
+   */
+  'query-session-end': (event: QuitEvent) => void
+  /** Nur Windows: Die Sitzung endet jetzt, nichts hält sie mehr an. Je Fenster, also auch mehrmals. */
+  'session-end': () => void
 }
 
 /** Die Antwort auf eine Anfrage an ein eigenes Schema; ohne `body` leer. */
@@ -92,8 +130,14 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
    * Nach dem Abbau antwortet niemand mehr.
    */
   handleScheme(scheme: string, respond: (url: string) => Promise<SchemeResponse>): Disposable
+  /** Der Rahmen zu den Kennungen aus `did-frame-finish-load`; `null`: Es gibt ihn nicht mehr. */
+  frameOf(processId: number, routingId: number): LoadedFrame | null
   /** Die Oberfläche ist dunkel, unabhängig vom System. */
   useDarkTheme(): void
+  /** Die Sprachen des Systems, die bevorzugte zuerst; erst nach „bereit“ verlässlich (`src/main/i18n/index.ts`). */
+  preferredLanguages(): readonly string[]
+  /** Die Arbeitsflächen aller Bildschirme, ohne Taskleiste und Dock; erst nach „bereit“ (`windows/window-state-store.ts`). */
+  workAreas(): Rectangle[]
   /** Nur über den Ablauf zum Beenden (`app/quit-flow.ts`). */
   quit(): void
   /** Endet sofort, ohne `before-quit` und ohne Rückfrage. */

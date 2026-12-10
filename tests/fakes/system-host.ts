@@ -9,11 +9,15 @@ import { electronClipboard } from '../../src/main/adapters/electron/clipboard'
 import { electronDialog } from '../../src/main/adapters/electron/dialog'
 import { electronShell } from '../../src/main/adapters/electron/shell'
 import type { Logger } from '../../src/main/ports/logger'
-import { windowOfPage } from '../../src/main/windows/windows'
+import { windowOfPage } from '../../src/main/adapters/electron/windows'
 import type { SystemHost } from '../../src/main/host/system-host'
 
 export function replaceableSystemHost(log: Logger): SystemHost {
-  const host: SystemHost = { dialog: { ...electronDialog(windowOfPage) }, shell: { ...electronShell }, clipboard: electronClipboard(log) }
+  const host: SystemHost = {
+    dialog: { ...electronDialog(windowOfPage) },
+    shell: { ...electronShell },
+    clipboard: electronClipboard(log)
+  }
   ;(globalThis as { __minimapHost?: SystemHost }).__minimapHost = host
   return host
 }

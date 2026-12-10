@@ -7,6 +7,7 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
@@ -43,12 +44,14 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
     }
 
     const readVersion = version
-    const result = load().then((sessions) => {
-      if (readVersion === version) {
-        cached = { version: readVersion, startedAt, expiresAt: performance.now() + reuseMs, sessions }
-      }
-      return sessions
-    }).finally(() => (pending = undefined))
+    const result = load()
+      .then((sessions) => {
+        if (readVersion === version) {
+          cached = { version: readVersion, startedAt, expiresAt: performance.now() + reuseMs, sessions }
+        }
+        return sessions
+      })
+      .finally(() => (pending = undefined))
     pending = { version: readVersion, startedAt, result }
     return result
   }
@@ -66,19 +69,24 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
       return read()
     },
     beganSince(when: number): boolean {
-      return (pending?.version === version && pending.startedAt >= when) ||
+      return (
+        (pending?.version === version && pending.startedAt >= when) ||
         (cached?.version === version && cached.startedAt >= when)
+      )
     }
   }
 }
 
 /** Die Sessions im Ordner der Umgebung, auch die laufenden ohne Transkript. */
-const sessionsInside = (environmentPath: string, all: LocatedSession[], activity: ActivityWatch): LocatedSession[] =>
-  listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
+const sessionsInside = (
+  environmentPath: AbsolutePath,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): LocatedSession[] => listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
 
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
 export function isSessionInside(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   sessionId: string,
   all: LocatedSession[],
   activity: ActivityWatch
@@ -93,7 +101,7 @@ interface CurrentSessions {
 
 /** Die Sessions der Umgebung ohne die IDs, unter denen sie früher liefen. */
 async function currentSessions(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   activity: ActivityWatch
@@ -122,7 +130,7 @@ async function currentSessions(
 
 /** Archivierte Sessions zählen nicht, auch nicht für die Farbe. */
 export async function overviewOf(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
@@ -134,7 +142,10 @@ export async function overviewOf(
 }
 
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
-async function summaryOfIds(ids: string[], transcripts: TranscriptIndex): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
+async function summaryOfIds(
+  ids: string[],
+  transcripts: TranscriptIndex
+): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
   return summaryAcrossIds(own!, earlier)
 }
@@ -149,7 +160,7 @@ export interface StartedFromSource {
 
 /** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
 export async function sessionsOf(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
@@ -157,12 +168,14 @@ export async function sessionsOf(
   startedFrom?: StartedFromSource
 ): Promise<Session[]> {
   const current = await currentSessions(environmentPath, all, transcripts, activity)
-  const idsOf = (sessionId: string): string[] => [
-    sessionId,
-    ...(current.predecessors.get(sessionId) ?? [])
-  ]
+  const idsOf = (sessionId: string): string[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
-  const sorted = sortByStart(current.sessions, idsOf, (id) => byId.get(id)?.createdAt, (id) => activity.firstStartOf(id))
+  const sorted = sortByStart(
+    current.sessions,
+    idsOf,
+    (id) => byId.get(id)?.createdAt,
+    (id) => activity.firstStartOf(id)
+  )
   const sessions = await Promise.all(
     sorted.map(async (info) => {
       const ids = idsOf(info.sessionId)

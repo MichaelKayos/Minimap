@@ -1,12 +1,12 @@
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { readableError } from '../../../../../../src/renderer/src/shell/readable-error'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import EndedList from '../../../../../../src/renderer/src/components/sessions/EndedList.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { readableError } from '@src/renderer/src/errors/readable-error'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import EndedList from '@src/renderer/src/components/sessions/EndedList.vue'
 
 const ended = (id: string, fields: Parameters<typeof session>[0] = {}) =>
   session({ id, title: `Session ${id}`, status: 'ended', location: 'nowhere', lastActivity: Date.now(), ...fields })
@@ -51,7 +51,9 @@ describe('EndedList', () => {
   })
 
   it('zeigt Zeit und letzte Nachricht je Eintrag', () => {
-    const { wrapper } = mountList([ended('a', { lastMessage: 'Fertig.', lastActivity: new Date(2026, 0, 2, 9, 30).getTime() })])
+    const { wrapper } = mountList([
+      ended('a', { lastMessage: 'Fertig.', lastActivity: new Date(2026, 0, 2, 9, 30).getTime() })
+    ])
     const time = wrapper.get('time')
     expect(time.attributes('datetime')).toBe(new Date(2026, 0, 2, 9, 30).toISOString())
     expect(time.attributes('title')).toBeTruthy()
@@ -66,28 +68,33 @@ describe('EndedList', () => {
   it('öffnet einen Eintrag in der Leseansicht', async () => {
     const { wrapper } = mountList([ended('a')])
     await wrapper.get('button.title').trigger('click')
-    expect(useViewStore().readingId).toBe('a')
+    expect(useViewStore().activeReading).toBe('a')
   })
 
   it('hat je Eintrag „Umbenennen“ und „Fortsetzen“', async () => {
     const { wrapper, api } = mountList([ended('a')])
     expect(wrapper.find('button.rename').exists()).toBe(true)
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
-    await wrapper.findAll('button').find((button) => button.text() === 'Fortsetzen')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Fortsetzen')!
+      .trigger('click')
     expect(api.sessions.resume).toHaveBeenCalledWith('a')
   })
 
   it('zeigt die Meldung eines gescheiterten Fortsetzens unter dem Eintrag', async () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', 'Kein Platz.')
+    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.failure').text()).toBe('Fortsetzen nicht möglich: Kein Platz.')
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
+    // Die Art steht am Element, für Tests über das echte IPC (technik/164).
+    expect(wrapper.get('.failure').attributes('data-failure-kind')).toBe('cli-failed')
   })
 
   it('verwirft die Meldungen, wenn man die Liste verlässt', () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', 'Kein Platz.')
+    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
     wrapper.unmount()
     expect(terminals.resumeFailures.has('a')).toBe(false)
   })

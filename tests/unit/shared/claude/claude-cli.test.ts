@@ -7,14 +7,18 @@ import {
   isAgentList,
   isAttachHelp,
   newSessionArguments,
-  parseAgents
-} from '../../../../src/shared/claude/claude-cli'
-import { messagesFor } from '../../../../src/shared/i18n'
+  readAgents
+} from '@src/shared/claude/claude-cli'
+import { messagesFor } from '@src/shared/i18n'
 
 const german = messagesFor('de')
 
 // Über Vite eingelesen, weil shared keine Node-Module importiert.
-const samples = import.meta.glob<string>('../../../fixtures/claude-cli/*/*', { query: '?raw', import: 'default', eager: true })
+const samples = import.meta.glob<string>('../../../fixtures/claude-cli/*/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true
+})
 
 /** Eine Aufzeichnung, Byte für Byte. Fehlt sie, scheitert der Test laut. */
 function recorded(version: string, name: string): string {
@@ -33,16 +37,20 @@ interface RecordingCase {
 
 /** Was die Fälle in `fixtures/claude-cli/expected/<Version>.json` aufrufen. */
 const calls = {
-  parseAgents: (output: string) => parseAgents(output, german),
+  parseAgents: (output: string) => readAgents(output, german).agents,
   isAgentList,
   isAttachHelp,
   backgroundedAttachId,
   announcedCopy,
-  backgroundFailureKind: (stderr: string) => backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure?.kind
+  backgroundFailureKind: (stderr: string) =>
+    backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure?.kind
 }
 
 // Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (technik/105).
-const expectations = import.meta.glob<RecordingCase[]>('../../../fixtures/claude-cli/expected/*.json', { import: 'default', eager: true })
+const expectations = import.meta.glob<RecordingCase[]>('../../../fixtures/claude-cli/expected/*.json', {
+  import: 'default',
+  eager: true
+})
 
 describe.each(Object.entries(expectations))('Ausgaben der CLI, Fälle aus %s', (file, cases) => {
   const version = file.replace(/^.*\//, '').replace(/\.json$/, '')
@@ -60,18 +68,28 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
 
   // Nicht aufgezeichnet: Auf dem Rechner der Aufnahme war der Hinweis schon bestätigt.
   it('macht aus dem Hinweis zu bypassPermissions die Fehlerart bypass-disclaimer', () => {
-    const stderr = '--bg with bypassPermissions requires accepting the disclaimer first. ' +
+    const stderr =
+      '--bg with bypassPermissions requires accepting the disclaimer first. ' +
       'Run `claude --dangerously-skip-permissions` once interactively.\r\n'
-    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure).toMatchObject({ kind: 'bypass-disclaimer' })
+    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure).toMatchObject({
+      kind: 'bypass-disclaimer'
+    })
   })
 
   it('meldet anderes als cli-failed mit der Ausgabe', () => {
-    const failure = backgroundFailure('claude --bg', { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 }, german)
-    expect(failure.failure).toMatchObject({ kind: 'cli-failed', message: expect.stringContaining('Could not start the daemon.') })
+    const failure = backgroundFailure(
+      'claude --bg',
+      { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 },
+      german
+    )
+    expect(failure.failure).toMatchObject({
+      kind: 'cli-failed',
+      message: expect.stringContaining('Could not start the daemon.')
+    })
   })
 
   it('wirft bei einer Liste, die keine ist', () => {
-    expect(() => parseAgents('{}', german)).toThrow('keine Liste')
+    expect(() => readAgents('{}', german)).toThrow('keine Liste')
     expect(isAgentList('Usage: claude agents')).toBe(false)
   })
 })

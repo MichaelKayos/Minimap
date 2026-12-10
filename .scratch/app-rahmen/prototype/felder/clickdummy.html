@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Felder im Hauptbereich – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --red-bg: #2b2023;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --text-display: 29px;
+  --page-top: 28px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); overflow: hidden; }
+button, input { font: inherit; }
+.button, button, input, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Knöpfe (App.vue) */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 11px; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m);
+  cursor: pointer; white-space: nowrap;
+}
+.button:hover:not(:disabled):not([aria-disabled='true']) { border-color: #46546a; background: var(--hover); }
+.button:disabled, .button[aria-disabled='true'] { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled):not([aria-disabled='true']) { background: var(--hover); color: var(--text); }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); border: 1px solid currentColor; border-radius: var(--radius-s); }
+
+/* Rahmen: Titelzeile (TitleBar.vue) */
+.frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; flex: none; height: var(--title-bar-height); color: var(--muted); background: var(--sidebar); user-select: none; }
+.title-bar .side { display: flex; align-items: center; gap: 2px; width: 252px; padding-left: 6px; }
+.bar-button { display: inline-grid; flex: none; place-items: center; width: 32px; height: 30px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.bar-button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.bar-button:disabled { opacity: .38; cursor: default; }
+.title-bar .main { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; padding-inline: 10px 8px; }
+.title-bar .folder { color: var(--text); font-weight: 600; font-size: var(--text-m); }
+.title-bar .space { flex: 1; }
+.title-bar .small { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+
+/* Umgebung (EnvironmentView.vue) */
+.environment { flex: 1; min-height: 0; display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-top: 1px solid var(--line); position: relative; }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); font-size: var(--text-s); background: var(--sidebar); border-top: 1px solid var(--line); }
+
+/* Seitenleiste (SidePanel.vue, FileExplorer.vue, Zeile aus App.vue) */
+.panel-head { display: flex; align-items: center; gap: 4px; padding: 0 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.nav { display: grid; gap: 1px; padding: 0 8px 10px; }
+.search-row { display: flex; padding: 0 12px 12px; }
+.search-trigger { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 35px; padding: 0 8px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); text-align: left; cursor: pointer; }
+.search-trigger:hover { border-color: var(--line-hover); }
+.search-trigger span { flex: 1; }
+.search-trigger kbd { padding: 1px 5px; color: var(--muted); border: 1px solid var(--field-line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--sans); }
+.scroller { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; }
+.tree { margin: 0; padding: 0; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.selected { color: var(--text); background: var(--selected); }
+.row.in-field .name::after { content: ' · im Feld'; color: var(--hidden); }
+/* Session in der Anordnung (Entscheidung 2026-12-09): ausgegraut wie die Karten im Raster-Popup, nicht ziehbar; Statuswort bleibt lesbar. */
+.row.in-layout { color: var(--muted); cursor: default; }
+.row.in-layout .name::after { content: ' · im Feld'; color: var(--hidden); }
+.row.in-layout .dot-word { opacity: .6; }
+.row.in-layout .glyph { opacity: .6; }
+.row.in-layout:hover { background: none; }
+.row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .glyph { color: var(--muted); }
+.row.folder .glyph { color: var(--hidden); }
+.dot-word { display: inline-flex; align-items: center; gap: 5px; color: var(--status); font-size: var(--text-s); white-space: nowrap; }
+.dot-word::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ''; }
+.row .dot-word { margin-left: auto; }
+
+/* Inhalt */
+.content { flex: 1; position: relative; min-height: 0; display: grid; }
+.content > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+
+/* Raster (EnvironmentView.vue, SessionTile.vue, gekürzt) */
+/* Übersicht „Sessions“ wie in der App: EnvironmentView.vue (.overview, .top, .raster), OverviewTop.vue, StatusCounts.vue,
+   NewSessionCard.vue, SessionTile.vue; .count-filter aus App.vue, Statusfarben aus status.css. */
+.overview { --overview-padding: var(--page-inline); overflow: auto; container-type: inline-size; }
+.overview .top, .overview .raster { box-sizing: border-box; width: 100%; padding-inline: var(--overview-padding); }
+.overview .top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-buttons svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.list-buttons .open-layout .count { color: var(--muted); }
+/* Neu (Entscheidung 2026-12-09): die gemerkte Anordnung als Miniatur im Knopf. */
+.mini-layout { flex: none; width: 22px; height: 15px; }
+.mini-layout rect { fill: none; stroke: currentColor; stroke-width: 1; }
+.mini-layout rect.on { fill: var(--accent); fill-opacity: .45; stroke: var(--accent); }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts .count-filter { display: flex; align-items: center; gap: 6px; margin: -3px -7px; padding: 3px 7px; color: inherit; font: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius-round); cursor: pointer; }
+.counts .count-filter:hover:not(:disabled) { background: var(--hover); }
+.counts .count-filter[aria-pressed='true'] { color: var(--text); background: var(--surface); border-color: var(--status-color, var(--line)); }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; color: var(--status-color, inherit); }
+.counts .show-all .count-filter { color: var(--text); }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.new-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; }
+.new-actions .button { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+.session-tile { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session-tile:hover { border-color: var(--status-color, var(--line-hover)); }
+.session-tile.needs { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session-tile.running { --frame: var(--frame-blue); }
+.session-tile.free { --frame: var(--frame-green); }
+.session-tile.needs::after { position: absolute; inset: 0; border: 1px solid var(--status-color); border-radius: var(--radius-l); opacity: 0; pointer-events: none; content: ''; animation: status-frame-pulse 2.8s ease-in-out infinite; }
+@keyframes status-frame-pulse { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .session-tile.needs::after { animation: none; } }
+.session-tile .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session-tile .title { min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-tile .heading-actions { display: flex; gap: 2px; }
+.session-tile .heading-actions .ibtn { opacity: 0; }
+.session-tile:hover .heading-actions .ibtn, .session-tile:focus-within .heading-actions .ibtn { opacity: 1; }
+.session-tile .facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; margin: 0; color: var(--muted); font-size: var(--text-s); }
+.session-tile .facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.session-tile .facts .model + time::before { margin-inline-end: 8px; content: '·'; }
+.session-tile .facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-tile .message { flex-shrink: 0; min-height: 1lh; margin: 0; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.session-tile.needs .message { -webkit-line-clamp: 2; }
+.session-tile .live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); padding: 8px 10px; font: 10px/1.45 var(--mono); color: var(--text); white-space: pre; }
+.session-tile .live .dim { color: var(--hidden); }
+.session-tile .tile-meta { display: flex; flex-shrink: 0; height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.session-tile .tile-meta p { margin: 0; white-space: nowrap; }
+.session-tile .location { display: flex; align-items: center; gap: 6px; }
+.session-tile .location svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.session-tile .tile-meta .ticket-link, .session-tile .tile-meta .link-offer { margin-left: auto; }
+.session-tile .tile-meta .link-offer { opacity: 0; }
+.session-tile:hover .tile-meta .link-offer { opacity: 1; }
+.session-tile .in-layout { color: var(--accent); }
+.session-tile.filtered-out { display: none; }
+@container (max-width: 560px) { .new-card { min-height: 116px; } .overview { --overview-padding: 14px; } }
+
+/* Anordnung: Teilungen und Felder (neu) */
+/* Kein Limit: Nachbarn geben Platz ab (Flexbox hält die Mindestgröße), reicht das Fenster nicht, rollt der Hauptbereich. */
+.layout { display: flex; min-width: 0; min-height: 0; padding: 0; overflow: auto; }
+.canvas { display: flex; flex: 1 0 0; position: relative; }
+.split { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; position: relative; }
+.split.dir-row { flex-direction: row; }
+.split.dir-col { flex-direction: column; }
+/* Mindestgröße je Zelle steht inline (minSize), damit lange Titel keine Zelle aufblähen. */
+.cell { display: flex; position: relative; min-width: 0; min-height: 0; }
+/* Teiler (SplitDivider.vue), in beide Richtungen und im Fluss statt absolut */
+.divider { flex: 0 0 8px; position: relative; touch-action: none; z-index: 2; margin: 0 -4px; }
+.split.dir-row > .divider { cursor: col-resize; margin: 0 -4px; }
+.split.dir-col > .divider { cursor: row-resize; margin: -4px 0; }
+.divider::after { content: ''; position: absolute; background: var(--line); }
+.split.dir-row > .divider::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+.split.dir-col > .divider::after { left: 0; right: 0; top: 50%; height: 1px; }
+.divider:hover::after, .divider.moving::after, .divider:focus-visible::after { background: var(--accent); }
+.split.dir-row > .divider:hover::after, .split.dir-row > .divider.moving::after { width: 2px; margin-left: -.5px; }
+.split.dir-col > .divider:hover::after, .split.dir-col > .divider.moving::after { height: 2px; margin-top: -.5px; }
+.divider:focus-visible { outline: none; }
+
+.field { display: flex; flex-direction: column; flex: 1; min-width: 240px; min-height: 160px; overflow: hidden; position: relative; container-type: inline-size; background: var(--base); }
+/* Kopfzeile: zwei Zeilen wie heute (SessionHeader.vue: .bar, .title, .facts, @container 390px); Ticket wie TicketLink.vue */
+.fhead { flex: 0 0 62px; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 0 6px 0 12px; overflow: hidden; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.field.active > .fhead { background: var(--accent-bg); box-shadow: inset 0 2px var(--accent); }
+.field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.fhead .handle { display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; height: 100%; cursor: grab; }
+.fhead .handle:active { cursor: grabbing; }
+.fhead .ftitle-row { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.fhead .ftitle-row svg { flex: none; width: 15px; height: 15px; }
+.fhead .ftitle { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fhead .facts { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 3px 0 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.fhead .facts > * { flex: none; }
+.fhead .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.fhead .fpath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--text-s) var(--mono); }
+.fhead .unsaved { color: var(--text); }
+.fhead .acts { display: flex; align-items: center; gap: 2px; flex: none; }
+.ticket-link, .link-offer { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 20px; padding: 0 5px; font: inherit; font-size: var(--text-s); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: var(--radius-s); cursor: pointer; }
+.fhead .facts .ticket-link, .fhead .facts .link-offer { flex: 0 1 auto; margin-inline-start: 4px; }
+.ticket-link svg, .link-offer svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ticket-link .feature { min-width: 0; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-link .number { flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
+.ticket-link:hover, .link-offer:hover { color: var(--accent); border-color: var(--line-hover); }
+.ticket-link:focus-visible, .link-offer:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.link-offer { border-color: transparent; }
+.ibtn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.ibtn:hover:not([aria-disabled='true']) { color: var(--text); background: var(--hover); }
+.ibtn[aria-disabled='true'] { opacity: .38; cursor: default; }
+.ibtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Wie SessionHeader.vue unter 390 px: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben. */
+@container (max-width: 390px) { .fhead .fact, .fhead .fpath { display: none; } }
+/* Schmale Felder: Raster-Popup und Vergrößern ins ⋯-Menü, damit der Titel lesbar bleibt. */
+@container (max-width: 330px) { .fhead [data-popup], .fhead [data-zoom], .fhead .ftitle-row > svg { display: none; } .fhead { gap: 6px; padding-left: 10px; } .fhead .ftitle-row { font-size: var(--text-m); } }
+
+.fbody { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+/* Terminal: Rahmen wie .terminal-frame (TerminalHalf.vue) */
+.term { position: absolute; inset: 8px; padding: 4px 6px; overflow: hidden; font: var(--text-s)/1.5 var(--mono); color: var(--text); white-space: pre; }
+.term .dim { color: var(--hidden); }
+.term .cur { display: inline-block; width: 7px; height: 14px; background: var(--muted); vertical-align: -2px; }
+.term .ins { color: var(--accent); }
+.reading { position: absolute; inset: 0; padding: 14px 16px; overflow: auto; font-size: var(--text-m); }
+.reading .msg { margin: 0 0 10px; color: var(--muted); }
+.reading .msg strong { color: var(--text); font-weight: 600; }
+.reading .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--muted); font-size: var(--text-s); }
+.file { position: absolute; inset: 0; overflow: auto; padding: 12px 16px; }
+.file pre { margin: 0; font: var(--text-s)/1.6 var(--mono); color: var(--text); white-space: pre-wrap; outline: none; min-height: 100%; }
+.file.md pre { font: var(--text-m)/1.6 var(--sans); white-space: pre-wrap; }
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; text-align: center; }
+.empty p { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.empty .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Randzonen (EdgeDropZones.vue: .target und .label), je Feld und in vier Richtungen */
+.zone-target { position: absolute; z-index: 20; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--selected) 78%, transparent); border: 1px dashed var(--line-accent); pointer-events: none; }
+.zone-target span { color: var(--accent); font-size: var(--text-m); }
+.zone-target.left { inset: 0 50% 0 0; } .zone-target.right { inset: 0 0 0 50%; }
+.zone-target.top { inset: 0 0 50% 0; } .zone-target.bottom { inset: 50% 0 0 0; }
+/* Äußerer Rand des Hauptbereichs: neue Spalte über die ganze Höhe (Entscheidung 2026-12-09) */
+.edge-target { position: absolute; z-index: 25; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--selected) 78%, transparent); border: 1px dashed var(--line-accent); pointer-events: none; }
+.edge-target span { color: var(--accent); font-size: var(--text-m); text-align: center; padding: 0 8px; }
+.layout { position: relative; }
+/* Mitte eines Terminals: wie .terminal-frame:has(.drop-ready) */
+.drop-ready { position: absolute; inset: 8px; z-index: 20; outline: 2px solid var(--accent); display: flex; align-items: flex-end; justify-content: center; padding: 10px; pointer-events: none; }
+.drop-ready span { color: var(--accent); font-size: var(--text-m); background: var(--base); padding: 2px 8px; border-radius: var(--radius-s); }
+.no-room { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 4px 10px; color: var(--muted); font-size: var(--text-m); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); pointer-events: none; white-space: nowrap; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu kbd { color: var(--muted); font: var(--text-s) var(--sans); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Raster-Popup (SessionPicker.vue) */
+.backdrop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: var(--backdrop); }
+.backdrop.dragging { visibility: hidden; }
+.popup { display: flex; flex-direction: column; width: min(720px, 90%); max-height: calc(100% - 24px); padding: 16px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); }
+.popup .heading { margin: 0; font-size: var(--text-l); }
+.popup .hint { margin: 4px 0 12px; color: var(--muted); font-size: var(--text-s); }
+.popup .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 10px; overflow: auto; }
+.card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: grab; text-align: left; color: inherit; }
+.card:not(.disabled):hover { background: var(--selected); border-color: var(--line-hover); }
+.card.disabled { cursor: not-allowed; opacity: .48; }
+.card .title { display: -webkit-box; margin: 0; overflow: hidden; font-size: var(--text-m); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.card .why { color: var(--muted); font-size: var(--text-s); }
+.popup .foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* Dialog (dialog.css, gekürzt) */
+.dialog { width: min(528px, 92%); padding: 18px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); }
+.dialog h2 { margin: 0 0 6px; font-size: var(--text-l); }
+.dialog p { margin: 0 0 16px; color: var(--muted); font-size: var(--text-m); }
+.dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.quick input { width: 100%; min-height: 34px; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--line-accent); border-radius: var(--radius-m); margin-bottom: 8px; outline: none; }
+.quick ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
+.quick li button { display: flex; width: 100%; gap: 8px; align-items: baseline; padding: 5px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); text-align: left; cursor: pointer; font-size: var(--text-m); }
+.quick li button:hover, .quick li button.cur { background: var(--hover); }
+.quick li .p { color: var(--muted); font: var(--text-s) var(--mono); }
+
+/* Prototyp-Leiste (wie im Epics-Clickdummy) */
+.proto[hidden] { display: none; }
+.proto { position: fixed; z-index: 70; top: calc(var(--title-bar-height) + 8px); right: 8px; bottom: 38px; width: 340px; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto > * { flex: none; }
+.proto h3 { margin: 4px 0 0; font-size: var(--text-m); }
+.proto label { display: flex; gap: 8px; align-items: center; color: var(--muted); cursor: pointer; }
+.proto input[type='checkbox'] { accent-color: var(--accent); }
+.proto .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.proto .keys .button { min-height: 28px; padding: 2px 8px; font-size: var(--text-s); justify-content: flex-start; }
+.proto pre { margin: 0; padding: 8px; max-height: 220px; overflow: auto; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font: var(--text-s)/1.45 var(--mono); color: var(--muted); white-space: pre-wrap; }
+.proto .log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-s); }
+.proto .log li strong { color: var(--text); font-weight: 600; }
+.proto .note { margin: 0; color: var(--muted); font-size: var(--text-s); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header class="title-bar">
+    <div class="side">
+      <button class="bar-button" title="Menü" aria-label="Menü"><svg class="i" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10"/></svg></button>
+      <button class="bar-button" title="Seitenleiste" aria-label="Seitenleiste"><svg class="i" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6 3v10"/></svg></button>
+      <button class="bar-button" id="back" title="Zurück" aria-label="Zurück"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+      <button class="bar-button" id="fwd" title="Vor" aria-label="Vor"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    </div>
+    <div class="main">
+      <span class="folder">Minimap</span>
+      <span class="space"></span>
+      <button class="button quiet small" id="search-top">Datei suchen <kbd>Ctrl+P</kbd></button>
+      <button class="button small" id="proto-toggle" aria-expanded="false">Prototyp</button>
+    </div>
+  </header>
+  <div class="environment">
+    <aside class="explorer" aria-label="Seitenleiste">
+      <div class="panel-head">
+        <div class="switch" role="tablist">
+          <button role="tab" id="tab-sessions">Sessions</button>
+          <button role="tab" id="tab-explorer">Explorer</button>
+        </div>
+      </div>
+      <div id="side"></div>
+    </aside>
+    <main class="workspace">
+      <div class="content" id="content"></div>
+    </main>
+    <footer class="status-bar" id="status"></footer>
+  </div>
+</div>
+<div id="layer"></div>
+<aside class="proto" id="proto" hidden></aside>
+<div class="visually-hidden" aria-live="polite" id="live"></div>
+
+<script>
+'use strict';
+
+/* ---------- Daten: dieses Repo (Stand 9. Dezember 2026); Sessions und Terminals erfunden ---------- */
+const STATUS = {
+  needs: { word: 'braucht dich', short: 'dich', color: 'var(--amber)', tile: 'needs' },
+  free: { word: 'frei', short: 'frei', color: 'var(--green)', tile: 'free' },
+  running: { word: 'läuft', short: 'läuft', color: 'var(--blue)', tile: 'running' },
+  ended: { word: 'beendet', short: 'beendet', color: 'var(--hidden)', tile: 'ended' }
+};
+const BASE_SESSIONS = [
+  { id: 's1', when: 'vor 1 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 2, ticket: { feature: 'App-Rahmen', number: '46', title: 'Anordnung als Modell, ohne sichtbare Änderung' }, title: 'app-rahmen/46: Anordnung als Modell', status: 'running', last: 'Baut split-view.ts zu einem Baum um …', lines: ['● Read src/renderer/src/split-view.ts', '● Write src/renderer/src/layout.ts (212 Zeilen)', '● Bash npm test -- layout', '  ✓ teilt in vier Richtungen (14 ms)', '  ✓ löst Teilung mit einem Kind auf', '  … 3 weitere Tests laufen'] },
+  { id: 's2', when: 'vor 4 Min.', model: 'claude-opus-5-5', origin: 'CLI', agents: 1, ticket: { feature: 'App-Rahmen', number: '36', title: 'Mehrere Files und Terminals in einer View' }, title: 'app-rahmen/36: Grilling Felder im Hauptbereich', status: 'needs', last: 'Wartet auf deine Antwort zu Q19–Q24', lines: ['❓ Q19 – Was zeigt eine Umgebung beim Öffnen?', '➡️ Wie heute das Raster.', '', '❓ Q20 – Was passiert mit einem leeren Feld?', '', '> '] },
+  { id: 's3', when: 'vor 12 Min.', model: 'claude-sonnet-5-5', origin: 'App', agents: 0, ticket: { feature: 'Workflow-Board', number: '49', title: 'Epic-Karten im Feature Backlog' }, title: 'workflow-board/49: Epic-Karten im Feature Backlog', status: 'free', last: 'Fertig. 49 liegt in der Prüfspalte.', lines: ['● Bash npm run check', '  ✓ typecheck  ✓ lint  ✓ test (1.204)  ✓ quality', '● Edit .scratch/workflow-board/issues/49-….md', '', 'Fertig. 49 liegt in der Prüfspalte.', '> '] },
+  { id: 's4', when: 'gestern', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: { feature: 'Terminal', number: '26', title: 'Schreibmarke flackert' }, title: 'terminal/26: Schreibmarke flackert', status: 'ended', last: 'Schreibmarke blinkt, Start-Terminal ohne Flackern', lines: [] },
+  { id: 's5', when: 'gerade eben', model: 'claude-opus-5-5', origin: 'App', agents: 3, ticket: { feature: 'Codebase-Qualität', number: '68', title: 'Compiler-Schalter, only-Sperre, Coverage-Untergrenze' }, title: 'codebase-quality/68: Compiler-Schalter', status: 'running', last: 'noPropertyAccessFromIndexSignature: 146 Stellen', lines: ['● Bash npx tsc -p tsconfig.web.json', '  src/renderer/src/stores/workflow.ts:212', '● Edit 14 Dateien', '  … läuft'] },
+  { id: 's6', when: 'vor 2 Min.', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: { feature: 'Dateien', number: '26', title: 'Erste Taste nach dem Neuladen geht verloren' }, title: 'dateien/26: Erste Taste nach dem Neuladen geht verloren', status: 'needs', last: 'Darf ich den Fokus beim Laden in den Baum setzen?', lines: ['Der Fokus landet nach dem Neuladen auf <body>.', 'Darf ich ihn beim Laden in den Baum setzen?', '', '  1. Ja', '  2. Nein, erst nach dem ersten Klick', '> '] }
+];
+const STRESS_SESSIONS = [
+  { id: 's7', when: 'vor 6 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 4, ticket: { feature: 'Technik', number: '106', title: 'E2E-Treiber vollenden' }, title: 'technik/106: E2E-Treiber vollenden – host.viewport, host.media und Dialoge über die Host-Ports, dazu host.d.ts mit checkJs', status: 'running', last: 'Sehr langer Titel zum Prüfen', lines: ['● Bash npm run test:e2e -- --grep viewport', '  … läuft'] },
+  { id: 's8', when: 'vor 1 Std.', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: null, title: 'sessions/45: Umbenennen bei verlegtem Projektordner', status: 'free', last: 'Wartet', lines: ['> '] },
+  { id: 's9', when: 'vor 3 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 1, ticket: { feature: 'Setup & Onboarding', number: '03', title: 'Einrichtungs-Session' }, title: 'setup-onboarding/03: Einrichtungs-Session', status: 'running', last: 'Interview', lines: ['● Read GLOSSARY.md', '  … läuft'] }
+];
+const FILES = [
+  { path: '.scratch/app-rahmen/specs/felder.md', md: true, text: '# Felder im Hauptbereich\n\nDer Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie in einem Terminal-Multiplexer. Jedes Feld zeigt eine Session oder eine Datei, alle Felder zusammen sind die Anordnung.\n\n## Regeln\n\n### Modell\n\n- Die Anordnung ist ein Baum …\n- Mindestgröße eines Feldes: 240 × 160 px.' },
+  { path: '.scratch/app-rahmen/issues/38-felder-teilen-und-schliessen.md', md: true, text: '# 38: Felder teilen und schließen\n\n**What to build:** Der Hauptbereich lässt sich beliebig oft neben- und untereinander teilen …\n\n**Blocked by:** 37\n\n**Status:** ready-for-agent' },
+  { path: 'src/renderer/src/split-view.ts', text: "/**\n * Die Teilung des Hauptbereichs in zwei Hälften.\n */\nexport type Side = 'left' | 'right'\nexport type Half = 'primary' | 'secondary'\n\nexport interface SplitView {\n  hovering?: Side | undefined\n  second?: { side: Side; content: Content }\n  active: Half\n  divider?: number\n}" },
+  { path: 'src/renderer/src/stores/terminals.ts', text: "export const useTerminalsStore = defineStore('terminals', () => {\n  const openIds = ref<string[]>([])\n  const activeId = ref<string>()\n  // …\n})" },
+  { path: 'GLOSSARY.md', md: true, text: '**Feld** (_English_: Pane):\nEin Teil des Hauptbereichs mit einer Session, einer Datei oder leer.\n\n**Anordnung** (_English_: Layout):\nAlle Felder des Hauptbereichs mit ihren Teilungen …' },
+  { path: 'DESIGN.md', md: true, text: '# Design System: Minimap\n\nNorth Star: "The Night Control Room"\n\n- The Colour Is State Rule.\n- The Word Beside the Colour Rule.' },
+  { path: 'docs/agents/issue-tracker.md', md: true, text: '# Issue tracker: Local Markdown\n\nIssues and specs for this repo live as markdown files in `.scratch/`.' },
+  { path: 'package.json', text: '{\n  "name": "minimap",\n  "scripts": {\n    "check": "npm ls --depth=0 && npm run typecheck && npm run lint && npm test && npm run quality"\n  }\n}' }
+];
+
+/* ---------- Zustand ---------- */
+const MIN_W = 240, MIN_H = 160;
+/* Kleinste Breite oder Höhe eines Teilbaums: Felder nebeneinander addieren sich, übereinander zählt das größte. */
+function minSize(n, dir) {
+  if (!n) return 0;
+  if (n.t === 'f') return dir === 'row' ? MIN_W : MIN_H;
+  const m = n.kids.map((k) => minSize(k, dir));
+  return n.dir === dir ? m.reduce((a, b) => a + b, 0) : Math.max(...m);
+}
+const S = {};
+function initialState() {
+  return {
+    view: 'grid', root: null, active: null, zoom: null, side: 'explorer',
+    sessions: BASE_SESSIONS.map((s) => ({ ...s, lines: [...s.lines] })), files: FILES.map((f) => ({ ...f })),
+    dirty: {}, seq: 1, popup: null, quick: null, menu: null, dialog: null,
+    drag: null, hover: null, filter: null, panel: false, stress: false, log: [], hist: [], hi: -1, saved: null, sel: null
+  };
+}
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sessionOf = (id) => S.sessions.find((s) => s.id === id);
+const fileOf = (p) => S.files.find((f) => f.path === p);
+const base = (p) => p.split('/').pop();
+const isMac = /Mac/.test(navigator.platform);
+const mod = isMac ? 'Cmd' : 'Ctrl';
+
+/* ---------- Baum der Anordnung ---------- */
+const leaf = (c) => ({ t: 'f', id: 'f' + S.seq++, c });
+function fields(n = S.root, out = []) { if (!n) return out; if (n.t === 'f') out.push(n); else n.kids.forEach((k) => fields(k, out)); return out; }
+function findField(id) { return fields().find((f) => f.id === id); }
+function findSplit(id, n = S.root) { if (!n || n.t !== 's') return null; if (n.id === id) return n; for (const k of n.kids) { const x = findSplit(id, k); if (x) return x; } return null; }
+function parentOf(id, n = S.root, p = null) {
+  if (!n) return null;
+  if (n.id === id) return { parent: p, index: p ? p.kids.indexOf(n) : -1 };
+  if (n.t === 's') for (const k of n.kids) { const r = parentOf(id, k, n); if (r) return r; }
+  return null;
+}
+const sameContent = (a, b) => a.kind === b.kind && (a.kind === 'session' ? a.id === b.id : a.kind === 'file' ? a.path === b.path : false);
+const fieldWith = (c) => fields().find((f) => sameContent(f.c, c));
+function replaceNode(oldN, newN) {
+  const r = parentOf(oldN.id);
+  if (!r || !r.parent) { S.root = newN; return; }
+  r.parent.kids[r.index] = newN;
+}
+function insertBeside(targetId, node, zone) {
+  const target = findField(targetId);
+  const dir = zone === 'left' || zone === 'right' ? 'row' : 'col';
+  const after = zone === 'right' || zone === 'bottom';
+  const r = parentOf(targetId);
+  if (r && r.parent && r.parent.dir === dir) {
+    const p = r.parent, half = p.sizes[r.index] / 2;
+    p.sizes[r.index] = half;
+    const at = after ? r.index + 1 : r.index;
+    p.kids.splice(at, 0, node); p.sizes.splice(at, 0, half);
+  } else {
+    const split = { t: 's', id: 'n' + S.seq++, dir, kids: after ? [target, node] : [node, target], sizes: [50, 50] };
+    replaceNode(target, split);
+  }
+}
+/* Neue Spalte am äußeren Rand: über die ganze Höhe des Hauptbereichs. */
+const edgeDir = (side) => (side === 'left' || side === 'right' ? 'row' : 'col');
+function rootShare(side) { return S.root && S.root.t === 's' && S.root.dir === edgeDir(side) ? 100 / (S.root.kids.length + 1) : 50; }
+function insertRoot(node, side) {
+  const share = rootShare(side), dir = edgeDir(side), first = side === 'left' || side === 'top';
+  if (S.root.t === 's' && S.root.dir === dir) {
+    S.root.sizes = S.root.sizes.map((x) => (x * (100 - share)) / 100);
+    if (first) { S.root.kids.unshift(node); S.root.sizes.unshift(share); } else { S.root.kids.push(node); S.root.sizes.push(share); }
+  } else {
+    S.root = { t: 's', id: 'n' + S.seq++, dir, kids: first ? [node, S.root] : [S.root, node], sizes: [50, 50] };
+  }
+}
+function roomForRoot() { return true; }
+function roomForRootOld(side) {
+  const el = $('#layout'); if (!el) return false;
+  const row = edgeDir(side) === 'row', min = row ? MIN_W : MIN_H, size = (q) => (row ? q.width : q.height);
+  const total = size(el.getBoundingClientRect()), share = rootShare(side) / 100;
+  if (total * share < min) return false;
+  if (S.root.t === 's' && S.root.dir === edgeDir(side)) return [...el.firstElementChild.children].filter((c) => !c.classList.contains('divider')).every((c) => size(c.getBoundingClientRect()) * (1 - share) >= min);
+  return total * (1 - share) >= min;
+}
+/* Ein Streifen von 28 px an jedem Rand des Hauptbereichs; in der Ecke gewinnt der nähere Rand. */
+function edgeAt(x, y) {
+  const el = $('#layout'); if (!el || S.view !== 'layout') return null;
+  const r = el.getBoundingClientRect();
+  const d = { left: x - r.left, right: r.right - x, top: y - r.top, bottom: r.bottom - y };
+  const [side, v] = Object.entries(d).sort((a, b) => a[1] - b[1])[0];
+  return v < 28 ? side : null;
+}
+function placeAtEdge(side, d) {
+  if (S.zoom) S.zoom = null;
+  let node, what;
+  if (d.kind === 'field') {
+    if (fields().length < 2) return render();
+    node = findField(d.id); removeField(d.id); what = 'Verschieben';
+  } else {
+    const existing = fieldWith(d.c);
+    if (existing) { if (fields().length < 2) return render(); node = existing; removeField(existing.id); what = 'Verschieben'; }
+    else { node = leaf(d.c); what = 'Teilen'; }
+  }
+  insertRoot(node, side);
+  S.active = node.id; S.view = 'layout';
+  pushHistory(what);
+  log(what, `„${describe(node.c)}“ ${{ left: 'als Spalte ganz links, über die ganze Höhe', right: 'als Spalte ganz rechts, über die ganze Höhe', top: 'als Zeile ganz oben, über die ganze Breite', bottom: 'als Zeile ganz unten, über die ganze Breite' }[side]}.`);
+  save(); render(); announceActive();
+}
+
+function removeField(id) {
+  const r = parentOf(id);
+  if (!r) return;
+  if (!r.parent) { S.root = null; return; }
+  const p = r.parent, share = p.sizes[r.index];
+  p.kids.splice(r.index, 1); p.sizes.splice(r.index, 1);
+  const to = Math.max(0, r.index - 1);
+  p.sizes[to] += share;
+  if (p.kids.length === 1) {
+    const only = p.kids[0];
+    replaceNode(p, only);
+    // Gleiche Richtung wie der Elternteil: zusammenlegen.
+    const rr = parentOf(only.id);
+    if (only.t === 's' && rr && rr.parent && rr.parent.dir === only.dir) {
+      const gp = rr.parent, s = gp.sizes[rr.index];
+      gp.kids.splice(rr.index, 1, ...only.kids);
+      gp.sizes.splice(rr.index, 1, ...only.sizes.map((x) => (x * s) / 100));
+    }
+  }
+}
+function shape(n) { return n.t === 'f' ? { f: n.c } : { dir: n.dir, kids: n.kids.map(shape) }; }
+function shapeWithSizes(n) {
+  if (n.t === 'f') return n.c.kind === 'empty' ? null : { field: n.c.kind === 'session' ? { session: n.c.id, reading: !!n.c.reading } : { file: n.c.path } };
+  const kids = [], sizes = [];
+  n.kids.forEach((k, i) => { const s = shapeWithSizes(k); if (s) { kids.push(s); sizes.push(Math.round(n.sizes[i])); } });
+  if (!kids.length) return null;
+  return kids.length === 1 ? kids[0] : { split: n.dir === 'row' ? 'nebeneinander' : 'untereinander', sizes, kids };
+}
+function build(sh) {
+  if (sh.f) return leaf(sh.f);
+  const kids = sh.kids.map(build);
+  return { t: 's', id: 'n' + S.seq++, dir: sh.dir, kids, sizes: kids.map(() => 100 / kids.length) };
+}
+
+/* ---------- Verlauf (Ticket 44) und Merken (Ticket 43) ---------- */
+function activeIndex() { return fields().findIndex((f) => f.id === S.active); }
+function pushHistory(what) {
+  if (!S.root) return;
+  S.hist = S.hist.slice(0, S.hi + 1);
+  S.hist.push({ shape: shape(S.root), active: activeIndex(), what });
+  if (S.hist.length > 50) S.hist.shift();
+  S.hi = S.hist.length - 1;
+}
+function restore(i) {
+  const e = S.hist[i];
+  S.hi = i; S.zoom = null;
+  S.root = build(e.shape);
+  const fs = fields(); S.active = (fs[e.active] || fs[0]).id;
+  S.view = 'layout';
+  log('Verlauf', `„${e.what}“ wiederhergestellt; Teiler in der Mitte (Teilerlage gehört nicht zum Eintrag).`);
+  save(); render();
+}
+function save() {
+  const sh = S.root ? shapeWithSizes(S.root) : null;
+  const act = findField(S.active);
+  S.saved = sh ? { version: 1, '/Projects/Minimap': { layout: sh, active: act && act.c.kind !== 'empty' ? describe(act.c) : null } } : { version: 1 };
+}
+function describe(c) { return c.kind === 'session' ? sessionOf(c.id).title : c.kind === 'file' ? c.path : 'leeres Feld'; }
+
+function log(kind, text) { S.log.unshift({ kind, text }); S.log = S.log.slice(0, 30); }
+function announce(text) { const el = $('#live'); el.textContent = ''; setTimeout(() => (el.textContent = text), 30); log('Ansage', text); }
+function announceActive() {
+  const fs = fields(), i = activeIndex(), f = fs[i];
+  if (!f) return;
+  let what = 'leer';
+  if (f.c.kind === 'session') { const s = sessionOf(f.c.id); what = `${s.title}, ${f.c.reading ? 'Leseansicht, ' : ''}${STATUS[s.status].word}`; }
+  if (f.c.kind === 'file') what = base(f.c.path) + (S.dirty[f.c.path] ? ', ungespeichert' : '');
+  announce(`Feld ${i + 1} von ${fs.length}: ${what}`);
+}
+
+/* ---------- Rückfrage bei ungespeicherten Änderungen ---------- */
+function askUnsaved(path) {
+  return new Promise((resolve) => { S.dialog = { kind: 'unsaved', path, resolve }; render(); });
+}
+async function leaving(fieldList) {
+  for (const f of fieldList) {
+    if (f.c.kind === 'file' && S.dirty[f.c.path]) {
+      const a = await askUnsaved(f.c.path);
+      if (a === 'cancel') return false;
+      if (a === 'save') log('Datei', `${f.c.path} gespeichert`);
+      delete S.dirty[f.c.path];
+      if (a === 'discard') { const ff = fileOf(f.c.path); ff.text = FILES.find((x) => x.path === ff.path).text; }
+    }
+  }
+  return true;
+}
+
+/* ---------- Platz ---------- */
+function rectOf(id) { const el = document.querySelector(`.field[data-id="${id}"]`); return el ? el.getBoundingClientRect() : null; }
+/* Kein Limit: Es gibt immer Platz. Erst geben die Nachbarn ab, dann rollt der Hauptbereich. */
+function roomFor() { return true; }
+const anyRoom = (id) => ['right', 'bottom'].some((z) => roomFor(id, z));
+
+/* ---------- Aktionen ---------- */
+function setActive(id, say = true) { if (S.active === id) return; S.active = id; if (say) announceActive(); save(); }
+async function openContent(c, how) {
+  const existing = fieldWith(c);
+  if (existing) {
+    if (S.zoom && S.zoom !== existing.id) S.zoom = null;
+    S.view = 'layout'; setActive(existing.id); log('Öffnen', `${describe(c)} steht schon in einem Feld: dieses wird aktiv (${how}).`);
+    render(); return;
+  }
+  if (!S.root) { S.root = leaf(c); S.active = S.root.id; S.view = 'layout'; pushHistory('Öffnen'); log('Öffnen', `${describe(c)} im Vollbild (noch keine Anordnung).`); save(); render(); announceActive(); return; }
+  const act = findField(S.active) || fields()[0];
+  if (!(await leaving([act]))) { render(); return; }
+  act.c = c; S.view = 'layout';
+  pushHistory('Ersetzen');
+  log('Öffnen', `${describe(c)} ersetzt das aktive Feld (${how}).`);
+  save(); render(); announceActive();
+}
+function splitInto(targetId, zone, c, how) {
+  if (S.zoom) S.zoom = null;
+  if (!roomFor(targetId, zone)) { announce('Kein Platz zum Teilen'); render(); return; }
+  const existing = c.kind !== 'empty' && fieldWith(c);
+  if (existing) { moveField(existing.id, targetId, zone, `${how}; schon offen, also verschoben`); return; }
+  const n = leaf(c);
+  insertBeside(targetId, n, zone);
+  S.active = n.id; S.view = 'layout';
+  pushHistory('Teilen');
+  log('Teilen', `${zoneWord(zone)} von „${describe(findField(targetId).c)}“: ${describe(c)} (${how}).`);
+  save(); render(); announceActive();
+}
+function moveField(id, targetId, zone, how = 'Kopfzeile gezogen') {
+  if (id === targetId) return;
+  if (S.zoom) S.zoom = null;
+  const node = findField(id);
+  removeField(id);
+  insertBeside(targetId, node, zone);
+  S.active = id; S.view = 'layout';
+  pushHistory('Verschieben');
+  log('Verschieben', `„${describe(node.c)}“ ${zoneWord(zone).toLowerCase()} von „${describe(findField(targetId).c)}“ (${how}). Dasselbe Feld, kein neues attach, Änderungen bleiben.`);
+  save(); render(); announceActive();
+}
+async function closeField(id) {
+  const f = findField(id); if (!f) return;
+  if (!(await leaving([f]))) { render(); return; }
+  if (S.zoom) S.zoom = null;
+  const fsBefore = fields(); const idx = fsBefore.indexOf(f);
+  removeField(id);
+  if (!S.root) { S.view = 'grid'; S.active = null; log('Schließen', 'Letztes Feld geschlossen: zurück zum Raster.'); pushHistory('Schließen'); save(); render(); return; }
+  const fs = fields(); S.active = (fs[Math.max(0, idx - 1)] || fs[0]).id;
+  pushHistory('Schließen');
+  log('Schließen', `„${describe(f.c)}“ geschlossen, der Nachbar bekommt den Platz.${f.c.kind === 'session' ? ' Die Session bleibt angehängt.' : ''}`);
+  save(); render(); announceActive();
+}
+function toggleZoom() {
+  if (fields().length < 2) return;
+  S.zoom = S.zoom ? null : S.active;
+  log('Vergrößern', S.zoom ? 'Aktives Feld füllt den Hauptbereich (nicht gemerkt, kein Eintrag im Verlauf).' : 'Anordnung wiederhergestellt.');
+  render(); announce(S.zoom ? 'Feld vergrößert' : 'Anordnung wiederhergestellt');
+}
+function backToGrid(how) {
+  S.view = 'grid'; S.zoom = null; S.popup = null;
+  log('Raster', `Zurück zum Raster (${how}) ohne Rückfrage; die Anordnung bleibt mit allen Änderungen erhalten.`);
+  render();
+}
+function neighbor(dir) {
+  if (S.view !== 'layout' || !S.active) return;
+  if (S.zoom) { S.zoom = null; render(); }
+  const r = rectOf(S.active); if (!r) return;
+  const pt = { left: [r.left - 6, r.top + r.height / 2], right: [r.right + 6, r.top + r.height / 2], up: [r.left + r.width / 2, r.top - 6], down: [r.left + r.width / 2, r.bottom + 6] }[dir];
+  const hit = fields().find((f) => { const q = rectOf(f.id); return q && f.id !== S.active && pt[0] >= q.left && pt[0] <= q.right && pt[1] >= q.top && pt[1] <= q.bottom; });
+  if (hit) { setActive(hit.id); render(); focusField(); } else announce('Kein Feld in dieser Richtung');
+}
+function splitActive(zone) {
+  if (S.view !== 'layout' || !S.active) { announce('Erst eine Session oder Datei öffnen'); return; }
+  if (!roomFor(S.active, zone)) { announce('Kein Platz zum Teilen'); return; }
+  splitInto(S.active, zone, { kind: 'empty' }, `${mod}+Shift+${zone === 'right' ? 'D' : 'U'}`);
+}
+function newSession(fieldId) {
+  const n = S.sessions.filter((s) => s.id.startsWith('n')).length + 1;
+  const s = { id: 'n' + n, when: 'gerade eben', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: null, title: `Neue Session ${n}`, status: 'running', last: 'Startet …', lines: ['● Claude Code wird geladen …', '> '] };
+  S.sessions.push(s);
+  const f = findField(fieldId);
+  if (f) { f.c = { kind: 'session', id: s.id }; S.active = f.id; S.view = 'layout'; pushHistory('Ersetzen'); log('Session', `Neue Session im Feld (statt Vollbild).`); save(); render(); announceActive(); }
+  else openContent({ kind: 'session', id: s.id }, 'Neue Session');
+}
+const zoneWord = (z) => ({ left: 'Links daneben', right: 'Rechts daneben', top: 'Darüber', bottom: 'Darunter' }[z]);
+
+/* ---------- Darstellung ---------- */
+const ICON = {
+  grid: '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><path d="M11.25 9.5v3.5M9.5 11.25H13"/></svg>',
+  max: '<svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>',
+  min: '<svg viewBox="0 0 16 16"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5 14 2M6.5 9.5 2 14"/></svg>',
+  more: '<svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg>',
+  close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  term: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.5 6.5 2 1.5-2 1.5M8 10h3"/></svg>',
+  file: '<svg class="i" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>',
+  board: '<svg viewBox="0 0 20 20"><path d="M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14"/></svg>',
+  link: '<svg viewBox="0 0 20 20"><path d="M8.5 7H6a3 3 0 1 0 0 6h2.5m3-6H14a3 3 0 1 1 0 6h-2.5M7 10h6"/></svg>',
+  folder: '<svg class="i" viewBox="0 0 16 16"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg>'
+};
+function dotWord(status, extra = '') { const st = STATUS[status]; return `<span class="dot-word" style="--status:${st.color}" data-short="${st.short}">${extra}${st.word}</span>`; }
+
+function render() {
+  renderSide(); renderContent(); renderLayer(); renderStatus(); renderProto();
+  $('#back').disabled = S.hi <= 0; $('#fwd').disabled = S.hi >= S.hist.length - 1;
+}
+
+function renderSide() {
+  $('#tab-sessions').setAttribute('aria-selected', String(S.side === 'sessions'));
+  $('#tab-explorer').setAttribute('aria-selected', String(S.side === 'explorer'));
+  const side = $('#side');
+  if (S.side === 'sessions') {
+    side.innerHTML = `<div class="nav"><div class="row" style="--depth:0" data-nav="grid"><span class="glyph">${ICON.term}</span><span class="name">Alle Sessions</span></div></div>
+      <div class="scroller"><ul class="tree">${S.sessions.map((s) => { const inL = !!fieldWith({ kind: 'session', id: s.id }); return `<li><div class="row${inL ? ' in-layout' : ''}" style="--depth:0" data-session="${s.id}" ${inL ? 'aria-disabled="true" draggable="false" title="Steht schon in einem Feld der Anordnung. Klick macht dieses Feld aktiv."' : 'draggable="true" title="Klick öffnet im aktiven Feld · ziehen an den Rand eines Feldes teilt"'}><span class="name">${esc(s.title)}</span>${dotWord(s.status)}</div></li>`; }).join('')}</ul></div>`;
+  } else {
+    const rows = []; const seen = new Set();
+    [...S.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => {
+      const parts = f.path.split('/');
+      parts.slice(0, -1).forEach((p, i) => { const key = parts.slice(0, i + 1).join('/'); if (!seen.has(key)) { seen.add(key); rows.push(`<li><div class="row folder" style="--depth:${i}"><span class="glyph">${ICON.folder}</span><span class="name">${esc(p)}</span></div></li>`); } });
+      const open = fieldWith({ kind: 'file', path: f.path });
+      rows.push(`<li><div class="row${open ? ' in-layout' : ''}${S.sel === f.path ? ' selected' : ''}" style="--depth:${parts.length - 1}" data-file="${esc(f.path)}" ${open ? 'aria-disabled="true" draggable="false" title="Steht schon in einem Feld der Anordnung. Klick macht dieses Feld aktiv · Rechtsklick für mehr"' : 'draggable="true" title="Klick öffnet im aktiven Feld · ziehen an den Rand eines Feldes teilt · Rechtsklick für mehr"'}><span class="glyph">${ICON.file}</span><span class="name">${esc(parts[parts.length - 1])}</span></div></li>`);
+    });
+    side.innerHTML = `<div class="search-row"><button class="search-trigger" data-quick="1"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>Datei suchen</span><kbd>${mod}+P</kbd></button></div><div class="scroller"><ul class="tree">${rows.join('')}</ul></div>`;
+  }
+}
+
+const OVERVIEW_ICON = {
+  history: '<svg viewBox="0 0 20 20"><path d="M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5"/></svg>',
+  archive: '<svg viewBox="0 0 20 20"><path d="M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3"/></svg>',
+  plus: '<svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>',
+  rename: '<svg viewBox="0 0 20 20"><path d="M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5"/></svg>',
+  stop: '<svg viewBox="0 0 20 20"><path d="M6.25 5h7.5A1.25 1.25 0 0 1 15 6.25v7.5A1.25 1.25 0 0 1 13.75 15h-7.5A1.25 1.25 0 0 1 5 13.75v-7.5A1.25 1.25 0 0 1 6.25 5Z"/></svg>',
+  App: '<svg viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm0 3h14"/></svg>',
+  CLI: '<svg viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></svg>'
+};
+/* Miniatur der gemerkten Anordnung, 22 × 15: jedes Feld ein Rechteck, das aktive gefüllt. */
+function miniLayout(n = S.root) {
+  const out = [];
+  const walk = (node, x, y, w, h) => {
+    if (node.t === 'f') { out.push(`<rect class="${node.id === S.active ? 'on' : ''}" x="${(x + 0.5).toFixed(1)}" y="${(y + 0.5).toFixed(1)}" width="${Math.max(1, w - 1).toFixed(1)}" height="${Math.max(1, h - 1).toFixed(1)}" rx="1"/>`); return; }
+    let off = 0;
+    node.kids.forEach((k, i) => {
+      const share = node.sizes[i] / 100;
+      if (node.dir === 'row') { walk(k, x + off, y, w * share, h); off += w * share; } else { walk(k, x, y + off, w, h * share); off += h * share; }
+    });
+  };
+  walk(n, 0, 0, 22, 15);
+  return `<svg class="mini-layout" viewBox="0 0 22 15" aria-hidden="true">${out.join('')}</svg>`;
+}
+function ticketHtml(s) {
+  return s.ticket
+    ? `<button class="ticket-link" data-ticket="${s.id}" title="${esc(s.ticket.feature)} · Ticket #${s.ticket.number}: ${esc(s.ticket.title)}" aria-label="Ticket #${s.ticket.number} aus ${esc(s.ticket.feature)} im Board öffnen">${ICON.board}<span class="feature">${esc(s.ticket.feature)}</span><span class="number">#${s.ticket.number}</span></button>`
+    : `<button class="link-offer" data-link="${s.id}" title="Mit Ticket verknüpfen …">${ICON.link}<span>Verknüpfen …</span></button>`;
+}
+function overviewHtml() {
+  const active = S.sessions.filter((s) => s.status !== 'ended');
+  const ended = S.sessions.length - active.length;
+  const order = ['needs', 'free', 'running'];
+  const counts = order.map((k) => [k, active.filter((s) => s.status === k).length]);
+  const n = S.root ? fields().length : 0;
+  const layoutBtn = S.root
+    ? `<button type="button" class="button open-layout" data-open-layout="1" title="Die gemerkte Anordnung öffnen">${miniLayout()} Anordnung öffnen <span class="count">· ${n} ${n === 1 ? 'Feld' : 'Felder'}</span></button>`
+    : '';
+  const words = { needs: (c) => (c === 1 ? 'braucht dich' : 'brauchen dich'), free: () => 'frei', running: (c) => (c === 1 ? 'läuft' : 'laufen') };
+  const countList = counts.map(([k, c]) => `<li class="${STATUS[k].tile}" style="--status-color:${STATUS[k].color}"><button type="button" class="count-filter" data-filter="${k}" aria-pressed="${S.filter === k}" ${c || S.filter === k ? '' : 'disabled'}><span class="status-dot" aria-hidden="true"></span><span><strong>${c}</strong> ${words[k](c)}</span></button></li>`).join('')
+    + (S.filter ? '<li class="show-all"><button type="button" class="count-filter" data-filter="">Alle zeigen</button></li>' : '');
+  const tiles = active.map((s) => {
+    const inLayout = fieldWith({ kind: 'session', id: s.id });
+    const lines = s.lines.slice(-6).map((l) => (l.startsWith('  ') ? `<span class="dim">${esc(l)}</span>` : esc(l))).join('\n');
+    return `<article class="session-tile ${STATUS[s.status].tile}${S.filter && S.filter !== s.status ? ' filtered-out' : ''}" data-tile="${s.id}" style="--status-color:${STATUS[s.status].color}">
+      <div class="heading"><h2 class="title" title="${esc(s.title)}">${esc(s.title)}</h2><div class="heading-actions"><button class="ibtn" data-tile-rename="${s.id}" aria-label="Umbenennen" title="Umbenennen">${OVERVIEW_ICON.rename}</button><button class="ibtn" data-tile-stop="${s.id}" aria-label="Session beenden" title="Session beenden">${OVERVIEW_ICON.stop}</button></div></div>
+      <p class="facts">${dotWord(s.status)}<span class="model" title="${s.model}">${s.model}</span><time>${s.when}</time></p>
+      <p class="message" title="${esc(s.last)}">${esc(s.last)}</p>
+      <div class="live">${lines}</div>
+      <footer class="tile-meta"><p class="location">${OVERVIEW_ICON[s.origin] || ''}${s.origin}</p>${s.agents ? `<p>${s.agents} ${s.agents === 1 ? 'Subagent' : 'Subagents'}</p>` : ''}${inLayout ? '<p class="in-layout">in der Anordnung</p>' : ''}${ticketHtml(s)}</footer>
+    </article>`;
+  }).join('');
+  return `<section class="overview"><div class="top"><div class="overview-title"><h1 tabindex="-1">Sessions</h1><div class="list-buttons">${layoutBtn}<button type="button" class="button" data-list="ended" ${ended ? '' : 'disabled'}>${OVERVIEW_ICON.history} Beendet (${ended})</button><button type="button" class="button" data-list="archive" disabled>${OVERVIEW_ICON.archive} Archiv (0)</button></div></div>
+    <ul class="counts" aria-label="Sessions nach Status">${countList}</ul></div>
+    <div class="raster"><div class="new-card"><button type="button" class="new-session" data-new-grid="1" title="Neue Session (${mod}+N)"><span class="new-icon">${OVERVIEW_ICON.plus}</span>Neue Session</button><div class="new-actions"><button type="button" class="button quiet" data-new-grid="1">Mit Optionen</button><button type="button" class="button quiet" data-new-grid="1">Vorlage wählen …</button></div></div>${tiles}</div></section>`;
+}
+function renderContent() {
+  const c = $('#content');
+  if (S.view === 'grid' || !S.root) {
+    c.innerHTML = overviewHtml();
+    return;
+  }
+  const zoomed = S.zoom && findField(S.zoom);
+  const canvas = zoomed ? '' : `min-width:${minSize(S.root, 'row')}px;min-height:${minSize(S.root, 'col')}px`;
+  c.innerHTML = `<div class="layout" id="layout"><div class="canvas" style="${canvas}">${zoomed ? cellHtml(zoomed, 100) : nodeHtml(S.root, 100)}</div></div>`;
+}
+const cellMin = (n) => `min-width:${minSize(n, 'row')}px;min-height:${minSize(n, 'col')}px`;
+function nodeHtml(n, size) {
+  if (n.t === 'f') return cellHtml(n, size);
+  const parts = [];
+  n.kids.forEach((k, i) => {
+    if (i) parts.push(`<div class="divider" tabindex="0" role="separator" aria-orientation="${n.dir === 'row' ? 'vertical' : 'horizontal'}" aria-label="Teiler zwischen den Feldern" aria-valuenow="${Math.round(n.sizes[i - 1])}" data-split="${n.id}" data-i="${i}"></div>`);
+    parts.push(nodeHtml(k, n.sizes[i]));
+  });
+  return `<div class="split dir-${n.dir} cell" style="flex:${size} 1 0;${cellMin(n)}" data-node="${n.id}">${parts.join('')}</div>`;
+}
+function cellHtml(f, size) {
+  const active = f.id === S.active;
+  const c = f.c;
+  let icon = ICON.file, title = '', meta = '', body = '';
+  if (c.kind === 'session') {
+    const s = sessionOf(c.id); icon = ICON.term; title = esc(s.title);
+    const reading = c.reading || s.status === 'ended';
+    const tk = s.ticket
+      ? `<button class="ticket-link" data-ticket="${s.id}" title="${esc(s.ticket.feature)} · Ticket #${s.ticket.number}: ${esc(s.ticket.title)}" aria-label="Ticket #${s.ticket.number} aus ${esc(s.ticket.feature)} im Board öffnen">${ICON.board}<span class="feature">${esc(s.ticket.feature)}</span><span class="number">#${s.ticket.number}</span></button>`
+      : `<button class="link-offer" data-link="${s.id}" title="Mit Ticket verknüpfen …">${ICON.link}<span>Verknüpfen …</span></button>`;
+    meta = `${dotWord(s.status)}<span class="fact">${s.model}</span><span class="fact">${s.origin}</span>${s.agents && !reading ? `<span class="fact">${s.agents} ${s.agents === 1 ? 'Subagent' : 'Subagents'}</span>` : ''}${tk}`;
+    body = reading
+      ? `<div class="reading"><div class="bar">Leseansicht · ${s.status === 'ended' ? 'Session ist beendet' : 'nur lesen'} <button class="button" data-resume="${s.id}">Fortsetzen</button></div><p class="msg"><strong>Du:</strong> Behebe das Flackern der Schreibmarke (terminal/26).</p><p class="msg"><strong>Claude:</strong> ${esc(s.last)}. Die Schreibmarke blinkt jetzt, das Start-Terminal flackert nicht mehr.</p></div>`
+      : `<div class="term">${s.lines.map((l) => (l.startsWith('  ') ? `<span class="dim">${esc(l)}</span>` : l.startsWith('@') ? `<span class="ins">${esc(l)}</span>` : esc(l))).join('\n')}<span class="cur"></span></div>`;
+  } else if (c.kind === 'file') {
+    const fl = fileOf(c.path); title = esc(base(c.path));
+    meta = `${S.dirty[c.path] ? '<span class="unsaved">ungespeichert ·</span>' : ''}<span class="fpath">${esc(c.path)}</span>`;
+    body = `<div class="file${fl.md ? ' md' : ''}"><pre contenteditable="plaintext-only" spellcheck="false" data-edit="${esc(c.path)}">${esc(fl.text)}</pre></div>`;
+  } else {
+    title = 'Leeres Feld'; meta = '<span>Session oder Datei wählen</span>';
+    body = `<div class="empty"><p>Was soll hier stehen?</p><div class="choices"><button class="button" data-pick="${f.id}">Session wählen</button><button class="button" data-new="${f.id}">Neue Session</button><button class="button" data-quick-into="${f.id}">Datei wählen</button></div></div>`;
+  }
+  const many = fields().length > 1;
+  const room = anyRoomCached(f.id);
+  const zoomBtn = many ? `<button class="ibtn" data-zoom="${f.id}" title="${S.zoom ? 'Anordnung wiederherstellen' : 'Vergrößern'} (${mod}+Shift+M)" aria-label="${S.zoom ? 'Anordnung wiederherstellen' : 'Vergrößern'}">${S.zoom ? ICON.min : ICON.max}</button>` : '';
+  const popupBtn = c.kind === 'empty' ? '' : `<button class="ibtn" data-popup="${f.id}" ${room ? '' : 'aria-disabled="true"'} title="${room ? 'Eine Session daneben öffnen' : 'Kein Platz zum Teilen: Das Feld ist zu klein.'}" aria-label="Eine Session daneben öffnen">${ICON.grid}</button>`;
+  return `<div class="cell" style="flex:${size} 1 0;${cellMin(f)}"><section class="field${active ? ' active' : ''}" data-id="${f.id}" aria-label="${esc(describe(c))}">
+    <div class="fhead"><div class="handle" draggable="true" data-handle="${f.id}" title="Ziehen verschiebt das Feld"><p class="ftitle-row">${icon}<span class="ftitle">${title}</span></p><p class="facts">${meta}</p></div>
+    <div class="acts">${popupBtn}${zoomBtn}<button class="ibtn" data-more="${f.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen">${ICON.more}</button><button class="ibtn" data-close="${f.id}" title="Feld schließen (${mod}+Shift+W)" aria-label="Feld schließen">${ICON.close}</button></div></div>
+    <div class="fbody">${body}${zoneHtml(f)}</div></section></div>`;
+}
+const roomCache = {};
+function anyRoomCached(id) { return roomCache[id] !== undefined ? roomCache[id] : true; }
+function zoneHtml(f) {
+  if (!S.hover || S.hover.id !== f.id) return '';
+  const z = S.hover.zone;
+  if (z === 'center') return `<div class="drop-ready"><span>@pfad in die Eingabe</span></div>`;
+  if (z === 'none') return `<div class="no-room">Kein Platz zum Teilen</div>`;
+  return `<div class="zone-target ${z}"><span>${zoneWord(z)} öffnen</span></div>`;
+}
+
+function renderLayer() {
+  const L = $('#layer'); let h = '';
+  if (S.popup) {
+    const inLayout = (id) => fieldWith({ kind: 'session', id });
+    const intoEmpty = S.popup.into;
+    h += `<div class="backdrop${S.drag && S.drag.kind === 'session' ? ' dragging' : ''}" data-close-popup="1" style="position:fixed;top:var(--title-bar-height);left:252px;bottom:30px;right:0"><div class="popup" role="dialog" aria-label="Sessions"><h2 class="heading">${intoEmpty ? 'Session für das leere Feld' : 'Eine Session daneben öffnen'}</h2><p class="hint">${intoEmpty ? 'Klick setzt die Session in das leere Feld.' : 'Ziehe eine Session an den Rand eines Feldes. Sessions, die schon in einem Feld stehen, sind ausgegraut.'}</p>
+      <div class="grid">${S.sessions.map((s) => { const dis = !!inLayout(s.id); return `<button class="card${dis ? ' disabled' : ''}" ${dis ? 'aria-disabled="true"' : 'draggable="true"'} data-card="${s.id}"><p class="title">${esc(s.title)}</p><span class="facts">${dotWord(s.status)}</span>${dis ? '<span class="why">Steht schon in einem Feld</span>' : ''}</button>`; }).join('')}</div>
+      <div class="foot"><button class="button" data-close-popup="1">Schließen</button></div></div></div>`;
+  }
+  if (S.quick) {
+    const q = S.quick.q.toLowerCase();
+    const hits = S.files.filter((f) => f.path.toLowerCase().includes(q));
+    S.quick.cur = Math.min(S.quick.cur, Math.max(0, hits.length - 1));
+    h += `<div class="backdrop" data-close-quick="1" style="position:fixed;inset:0"><div class="dialog quick" role="dialog" aria-label="Datei suchen"><input id="quick-in" placeholder="Datei suchen" value="${esc(S.quick.q)}"><ul>${hits.map((f, i) => `<li><button class="${i === S.quick.cur ? 'cur' : ''}" data-quick-pick="${esc(f.path)}"><span>${esc(base(f.path))}</span><span class="p">${esc(f.path)}</span>${fieldWith({ kind: 'file', path: f.path }) ? '<span class="p">· im Feld</span>' : ''}</button></li>`).join('')}</ul></div></div>`;
+  }
+  if (S.dialog && S.dialog.kind === 'unsaved') {
+    h += `<div class="backdrop" style="position:fixed;inset:0;z-index:80"><div class="dialog" role="alertdialog" aria-label="Ungespeicherte Änderungen"><h2>„${esc(base(S.dialog.path))}“ hat ungespeicherte Änderungen</h2><p>Speichern, bevor die Datei ihr Feld verlässt?</p><div class="actions"><button class="button quiet" data-ans="cancel">Abbrechen</button><button class="button" data-ans="discard">Verwerfen</button><button class="button primary" data-ans="save">Speichern</button></div></div></div>`;
+  }
+  if (S.menu) {
+    h += `<div class="context-menu" role="menu" style="left:${S.menu.x}px;top:${S.menu.y}px">${S.menu.items.map((it) => (it === '-' ? '<div class="separator"></div>' : `<button role="menuitem" data-mi="${it.id}" ${it.disabled ? 'aria-disabled="true"' : ''}>${esc(it.label)}${it.kbd ? `<kbd>${it.kbd}</kbd>` : ''}</button>`)).join('')}</div>`;
+  }
+  L.innerHTML = h;
+  const qi = $('#quick-in'); if (qi && document.activeElement !== qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+}
+
+function renderStatus() {
+  const n = fields().length;
+  $('#status').innerHTML = `<span>⎇ feature/new-areas-codebase-quality-session-templates</span><span>${S.view === 'layout' ? (n === 1 ? 'Vollbild' : `${n} Felder`) + (S.zoom ? ' · ein Feld vergrößert' : '') : S.root ? `Raster · Anordnung mit ${n} ${n === 1 ? 'Feld' : 'Feldern'} gemerkt` : 'Raster'}</span>`;
+}
+
+function renderProto() {
+  const P = $('#proto'); P.hidden = !S.panel; $('#proto-toggle').setAttribute('aria-expanded', String(S.panel));
+  if (!S.panel) return;
+  P.innerHTML = `<h3>Prototyp</h3>
+    <p class="note">Nichts wird gespeichert. Die Kürzel unten lösen dasselbe aus wie die Tasten; einige (${mod}+Shift+W, ${mod}+Shift+D) behält der Browser für sich.</p>
+    <label><input type="checkbox" id="pt-stress" ${S.stress ? 'checked' : ''}> Viele Felder (8, mit sehr langem Titel)</label>
+    <h3>Kürzel</h3>
+    <div class="keys">
+      <button class="button" data-key="D">${mod}+Shift+D rechts teilen</button><button class="button" data-key="U">${mod}+Shift+U unten teilen</button>
+      <button class="button" data-key="W">${mod}+Shift+W schließen</button><button class="button" data-key="M">${mod}+Shift+M vergrößern</button>
+      <button class="button" data-key="ArrowLeft">${mod}+Alt+← Feld</button><button class="button" data-key="ArrowRight">${mod}+Alt+→ Feld</button>
+      <button class="button" data-key="ArrowUp">${mod}+Alt+↑ Feld</button><button class="button" data-key="ArrowDown">${mod}+Alt+↓ Feld</button>
+      <button class="button" data-key="Escape">Esc</button><button class="button" data-key="G">${mod}+Shift+G Raster</button>
+    </div>
+    <h3>Umgebung neu öffnen</h3>
+    <label><input type="checkbox" id="pt-ended"> Dabei ist eine laufende Session beendet</label>
+    <label><input type="checkbox" id="pt-gone"> Dabei fehlt eine geöffnete Datei</label>
+    <button class="button" id="pt-reopen">Umgebung neu öffnen</button>
+    <h3>layouts.json (Benutzerdatenordner)</h3>
+    <pre>${esc(JSON.stringify(S.saved || { version: 1 }, null, 2))}</pre>
+    <h3>Verlauf (Zurück/Vor)</h3>
+    <ul class="log">${S.hist.map((e, i) => `<li>${i === S.hi ? '<strong>▸ ' : ''}${i + 1}. ${esc(e.what)}${i === S.hi ? '</strong>' : ''}</li>`).join('') || '<li>leer</li>'}</ul>
+    <h3>Protokoll</h3>
+    <ul class="log">${S.log.map((l) => `<li><strong>${esc(l.kind)}:</strong> ${esc(l.text)}</li>`).join('') || '<li>Noch nichts passiert.</li>'}</ul>
+    <button class="button" id="pt-reset">Zurücksetzen</button>`;
+}
+
+/* Nach dem Zeichnen: Platz je Feld messen und Knöpfe anpassen. */
+function measure() {
+  document.querySelectorAll('.split[data-node]').forEach((el) => {
+    const n = findSplit(el.dataset.node); if (!n) return;
+    const px = [...el.children].filter((c) => !c.classList.contains('divider')).map((c) => (n.dir === 'row' ? c.getBoundingClientRect().width : c.getBoundingClientRect().height));
+    const sum = px.reduce((a, b) => a + b, 0);
+    if (sum > 0 && px.length === n.kids.length) n.sizes = px.map((x) => (x / sum) * 100);
+  });
+  if (S.view === 'layout' && S.root) save();
+  const act = document.querySelector('.field.active'); if (act) act.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  let changed = false;
+  fields().forEach((f) => { const v = anyRoom(f.id); if (roomCache[f.id] !== v) { roomCache[f.id] = v; changed = true; } });
+  if (changed && S.view === 'layout') renderContent();
+}
+const _render = render;
+render = function () { _render(); measure(); };
+function focusField() { const el = document.querySelector(`.field[data-id="${S.active}"] .fbody`); if (el) { el.tabIndex = -1; el.focus({ preventScroll: true }); } }
+
+/* ---------- Ziehen ---------- */
+function zoneAt(f, x, y) {
+  const r = rectOf(f.id); const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+  const d = { left: fx, right: 1 - fx, top: fy, bottom: 1 - fy };
+  const [z, v] = Object.entries(d).sort((a, b) => a[1] - b[1])[0];
+  if (v > 0.25) return 'center';
+  return roomFor(f.id, z) ? z : 'none';
+}
+/* Während des Ziehens nur die Vorschau tauschen, nicht die Felder neu zeichnen. */
+function paintHover() {
+  document.querySelectorAll('.zone-target,.drop-ready,.no-room').forEach((el) => el.remove());
+  document.querySelectorAll('.edge-target').forEach((el) => el.remove());
+  if (!S.hover) return;
+  if (S.hover.id === 'root') {
+    const lay = $('#layout'); if (!lay) return;
+    const side = S.hover.side || S.hover.zone, row = edgeDir(side) === 'row';
+    if (S.hover.zone === 'none') { lay.insertAdjacentHTML('beforeend', `<div class="no-room">Kein Platz für eine neue ${row ? 'Spalte' : 'Zeile'}</div>`); return; }
+    const w = rootShare(side);
+    const label = { left: 'Ganz links öffnen, über die ganze Höhe', right: 'Ganz rechts öffnen, über die ganze Höhe', top: 'Ganz oben öffnen, über die ganze Breite', bottom: 'Ganz unten öffnen, über die ganze Breite' }[side];
+    const vw = lay.clientWidth, vh = lay.clientHeight, sl = lay.scrollLeft, st = lay.scrollTop;
+    const box = { left: `left:${sl}px;top:${st}px;height:${vh}px;width:${(vw * w) / 100}px`, right: `left:${sl + vw - (vw * w) / 100}px;top:${st}px;height:${vh}px;width:${(vw * w) / 100}px`, top: `left:${sl}px;top:${st}px;width:${vw}px;height:${(vh * w) / 100}px`, bottom: `left:${sl}px;top:${st + vh - (vh * w) / 100}px;width:${vw}px;height:${(vh * w) / 100}px` }[side];
+    lay.insertAdjacentHTML('beforeend', `<div class="edge-target" style="${box}"><span>${label}</span></div>`);
+    return;
+  }
+  const body = document.querySelector(`.field[data-id="${S.hover.id}"] .fbody`);
+  if (body) body.insertAdjacentHTML('beforeend', zoneHtml(findField(S.hover.id)));
+}
+document.addEventListener('dragstart', (e) => {
+  const t = e.target.closest('[data-file],[data-session],[data-card],[data-handle]');
+  if (!t) return;
+  if (t.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+  if (t.dataset.file) S.drag = { kind: 'file', c: { kind: 'file', path: t.dataset.file } };
+  else if (t.dataset.session || t.dataset.card) S.drag = { kind: 'session', c: { kind: 'session', id: t.dataset.session || t.dataset.card } };
+  else S.drag = { kind: 'field', id: t.dataset.handle };
+  e.dataTransfer.setData('text/plain', 'minimap'); e.dataTransfer.effectAllowed = 'copyMove';
+  if (S.drag.kind === 'session' && S.popup) setTimeout(() => { S.popup = null; renderLayer(); }, 0);
+});
+document.addEventListener('dragover', (e) => {
+  if (!S.drag) return;
+  const el = e.target.closest('.field'); let next = null;
+  const edge = e.target.closest('#layout') && edgeAt(e.clientX, e.clientY);
+  if (edge && !(S.drag.kind === 'field' && fields().length < 2)) next = { id: 'root', zone: roomForRoot(edge) ? edge : 'none', side: edge };
+  else if (el) {
+    const f = findField(el.dataset.id);
+    if (!(S.drag.kind === 'field' && S.drag.id === f.id)) {
+      let z = zoneAt(f, e.clientX, e.clientY);
+      if (z === 'center') z = S.drag.kind === 'file' && f.c.kind === 'session' && !f.c.reading && sessionOf(f.c.id).status !== 'ended' ? 'center' : null;
+      if (z) next = { id: f.id, zone: z };
+    }
+  }
+  if (next) e.preventDefault();
+  const same = (S.hover && next && S.hover.id === next.id && S.hover.zone === next.zone) || (!S.hover && !next);
+  if (!same) { S.hover = next; paintHover(); }
+});
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const h = S.hover, d = S.drag; S.hover = null; S.drag = null;
+  if (!h || !d) { render(); return; }
+  if (h.zone === 'none') { announce('Kein Platz zum Teilen'); render(); return; }
+  if (h.id === 'root') { placeAtEdge(h.zone, d); return; }
+  if (h.zone === 'center') { const s = sessionOf(findField(h.id).c.id); s.lines.push('@' + d.c.path + ' '); log('Einfügen', `@${d.c.path} in die Eingabe von „${s.title}“, ohne abzuschicken.`); render(); return; }
+  if (d.kind === 'field') moveField(d.id, h.id, h.zone);
+  else splitInto(h.id, h.zone, d.c, d.kind === 'file' ? 'aus dem Explorer gezogen' : 'aus dem Raster-Popup gezogen');
+});
+document.addEventListener('dragend', () => { if (S.drag || S.hover) { S.drag = null; S.hover = null; render(); } });
+
+/* ---------- Teiler ---------- */
+let moving = null;
+document.addEventListener('pointerdown', (e) => {
+  const d = e.target.closest('.divider'); if (!d) return;
+  e.preventDefault();
+  const node = findNode(d.dataset.split); const i = +d.dataset.i;
+  const box = d.parentElement.getBoundingClientRect();
+  moving = { node, i, box, el: d }; d.classList.add('moving'); d.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', (e) => {
+  if (!moving) return;
+  const { node, i, box } = moving; const row = node.dir === 'row';
+  const total = row ? box.width : box.height;
+  const startOf = node.sizes.slice(0, i - 1).reduce((a, b) => a + b, 0);
+  const pair = node.sizes[i - 1] + node.sizes[i];
+  let pos = ((row ? e.clientX - box.left : e.clientY - box.top) / total) * 100 - startOf;
+  const min = ((row ? MIN_W : MIN_H) / total) * 100;
+  pos = Math.max(min, Math.min(pair - min, pos));
+  node.sizes[i - 1] = pos; node.sizes[i] = pair - pos;
+  const cells = [...moving.el.parentElement.children].filter((c) => !c.classList.contains('divider'));
+  cells[i - 1].style.flexGrow = node.sizes[i - 1]; cells[i].style.flexGrow = node.sizes[i];
+});
+document.addEventListener('pointerup', () => { if (moving) { moving.el.classList.remove('moving'); moving = null; save(); log('Teiler', 'Gezogen; gemerkt, aber kein Eintrag im Verlauf.'); render(); } });
+function findNode(id, n = S.root) { if (!n) return null; if (n.id === id) return n; if (n.t === 's') for (const k of n.kids) { const r = findNode(id, k); if (r) return r; } return null; }
+
+/* ---------- Klicks ---------- */
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  if (S.menu && !t.closest('.context-menu')) { S.menu = null; renderLayer(); }
+  const g = (sel) => t.closest(sel);
+  let el;
+  if ((el = g('[data-mi]'))) { const it = S.menu.items.find((x) => x.id === el.dataset.mi); if (!it || it.disabled) return; S.menu = null; renderLayer(); it.run(); return; }
+  if ((el = g('[data-ans]'))) { const d = S.dialog; S.dialog = null; d.resolve(el.dataset.ans); render(); return; }
+  if ((el = g('[data-quick-pick]'))) { const into = S.quick.into; S.quick = null; pickFile(el.dataset.quickPick, into); return; }
+  if (g('[data-close-quick]') && !g('.dialog')) { S.quick = null; render(); return; }
+  if ((el = g('[data-card]'))) {
+    if (el.getAttribute('aria-disabled') === 'true') return;
+    if (S.popup && S.popup.into) { const f = findField(S.popup.into); S.popup = null; f.c = { kind: 'session', id: el.dataset.card }; S.active = f.id; pushHistory('Ersetzen'); log('Öffnen', 'Session in das leere Feld gesetzt.'); save(); render(); announceActive(); }
+    return;
+  }
+  if (g('[data-close-popup]') && !g('.popup') || g('.foot [data-close-popup]')) { S.popup = null; render(); return; }
+  if ((el = g('#tab-sessions'))) { S.side = 'sessions'; render(); return; }
+  if ((el = g('#tab-explorer'))) { S.side = 'explorer'; render(); return; }
+  if ((el = g('[data-nav="grid"]'))) { backToGrid('„Alle Sessions“'); return; }
+  if ((el = g('[data-quick]')) || g('#search-top')) { S.quick = { q: '', cur: 0, into: null }; render(); return; }
+  if ((el = g('[data-file]'))) { S.sel = el.dataset.file; openContent({ kind: 'file', path: el.dataset.file }, 'Klick im Explorer'); return; }
+  if ((el = g('[data-session]'))) { openContent({ kind: 'session', id: el.dataset.session }, 'Session-Baum'); return; }
+  if ((el = g('[data-open-layout]'))) { S.view = 'layout'; log('Anordnung', `„Anordnung öffnen“ auf der Übersicht: ${fields().length} Felder wie gemerkt.`); render(); announceActive(); return; }
+  if ((el = g('[data-filter]'))) { const k = el.dataset.filter; S.filter = !k || S.filter === k ? null : k; render(); return; }
+  if ((el = g('[data-list]'))) { log('Übersicht', 'Liste „Beendet“ (nicht Teil dieses Dummys).'); renderProto(); return; }
+  if ((el = g('[data-tile-rename]')) || (el = g('[data-tile-stop]'))) { log('Session', 'Umbenennen oder Beenden an der Kachel (nicht Teil dieses Dummys).'); renderProto(); return; }
+  if ((el = g('[data-new-grid]'))) { newSession(); return; }
+  if ((el = g('[data-tile]'))) { const s = sessionOf(el.dataset.tile); openContent({ kind: 'session', id: s.id, reading: s.status === 'ended' }, 'Kachel im Raster'); return; }
+  if ((el = g('[data-ticket]'))) { const s = sessionOf(el.dataset.ticket); log('Ticket', `Öffnet ${s.ticket.feature} #${s.ticket.number} im Board (nicht Teil dieses Dummys).`); renderProto(); return; }
+  if ((el = g('[data-link]'))) { log('Ticket', 'Mit Ticket verknüpfen … (Dialog nicht Teil dieses Dummys)'); renderProto(); return; }
+  if ((el = g('[data-close]'))) { closeField(el.dataset.close); return; }
+  if ((el = g('[data-zoom]'))) { setActive(el.dataset.zoom, false); toggleZoom(); return; }
+  if ((el = g('[data-popup]'))) { if (el.getAttribute('aria-disabled') === 'true') { announce('Kein Platz zum Teilen'); return; } setActive(el.dataset.popup, false); S.popup = { from: el.dataset.popup }; render(); return; }
+  if ((el = g('[data-more]'))) { const r = el.getBoundingClientRect(); openFieldMenu(el.dataset.more, r.right - 220, r.bottom + 4); return; }
+  if ((el = g('[data-pick]'))) { S.popup = { into: el.dataset.pick }; render(); return; }
+  if ((el = g('[data-new]'))) { newSession(el.dataset.new); return; }
+  if ((el = g('[data-quick-into]'))) { S.quick = { q: '', cur: 0, into: el.dataset.quickInto }; render(); return; }
+  if ((el = g('[data-resume]'))) { const s = sessionOf(el.dataset.resume); s.status = 'running'; s.lines = ['● Fortgesetzt mit --resume', '> ']; fields().forEach((f) => { if (f.c.kind === 'session' && f.c.id === s.id) f.c.reading = false; }); log('Session', `„${s.title}“ fortgesetzt.`); render(); return; }
+  if (g('#back')) { if (S.hi > 0) restore(S.hi - 1); return; }
+  if (g('#fwd')) { if (S.hi < S.hist.length - 1) restore(S.hi + 1); return; }
+  if (g('#proto-toggle')) { S.panel = !S.panel; render(); return; }
+  if ((el = g('[data-key]'))) { handleKey(el.dataset.key); return; }
+  if (g('#pt-reopen')) { reopen(); return; }
+  if (g('#pt-reset')) { localStorage.removeItem('felder-dummy'); Object.assign(S, initialState()); location.hash = ''; render(); return; }
+  if ((el = g('.field'))) { if (S.active !== el.dataset.id) { setActive(el.dataset.id); render(); } }
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'pt-stress') { stress(e.target.checked); } });
+document.addEventListener('input', (e) => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { const p = ed.dataset.edit; fileOf(p).text = ed.innerText; if (!S.dirty[p]) { S.dirty[p] = true; const f = fieldWith({ kind: 'file', path: p }); const head = document.querySelector(`.field[data-id="${f.id}"] .facts`); head.insertAdjacentHTML('afterbegin', '<span class="unsaved">ungespeichert ·</span>'); } }
+  if (e.target.id === 'quick-in') { S.quick.q = e.target.value; S.quick.cur = 0; renderLayer(); }
+});
+document.addEventListener('contextmenu', (e) => {
+  const fr = e.target.closest('[data-file]'); const fl = e.target.closest('.fhead');
+  if (fr) {
+    e.preventDefault(); const p = fr.dataset.file; const act = S.view === 'layout' && S.active;
+    const canR = act && roomFor(S.active, 'right'), canB = act && roomFor(S.active, 'bottom');
+    const termActive = act && findField(S.active).c.kind === 'session';
+    const inL = !!fieldWith({ kind: 'file', path: p });
+    S.menu = { x: e.clientX, y: e.clientY, items: [
+      { id: 'o', label: inL ? 'Feld aktivieren' : 'Öffnen', run: () => openContent({ kind: 'file', path: p }, 'Kontextmenü') },
+      { id: 'r', label: 'Rechts daneben öffnen', kbd: '', disabled: inL || (act && !canR), run: () => (act ? splitInto(S.active, 'right', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
+      { id: 'b', label: 'Darunter öffnen', disabled: inL || (act && !canB), run: () => (act ? splitInto(S.active, 'bottom', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
+      '-',
+      { id: 'i', label: '@pfad einfügen', disabled: !termActive, run: () => { const s = sessionOf(findField(S.active).c.id); s.lines.push('@' + p + ' '); log('Einfügen', `@${p} ins aktive Feld.`); render(); } },
+      { id: 'c', label: 'Pfad kopieren', run: () => log('Datei', `Pfad kopiert: ${p}`) }
+    ] };
+    renderLayer();
+  } else if (fl) { e.preventDefault(); openFieldMenu(fl.parentElement.dataset.id, e.clientX, e.clientY); }
+});
+function openFieldMenu(id, x, y) {
+  const f = findField(id); setActive(id, false);
+  const items = [];
+  if (f.c.kind === 'session') { const s = sessionOf(f.c.id); items.push({ id: 'rn', label: 'Umbenennen …', run: () => log('Session', 'Umbenennen (nicht Teil dieses Dummys)') }, { id: 'st', label: s.status === 'ended' ? 'Fortsetzen' : 'Beenden …', run: () => log('Session', s.status === 'ended' ? 'Fortsetzen' : 'Beenden mit Rückfrage (nicht Teil dieses Dummys)') }, '-'); }
+  if (f.c.kind === 'file') items.push({ id: 'sv', label: 'Speichern', kbd: `${mod}+S`, disabled: !S.dirty[f.c.path], run: () => { delete S.dirty[f.c.path]; log('Datei', `${f.c.path} gespeichert`); render(); } }, '-');
+  if (f.c.kind !== 'empty') items.push({ id: 'pp', label: 'Eine Session daneben öffnen …', disabled: !anyRoom(id), run: () => { S.popup = { from: id }; render(); } });
+  items.push(
+    { id: 'sr', label: 'Rechts teilen', kbd: `${mod}+Shift+D`, disabled: !roomFor(id, 'right'), run: () => splitInto(id, 'right', { kind: 'empty' }, 'Menü') },
+    { id: 'sb', label: 'Unten teilen', kbd: `${mod}+Shift+U`, disabled: !roomFor(id, 'bottom'), run: () => splitInto(id, 'bottom', { kind: 'empty' }, 'Menü') },
+    { id: 'z', label: S.zoom ? 'Anordnung wiederherstellen' : 'Vergrößern', kbd: `${mod}+Shift+M`, disabled: fields().length < 2, run: toggleZoom },
+    { id: 'x', label: 'Feld schließen', kbd: `${mod}+Shift+W`, run: () => closeField(id) });
+  S.menu = { x: Math.max(8, x), y, items }; renderLayer();
+}
+function pickFile(path, into) {
+  if (into) { const f = findField(into); const ex = fieldWith({ kind: 'file', path }); if (ex) { setActive(ex.id); render(); return; } f.c = { kind: 'file', path }; S.active = f.id; pushHistory('Ersetzen'); log('Öffnen', `${path} in das leere Feld gesetzt.`); save(); render(); announceActive(); return; }
+  openContent({ kind: 'file', path }, `${mod}+P`);
+}
+
+/* ---------- Tastatur ---------- */
+function handleKey(k) {
+  if (k === 'D') return splitActive('right');
+  if (k === 'U') return splitActive('bottom');
+  if (k === 'W') return S.active && S.view === 'layout' && closeField(S.active);
+  if (k === 'M') { if (S.view === 'layout') toggleZoom(); return; }
+  if (k === 'G') return backToGrid(`${mod}+Shift+G`);
+  if (k.startsWith('Arrow')) return neighbor({ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k]);
+  if (k === 'Escape') {
+    if (S.view !== 'layout') return;
+    const f = findField(S.active);
+    const terminal = f && f.c.kind === 'session' && !f.c.reading && sessionOf(f.c.id).status !== 'ended';
+    if (terminal) { log('Esc', 'Geht an claude im Terminal; kein Feld schließt sich.'); renderProto(); return; }
+    if (S.zoom) toggleZoom(); else backToGrid('Esc');
+  }
+}
+document.addEventListener('keydown', (e) => {
+  const m = isMac ? e.metaKey : e.ctrlKey;
+  if (S.quick) {
+    if (e.key === 'Escape') { S.quick = null; render(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); S.quick.cur = Math.max(0, S.quick.cur + (e.key === 'ArrowDown' ? 1 : -1)); renderLayer(); }
+    if (e.key === 'Enter') { const b = document.querySelectorAll('[data-quick-pick]')[S.quick.cur]; if (b) b.click(); }
+    return;
+  }
+  if (S.dialog) { if (e.key === 'Escape') { const d = S.dialog; S.dialog = null; d.resolve('cancel'); render(); } return; }
+  if (S.menu && e.key === 'Escape') { S.menu = null; renderLayer(); return; }
+  if (S.popup && e.key === 'Escape') { S.popup = null; render(); return; }
+  const d = e.target.closest && e.target.closest('.divider');
+  if (d && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+    // Wie divider-keys.ts: ±3 % in seiner Richtung, Pos1/Ende an die Grenzen.
+    const node = findNode(d.dataset.split), i = +d.dataset.i, row = node.dir === 'row';
+    const box = d.parentElement.getBoundingClientRect(); const total = row ? box.width : box.height;
+    const min = ((row ? MIN_W : MIN_H) / total) * 100, pair = node.sizes[i - 1] + node.sizes[i];
+    let a = node.sizes[i - 1];
+    if (e.key === (row ? 'ArrowLeft' : 'ArrowUp')) a -= 3; else if (e.key === (row ? 'ArrowRight' : 'ArrowDown')) a += 3; else if (e.key === 'Home') a = min; else if (e.key === 'End') a = pair - min; else return;
+    e.preventDefault(); a = Math.max(min, Math.min(pair - min, a)); node.sizes[i - 1] = a; node.sizes[i] = pair - a; save(); render();
+    const again = document.querySelector(`.divider[data-split="${node.id}"][data-i="${i}"]`); if (again) again.focus();
+    return;
+  }
+  if (m && e.key.toLowerCase() === 'p' && !e.shiftKey) { e.preventDefault(); S.quick = { q: '', cur: 0, into: null }; render(); return; }
+  if (m && e.key.toLowerCase() === 's' && !e.shiftKey) { e.preventDefault(); const f = findField(S.active); if (f && f.c.kind === 'file' && S.dirty[f.c.path]) { delete S.dirty[f.c.path]; log('Datei', `${f.c.path} gespeichert (${mod}+S)`); render(); } return; }
+  if (m && e.shiftKey && !e.altKey && ['d', 'u', 'w', 'm', 'g'].includes(e.key.toLowerCase())) { e.preventDefault(); handleKey(e.key.toUpperCase()); return; }
+  if (m && e.altKey && e.key.startsWith('Arrow')) { e.preventDefault(); handleKey(e.key); return; }
+  if (e.key === 'Escape' && !e.target.closest('[data-edit]')) { handleKey('Escape'); return; }
+  if (e.key === 'Escape' && e.target.closest('[data-edit]')) { e.target.blur(); handleKey('Escape'); }
+});
+
+/* ---------- Umgebung neu öffnen (Ticket 43) ---------- */
+function reopen() {
+  const saved = S.saved && S.saved['/Projects/Minimap'];
+  const endIt = $('#pt-ended') && $('#pt-ended').checked, goneIt = $('#pt-gone') && $('#pt-gone').checked;
+  S.dirty = {}; S.zoom = null; S.popup = null; S.view = 'grid'; S.hist = []; S.hi = -1;
+  if (!saved) { S.root = null; log('Neu öffnen', 'Keine gemerkte Anordnung: Raster.'); render(); return; }
+  const notes = [];
+  function load(n) {
+    if (n.field) {
+      if (n.field.file) { if (goneIt && !notes.some((x) => x.startsWith('Datei'))) { notes.push(`Datei ${n.field.file} fehlt: Feld fällt weg`); return null; } return leaf({ kind: 'file', path: n.field.file }); }
+      const s = sessionOf(n.field.session);
+      if (endIt && s.status !== 'ended' && !notes.some((x) => x.startsWith('Session'))) { s.status = 'ended'; notes.push(`Session „${s.title}“ ist beendet: Leseansicht mit „Fortsetzen“`); }
+      return leaf({ kind: 'session', id: s.id, reading: s.status === 'ended' });
+    }
+    const kids = [], sizes = [];
+    n.kids.forEach((k, i) => { const r = load(k); if (r) { kids.push(r); sizes.push(n.sizes[i]); } });
+    if (!kids.length) return null; if (kids.length === 1) return kids[0];
+    const sum = sizes.reduce((a, b) => a + b, 0);
+    return { t: 's', id: 'n' + S.seq++, dir: n.split === 'nebeneinander' ? 'row' : 'col', kids, sizes: sizes.map((x) => (x * 100) / sum) };
+  }
+  S.root = load(saved.layout);
+  const fs = fields(); const act = fs.find((f) => describe(f.c) === saved.active) || fs[0];
+  S.active = act ? act.id : null;
+  log('Neu öffnen', `Raster erscheint; die gemerkte Anordnung steht bereit (${fs.length} ${fs.length === 1 ? 'Feld' : 'Felder'}). ${notes.join('. ')}`.trim());
+  if (S.root) pushHistory('Gemerkte Anordnung');
+  save(); render();
+}
+
+/* ---------- Viele Felder ---------- */
+function stress(on) {
+  S.stress = on;
+  STRESS_SESSIONS.forEach((x) => { if (on && !sessionOf(x.id)) S.sessions.push({ ...x, lines: [...x.lines] }); });
+  if (!on) { S.sessions = S.sessions.filter((s) => !STRESS_SESSIONS.some((x) => x.id === s.id)); preset('three'); return; }
+  preset('stress');
+}
+function preset(name) {
+  const ses = (id, reading) => leaf({ kind: 'session', id, reading });
+  const file = (p) => leaf({ kind: 'file', path: p });
+  const sp = (dir, kids, sizes) => ({ t: 's', id: 'n' + S.seq++, dir, kids, sizes: sizes || kids.map(() => 100 / kids.length) });
+  S.zoom = null; S.hist = []; S.hi = -1;
+  if (name === 'one') S.root = ses('s2');
+  if (name === 'two') S.root = sp('row', [ses('s2'), file('.scratch/app-rahmen/specs/felder.md')]);
+  if (name === 'three') S.root = sp('row', [ses('s2'), sp('col', [file('.scratch/app-rahmen/specs/felder.md'), ses('s1')], [55, 45])], [52, 48]);
+  if (name === 'stress') {
+    STRESS_SESSIONS.forEach((x) => { if (!sessionOf(x.id)) S.sessions.push({ ...x, lines: [...x.lines] }); }); S.stress = true;
+    S.root = sp('row', [
+      sp('col', [ses('s2'), ses('s7'), ses('s4', true)]),
+      sp('col', [file('.scratch/app-rahmen/specs/felder.md'), ses('s1')]),
+      sp('col', [ses('s3'), file('src/renderer/src/split-view.ts'), ses('s6')])
+    ], [36, 32, 32]);
+  }
+  S.active = fields()[0].id; S.view = 'layout';
+  pushHistory('Ausgangslage'); save();
+}
+
+/* ---------- Einstieg über den Hash ---------- */
+function fromHash() {
+  const h = new URLSearchParams(location.hash.slice(1).replace(/&/g, '&'));
+  Object.assign(S, initialState());
+  if (h.has('stress')) preset('stress');
+  else if (h.has('layout')) preset(h.get('layout') || 'three');
+  else if (['drag', 'edge', 'empty', 'popup', 'zoom', 'dirty', 'menu', 'active'].some((k) => h.has(k))) preset('three');
+  if (h.has('grid')) { if (!S.root) preset('three'); S.view = 'grid'; }
+  if (h.has('active')) { const f = fields()[+h.get('active') - 1]; if (f) S.active = f.id; }
+  if (h.has('zoom') && S.root) S.zoom = S.active;
+  if (h.has('empty') && S.root) { const n = leaf({ kind: 'empty' }); insertBeside(S.active, n, 'right'); S.active = n.id; pushHistory('Teilen'); }
+  if (h.has('dirty') && S.root) { const f = fields().find((x) => x.c.kind === 'file'); if (f) { S.dirty[f.c.path] = true; fileOf(f.c.path).text += '\n- Neue Zeile, noch nicht gespeichert.'; } }
+  if (h.has('popup') && S.root) S.popup = { from: S.active };
+  if (h.has('sessions')) S.side = 'sessions';
+  if (h.has('panel')) S.panel = true;
+  render();
+  if (h.has('drag') && S.root) {
+    // Standbild für Bildschirmfotos: eine Datei schwebt über der Randzone eines Feldes.
+    const [n, zone] = (h.get('drag') || '1,right').split(',');
+    const f = fields()[+n - 1]; if (f) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; S.hover = { id: f.id, zone: roomFor(f.id, zone) ? zone : 'none' }; renderContent(); }
+  }
+  if (h.has('edge') && S.root) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; const side = h.get('edge') || 'left'; S.hover = { id: 'root', zone: roomForRoot(side) ? side : 'none', side }; paintHover(); }
+  if (h.has('menu') && S.root) { const r = rectOf(S.active); openFieldMenu(S.active, r.right - 230, r.top + 34); }
+  save(); renderProto();
+}
+window.addEventListener('hashchange', fromHash);
+window.addEventListener('resize', () => { if (S.view === 'layout') render(); });
+fromHash();
+</script>
+</body>
+</html>

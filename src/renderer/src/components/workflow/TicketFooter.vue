@@ -9,17 +9,22 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
-import { useWorkflowStore } from '../../stores/workflow'
+import { shortcutsFor } from '../../menus/shortcuts'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
-import { useTicketNextStep } from './ticket-next-step'
-import { archiveNeedsConfirmation } from './ticket-view'
+import { phaseExplain } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
+import { useTicketNextStep } from '../../composables/use-ticket-next-step'
+import { archiveNeedsConfirmation } from '../../workflow/ticket-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()
 const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
+const writes = useWorkflowWritesStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 
@@ -43,30 +48,45 @@ const startDisabled = computed(() => !next.value?.canStart || props.busy || !!st
 const startTitle = computed(() => {
   if (startup.sessionBlockText) return startup.sessionBlockText
   const current = start.value
-  if (!current?.step.canStart) return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
+  if (!current?.step.canStart)
+    return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
   const picker = t.value.workflow.templates.picker
-  return `${picker.startWith(current.template.name)}. ${workflow.phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
+  return `${picker.startWith(current.template.name)}. ${phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
 })
 /** „Wieder öffnen“ sagt im Tooltip, welchen Status es zurückholt. */
 const reopenTitle = computed(() => t.value.workflow.reopen.hint(trackerStatus(props.ticket.resolvedFrom)))
 
 function archive(): void {
   if (archiveNeedsConfirmation(props.ticket)) return emit('ask', 'archive')
-  void workflow.archiveTicket(props.ticket.path)
+  void writes.archiveTicket(props.ticket.path)
 }
 </script>
 
 <template>
   <footer>
     <div class="actions">
-      <button v-if="archived" type="button" class="button" :disabled="busy" @click="workflow.restoreTicket(ticket.path)">
-        <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
+      <button v-if="archived" type="button" class="button" :disabled="busy" @click="writes.restoreTicket(ticket.path)">
+        <AppIcon name="history" class="small" /> {{ t.workflow.ticket.restore }}
       </button>
-      <button v-else type="button" class="button quiet archive-action" :disabled="busy" :title="t.workflow.ticket.archive" @click="archive">
-        <AppIcon name="archive" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
+      <button
+        v-else
+        type="button"
+        class="button quiet archive-action"
+        :disabled="busy"
+        :title="t.workflow.ticket.archive"
+        @click="archive"
+      >
+        <AppIcon name="archive" class="small" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
       </button>
-      <button v-if="reopenable" type="button" class="button" :title="reopenTitle" :disabled="busy" @click="workflow.reopenTicket(ticket.path)">
-        <AppIcon name="history" /> {{ t.workflow.reopen.action }}
+      <button
+        v-if="reopenable"
+        type="button"
+        class="button"
+        :title="reopenTitle"
+        :disabled="busy"
+        @click="writes.reopenTicket(ticket.path)"
+      >
+        <AppIcon name="history" class="small" /> {{ t.workflow.reopen.action }}
       </button>
       <template v-if="!closed">
         <!-- Gesperrt bleibt der Knopf erreichbar (`aria-disabled`): Tastatur und Vorleser erfahren den Grund. -->
@@ -89,12 +109,12 @@ function archive(): void {
         :title="`${t.workflow.ticketDetails.openSession} (${shortcut.label('Enter')})`"
         @click="primary()"
       >
-        <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
+        <AppIcon name="terminal" class="small" /> {{ t.workflow.ticketDetails.openSession }}
       </button>
       <TemplateSplitButton
         v-else-if="start"
         :entry="entry"
-        :subject="() => workflow.ticketSubject(ticket)"
+        :subject="() => workflowTemplates.ticketSubject(ticket)"
         arrow-class="button primary"
         :disabled="startDisabled"
         :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
@@ -107,7 +127,7 @@ function archive(): void {
           :title="startTitle"
           @click="(event: MouseEvent) => primary(event.altKey)"
         >
-          <AppIcon name="play" /> {{ start.template.name }}
+          <AppIcon name="play" class="small" /> {{ start.template.name }}
         </button>
       </TemplateSplitButton>
     </div>
@@ -135,11 +155,6 @@ footer {
   margin-inline-start: -8px;
   margin-inline-end: auto;
   padding-inline: 8px;
-}
-
-.actions .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Schließen geht noch nicht: sichtbar zurückgenommen, aber fokussierbar, der Grund im Tooltip. */

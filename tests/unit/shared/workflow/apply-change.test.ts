@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Language } from '../../../../src/shared/i18n'
-import { applyTicketChange, factsNeeded, newTicketText, type Change, type ChangeFacts } from '../../../../src/shared/workflow/apply-change'
-import config from '../../../../fixtures/workflow-changes/config.json'
-import { readTicket } from '../../../../src/shared/workflow/markdown'
-import type { Ticket, WorkflowConfig } from '../../../../src/shared/workflow/model'
+import type { Language } from '@src/shared/i18n'
+import {
+  applyTicketChange,
+  factsNeeded,
+  newTicketText,
+  type Change,
+  type ChangeFacts
+} from '@src/shared/workflow/apply-change'
+import config from '@fixtures/workflow-changes/config.json'
+import { readTicket } from '@src/shared/workflow/markdown'
+import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
 
 /**
  * Ein Fall: Ticket-Text, Änderung und Fakten, dazu das erwartete Ergebnis.
@@ -21,7 +27,10 @@ interface ChangeCase {
 }
 
 // Die Konfiguration des Boards steht als Daten neben den Fällen (`config.json`), nicht im Test.
-const fixtures = import.meta.glob<{ kind: Change['kind']; cases: ChangeCase[] }>(['../../../../fixtures/workflow-changes/*.json', '!**/config.json'], { import: 'default', eager: true })
+const fixtures = import.meta.glob<{ kind: Change['kind']; cases: ChangeCase[] }>(
+  ['../../../../fixtures/workflow-changes/*.json', '!**/config.json'],
+  { import: 'default', eager: true }
+)
 
 const parse = (path: string, text: string): Ticket => readTicket(path, text, 'hash')!
 
@@ -34,14 +43,36 @@ function factsOf(one: ChangeCase): ChangeFacts {
 }
 
 const applyCase = (one: ChangeCase): ReturnType<typeof applyTicketChange> =>
-  applyTicketChange(parse(one.path, one.text), one.text, one.change, factsOf(one), config as WorkflowConfig, one.language ?? 'de')
+  applyTicketChange(
+    parse(one.path, one.text),
+    one.text,
+    one.change,
+    factsOf(one),
+    config as WorkflowConfig,
+    one.language ?? 'de'
+  )
 
 describe('applyTicketChange', () => {
   it('hat Fixtures für alle Arten von Änderungen', () => {
-    const kinds = Object.values(fixtures).map(({ kind }) => kind).sort()
+    const kinds = Object.values(fixtures)
+      .map(({ kind }) => kind)
+      .sort()
     expect(kinds).toEqual([
-      'addCriterion', 'addReference', 'archive', 'criterion', 'linkSession', 'removeCriterion', 'removeReference',
-      'reopen', 'resolve', 'restore', 'revive', 'stage', 'status', 'wontfix'
+      'addCriterion',
+      'addReference',
+      'archive',
+      'criterion',
+      'linkSession',
+      'removeCriterion',
+      'removeReference',
+      'reopen',
+      'resolve',
+      'restore',
+      'revive',
+      'stage',
+      'status',
+      'unlinkSession',
+      'wontfix'
     ])
   })
 
@@ -57,7 +88,8 @@ describe('applyTicketChange', () => {
   it('ohne Fakten: Referenz draußen, Board leer, Feature aktiv', () => {
     const text = '# 01: A\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] fertig\n'
     const ticket = parse('.scratch/a/issues/01-a.md', text)
-    const apply = (change: Change): ReturnType<typeof applyTicketChange> => applyTicketChange(ticket, text, change, {}, config as WorkflowConfig, 'de')
+    const apply = (change: Change): ReturnType<typeof applyTicketChange> =>
+      applyTicketChange(ticket, text, change, {}, config as WorkflowConfig, 'de')
     expect(apply({ kind: 'addReference', path: 'src/a.ts' })).toEqual({ refused: 'outside' })
     expect(apply({ kind: 'resolve' })).toHaveProperty('text')
     expect(apply({ kind: 'status', status: 'needs-info' })).toHaveProperty('text')
@@ -78,7 +110,13 @@ describe('factsNeeded', () => {
 describe('newTicketText', () => {
   it('ein Bug bekommt seine Abschnitte und die Bilder unter „Was passiert“', () => {
     const text = newTicketText(
-      { feature: 'a', title: 'Absturz', type: 'bug', description: 'Stürzt ab', bug: { actual: 'Weg', expected: 'Da', steps: '' } },
+      {
+        feature: 'a',
+        title: 'Absturz',
+        type: 'bug',
+        description: 'Stürzt ab',
+        bug: { actual: 'Weg', expected: 'Da', steps: '' }
+      },
       '04',
       ['04-absturz-1.png'],
       'de'

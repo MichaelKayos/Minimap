@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FileIndex, SHOWN_FILE_HITS } from '../../../../../src/renderer/src/search/file-index'
+import { FileIndex, SHOWN_FILE_HITS } from '@src/renderer/src/search/file-index'
 
 function search(files: string[], input: string): string[] {
   const index = new FileIndex()
@@ -10,14 +10,17 @@ function search(files: string[], input: string): string[] {
 
 describe('FileIndex', () => {
   it('findet Zeichen in dieser Reihenfolge, ohne auf Groß und Klein zu achten', () => {
-    expect(search(['src/FileExplorer.vue', 'src/main.ts'], 'flexp')).toEqual([
-      'src/FileExplorer.vue'
-    ])
+    expect(search(['src/FileExplorer.vue', 'src/main.ts'], 'flexp')).toEqual(['src/FileExplorer.vue'])
     expect(search(['src/main.ts'], 'niam')).toEqual([])
   })
 
   it('stellt Treffer aus .git und node_modules hinter alle anderen, auch ohne Eingabe', () => {
-    const files = ['node_modules/pkg/index.ts', '.git/hooks/index.ts', 'src/tief/weiter/unten/index.ts', 'a/node_modules_x/index.ts']
+    const files = [
+      'node_modules/pkg/index.ts',
+      '.git/hooks/index.ts',
+      'src/tief/weiter/unten/index.ts',
+      'a/node_modules_x/index.ts'
+    ]
     expect(search(files, 'index.ts')).toEqual([
       'a/node_modules_x/index.ts',
       'src/tief/weiter/unten/index.ts',
@@ -31,17 +34,11 @@ describe('FileIndex', () => {
   })
 
   it('stellt Treffer im Namen vor Treffer quer durch den Pfad', () => {
-    expect(search(['main/andere.ts', 'src/main.ts'], 'main')).toEqual([
-      'src/main.ts',
-      'main/andere.ts'
-    ])
+    expect(search(['main/andere.ts', 'src/main.ts'], 'main')).toEqual(['src/main.ts', 'main/andere.ts'])
   })
 
   it('stellt den genauen Namen und das Stück am Stück nach vorn', () => {
-    expect(search(['a/index.test.ts', 'b/tief/index.ts'], 'index.ts')).toEqual([
-      'b/tief/index.ts',
-      'a/index.test.ts'
-    ])
+    expect(search(['a/index.test.ts', 'b/tief/index.ts'], 'index.ts')).toEqual(['b/tief/index.ts', 'a/index.test.ts'])
   })
 
   it('wertet Wortanfänge in CamelCase wie VS Code', () => {
@@ -79,9 +76,7 @@ describe('FileIndex', () => {
     const index = new FileIndex()
     index.add(['alpha/notiz.md', 'beta/notiz.md'])
     index.setQuery('alpha')
-    expect(index.result().hits).toEqual([
-      { path: 'alpha/notiz.md', name: 'notiz.md', folder: 'alpha' }
-    ])
+    expect(index.result().hits).toEqual([{ path: 'alpha/notiz.md', name: 'notiz.md', folder: 'alpha' }])
   })
 
   it('nimmt später eintreffende Dateien in die laufende Suche auf', () => {

@@ -1,7 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import BoardNewMenu from '../../../../../../src/renderer/src/components/workflow/BoardNewMenu.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import BoardNewMenu from '@src/renderer/src/components/workflow/BoardNewMenu.vue'
 
 const mounted: VueWrapper[] = []
 afterEach(() => {
@@ -9,7 +9,10 @@ afterEach(() => {
 })
 
 function mountMenu(props: { light?: boolean; disabled?: boolean } = {}) {
-  const { wrapper } = mountWithApp(BoardNewMenu, { props: { light: props.light ?? true, disabled: props.disabled ?? false }, attach: true })
+  const { wrapper } = mountWithApp(BoardNewMenu, {
+    props: { light: props.light ?? true, disabled: props.disabled ?? false },
+    attach: true
+  })
   mounted.push(wrapper)
   return wrapper
 }

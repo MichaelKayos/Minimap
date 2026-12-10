@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { highlightCode } from '../../../../../src/renderer/src/preview/highlight'
-import { languageOf } from '../../../../../src/renderer/src/preview/language'
-import { renderMarkdown } from '../../../../../src/renderer/src/preview/markdown'
+import { highlightCode } from '@src/renderer/src/preview/highlight'
+import { languageOf } from '@src/renderer/src/preview/language'
+import { renderMarkdown } from '@src/renderer/src/preview/markdown'
 
 describe('languageOf', () => {
   it.each([
@@ -95,7 +95,10 @@ describe('renderMarkdown', () => {
 
   /** Die Zeilen je Code-Block, wie die Leseansicht sie nummeriert. */
   const linesPerBlock = (html: string): number[] =>
-    html.split('<pre').slice(1).map((block) => block.split('<span class="line">').length - 1)
+    html
+      .split('<pre')
+      .slice(1)
+      .map((block) => block.split('<span class="line">').length - 1)
 
   it('teilt jeden Code-Block in Zeilen, ohne leere Zeile am Ende', async () => {
     const html = await renderMarkdown(

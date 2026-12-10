@@ -1,52 +1,63 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Session } from '@src/shared/session'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
+import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
-// Die Brücke zum Hauptprozess: `host` für die Tastenkürzel; Aufrufe liefern ein leeres Ergebnis.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({ host: { id: 'win32' } } as Record<string, unknown>, {
-    get: (target, key: string) => target[key] ?? new Proxy({}, { get: () => vi.fn(() => Promise.resolve({})) })
-  })
-}))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
-    id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
+    id: 'alpha',
+    path: '.scratch/alpha',
+    title: 'Alpha',
+    description: '',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    sessions: [],
+    specHash: '',
+    ...fields
   }
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '# 01: T01\n', hash: '', ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 const t = useMessages()
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
   workflow.featureId = 'alpha'
 })
 
 /** Öffnet `open` (das erste Ticket) mit den übrigen Tickets im Stand und rendert die Details. */
-function render(tickets: Ticket[], options: { feature?: Partial<Feature>; path?: string | undefined } = {}): Promise<string> {
+function render(
+  tickets: Ticket[],
+  options: { feature?: Partial<Feature>; path?: string | undefined } = {}
+): Promise<string> {
   workflow.snapshot = { root: '.scratch', features: [feature(options.feature)], unreadable: [], tickets }
   workflow.ticketPath = options.path ?? tickets[0]?.path
   return renderHtml(TicketDetails, {}, (app) => app.use(pinia))
@@ -56,7 +67,8 @@ function render(tickets: Ticket[], options: { feature?: Partial<Feature>; path?:
 const reopenButton = (): RegExp => new RegExp(`</svg> ${t.value.workflow.reopen.action}\\s*</button>`)
 
 /** Das Element mit `id="…"` samt Attributen. */
-const tagWithId = (html: string, id: string): string => new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]*>`).exec(html)?.[0] ?? ''
+const tagWithId = (html: string, id: string): string =>
+  new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]*>`).exec(html)?.[0] ?? ''
 
 describe('TicketDetails: ohne Ticket', () => {
   it('zeigt nichts, solange kein Ticket offen ist', async () => {
@@ -76,7 +88,10 @@ describe('TicketDetails: offenes Ticket', () => {
   const open = ticket('01', {
     title: 'Filter',
     statusText: 'ready-for-agent — wartet auf Review',
-    criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }],
+    criteria: [
+      { label: 'a', checked: true },
+      { label: 'b', checked: false }
+    ],
     comments: '- Eins\n- Zwei'
   })
 
@@ -86,7 +101,11 @@ describe('TicketDetails: offenes Ticket', () => {
     expect(html).toMatch(/<h2 tabindex="-1">\n<span class="number">#01<\/span> Filter<\/h2>/)
     expect(html).not.toContain('class="read-only"')
     expect(html).not.toContain('class="tabs"')
-    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet open-file" title="[^"]*01-[^"]*">\\s*<svg[^]*?</svg> ${t.value.workflow.ticket.openAsFile}\\s*</button>`))
+    expect(html).toMatch(
+      new RegExp(
+        `<button type="button" class="button quiet open-file" title="[^"]*01-[^"]*">\\s*<svg[^]*?</svg> ${t.value.workflow.ticket.openAsFile}\\s*</button>`
+      )
+    )
     const select = tagWithId(html, 'ticket-column')
     expect(select).toMatch(/^<select /)
     expect(select).toContain(`title="${t.value.workflow.ticket.fromStatus}"`)
@@ -99,7 +118,9 @@ describe('TicketDetails: offenes Ticket', () => {
 
   it('zeigt Kriterien mit Zähler, Balken, Entfernen und dem Feld für ein neues', async () => {
     const html = await render([open])
-    expect(html).toMatch(new RegExp(`<small class="count">\\s*${t.value.workflow.ticket.criteriaCount(1, 2)}\\s*</small>`))
+    expect(html).toMatch(
+      new RegExp(`<small class="count">\\s*${t.value.workflow.ticket.criteriaCount(1, 2)}\\s*</small>`)
+    )
     expect(html).toContain('<div class="progress" aria-hidden="true">\n<span style="width:50%;">')
     expect(html).toMatch(/<li class="done">\n<label>\n<input type="checkbox" checked>\n<span>a<\/span>/)
     expect(html).toMatch(/<li class="">\n<label>\n<input type="checkbox">\n<span>b<\/span>/)
@@ -118,10 +139,16 @@ describe('TicketDetails: offenes Ticket', () => {
 
   it('bietet unten Archivieren, ein gesperrtes Schließen mit Grund und den Start mit Hinweis', async () => {
     const html = await render([open])
-    expect(html).toMatch(new RegExp(`<button type="button" class="button quiet archive-action" title="${t.value.workflow.ticket.archive}">[\\s\\S]*?<span class="archive-label">${t.value.workflow.ticket.archive}</span>\\s*</button>`))
+    expect(html).toMatch(
+      new RegExp(
+        `<button type="button" class="button quiet archive-action" title="${t.value.workflow.ticket.archive}">[\\s\\S]*?<span class="archive-label">${t.value.workflow.ticket.archive}</span>\\s*</button>`
+      )
+    )
     const reason = t.value.workflow.ticket.resolveHint.criteria
     // Gesperrt, aber erreichbar: `aria-disabled` statt `disabled`, der Grund im Tooltip und beschrieben.
-    expect(html).toContain(`<button type="button" class="button resolve-action" aria-disabled="true" title="${reason}" aria-describedby="ticket-close-refusal">`)
+    expect(html).toContain(
+      `<button type="button" class="button resolve-action" aria-disabled="true" title="${reason}" aria-describedby="ticket-close-refusal">`
+    )
     expect(html).toContain(`<span id="ticket-close-refusal" class="visually-hidden">${reason}</span>`)
     // Kein Erklärsatz über den Aktionen: was ein Knopf tut, steht in seinem Tooltip.
     expect(html).not.toContain('ticket-footer-hint')
@@ -145,7 +172,9 @@ describe('TicketDetails: Abhängigkeiten und Sessions', () => {
   it('listet offene Abhängigkeiten, vorhandene als Knopf, fehlende als Hinweis', async () => {
     const html = await render([ticket('01', { blockedBy: ['02', '09'] }), ticket('02', { title: 'Vorher' })])
     expect(html).toContain('<dd class="blockers">')
-    expect(html).toMatch(/<button type="button" class="text-button blocker">\n?<span class="mono">#02<\/span> <span>Vorher<\/span>/)
+    expect(html).toMatch(
+      /<button type="button" class="text-button blocker">\n?<span class="mono">#02<\/span> <span>Vorher<\/span>/
+    )
     expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.missingTicket('#09')}</span>`)
   })
 
@@ -153,7 +182,15 @@ describe('TicketDetails: Abhängigkeiten und Sessions', () => {
     let html = await render([ticket('01')])
     expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.noSessions}</span>`)
 
-    const session: Session = { id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app', title: 'Meine Session' } as Session
+    const session: Session = {
+      id: 'frei',
+      cwd: '',
+      lastActivity: 0,
+      archived: false,
+      status: 'free',
+      location: 'app',
+      title: 'Meine Session'
+    } as Session
     useSessionsStore().sessions = [session]
     html = await render([ticket('01', { sessions: ['frei', 'weg-1234567890'] })])
     expect(html).toContain('<ul class="plain sessions">')
@@ -165,7 +202,9 @@ describe('TicketDetails: Abhängigkeiten und Sessions', () => {
 
 describe('TicketDetails: nur lesen', () => {
   it('zeigt ein geschlossenes Ticket nur zum Lesen, mit „Wieder öffnen“', async () => {
-    const html = await render([ticket('01', { status: 'resolved', resolvedFrom: 'ready-for-agent', criteria: [{ label: 'a', checked: true }] })])
+    const html = await render([
+      ticket('01', { status: 'resolved', resolvedFrom: 'ready-for-agent', criteria: [{ label: 'a', checked: true }] })
+    ])
     expect(html).toContain('<p class="read-only">')
     expect(html).toContain(t.value.workflow.ticketDetails.readOnlyReason.closed)
     expect(html).toMatch(/<span class="status-word" title="[^"]*">/)

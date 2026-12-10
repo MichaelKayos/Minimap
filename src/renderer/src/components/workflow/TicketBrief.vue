@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { createRenderer } from '../../preview/renderer'
-import { briefSections, showsLead, splitImages } from './ticket-brief'
+import { briefSections, showsLead, splitImages } from '../../workflow/ticket-brief'
 import TicketBriefBlock from './TicketBriefBlock.vue'
 
 const props = defineProps<{ ticket: Ticket }>()
@@ -36,7 +36,8 @@ const rendered = shallowRef(new Map<string, string>())
 let renderer: ReturnType<typeof createRenderer> | undefined
 
 function render(): void {
-  if (renderer && texts.value.length) renderer.render({ kind: 'markdowns', texts: texts.value, uiLanguage: currentLanguage() })
+  if (renderer && texts.value.length)
+    renderer.render({ kind: 'markdowns', texts: texts.value, uiLanguage: currentLanguage() })
 }
 
 onMounted(() => {
@@ -59,7 +60,15 @@ const htmlOf = (text: string): string | undefined => rendered.value.get(text)
 
 <template>
   <section v-if="visible" class="section brief" aria-labelledby="ticket-brief">
-    <TicketBriefBlock v-if="showLead" :ticket-path="ticket.path" :heading="t.workflow.sections.brief" heading-id="ticket-brief" :text="lead.text" :html="htmlOf(lead.text)" :images="lead.images" />
+    <TicketBriefBlock
+      v-if="showLead"
+      :ticket-path="ticket.path"
+      :heading="t.workflow.sections.brief"
+      heading-id="ticket-brief"
+      :text="lead.text"
+      :html="htmlOf(lead.text)"
+      :images="lead.images"
+    />
     <TicketBriefBlock
       v-for="(section, index) in sections"
       :key="`${index}:${section.heading}`"

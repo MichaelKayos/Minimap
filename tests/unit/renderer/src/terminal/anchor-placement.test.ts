@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { placeWithoutAnchor } from '../../../../../src/renderer/src/terminal/anchor-placement'
+import { placeWithoutAnchor } from '@src/renderer/src/terminal/anchor-placement'
 
-const rect = (r: { top: number; bottom: number; left: number; right: number }) =>
-  () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
+const rect = (r: { top: number; bottom: number; left: number; right: number }) => () =>
+  ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
 
 function setup(support: boolean, anchor: Parameters<typeof rect>[0], box: { width: number; height: number }) {
   vi.stubGlobal('CSS', { supports: () => support })
@@ -19,19 +19,33 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('placeWithoutAnchor', () => {
   it('setzt mit Unterstützung nichts', () => {
-    const { anchorEl, boxEl } = setup(true, { top: 100, bottom: 124, left: 50, right: 150 }, { width: 220, height: 200 })
+    const { anchorEl, boxEl } = setup(
+      true,
+      { top: 100, bottom: 124, left: 50, right: 150 },
+      { width: 220, height: 200 }
+    )
     placeWithoutAnchor(boxEl, anchorEl, { align: 'start' })
-    expect([boxEl.style.top, boxEl.style.left, boxEl.style.margin]).toEqual(['', '', ''])
+    expect([boxEl.style.top, boxEl.style.left]).toEqual(['', ''])
+    expect(boxEl.classList.contains('anchor-fallback')).toBe(false)
   })
 
   it('steht linksbündig mit Versatz unter dem Knopf', () => {
-    const { anchorEl, boxEl } = setup(false, { top: 100, bottom: 124, left: 50, right: 150 }, { width: 220, height: 200 })
+    const { anchorEl, boxEl } = setup(
+      false,
+      { top: 100, bottom: 124, left: 50, right: 150 },
+      { width: 220, height: 200 }
+    )
     placeWithoutAnchor(boxEl, anchorEl, { align: 'start', inset: 6 })
     expect([boxEl.style.top, boxEl.style.left]).toEqual(['128px', '44px'])
+    expect(boxEl.classList.contains('anchor-fallback')).toBe(true)
   })
 
   it('klappt nach oben, wenn unten kein Platz ist', () => {
-    const { anchorEl, boxEl } = setup(false, { top: 500, bottom: 524, left: 50, right: 150 }, { width: 220, height: 200 })
+    const { anchorEl, boxEl } = setup(
+      false,
+      { top: 500, bottom: 524, left: 50, right: 150 },
+      { width: 220, height: 200 }
+    )
     placeWithoutAnchor(boxEl, anchorEl, { align: 'start' })
     expect(boxEl.style.top).toBe('296px')
   })

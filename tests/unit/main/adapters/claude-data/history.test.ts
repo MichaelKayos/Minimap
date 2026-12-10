@@ -2,14 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import historyCases from '../../../../../fixtures/claude-data/expected/history.json'
-import lines from '../../../../../fixtures/claude-data/lines.json'
-import { readHistory, readHistoryFile } from '../../../../../src/main/adapters/claude-data/history'
-import { summarizeTranscript } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
+import historyCases from '@fixtures/claude-data/expected/history.json'
+import lines from '@fixtures/claude-data/lines.json'
+import { readHistory, readHistoryFile } from '@src/main/adapters/claude-data/history'
+import { summarizeTranscript } from '@src/main/adapters/claude-data/jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
-const historyOf = (...entries: string[]): ReturnType<typeof readHistory> =>
-  readHistory(transcript(...entries))
+const historyOf = (...entries: string[]): ReturnType<typeof readHistory> => readHistory(transcript(...entries))
 const withBlocks = (blocks: unknown[]): string =>
   JSON.stringify({ type: 'assistant', message: { model: 'm', content: blocks } })
 
@@ -35,9 +34,7 @@ describe('Verlauf', () => {
   })
 
   it('erkennt einen Subagent auch an seinem Typ, wenn das Werkzeug anders heißt', () => {
-    const line = withBlocks([
-      { type: 'tool_use', name: 'Delegate', input: { subagent_type: 'Explore' } }
-    ])
+    const line = withBlocks([{ type: 'tool_use', name: 'Delegate', input: { subagent_type: 'Explore' } }])
     expect(historyOf(line)).toEqual([{ kind: 'tool', name: 'Explore', subagent: true }])
   })
 
@@ -72,12 +69,7 @@ describe('Verlauf', () => {
 describe('Letzte Zeilen für die Kachel', () => {
   it('sind die letzten Nachrichten, die älteste zuerst', () => {
     const { recentMessages } = summarizeTranscript(
-      transcript(
-        lines.userString,
-        lines.assistantText,
-        lines.assistantToolUse,
-        lines.userTextBlock
-      )
+      transcript(lines.userString, lines.assistantText, lines.assistantToolUse, lines.userTextBlock)
     )
     expect(recentMessages).toEqual([
       'Bitte lies die Datei.',

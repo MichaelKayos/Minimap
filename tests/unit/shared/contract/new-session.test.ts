@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { newSession } from '../../../../src/shared/contract/new-session'
+import { newSession } from '@src/shared/contract/new-session'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
@@ -10,7 +10,9 @@ describe('Vertrag Neue Session', () => {
   it('startet mit und ohne Eingabe aus dem Dialog', () => {
     expect(accepts(newSession.start.input, { requestId: 1 })).toBe(true)
     expect(accepts(newSession.start.input, { request, requestId: 1 })).toBe(true)
-    expect(accepts(newSession.start.input, { request: { ...request, model: 'opus', permissionMode: 'plan' }, requestId: 1 })).toBe(true)
+    expect(
+      accepts(newSession.start.input, { request: { ...request, model: 'opus', permissionMode: 'plan' }, requestId: 1 })
+    ).toBe(true)
     expect(accepts(newSession.start.input, { requestId: 1, terminal: { cols: 80, rows: 24 } })).toBe(true)
   })
 

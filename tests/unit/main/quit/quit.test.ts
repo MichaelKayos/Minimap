@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
+import type { Session } from '@src/shared/session'
 
 import { fakeSystemHost } from '../../fake-system-host'
+import { session as buildSession } from '@tests/unit/builders'
 
 const windows = {
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
@@ -10,21 +11,21 @@ const windows = {
   setProgress: vi.fn()
 }
 const host = fakeSystemHost()
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
-const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
-vi.mock('../../../../src/main/quit/quit-question', () => question)
+const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
+const question = {
+  askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
+}
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
   stopRunning: vi.fn()
 }))
-vi.mock('../../../../src/main/quit/stop', () => stop)
+vi.mock('@src/main/quit/stop', () => stop)
 
-const { mayQuit } = await import('../../../../src/main/quit/quit')
+const { mayQuit } = await import('@src/main/quit/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
-  ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session
+  buildSession({ id, status: 'running', location: 'background', ...over })
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -32,7 +33,15 @@ const log = { error: vi.fn(), info: vi.fn() }
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
-  mayQuit({ openSessions, windows, dialog: host.dialog, log } as never)
+  mayQuit({
+    openSessions,
+    windows,
+    dialog: host.dialog,
+    log,
+    leave,
+    quitQuestion: question,
+    terminals: { stopsSucceeded: stop.stopsSucceeded }
+  } as never)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -50,7 +59,13 @@ describe('Die Rückfrage beim Beenden der App', () => {
   })
 
   it('zählt laufende Sessions im Hintergrund einmal je ID und fragt', async () => {
-    sessions = [running('a'), running('a'), running('b'), running('c', { archived: true }), running('d', { status: 'idle' } as never)]
+    sessions = [
+      running('a'),
+      running('a'),
+      running('b'),
+      running('c', { archived: true }),
+      running('d', { status: 'idle' } as never)
+    ]
     expect(await ask()).toBe(true)
     expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }))
   })
@@ -75,6 +90,22 @@ describe('Die Rückfrage beim Beenden der App', () => {
       [4, undefined],
       [9, undefined]
     ])
+  })
+
+  it('nennt den Grund aus dem Ergebnis eines gescheiterten Beendens in der Meldung (sessions/50)', async () => {
+    sessions = [running('a', { title: 'Entwurf' } as never), running('b')]
+    question.askQuit.mockResolvedValue('stop')
+    stop.runningOf.mockImplementation(async (_deps: unknown, id: string) => ({ id }))
+    const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+    stop.stopRunning.mockImplementation(async (_deps: unknown, id: string) =>
+      id === 'a' ? { ok: false, failure: { kind: 'busy', message } } : { ok: true, stopped: true }
+    )
+    expect(await ask()).toBe(false)
+    expect(stop.stopRunning).toHaveBeenCalledTimes(2)
+    expect(host.dialog.message).toHaveBeenCalledOnce()
+    const [, notice] = vi.mocked(host.dialog.message).mock.calls[0]!
+    expect(notice.detail).toContain(message)
+    expect(notice.detail).toContain('Entwurf')
   })
 
   it('fragt zuerst jedes Fenster nach ungespeicherten Änderungen; „nein“ lässt die Sessions in Ruhe', async () => {

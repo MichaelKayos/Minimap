@@ -1,52 +1,25 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
-import type { TerminalExit } from '../../../../../src/shared/terminal'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
-import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
-import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import type { ResumeSessionResult, Session, StopSessionResult } from '@src/shared/session'
+import type { TerminalExit } from '@src/shared/terminal'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: {
-      resume: vi.fn(),
-      stop: vi.fn(),
-      answerStop: vi.fn(),
-      showMenu: vi.fn(),
-      onMenuChosen: listen(),
-      onProgress: listen(),
-      onStopQuestion: listen()
-    },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    clipboard: { readText: vi.fn() },
-    app: {
-      onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
-      answerLeave: vi.fn<(answer: { requestId: number; allowed: boolean }) => void>()
-    },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const session = (id: string, location: Session['location'] = 'background'): Session =>
   buildSession({ id, location, title: `Titel ${id}` })
@@ -138,7 +111,7 @@ describe('Aufbau je Session', () => {
     await newSessions.startNewSession({ name: 'Neu' } as never)
     expect(api.newSession.start).toHaveBeenCalledOnce()
     expect(store.newSession).toBeUndefined()
-    expect(mainView.activeId).toBe('neu')
+    expect(mainView.activeTerminal).toBe('neu')
     expect(store.openIds).toEqual(['neu'])
     const build = store.builds.get('neu')!
     // Die Schritte des Starts bleiben, „verbinden“ läuft.
@@ -217,10 +190,10 @@ describe('Rang beim Anhängen', () => {
 
 describe('Beenden und Fortsetzen', () => {
   it('nimmt einer beendeten Session im Vollbild das Terminal und zeigt die Leseansicht', async () => {
-    let answer: (stopped: boolean) => void = () => {}
-    api.sessions.stop.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    let answer: (result: StopSessionResult) => void = () => {}
+    api.sessions.stop.mockReturnValue(new Promise<StopSessionResult>((resolve) => (answer = resolve)))
     await store.open('a')
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
 
     const stopping = sessionMenu.stop(session('a'))
     expect(notices.pendingStops.get('a')).toMatchObject({ title: 'Titel a', phase: 'checking' })
@@ -229,20 +202,31 @@ describe('Beenden und Fortsetzen', () => {
     expect(api.sessions.stop).toHaveBeenCalledOnce()
     expect(api.sessions.stop).toHaveBeenCalledWith({ sessionId: 'a', title: 'Titel a', requestId: expect.any(Number) })
 
-    answer(true)
+    answer({ ok: true, stopped: true })
     await stopping
     expect(notices.pendingStops.has('a')).toBe(false)
-    expect(mainView.activeId).toBeUndefined()
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeTerminal).toBeUndefined()
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: true })
   })
 
   it('abgebrochen bleibt alles, wie es war, ohne Hinweis', async () => {
-    api.sessions.stop.mockResolvedValue(false)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: false })
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
+    expect(store.openIds).toEqual(['a'])
+    expect(notices.stopNotice).toBeUndefined()
+    expect(notices.pendingStops.size).toBe(0)
+  })
+
+  it('gescheitert mit Grund im Ergebnis bleibt das Terminal; die Meldung zeigt der Hauptprozess', async () => {
+    const failure = { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' } as const
+    api.sessions.stop.mockResolvedValue({ ok: false, failure })
+    await store.open('a')
+    await sessionMenu.stop(session('a'))
+    expect(mainView.activeTerminal).toBe('a')
     expect(store.openIds).toEqual(['a'])
     expect(notices.stopNotice).toBeUndefined()
     expect(notices.pendingStops.size).toBe(0)
@@ -252,7 +236,7 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.stop.mockRejectedValue(new Error('nein'))
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
     expect(notices.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: false })
     // „Fortsetzen“ gibt es nur nach einem gelungenen Beenden.
     sessionMenu.undoStop()
@@ -260,19 +244,19 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('„Fortsetzen“ im Hinweis bringt die beendete Session wieder ins Vollbild', async () => {
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
 
     sessionMenu.undoStop()
     expect(notices.stopNotice).toBeUndefined()
     expect(store.resuming.has('a')).toBe(true)
-    await vi.waitFor(() => expect(mainView.activeId).toBe('a'))
+    await vi.waitFor(() => expect(mainView.activeTerminal).toBe('a'))
     expect(api.sessions.resume).toHaveBeenCalledWith('a')
     expect(store.resuming.has('a')).toBe(false)
-    expect(mainView.readingId).toBeUndefined()
+    expect(mainView.activeReading).toBeUndefined()
     expect(store.openIds).toEqual(['a'])
   })
 
@@ -285,7 +269,7 @@ describe('Beenden und Fortsetzen', () => {
     answer({ outcome: 'resumed' })
     await first
     // Wer nicht hinsah, bekommt nur das Terminal, kein Vollbild.
-    expect(mainView.activeId).toBeUndefined()
+    expect(mainView.activeTerminal).toBeUndefined()
     expect(store.openIds).toEqual(['a'])
   })
 
@@ -293,17 +277,17 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'failed', failure: { kind: 'gone', message: 'weg' } })
     await store.open('a')
     await store.resume('a')
-    expect(mainView.activeId).toBeUndefined()
-    expect(mainView.readingId).toBe('a')
-    expect(store.resumeFailures.get('a')).toBe('weg')
+    expect(mainView.activeTerminal).toBeUndefined()
+    expect(mainView.activeReading).toBe('a')
+    expect(store.resumeFailures.get('a')?.message).toBe('weg')
     expect(store.resuming.has('a')).toBe(false)
   })
 
   it('setzt ein anderes Fenster sie fort, bleibt hier alles, wie es war', async () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
-    store.openSession(session('a', 'nowhere'))
+    await store.openSession(session('a', 'nowhere'))
     await store.resume('a')
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(store.resumeFailures.size).toBe(0)
   })
@@ -311,7 +295,7 @@ describe('Beenden und Fortsetzen', () => {
   it('wirft die Brücke, gilt das als gescheitert', async () => {
     api.sessions.resume.mockRejectedValue(new Error('Brücke kaputt'))
     await store.resume('a')
-    expect(store.resumeFailures.get('a')).toContain('Brücke kaputt')
+    expect(store.resumeFailures.get('a')).toEqual({ kind: 'unexpected', message: 'Brücke kaputt' })
   })
 
   it('endet das Terminal beim Beenden aus einem anderen Fenster, zeigt dieses die Leseansicht', async () => {
@@ -319,7 +303,7 @@ describe('Beenden und Fortsetzen', () => {
     const onExit = api.terminal.onExit.mock.calls[0]![0] as (exit: TerminalExit) => void
     await store.open('a')
     onExit({ sessionId: 'a', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true })
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.notice).toBeUndefined()
   })
@@ -343,50 +327,60 @@ describe('Hinweise unter der Maus (Nachlauf 02)', () => {
 })
 
 describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
-  it('ohne Wächter wechselt der Hauptbereich sofort', () => {
-    store.showFile('a.canvas')
-    store.back()
-    expect(mainView.previewPath).toBeUndefined()
-  })
-
-  it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
-    store.showFile('a.canvas')
-    let answer = false
-    const guard = vi.fn(() => Promise.resolve(answer))
-    guards.registerLeaveGuard('primary', guard)
-    store.back()
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(guard).toHaveBeenCalled()
-    expect(mainView.previewPath).toBe('a.canvas')
-    answer = true
-    store.showFile('b.md')
-    await vi.waitFor(() => expect(mainView.previewPath).toBe('b.md'))
-  })
-
-  it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
-    store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true))
+  it('ohne Wächter wechselt der Hauptbereich sofort', async () => {
+    await mainView.showFile('a.canvas')
     await store.back()
-    expect(mainView.previewPath).toBeUndefined()
-    await store.showFile('b.md')
-    expect(mainView.previewPath).toBe('b.md')
+    expect(mainView.activeFile).toBeUndefined()
   })
 
-  it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
-    store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(false))
-    await store.back()
-    expect(mainView.previewPath).toBe('a.canvas')
-  })
-
-  it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
+  it('Zurück fragt den Wächter nicht, die Anordnung bleibt (app-rahmen/43); eine andere Datei auch nicht, sie kommt daneben (terminal/35)', async () => {
+    await mainView.showFile('a.canvas')
     const guard = vi.fn(() => Promise.resolve(false))
-    store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', guard)
-    guards.unregisterLeaveGuard('primary', guard)
-    store.back()
-    expect(mainView.previewPath).toBeUndefined()
+    guards.registerLeaveGuard('p1', guard)
+    await store.back()
+    expect(guard).not.toHaveBeenCalled()
+    expect(mainView.activeFile).toBeUndefined()
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
+    // Der Wechsel bringt die Anordnung zurück; die Canvas verlässt ihr Feld nicht.
+    await mainView.showFile('b.md')
+    await store.openSession({ id: 'h', cwd: '/umgebung', lastActivity: 0, archived: false, location: 'nowhere' })
+    expect(guard).not.toHaveBeenCalled()
+    expect(mainView.activeReading).toBe('h')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.canvas' },
+      { kind: 'file', path: 'b.md' },
+      { kind: 'session', id: 'h', reading: true }
+    ])
+  })
+
+  it('mit Wächter lässt sich auf das Schließen warten; stimmt er zu, geht das Feld', async () => {
+    await mainView.showFile('a.canvas')
+    await mainView.showFile('b.md')
+    const guard = vi.fn(() => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', guard)
+    await store.closePane('p1')
+    expect(guard).toHaveBeenCalled()
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'b.md' }])
+  })
+
+  it('lehnt der Wächter ab, endet das Warten, und die Canvas bleibt in ihrem Feld', async () => {
+    await mainView.showFile('a.canvas')
+    await mainView.showFile('b.md')
+    guards.registerLeaveGuard('p1', () => Promise.resolve(false))
+    await store.closePane('p1')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.canvas' },
+      { kind: 'file', path: 'b.md' }
+    ])
+  })
+
+  it('ein abgemeldeter Wächter hält nichts mehr auf', async () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    await mainView.showFile('a.canvas')
+    guards.registerLeaveGuard('p1', guard)
+    guards.unregisterLeaveGuard('p1', guard)
+    await store.back()
+    expect(mainView.activeFile).toBeUndefined()
   })
 })
 
@@ -402,13 +396,13 @@ describe('Fenster schließen oder App beenden mit einer Canvas', () => {
 
   it('fragt auch den Wächter der Canvas und bleibt offen, wenn er ablehnt', async () => {
     const guard = vi.fn(() => Promise.resolve(false))
-    guards.registerLeaveGuard('secondary', guard)
+    guards.registerLeaveGuard('p2', guard)
     expect(await askToLeave()).toBe(false)
     expect(guard).toHaveBeenCalled()
   })
 
   it('stimmt der Wächter zu, darf das Fenster gehen', async () => {
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', () => Promise.resolve(true))
     expect(await askToLeave()).toBe(true)
   })
 })
@@ -418,34 +412,49 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
 
   it('bietet den Eintrag nur an, wenn es Dateien zu erwähnen gibt', () => {
     entryMenu.showEntryMenu('README.md', '@README.md', true, { sessionFiles: one('README.md', '@README.md') })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 })
+    )
     entryMenu.showEntryMenu('src', '@src', false, { sessionFiles: [] })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.not.objectContaining({ newSessionFiles: expect.anything() }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ newSessionFiles: expect.anything() })
+    )
     // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
     entryMenu.showEntryMenu('README.md', '@README.md', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
   })
 
   it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
-    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { sessionFiles: one('docs/a b.md', '@"docs/a b.md"') })
+    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, {
+      sessionFiles: one('docs/a b.md', '@"docs/a b.md"')
+    })
     entryMenu.entryNewSessionChosen('anderes.md')
-    expect(dialogs.fileSession).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
     entryMenu.entryNewSessionChosen('docs/a b.md')
-    expect(dialogs.fileSession).toEqual({ paths: ['docs/a b.md'], mention: '@"docs/a b.md"' })
+    expect(dialogs.open).toEqual({ kind: 'file-session', paths: ['docs/a b.md'], mention: '@"docs/a b.md"' })
     // Einmal gewählt, ist das Menü verbraucht.
-    dialogs.closeFileSession()
+    dialogs.close()
     entryMenu.entryNewSessionChosen('docs/a b.md')
-    expect(dialogs.fileSession).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
   })
 
   it('nennt bei mehreren markierten Dateien deren Zahl und erwähnt alle, ohne die Ziele von „Löschen …“', () => {
-    const files = [{ path: 'a.md', mention: '@a.md' }, { path: 'docs/b c.md', mention: '@"docs/b c.md"' }]
+    const files = [
+      { path: 'a.md', mention: '@a.md' },
+      { path: 'docs/b c.md', mention: '@"docs/b c.md"' }
+    ]
     const targets = ['a.md', 'docs', 'docs/b c.md']
     entryMenu.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: true, newSessionFiles: 2 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ newSession: true, newSessionFiles: 2 })
+    )
     entryMenu.entryNewSessionChosen('a.md')
-    expect(dialogs.fileSession).toEqual({ paths: ['a.md', 'docs/b c.md'], mention: '@a.md @"docs/b c.md"' })
+    expect(dialogs.open).toEqual({
+      kind: 'file-session',
+      paths: ['a.md', 'docs/b c.md'],
+      mention: '@a.md @"docs/b c.md"'
+    })
 
     // „Löschen …“ bekommt weiter die ganze Auswahl, Ordner eingeschlossen.
     entryMenu.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
@@ -477,20 +486,39 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
     expect(insert).toHaveBeenCalledWith('@README.md ')
   })
 
-  it('reicht „Daneben öffnen“ wie angegeben durch und öffnet die Datei rechts als aktive zweite Hälfte', async () => {
+  it('reicht „Rechts daneben öffnen“ und „Darunter öffnen“ durch: die Datei im neuen, aktiven Feld (app-rahmen/38)', async () => {
     entryMenu.follow()
     await store.open('a')
     entryMenu.showEntryMenu('src', '@src', false)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', canOpenBeside: false }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'src', canOpenBeside: false })
+    )
     entryMenu.showEntryMenu('README.md', '@README.md', true)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', canOpenBeside: true }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', canOpenBeside: true })
+    )
 
     // Eine Wahl aus einem älteren Menü zählt nicht.
-    chosen(api.explorer.onBesideChosen)('src')
-    expect(mainView.splitView.second).toBeUndefined()
-    chosen(api.explorer.onBesideChosen)('README.md')
-    expect(mainView.activeId).toBe('a')
-    expect(mainView.splitView).toMatchObject({ second: { side: 'right', content: { kind: 'file', path: 'README.md' } } })
-    expect(mainView.secondPath).toBe('README.md')
+    const beside = api.explorer.onBesideChosen.mock.calls[0]![0] as (chosen: {
+      path: string
+      edge: 'right' | 'bottom'
+    }) => void
+    beside({ path: 'src', edge: 'right' })
+    expect(mainView.isSplit).toBe(false)
+    beside({ path: 'README.md', edge: 'right' })
+    expect(mainView.layout?.root).toMatchObject({ direction: 'row' })
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'session', id: 'a', reading: false },
+      { kind: 'file', path: 'README.md' }
+    ])
+    expect(mainView.activeFile).toBe('README.md')
+    // Darunter: unter dem aktiven Feld, der Datei.
+    entryMenu.showEntryMenu('docs/b.md', '@docs/b.md', true)
+    beside({ path: 'docs/b.md', edge: 'bottom' })
+    expect(mainView.panes).toHaveLength(3)
+    expect(mainView.layout?.root).toMatchObject({
+      children: [{ kind: 'pane' }, { kind: 'split', direction: 'column' }]
+    })
+    expect(mainView.activeFile).toBe('docs/b.md')
   })
 })

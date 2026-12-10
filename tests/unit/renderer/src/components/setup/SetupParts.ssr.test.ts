@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { SetupPlanItem } from '../../../../../../src/shared/setup/model'
-import CreatedPaths from '../../../../../../src/renderer/src/components/setup/CreatedPaths.vue'
-import { rowsOf } from '../../../../../../src/renderer/src/components/setup/plan-groups'
-import SetupActions from '../../../../../../src/renderer/src/components/setup/SetupActions.vue'
-import SetupPlanList from '../../../../../../src/renderer/src/components/setup/SetupPlanList.vue'
+import type { SetupPlanItem } from '@src/shared/setup/model'
+import CreatedPaths from '@src/renderer/src/components/setup/CreatedPaths.vue'
+import { rowsOf } from '@src/renderer/src/setup/plan-groups'
+import SetupActions from '@src/renderer/src/components/setup/SetupActions.vue'
+import SetupPlanList from '@src/renderer/src/components/setup/SetupPlanList.vue'
 import { renderHtml } from '../render.testutil'
 
 const keys = { cancel: 'Esc', submit: 'Ctrl+Enter' }
@@ -32,9 +32,16 @@ describe('Teile von „Projekt einrichten“', () => {
 
   it('fasst neue Dateien eines Ordners in eine Zeile und klappt die Startvorlagen ein', async () => {
     const rows = rowsOf([item('content', 'docs/agents/a.md', 'create'), item('content', 'docs/agents/b.md', 'create')])
-    const html = await renderHtml(SetupPlanList, { rows, templates: [item('template', '.minimap/templates/review.md', 'create')] })
-    expect(html).toContain('<li class="action-create folder-row">\n<code class="dir">docs/agents/</code>\n<ul class="names">')
-    expect(html).toMatch(/<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names">\n<li>\n<code>review<\/code>/)
+    const html = await renderHtml(SetupPlanList, {
+      rows,
+      templates: [item('template', '.minimap/templates/review.md', 'create')]
+    })
+    expect(html).toContain(
+      '<li class="action-create folder-row">\n<code class="dir">docs/agents/</code>\n<ul class="names">'
+    )
+    expect(html).toMatch(
+      /<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names">\n<li>\n<code>review<\/code>/
+    )
   })
 
   it('bietet nach getaner Arbeit nur „Schließen“', async () => {

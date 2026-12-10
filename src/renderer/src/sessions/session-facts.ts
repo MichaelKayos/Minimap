@@ -7,7 +7,7 @@
  */
 import type { Session, SessionStatus, Subagent } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
-import { connectingLine, failureLine, isComplete, stepLine, type Build } from '../start/start-steps'
+import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
 import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
@@ -54,8 +54,7 @@ export function startTitle(
   build: Build | undefined,
   isNew: boolean
 ): string {
-  return session?.title || build?.name ||
-    (isNew || build?.fresh ? m().environment.common.newSession : titleOf(session))
+  return session?.title || build?.name || (isNew || build?.fresh ? m().environment.common.newSession : titleOf(session))
 }
 
 /** Was die Terminal-Fläche der Kachel zeigt, solange es kein Bild gibt. */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { dropInNames, localSettingsFolders, mergeManagedFiles, pickManaged } from '../../../src/shared/claude/claude-settings'
+import {
+  dropInNames,
+  localSettingsFolders,
+  mergeManagedFiles,
+  pickManaged
+} from '../../../src/shared/claude/claude-settings'
 import { decidePaste, fileUrls } from '../../../src/shared/contract/clipboard'
 import { branchFromHead, gitdirTarget, locateGit, repositoryRootOf } from '../../../src/shared/git/git-location'
 
@@ -35,7 +40,8 @@ describe('gitdirTarget', () => {
 
 describe('locateGit und repositoryRootOf', () => {
   const files = (entries: Record<string, string | null>) => ({
-    kind: async (p: string) => (p in entries ? (entries[p] === null ? ('directory' as const) : ('file' as const)) : undefined),
+    kind: async (p: string) =>
+      p in entries ? (entries[p] === null ? ('directory' as const) : ('file' as const)) : undefined,
     readText: async (p: string) => entries[p] ?? undefined
   })
 
@@ -81,17 +87,26 @@ describe('Einstellungen mischen', () => {
     ['/r', '/r', '/home/u', ['/r']],
     ['/home/u/sub', '/home/u', '/home/u', ['/home/u/sub']],
     ['/x', undefined, '/home/u', ['/x']]
-  ])('Ordner der lokalen Datei: %s', (start, root, home, expected) => expect(localSettingsFolders(start, root, home)).toEqual(expected))
+  ])('Ordner der lokalen Datei: %s', (start, root, home, expected) =>
+    expect(localSettingsFolders(start, root, home)).toEqual(expected)
+  )
 })
 
 describe('Was Strg+V einfügt', () => {
   const toPath = (url: string): string | undefined => (url.includes('bad') ? undefined : url.slice('file://'.length))
 
   it('nimmt Text vor Bild vor Dateien', () => {
-    expect(decidePaste({ text: 't', hasImage: true, uriLists: ['file:///a'] }, toPath)).toEqual({ kind: 'text', text: 't' })
+    expect(decidePaste({ text: 't', hasImage: true, uriLists: ['file:///a'] }, toPath)).toEqual({
+      kind: 'text',
+      text: 't'
+    })
     expect(decidePaste({ text: '', hasImage: true, uriLists: ['file:///a'] }, toPath)).toEqual({ kind: 'image' })
-    expect(decidePaste({ text: '', hasImage: false, uriLists: ['# c\r\nfile:///a\r\nfile:///bad\r\nhttps://x/\r\n', 'file:///b'] }, toPath))
-      .toEqual({ kind: 'files', paths: ['/a', '/b'] })
+    expect(
+      decidePaste(
+        { text: '', hasImage: false, uriLists: ['# c\r\nfile:///a\r\nfile:///bad\r\nhttps://x/\r\n', 'file:///b'] },
+        toPath
+      )
+    ).toEqual({ kind: 'files', paths: ['/a', '/b'] })
     expect(decidePaste({ text: '', hasImage: false, uriLists: ['https://x/'] }, toPath)).toEqual({ kind: 'nothing' })
   })
 

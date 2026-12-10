@@ -3,7 +3,13 @@ export const sidebar = {
   label: 'Seitenleiste',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Ansichten', allSessions: 'Alle Sessions', features: 'Feature Backlog', newSessionWithOptions: 'Neue Session mit Optionen …', newFeature: 'Neues Feature …' },
+  nav: {
+    label: 'Ansichten',
+    allSessions: 'Alle Sessions',
+    features: 'Feature Backlog',
+    newSessionWithOptions: 'Neue Session mit Optionen …',
+    newFeature: 'Neues Feature …'
+  },
   /** Für Explorer und Session-Baum: dasselbe Wort wie bisher im Explorer. */
   collapseAll: 'Alle zuklappen',
   search: 'Session suchen',
@@ -12,12 +18,16 @@ export const sidebar = {
   empty: 'In diesem Ordner laufen keine Sessions.',
   newSession: 'Neue Session',
   loose: 'Ohne Ticket',
+  /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
+  hosted: 'In anderer App',
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
   needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
   ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
   subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+  /** Hinter dem Titel einer Session, die schon in einem Feld der Anordnung steht (app-rahmen/39). */
+  inField: 'im Feld',
   tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',
@@ -30,6 +40,8 @@ export const sidebar = {
     archive: 'Archivieren',
     archiveAll: (count: number) => (count === 1 ? '1 Session archivieren' : `Alle ${count} archivieren`),
     openTicket: 'Ticket öffnen',
+    link: 'Verknüpfen …',
+    changeLink: 'Verknüpfung ändern …',
     stop: 'Beenden …',
     resume: 'Fortsetzen',
     newSession: 'Neue Session zum Ticket …',

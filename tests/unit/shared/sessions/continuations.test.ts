@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionLocation } from '../../../../src/shared/session'
-import { continuationsAmong, continuedInFrom } from '../../../../src/shared/sessions/continuations'
+import type { SessionLocation } from '@src/shared/session'
+import { continuationsAmong, continuedInFrom } from '@src/shared/sessions/continuations'
 
 const nowhere = (): SessionLocation | undefined => undefined
 
@@ -72,11 +72,15 @@ describe('continuationsAmong', () => {
 
 describe('continuedInFrom', () => {
   it('nimmt die neue ID nach /bg aus dem alten Transkript', () => {
-    expect(continuedInFrom([{ sessionId: 'alt', continuedIn: 'neu' }, { sessionId: 'neu' }])).toEqual(new Map([['alt', 'neu']]))
+    expect(continuedInFrom([{ sessionId: 'alt', continuedIn: 'neu' }, { sessionId: 'neu' }])).toEqual(
+      new Map([['alt', 'neu']])
+    )
   })
 
   it('nimmt die alte ID nach /clear aus dem neuen Transkript', () => {
-    expect(continuedInFrom([{ sessionId: 'alt' }, { sessionId: 'neu', clearedFrom: 'alt' }])).toEqual(new Map([['alt', 'neu']]))
+    expect(continuedInFrom([{ sessionId: 'alt' }, { sessionId: 'neu', clearedFrom: 'alt' }])).toEqual(
+      new Map([['alt', 'neu']])
+    )
   })
 
   it('lässt das alte Transkript vor dem Vermerk im neuen gelten', () => {

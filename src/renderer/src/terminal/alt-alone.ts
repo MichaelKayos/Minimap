@@ -18,7 +18,8 @@ interface AltAlone {
   cancel(): void
 }
 
-const isPlainAlt = (event: AltKey): boolean => event.key === 'Alt' && !event.ctrlKey && !event.shiftKey && !event.metaKey
+const isPlainAlt = (event: AltKey): boolean =>
+  event.key === 'Alt' && !event.ctrlKey && !event.shiftKey && !event.metaKey
 
 export function altAlone(): AltAlone {
   let armed = false

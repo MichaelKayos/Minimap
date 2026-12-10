@@ -1,0 +1,122 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Die Ordner des Hauptprozesses als Funktionen (codebase-quality/77, Review 5.2). Ein zweiter Lauf von
+  // `fallow architecture --boundaries` mit dieser Datei (scripts/quality/quality.mjs); alles andere erbt sie
+  // von .fallowrc.jsonc, nur `boundaries` steht hier neu.
+  //
+  // Warum eine eigene Datei: `publicFiles` gilt für jede andere Zone, auch für die Spiegel der Unit-Tests
+  // (test-main …) aus .fallowrc.jsonc. Ein Test prüft aber das Innere seines Ordners. Hier haben Tests keine
+  // Zone und dürfen darum alles; die Richtungen der Tests prüft weiter .fallowrc.jsonc.
+  //
+  // Zwei Regeln:
+  // 1. Jeder Ordner unter src/main außer app, ports, adapters, ipc und page ist eine Funktion mit der
+  //    Einstiegsdatei index.ts. Andere Ordner (auch app, ipc und page) importieren nur sie.
+  // 2. Die Ordner bilden eine Ordnung ohne Kreis: Jede Funktion nennt unter `rules`, welche anderen sie
+  //    kennt. Eine neue Kante ist erlaubt, wenn sie keinen Kreis schließt; die Gegenrichtung steht dann nie
+  //    in der Liste. Zusammen mit .fallowrc.jsonc (Funktionen kennen weder app noch ipc) gibt es keinen
+  //    Zyklus zwischen Ordnern.
+  // ports, adapters und shared haben hier keine Zone: Wer sie importieren darf, sagt .fallowrc.jsonc.
+  // Ein neuer Ordner braucht eine Zone (coverage), sonst wäre sein Inneres frei.
+  "extends": ["./.fallowrc.jsonc"],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "claude-check",
+        "patterns": ["src/main/claude-check/**"],
+        "publicFiles": ["src/main/claude-check/index.ts"]
+      },
+      {
+        "name": "diagnostics",
+        "patterns": ["src/main/diagnostics/**"],
+        "publicFiles": ["src/main/diagnostics/index.ts"]
+      },
+      {
+        "name": "environment",
+        "patterns": ["src/main/environment/**"],
+        "publicFiles": ["src/main/environment/index.ts"]
+      },
+      { "name": "explorer", "patterns": ["src/main/explorer/**"], "publicFiles": ["src/main/explorer/index.ts"] },
+      { "name": "git", "patterns": ["src/main/git/**"], "publicFiles": ["src/main/git/index.ts"] },
+      { "name": "host", "patterns": ["src/main/host/**"], "publicFiles": ["src/main/host/index.ts"] },
+      { "name": "i18n", "patterns": ["src/main/i18n/**"], "publicFiles": ["src/main/i18n/index.ts"] },
+      { "name": "lifecycle", "patterns": ["src/main/lifecycle/**"], "publicFiles": ["src/main/lifecycle/index.ts"] },
+      { "name": "menu", "patterns": ["src/main/menu/**"], "publicFiles": ["src/main/menu/index.ts"] },
+      { "name": "quit", "patterns": ["src/main/quit/**"], "publicFiles": ["src/main/quit/index.ts"] },
+      { "name": "rename", "patterns": ["src/main/rename/**"], "publicFiles": ["src/main/rename/index.ts"] },
+      { "name": "sessions", "patterns": ["src/main/sessions/**"], "publicFiles": ["src/main/sessions/index.ts"] },
+      { "name": "setup", "patterns": ["src/main/setup/**"], "publicFiles": ["src/main/setup/index.ts"] },
+      { "name": "settings", "patterns": ["src/main/settings/**"], "publicFiles": ["src/main/settings/index.ts"] },
+      { "name": "terminal", "patterns": ["src/main/terminal/**"], "publicFiles": ["src/main/terminal/index.ts"] },
+      { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
+      { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
+      // Was der Hauptprozess von einer Seite weiß: keine Funktion, jede Datei darf importiert werden.
+      { "name": "page", "patterns": ["src/main/page/**"] },
+      // Zusammenbau, IPC und der Einstieg src/main/index.ts: kennen jede Funktion über ihren Einstieg.
+      { "name": "assembly", "patterns": ["src/main/app/**", "src/main/ipc/**", "src/main/*.ts"] }
+    ],
+    "rules": [
+      // Von unten nach oben; eine Zeile nennt nur Ordner, die über ihr stehen.
+      { "from": "claude-check", "allow": [] },
+      { "from": "diagnostics", "allow": [] },
+      { "from": "host", "allow": [] },
+      { "from": "lifecycle", "allow": [] },
+      { "from": "rename", "allow": [] },
+      { "from": "page", "allow": ["diagnostics", "lifecycle"] },
+      { "from": "environment", "allow": ["page"] },
+      { "from": "git", "allow": ["page"] },
+      { "from": "settings", "allow": ["page"] },
+      { "from": "i18n", "allow": ["settings"] },
+      { "from": "workflow", "allow": ["lifecycle", "page"] },
+      // Board und Einrichtung nichts aus dem Explorer (technik/71): Auflösen und Lesen gehen über den Port.
+      { "from": "setup", "allow": ["workflow"] },
+      { "from": "terminal", "allow": ["page", "rename"] },
+      { "from": "windows", "allow": ["host", "i18n", "page"] },
+      // Die HTML-Vorschau drosselt Link-Anfragen und das Neuladen (diagnostics: `rateLimit`), Links mit
+      // derselben Grenze wie `app.openExternal` (windows: `LINKS_PER_WINDOW`).
+      { "from": "explorer", "allow": ["diagnostics", "environment", "host", "page", "windows"] },
+      { "from": "quit", "allow": ["page", "terminal", "windows"] },
+      { "from": "sessions", "allow": ["environment", "page", "quit", "rename", "terminal"] },
+      {
+        "from": "menu",
+        "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "settings", "windows"]
+      },
+      {
+        "from": "assembly",
+        "allow": [
+          "claude-check",
+          "diagnostics",
+          "environment",
+          "explorer",
+          "git",
+          "host",
+          "i18n",
+          "lifecycle",
+          "menu",
+          "quit",
+          "rename",
+          "sessions",
+          "settings",
+          "setup",
+          "terminal",
+          "windows",
+          "workflow",
+          "page"
+        ]
+      }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      // Nur src/main braucht hier eine Zone; ports und adapters regelt .fallowrc.jsonc.
+      "allowUnmatched": [
+        "src/main/ports/**",
+        "src/main/adapters/**",
+        "src/shared/**",
+        "src/preload/**",
+        "src/renderer/**",
+        "tests/**",
+        "scripts/**",
+        "*.*"
+      ]
+    }
+  }
+}

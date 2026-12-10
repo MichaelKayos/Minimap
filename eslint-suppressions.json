@@ -4,67 +4,7 @@
       "count": 1
     }
   },
-  "src/main/windows/attention-window.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/claude-check/claude-check.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/diagnostics/diagnostics-prune.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/diagnostics/diagnostics.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "src/main/explorer/context-menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/entry-menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/watch.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/ipc/sender.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/i18n/language.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/diagnostics/logger.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/menu/menu-template.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/menu/menu.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "src/main/sessions/new-session.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -74,12 +14,7 @@
       "count": 2
     }
   },
-  "src/main/menu/session-menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/sessions/index.ts": {
+  "src/main/sessions/sessions.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -89,27 +24,7 @@
       "count": 1
     }
   },
-  "src/main/terminal/terminals.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/windows/window-state-store.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/windows/windows.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/templates.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/watch.ts": {
+  "src/main/terminal/terminal-runtime.ts": {
     "no-restricted-imports": {
       "count": 1
     }

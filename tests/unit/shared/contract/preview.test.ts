@@ -1,17 +1,27 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
-import { app } from '../../../../src/shared/contract/app'
-import { preview } from '../../../../src/shared/contract/preview'
+import { PREVIEW_TEXT_BYTES } from '@src/shared/explorer'
+import { app } from '@src/shared/contract/app'
+import { canvas } from '@src/shared/contract/canvas'
+import { preview } from '@src/shared/contract/preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Vorschau', () => {
-  it('kennt nur die zwei Hälften', () => {
-    expect(accepts(preview.show.input, { slot: 'primary', path: 'a.txt' })).toBe(true)
-    expect(accepts(preview.show.input, { slot: 'secondary' })).toBe(true)
-    expect(accepts(preview.show.input, { slot: 'third', path: 'a.txt' })).toBe(false)
-    expect(accepts(preview.show.input, { slot: 'primary', path: 3 })).toBe(false)
+  it('nimmt als Slot nur eine Feld-ID (app-rahmen/46)', () => {
+    expect(accepts(preview.show.input, { slot: 'p1', path: 'a.txt' })).toBe(true)
+    expect(accepts(preview.show.input, { slot: 'p123456789' })).toBe(true)
+    for (const slot of ['primary', 'secondary', 'p0', 'p', 'P1', 'p1x', 'p1234567890', '', 3]) {
+      expect(accepts(preview.show.input, { slot, path: 'a.txt' })).toBe(false)
+    }
+    expect(accepts(preview.show.input, { slot: 'p1', path: 3 })).toBe(false)
+  })
+
+  it('Canvas: dieselbe Prüfung für Anzeige, Dateiknoten und Ereignis', () => {
+    expect(accepts(canvas.show.input, { slot: 'p2', path: 'a.canvas' })).toBe(true)
+    expect(accepts(canvas.show.input, { slot: 'secondary', path: 'a.canvas' })).toBe(false)
+    expect(accepts(canvas.watchFiles.input, { slot: 'p2', canvasPath: 'a.canvas', files: [] })).toBe(true)
+    expect(accepts(canvas.watchFiles.input, { slot: '../p2', canvasPath: 'a.canvas', files: [] })).toBe(false)
   })
 
   it('nimmt zum Speichern Pfad, Text, Stand und Überschreiben', () => {
@@ -31,9 +41,13 @@ describe('Vertrag Vorschau', () => {
 
   it('reicht bei HTML die Adresse des Rahmens und „zu groß zum Rendern“ durch', () => {
     const text = { kind: 'text', text: '<p>', truncated: false, hash: 'abc' }
-    const update = (shown: Record<string, unknown>) => v.safeParse(preview.update.value, { slot: 'primary', path: 'a.html', preview: shown })
+    const update = (shown: Record<string, unknown>) =>
+      v.safeParse(preview.update.value, { slot: 'p1', path: 'a.html', preview: shown })
     const framed = update({ ...text, frameUrl: `minimap-preview://${'a'.repeat(64)}/?v=1` })
-    expect(framed.success && framed.output.preview).toHaveProperty('frameUrl', `minimap-preview://${'a'.repeat(64)}/?v=1`)
+    expect(framed.success && framed.output.preview).toHaveProperty(
+      'frameUrl',
+      `minimap-preview://${'a'.repeat(64)}/?v=1`
+    )
     const large = update({ ...text, truncated: true, tooLargeToRender: true })
     expect(large.success && large.output.preview).toHaveProperty('tooLargeToRender', true)
     expect(update({ ...text, frameUrl: 3 }).success).toBe(false)
@@ -41,7 +55,7 @@ describe('Vertrag Vorschau', () => {
   })
 
   it('meldet einen Link aus dem Rahmen als Anfrage mit Hälfte, Datei und Adresse (html-vorschau 4.3)', () => {
-    const request = { slot: 'secondary', path: 'docs/Seite.html', address: 'https://example.com/' }
+    const request = { slot: 'p2', path: 'docs/Seite.html', address: 'https://example.com/' }
     expect(accepts(preview.linkRequested.value, request)).toBe(true)
     expect(accepts(preview.linkRequested.value, { ...request, slot: 'third' })).toBe(false)
     expect(accepts(preview.linkRequested.value, { ...request, address: 3 })).toBe(false)

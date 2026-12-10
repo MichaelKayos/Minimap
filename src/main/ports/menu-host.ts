@@ -1,0 +1,79 @@
+/**
+ * Port „Menüs“ (technik/169): das Menü der App und Kontextmenüs. Ein
+ * Kontextmenü ist eine Liste von Einträgen (Daten); heraus kommt die Kennung
+ * der Wahl. Das Menü der App baut die Umsetzung aus dem Register, `MenuActions`
+ * und `MenuState` für ihr System.
+ * Umgesetzt in `adapters/electron/menus.ts`.
+ */
+import type { MainCommandId, WindowCommandId } from '../../shared/app-menu-commands'
+import type { LanguageSetting, Messages } from '../../shared/i18n'
+import type { Page } from './page'
+
+/** Ein Eintrag eines Kontextmenüs. `separated`: ein Strich davor. */
+export interface PopupEntry<Id extends string = string> {
+  id: Id
+  label: string
+  enabled: boolean
+  separated?: boolean
+}
+
+/** Wo ein Befehl des App-Menüs gewählt wurde. */
+export interface MenuContext {
+  /** Die Seite des Fensters, in dem geklickt wurde, nicht das Fenster (technik/118); `null`: kein Fenster der App. */
+  page: Page | null
+  /** Bei einem Eintrag mit Häkchen: der neue Stand, den Electron schon gesetzt hat. */
+  checked: boolean
+}
+
+/**
+ * Was ein Eintrag des App-Menüs auslöst. Welcher Befehl ans Fenster geht und
+ * welchen der Hauptprozess ausführt, sagt das Register (`window` in
+ * `shared/app-menu-commands.ts`, app-rahmen/49); die Umsetzung ordnet nichts einzeln zu.
+ */
+export interface MenuActions {
+  /** Ein Befehl mit `window: true`: geht an das Fenster, in dem gewählt wurde. */
+  toWindow(context: MenuContext, id: WindowCommandId): void
+  /** Ein Befehl, den der Hauptprozess ausführt (Tabelle in `menu/menu.ts`). */
+  run(context: MenuContext, id: MainCommandId): void
+  setLanguage(setting: LanguageSetting): void
+}
+
+/** Was das Menü außer den Befehlen braucht. */
+export interface MenuState {
+  messages: Messages
+  language: LanguageSetting
+  /** Eine Aufzeichnung läuft: „Aufzeichnung speichern“ ist an, „starten“ aus. */
+  recording: boolean
+  /** Das Fenster vorn zeigt eine Umgebung; sonst sind ihre Einträge aus. */
+  inEnvironment: boolean
+  /** Paketiert gibt es kein „Neu laden“ und keine Entwicklerwerkzeuge (L9). */
+  packaged: boolean
+  /** „Automatisch speichern“ ist an. */
+  autoSave: boolean
+  /** Die Seitenleiste ist eingeklappt: „Seitenleiste“ unter „Ansicht“ ist ohne Häkchen. */
+  sidebarCollapsed: boolean
+}
+
+/** Eine Stelle in der Seite, in CSS-Pixeln. */
+export interface PagePoint {
+  x: number
+  y: number
+}
+
+export interface MenuHost {
+  /**
+   * Zeigt ein Kontextmenü im Fenster der Seite und gibt die Kennung der Wahl.
+   * `undefined`: Die Seite hat kein Fenster. Schließt das Menü ohne Wahl, bleibt
+   * das Versprechen offen; Electron meldet das Schließen je System vor oder nach
+   * dem Klick.
+   */
+  popup<Id extends string>(page: Pick<Page, 'id'>, entries: readonly PopupEntry<Id>[]): Promise<Id | undefined>
+  /** Setzt das Menü der App, neu bei jedem Aufruf (etwa nach einem Wechsel der Sprache). */
+  setAppMenu(actions: MenuActions, state: MenuState): void
+  /** Schaltet einen Eintrag des App-Menüs nach seiner Kennung; ohne Eintrag geschieht nichts. */
+  setEnabled(id: string, enabled: boolean): void
+  /** Setzt das Häkchen eines Eintrags des App-Menüs; ohne Eintrag geschieht nichts. */
+  setChecked(id: string, checked: boolean): void
+  /** Das App-Menü als Popup an einer Stelle der Seite: ☰ oder Alt allein (app-rahmen/28). Unter macOS nichts. */
+  popupAppMenu(page: Pick<Page, 'id'>, point: PagePoint): void
+}

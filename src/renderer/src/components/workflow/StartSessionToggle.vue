@@ -27,11 +27,16 @@ const hintText = computed(() => startup.sessionBlockText ?? props.hint)
 
 <template>
   <div class="session-choice">
-    <label class="toggle">
-      <input v-model="shown" type="checkbox" :disabled="disabled || !!startup.sessionBlock" :aria-describedby="hintId" />
+    <label class="toggle check-toggle">
+      <input
+        v-model="shown"
+        type="checkbox"
+        :disabled="disabled || !!startup.sessionBlock"
+        :aria-describedby="hintId"
+      />
       {{ label }}
     </label>
-    <small :id="hintId" class="toggle-hint">{{ hintText }}</small>
+    <small :id="hintId" class="toggle-hint check-hint">{{ hintText }}</small>
   </div>
 </template>
 
@@ -40,25 +45,5 @@ const hintText = computed(() => startup.sessionBlockText ?? props.hint)
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-
-small.toggle-hint {
-  padding-inline-start: 24px;
-  color: var(--muted);
-  line-height: 1.5;
 }
 </style>

@@ -9,14 +9,16 @@ import {
   sensitiveIn,
   type DeleteOutcome
 } from '../../../shared/explorer-delete'
+import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import type { Half } from '../sessions/split-view'
+import { fileOf } from '../frame/main-view'
+import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
@@ -28,28 +30,30 @@ interface DeleteRun {
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
+/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (technik/164). */
+function failureText({ reason, leftAs }: Extract<DeleteOutcome, { result: 'failed' }>): string {
+  const text = m().failures.file
+  const problem = fileReasonText(reason, text)
+  return leftAs === undefined ? problem : text.leftAs(problem, leftAs)
+}
+
 /** Ist der Eintrag jetzt fort, gelöscht oder schon vorher? */
 const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted' || outcome.result === 'gone'
 
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
-  const terminals = useTerminalsStore()
   const mainView = useViewStore()
   const guards = useLeaveGuardsStore()
   const notices = useNoticesStore()
   const entryMenu = useEntryMenuStore()
   const current = shallowRef<DeleteRun>()
-  let following = false
 
-  /** Die Dateien der Hälften, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
-  function openFiles(targets: string[]): { path: string; half: Half; unsaved: boolean }[] {
-    const halves: [Half, string | undefined][] = [
-      ['primary', mainView.previewPath],
-      ['secondary', mainView.secondPath]
-    ]
-    return halves.flatMap(([half, path]) =>
+  /** Die Dateien der Felder, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
+  function openFiles(targets: string[]): { path: string; pane: PaneId; unsaved: boolean }[] {
+    const shown = mainView.panes.map(({ id, content }): [PaneId, string | undefined] => [id, fileOf(content)])
+    return shown.flatMap(([pane, path]) =>
       path !== undefined && affectedBy([path], targets).length
-        ? [{ path, half, unsaved: editing.hasUnsaved([half]) || guards.hasGuardedUnsaved(half) }]
+        ? [{ path, pane, unsaved: editing.hasUnsaved([pane]) || guards.hasGuardedUnsaved(pane) }]
         : []
     )
   }
@@ -97,7 +101,7 @@ export const useDeletingStore = defineStore('deleting', () => {
   function reportFailures(outcomes: DeleteOutcome[]): void {
     const text = m().files.deleting
     const lines = outcomes.flatMap((outcome) => {
-      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, outcome.reason)]
+      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, failureText(outcome))]
       if (outcome.result === 'refused') return [text.failedEntry(outcome.path, text.refused)]
       return []
     })
@@ -129,7 +133,9 @@ export const useDeletingStore = defineStore('deleting', () => {
   async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
     const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
     const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
-    const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
+    const failures: DeleteOutcome[] = outcomes.filter(
+      (outcome) => outcome.result === 'failed' || outcome.result === 'refused'
+    )
     for (const outcome of outcomes) if (isGone(outcome)) deleted.push(outcome.path)
     if (noTrash.length && (await confirmPermanent(noTrash))) {
       const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })
@@ -140,19 +146,17 @@ export const useDeletingStore = defineStore('deleting', () => {
     }
     reportFailures(failures)
     if (deleted.length) {
-      terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
+      mainView.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
     }
   }
 
   /** Hört auf „Löschen …“ im Menü eines Eintrags. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => [
     api.explorer.onDeleteChosen((path) => {
       const targets = entryMenu.entryMenuTargets(path)
       if (targets) void remove(targets)
     })
-  }
+  ])
 
   return { current, remove, follow }
 })

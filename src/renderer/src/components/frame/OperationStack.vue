@@ -10,8 +10,8 @@ import { stopPhaseLabel } from '../../sessions/status'
 import { useStartupStore } from '../../stores/startup'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
-import AppIcon from './AppIcon.vue'
-import LoadingNotice from './LoadingNotice.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 
 const notices = useNoticesStore()
 
@@ -25,9 +25,12 @@ const windowNotices = computed(() =>
   (['window', 'link-failed'] as const).flatMap((kind) => {
     const item = notices.ofKind(kind)
     return item ? [item] : []
-  }))
+  })
+)
 const shown = computed(() => !!notices.pendingStops.size || !!notices.stopNotice || !!windowNotices.value.length)
-const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed))
+const stopResult = computed(() =>
+  notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed
+)
 </script>
 
 <template>
@@ -43,7 +46,9 @@ const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environ
     <section v-for="item in windowNotices" :key="item.id" class="operation window-notice" role="status">
       <p>{{ item.text }}</p>
       <p v-if="item.detail" class="notice-detail">{{ item.detail }}</p>
-      <button type="button" class="button quiet" @click="notices.close(item.id)">{{ t.environment.view.closeNotice }}</button>
+      <button type="button" class="button quiet" @click="notices.close(item.id)">
+        {{ t.environment.view.closeNotice }}
+      </button>
     </section>
     <section v-for="[id, pending] in notices.pendingStops" :key="id" class="operation">
       <strong>{{ pending.title }}</strong>

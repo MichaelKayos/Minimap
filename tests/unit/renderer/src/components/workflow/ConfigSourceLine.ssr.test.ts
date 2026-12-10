@@ -1,12 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import type { WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { describe, expect, it } from 'vitest'
+import type { WorkflowConfigState } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import ConfigSourceLine from '../../../../../../src/renderer/src/components/workflow/ConfigSourceLine.vue'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
+import ConfigSourceLine from '@src/renderer/src/components/workflow/ConfigSourceLine.vue'
 
 interface Setup {
   source?: 'repo' | 'local'
@@ -19,10 +16,14 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.configSource = setup.source ?? 'local'
   workflow.configProblem = setup.problem
-  return renderHtml(ConfigSourceLine, { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false }, (app) => app.use(pinia))
+  return renderHtml(
+    ConfigSourceLine,
+    { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false },
+    (app) => app.use(pinia)
+  )
 }
 
 describe('ConfigSourceLine', () => {

@@ -11,13 +11,15 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
-import { useTerminalsStore } from '../../stores/terminals'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { useTicketNextStep } from './ticket-next-step'
-import { detailsKey, ticketAccess } from './ticket-view'
+import { useViewStore } from '../../stores/view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { useTicketNextStep } from '../../composables/use-ticket-next-step'
+import { detailsKey, ticketAccess } from '../../workflow/ticket-view'
 import TicketBrief from './TicketBrief.vue'
 import TicketComments from './TicketComments.vue'
 import TicketConfirmDialog from './TicketConfirmDialog.vue'
@@ -26,16 +28,19 @@ import TicketFields from './TicketFields.vue'
 import TicketFooter from './TicketFooter.vue'
 import TicketNotices from './TicketNotices.vue'
 import TicketReferences from './TicketReferences.vue'
+import './ticket-sections.css'
 
-const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const writes = useWorkflowWritesStore()
+const mainView = useViewStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
 
-const ticket = computed(() => workflow.ticket)
-const sunset = computed(() => !!ticket.value && workflow.isSunset(ticket.value.feature))
+const ticket = computed(() => board.ticket)
+const sunset = computed(() => !!ticket.value && board.isSunset(ticket.value.feature))
 /** Was die Details erlauben (`ticketAccess`): nur lesen, und warum; „Wieder öffnen“. */
 const access = computed(() => (ticket.value ? ticketAccess(ticket.value, sunset.value) : undefined))
 const archived = computed(() => !!access.value?.archived)
@@ -47,7 +52,7 @@ const closed = computed(() => !!access.value?.readOnly)
 const reopenable = computed(() => !!access.value?.reopenable)
 /** Nur zur Anzeige: warum das Ticket nur zu lesen ist. */
 const readOnlyReason = computed(() => access.value?.reason)
-const busy = computed(() => !!ticket.value && workflow.isBusy(ticket.value.path))
+const busy = computed(() => !!ticket.value && writes.isBusy(ticket.value.path))
 const isBug = computed(() => ticket.value?.type === 'bug')
 
 /* Der nächste Schritt (für Strg/Cmd+Enter); die Knöpfe dazu zeigt `TicketFooter`. */
@@ -83,7 +88,7 @@ function confirmed(): void {
   const kind = confirming.value
   closeQuestion()
   if (!current || !kind) return
-  const done = kind === 'resolve' ? workflow.resolveTicket(current.path) : workflow.archiveTicket(current.path)
+  const done = kind === 'resolve' ? writes.resolveTicket(current.path) : writes.archiveTicket(current.path)
   // Der Knopf, der fragte, verschwindet danach: Der Fokus geht auf die Überschrift, nicht verloren.
   void done.then(async (written) => {
     if (!written) return
@@ -93,13 +98,17 @@ function confirmed(): void {
 }
 
 // Ein anderes Ticket: oben anfangen, Fokus auf die Überschrift (workflow-board/25: Sie steht im Kopf, nicht im Inhalt).
-watch(() => workflow.ticketPath, async (path) => {
-  if (!path) return
-  confirming.value = undefined
-  await nextTick()
-  panel.value?.scrollTo({ top: 0 })
-  heading.value?.focus({ preventScroll: true })
-}, { immediate: true })
+watch(
+  () => board.ticketPath,
+  async (path) => {
+    if (!path) return
+    confirming.value = undefined
+    await nextTick()
+    panel.value?.scrollTo({ top: 0 })
+    heading.value?.focus({ preventScroll: true })
+  },
+  { immediate: true }
+)
 
 /* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet. */
 const choosing = ref(false)
@@ -114,7 +123,7 @@ function keydown(event: KeyboardEvent): void {
   if (!action) return
   event.preventDefault()
   if (action === 'close') {
-    workflow.closeTicket()
+    navigation.closeTicket()
     void nextTick(() => document.querySelector<HTMLElement>('.card-title[aria-current], #board-title')?.focus())
   } else primary()
 }
@@ -125,16 +134,22 @@ function keydown(event: KeyboardEvent): void {
     <header class="head">
       <div class="heading">
         <p class="meta">
-          <span class="feature-name">{{ workflow.feature?.title }}</span>
+          <span class="feature-name">{{ board.feature?.title }}</span>
           <span class="kind" :class="{ bug: isBug }">
-            <AppIcon v-if="isBug" name="bug" /> {{ workflow.typeName(ticket.type) }}
+            <AppIcon v-if="isBug" name="bug" /> {{ board.typeName(ticket.type) }}
           </span>
           <span class="saving" aria-live="polite">{{ savingText }}</span>
         </p>
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>
       </div>
       <div class="head-actions">
-        <button type="button" class="icon-button" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t.workflow.ticket.close"
+          :title="t.workflow.ticket.close"
+          @click="navigation.closeTicket()"
+        >
           <AppIcon name="close" />
         </button>
       </div>
@@ -142,11 +157,19 @@ function keydown(event: KeyboardEvent): void {
 
     <p v-if="readOnlyReason" class="read-only">
       <AppIcon name="lock" />
-      <span><strong>{{ t.workflow.ticketDetails.readOnly }}</strong> {{ t.workflow.ticketDetails.readOnlyReason[readOnlyReason] }}</span>
+      <span
+        ><strong>{{ t.workflow.ticketDetails.readOnly }}</strong>
+        {{ t.workflow.ticketDetails.readOnlyReason[readOnlyReason] }}</span
+      >
     </p>
 
     <div class="tools">
-      <button type="button" class="button quiet open-file" :title="t.workflow.ticket.openFile(ticket.path)" @click="terminals.showFile(ticket.path)">
+      <button
+        type="button"
+        class="button quiet open-file"
+        :title="t.workflow.ticket.openFile(ticket.path)"
+        @click="mainView.showFile(ticket.path)"
+      >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>
     </div>
@@ -154,19 +177,26 @@ function keydown(event: KeyboardEvent): void {
     <TicketNotices :ticket="ticket" :busy="busy" />
 
     <div ref="panel" class="panel-body">
-        <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
-        <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
+      <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
+      <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketBrief :ticket="ticket" />
+      <TicketBrief :ticket="ticket" />
 
-        <TicketCriteria v-model:draft="newCriterion" :ticket="ticket" :read-only="closed" :busy="busy" />
+      <TicketCriteria v-model:draft="newCriterion" :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketReferences v-model:choosing="choosing" :ticket="ticket" :read-only="closed" :busy="busy" />
+      <TicketReferences v-model:choosing="choosing" :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketComments :ticket="ticket" />
+      <TicketComments :ticket="ticket" />
     </div>
 
-    <TicketFooter :ticket="ticket" :busy="busy" :archived="archived" :closed="closed" :reopenable="reopenable" @ask="ask" />
+    <TicketFooter
+      :ticket="ticket"
+      :busy="busy"
+      :archived="archived"
+      :closed="closed"
+      :reopenable="reopenable"
+      @ask="ask"
+    />
     <TicketConfirmDialog
       v-if="confirming === 'resolve'"
       :title="t.workflow.ticket.resolveDialog.title(`#${ticket.number}`)"
@@ -186,10 +216,16 @@ function keydown(event: KeyboardEvent): void {
       @confirm="confirmed"
     />
   </aside>
-  <aside v-else-if="workflow.ticketPath" class="ticket-details" :aria-label="t.workflow.ticket.label">
+  <aside v-else-if="board.ticketPath" class="ticket-details" :aria-label="t.workflow.ticket.label">
     <header class="head gone">
       <p class="muted">{{ t.workflow.ticket.gone }}</p>
-      <button type="button" class="icon-button close" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
+      <button
+        type="button"
+        class="icon-button close"
+        :aria-label="t.workflow.ticket.close"
+        :title="t.workflow.ticket.close"
+        @click="navigation.closeTicket()"
+      >
         <AppIcon name="close" />
       </button>
     </header>
@@ -347,118 +383,5 @@ h2:focus {
   padding: 16px 20px;
   overflow: auto;
   scrollbar-gutter: stable;
-}
-
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-</style>
-
-<style>
-/* Gemeinsam für die Teile der Ticket-Details (Auftrag, Dateien). Nicht `scoped`: eigene Komponenten. */
-.ticket-details .section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-}
-
-.ticket-details .section:last-child {
-  padding-bottom: 0;
-}
-
-.ticket-details .section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.ticket-details h3 {
-  margin: 0;
-  font-size: var(--text-m);
-  font-weight: 600;
-}
-
-.ticket-details .count {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ticket-details .mono {
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-/* Zeilen: Kriterien und Dateien. Hover hebt die ganze Zeile. */
-.ticket-details .rows {
-  display: flex;
-  flex-direction: column;
-  margin: 0 -6px;
-  padding: 0;
-  list-style: none;
-}
-
-.ticket-details .rows li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0 6px;
-  border-radius: var(--radius-s);
-}
-
-.ticket-details .rows li:hover,
-.ticket-details .rows li:focus-within {
-  background: var(--hover);
-}
-
-.ticket-details .rows li > .row-action {
-  color: var(--hidden);
-}
-
-.ticket-details .rows li:hover > .row-action,
-.ticket-details .rows li:focus-within > .row-action {
-  color: var(--muted);
-}
-
-.ticket-details .rows li > .row-action:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--line);
-}
-
-.ticket-details .rows .reference {
-  flex: 1;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  padding: 6px 0;
-  line-height: 20px;
-}
-
-.ticket-details .rows .reference .ui-icon {
-  margin-top: 2px;
-  color: var(--muted);
-}
-
-.ticket-details .manual {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-
-.ticket-details .manual input {
-  flex: 1;
-  min-width: 0;
 }
 </style>

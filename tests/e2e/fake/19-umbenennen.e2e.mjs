@@ -1,18 +1,17 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, keys, test, waitUntil } from '../support/harness.mjs'
+import { Key, expect, find, keys, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, sessionHeading, backToGrid } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Umbenennen', () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const agentsFile = join(root, 'agents.json')
     const sessionId = '00000000-0000-4000-8000-000000000003'
-    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'),
-      `${sessionId}.jsonl`)
+    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const pencilOf = (title) => find('.rename', tileOf(title))
     const nameField = () => find('.rename-dialog input')
@@ -49,8 +48,7 @@ nordlicht(({ openProject }) => {
         return host.contextMenu.items()
       }
       try {
-        expect(await menuOf(sessionTitles.review))
-          .toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
+        expect(await menuOf(sessionTitles.review)).toContainEqual(['Umbenennen: Im Terminal /rename tippen.', false])
       } finally {
         await host.contextMenu.restore()
       }
@@ -58,29 +56,39 @@ nordlicht(({ openProject }) => {
 
     test('tippt /rename in das Terminal der App, aus Kopfzeile und Kachel', async () => {
       const label = 'Startseite entwerfen'
-      await writeFile(join(root, 'eingabeumbenennen.json'),
-        JSON.stringify([join(root, 'eingabe-umbenennen'), transcript, agentsFile, label]))
-      const agent = { sessionId, id: 'eingabeumbenennen', name: label, kind: 'background',
-        status: 'idle', cwd: project, startedAt: Date.now() }
+      await writeFile(
+        join(root, 'eingabeumbenennen.json'),
+        JSON.stringify([join(root, 'eingabe-umbenennen'), transcript, agentsFile, label])
+      )
+      const agent = {
+        sessionId,
+        id: 'eingabeumbenennen',
+        name: label,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
       await openProject()
       await find('.live', tileOf(sessionTitles.finished)).click()
-      const pencil = find('header .rename')
-      // *frei* gilt erst nach fünf Sekunden.
-      await expect(pencil).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
+      // Umbenennen steht im ⋯-Menü der Kopfzeile (app-rahmen/38); *frei* gilt erst nach fünf Sekunden.
+      const pencil = find('[role="menuitem"]=Umbenennen …')
+      // Das offene Menü folgt dem Stand: Der Eintrag wird bedienbar, ohne es neu zu öffnen.
+      await find('header.bar button.pane-more').click()
+      await expect(pencil).toBeVisible()
+      await expect(pencil).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
       await pencil.click()
       await enterName('Aus der Kopfzeile')
       await expect(find('h1=Aus der Kopfzeile')).toBeVisible()
       expect(await received()).toBe('/rename Aus der Kopfzeile\r')
 
       await backToGrid()
-      await expect(pencilOf('Aus der Kopfzeile'))
-        .toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
+      await expect(pencilOf('Aus der Kopfzeile')).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
       await pencilOf('Aus der Kopfzeile').click()
       await enterName('Aus der Kachel')
       await expect(sessionHeading('Aus der Kachel')).toBeVisible()
-      expect(await received())
-        .toBe('/rename Aus der Kopfzeile\r/rename Aus der Kachel\r')
+      expect(await received()).toBe('/rename Aus der Kopfzeile\r/rename Aus der Kachel\r')
     })
   })
 })

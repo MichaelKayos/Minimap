@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedAgent, SessionId } from '../../../../src/shared/claude/claude-cli'
-import { track, visibleState, type TrackedActivity } from '../../../../src/shared/sessions/listed-activity'
+import type { ListedAgent, SessionId } from '@src/shared/claude/claude-cli'
+import { track, visibleState, type TrackedActivity } from '@src/shared/sessions/listed-activity'
 
 const listed = (fields: Partial<ListedAgent>): ListedAgent => ({ sessionId: 's1' as SessionId, ...fields })
 
@@ -21,10 +21,12 @@ describe('track', () => {
 
   it('liest Ort, Ordner, Start und nur einen vergebenen Namen', () => {
     const attachId = 'kurz' as ListedAgent['attachId']
-    expect(track(listed({ kind: 'background', attachId, name: 'kurz', cwd: '/p', startedAt: 42 }), undefined, 0))
-      .toEqual({ location: 'background', attachId, cwd: '/p', runningSince: 42, name: undefined })
-    expect(track(listed({ kind: 'interactive', name: 'Mein Name', cwd: 7, startedAt: '42' }), undefined, 0))
-      .toMatchObject({ location: 'terminal', cwd: undefined, runningSince: undefined, name: 'Mein Name' })
+    expect(
+      track(listed({ kind: 'background', attachId, name: 'kurz', cwd: '/p', startedAt: 42 }), undefined, 0)
+    ).toEqual({ location: 'background', attachId, cwd: '/p', runningSince: 42, name: undefined })
+    expect(
+      track(listed({ kind: 'interactive', name: 'Mein Name', cwd: 7, startedAt: '42' }), undefined, 0)
+    ).toMatchObject({ location: 'terminal', cwd: undefined, runningSince: undefined, name: 'Mein Name' })
   })
 
   it('zeigt bei idle erst nach 5 Sekunden am Stück frei, bis dahin den bisherigen Status', () => {
@@ -42,7 +44,21 @@ describe('visibleState', () => {
     const a: TrackedActivity = { status: 'running', location: 'terminal', cwd: '/a', idleSince: 1 }
     const b: TrackedActivity = { status: 'free', location: 'background', name: 'B' }
     expect(visibleState(undefined)).toBe('')
-    expect(visibleState(new Map([['a', a], ['b', b]]))).toBe(visibleState(new Map([['b', b], ['a', { ...a, cwd: '/x', idleSince: 9 }]])))
+    expect(
+      visibleState(
+        new Map([
+          ['a', a],
+          ['b', b]
+        ])
+      )
+    ).toBe(
+      visibleState(
+        new Map([
+          ['b', b],
+          ['a', { ...a, cwd: '/x', idleSince: 9 }]
+        ])
+      )
+    )
     expect(visibleState(new Map([['a', a]]))).not.toBe(visibleState(new Map([['a', { ...a, waitingFor: 'x' }]])))
   })
 })

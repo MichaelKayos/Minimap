@@ -2,6 +2,8 @@
  * Hinweise und Abschnitte der Ticket-Details als reine Funktionen, damit Tests
  * sie ohne Oberfläche prüfen können.
  */
+import { m } from '../composables/use-i18n'
+import type { PendingChange } from './ticket-view'
 
 /** Wie ein Hinweis aussieht: Erfolg und Eingabehinweis neutral, Fehler rot und angesagt (workflow-board/26). */
 type NoticeTone = 'success' | 'hint' | 'error'
@@ -9,6 +11,14 @@ type NoticeTone = 'success' | 'hint' | 'error'
 export function noticeTone(notice: { error: boolean; hint?: boolean | undefined }): NoticeTone {
   if (notice.hint) return 'hint'
   return notice.error ? 'error' : 'success'
+}
+
+/** Der Hinweis zu einer nicht gespeicherten Änderung des offenen Tickets. */
+export function pendingNotice(waiting: PendingChange): { text: string; error: boolean } {
+  const text = m().workflow.pending
+  return waiting.reason === 'changed'
+    ? { text: text.conflict(waiting.description), error: true }
+    : { text: text.failed(waiting.description, m().workflow.ticket.writeFailed(waiting.message ?? '')), error: true }
 }
 
 /**
@@ -57,5 +67,8 @@ export function commentItems(text: string): string[] {
     }
     return items
   }
-  return trimmed.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean)
+  return trimmed
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
 }

@@ -1,20 +1,14 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { Ticket } from '@src/shared/workflow/model'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useDragStore } from '@src/renderer/src/stores/drag'
 import { renderHtml } from '../render.testutil'
-import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
-
-// Die Brücke zum Hauptprozess: Nur die Frage, welche Referenzen es gibt, wird beim Rendern gestellt.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn(() => Promise.resolve({})) }) }) }))
+import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 function ticket(references: string[] = []): Ticket {
-  return {
-    path: '.scratch/alpha/issues/01-t.md', feature: 'alpha', number: '01', title: 'T', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references, sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: ''
-  }
+  return buildTicket({ path: '.scratch/alpha/issues/01-t.md', title: 'T', references })
 }
 const t = useMessages()
 
@@ -37,7 +31,9 @@ describe('TicketReferences', () => {
     expect(html).toContain('<div class="dropzone">')
     expect(html).toContain(`<span>${t.value.workflow.ticket.dropHere}</span>`)
     expect(html).toContain(t.value.workflow.ticket.chooseFile)
-    expect(html).toContain(`<button type="button" class="button quiet">${t.value.workflow.ticket.enterPathToggle}</button>`)
+    expect(html).toContain(
+      `<button type="button" class="button quiet">${t.value.workflow.ticket.enterPathToggle}</button>`
+    )
     expect(html).not.toContain('class="manual"')
   })
 
@@ -46,11 +42,15 @@ describe('TicketReferences', () => {
     expect(html).toContain(`<small class="count">${t.value.workflow.ticket.referenceCount(2)}</small>`)
     expect(html).toContain('<ul class="rows references">')
     expect(html.match(/<li class="">|<li>/g)).toHaveLength(2)
-    expect(html).toContain(`<button type="button" class="text-button reference" title="${t.value.workflow.ticket.openReference('src/a.ts')}">`)
+    expect(html).toContain(
+      `<button type="button" class="text-button reference" title="${t.value.workflow.ticket.openReference('src/a.ts')}">`
+    )
     expect(html).toContain('<span class="mono">src/a.ts</span>')
     expect(html).toContain('<span class="mono">docs/b.md</span>')
     const remove = t.value.workflow.ticket.removeReference('docs/b.md')
-    expect(html).toContain(`<button type="button" class="icon-button row-action" aria-label="${remove}" title="${remove}" disabled>`)
+    expect(html).toContain(
+      `<button type="button" class="icon-button row-action" aria-label="${remove}" title="${remove}" disabled>`
+    )
     expect(html).not.toContain('missing-tag')
   })
 

@@ -1,13 +1,14 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { listFiles } from '../../../../src/main/explorer/file-list'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { listFiles } from '@src/main/explorer/file-list'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 let root: string
-let environment: string
+let environment: AbsolutePath
 /** Verweise auf Dateien, die sich anlegen ließen. Windows braucht dafür Rechte. */
 const fileLinks: string[] = []
 
@@ -27,7 +28,7 @@ async function file(...parts: string[]): Promise<void> {
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-files-')))
-  environment = join(root, 'projekt')
+  environment = absolutePath(join(root, 'projekt'))
   await mkdir(join(root, 'aussen'), { recursive: true })
   await writeFile(join(root, 'aussen', 'geheim.txt'), '')
   await file('README.md')
@@ -68,16 +69,18 @@ async function list(limit?: number, signal?: AbortSignal) {
 describe('listFiles', () => {
   it('nennt jede Datei, ohne Ausnahmen, und folgt keinem Verweis in einen Ordner', async () => {
     const { files, done, truncated } = await list()
-    expect(files.toSorted()).toEqual([
-      '.DS_Store',
-      '.git/HEAD',
-      '.gitignore',
-      'README.md',
-      'node_modules/paket/index.js',
-      'src/tief/noch/tiefer.ts',
-      // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
-      ...fileLinks
-    ].toSorted())
+    expect(files.toSorted()).toEqual(
+      [
+        '.DS_Store',
+        '.git/HEAD',
+        '.gitignore',
+        'README.md',
+        'node_modules/paket/index.js',
+        'src/tief/noch/tiefer.ts',
+        // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
+        ...fileLinks
+      ].toSorted()
+    )
     expect(done).toBe(true)
     expect(truncated).toBe(false)
   })

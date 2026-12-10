@@ -8,8 +8,10 @@ import {
   attachIdFrom,
   backgroundedAttachId,
   backgroundFailure,
+  commandNames,
   newSessionArguments,
-  parseAgents
+  readAgents,
+  versionOf
 } from '../../../shared/claude/claude-cli'
 import { Failed } from '../../../shared/failure'
 import { messages } from '../../../shared/i18n/current'
@@ -32,32 +34,31 @@ export function checkedAttachId(value: string): AttachId {
   return attachId
 }
 
-/** So nennen Meldungen die Befehle. */
-export const commandNames = {
-  list: 'claude agents --json',
-  attachHelp: 'claude attach --help',
-  start: 'claude --bg',
-  resume: 'claude --bg --resume',
-  stop: 'claude stop'
-} as const
-
 export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli {
-  async function listAgents({ includeStopped = false } = {}): Promise<ListedAgent[]> {
+  async function listAgents({
+    includeStopped = false,
+    onUnreadable
+  }: Parameters<ClaudeCli['listAgents']>[0] = {}): Promise<ListedAgent[]> {
     const args = includeStopped ? ['agents', '--json', '--all'] : ['agents', '--json']
     const result = await platform.runClaude(args, { timing: 'agents' })
     if (result.exitCode !== 0) {
       // Ohne die Ausgabe: Sie kann Pfade, Namen oder Zugangsdaten enthalten und landet im Protokoll (A15).
       throw new Error(messages().failures.common.commandFailed(commandNames.list, result.exitCode))
     }
-    return parseAgents(result.stdout, messages())
+    const { agents, unreadable } = readAgents(result.stdout, messages())
+    if (unreadable > 0) onUnreadable?.(unreadable)
+    return agents
   }
 
   return {
     probeList: () => platform.runClaude(['agents', '--json'], { timing: 'agents' }),
     probeAttach: () => platform.runClaude(['attach', '--help']),
+    async version() {
+      const result = await platform.runClaude(['--version'])
+      return result.exitCode === 0 ? versionOf(result.stdout) : undefined
+    },
     listAgents,
-    startInBackground: (input, cwd) =>
-      runInBackground(platform, newSessionArguments(input), cwd, commandNames.start),
+    startInBackground: (input, cwd) => runInBackground(platform, newSessionArguments(input), cwd, commandNames.start),
     async resumeInBackground(sessionId, cwd) {
       const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume)
       return { ...started, copy: announcedCopy(started.output) === started.attachId }
@@ -72,12 +73,6 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
 export function attachCommand(platform: Pick<ClaudeProcess, 'claudeTerminal'>, attachId: AttachId): TerminalCommand {
   return platform.claudeTerminal(['attach', checkedAttachId(attachId)])
 }
-
-/**
- * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
- * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
- */
-export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
 
 /** Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name` nennt den Befehl in der Fehlermeldung. */
 async function runInBackground(

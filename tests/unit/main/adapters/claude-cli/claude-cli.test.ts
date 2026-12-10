@@ -2,13 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters } from '../../../../../src/shared/terminal/vt-control'
-import { attachCommand, checkedAttachId, claudeCli } from '../../../../../src/main/adapters/claude-cli'
+import { stripVTControlCharacters } from '@src/shared/terminal/vt-control'
+import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 
 describe('Fehler von claude agents (A15)', () => {
   it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {
-    const runClaude = vi.fn(async () => ({ stdout: 'Teil der Liste /Users/alice/geheim', stderr: 'Token abc123 abgelaufen', exitCode: 3 }))
-    const error: unknown = await claudeCli({ runClaude }).listAgents().catch((caught: unknown) => caught)
+    const runClaude = vi.fn(async () => ({
+      stdout: 'Teil der Liste /Users/alice/geheim',
+      stderr: 'Token abc123 abgelaufen',
+      exitCode: 3
+    }))
+    const error: unknown = await claudeCli({ runClaude })
+      .listAgents()
+      .catch((caught: unknown) => caught)
     expect(String(error)).toContain('„claude agents --json“ ist gescheitert (Exit-Code 3).')
     expect(String(error)).not.toMatch(/geheim|abc123|Token/)
   })
@@ -17,9 +23,11 @@ describe('Fehler von claude agents (A15)', () => {
 describe('Kurze IDs', () => {
   it('wirft bei einer unpassenden ID', () => {
     expect(checkedAttachId('0b2bcfa8')).toBe('0b2bcfa8')
-    expect(() => checkedAttachId('x;y')).toThrow(expect.objectContaining({
-      failure: { kind: 'invalid-input', message: 'Unerwartete ID: x;y' }
-    }))
+    expect(() => checkedAttachId('x;y')).toThrow(
+      expect.objectContaining({
+        failure: { kind: 'invalid-input', message: 'Unerwartete ID: x;y' }
+      })
+    )
   })
 
   it('prüft die ID auch vor `stop`, `rm` und `attach`', async () => {
@@ -40,7 +48,10 @@ describe('Kurze IDs', () => {
     await cli.stop(attachId)
     await cli.remove(attachId)
     attachCommand({ claudeTerminal }, attachId)
-    expect(runClaude.mock.calls.map(([args]) => args)).toEqual([['stop', '0b2bcfa8'], ['rm', '0b2bcfa8']])
+    expect(runClaude.mock.calls.map(([args]) => args)).toEqual([
+      ['stop', '0b2bcfa8'],
+      ['rm', '0b2bcfa8']
+    ])
     expect(claudeTerminal).toHaveBeenCalledExactlyOnceWith(['attach', '0b2bcfa8'])
   })
 })

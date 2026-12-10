@@ -19,18 +19,16 @@ defineExpose({ height: (): number | undefined => box.value?.offsetHeight })
 </script>
 
 <template>
-  <div
-    id="session-tree-tip"
-    ref="box"
-    class="tip"
-    role="tooltip"
-    :style="{ top: `${top}px`, left: `${left}px` }"
-  >
+  <div id="session-tree-tip" ref="box" class="tip" role="tooltip" :style="{ top: `${top}px`, left: `${left}px` }">
     <strong>{{ node.title }}</strong>
     <span>
-      <span :class="statusClass(node.session.status)" class="status-word">{{ sessionStatusWord(node.session.status) }}</span>
+      <span :class="statusClass(node.session.status)" class="status-word">{{
+        sessionStatusWord(node.session.status)
+      }}</span>
       <template v-if="waitingWord(node.session)"> · {{ waitingWord(node.session) }}</template>
-      <template v-if="node.session.subagents?.length"> · {{ t.sidebar.subagents(node.session.subagents.length) }}</template>
+      <template v-if="node.session.subagents?.length">
+        · {{ t.sidebar.subagents(node.session.subagents.length) }}</template
+      >
     </span>
     <span v-if="node.session.lastMessage" class="last">„{{ node.session.lastMessage }}“</span>
     <span class="hint">{{ t.sidebar.tipHint }}</span>

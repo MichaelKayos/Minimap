@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { CanvasFilePreview } from '../../../../../src/shared/contract/canvas'
-import { createImageUrls } from '../../../../../src/renderer/src/canvas/images'
+import type { CanvasFilePreview } from '@src/shared/contract/canvas'
+import { createImageUrls } from '@src/renderer/src/canvas/images'
 
-const image = (data: Uint8Array): CanvasFilePreview => ({ path: 'p', preview: { kind: 'image', mimeType: 'image/png', data } }) as CanvasFilePreview
-const text: CanvasFilePreview = { path: 'p', preview: { kind: 'text', text: 'x', truncated: false, hash: 'h' } } as CanvasFilePreview
+const image = (data: Uint8Array): CanvasFilePreview =>
+  ({ path: 'p', preview: { kind: 'image', mimeType: 'image/png', data } }) as CanvasFilePreview
+const text: CanvasFilePreview = {
+  path: 'p',
+  preview: { kind: 'text', text: 'x', truncated: false, hash: 'h' }
+} as CanvasFilePreview
 
 function setup() {
   let counter = 0
@@ -15,7 +19,9 @@ function setup() {
 describe('createImageUrls', () => {
   it('legt für jedes Bild eine Adresse an und meldet alle', () => {
     const { urls, create } = setup()
-    expect(urls.sync({ 'a.png': image(new Uint8Array([1])), 'b.png': image(new Uint8Array([2])), 'n.md': text })).toEqual({
+    expect(
+      urls.sync({ 'a.png': image(new Uint8Array([1])), 'b.png': image(new Uint8Array([2])), 'n.md': text })
+    ).toEqual({
       'a.png': 'blob:1',
       'b.png': 'blob:2'
     })

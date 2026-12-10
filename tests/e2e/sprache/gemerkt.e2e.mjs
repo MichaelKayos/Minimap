@@ -3,10 +3,10 @@
 // Neustart weiter (offenes Kriterium in .scratch/app-rahmen/issues/06).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, inPage, restartApp, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, inPage, restartApp, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
-const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
+const settingsFile = join(e2eRoot, 'profile', 'settings.json')
 
 /** Wählt im Menü „Ansicht → Sprache“ den Eintrag mit diesem Namen. */
 const chooseLanguage = (label) => host.menu.chooseRadio(label)

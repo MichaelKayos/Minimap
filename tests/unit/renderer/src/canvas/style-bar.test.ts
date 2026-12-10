@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasEdge, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { common, edgeBarState, fromEndField, labelValue, nodeBarState, toEndField } from '../../../../../src/renderer/src/canvas/style-bar'
+import type { CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
+import {
+  common,
+  edgeBarState,
+  fromEndField,
+  labelValue,
+  nodeBarState,
+  toEndField
+} from '@src/renderer/src/canvas/style-bar'
 
-const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({ id, type: 'text', x: 0, y: 0, width: 10, height: 10, ...extra })
+const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
+  id,
+  type: 'text',
+  x: 0,
+  y: 0,
+  width: 10,
+  height: 10,
+  ...extra
+})
 const edge = (id: string, extra: Partial<CanvasEdge> = {}): CanvasEdge => ({ id, fromNode: 'a', toNode: 'b', ...extra })
 
 describe('common', () => {
@@ -18,10 +33,20 @@ describe('common', () => {
 
 describe('nodeBarState', () => {
   it('zeigt die Standardwerte eines Knotens ohne Stil', () => {
-    expect(nodeBarState([node('a')])).toMatchObject({ color: '', shape: 'rectangle', border: 'solid', align: 'left', hasShape: true, group: undefined })
+    expect(nodeBarState([node('a')])).toMatchObject({
+      color: '',
+      shape: 'rectangle',
+      border: 'solid',
+      align: 'left',
+      hasShape: true,
+      group: undefined
+    })
   })
   it('lässt bei verschiedenen Werten die Anzeige leer', () => {
-    const state = nodeBarState([node('a', { color: '1' }), node('b', { color: '2', styleAttributes: { shape: 'pill' } })])
+    const state = nodeBarState([
+      node('a', { color: '1' }),
+      node('b', { color: '2', styleAttributes: { shape: 'pill' } })
+    ])
     expect(state.color).toBeUndefined()
     expect(state.shape).toBeUndefined()
     expect(state.border).toBe('solid')

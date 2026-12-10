@@ -1,9 +1,43 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lastReply, projectName, sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, expectOnlyWindows, find, findAll, inPage, innerText, keys, page, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  expectOnlyWindows,
+  find,
+  findAll,
+  inPage,
+  innerText,
+  keys,
+  page,
+  test,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, projectCard, explorerRow, sessionHeading, backToGrid, listBack, sidebarTab, treeRow, listEntry, endedButton, openFolder, startTitle, copyContents, expectWindows, watchFocus, showStartPage, withDialogs, pick, assetShot, capture } from './support/shared.mjs'
+import {
+  project,
+  projectCard,
+  explorerRow,
+  sessionHeading,
+  backToGrid,
+  listBack,
+  sidebarTab,
+  treeRow,
+  listEntry,
+  endedButton,
+  openFolder,
+  startTitle,
+  copyContents,
+  expectWindows,
+  watchFocus,
+  showStartPage,
+  withDialogs,
+  pick,
+  assetShot,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject, start, startPage }) => {
@@ -13,7 +47,9 @@ nordlicht(({ openProject, start, startPage }) => {
     // Erster Start: Logo und zwei Sätze, was Minimap tut und was als Nächstes (L8, U4).
     await expect(find('.start .logo')).toBeVisible()
     await expect(find('.start .intro')).toHaveText(
-      'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.', innerText)
+      'Minimap zeigt alle Sessions von Claude Code in einem Ordner. Öffne einen Ordner, um zu beginnen.',
+      innerText
+    )
     await assetShot('startseite')
     if (process.env.MINIMAP_E2E_SCREENSHOTS) {
       // Der temporäre Pfad kann den lokalen Benutzernamen enthalten.
@@ -72,11 +108,12 @@ nordlicht(({ openProject, start, startPage }) => {
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
 
-      await explorerRow('README.md').click()
+      // Eine Datei im Feld ist ausgegraut (aria-disabled): Playwright klickt sie nur mit `force`, die Maus kann es (app-rahmen/39).
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
       await toggle().click()
-      await explorerRow('README.md').click()
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 
@@ -108,19 +145,23 @@ nordlicht(({ openProject, start, startPage }) => {
     await expect(findAll('.message.assistant li', history)).toHaveCount(2)
     await expect(find('.message.assistant pre span[style*="color"]', history)).toBeVisible()
     // Code-Blöcke haben Zeilennummern, je Block ab 1; der Text daneben nicht.
-    expect(await inPage(() =>
-      [...document.querySelectorAll('[aria-label="Verlauf"] .message.assistant pre')].map((pre) => ({
-        reset: getComputedStyle(pre.querySelector('code')).counterReset,
-        numbers: [...pre.querySelectorAll('.line')]
-          .map((line) => getComputedStyle(line, '::before').content)
-      }))
-    )).toEqual([
+    expect(
+      await inPage(() =>
+        [...document.querySelectorAll('[aria-label="Verlauf"] .message.assistant pre')].map((pre) => ({
+          reset: getComputedStyle(pre.querySelector('code')).counterReset,
+          numbers: [...pre.querySelectorAll('.line')].map((line) => getComputedStyle(line, '::before').content)
+        }))
+      )
+    ).toEqual([
       { reset: 'line 0', numbers: ['counter(line)', 'counter(line)'] },
       { reset: 'line 0', numbers: ['counter(line)'] }
     ])
-    expect(await inPage(() => getComputedStyle(
-      document.querySelector('[aria-label="Verlauf"] .message.assistant li'), '::before').content
-    )).toBe('none')
+    expect(
+      await inPage(
+        () =>
+          getComputedStyle(document.querySelector('[aria-label="Verlauf"] .message.assistant li'), '::before').content
+      )
+    ).toBe('none')
     const copied = await copyContents('[aria-label="Verlauf"] .message.assistant pre')
     expect(copied.trimEnd()).toBe('export const recent = []\nexport const pinned = []')
     const external = await host.mockShell('openUrl')
@@ -128,8 +169,9 @@ nordlicht(({ openProject, start, startPage }) => {
       await external.resolveWith(undefined)
       const address = page().url()
       await find('a=Doku', history).click()
-      await waitUntil(async () => (await external.calls()).length > 0,
-        { timeoutMsg: 'Der Link ging nicht an den Browser.' })
+      await waitUntil(async () => (await external.calls()).length > 0, {
+        timeoutMsg: 'Der Link ging nicht an den Browser.'
+      })
       expect(await external.calls()).toEqual([['https://example.invalid/startseite']])
       expect(page().url()).toBe(address)
     } finally {
@@ -143,28 +185,54 @@ nordlicht(({ openProject, start, startPage }) => {
     await expect(find('h1=Archiv')).toBeVisible()
     await find('button.title', listEntry(sessionTitles.archived)).click()
     await expect(find(`h1=${sessionTitles.archived}`)).toBeVisible()
-    await expect(find('[aria-label="Verlauf"]')).toContainText('Die Skizze hält die Ansichten', innerText)
+    // Sie kommt in ein neues Feld neben der Leseansicht von eben (terminal/35).
+    await expect(find('section.field.active [aria-label="Verlauf"]')).toContainText(
+      'Die Skizze hält die Ansichten',
+      innerText
+    )
     await backToGrid()
     await expect(sessionHeading(sessionTitles.active)).toBeVisible()
   })
 
   test('schließt mit Esc nur die Rückfrage zum Beenden, die Leseansicht bleibt (app-rahmen/34)', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     try {
       // Die arbeitende Session läuft im Hintergrund statt in einem Terminal: Nur dann fragt Beenden.
       const sessionId = '00000000-0000-4000-8000-000000000002'
-      const background = { sessionId, id: 'demo0034', kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
-      await writeFile(agentsFile, JSON.stringify([
-        ...JSON.parse(agents).filter((agent) => agent.sessionId !== sessionId), background]))
+      const background = {
+        sessionId,
+        id: 'demo0034',
+        kind: 'background',
+        status: 'busy',
+        cwd: project,
+        startedAt: Date.now()
+      }
+      await writeFile(
+        agentsFile,
+        JSON.stringify([...JSON.parse(agents).filter((agent) => agent.sessionId !== sessionId), background])
+      )
       await openProject()
       await endedButton().click()
       await find('button.title', listEntry(sessionTitles.finished)).click()
       await expect(find(`h1=${sessionTitles.finished}`)).toBeVisible()
       // Der Hauptprozess liest `agents.json` nur alle 2 s; ein wiederverwendetes Fenster kennt noch den alten Stand.
-      await waitUntil(() => inPage(async (id) => (await window.minimap.sessions.list()).sessions
-        .some((session) => session.id === id && session.status === 'running' && session.location === 'background'), sessionId),
-      { timeoutMsg: 'Der Hauptprozess sieht die Session nicht im Hintergrund laufen.' })
+      // Das Fenster hängt sich gleich selbst an (stores/terminals.ts, syncWithSessions): Dann heißt der Ort `app`.
+      // Für die Rückfrage zählt beides (shared/session.ts, runsInBackground).
+      await waitUntil(
+        () =>
+          inPage(
+            async (id) =>
+              (await window.minimap.sessions.list()).sessions.some(
+                (session) =>
+                  session.id === id &&
+                  session.status === 'running' &&
+                  (session.location === 'background' || session.location === 'app')
+              ),
+            sessionId
+          ),
+        { timeoutMsg: 'Der Hauptprozess sieht die Session nicht im Hintergrund laufen.' }
+      )
       await host.quit()
       const question = find('dialog.quit-question')
       await expect(question).toBeVisible()
@@ -180,24 +248,29 @@ nordlicht(({ openProject, start, startPage }) => {
   })
 
   test('lässt die Stelle stehen, wenn darüber Nachrichten als Markdown erscheinen', async () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const sessionId = '00000000-0000-4000-8000-000000000003'
-    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'),
-      `${sessionId}.jsonl`)
+    const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
     const original = await readFile(transcript, 'utf8')
     const count = 20
     const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
     // Als Markdown ist jede Nachricht anders hoch als im Klartext.
-    const lines = /** @type {object[]} */ (Array.from({ length: count }, (_, index) => ({
-      ...origin,
-      type: 'assistant',
-      message: {
-        role: 'assistant',
-        model: 'claude-sonnet-5-5',
-        content: [{ type: 'text', text: `## Abschnitt ${index + 1}\n\nText\n\n- eins\n- zwei\n\n` +
-          '```ts\nconst wert = 1\n```' }]
-      }
-    })))
+    const lines = /** @type {object[]} */ (
+      Array.from({ length: count }, (_, index) => ({
+        ...origin,
+        type: 'assistant',
+        message: {
+          role: 'assistant',
+          model: 'claude-sonnet-5-5',
+          content: [
+            {
+              type: 'text',
+              text: `## Abschnitt ${index + 1}\n\nText\n\n- eins\n- zwei\n\n` + '```ts\nconst wert = 1\n```'
+            }
+          ]
+        }
+      }))
+    )
     lines.push({ type: 'custom-title', sessionId, customTitle: sessionTitles.finished })
     const plain = () => inPage(() => document.querySelectorAll('.message.plain').length)
     const held = () => inPage(() => window.heldRendering.length)
@@ -220,15 +293,19 @@ nordlicht(({ openProject, start, startPage }) => {
       await waitUntil(async () => (await plain()) === count && (await held()) === 1)
 
       // Die neuesten fünf sind dargestellt, die älteren noch Klartext.
-      await inPage(() => { window.heldRendering.shift()() })
+      await inPage(() => {
+        window.heldRendering.shift()()
+      })
       await waitUntil(async () => (await plain()) === count - 5 && (await held()) === 1)
       // Gelesen wird die älteste dargestellte, mit Klartext darüber.
       const before = await inPage(() => {
         const chat = document.querySelector('[aria-label="Verlauf"]')
         const anchor = document.querySelectorAll('.message')[15]
         chat.scrollTop += anchor.getBoundingClientRect().top - chat.getBoundingClientRect().top - 10
-        return { top: anchor.getBoundingClientRect().top,
-          fromEnd: chat.scrollHeight - chat.scrollTop - chat.clientHeight }
+        return {
+          top: anchor.getBoundingClientRect().top,
+          fromEnd: chat.scrollHeight - chat.scrollTop - chat.clientHeight
+        }
       })
       // Sonst folgte die Ansicht dem Ende.
       expect(before.fromEnd).toBeGreaterThan(40)
@@ -237,8 +314,7 @@ nordlicht(({ openProject, start, startPage }) => {
         await inPage(() => window.heldRendering.splice(0).forEach((deliver) => deliver()))
         return (await plain()) === 0
       })
-      const after = await inPage(() =>
-        document.querySelectorAll('.message')[15].getBoundingClientRect().top)
+      const after = await inPage(() => document.querySelectorAll('.message')[15].getBoundingClientRect().top)
       expect(Math.abs(after - before.top)).toBeLessThan(2)
     } finally {
       await inPage(() => {
@@ -250,13 +326,19 @@ nordlicht(({ openProject, start, startPage }) => {
   })
 
   test('führt beendete Sessions hinter „Beendet“ und bringt eine fortgesetzte ins Raster', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const finishedId = '00000000-0000-4000-8000-000000000003'
     try {
       // Ins Vollbild kommt nur eine Session im Hintergrund.
-      const background = { sessionId: '00000000-0000-4000-8000-000000000002', id: 'demo0021',
-        kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
+      const background = {
+        sessionId: '00000000-0000-4000-8000-000000000002',
+        id: 'demo0021',
+        kind: 'background',
+        status: 'busy',
+        cwd: project,
+        startedAt: Date.now()
+      }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background]))
       await openProject()
       // Weder im Raster noch in den Wegen zu einer anderen Session aus dem Vollbild.
@@ -266,7 +348,7 @@ nordlicht(({ openProject, start, startPage }) => {
       await expect(find('header.bar')).toBeVisible()
       // „Session daneben öffnen“ bietet nur die Sessions des Rasters an.
       await find('.fullscreen:not(.hidden) button.split-session').click()
-      const picker = find('[role="dialog"][aria-label="Session daneben öffnen"]')
+      const picker = find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
       await expect(find('[data-session="00000000-0000-4000-8000-000000000001"]', picker)).toBeVisible()
       await expect(find(`[data-session="${finishedId}"]`, picker)).not.toBeAttached()
       await keys(Key.Escape)
@@ -293,8 +375,14 @@ nordlicht(({ openProject, start, startPage }) => {
       await expect(listEntry(sessionTitles.finished)).toBeVisible()
 
       // Läuft sie danach, verschwindet sie aus der Liste und steht im Raster.
-      const agent = { sessionId: finishedId, id: 'fortgesetzt', kind: 'background', status: 'idle',
-        cwd: project, startedAt: Date.now() }
+      const agent = {
+        sessionId: finishedId,
+        id: 'fortgesetzt',
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), background, agent]))
       await expect(find('p=Keine beendeten Sessions.')).toBeVisible()
       await listBack().click()
@@ -304,5 +392,18 @@ nordlicht(({ openProject, start, startPage }) => {
     } finally {
       await writeFile(agentsFile, agents)
     }
+  })
+
+  test('bringt die Art eines gescheiterten Fortsetzens über das echte IPC in die Oberfläche (technik/164)', async () => {
+    await openProject()
+    await endedButton().click()
+    await expect(listEntry(sessionTitles.finished)).toBeVisible()
+    // Der Ersatz für Claude Code verlangt bei `--bg --resume` die Bestätigung des Ordners.
+    await find('button=Fortsetzen').click()
+    const alert = find('[role="alert"][data-failure-kind]')
+    await expect(alert).toHaveAttribute('data-failure-kind', 'workspace-trust')
+    await expect(alert).toContainText('Claude Code verlangt eine Bestätigung für diesen Ordner.', innerText)
+    await expect(alert).not.toContainText('Das hat nicht geklappt', innerText)
+    await listBack().click()
   })
 })

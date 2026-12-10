@@ -8,14 +8,19 @@ import {
   searchFoldersOf,
   shimTargetOf,
   type ClaudeLaunch
-} from '../../../../../src/main/adapters/platform/win32-launch'
+} from '@src/main/adapters/platform/win32-launch'
 
 /** Die Regeln als Daten, auch für eine zweite Implementierung (technik/93). Pfade sind Windows-Text. */
 interface Rules {
   shimTargetOf: { name: string; text: string; expected: string | null }[]
   searchFoldersOf: { name: string; pathValue: string; home: string; expected: string[] }[]
   /** `files`: Pfad → Inhalt; `null` heißt Datei, die sich nicht lesen lässt. */
-  chooseLaunch: { name: string; folders: string[]; files: Record<string, string | null>; expected: ClaudeLaunch | null }[]
+  chooseLaunch: {
+    name: string
+    folders: string[]
+    files: Record<string, string | null>
+    expected: ClaudeLaunch | null
+  }[]
 }
 
 const rules = JSON.parse(
@@ -89,7 +94,11 @@ describe('claude unter Windows finden', () => {
     const bin = folder()
     writeFileSync(join(bin, 'claude.exe'), '')
 
-    expect(findClaudeLaunch(bin, folder())).toEqual({ found: join(bin, 'claude.exe'), file: join(bin, 'claude.exe'), prefixArgs: [] })
+    expect(findClaudeLaunch(bin, folder())).toEqual({
+      found: join(bin, 'claude.exe'),
+      file: join(bin, 'claude.exe'),
+      prefixArgs: []
+    })
   })
 
   it('startet für claude.cmd aus npm das Skript mit Node, ohne cmd.exe', () => {

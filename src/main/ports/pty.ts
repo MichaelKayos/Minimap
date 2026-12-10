@@ -5,13 +5,10 @@
  * Abschnitt C (`docs/review/tauri-readiness.md`).
  */
 import type { PtyExit } from '../../shared/terminal'
+import type { Disposable } from './disposable'
 
 /** Steht in `shared`, weil der Text dazu (`terminalNotice`) dort entsteht. */
 export type { PtyExit }
-
-interface Disposable {
-  dispose(): void
-}
 
 export interface PtySpawnRequest {
   file: string
@@ -43,7 +40,9 @@ export interface PtyHandle {
   kill(mode: 'hangup' | 'terminate' | 'force'): void
   /**
    * Nur ganze Codepunkte; Stücke dürfen zusammengefasst sein. Ein Zuhörer, der
-   * wirft, hält die anderen nicht auf.
+   * wirft, hält die anderen nicht auf. Der Port bremst nicht: Über rund 25 MB/s
+   * für alle Terminals zusammen kommt die Oberfläche nicht nach, und xterm.js
+   * verwirft Daten (gemessen in terminal/51; entschieden am 10. Dezember 2026).
    */
   onData(listener: (text: string) => void): Disposable
   /**

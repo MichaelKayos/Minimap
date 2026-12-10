@@ -1,0 +1,77 @@
+{
+  "$comment": "Was nach dem harten Beenden (force) eines Terminals über die Login-Shell noch lebt (terminal/52, terminal/25), sprachneutral. Gemessen mit `npm run test:pty` (`tests/unit/main/adapters/platform/process-tree.unix.pty.test.ts`): echte Login-Shell (-l -i -c) in echtem node-pty, die Startzeile aus `claudeTerminal`, noch nicht aufgelöst. `claude` ist ein Ersatz-Programm unter einem Pfad mit Leerzeichen: Es startet ein Kind (`sleep`), schreibt seine PID, die des Kinds und die seines Elternprozesses, gibt jedes Argument in eckigen Klammern aus und wartet. claude: program (liegt im PATH), alias oder function (in der Startdatei der Shell, das Programm liegt nicht im PATH). hangup: default, oder ignored (claude und Kind ignorieren SIGHUP, wie ein Programm, das sich vom Terminal löst). exitTrap: Die Startdatei setzt `trap … EXIT`; dann ersetzt bash sich beim letzten Befehl nicht von selbst. Erwartung: replacesShell (claude hat die Shell ersetzt, sein Elternprozess ist die App), remains (wer 300 ms nach dem Ende noch lebt: claude, child). fish als Login-Shell gibt es hier nicht: Die App fragt dann bash (`linux-shell.json`). Fehlt eine Shell auf dem Rechner, wird ihr Fall übersprungen. Gemessen am 10.12.2026 mit bash 5.2.21 unter Linux; zsh gemessen am 10.12.2026 in der CI unter macOS (Lauf 48522096415): Beim Alias ersetzt zsh sich selbst wie bash.",
+  "args": ["attach", "a b", "it's", "$HOME `x`"],
+  "cases": [
+    {
+      "name": "bash, Programm: claude ersetzt die Shell, nach force lebt nichts mehr",
+      "shell": "bash",
+      "claude": "program",
+      "hangup": "default",
+      "expected": { "replacesShell": true, "remains": [] }
+    },
+    {
+      "name": "bash, Programm, das SIGHUP ignoriert: claude ist weg, sein Kind bleibt (Lücke bis zum Beenden der Sitzung, terminal/25)",
+      "shell": "bash",
+      "claude": "program",
+      "hangup": "ignored",
+      "expected": { "replacesShell": true, "remains": ["child"] }
+    },
+    {
+      "name": "bash, Alias: kein exec, aber bash 5.2 ersetzt sich beim letzten Befehl selbst; nach force lebt nichts mehr",
+      "shell": "bash",
+      "claude": "alias",
+      "hangup": "default",
+      "expected": { "replacesShell": true, "remains": [] }
+    },
+    {
+      "name": "bash, Funktion: kein exec, die Shell bleibt Elternprozess; nach force lebt nichts mehr",
+      "shell": "bash",
+      "claude": "function",
+      "hangup": "default",
+      "expected": { "replacesShell": false, "remains": [] }
+    },
+    {
+      "name": "bash, Alias, der SIGHUP ignoriert: claude ist weg, sein Kind bleibt (Lücke bis zum Beenden der Sitzung, terminal/25)",
+      "shell": "bash",
+      "claude": "alias",
+      "hangup": "ignored",
+      "expected": { "replacesShell": true, "remains": ["child"] }
+    },
+    {
+      "name": "bash, Funktion, die SIGHUP ignoriert: claude und Kind bleiben (Lücke bis zum Beenden der Sitzung, terminal/25)",
+      "shell": "bash",
+      "claude": "function",
+      "hangup": "ignored",
+      "expected": { "replacesShell": false, "remains": ["claude", "child"] }
+    },
+    {
+      "name": "bash mit EXIT-Trap in der Startdatei, Programm, das SIGHUP ignoriert: exec ersetzt die Shell trotzdem, claude ist weg",
+      "shell": "bash",
+      "claude": "program",
+      "hangup": "ignored",
+      "exitTrap": true,
+      "expected": { "replacesShell": true, "remains": ["child"] }
+    },
+    {
+      "name": "zsh, Programm: claude ersetzt die Shell, nach force lebt nichts mehr",
+      "shell": "zsh",
+      "claude": "program",
+      "hangup": "default",
+      "expected": { "replacesShell": true, "remains": [] }
+    },
+    {
+      "name": "zsh, Alias: zsh ersetzt sich beim letzten Befehl selbst, nach force lebt nichts mehr",
+      "shell": "zsh",
+      "claude": "alias",
+      "hangup": "default",
+      "expected": { "replacesShell": true, "remains": [] }
+    },
+    {
+      "name": "zsh, Funktion: kein exec, nach force lebt nichts mehr",
+      "shell": "zsh",
+      "claude": "function",
+      "hangup": "default",
+      "expected": { "replacesShell": false, "remains": [] }
+    }
+  ]
+}

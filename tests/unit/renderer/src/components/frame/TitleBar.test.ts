@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
-import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
-import { useViewHistoryStore } from '../../../../../../src/renderer/src/stores/view-history'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
-import TitleBar from '../../../../../../src/renderer/src/components/frame/TitleBar.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import type { View } from '@src/renderer/src/frame/view-history'
+import TitleBar from '@src/renderer/src/components/frame/TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
 
@@ -16,7 +16,9 @@ afterEach(() => {
   unmount = undefined
 })
 
-function mountBar(options: { environment?: Environment; host?: 'win32' | 'darwin' | 'linux'; language?: 'de' | 'en' } = {}) {
+function mountBar(
+  options: { environment?: Environment; host?: 'win32' | 'darwin' | 'linux'; language?: 'de' | 'en' } = {}
+) {
   const mounted = mountWithApp(TitleBar, {
     props: options.environment ? { environment: options.environment } : {},
     attach: true,
@@ -65,7 +67,13 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
     // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29); die Suche steht im Explorer.
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'bar-button', 'bar-button', 'switch'])
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual([
+      'bar-button',
+      'bar-button',
+      'bar-button',
+      'bar-button',
+      'switch'
+    ])
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
     expect(wrapper.find('button.search').exists()).toBe(false)
   })
@@ -102,7 +110,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     const toggle = wrapper.get('.sidebar-toggle')
     expect(wrapper.get('header').classes()).not.toContain('side-closed')
 
-    sidebar.collapsed = true
+    sidebar.setCollapsed(true)
     await nextTick()
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('header').classes()).toContain('side-closed')
@@ -129,7 +137,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(forward.attributes('disabled')).toBeDefined()
 
     const history = useViewHistoryStore()
-    const show = vi.fn(() => Promise.resolve())
+    const show = vi.fn(() => Promise.resolve(true))
     let now: View = { kind: 'features' }
     history.attach({ resolves: () => true, show, current: () => now })
     history.record({ kind: 'grid' })
@@ -155,7 +163,10 @@ describe('TitleBar (app-rahmen/28)', () => {
 
   it('Alt allein öffnet das Menü am Knopf; AltGr, Alt mit Taste und Alt mit Maus nicht', async () => {
     const { wrapper, api } = mountBar({ environment })
-    vi.spyOn(wrapper.get('button[aria-haspopup="menu"]').element, 'getBoundingClientRect').mockReturnValue({ left: 6, bottom: 35 } as DOMRect)
+    vi.spyOn(wrapper.get('button[aria-haspopup="menu"]').element, 'getBoundingClientRect').mockReturnValue({
+      left: 6,
+      bottom: 35
+    } as DOMRect)
 
     key('keydown', { key: 'Alt', altKey: true })
     key('keyup', { key: 'Alt' })

@@ -1,5 +1,13 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
-import { isHtmlFile, PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import {
+  isHtmlFile,
+  PREVIEW_HTML_BYTES,
+  PREVIEW_IMAGE_BYTES,
+  PREVIEW_TEXT_BYTES,
+  previewClassOf,
+  type FilePreview
+} from '../../shared/explorer'
 import { decodeText, stripBom } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 
@@ -7,13 +15,20 @@ const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
 
 /** Was die Vorschau zeigt, wenn `readBytes` keine Bytes liefert. */
-async function withoutBytes(files: EnvironmentFiles, environmentPath: string, entry: string, reason: BytesRefusal['reason']): Promise<FilePreview> {
+async function withoutBytes(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
+  reason: BytesRefusal['reason']
+): Promise<FilePreview> {
   switch (reason) {
     case 'missing':
       return missing
     // Nur ein Verweis nach außen heißt so; ein Pfad hinaus findet nichts.
     case 'outside':
-      return (await files.kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
+      return (await files.kind(environmentPath, entry, { follow: false })) === 'link'
+        ? { kind: 'unavailable', reason: 'outside' }
+        : missing
     // Ein Ordner fehlt als Datei; aus einer Pipe oder einem Gerät liest die App nicht.
     case 'not-a-file':
       return (await files.kind(environmentPath, entry)) === 'folder' ? missing : noPreview
@@ -29,12 +44,17 @@ async function withoutBytes(files: EnvironmentFiles, environmentPath: string, en
  * aufgelöstes Ziel in der Umgebung liegt; wird es dabei zum Verweis, öffnet
  * die App es nicht. Die Art bestimmt der Name im Baum, nicht der des Ziels.
  */
-export async function readPreview(files: EnvironmentFiles, environmentPath: string, entry: unknown): Promise<FilePreview> {
-  if (typeof entry !== 'string') return missing
+export async function readPreview(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath
+): Promise<FilePreview> {
   const preview = previewClassOf(entry)
   if (preview.kind === 'image') {
     const read = await files.readBytes(environmentPath, entry, PREVIEW_IMAGE_BYTES)
-    return 'reason' in read ? withoutBytes(files, environmentPath, entry, read.reason) : { kind: 'image', mimeType: preview.mimeType, data: read.data }
+    return 'reason' in read
+      ? withoutBytes(files, environmentPath, entry, read.reason)
+      : { kind: 'image', mimeType: preview.mimeType, data: read.data }
   }
   if (preview.kind === 'no-text') {
     // Nichts zu lesen, aber ob es sie gibt, zählt.

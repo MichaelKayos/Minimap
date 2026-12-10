@@ -2,6 +2,8 @@
  * Der Datei-Baum der Umgebung. Alle Pfade sind relativ zur Umgebung und mit `/`
  * getrennt. `''` ist die Umgebung selbst.
  */
+import type { PaneId } from './pane'
+
 export function childPath(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name
 }
@@ -89,20 +91,17 @@ export type FilePreview =
    */
   | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
 
-/** Die Hälften des Hauptbereichs: Jede hat ihre eigene Vorschau. */
-export type PreviewSlot = 'primary' | 'secondary'
-
 /** Der Stand der offenen Vorschau. */
 export interface PreviewUpdate {
-  /** In welcher Hälfte die Vorschau steht. */
-  slot: PreviewSlot
+  /** In welchem Feld die Vorschau steht: seine ID (`shared/pane.ts`). */
+  slot: PaneId
   path: string
   preview: FilePreview
 }
 
 /** Ein Link aus der HTML-Vorschau in `slot` mit `path`, noch nicht geöffnet (html-vorschau 4.3). */
 export interface PreviewLinkRequest {
-  slot: PreviewSlot
+  slot: PaneId
   path: string
   address: string
 }
@@ -147,7 +146,9 @@ export interface FileSearchChunk extends FileListChunk {
  */
 export function sortEntries(entries: readonly ExplorerEntry[], locale: string): ExplorerEntry[] {
   const byName = new Intl.Collator(locale, { numeric: true }).compare
-  return [...entries].sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name))
+  return [...entries].sort(
+    (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name)
+  )
 }
 
 /** Die Bildarten, die die Vorschau zeigt, nach Endung. */

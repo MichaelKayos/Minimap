@@ -40,8 +40,13 @@ onUnmounted(() => {
           <RenameButton :session="session" />
           <ResumeButton :session="session" />
         </div>
-        <p v-if="terminals.resumeFailures.get(session.id)" class="failure" role="alert">
-          {{ t.sessionDialogs.resume.failed(terminals.resumeFailures.get(session.id) ?? '') }}
+        <p
+          v-if="terminals.resumeFailures.get(session.id)"
+          class="failure"
+          role="alert"
+          :data-failure-kind="terminals.resumeFailures.get(session.id)?.kind"
+        >
+          {{ t.sessionDialogs.resume.failed(terminals.resumeFailures.get(session.id)?.message ?? '') }}
         </p>
       </div>
     </template>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { submitLabel as submitKey } from '../../start/setup-state'
+import { submitLabel as submitKey } from '../../setup/setup-state'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 
 /**
@@ -47,7 +47,9 @@ const showPlay = computed(() => startNow.value && !props.busy)
       :disabled="busy"
     />
     <div class="buttons">
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
+        {{ t.setup.dialog.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
       <button type="submit" class="button primary" :disabled="!canSubmit">
         <AppIcon v-if="showPlay" name="play" />

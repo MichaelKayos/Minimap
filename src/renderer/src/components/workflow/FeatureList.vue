@@ -7,7 +7,7 @@
  * in einem Abschnitt „Epics“ über „Weitere Features“; ein Klick öffnet das Epic:
  * dieselbe Seite mit nur seinen Features. Mit Suchbegriff ist die Übersicht flach.
  */
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import {
   epicCardOf,
   epicCards,
@@ -21,26 +21,27 @@ import {
   type BacklogSection as SectionId
 } from '../../../../shared/workflow/backlog'
 import type { Feature } from '../../../../shared/workflow/model'
-import { appShortcut as shortcut } from '../../app/shortcut'
-import { useWindowKey } from '../../composables/use-window-key'
+import { useKeys } from '../../composables/use-keys'
 import { useMessages } from '../../composables/use-i18n'
 import { useBacklogSectionsStore } from '../../stores/backlog-sections'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import AppIcon from '../ui/AppIcon.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import BacklogSection from './BacklogSection.vue'
 import EpicRow from './EpicRow.vue'
 import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 import {
   featureStats,
-  isSearchKey,
   openTotal as openTotalOf,
   rootNotices,
   shownFeatures,
   sunsetCount as sunsetCountOf,
   visibleFeatures
-} from './feature-list'
+} from '../../workflow/feature-list'
 import FeatureFilters from './FeatureFilters.vue'
 import FeatureListEmpty from './FeatureListEmpty.vue'
 import FeatureProblems from './FeatureProblems.vue'
@@ -49,17 +50,20 @@ import FeatureRows from './FeatureRows.vue'
 /** `environmentPath`: Bezug für die gemerkten Abschnitte; ohne sie gilt der Zustand nur, solange die Ansicht offen ist. */
 const props = defineProps<{ environmentPath?: string | undefined }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 const search = useTemplateRef('search')
 
 /** Eingestellte nur mit „Eingestellte zeigen“. */
-const visible = computed(() => visibleFeatures(workflow.features, workflow.showSunset))
-const sunsetCount = computed(() => sunsetCountOf(workflow.features))
-const searching = computed(() => workflow.featureQuery.trim() !== '')
+const visible = computed(() => visibleFeatures(board.features, navigation.showSunset))
+const sunsetCount = computed(() => sunsetCountOf(board.features))
+const searching = computed(() => navigation.featureQuery.trim() !== '')
 
 /** Zähler je sichtbarem Feature, einmal gerechnet (`featureStats`). */
-const stats = computed(() => featureStats(visible.value, workflow.ticketsOf, workflow.tickets))
+const stats = computed(() => featureStats(visible.value, board.ticketsOf, board.tickets))
 
 /** Offene Tickets der sichtbaren Features, für die Kopfzeile. */
 const openTotal = computed(() => openTotalOf(stats.value))
@@ -68,53 +72,57 @@ const openTotal = computed(() => openTotalOf(stats.value))
  * Epics gibt es erst, wenn die Konfiguration gelesen ist: Davor stehen alle
  * Features flach da, statt kurz als Epics ohne Eintrag.
  */
-const epics = computed(() => workflow.config?.epics ?? [])
+const epics = computed(() => board.config?.epics ?? [])
 const input = computed<BacklogInput>(() => ({
-  features: workflow.features,
+  features: board.features,
   epics: epics.value,
-  showSunset: workflow.showSunset,
+  showSunset: navigation.showSunset,
   figuresOf: (id) => stats.value.get(id),
-  attentionOf: workflow.attentionOf
+  attentionOf: boardSessions.attentionOf
 }))
-const cards = computed(() => (workflow.config ? epicCards(input.value) : []))
+const cards = computed(() => (board.config ? epicCards(input.value) : []))
 const epicMode = computed(() => cards.value.length > 0)
 
-/** Das geöffnete Epic; `workflow.backEpic` gibt es erst mit Stand und Konfiguration, und nur solange das Epic besteht. */
+/** Das geöffnete Epic; `navigation.backEpic` gibt es erst mit Stand und Konfiguration, und nur solange das Epic besteht. */
 const openCard = computed(() => {
-  const id = workflow.backEpic?.id
-  return id && workflow.view === 'features' ? epicCardOf(input.value, id) : undefined
+  const id = navigation.backEpic?.id
+  return id && board.view === 'features' ? epicCardOf(input.value, id) : undefined
 })
-const epicSunsetCount = computed(() => workflow.features.filter((one) => one.epic === openCard.value?.id && one.sunset).length)
+const epicSunsetCount = computed(
+  () => board.features.filter((one) => one.epic === openCard.value?.id && one.sunset).length
+)
 
 /** Ohne Epics wie heute: eine flache Liste, nach Dringlichkeit. */
-const plain = computed(() => shownFeatures(visible.value, workflow.featureQuery, workflow.attentionOf))
-const found = computed(() => searchBacklog(input.value, workflow.featureQuery))
-const inEpic = computed(() => (openCard.value ? searchEpic(openCard.value, workflow.featureQuery) : []))
-const loose = computed(() => looseFeatures(visible.value, workflow.attentionOf))
+const plain = computed(() => shownFeatures(visible.value, navigation.featureQuery, boardSessions.attentionOf))
+const found = computed(() => searchBacklog(input.value, navigation.featureQuery))
+const inEpic = computed(() => (openCard.value ? searchEpic(openCard.value, navigation.featureQuery) : []))
+const loose = computed(() => looseFeatures(visible.value, boardSessions.attentionOf))
 const epicFeatures = computed(() => visible.value.filter((feature) => feature.epic))
 const needsYou = computed(() =>
-  epicMode.value && !searching.value && !openCard.value ? needsYouEntries(visible.value, epics.value, workflow.attentionOf) : [])
+  epicMode.value && !searching.value && !openCard.value
+    ? needsYouEntries(visible.value, epics.value, boardSessions.attentionOf)
+    : []
+)
 const epicTitleOf = (feature: Feature): string | undefined => epicLabel(feature, epics.value)
 
 /** Enter in der Suche öffnet den ersten Treffer. */
 function openFirst(): void {
   if (openCard.value) {
     const first = inEpic.value[0]
-    if (first) workflow.showBoard(first.id)
+    if (first) navigation.showBoard(first.id)
   } else if (epicMode.value) {
     const [epic] = found.value.epics
     const [first] = found.value.features
-    if (epic) workflow.showEpic(epic.id)
-    else if (first) workflow.showBoard(first.id)
+    if (epic) navigation.showEpic(epic.id)
+    else if (first) navigation.showBoard(first.id)
   } else {
     const first = plain.value[0]
-    if (first) workflow.showBoard(first.id)
+    if (first) navigation.showBoard(first.id)
   }
 }
 
 /* Die eingeklappten Abschnitte, je Umgebung gemerkt (Entscheidung 5, technik/144). */
 const backlogSections = useBacklogSectionsStore()
-onMounted(() => backlogSections.follow())
 const collapsed = computed(() => backlogSections.collapsedOf(props.environmentPath))
 
 function toggle(section: SectionId): void {
@@ -122,14 +130,15 @@ function toggle(section: SectionId): void {
 }
 
 /* Hinweise zum Basisordner: Fehler gerahmt in Rot; ein fehlender Ordner ruhig, ohne Features im leeren Zustand. */
-const notices = computed(() => rootNotices(workflow.snapshot, workflow.features.length))
+const notices = computed(() => rootNotices(board.snapshot, board.features.length))
 const missingInEmpty = computed(() => notices.value.missingInEmpty)
 
-const configureTitle = computed(() => (workflow.config ? undefined : t.value.workflow.features.configureLoading))
+const configureTitle = computed(() => (board.config ? undefined : t.value.workflow.features.configureLoading))
 /** Über der Liste: beim Suchen die Treffer, sonst (nur für Screenreader) die Zahl der Features. */
 const listHeading = computed(() => {
   const words = t.value.workflow.features
-  if (openCard.value) return searching.value ? words.epics.shownInEpic(inEpic.value.length) : words.count(openCard.value.members.length)
+  if (openCard.value)
+    return searching.value ? words.epics.shownInEpic(inEpic.value.length) : words.count(openCard.value.members.length)
   if (!searching.value) return words.count(visible.value.length)
   return epicMode.value
     ? words.epics.hits(found.value.epics.length, found.value.features.length)
@@ -141,51 +150,60 @@ const searchLabel = computed(() => {
 })
 
 function configure(): void {
-  if (workflow.config) workflow.configOpen = true
+  if (board.config) workflowDialogs.show({ kind: 'config' })
 }
 
 /* Epics anlegen, eintragen, bearbeiten und Features zuordnen (workflow-board/50): erst, wenn die Konfiguration gelesen ist. */
 function newEpic(): void {
-  if (workflow.config) workflow.epicDialog = { kind: 'new' }
+  if (board.config) workflowDialogs.openEpic({ kind: 'new' })
 }
 function registerEpic(id: string): void {
-  if (workflow.config) workflow.epicDialog = { kind: 'register', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'register', id })
 }
 function editEpic(id: string): void {
-  if (workflow.config) workflow.epicDialog = { kind: 'edit', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'edit', id })
 }
 function assignInto(id: string): void {
-  if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'assign', id })
 }
 
-/* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Overlay darüber liegt. */
-function onKey(event: KeyboardEvent): void {
-  if (!isSearchKey(event, event[shortcut.modifier]) || !search.value) return
-  event.preventDefault()
-  search.value.focus()
-  search.value.select()
-}
-
-useWindowKey(onKey)
+/*
+ * Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Overlay darüber liegt.
+ * Hat schon jemand die Taste genommen (die Session-Suche der Seitenleiste, sessions/42), bleibt sie dort.
+ */
+useKeys({
+  'features-search': () => {
+    if (!search.value) return false
+    search.value.focus()
+    search.value.select()
+  }
+})
 </script>
 
 <template>
-  <section class="workflow-page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
+  <section class="page features" :class="{ 'epic-page has-back': openCard }" aria-labelledby="features-title">
     <header v-if="openCard">
-      <button type="button" class="button quiet back" :title="t.workflow.board.backTitle" @click="workflow.showFeatures()">
+      <button
+        type="button"
+        class="button quiet back back-link"
+        :title="t.workflow.board.backTitle"
+        @click="navigation.showFeatures()"
+      >
         <AppIcon name="back" /> {{ t.workflow.board.back }}
       </button>
       <div class="title-row">
         <div class="heading">
           <div class="name-line">
-            <h1 id="features-title" tabindex="-1" :class="openCard.listed ? undefined : 'epic-id'">{{ openCard.title }}</h1>
+            <h1 id="features-title" tabindex="-1" class="page-title" :class="{ 'epic-id': !openCard.listed }">
+              {{ openCard.title }}
+            </h1>
             <button
               v-if="openCard.listed"
               type="button"
-              class="icon-button edit"
+              class="icon-button square edit"
               :aria-label="t.workflow.features.epics.editLabel"
               :title="t.workflow.features.epics.editLabel"
-              :aria-disabled="!workflow.config || undefined"
+              :aria-disabled="!board.config || undefined"
               @click="editEpic(openCard.id)"
             >
               <AppIcon name="rename" />
@@ -201,7 +219,9 @@ useWindowKey(onKey)
             </template>
           </p>
           <p v-if="openCard.listed && openCard.description" class="page-description">{{ openCard.description }}</p>
-          <p v-else-if="!openCard.listed" class="page-description">{{ t.workflow.features.epics.unlistedPage(openCard.featureCount) }}</p>
+          <p v-else-if="!openCard.listed" class="page-description">
+            {{ t.workflow.features.epics.unlistedPage(openCard.featureCount) }}
+          </p>
           <div v-if="openCard.members.length" class="epic-summary">
             <EpicChips :attention="openCard.sums" class="summary-chips" />
             <EpicStand :sums="openCard.sums" />
@@ -209,13 +229,26 @@ useWindowKey(onKey)
         </div>
         <!-- Neben „Neues Feature“ immer „Features zuordnen …“; ein nicht eingetragenes Epic lässt sich hier eintragen (Entscheidung 18). -->
         <div class="actions">
-          <button v-if="!openCard.listed" type="button" class="button" :aria-disabled="!workflow.config" :title="configureTitle" @click="registerEpic(openCard.id)">
+          <button
+            v-if="!openCard.listed"
+            type="button"
+            class="button"
+            :aria-disabled="!board.config"
+            :title="configureTitle"
+            @click="registerEpic(openCard.id)"
+          >
             {{ t.workflow.features.epics.register }}
           </button>
-          <button type="button" class="button quiet" :aria-disabled="!workflow.config" :title="configureTitle" @click="assignInto(openCard.id)">
+          <button
+            type="button"
+            class="button quiet"
+            :aria-disabled="!board.config"
+            :title="configureTitle"
+            @click="assignInto(openCard.id)"
+          >
             {{ t.workflow.features.epics.assign }}
           </button>
-          <button type="button" class="button" @click="workflow.openNewFeature(openCard.id)">
+          <button type="button" class="button" @click="workflowDialogs.openNewFeature(openCard.id)">
             <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
         </div>
@@ -224,10 +257,10 @@ useWindowKey(onKey)
     <header v-else>
       <div class="title-row">
         <div class="heading">
-          <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
-          <p v-if="workflow.snapshot" class="meta">
+          <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
+          <p v-if="board.snapshot" class="meta">
             <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
-            <code class="root" :title="t.workflow.features.rootLabel">{{ workflow.snapshot.root }}/</code>
+            <code class="root" :title="t.workflow.features.rootLabel">{{ board.snapshot.root }}/</code>
             <span aria-hidden="true">·</span>
             <template v-if="epicMode">
               <span>{{ t.workflow.features.epics.count(cards.length) }}</span>
@@ -242,11 +275,14 @@ useWindowKey(onKey)
           <!-- Entscheidung 20: Was dich braucht, ist immer auf dem ersten Bildschirm genannt. -->
           <p v-if="needsYou.length" class="needs-line">
             <span class="chip status-needs-you">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ t.workflow.features.epics.needsLine(needsYou.length) }}</span>
             </span>
             <span class="names">
-              <template v-for="(entry, index) in needsYou" :key="entry.feature.id">{{ index ? ', ' : '' }}{{ entry.feature.title }}<template v-if="entry.epic">{{ ' ' }}<span class="in">({{ entry.epic }})</span></template></template>
+              <template v-for="(entry, index) in needsYou" :key="entry.feature.id"
+                >{{ index ? ', ' : '' }}{{ entry.feature.title
+                }}<template v-if="entry.epic">{{ ' ' }}<span class="in">({{ entry.epic }})</span></template></template
+              >
             </span>
           </p>
         </div>
@@ -254,34 +290,44 @@ useWindowKey(onKey)
           <button
             type="button"
             class="button quiet"
-            :aria-disabled="!workflow.config"
+            :aria-disabled="!board.config"
             :title="configureTitle"
             @click="configure"
           >
             <AppIcon name="settings" /> {{ t.workflow.features.configure }}
           </button>
           <button
-            v-if="workflow.features.length || epicMode"
+            v-if="board.features.length || epicMode"
             type="button"
             class="button quiet"
-            :aria-disabled="!workflow.config"
+            :aria-disabled="!board.config"
             :title="configureTitle"
             @click="newEpic"
           >
             <AppIcon name="layers" /> {{ t.workflow.features.epics.newEpic }}
           </button>
-          <button v-if="workflow.features.length || epicMode" type="button" class="button" @click="workflow.openNewFeature()">
+          <button
+            v-if="board.features.length || epicMode"
+            type="button"
+            class="button"
+            @click="workflowDialogs.openNewFeature()"
+          >
             <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
         </div>
       </div>
     </header>
     <div class="body">
-      <LoadingNotice v-if="!workflow.snapshot" :label="t.workflow.features.loading" />
+      <LoadingNotice v-if="!board.snapshot" :label="t.workflow.features.loading" />
       <template v-else>
-        <FeatureProblems v-if="!openCard" :root="workflow.snapshot.root" :notices="notices" :unreadable-count="workflow.snapshot.unreadable.length" />
+        <FeatureProblems
+          v-if="!openCard"
+          :root="board.snapshot.root"
+          :notices="notices"
+          :unreadable-count="board.snapshot.unreadable.length"
+        />
         <FeatureFilters
-          v-if="openCard ? openCard.featureCount : workflow.features.length"
+          v-if="openCard ? openCard.featureCount : board.features.length"
           ref="search"
           :sunset-count="openCard ? epicSunsetCount : sunsetCount"
           :placeholder="searchLabel"
@@ -294,37 +340,54 @@ useWindowKey(onKey)
 
         <!-- Die Seite eines Epics: seine Features nach Dringlichkeit. -->
         <template v-if="openCard">
-          <FeatureRows v-if="inEpic.length" list-id="feature-list" labelledby="feature-list-heading" :features="inEpic" :stats="stats" />
+          <FeatureRows
+            v-if="inEpic.length"
+            list-id="feature-list"
+            labelledby="feature-list-heading"
+            :features="inEpic"
+            :stats="stats"
+          />
           <FeatureListEmpty
             v-else
             kind="epic"
             :epic-id="openCard.id"
-            :query="workflow.featureQuery.trim()"
+            :query="navigation.featureQuery.trim()"
             :visible-count="openCard.members.length"
             :sunset-count="epicSunsetCount"
             :missing-in-empty="false"
-            :root="workflow.snapshot.root"
+            :root="board.snapshot.root"
           />
         </template>
 
         <!-- Mit Epics und Suchbegriff: flach, Epic-Karten und Features, in Epics mit „in <Epic>“. -->
         <template v-else-if="epicMode && searching">
-          <div v-if="found.epics.length || found.features.length" id="feature-list" class="flat" aria-labelledby="feature-list-heading" role="group">
+          <div
+            v-if="found.epics.length || found.features.length"
+            id="feature-list"
+            class="flat"
+            aria-labelledby="feature-list-heading"
+            role="group"
+          >
             <ul v-if="found.epics.length" class="card-list">
               <li v-for="card in found.epics" :key="card.id">
                 <EpicRow :card="card" compact />
               </li>
             </ul>
-            <FeatureRows v-if="found.features.length" :features="found.features" :stats="stats" :epic-of="epicTitleOf" />
+            <FeatureRows
+              v-if="found.features.length"
+              :features="found.features"
+              :stats="stats"
+              :epic-of="epicTitleOf"
+            />
           </div>
           <FeatureListEmpty
             v-else
             kind="epics"
-            :query="workflow.featureQuery.trim()"
+            :query="navigation.featureQuery.trim()"
             :visible-count="visible.length"
             :sunset-count="sunsetCount"
             :missing-in-empty="missingInEmpty"
-            :root="workflow.snapshot.root"
+            :root="board.snapshot.root"
           />
         </template>
 
@@ -338,7 +401,7 @@ useWindowKey(onKey)
             :attention="sumsOf(epicFeatures, input)"
             @toggle="toggle('epics')"
           >
-            <p class="section-note">{{ t.workflow.features.epics.sectionNote }}</p>
+            <p class="section-note truncate">{{ t.workflow.features.epics.sectionNote }}</p>
             <ul class="card-list">
               <li v-for="card in cards" :key="card.id">
                 <EpicRow :card="card" />
@@ -359,14 +422,20 @@ useWindowKey(onKey)
         </div>
 
         <!-- Ohne Epics wie bisher. -->
-        <FeatureRows v-else-if="plain.length" list-id="feature-list" labelledby="feature-list-heading" :features="plain" :stats="stats" />
+        <FeatureRows
+          v-else-if="plain.length"
+          list-id="feature-list"
+          labelledby="feature-list-heading"
+          :features="plain"
+          :stats="stats"
+        />
         <FeatureListEmpty
           v-else
-          :query="workflow.featureQuery.trim()"
+          :query="navigation.featureQuery.trim()"
           :visible-count="visible.length"
           :sunset-count="sunsetCount"
           :missing-in-empty="missingInEmpty"
-          :root="workflow.snapshot.root"
+          :root="board.snapshot.root"
         />
       </template>
     </div>
@@ -398,14 +467,9 @@ useWindowKey(onKey)
   overflow-wrap: anywhere;
 }
 
-.actions .button[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.actions .button.quiet[aria-disabled='true']:hover {
+.list-heading {
   color: var(--muted);
-  background: transparent;
+  font-size: var(--text-s);
 }
 
 .list-heading:not(.visually-hidden) {
@@ -429,13 +493,6 @@ useWindowKey(onKey)
   white-space: nowrap;
 }
 
-.needs-line .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
-}
-
 .needs-line .names {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -446,18 +503,6 @@ useWindowKey(onKey)
 }
 
 /* Die Seite eines Epics: derselbe Kopf wie im Board eines Features, mit dem Weg zurück darüber. */
-.epic-page > header {
-  gap: 4px;
-  padding-top: var(--page-top-back);
-  padding-bottom: 10px;
-}
-
-.epic-page > header > .back {
-  min-height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-}
-
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;
@@ -470,20 +515,9 @@ useWindowKey(onKey)
   min-width: 0;
 }
 
-.name-line .edit {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-}
-
 .name-line .edit .ui-icon {
   width: 16px;
   height: 16px;
-}
-
-.name-line .edit[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
 }
 
 .page-description {
@@ -529,10 +563,7 @@ useWindowKey(onKey)
 
 .section-note {
   margin: 0 0 12px;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-m);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 </style>

@@ -31,14 +31,21 @@ import {
   setNodeStyle,
   type Patch
 } from '../../../../shared/canvas/edit'
-import type { CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Side } from '../../../../shared/canvas/model'
-import type { PreviewSlot } from '../../../../shared/explorer'
+import type {
+  CanvasEdge as CanvasEdgeRecord,
+  CanvasNode as CanvasNodeRecord,
+  Side
+} from '../../../../shared/canvas/model'
+import type { PaneId } from '../../../../shared/pane'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
+import { canvasSlots } from '../../frame/pane-slots'
+import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
-import { createCanvasDocument, type CanvasMode } from '../../composables/use-canvas-document'
+import { createCanvasDocument } from '../../composables/use-canvas-document'
+import type { CanvasMode } from '../../canvas/notice'
 import { createConnector, type ConnectAction } from '../../canvas/connect'
 import { createDragSession, type DragEvent } from '../../canvas/drag'
 import { createPendingFileFixes } from '../../canvas/file-fix'
@@ -82,8 +89,8 @@ import { useEditingStore } from '../../stores/editing'
 import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
-import FileSearch from '../explorer/FileSearch.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import FileSearch from '../search/FileSearch.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import CanvasEdge from './CanvasEdge.vue'
 import CanvasMarkers from './CanvasMarkers.vue'
 import CanvasNode from './CanvasNode.vue'
@@ -92,8 +99,9 @@ import CanvasToolbar from './CanvasToolbar.vue'
 
 const props = defineProps<{
   path: string
-  half: PreviewSlot
-  /** Nur die aktive Hälfte reagiert auf die Tastatur. */
+  /** Das Feld, in dem die Canvas steht: seine ID, auch der Slot der Canvas. */
+  pane: PaneId
+  /** Nur das aktive Feld reagiert auf die Tastatur. */
   active: boolean
 }>()
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
@@ -108,7 +116,7 @@ const theme: CanvasTheme = 'dark'
 const uid = `canvas-${Math.random().toString(36).slice(2, 10)}`
 
 const canvas = createCanvasDocument({
-  save: (text, baseHash, create) => api.canvas.save({ path: props.path, baseHash, text, create }),
+  save: (text, baseHash, create) => editing.saveCanvas({ path: props.path, baseHash, text, create }),
   setTimer: (fn, ms) => {
     const id = setTimeout(fn, ms)
     return () => clearTimeout(id)
@@ -203,7 +211,9 @@ const WATCH_THROTTLE_MS = 200
 function watchedPaths(): string[] {
   return visiblePaths(flow.value.nodes, viewRect(viewport.value, store.dimensions), MAX_CANVAS_FILES)
 }
-const watchReporter = createWatchReporter((files) => api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files }))
+const watchReporter = createWatchReporter((files) =>
+  api.canvas.watchFiles({ slot: props.pane, canvasPath: props.path, files })
+)
 function sendWatched(force = false): void {
   watchReporter.report(watchedPaths(), force)
 }
@@ -238,7 +248,11 @@ watch(
       htmls.value = {}
       return
     }
-    const job: RenderJob = { kind: 'markdowns', texts: sources.value.map(([, text]) => text), uiLanguage: currentLanguage() }
+    const job: RenderJob = {
+      kind: 'markdowns',
+      texts: sources.value.map(([, text]) => text),
+      uiLanguage: currentLanguage()
+    }
     jobKeys.set(job, keys)
     renderer.render(job)
   },
@@ -294,7 +308,10 @@ const selectedEdges = computed<CanvasEdgeRecord[]>(() => {
   const ids = new Set(selectedEdgeIds.value)
   return (canvas.doc.value?.edges ?? []).filter((e) => ids.has(e.id))
 })
-const selection = computed(() => ({ nodes: selectedNodes.value.map((n) => n.id), edges: selectedEdges.value.map((e) => e.id) }))
+const selection = computed(() => ({
+  nodes: selectedNodes.value.map((n) => n.id),
+  edges: selectedEdges.value.map((e) => e.id)
+}))
 const hasSelection = computed(() => selection.value.nodes.length + selection.value.edges.length > 0)
 
 function remove(): void {
@@ -325,7 +342,10 @@ async function insert(node: Omit<CanvasNodeRecord, 'id'>, opts?: { undoGroup?: s
 
 function centerOfSurface(): { x: number; y: number } {
   const rect = surface.value?.getBoundingClientRect()
-  return screenToFlowPosition({ x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 })
+  return screenToFlowPosition({
+    x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+    y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2
+  })
 }
 
 async function addText(at?: { x: number; y: number }): Promise<void> {
@@ -413,18 +433,23 @@ function perform(action: ConnectAction | undefined): void {
  * Zeiger auf einem anderen Knoten liegt; der Knoten unter dem Zeiger soll gewinnen.
  */
 let pointer: { clientX: number; clientY: number } | undefined
-function trackPointer(event: PointerEvent): void {
-  pointer = { clientX: event.clientX, clientY: event.clientY }
-}
+let tracking = false
+useDomEvent(
+  'window',
+  'pointermove',
+  (event) => {
+    if (tracking) pointer = { clientX: event.clientX, clientY: event.clientY }
+  },
+  { capture: true }
+)
 function startTracking(): void {
   pointer = undefined
-  window.addEventListener('pointermove', trackPointer, true)
+  tracking = true
 }
 function stopTracking(): void {
-  window.removeEventListener('pointermove', trackPointer, true)
+  tracking = false
   pointer = undefined
 }
-onBeforeUnmount(stopTracking)
 function underPointer(): { node: string; side: Side } | undefined {
   return pointer ? dropTarget(pointer) : undefined
 }
@@ -454,7 +479,11 @@ function dropTarget(event: { clientX: number; clientY: number }): { node: string
   const id = element && surface.value?.contains(element) ? element.dataset['id'] : undefined
   const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
-  const box = { ...target.internals.positionAbsolute, width: target.measured.width ?? 0, height: target.measured.height ?? 0 }
+  const box = {
+    ...target.internals.positionAbsolute,
+    width: target.measured.width ?? 0,
+    height: target.measured.height ?? 0
+  }
   return { node: target.id, side: sideAt(box, screenToFlowPosition({ x: event.clientX, y: event.clientY })) }
 }
 /**
@@ -499,11 +528,11 @@ function dragStop(event: DragEvent): void {
 // --- Tasten ---
 /**
  * Gehört die Taste dieser Canvas? Ein Overlay darüber (etwa die Dateisuche) hat
- * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Hälften auch.
+ * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Felder auch.
  */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
-  // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
+  // Nur, wenn der Fokus in diesem Feld liegt oder nirgends (Baum, Teiler, Leisten anderer Felder gehören sich selbst).
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
@@ -525,7 +554,9 @@ const KEY_ACTIONS: { [K in KeyAction['kind']]: (action: Extract<KeyAction, { kin
   move: (action) => {
     const chosen = selection.value
     // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
-    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
+    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), {
+      undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}`
+    })
   }
 }
 
@@ -550,7 +581,12 @@ const noticeButtons = computed(() => {
   const texts = t.value.files.canvas.edit
   const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
     undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
-    dismiss: { label: texts.dismiss, run: () => { canvas.notice.value = undefined } },
+    dismiss: {
+      label: texts.dismiss,
+      run: () => {
+        canvas.notice.value = undefined
+      }
+    },
     restore: { label: texts.restore, run: () => void canvas.restore() },
     close: { label: texts.close, run: () => emit('close') },
     retry: { label: texts.retry, run: () => void canvas.flush() }
@@ -607,31 +643,31 @@ function onUnload(): void {
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
-// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
+// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht das Feld.
 useWindowKey(onKeydown, { capture: true })
+useDomEvent('window', 'beforeunload', onUnload)
 onMounted(() => {
-  window.addEventListener('beforeunload', onUnload)
-  guards.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
+  guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
-      // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
-      if (update.slot !== props.half || update.path !== props.path) return
+      // Kann noch zur vorigen Canvas gehören oder zu einem anderen Feld.
+      if (update.slot !== props.pane || update.path !== props.path) return
       canvas.receive(update.state)
     }),
     api.canvas.onFiles((update) => {
-      if (update.slot !== props.half) return
+      if (update.slot !== props.pane) return
       files.value = { ...files.value, ...update.files }
     })
   )
-  api.canvas.show({ slot: props.half, path: props.path })
+  canvasSlots.claim(props.pane, confirmLeave)
+  api.canvas.show({ slot: props.pane, path: props.path })
   sendWatched(true)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', onUnload)
-  guards.unregisterLeaveGuard(props.half, confirmLeave)
+  guards.unregisterLeaveGuard(props.pane, confirmLeave)
   for (const off of unsubscribe) off()
-  // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
-  api.canvas.show({ slot: props.half })
+  // Nur wer den Slot noch hält, beendet die Beobachtung, nicht die einer neuen Ansicht desselben Feldes (`pane-slots.ts`).
+  if (canvasSlots.release(props.pane, confirmLeave)) api.canvas.show({ slot: props.pane })
   if (watchTimer !== undefined) clearTimeout(watchTimer)
   renderer.close()
   void writeAll().finally(() => canvas.dispose())
@@ -645,7 +681,9 @@ onBeforeUnmount(() => {
     <template v-else-if="usable && canvas.doc.value">
       <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
-        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
+        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">
+          {{ action.label }}
+        </button>
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />
@@ -685,7 +723,13 @@ onBeforeUnmount(() => {
           <Background :gap="24" />
         </VueFlow>
         <div ref="bars" class="canvas-bars">
-          <CanvasToolbar :disabled="!editable" @text="addText()" @file="searching = true" @link="addLink" @group="addGroup" />
+          <CanvasToolbar
+            :disabled="!editable"
+            @text="addText()"
+            @file="searching = true"
+            @link="addLink"
+            @group="addGroup"
+          />
           <CanvasStyleBar
             v-if="editable && hasSelection"
             :nodes="selectedNodes"
@@ -722,7 +766,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in App.vue. */
+/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in styles/components.css. */
 .canvas-banner .button {
   white-space: normal;
 }

@@ -1,20 +1,26 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { ListedNow } from '../../../../src/main/sessions/activity'
-import { isStopping, runningOf, stopRunning } from '../../../../src/main/quit/stop'
-import { stopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
-import { askStop } from '../../../../src/main/quit/stop-question'
-import { closeTerminal, hasTerminalWork } from '../../../../src/main/terminal/terminals'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import type { Failure } from '@src/shared/failure'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { ListedNow } from '@src/shared/sessions/listed-activity'
+import { runningOf, stopRunning } from '@src/main/quit/stop'
+import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main/quit/stop-from-window'
+import type { StopQuestions } from '@src/main/quit/stop-question'
+import { createTerminals } from '@src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
-vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
-vi.mock('../../../../src/main/terminal/terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
+/** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
+const askStop = vi.fn<StopQuestions['askStop']>()
+const stopFromWindow = createStopFromWindow({ askStop })
+/** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
+const closeTerminal = vi.fn<(sessionId: string) => Promise<Failure | undefined>>()
+const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()
 
 const id = 'test-session'
 /** Wie auf dem System, auf dem der Test läuft. */
@@ -34,7 +40,17 @@ function dependencies() {
     schedulePush: vi.fn(),
     // Für Meldungen ohne Fenster (`stopFromWindow`).
     dialog: { message: vi.fn(async () => 0) },
-    scopeOf: scopes.scopeOf
+    scopeOf: scopes.scopeOf,
+    terminals: {
+      ...createTerminals({
+        platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+        pty: fakePtyPort().port,
+        log: { info: vi.fn() },
+        scopeOf: scopes.scopeOf
+      }),
+      closeTerminal,
+      hasTerminalWork
+    }
   } satisfies StopFromWindowDependencies
 }
 
@@ -49,8 +65,8 @@ describe('Session stoppen', () => {
     const running = await runningOf(deps, id, true)
     expect(running).toBeDefined()
     const stop = stopRunning(deps, id, progress, running)
-    expect(isStopping(id)).toBe(true)
-    await stop
+    expect(deps.terminals.isStopping(id)).toBe(true)
+    await expect(stop).resolves.toEqual({ ok: true, stopped: true })
     expect(deps.listedAfresh).toHaveBeenCalledTimes(1)
     expect(deps.listedNow).not.toHaveBeenCalled()
     expect(closeTerminal).not.toHaveBeenCalled()
@@ -62,24 +78,42 @@ describe('Session stoppen', () => {
     const deps = dependencies()
     vi.mocked(hasTerminalWork).mockReturnValue(true)
     deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
-    await expect(stopRunning(deps, id, undefined, background)).rejects.toMatchObject({
+    await expect(stopRunning(deps, id, undefined, background)).resolves.toEqual({
+      ok: false,
       failure: { kind: 'elsewhere', message: 'Die Session läuft nicht im Hintergrund.' }
     })
     expect(closeTerminal).toHaveBeenCalledWith(id)
-    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(deps.listedAfresh.mock.invocationCallOrder[0]!)
+    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(
+      deps.listedAfresh.mock.invocationCallOrder[0]!
+    )
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 
   it('zeigt die Meldung von claude stop ohne Steuerfolgen (B11)', async () => {
     const deps = dependencies()
     deps.platform.runClaude.mockResolvedValue({
-      stdout: '', stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n', exitCode: 1
+      stdout: '',
+      stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n',
+      exitCode: 1
     })
-    const error = await stopRunning(deps, id, undefined, background).catch((thrown: unknown) => thrown)
-    expect(String(error)).toContain('Error: no such session')
-    expect(String(error)).not.toContain('\u001b')
+    const result = await stopRunning(deps, id, undefined, background)
     // Mit Art, damit die Oberfläche den Text aus dem Katalog zeigt (Feinschliff 17).
-    expect(error).toMatchObject({ failure: { kind: 'cli-failed' } })
+    expect(result).toMatchObject({ ok: false, failure: { kind: 'cli-failed' } })
+    const message = result.ok ? '' : result.failure.message
+    expect(message).toContain('Error: no such session')
+    expect(message).not.toContain('\u001b')
+  })
+
+  it('endet das Terminal nicht rechtzeitig, ist das Ergebnis `busy` und claude stop bleibt aus', async () => {
+    const deps = dependencies()
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    const busy: Failure = { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
+    vi.mocked(closeTerminal).mockResolvedValue(busy)
+    await expect(stopRunning(deps, id, undefined, background)).resolves.toEqual({ ok: false, failure: busy })
+    expect(deps.listedAfresh).not.toHaveBeenCalled()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+    // Das Beenden ist vorbei, ein neues Anhängen darf wieder.
+    expect(deps.terminals.isStopping(id)).toBe(false)
   })
 
   it('meldet auf Englisch, wenn die App Englisch spricht', async () => {
@@ -88,9 +122,9 @@ describe('Session stoppen', () => {
     deps.listedAfresh.mockResolvedValue({ location: 'terminal' })
     useLanguage('en')
     try {
-      await expect(stopRunning(deps, id, undefined, background)).rejects.toThrow(
-        'The session is not running in the background.'
-      )
+      await expect(stopRunning(deps, id, undefined, background)).resolves.toMatchObject({
+        failure: { message: 'The session is not running in the background.' }
+      })
     } finally {
       useLanguage('de')
     }
@@ -107,13 +141,16 @@ describe('Session stoppen', () => {
       const deps = dependencies()
       const progress = vi.fn()
       vi.mocked(askStop).mockResolvedValue(true)
-      vi.mocked(closeTerminal).mockImplementation(async () => { expect(isStopping(id)).toBe(true) })
+      vi.mocked(closeTerminal).mockImplementation(async () => {
+        expect(deps.terminals.isStopping(id)).toBe(true)
+        return undefined
+      })
       deps.listedAfresh.mockImplementation(async () => {
         expect(closeTerminal).toHaveBeenCalledOnce()
         return background
       })
 
-      await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toEqual({ ok: true, stopped: true })
       expect(askStop).toHaveBeenCalledOnce()
       expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
       expect(deps.listedNow).not.toHaveBeenCalled()
@@ -148,7 +185,7 @@ describe('Session stoppen', () => {
       const deps = dependencies()
       vi.mocked(askStop).mockResolvedValue(false)
 
-      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
       expect(askStop).toHaveBeenCalledOnce()
       expect(closeTerminal).not.toHaveBeenCalled()
       expect(deps.listedAfresh).not.toHaveBeenCalled()
@@ -161,7 +198,7 @@ describe('Session stoppen', () => {
       deps.listedAfresh.mockResolvedValueOnce(undefined)
       deps.continuationOf.mockResolvedValueOnce('continuation')
 
-      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(true)
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
       expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
       expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
     })

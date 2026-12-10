@@ -1,20 +1,24 @@
 /** „Beenden“ aus einem Fenster: mit Rückfrage und Meldung. */
+import { failureOf, type Failure } from '../../shared/failure'
+import type { StopSessionResult } from '../../shared/session'
 import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Page } from '../ports/page'
-import { askStop } from './stop-question'
-import { hasTerminalWork } from '../terminal/terminals'
-import { detailOf, showNotice } from '../windows/window-notice'
+import type { StopQuestions } from './stop-question'
+import { showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import type { ScopeOf } from '../page/window-scope'
 
-/** Sessions, für die eine Rückfrage oder das Beenden noch läuft. */
-const requested = new Set<string>()
-
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
-function confirmed(contents: Page, scopeOf: ScopeOf, title: string, attached = false): Promise<boolean> {
+function confirmed(
+  { askStop }: Pick<StopQuestions, 'askStop'>,
+  contents: Page,
+  scopeOf: ScopeOf,
+  title: string,
+  attached = false
+): Promise<boolean> {
   const text = messages().dialogs.stop
   return askStop(contents, scopeOf, {
     message: attached ? text.question(title) : text.stillRunning(title),
@@ -27,11 +31,16 @@ export type StopFromWindowDependencies = StopDependencies & { dialog: Pick<Dialo
 
 interface StopRequest {
   deps: StopFromWindowDependencies
+  question: Pick<StopQuestions, 'askStop'>
   sessionId: string
   title: string
   contents: Page
   progress: (phase: StopPhase) => void
 }
+
+/** Ohne Fehler nicht beendet: „Abbrechen“ oder schon ein Beenden aus einem Fenster. */
+const notStopped: StopSessionResult = { ok: true, stopped: false }
+const stopped: StopSessionResult = { ok: true, stopped: true }
 
 const lookup = (deps: StopDependencies, sessionId: string, fresh: boolean) =>
   timeOperation('sessions:stop.lookup', () => runningOf(deps, sessionId, fresh))
@@ -41,56 +50,87 @@ const lookup = (deps: StopDependencies, sessionId: string, fresh: boolean) =>
  * lässt das Terminal offen. Ob die Session beendet werden darf, entscheidet
  * danach allein die frische Abfrage.
  */
-async function stopWithTerminal({ deps, sessionId, title, contents, progress }: StopRequest): Promise<boolean> {
+async function stopWithTerminal({
+  deps,
+  question,
+  sessionId,
+  title,
+  contents,
+  progress
+}: StopRequest): Promise<StopSessionResult> {
   progress('confirming')
-  if (!(await confirmed(contents, deps.scopeOf, title, true))) return false
-  if (await stopRunning(deps, sessionId, progress)) return true
+  if (!(await confirmed(question, contents, deps.scopeOf, title, true))) return notStopped
+  const first = await stopRunning(deps, sessionId, progress)
+  if (!first.ok || first.stopped) return first
   // Ist die bisherige ID verschwunden, kann /bg sie weitergeführt haben.
   const continuation = await deps.continuationOf(sessionId)
   if (continuation && continuation !== sessionId) {
     progress('checking')
     const running = await lookup(deps, continuation, true)
-    if (running) await stopRunning(deps, running.id, progress, running)
+    const next = running && (await stopRunning(deps, running.id, progress, running))
+    if (next && !next.ok) return next
   }
-  return true
+  return stopped
 }
 
 /** Ohne Terminal: Die Liste sagt, ob und unter welcher ID die Session läuft. */
-async function stopListed({ deps, sessionId, title, contents, progress }: StopRequest, fresh: boolean): Promise<boolean> {
+async function stopListed(
+  { deps, question, sessionId, title, contents, progress }: StopRequest,
+  fresh: boolean
+): Promise<StopSessionResult> {
   let running = await lookup(deps, sessionId, fresh)
   // Rückfrage nur bei Status *läuft*.
   if (running?.status === 'running') {
     progress('confirming')
-    if (!(await confirmed(contents, deps.scopeOf, title))) return false
+    if (!(await confirmed(question, contents, deps.scopeOf, title))) return notStopped
     // Während der Rückfrage kann `/bg` ihr eine neue ID gegeben haben.
     progress('checking')
     running = await lookup(deps, sessionId, fresh)
   }
-  if (running) await stopRunning(deps, running.id, progress, fresh ? running : undefined)
+  if (running) {
+    const result = await stopRunning(deps, running.id, progress, fresh ? running : undefined)
+    if (!result.ok) return result
+  }
   // Sie war schon beendet. Das Fenster hatte noch den alten Stand.
   else deps.schedulePush()
-  return true
+  return stopped
 }
 
-/** `true`: Die Session läuft nicht mehr. */
-export async function stopFromWindow(
-  deps: StopFromWindowDependencies,
-  sessionId: string,
-  title: string,
-  contents: Page,
-  progress: (phase: StopPhase) => void
-): Promise<boolean> {
-  if (requested.has(sessionId)) return false
-  requested.add(sessionId)
-  const request: StopRequest = { deps, sessionId, title, contents, progress }
-  try {
-    const fresh = deps.platform.id === 'win32'
-    return fresh && hasTerminalWork(sessionId) ? await stopWithTerminal(request) : await stopListed(request, fresh)
-  } catch (error) {
+/**
+ * „Beenden“ aus einem Fenster. Die Sessions, für die eine Rückfrage oder das Beenden noch läuft, gehören zu diesem
+ * Objekt, im Zusammenbau gebaut (technik/170).
+ */
+export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
+  const requested = new Set<string>()
+
+  /** `stopped: true`: Die Session läuft nicht mehr. Ein Fehler steht im Ergebnis, die Meldung zeigt das Fenster. */
+  return async function stopFromWindow(
+    deps: StopFromWindowDependencies,
+    sessionId: string,
+    title: string,
+    contents: Page,
+    progress: (phase: StopPhase) => void
+  ): Promise<StopSessionResult> {
+    if (requested.has(sessionId)) return notStopped
+    requested.add(sessionId)
+    const request: StopRequest = { deps, question, sessionId, title, contents, progress }
     // Im Fenster, das gefragt hat (U8). Ist es zu, als Dialog.
-    showNotice(deps.dialog, contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })
-    return false
-  } finally {
-    requested.delete(sessionId)
+    const failed = (failure: Failure): StopSessionResult => {
+      showNotice(deps.dialog, contents, { message: messages().dialogs.stop.failed(title), detail: failure.message })
+      return { ok: false, failure }
+    }
+    try {
+      const fresh = deps.platform.id === 'win32'
+      const result =
+        fresh && deps.terminals.hasTerminalWork(sessionId)
+          ? await stopWithTerminal(request)
+          : await stopListed(request, fresh)
+      return result.ok ? result : failed(result.failure)
+    } catch (error) {
+      // Was nicht vorkommen darf, etwa eine gescheiterte Abfrage der Liste.
+      return failed(failureOf(error))
+    } finally {
+      requested.delete(sessionId)
+    }
   }
 }

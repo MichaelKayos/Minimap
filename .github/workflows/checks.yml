@@ -48,11 +48,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run lint
       # Schreibt auch coverage/coverage-final.json, die der nächste Schritt an fallow gibt (CRAP mit
       # gemessener Abdeckung, codebase-quality/13). Kein zweiter Testlauf.
       - run: npm test
+      # Budget des Einstiegs am gebauten Paket (codebase-quality/74).
+      - run: npm run build
+      - run: npm run budget
       # Berichtend: Befunde lassen den Schritt nicht fehlschlagen, ein Fehler im Werkzeug schon.
       - run: npm run quality
       # Echtes node-pty (technik/103); unter Windows überspringt die Suite die Linux- und macOS-Fälle.

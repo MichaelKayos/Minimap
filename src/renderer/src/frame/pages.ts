@@ -1,0 +1,54 @@
+/**
+ * Die Seiten des Hauptbereichs (technik/178): was statt des Rasters steht und
+ * keine Anordnung von Feldern ist. Reine Logik ohne Vue; welche Komponente eine
+ * Seite zeigt, steht in `components/frame/MainPages.vue`.
+ *
+ * Eine neue Seite ohne Angaben (wie das Archiv) braucht einen Namen in
+ * `simplePages`, ihre Komponente in `MainPages.vue` und einen Auslöser, der
+ * `{ type: 'page', kind }` an `navigate` gibt (Rezept
+ * `docs/howto/ansicht-im-hauptbereich.md`).
+ */
+
+/** Seiten ohne Angaben: Der Name allein ist die Ansicht. */
+const simplePages = ['archive', 'ended'] as const
+export type SimplePage = (typeof simplePages)[number]
+
+/** Jede Seite: die ohne Angaben und das Board mit Feature Backlog und Epic. */
+export type PageKind = SimplePage | 'features' | 'board'
+
+/** Was Zurück und Vor wissen müssen, um zu prüfen, ob es eine Seite noch gibt. */
+export interface PageFacts {
+  featureExists(id: string): boolean
+  epicExists(id: string): boolean
+}
+
+/** Die Angaben einer Seite, so weit eine Bedingung sie liest. */
+interface PageView {
+  kind: string
+  feature?: string
+  epic?: string
+}
+
+/** Je Seite, wann Zurück und Vor sie noch zeigen dürfen; ohne Eintrag immer. */
+const resolvers: Partial<Record<PageKind, (view: PageView, facts: PageFacts) => boolean>> = {
+  features: (view, facts) => !view.epic || facts.epicExists(view.epic),
+  board: (view, facts) =>
+    view.feature !== undefined && facts.featureExists(view.feature) && (!view.epic || facts.epicExists(view.epic))
+}
+
+/** Eine Seite ohne Angaben, etwa das Archiv. */
+export const isSimplePage = (kind: string | undefined): kind is SimplePage =>
+  (simplePages as readonly (string | undefined)[]).includes(kind)
+
+const isPage = (kind: string): kind is PageKind => kind === 'features' || kind === 'board' || isSimplePage(kind)
+
+/** Die Seite der Ansicht, oder `undefined` für Raster, Anordnung und Start. */
+export function pageOf(view: { kind: string }): PageKind | undefined {
+  return isPage(view.kind) ? view.kind : undefined
+}
+
+/** Ob die Seite noch zu zeigen ist: Das Feature gibt es, das Epic auch. Was keine Seite ist, gilt. */
+export function pageResolves(view: PageView, facts: PageFacts): boolean {
+  const kind = pageOf(view)
+  return !kind || (resolvers[kind]?.(view, facts) ?? true)
+}

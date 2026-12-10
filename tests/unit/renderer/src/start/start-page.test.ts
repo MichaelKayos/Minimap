@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import type { RecentEnvironment } from '../../../../../src/shared/environment'
-import { ariaShortcut, indexAfterForget, needYouCount, nextEntryIndex, noEnvironments, overviewFailed, startCards, UNDO_MS } from '../../../../../src/renderer/src/start/start-page'
+import type { RecentEnvironment } from '@src/shared/environment'
+import {
+  ariaShortcut,
+  indexAfterForget,
+  needYouCount,
+  nextEntryIndex,
+  noEnvironments,
+  overviewFailed,
+  startCards,
+  UNDO_MS
+} from '@src/renderer/src/start/start-page'
 
-const env = (name: string, extra: Partial<RecentEnvironment> = {}): RecentEnvironment => ({ name, path: `/p/${name}`, openedAt: 1, ...extra })
+const env = (name: string, extra: Partial<RecentEnvironment> = {}): RecentEnvironment => ({
+  name,
+  path: `/p/${name}`,
+  openedAt: 1,
+  ...extra
+})
 
 describe('startCards', () => {
   it('gibt ohne geladene Liste keine Karten', () => {

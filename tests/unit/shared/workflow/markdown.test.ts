@@ -25,7 +25,7 @@ import {
   sunsetTicket,
   ticketAssetPath,
   ticketMarkdown
-} from '../../../../src/shared/workflow/markdown'
+} from '@src/shared/workflow/markdown'
 
 const legacy = `# 03: Feature-Übersicht anzeigen
 
@@ -157,7 +157,9 @@ describe('Tickets ändern', () => {
   it('fügt Kriterien an die Liste an oder legt den Abschnitt vor „Comments“ an', () => {
     expect(addCriterion(legacy, 'Neu', 'Abnahmekriterien')).toContain('- [ ] Filter per Tastatur\n- [ ] Neu\n')
     const bare = '# 01: T\n\n## Comments\n\nalt\n'
-    expect(addCriterion(bare, 'Neu', 'Acceptance criteria')).toBe('# 01: T\n\n## Acceptance criteria\n\n- [ ] Neu\n\n## Comments\n\nalt\n')
+    expect(addCriterion(bare, 'Neu', 'Acceptance criteria')).toBe(
+      '# 01: T\n\n## Acceptance criteria\n\n- [ ] Neu\n\n## Comments\n\nalt\n'
+    )
     expect(addCriterion('# 01: T', 'Neu', 'K')).toBe('# 01: T\n\n## K\n\n- [ ] Neu\n')
   })
 
@@ -176,7 +178,8 @@ describe('Tickets ändern', () => {
 })
 
 describe('Was nur Text ist', () => {
-  const text = '# 01: T\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] a\n\n```md\n- [ ] im Code\n```\n\n' +
+  const text =
+    '# 01: T\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] a\n\n```md\n- [ ] im Code\n```\n\n' +
     '## Comments\n\n- [ ] eine Idee\nStatus: done heißt hier etwas anderes\n'
 
   it('zählt Checklisten in Code-Blöcken und unter „Comments“ nicht als Kriterien', () => {
@@ -200,12 +203,21 @@ describe('Was nur Text ist', () => {
   it('liest und setzt den Status nur im Kopf des Tickets', () => {
     const late = '# 01: T\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n'
     expect(readTicket(path, late, 'h')!.status).toBe('')
-    expect(setStatus(late, 'resolved')).toBe('# 01: T\n\n**Status:** resolved\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n')
+    expect(setStatus(late, 'resolved')).toBe(
+      '# 01: T\n\n**Status:** resolved\n\n## Comments\n\nStatus: done heißt hier etwas anderes\n'
+    )
     expect(setStatus(text, 'resolved')).toContain('Status: done heißt hier etwas anderes')
   })
 
   it('macht aus Zeilenumbrüchen im Titel ein Leerzeichen', () => {
-    const ticket = ticketMarkdown({ number: '03', title: 'Foo\nBar', type: 'task', description: '', status: 'needs-triage', criteriaHeading: 'K' })
+    const ticket = ticketMarkdown({
+      number: '03',
+      title: 'Foo\nBar',
+      type: 'task',
+      description: '',
+      status: 'needs-triage',
+      criteriaHeading: 'K'
+    })
     expect(ticket.startsWith('# 03: Foo Bar\n')).toBe(true)
     expect(featureInfo('x', featureMarkdown('A\nB', '', 'T')).title).toBe('A B')
   })
@@ -214,12 +226,20 @@ describe('Was nur Text ist', () => {
 describe('Neue Dateien', () => {
   it('schreibt die Abschnitte eines Bugs vor die Kriterien und entschärft, was das Board lesen würde', () => {
     const text = ticketMarkdown({
-      number: '05', title: 'Absturz', type: 'bug', description: 'Die App\nstürzt ab.', status: 'needs-triage', criteriaHeading: 'Abnahmekriterien',
+      number: '05',
+      title: 'Absturz',
+      type: 'bug',
+      description: 'Die App\nstürzt ab.',
+      status: 'needs-triage',
+      criteriaHeading: 'Abnahmekriterien',
       criteria: ['Ein Test stellt den Fehler nach.'],
       sections: [
         { heading: 'Was passiert', body: 'Die App\r\nstürzt ab.' },
         { heading: 'Was passieren sollte', body: '  ' },
-        { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n- [ ] kein Kriterium\n**Status:** resolved\n## Comments\n\n\n\n2. Klicken' }
+        {
+          heading: 'Schritte zum Nachstellen',
+          body: '1. Öffnen\n- [ ] kein Kriterium\n**Status:** resolved\n## Comments\n\n\n\n2. Klicken'
+        }
       ]
     })
     expect(text).toContain('## Was passiert\n\nDie App\nstürzt ab.\n\n## Schritte zum Nachstellen\n\n1. Öffnen\n')
@@ -228,32 +248,71 @@ describe('Neue Dateien', () => {
     expect(text).toContain('\n\n2. Klicken\n\n## Abnahmekriterien')
     expect(text.indexOf('## Schritte zum Nachstellen')).toBeLessThan(text.indexOf('## Abnahmekriterien'))
     expect(readTicket('r/f/issues/05-absturz.md', text, 'h')).toMatchObject({
-      type: 'bug', status: 'needs-triage', description: 'Die App stürzt ab.',
+      type: 'bug',
+      status: 'needs-triage',
+      description: 'Die App stürzt ab.',
       criteria: [{ label: 'Ein Test stellt den Fehler nach.', checked: false }]
     })
   })
 
   it('schreibt ein Ticket, das sich selbst wieder liest', () => {
     const text = ticketMarkdown({
-      number: '04', title: 'Spalten *ändern*', type: 'task', description: 'Mehrere\nZeilen', status: 'needs-triage', criteriaHeading: 'Abnahmekriterien'
+      number: '04',
+      title: 'Spalten *ändern*',
+      type: 'task',
+      description: 'Mehrere\nZeilen',
+      status: 'needs-triage',
+      criteriaHeading: 'Abnahmekriterien'
     })
     expect(readTicket('r/f/issues/04-spalten.md', text, 'h')).toMatchObject({
-      title: 'Spalten \\*ändern\\*', description: 'Mehrere Zeilen', status: 'needs-triage', type: 'task'
+      title: 'Spalten \\*ändern\\*',
+      description: 'Mehrere Zeilen',
+      status: 'needs-triage',
+      type: 'task'
     })
   })
 
   it('schreibt eine spec.md mit Name und Beschreibung', () => {
     const text = featureMarkdown('Mein "Feature"', 'Kurz gesagt.', 'Tickets')
-    expect(featureInfo('mein-feature', text)).toEqual({ title: 'Mein "Feature"', description: 'Kurz gesagt.', sunset: false, sunsetReason: '', epic: '' })
+    expect(featureInfo('mein-feature', text)).toEqual({
+      title: 'Mein "Feature"',
+      description: 'Kurz gesagt.',
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: []
+    })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
     // Die Beschreibung steht nur im Frontmatter.
     expect(splitMarkdown(text).body).not.toContain('Kurz gesagt.')
   })
 
   it('nimmt sonst die Überschrift oder den Ordnernamen; die Beschreibung nur aus dem Frontmatter', () => {
-    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({ title: 'Titel', description: '', sunset: false, sunsetReason: '', epic: '' })
-    expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({ description: 'Kurz.' })
-    expect(featureInfo('ai-workflow', undefined)).toEqual({ title: 'Ai workflow', description: '', sunset: false, sunsetReason: '', epic: '' })
+    expect(featureInfo('x', '# Titel\n\n## Ziel\n\nErster Absatz\nweiter.\n')).toEqual({
+      title: 'Titel',
+      description: '',
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: []
+    })
+    expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({
+      description: 'Kurz.'
+    })
+    expect(featureInfo('ai-workflow', undefined)).toEqual({
+      title: 'Ai workflow',
+      description: '',
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: []
+    })
+  })
+
+  it('liest Sessions am Feature aus sessions: im Frontmatter, ohne Doppelte (sessions/54)', () => {
+    expect(featureInfo('x', '---\nsessions: ["a", "b", "a"]\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '---\nsessions:\n  - a\n  - b\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '# Titel\n\nsessions: ["a"]\n').sessions).toEqual([])
   })
 
   it('macht aus einem Namen einen Ordnernamen', () => {
@@ -285,15 +344,18 @@ describe('Archiv und Einstellen', () => {
     expect(featureInfo('a', setSunset(front, 'Weil.'))).toMatchObject({ sunset: true, sunsetReason: 'Weil.' })
     const plain = '# A\n\nText.\n'
     expect(setSunset(plain, '')).toBe('# A\n\n**Status:** sunset\n\nText.\n')
-    expect(setSunset(setSunset(plain, 'Alt'), 'Neu')).toBe('# A\n\n**Status:** sunset\n**Sunset reason:** Neu\n\nText.\n')
+    expect(setSunset(setSunset(plain, 'Alt'), 'Neu')).toBe(
+      '# A\n\n**Status:** sunset\n**Sunset reason:** Neu\n\nText.\n'
+    )
     expect(featureInfo('a', plain)).toMatchObject({ sunset: false, sunsetReason: '', epic: '' })
   })
 
   it('hängt Vermerke an „Comments“ an, vor dem nächsten Abschnitt, oder legt ihn an', () => {
     expect(appendComment('# T\n', 'neu')).toBe('# T\n\n## Comments\n\n- neu\n')
     expect(appendComment('# T\n\n## Comments\n', 'neu')).toBe('# T\n\n## Comments\n\n- neu\n')
-    expect(appendComment('# T\n\n## Comments\n\n- alt\n\n## Answer\n\nJa.\n', 'neu'))
-      .toBe('# T\n\n## Comments\n\n- alt\n- neu\n\n## Answer\n\nJa.\n')
+    expect(appendComment('# T\n\n## Comments\n\n- alt\n\n## Answer\n\nJa.\n', 'neu')).toBe(
+      '# T\n\n## Comments\n\n- alt\n- neu\n\n## Answer\n\nJa.\n'
+    )
   })
 })
 
@@ -308,27 +370,37 @@ describe('Feature bearbeiten', () => {
   it('lässt den Text samt erstem Absatz stehen und schreibt ins Frontmatter', () => {
     const legacy = '# Workflow-Board für Minimap\n\nEin eigener Absatz.\n\n## Ziel\n\nText.\n'
     const after = editFeatureSpec(legacy, { title: 'Anderer Titel' }, { title: 'Board', description: 'Neu.' })
-    expect(after).toBe('---\ntitle: Board\ndescription: Neu.\n---\n\n# Workflow-Board für Minimap\n\nEin eigener Absatz.\n\n## Ziel\n\nText.\n')
+    expect(after).toBe(
+      '---\ntitle: Board\ndescription: Neu.\n---\n\n# Workflow-Board für Minimap\n\nEin eigener Absatz.\n\n## Ziel\n\nText.\n'
+    )
     expect(featureInfo('x', after)).toMatchObject({ title: 'Board', description: 'Neu.' })
   })
 
   it('entfernt eine geleerte Beschreibung aus dem Frontmatter', () => {
     const before = featureMarkdown('Alpha', 'Weg damit.', 'Tickets')
-    expect(editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha', description: '' })).toBe(featureMarkdown('Alpha', '', 'Tickets'))
+    expect(editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha', description: '' })).toBe(
+      featureMarkdown('Alpha', '', 'Tickets')
+    )
   })
 })
 
 describe('Abschnitte und Kommentare', () => {
   it('liest die Abschnitte eines Bugs vor den Kriterien und den Text unter „Comments“', () => {
-    const text = ticketMarkdown({
-      number: '04', title: 'Absturz', type: 'bug', description: 'Stürzt ab.', status: 'needs-triage', criteriaHeading: 'Abnahmekriterien',
-      criteria: ['Ein Test'],
-      sections: [
-        { heading: 'Was passiert', body: 'Stürzt ab.' },
-        { heading: 'Was passieren sollte', body: 'Läuft weiter.' },
-        { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
-      ]
-    }) + '- 2026-12-01: Vermerk.\n\n```\n## Kein Abschnitt\n```\n'
+    const text =
+      ticketMarkdown({
+        number: '04',
+        title: 'Absturz',
+        type: 'bug',
+        description: 'Stürzt ab.',
+        status: 'needs-triage',
+        criteriaHeading: 'Abnahmekriterien',
+        criteria: ['Ein Test'],
+        sections: [
+          { heading: 'Was passiert', body: 'Stürzt ab.' },
+          { heading: 'Was passieren sollte', body: 'Läuft weiter.' },
+          { heading: 'Schritte zum Nachstellen', body: '1. Öffnen\n2. Klicken' }
+        ]
+      }) + '- 2026-12-01: Vermerk.\n\n```\n## Kein Abschnitt\n```\n'
     const ticket = readTicket('.scratch/f/issues/04-absturz.md', text, 'h')!
     expect(ticket.sections).toEqual([
       { heading: 'Was passiert', body: 'Stürzt ab.' },
@@ -339,10 +411,17 @@ describe('Abschnitte und Kommentare', () => {
   })
 
   it('nimmt ohne Kriterien alle Abschnitte vor „Comments“ und ohne Abschnitte nichts', () => {
-    const ticket = readTicket('.scratch/f/issues/01-a.md', '# 01: A\n\n**Status:** needs-info\n\n## Frage\n\nWarum?\n\n### Unterpunkt\n\nDazu.\n\n## Comments\n', 'h')!
+    const ticket = readTicket(
+      '.scratch/f/issues/01-a.md',
+      '# 01: A\n\n**Status:** needs-info\n\n## Frage\n\nWarum?\n\n### Unterpunkt\n\nDazu.\n\n## Comments\n',
+      'h'
+    )!
     expect(ticket.sections).toEqual([{ heading: 'Frage', body: 'Warum?\n\n### Unterpunkt\n\nDazu.' }])
     expect(ticket.comments).toBe('')
-    expect(readTicket('.scratch/f/issues/02-b.md', '# 02: B\n\n**Status:** needs-info\n', 'h')).toMatchObject({ sections: [], comments: '' })
+    expect(readTicket('.scratch/f/issues/02-b.md', '# 02: B\n\n**Status:** needs-info\n', 'h')).toMatchObject({
+      sections: [],
+      comments: ''
+    })
   })
 })
 
@@ -350,7 +429,9 @@ describe('Wieder öffnen und Wiederbeleben', () => {
   it('merkt den Status beim Schließen und holt ihn zurück', () => {
     const text = '# 01: A\n\n**Status:** ready-for-agent — Kommentar\n\n- [x] a\n'
     const closed = resolveTicket(text, 'ready-for-agent — Kommentar')
-    expect(closed).toBe('---\nresolved_from: "ready-for-agent — Kommentar"\n---\n\n# 01: A\n\n**Status:** resolved\n\n- [x] a\n')
+    expect(closed).toBe(
+      '---\nresolved_from: "ready-for-agent — Kommentar"\n---\n\n# 01: A\n\n**Status:** resolved\n\n- [x] a\n'
+    )
     expect(reopenTicket(closed, 'ready-for-agent — Kommentar')).toBe(text)
     // Ohne Erinnerung: needs-triage.
     expect(reopenTicket('# 01: A\n\n**Status:** resolved\n', '')).toBe('# 01: A\n\n**Status:** needs-triage\n')
@@ -359,7 +440,10 @@ describe('Wieder öffnen und Wiederbeleben', () => {
   it('merkt den Status beim Einstellen und setzt ihn beim Wiederbeleben mit Vermerk zurück', () => {
     const text = '# 01: A\n\n**Status:** claimed\n\n## Comments\n'
     const sunset = sunsetTicket(text, 'claimed', 'Eingestellt.')
-    expect(readTicket('.scratch/f/issues/01-a.md', sunset, 'h')).toMatchObject({ status: 'wontfix', sunsetFrom: 'claimed' })
+    expect(readTicket('.scratch/f/issues/01-a.md', sunset, 'h')).toMatchObject({
+      status: 'wontfix',
+      sunsetFrom: 'claimed'
+    })
     const revived = reviveTicket(sunset, 'claimed', 'Zurück.')
     expect(revived).toBe('# 01: A\n\n**Status:** claimed\n\n## Comments\n\n- Eingestellt.\n- Zurück.\n')
   })
@@ -367,7 +451,8 @@ describe('Wieder öffnen und Wiederbeleben', () => {
 
 describe('Status von Hand (workflow-board/43)', () => {
   it('ändert nur das Statuswort, behält den Kommentar und nimmt stage weg', () => {
-    const text = '---\nstage: build\nsessions: ["a"]\n---\n# 01: Eins\n\n**Status:** ready-for-human — wartet auf einen Mac\n\n## Comments\n'
+    const text =
+      '---\nstage: build\nsessions: ["a"]\n---\n# 01: Eins\n\n**Status:** ready-for-human — wartet auf einen Mac\n\n## Comments\n'
     const next = changeStatus(text, 'ready-for-human — wartet auf einen Mac', 'needs-info')
     expect(next).toContain('**Status:** needs-info — wartet auf einen Mac')
     expect(next).not.toContain('stage:')
@@ -386,8 +471,14 @@ describe('Status von Hand (workflow-board/43)', () => {
 
 describe('Bilder in Tickets (workflow-board/42)', () => {
   it('findet Markdown-Bilder, nicht in Code-Blöcken', () => {
-    expect(markdownImages('Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'))
-      .toEqual([{ alt: 'Screenshot 1', src: 'assets/03-x-1.png' }, { alt: '', src: 'assets/mit leer.png' }])
+    expect(
+      markdownImages(
+        'Text\n\n![Screenshot 1](assets/03-x-1.png)\n![](<assets/mit leer.png> "t")\n```\n![nein](n.png)\n```\n'
+      )
+    ).toEqual([
+      { alt: 'Screenshot 1', src: 'assets/03-x-1.png' },
+      { alt: '', src: 'assets/mit leer.png' }
+    ])
   })
 
   it.each([

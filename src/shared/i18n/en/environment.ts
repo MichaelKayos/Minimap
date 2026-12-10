@@ -48,8 +48,9 @@ export const environment: EnvironmentMessages = {
     explorer: 'Explorer',
     switchFolder: 'Change folder',
     noneNeedsYou: 'No session needs you right now.',
-    besideNeedsContent: 'Open a session or file first, then you can open another one beside it.',
+    besideNeedsContent: 'Open a session or file first, then you can split it.',
     workspace: 'Workspace',
+    pageLoading: 'Loading …',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',
     backToBoard: (feature) => `Back to the ${feature} board`,
@@ -59,12 +60,17 @@ export const environment: EnvironmentMessages = {
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
+    openLayout: 'Open layout',
+    layoutPanes: (count) => `· ${count} ${count === 1 ? 'pane' : 'panes'}`,
+    openLayoutTitle: 'Open the remembered layout',
+    inLayout: 'in the layout',
     countsLabel: 'Sessions by status',
     /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
     showAll: 'Show all',
     filterHint: 'Show only these. Click again to show all.',
     filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,
-    newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
+    newSessionHint: (now, options) =>
+      `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
@@ -74,7 +80,21 @@ export const environment: EnvironmentMessages = {
     closeNotice: 'Close',
     stopped: 'Session ended',
     stopFailed: 'Could not end the session.',
-    branch: (name) => `Branch: ${name}`
+    branch: (name) => `Branch: ${name}`,
+    checkout: {
+      clean: 'clean',
+      changes: (count) => (count === 1 ? '1 change' : `${count} changes`),
+      conflicts: (count) => (count === 1 ? '1 conflict' : `${count} conflicts`),
+      ahead: (count) => `${count} ahead`,
+      behind: (count) => `${count} behind`,
+      operation: {
+        rebase: 'Rebase in progress',
+        merge: 'Merge in progress',
+        'cherry-pick': 'Cherry-pick in progress',
+        revert: 'Revert in progress',
+        bisect: 'Bisect in progress'
+      }
+    }
   },
   sessionHeader: {
     status: 'Status',
@@ -83,7 +103,7 @@ export const environment: EnvironmentMessages = {
     subagentCount: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
     takeOver: 'Take over',
     stop: 'End',
-    closeHalf: 'Close this half'
+    closePane: 'Close pane'
   },
   tile: {
     open: 'Open session',
@@ -110,14 +130,14 @@ export const environment: EnvironmentMessages = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count) => `${count} active`,
     current: 'Current',
-    otherHalf: 'Open in the other half',
+    beside: 'Open in another field',
     empty: 'No active sessions in this folder.'
   },
   picker: {
     title: 'Open a session beside',
-    hint: 'Choose a session and then a side, or drag it to an edge.',
-    chooseFirst: 'Choose a session first.',
     cancel: 'Cancel',
+    close: 'Close',
+    noneAvailable: 'No other session to open.',
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,
@@ -125,14 +145,54 @@ export const environment: EnvironmentMessages = {
     openLeft: 'Open on the left',
     openTop: 'Open at the top',
     openRight: 'Open on the right',
-    openBottom: 'Open at the bottom'
+    openBottom: 'Open at the bottom',
+    sides: 'Side',
+    left: 'Left',
+    right: 'Right',
+    top: 'Top',
+    bottom: 'Bottom',
+    intoTitle: 'Session for the empty pane',
+    openInto: 'Open in this pane'
   },
   split: {
     beside: 'Open beside',
     openBeside: 'Open a session beside this one',
-    alreadySplit: 'Two halves are already open.',
-    divider: 'Divider between the halves',
-    openHere: 'Open here'
+    divider: 'Divider between the panes',
+    zone: {
+      left: 'Open on the left',
+      right: 'Open on the right',
+      top: 'Open at the top',
+      bottom: 'Open at the bottom'
+    },
+    outer: {
+      left: 'Open at the far left, full height',
+      right: 'Open at the far right, full height',
+      top: 'Open at the very top, full width',
+      bottom: 'Open at the very bottom, full width'
+    }
+  },
+  pane: {
+    empty: 'Empty pane',
+    emptyFacts: 'Choose a session or file',
+    emptyQuestion: 'What should go here?',
+    chooseSession: 'Choose session',
+    newSession: 'New session',
+    chooseFile: 'Choose file',
+    starting: 'Starting a new session …',
+    startFailed: 'Could not start the new session.',
+    close: 'Close pane',
+    more: 'More actions',
+    menu: 'Pane actions',
+    rename: 'Rename …',
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    arrangement: 'Pane layout',
+    /** Announced when the active pane changes (app-rahmen/41); `status` is the word, empty when missing. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Pane ${number} of ${count}: ${title}${status ? `, ${status}` : ''}`,
+    maximize: 'Maximize',
+    restore: 'Restore layout',
+    handle: 'Move pane: drag the header onto the edge of another pane'
   },
   subagents: {
     label: 'Subagents',
@@ -146,7 +206,8 @@ export const environment: EnvironmentMessages = {
     waitingForTurn: 'Waiting to connect …',
     reconnect: 'Reconnect',
     nothingToPaste: 'Nothing to paste: the clipboard holds no text, image or files.',
-    reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
+    reconnected:
+      'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
   },

@@ -7,22 +7,22 @@
  */
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { isEpicId } from '../../../../shared/workflow/config'
-import { epicOptions, NEW_EPIC, type EpicChoice } from './epic-field'
+import { epicOptions, NEW_EPIC, type EpicChoice } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 
 const choice = defineModel<EpicChoice>({ required: true })
 defineProps<{ invalid?: boolean | undefined }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 const fields = useTemplateRef('fields')
 const selectId = useId()
 
 const words = computed(() => t.value.workflow.epic.field)
 const options = computed(() => {
-  const all = epicOptions(workflow.config?.epics ?? [], workflow.features).map((one) => ({ ...one, readonly: false }))
+  const all = epicOptions(board.config?.epics ?? [], board.features).map((one) => ({ ...one, readonly: false }))
   const value = choice.value.value
   // Ein vorbelegtes Epic, das es weder gibt noch ein Feature nennt, bleibt wählbar.
   // Eine ungültige ID (von Hand in `epic:` geschrieben) wird nur angezeigt, nicht angeboten: Der Vertrag der Schreibwege nähme sie nicht an.
@@ -31,8 +31,14 @@ const options = computed(() => {
 })
 
 /** Titel und Beschreibung des neuen Epics, ohne das Objekt des Aufrufers zu verändern. */
-const newTitle = computed({ get: () => choice.value.title, set: (title) => (choice.value = { ...choice.value, title }) })
-const newDescription = computed({ get: () => choice.value.description, set: (description) => (choice.value = { ...choice.value, description }) })
+const newTitle = computed({
+  get: () => choice.value.title,
+  set: (title) => (choice.value = { ...choice.value, title })
+})
+const newDescription = computed({
+  get: () => choice.value.description,
+  set: (description) => (choice.value = { ...choice.value, description })
+})
 
 function select(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
@@ -47,7 +53,9 @@ function select(event: Event): void {
       <span class="caption">{{ words.label }} <small>{{ t.workflow.newTicket.optional }}</small></span>
       <select :id="selectId" :value="choice.value" @change="select">
         <option value="">{{ words.none }}</option>
-        <option v-for="option in options" :key="option.id" :value="option.id" :disabled="option.readonly">{{ option.listed ? option.title : words.unlisted(option.id) }}</option>
+        <option v-for="option in options" :key="option.id" :value="option.id" :disabled="option.readonly">
+          {{ option.listed ? option.title : words.unlisted(option.id) }}
+        </option>
         <option :value="NEW_EPIC">{{ words.newEpic }}</option>
       </select>
     </label>

@@ -25,7 +25,7 @@ import {
   statusColumn,
   ticketSessionState,
   triageLimit
-} from '../../../../src/shared/workflow/board'
+} from '@src/shared/workflow/board'
 import {
   changeResolvedColumn,
   defaultConfig,
@@ -36,10 +36,10 @@ import {
   newColumnId,
   normalizeConfig,
   removeColumn
-} from '../../../../src/shared/workflow/config'
-import type { Language } from '../../../../src/shared/i18n'
-import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '../../../../src/shared/workflow/model'
-import { relativePath } from '../../../../src/shared/workflow/paths'
+} from '@src/shared/workflow/config'
+import type { Language } from '@src/shared/i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '@src/shared/workflow/model'
+import { relativePath } from '@src/shared/workflow/paths'
 import {
   boardSessionPrompt as fillBoard,
   defaultBoardPrompts,
@@ -49,25 +49,47 @@ import {
   sessionPhase,
   sessionPrompt as fillTicket,
   type PromptFeature
-} from '../../../../src/shared/workflow/prompt'
+} from '@src/shared/workflow/prompt'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
-const sessionPrompt = (ticket: Ticket, feature: Feature | undefined, config: WorkflowConfig, language: Language): string =>
-  fillTicket(config.prompt, ticket, feature, config, language)
+const sessionPrompt = (
+  ticket: Ticket,
+  feature: Feature | undefined,
+  config: WorkflowConfig,
+  language: Language
+): string => fillTicket(config.prompt, ticket, feature, config, language)
 const featureSessionPrompt = (feature: PromptFeature, config: WorkflowConfig, language: Language): string =>
   fillFeature(config.featurePrompt, feature, language)
-const boardSessionPrompt = (feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>, config: WorkflowConfig, language: Language): string =>
-  fillBoard(config.boardPrompt, feature, language)
+const boardSessionPrompt = (
+  feature: Pick<Feature, 'title' | 'path' | 'hasSpec'>,
+  config: WorkflowConfig,
+  language: Language
+): string => fillBoard(config.boardPrompt, feature, language)
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}', 'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}', 'B {{name}} {{folder}} {{spezifikation}} {{y}}')
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
+const config = defaultConfig(
+  titles,
+  'P {{datei}} {{spec}} {{referenzen}}{{auftrag}} {{unbekannt}}',
+  'F {{name}} {{ordner}} {{spec}} {{beschreibung}}{{x}}',
+  'B {{name}} {{folder}} {{spezifikation}} {{y}}'
+)
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/f/issues/${number}-t.md`, feature: 'f', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
+  return buildTicket({
+    path: `.scratch/f/issues/${number}-t.md`,
+    feature: 'f',
+    number,
+    title: `T${number}`,
+    ...fields
+  })
 }
 
 describe('Spalte eines Tickets', () => {
@@ -92,7 +114,9 @@ describe('Blockaden und Zähler', () => {
   it('zeigt offene und fehlende Abhängigkeiten im selben Feature', () => {
     expect(openBlockers(tickets[1]!, tickets)).toEqual([])
     expect(openBlockers(tickets[2]!, tickets).map(({ number }) => number)).toEqual(['02'])
-    expect(openBlockers(tickets[3]!, tickets)).toEqual([{ id: '09', feature: 'f', number: '09', elsewhere: false, ticket: undefined }])
+    expect(openBlockers(tickets[3]!, tickets)).toEqual([
+      { id: '09', feature: 'f', number: '09', elsewhere: false, ticket: undefined }
+    ])
   })
   it('löst Abhängigkeiten in anderen Features auf', () => {
     const fremd = ticket('28', { feature: 'sessions', path: '.scratch/sessions/issues/28-s.md' })
@@ -109,7 +133,9 @@ describe('Blockaden und Zähler', () => {
     expect(canStartSession(waiting, all)).toBe(false)
     expect(countTickets([waiting], all).blocked).toBe(1)
     expect(openBlockers(ticket('12', { blockedBy: ['sessions/03'] }), all)).toEqual([])
-    expect(closeRefusal(ticket('12', { criteria: [{ checked: true, label: 'a' }], blockedBy: ['sessions/28'] }), all)).toBe('blocked')
+    expect(
+      closeRefusal(ticket('12', { criteria: [{ checked: true, label: 'a' }], blockedBy: ['sessions/28'] }), all)
+    ).toBe('blocked')
   })
   it('zählt blockierte zu den offenen', () => {
     expect(countTickets(tickets.slice(0, 4))).toEqual({ open: 3, blocked: 2, closed: 1, archived: 0 })
@@ -117,7 +143,9 @@ describe('Blockaden und Zähler', () => {
   it('schließt nur mit allen Kriterien und ohne Blockade', () => {
     const done = [{ checked: true, label: 'a' }]
     expect(closeRefusal(ticket('05'), tickets)).toBe('criteria')
-    expect(closeRefusal(ticket('05', { criteria: [...done, { checked: false, label: 'b' }] }), tickets)).toBe('criteria')
+    expect(closeRefusal(ticket('05', { criteria: [...done, { checked: false, label: 'b' }] }), tickets)).toBe(
+      'criteria'
+    )
     expect(closeRefusal(ticket('05', { criteria: done, blockedBy: ['02'] }), tickets)).toBe('blocked')
     expect(closeRefusal(ticket('05', { criteria: done }), tickets)).toBeUndefined()
     expect(closeRefusal(tickets[0]!, tickets)).toBe('closed')
@@ -137,7 +165,20 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = { id: 'ai-workflow', path: '.scratch/workflow-board', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
+  const feature = {
+    id: 'ai-workflow',
+    path: '.scratch/workflow-board',
+    title: 'Workflow-Board',
+    description: 'Tickets neben dem Raster.',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    sessions: [],
+    specHash: ''
+  }
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -151,17 +192,28 @@ describe('Feature-Suche', () => {
 
 describe('Einstellungen', () => {
   it('nimmt Gültiges und hält Zuordnungen auf vorhandenen Spalten', () => {
-    const changed = normalizeConfig({
-      root: './docs/features/',
-      columns: [{ id: 'a', title: ' A ' }, { id: 'a', title: 'doppelt' }, { id: 'B!', title: 'ungültig' }, { id: 'done', title: '', color: 'green' }],
-      mapping: { resolved: 'done', 'needs-info': 'fehlt' },
-      fallback: 'done',
-      sessionTarget: 'done',
-      prompt: ''
-    }, config)
+    const changed = normalizeConfig(
+      {
+        root: './docs/features/',
+        columns: [
+          { id: 'a', title: ' A ' },
+          { id: 'a', title: 'doppelt' },
+          { id: 'B!', title: 'ungültig' },
+          { id: 'done', title: '', color: 'green' }
+        ],
+        mapping: { resolved: 'done', 'needs-info': 'fehlt' },
+        fallback: 'done',
+        sessionTarget: 'done',
+        prompt: ''
+      },
+      config
+    )
     expect(changed.root).toBe('docs/features')
     // Grün gehört dem Status einer Session: Die Spalte bekommt einen Stufen-Ton.
-    expect(changed.columns).toEqual([{ id: 'a', title: 'A', color: 'slate' }, { id: 'done', title: 'done', color: 'moss' }])
+    expect(changed.columns).toEqual([
+      { id: 'a', title: 'A', color: 'slate' },
+      { id: 'done', title: 'done', color: 'moss' }
+    ])
     expect(changed.fallback).toBe('a')
     expect(changed.mapping['needs-info']).toBe('a')
     expect(changed.mapping.resolved).toBe('done')
@@ -178,7 +230,10 @@ describe('Einstellungen', () => {
     expect(normalizeConfig({ ...config, boardPrompt: '  ' }, config).boardPrompt).toBe(config.boardPrompt)
     expect(normalizeConfig({ ...config, boardPrompt: 'Eigene' }, config).boardPrompt).toBe('Eigene')
     // Sessions bei „Neues Ticket“ und „Neues Feature“: an, bis jemand sie abschaltet.
-    expect(normalizeConfig({ ...config, ticketSession: undefined, featureSession: undefined }, config)).toMatchObject({ ticketSession: true, featureSession: true })
+    expect(normalizeConfig({ ...config, ticketSession: undefined, featureSession: undefined }, config)).toMatchObject({
+      ticketSession: true,
+      featureSession: true
+    })
     expect(normalizeConfig({ ...config, ticketSession: false }, config).ticketSession).toBe(false)
   })
   it('entfernt Spalten, ohne Zuordnungen ins Leere zeigen zu lassen', () => {
@@ -190,7 +245,11 @@ describe('Einstellungen', () => {
     expect(removeColumn(removeColumn(config, 'build'), 'build').sessionTarget).toBe('')
   })
   it('ordnet um und wechselt die geschlossene Spalte mit stabilen IDs', () => {
-    expect(moveColumn(config, 'inbox', 1).columns.map(({ id }) => id).slice(0, 2)).toEqual(['clarify', 'inbox'])
+    expect(
+      moveColumn(config, 'inbox', 1)
+        .columns.map(({ id }) => id)
+        .slice(0, 2)
+    ).toEqual(['clarify', 'inbox'])
     expect(moveColumn(config, 'inbox', -1)).toBe(config)
     const changed = changeResolvedColumn(config, 'verify')
     expect(changed.mapping.resolved).toBe('verify')
@@ -218,40 +277,104 @@ describe('Archiv', () => {
 
 describe('Pfade und erste Nachricht', () => {
   it.each([
-    ['.scratch', '.scratch'], ['./docs\\features/', 'docs/features'], ['../x', undefined], ['/etc', undefined],
-    ['C:/x', undefined], ['a//b', undefined], ['con', undefined], ['a/b.', undefined], ['', undefined]
+    ['.scratch', '.scratch'],
+    ['./docs\\features/', 'docs/features'],
+    ['../x', undefined],
+    ['/etc', undefined],
+    ['C:/x', undefined],
+    ['a//b', undefined],
+    ['con', undefined],
+    ['a/b.', undefined],
+    ['', undefined]
   ])('%s', (input, expected) => expect(relativePath(input)).toBe(expected))
 
   it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
-    expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe('.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md')
+    const feature = {
+      id: 'f',
+      path: '.scratch/f',
+      title: 'F',
+      description: '',
+      hasSpec: true,
+      hasMap: false,
+      hasIssues: true,
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: [],
+      specHash: ''
+    }
+    expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe(
+      '.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md'
+    )
   })
 
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
+    const feature = {
+      id: 'f',
+      path: '.scratch/f',
+      title: 'F',
+      description: '',
+      hasSpec: true,
+      hasMap: false,
+      hasIssues: true,
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: [],
+      specHash: ''
+    }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
     )
-    expect(sessionPrompt(ticket('02'), { ...feature, hasSpec: false }, config, 'en')).toContain('the feature documentation')
+    expect(sessionPrompt(ticket('02'), { ...feature, hasSpec: false }, config, 'en')).toContain(
+      'the feature documentation'
+    )
   })
 
   it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
+    const feature = {
+      id: 'f',
+      path: '.scratch/f',
+      title: 'F',
+      description: '',
+      hasSpec: true,
+      hasMap: false,
+      hasIssues: true,
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: [],
+      specHash: ''
+    }
     const real = { ...config, prompt: defaultPrompts.en }
     const fresh = sessionPrompt(ticket('01', { status: 'needs-triage' }), feature, real, 'en')
     expect(fresh).toContain('Triage the ticket following docs/agents/triage-labels.md; do not implement it yet.')
     expect(fresh).not.toContain('Implement the ticket')
-    expect(sessionPrompt(ticket('01', { status: 'needs-info' }), feature, real, 'de')).toContain('Dem Ticket fehlen Angaben, setze es noch nicht um.')
-    expect(sessionPrompt(ticket('01', { status: 'ready-for-human' }), feature, real, 'en')).toContain('Do not implement it on your own')
-    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent' }), feature, real, 'en')).toContain('Implement the ticket.')
-    expect(sessionPrompt(ticket('01', { status: 'claimed', type: 'research' }), feature, real, 'en')).toContain('Research the question')
+    expect(sessionPrompt(ticket('01', { status: 'needs-info' }), feature, real, 'de')).toContain(
+      'Dem Ticket fehlen Angaben, setze es noch nicht um.'
+    )
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-human' }), feature, real, 'en')).toContain(
+      'Do not implement it on your own'
+    )
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent' }), feature, real, 'en')).toContain(
+      'Implement the ticket.'
+    )
+    expect(sessionPrompt(ticket('01', { status: 'claimed', type: 'research' }), feature, real, 'en')).toContain(
+      'Research the question'
+    )
     // Ein Bug wird erst nachgestellt und mit einem Test belegt, dann behoben.
-    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent', type: 'bug' }), feature, real, 'en'))
-      .toContain('First reproduce it with the steps and write a test that fails because of it.')
-    expect(sessionPrompt(ticket('01', { status: 'needs-triage', type: 'bug' }), feature, real, 'en')).not.toContain('Fix the bug')
-    expect(['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) => sessionPhase({ status })))
-      .toEqual(['triage', 'clarify', 'human', 'build', 'build', 'build'])
+    expect(sessionPrompt(ticket('01', { status: 'ready-for-agent', type: 'bug' }), feature, real, 'en')).toContain(
+      'First reproduce it with the steps and write a test that fails because of it.'
+    )
+    expect(sessionPrompt(ticket('01', { status: 'needs-triage', type: 'bug' }), feature, real, 'en')).not.toContain(
+      'Fix the bug'
+    )
+    expect(
+      ['needs-triage', 'needs-info', 'ready-for-human', 'ready-for-agent', 'claimed', ''].map((status) =>
+        sessionPhase({ status })
+      )
+    ).toEqual(['triage', 'clarify', 'human', 'build', 'build', 'build'])
   })
 
   it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
@@ -263,20 +386,31 @@ describe('Pfade und erste Nachricht', () => {
     expect(de).toContain('.scratch/alpha/spec.md')
     expect(de).toContain('Warte auf meine nächste Nachricht.')
     expect(de).toContain('schlag mir zuerst ein Ticket unter .scratch/alpha/issues/ vor')
-    expect(boardSessionPrompt({ ...feature, hasSpec: false }, { ...config, boardPrompt: defaultBoardPrompts.en }, 'en')).toContain('The spec is in the feature documentation')
+    expect(
+      boardSessionPrompt({ ...feature, hasSpec: false }, { ...config, boardPrompt: defaultBoardPrompts.en }, 'en')
+    ).toContain('The spec is in the feature documentation')
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {
     const feature = { title: 'Beta', path: '.scratch/beta', description: 'Kurz.' }
-    expect(featureSessionPrompt(feature, config, 'de')).toBe('F Beta .scratch/beta .scratch/beta/spec.md Bisherige Beschreibung: Kurz.\n\n{{x}}')
-    expect(featureSessionPrompt({ ...feature, description: '' }, config, 'en')).toBe('F Beta .scratch/beta .scratch/beta/spec.md {{x}}')
+    expect(featureSessionPrompt(feature, config, 'de')).toBe(
+      'F Beta .scratch/beta .scratch/beta/spec.md Bisherige Beschreibung: Kurz.\n\n{{x}}'
+    )
+    expect(featureSessionPrompt({ ...feature, description: '' }, config, 'en')).toBe(
+      'F Beta .scratch/beta .scratch/beta/spec.md {{x}}'
+    )
     // Die Vorgaben nutzen nur Platzhalter, die es gibt.
     const english = featureSessionPrompt(feature, { ...config, featurePrompt: defaultFeaturePrompts.en }, 'en')
     const german = featureSessionPrompt(feature, { ...config, featurePrompt: defaultFeaturePrompts.de }, 'de')
     expect(english + german).not.toMatch(/\{\{/)
     expect(german).toContain('„Beta“ in .scratch/beta/')
-    expect(featureSessionPrompt({ ...feature, ticket: '.scratch/beta/issues/01-erstes-konzept.md' }, { ...config, featurePrompt: defaultFeaturePrompts.de }, 'de'))
-      .toContain('Dein Ticket ist .scratch/beta/issues/01-erstes-konzept.md.')
+    expect(
+      featureSessionPrompt(
+        { ...feature, ticket: '.scratch/beta/issues/01-erstes-konzept.md' },
+        { ...config, featurePrompt: defaultFeaturePrompts.de },
+        'de'
+      )
+    ).toContain('Dein Ticket ist .scratch/beta/issues/01-erstes-konzept.md.')
   })
 })
 
@@ -288,12 +422,27 @@ describe('Farben nur für den Status', () => {
 
   it('stellt Status-Farben gespeicherter Spalten auf freie Stufen-Töne um, einmal und dauerhaft', () => {
     // Die frühere Vorgabe: Grau, Violett, Blau, Gelb, Petrol, Grün.
-    expect(migrateColumnColors(['slate', 'violet', 'blue', 'amber', 'teal', 'green'])).toEqual(['slate', 'violet', 'orchid', 'moss', 'teal', 'stone'])
+    expect(migrateColumnColors(['slate', 'violet', 'blue', 'amber', 'teal', 'green'])).toEqual([
+      'slate',
+      'violet',
+      'orchid',
+      'moss',
+      'teal',
+      'stone'
+    ])
     expect(migrateColumnColors(['blue', 'amber', 'green'])).toEqual(['teal', 'orchid', 'moss'])
     expect(migrateColumnColors(['rot', undefined])).toEqual(['slate', 'slate'])
-    const stored = { columns: ['slate', 'violet', 'blue', 'amber', 'teal', 'green', 'blue', 'amber'].map((color, index) => ({ id: `c${index}`, title: `C${index}`, color })) }
+    const stored = {
+      columns: ['slate', 'violet', 'blue', 'amber', 'teal', 'green', 'blue', 'amber'].map((color, index) => ({
+        id: `c${index}`,
+        title: `C${index}`,
+        color
+      }))
+    }
     const once = normalizeConfig(stored, config)
-    expect(once.columns.map(({ color }) => color).every((color) => (columnColors as readonly string[]).includes(color))).toBe(true)
+    expect(
+      once.columns.map(({ color }) => color).every((color) => (columnColors as readonly string[]).includes(color))
+    ).toBe(true)
     expect(normalizeConfig(once, config)).toEqual(once)
   })
 })
@@ -309,7 +458,11 @@ describe('Vorlagen', () => {
   })
 
   it('bietet die Vorgaben zum Wiederherstellen an', () => {
-    expect(defaultTemplates('en')).toEqual({ prompt: defaultPrompts.en, featurePrompt: defaultFeaturePrompts.en, boardPrompt: defaultBoardPrompts.en })
+    expect(defaultTemplates('en')).toEqual({
+      prompt: defaultPrompts.en,
+      featurePrompt: defaultFeaturePrompts.en,
+      boardPrompt: defaultBoardPrompts.en
+    })
     for (const [key, template] of Object.entries(defaultTemplates('de'))) {
       expect(missingPlaceholders(key as keyof ReturnType<typeof defaultTemplates>, template, 'de')).toEqual([])
     }
@@ -360,12 +513,27 @@ describe('Triage-Regel', () => {
   })
 
   it('gibt „Nachprüfen“ den Prüf-Auftrag', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
+    const feature = {
+      id: 'f',
+      path: '.scratch/f',
+      title: 'F',
+      description: '',
+      hasSpec: true,
+      hasMap: false,
+      hasIssues: true,
+      sunset: false,
+      sunsetReason: '',
+      epic: '',
+      sessions: [],
+      specHash: ''
+    }
     const real = { ...config, prompt: defaultPrompts.de }
     const review = sessionPrompt(ticket('05', { stage: 'verify' }), feature, real, 'de')
     expect(review).toContain('Prüfe nach, was umgesetzt wurde, setze nichts Neues um.')
     expect(review).not.toContain('Setze das Ticket um.')
-    expect(sessionPrompt(ticket('05', { stage: 'verify' }), feature, { ...config, prompt: defaultPrompts.en }, 'en')).toContain('Review what was implemented')
+    expect(
+      sessionPrompt(ticket('05', { stage: 'verify' }), feature, { ...config, prompt: defaultPrompts.en }, 'en')
+    ).toContain('Review what was implemented')
   })
 })
 
@@ -387,7 +555,12 @@ describe('Was dich braucht', () => {
   })
 
   it('zählt „braucht dich“ und „läuft“ getrennt und stellt wartende Karten nach vorn', () => {
-    const list = [ticket('01', { sessions: ['b'] }), ticket('02', { sessions: ['a'] }), ticket('03'), ticket('04', { sessions: ['a'] })]
+    const list = [
+      ticket('01', { sessions: ['b'] }),
+      ticket('02', { sessions: ['a'] }),
+      ticket('03'),
+      ticket('04', { sessions: ['a'] })
+    ]
     const state = (one: Ticket): ReturnType<typeof ticketSessionState> => ticketSessionState(one, find)
     expect(attentionCounts(list, state)).toEqual({ needsYou: 2, running: 1 })
     expect(needsYouFirst(list, state).map(({ number }) => number)).toEqual(['02', '04', '01', '03'])
@@ -395,15 +568,31 @@ describe('Was dich braucht', () => {
 
   it('bietet nach einer beendeten oder freien Session wieder den nächsten Start an', () => {
     const triaged = ticket('05', { sessions: ['c'] })
-    expect(nextStart(triaged, [triaged], config, find)).toMatchObject({ phase: 'build', canStart: true, preferOpen: false, session: { id: 'c' } })
+    expect(nextStart(triaged, [triaged], config, find)).toMatchObject({
+      phase: 'build',
+      canStart: true,
+      preferOpen: false,
+      session: { id: 'c' }
+    })
     const waiting = ticket('06', { sessions: ['a'], status: 'needs-triage' })
-    expect(nextStart(waiting, [waiting], config, find)).toMatchObject({ phase: 'triage', canStart: true, preferOpen: true })
-    expect(nextStart(ticket('07', { status: 'resolved' }), [], config, find)).toMatchObject({ canStart: false, reason: 'closed' })
+    expect(nextStart(waiting, [waiting], config, find)).toMatchObject({
+      phase: 'triage',
+      canStart: true,
+      preferOpen: true
+    })
+    expect(nextStart(ticket('07', { status: 'resolved' }), [], config, find)).toMatchObject({
+      canStart: false,
+      reason: 'closed'
+    })
     expect(nextStart(ticket('08'), [], config, find, true)).toMatchObject({ canStart: false, reason: 'sunset' })
   })
 
   it('findet die Tickets, die Wiederbeleben zurücksetzen kann', () => {
-    const list = [ticket('01', { status: 'wontfix', sunsetFrom: 'claimed' }), ticket('02', { status: 'wontfix' }), ticket('03', { sunsetFrom: 'x' })]
+    const list = [
+      ticket('01', { status: 'wontfix', sunsetFrom: 'claimed' }),
+      ticket('02', { status: 'wontfix' }),
+      ticket('03', { sunsetFrom: 'x' })
+    ]
     expect(restorableTickets(list, 'f').map(({ number }) => number)).toEqual(['01'])
   })
 })
@@ -455,12 +644,27 @@ describe('Status vor stage (workflow-board/44)', () => {
     const real = { ...config, prompt: defaultPrompts.de }
     expect(sessionPhase(ticket('01', { status: 'needs-triage', stage: 'build' }), real)).toBe('triage')
     expect(sessionPhase(ticket('01', { status: 'needs-info', stage: 'verify' }), real)).toBe('clarify')
-    expect(nextStart(ticket('01', { status: 'needs-info', stage: 'verify' }), [], real, () => undefined).phase).toBe('clarify')
+    expect(nextStart(ticket('01', { status: 'needs-info', stage: 'verify' }), [], real, () => undefined).phase).toBe(
+      'clarify'
+    )
   })
 })
 
 describe('Nachprüfen schließt (workflow-board/40)', () => {
-  const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
+  const feature = {
+    id: 'f',
+    path: '.scratch/f',
+    title: 'F',
+    description: '',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    sessions: [],
+    specHash: ''
+  }
   const real = { ...config, prompt: defaultPrompts.de }
 
   it('findet die Spalte „Nachprüfen“, ohne sie keine', () => {
@@ -475,9 +679,16 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     expect(de).toContain('Setze das Ticket um.')
     expect(de).toContain('stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify.')
     expect(de).toContain('Setze den Status nicht auf resolved')
-    const en = sessionPrompt(ticket('01', { status: 'claimed', type: 'bug' }), feature, { ...real, prompt: defaultPrompts.en }, 'en')
+    const en = sessionPrompt(
+      ticket('01', { status: 'claimed', type: 'bug' }),
+      feature,
+      { ...real, prompt: defaultPrompts.en },
+      'en'
+    )
     expect(en).toContain('First reproduce it')
-    expect(en).toContain('move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved')
+    expect(en).toContain(
+      'move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved'
+    )
     // Wayfinding-Tickets schließen sich weiter selbst.
     expect(sessionPrompt(ticket('01', { type: 'research' }), feature, real, 'de')).not.toContain('stage:')
   })
@@ -494,8 +705,9 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     expect(de).toContain('Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst')
     expect(de).toContain('Stimmt alles, schließ das Ticket mit Status resolved')
     expect(de).toContain('Zurück heißt: Setze im Frontmatter stage: build („Bauen“).')
-    expect(sessionPrompt(ticket('01', { stage: 'verify' }), feature, { ...real, prompt: defaultPrompts.en }, 'en'))
-      .toContain('Back means: set stage: build ("Bauen") in the frontmatter.')
+    expect(
+      sessionPrompt(ticket('01', { stage: 'verify' }), feature, { ...real, prompt: defaultPrompts.en }, 'en')
+    ).toContain('Back means: set stage: build ("Bauen") in the frontmatter.')
     // Die Karte bietet in „Nachprüfen“ „Nachprüfen“ als Start an.
     expect(nextStart(ticket('01', { stage: 'verify' }), [], real, () => undefined).phase).toBe('review')
   })

@@ -16,7 +16,8 @@ const SYNC_END = '\u001b[?2026l'
 
 /* oxlint-disable no-control-regex -- Steuerfolgen des Terminals */
 /** CSI-, OSC- und kurze Folgen, dazu eine am Ende abgeschnittene. */
-const SEQUENCES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
+const SEQUENCES =
+  /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[^[\]]|\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/g
 /* oxlint-enable no-control-regex */
 /**
  * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
@@ -48,7 +49,10 @@ function isPlaceholder(text: string): boolean {
   const known = text.replace(PLACEHOLDERS, '')
   const rest = known.replace(/[\s.…]/g, '').toLowerCase()
   if (PLACEHOLDER_WORDS.some((word) => word.startsWith(rest))) return true
-  const lines = known.split(/\r?\n|\r/).map((line) => line.trim()).filter(Boolean)
+  const lines = known
+    .split(/\r?\n|\r/)
+    .map((line) => line.trim())
+    .filter(Boolean)
   return lines.length === 1 && lines[0]!.length <= SHORT_LINE && /(?:…|\.\.\.)$/.test(lines[0]!)
 }
 
@@ -76,10 +80,7 @@ interface SettleDetector {
  * Stück trotzdem als stehend. `onNote` meldet je einmal „Session is starting“
  * (`waking`) und „Starting background service“ (`service`).
  */
-export function settleDetector(
-  onSettled: () => void,
-  onNote?: (note: PlaceholderNote) => void
-): SettleDetector {
+export function settleDetector(onSettled: () => void, onNote?: (note: PlaceholderNote) => void): SettleDetector {
   let quiet: ReturnType<typeof setTimeout> | undefined
   let atMost: ReturnType<typeof setTimeout> | undefined
   let giveUp: ReturnType<typeof setTimeout> | undefined
@@ -87,7 +88,10 @@ export function settleDetector(
   const noted = new Set<PlaceholderNote>()
 
   function note(text: string): void {
-    for (const [kind, pattern] of [['service', SERVICE], ['waking', WAKING]] as const) {
+    for (const [kind, pattern] of [
+      ['service', SERVICE],
+      ['waking', WAKING]
+    ] as const) {
       if (noted.has(kind) || !pattern.test(text)) continue
       noted.add(kind)
       onNote?.(kind)

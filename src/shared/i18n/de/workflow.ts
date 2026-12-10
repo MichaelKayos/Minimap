@@ -59,8 +59,11 @@ export const workflow = {
     rootProblem: (root: string, problem: RootProblem) => `Basisordner ${root}: ${rootProblems[problem]}`,
     missingRootHint: '„Neues Feature“ legt ihn an.',
     unreadable: (paths: readonly string[]) =>
-      paths.length === 1 ? `Eine Datei ließ sich nicht lesen: ${paths[0]}` : `${paths.length} Dateien ließen sich nicht lesen: ${paths.join(', ')}`,
-    unreadableHead: (count: number) => (count === 1 ? 'Eine Datei ließ sich nicht lesen:' : `${count} Dateien ließen sich nicht lesen:`),
+      paths.length === 1
+        ? `Eine Datei ließ sich nicht lesen: ${paths[0]}`
+        : `${paths.length} Dateien ließen sich nicht lesen: ${paths.join(', ')}`,
+    unreadableHead: (count: number) =>
+      count === 1 ? 'Eine Datei ließ sich nicht lesen:' : `${count} Dateien ließen sich nicht lesen:`,
     unreadableMore: (count: number) => `und ${count} weitere`,
     openFeature: (title: string) => `Board ${title} öffnen`,
     openSuffix: 'Board öffnen',
@@ -78,7 +81,8 @@ export const workflow = {
       toggle: (title: string, open: boolean) => `${title} ${open ? 'einklappen' : 'ausklappen'}`,
       count: (count: number) => (count === 1 ? '1 Epic' : `${count} Epics`),
       noun: 'Epic',
-      kind: (features: number) => (features ? `Epic · ${features === 1 ? '1 Feature' : `${features} Features`}` : 'Epic'),
+      kind: (features: number) =>
+        features ? `Epic · ${features === 1 ? '1 Feature' : `${features} Features`}` : 'Epic',
       unlisted: 'ohne Eintrag',
       unlistedNote: 'Titel und Beschreibung fehlen in workflow.json. Öffnen, um es einzutragen.',
       unlistedPage: (features: number) =>
@@ -173,12 +177,14 @@ export const workflow = {
     startSession: (id: string) => `Session für ${id} starten`,
     openSession: (id: string) => `Session zu ${id} öffnen`,
     moved: (id: string, column: string) => `${id} ist jetzt in „${column}“.`,
-    dragHint: 'Karten lassen sich zwischen Spalten ziehen. Mit der Tastatur: Alt+← und Alt+→ auf dem Titel einer Karte.',
+    dragHint:
+      'Karten lassen sich zwischen Spalten ziehen. Mit der Tastatur: Alt+← und Alt+→ auf dem Titel einer Karte.',
     showArchived: 'Archiv zeigen',
     archiveColumn: 'Archiv',
     archived: 'archiviert',
     sunsetFeature: 'Feature einstellen',
-    sunsetNotice: (reason: string) => (reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.'),
+    sunsetNotice: (reason: string) =>
+      reason ? `Dieses Feature ist eingestellt: ${reason}` : 'Dieses Feature ist eingestellt.',
     sunsetHint: 'Neue Tickets, Verschieben und Sessions gehen hier nicht.',
     editFeature: 'Bearbeiten',
     sessionName: (feature: string, time: string) => `${feature} · Test ${time}`,
@@ -186,9 +192,10 @@ export const workflow = {
     revive: 'Wiederbeleben',
     closeNotice: 'Ausblenden',
     revived: 'Das Feature ist wieder aktiv. Tickets mit wontfix bleiben, wie sie sind.',
-    revivedRestored: (count: number) => count === 0
-      ? 'Das Feature ist wieder aktiv.'
-      : `Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket hat' : `${count} Tickets haben`} den vorigen Status zurück.`,
+    revivedRestored: (count: number) =>
+      count === 0
+        ? 'Das Feature ist wieder aktiv.'
+        : `Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket hat' : `${count} Tickets haben`} den vorigen Status zurück.`,
     // Kopf, Karten und Liste nach der Überarbeitung (Ticket 35).
     blockedWord: 'Blockiert',
     editFeatureLabel: 'Feature bearbeiten',
@@ -261,7 +268,8 @@ export const workflow = {
     archive: 'Archivieren',
     archiveDialog: {
       title: (id: string) => `${id} archivieren?`,
-      text: (id: string) => `${id} ist noch offen. Archivieren blendet es aus Board und Zählern aus; Wiederherstellen geht jederzeit.`,
+      text: (id: string) =>
+        `${id} ist noch offen. Archivieren blendet es aus Board und Zählern aus; Wiederherstellen geht jederzeit.`,
       confirm: 'Archivieren'
     },
     resolveDialog: {
@@ -281,11 +289,13 @@ export const workflow = {
     resolved: (id: string) => `${id} geschlossen.`,
     startSession: 'Session starten',
     gone: 'Das Ticket gibt es nicht mehr. Es wurde vermutlich verschoben oder gelöscht.',
-    conflict: 'Die Datei wurde inzwischen geändert. Minimap hat nichts geschrieben und zeigt jetzt den aktuellen Stand.',
+    conflict:
+      'Die Datei wurde inzwischen geändert. Minimap hat nichts geschrieben und zeigt jetzt den aktuellen Stand.',
     reapply: 'Änderung erneut anwenden',
     discard: 'Verwerfen',
     refused: {
-      triage: 'Erst triagieren: Ein ungeklärtes Ticket steht in der Spalte seines Status. Ändere den Status, um es zu verschieben.',
+      triage:
+        'Erst triagieren: Ein ungeklärtes Ticket steht in der Spalte seines Status. Ändere den Status, um es zu verschieben.',
       blocked: 'Abgelehnt: Das Ticket hat offene Abhängigkeiten.',
       criteria: 'Abgelehnt: Nicht alle Abnahmekriterien sind geprüft.',
       closed: 'Abgelehnt: Das Ticket ist geschlossen.',
@@ -346,7 +356,8 @@ export const workflow = {
     expected: 'Was passieren sollte',
     steps: 'Schritte zum Nachstellen',
     stepsPlaceholder: '1. …\n2. …',
-    hint: (column: string) => `Bekommt die nächste Nummer, Status needs-triage, Spalte „${column}“, dazu Kriterien für die Behebung.`,
+    hint: (column: string) =>
+      `Bekommt die nächste Nummer, Status needs-triage, Spalte „${column}“, dazu Kriterien für die Behebung.`,
     create: 'Bug anlegen',
     created: (path: string) => `Bug ${path} angelegt.`
   },
@@ -372,7 +383,8 @@ export const workflow = {
       descriptionPlaceholder: 'Ein Satz: was die Features darin verbindet.',
       id: 'ID',
       idHint: 'Entsteht aus dem Titel und bleibt danach fest, auch wenn du den Titel änderst.',
-      storedIn: 'Gespeichert in den Einstellungen des Workflows unter epics (.minimap/workflow.json, wenn es sie gibt). Danach öffnet sich das Epic, und du kannst Features zuordnen.',
+      storedIn:
+        'Gespeichert in den Einstellungen des Workflows unter epics (.minimap/workflow.json, wenn es sie gibt). Danach öffnet sich das Epic, und du kannst Features zuordnen.',
       create: 'Anlegen',
       busy: 'Wird gespeichert …',
       created: (title: string) => `Epic ${title} angelegt. Ordne Features zu oder lege eines darin an.`
@@ -396,11 +408,14 @@ export const workflow = {
       question: (count: number) =>
         `${count === 1 ? '1 Feature kommt' : `${count} Features kommen`} zurück in die Übersicht, ihre Tickets bleiben unverändert.`,
       questionEmpty: 'Das Epic hat keine Features. Nur sein Eintrag in den Einstellungen wird entfernt.',
-      detail: (id: string) => `Aus diesen spec.md wird nur die Zeile epic: "${id}" entfernt, aus den Einstellungen der Eintrag des Epics.`,
+      detail: (id: string) =>
+        `Aus diesen spec.md wird nur die Zeile epic: "${id}" entfernt, aus den Einstellungen der Eintrag des Epics.`,
       confirm: 'Epic löschen',
       busy: 'Wird gelöscht …',
       deleted: (title: string, count: number) =>
-        count ? `Epic ${title} gelöscht. ${count === 1 ? '1 Feature steht' : `${count} Features stehen`} wieder direkt in der Übersicht.` : `Epic ${title} gelöscht.`,
+        count
+          ? `Epic ${title} gelöscht. ${count === 1 ? '1 Feature steht' : `${count} Features stehen`} wieder direkt in der Übersicht.`
+          : `Epic ${title} gelöscht.`,
       /** Der Eintrag ist weg, aber `epic:` blieb in diesen Features stehen. */
       partial: (title: string, features: readonly string[]) =>
         `Epic ${title} gelöscht, aber bei ${features.join(', ')} blieb epic: in der spec.md stehen: Sie hat sich inzwischen geändert oder ließ sich nicht schreiben. ${features.length === 1 ? 'Das Feature erscheint' : 'Die Features erscheinen'} unter der ID des Epics, mit Hinweis.`
@@ -433,7 +448,8 @@ export const workflow = {
       none: 'Es gibt keine anderen Features.',
       submit: 'Zuordnen',
       busy: 'Wird gespeichert …',
-      assigned: (count: number, epic: string) => `${count === 1 ? '1 Feature' : `${count} Features`} in ${epic} zugeordnet.`
+      assigned: (count: number, epic: string) =>
+        `${count === 1 ? '1 Feature' : `${count} Features`} in ${epic} zugeordnet.`
     },
     /** Hinweise nach dem Schreiben. */
     notReady: 'Die Einstellungen werden noch gelesen.',
@@ -455,15 +471,19 @@ export const workflow = {
     result: 'Wird angelegt',
     hint: 'Legt den Ordner mit spec.md (Name und Beschreibung) und issues/ an. Vorhandene Ordner bleiben unverändert.',
     startSession: 'Gleich eine Session starten',
-    startSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt.',
-    hintWithSession: 'Legt den Ordner mit spec.md (Name und Beschreibung), issues/ und dem Ticket „Erstes Konzept“ an und startet dazu eine Session, die dich nach dem Feature fragt. Vorhandene Ordner bleiben unverändert.',
+    startSessionHint:
+      'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt.',
+    hintWithSession:
+      'Legt den Ordner mit spec.md (Name und Beschreibung), issues/ und dem Ticket „Erstes Konzept“ an und startet dazu eine Session, die dich nach dem Feature fragt. Vorhandene Ordner bleiben unverändert.',
     create: 'Feature anlegen',
     exists: 'Ein Eintrag mit diesem Ordnernamen existiert bereits. Er bleibt unverändert.',
     invalidName: 'Der Ordnername ist ungültig.',
     reserved: 'Windows reserviert diesen Ordnernamen.',
     invalidRoot: 'Der Basisordner aus der Konfiguration taugt nicht. Prüfe ihn unter „Workflow konfigurieren“.',
     partial: (created: readonly string[]) =>
-      created.length ? `Teilweise angelegt: ${created.join(', ')}. Vorhandene Inhalte blieben unverändert.` : 'Nichts angelegt.',
+      created.length
+        ? `Teilweise angelegt: ${created.join(', ')}. Vorhandene Inhalte blieben unverändert.`
+        : 'Nichts angelegt.',
     complete: 'Fehlendes ergänzen',
     sessionFailed: (message: string) => `Das Feature ist angelegt, die Session ließ sich aber nicht starten: ${message}`
   },
@@ -504,19 +524,24 @@ export const workflow = {
     session: 'Session-Start',
     target: 'Vorgeschlagene Zielspalte',
     keepColumn: 'Spalte beibehalten',
-    targetHint: 'Gilt für Vorlagen ohne eigene Zielspalte. Die erste Nachricht einer Session steht in den Vorlagen (Reiter „Vorlagen“).',
+    targetHint:
+      'Gilt für Vorlagen ohne eigene Zielspalte. Die erste Nachricht einer Session steht in den Vorlagen (Reiter „Vorlagen“).',
     ticketSession: 'Bei „Neues Ticket“ gleich eine Session starten',
-    ticketSessionHint: 'Startet am neuen Ticket eine Session mit der Standard-Vorlage und verknüpft sie. Das ist die Vorgabe für den Haken im Dialog „Neues Ticket“; ohne entsteht nur die Datei.',
+    ticketSessionHint:
+      'Startet am neuen Ticket eine Session mit der Standard-Vorlage und verknüpft sie. Das ist die Vorgabe für den Haken im Dialog „Neues Ticket“; ohne entsteht nur die Datei.',
     featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
-    featureSessionHint: 'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
+    featureSessionHint:
+      'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
     cancel: 'Abbrechen',
     save: 'Speichern',
     saved: 'Workflow-Einstellungen gespeichert.',
     // Neugestaltung des Dialogs „Workflow konfigurieren“
-    columnsHint: 'Reihenfolge wie im Board, von links nach rechts. Die Kennung in Mono steht in den Tickets (`stage`) und bleibt beim Umbenennen gleich.',
+    columnsHint:
+      'Reihenfolge wie im Board, von links nach rechts. Die Kennung in Mono steht in den Tickets (`stage`) und bleibt beim Umbenennen gleich.',
     columnCount: (count: number, max: number) => `${count} von ${max} Spalten`,
     closedColumn: 'Geschlossen',
-    mappingHint: 'Ein Ticket steht in der Spalte, in die du es geschoben hast (`stage`), sonst in der Spalte seines Status. Geschlossene Tickets (`resolved`) stehen immer in der Abschlussspalte.',
+    mappingHint:
+      'Ein Ticket steht in der Spalte, in die du es geschoben hast (`stage`), sonst in der Spalte seines Status. Geschlossene Tickets (`resolved`) stehen immer in der Abschlussspalte.',
     blockedRoot: 'Prüf den Basisordner, um zu speichern.',
     blockedTitle: 'Jede Spalte braucht einen Namen.',
     // Schließen mit ungespeicherten Änderungen: erst fragen.
@@ -545,20 +570,26 @@ export const workflow = {
     reason: 'Grund',
     optional: 'optional',
     folder: 'Ordner',
-    openTickets: (count: number) => count === 0
-      ? 'Es gibt keine offenen Tickets.'
-      : `${count === 1 ? '1 offenes Ticket wird' : `${count} offene Tickets werden`} auf wontfix gesetzt, mit einem Vermerk unter „Comments“:`,
+    openTickets: (count: number) =>
+      count === 0
+        ? 'Es gibt keine offenen Tickets.'
+        : `${count === 1 ? '1 offenes Ticket wird' : `${count} offene Tickets werden`} auf wontfix gesetzt, mit einem Vermerk unter „Comments“:`,
     more: (count: number) => `+${count} weitere`,
     // Ehrlich: Wiederbeleben kann die Tickets zurücksetzen, solange niemand sie seither geändert hat.
-    hint: (count: number): string => count === 0
-      ? 'spec.md bekommt den Status sunset, der Ordner bleibt. Wiederbeleben geht jederzeit unter „Bearbeiten“.'
-      : 'spec.md bekommt den Status sunset, der Ordner bleibt. Wiederbeleben unter „Bearbeiten“ kann die Tickets wieder öffnen, solange sie noch wontfix sind; ihr voriger Status steht im Vermerk.',
+    hint: (count: number): string =>
+      count === 0
+        ? 'spec.md bekommt den Status sunset, der Ordner bleibt. Wiederbeleben geht jederzeit unter „Bearbeiten“.'
+        : 'spec.md bekommt den Status sunset, der Ordner bleibt. Wiederbeleben unter „Bearbeiten“ kann die Tickets wieder öffnen, solange sie noch wontfix sind; ihr voriger Status steht im Vermerk.',
     retry: 'Erneut versuchen',
     reasonHint: 'Steht in spec.md und im Vermerk der Tickets.',
     busy: 'Wird eingestellt …',
     confirm: 'Feature einstellen',
-    done: (count: number) => count === 0 ? 'Das Feature ist eingestellt.' : `Das Feature ist eingestellt, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} jetzt wontfix.`,
-    failed: (message: string, count: number) => `Einstellen ist gescheitert: ${message}. ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon wontfix; spec.md ist unverändert.`,
+    done: (count: number) =>
+      count === 0
+        ? 'Das Feature ist eingestellt.'
+        : `Das Feature ist eingestellt, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} jetzt wontfix.`,
+    failed: (message: string, count: number) =>
+      `Einstellen ist gescheitert: ${message.replace(/\.$/u, '')}. ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon wontfix; spec.md ist unverändert.`,
     gone: 'Dieses Feature gibt es nicht mehr.',
     outside: 'Der Feature-Ordner liegt nicht im Ticket-Ordner.',
     newTicket: 'Das Feature ist eingestellt: Neue Tickets gehen hier nicht.'
@@ -566,7 +597,8 @@ export const workflow = {
   /** Rückfrage am Start-Knopf, wenn am Ticket schon eine Session läuft (session-templates/11). */
   startQuestion: {
     title: (id: string) => `${id} hat schon eine laufende Session`,
-    text: (session: string, status: string) => `Die Session „${session}“${status ? ` (${status})` : ''} hängt an diesem Ticket und läuft noch. Zu ihr wechseln oder trotzdem eine neue starten?`,
+    text: (session: string, status: string) =>
+      `Die Session „${session}“${status ? ` (${status})` : ''} hängt an diesem Ticket und läuft noch. Zu ihr wechseln oder trotzdem eine neue starten?`,
     open: 'Zur Session wechseln',
     startNew: 'Trotzdem neue starten'
   },
@@ -582,7 +614,10 @@ export const workflow = {
     openTicket: (id: string) => `Ticket ${id} im Board öffnen`,
     /** Tooltip des Ticket-Chips an Kachel und Kopf: Feature voll ausgeschrieben. */
     ticketIn: (feature: string, id: string, title: string) => `${feature} · Ticket ${id}: ${title}`,
-    openTicketIn: (feature: string, id: string) => `Ticket ${id} aus ${feature} im Board öffnen`
+    openTicketIn: (feature: string, id: string) => `Ticket ${id} aus ${feature} im Board öffnen`,
+    /** Chip einer Session am Feature selbst (sessions/54). */
+    featureOf: (feature: string) => `Feature ${feature}`,
+    openFeature: (feature: string) => `Board von ${feature} öffnen`
   },
   // Phase: was eine Session mit dem Ticket tut (`sessionPhase`). Name des Starts und ein Satz dazu.
   phase: {
@@ -599,7 +634,7 @@ export const workflow = {
       human: 'Diese Session begleitet dich; umsetzen wirst du das Ticket selbst.',
       build: 'Diese Session setzt das Ticket um und prüft die Abnahmekriterien.',
       review: 'Diese Session prüft nach, was umgesetzt wurde, und schließt das Ticket oder gibt es zurück.'
-    } satisfies Record<SessionPhase, string>,
+    } satisfies Record<SessionPhase, string>
   },
   // Status als Wörter; der Tracker-Wert steht im Tooltip und in den Details.
   statusWords: {
@@ -650,31 +685,39 @@ export const workflow = {
   // Ein geschlossenes Ticket wieder öffnen.
   reopen: {
     action: 'Wieder öffnen',
-    hint: (previous: string) => (previous ? `Holt den Status vor dem Schließen zurück: ${previous}.` : 'Ohne gemerkten Status wird das Ticket needs-triage.'),
+    hint: (previous: string) =>
+      previous
+        ? `Holt den Status vor dem Schließen zurück: ${previous}.`
+        : 'Ohne gemerkten Status wird das Ticket needs-triage.',
     done: (id: string) => `${id} ist wieder offen.`
   },
   // Wiederbeleben: Tickets aus sunset_from zurücksetzen.
   restore: {
-    option: (count: number) => (count === 1 ? '1 Ticket, das beim Einstellen wontfix wurde, wieder öffnen' : `${count} Tickets, die beim Einstellen wontfix wurden, wieder öffnen`),
+    option: (count: number) =>
+      count === 1
+        ? '1 Ticket, das beim Einstellen wontfix wurde, wieder öffnen'
+        : `${count} Tickets, die beim Einstellen wontfix wurden, wieder öffnen`,
     hint: 'Gilt für Tickets, die beim Einstellen wontfix wurden und es noch sind.',
     none: 'Kein Ticket wurde beim Einstellen auf wontfix gesetzt.',
     confirm: 'Wiederbeleben',
     busy: 'Wird wiederbelebt …',
     failed: (message: string, count: number) =>
-      `Wiederbeleben ist nur teilweise gelungen: ${message}. Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon zurückgesetzt. Ein zweiter Versuch macht weiter.`
+      `Wiederbeleben ist nur teilweise gelungen: ${message.replace(/\.$/u, '')}. Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon zurückgesetzt. Ein zweiter Versuch macht weiter.`
   },
   // Was dich braucht: Zähler für Features, Board und den Knopf „Features“.
   needsYou: {
     word: 'braucht dich',
     count: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
     running: (count: number) => (count === 1 ? '1 läuft' : `${count} laufen`),
-    featuresButton: (count: number) => (count === 1 ? 'Feature Backlog: 1 Ticket braucht dich' : `Feature Backlog: ${count} Tickets brauchen dich`),
+    featuresButton: (count: number) =>
+      count === 1 ? 'Feature Backlog: 1 Ticket braucht dich' : `Feature Backlog: ${count} Tickets brauchen dich`,
     label: 'Sessions an Tickets'
   },
   // Eine nicht gespeicherte Änderung: was sie war und was man tun kann.
   change: {
     stage: (column: string) => `nach „${column}“ verschieben`,
-    criterion: (label: string, checked: boolean) => (checked ? `Kriterium „${label}“ abhaken` : `Haken bei „${label}“ entfernen`),
+    criterion: (label: string, checked: boolean) =>
+      checked ? `Kriterium „${label}“ abhaken` : `Haken bei „${label}“ entfernen`,
     addCriterion: (label: string) => `Kriterium „${label}“ hinzufügen`,
     removeCriterion: (label: string) => `Kriterium „${label}“ entfernen`,
     resolve: 'Ticket schließen',
@@ -684,10 +727,12 @@ export const workflow = {
     addReference: (path: string) => `${path} verknüpfen`,
     removeReference: (path: string) => `Verknüpfung mit ${path} entfernen`,
     linkSession: 'Session verknüpfen',
+    unlinkSession: 'Verknüpfung lösen',
     status: (word: string) => `Status auf „${word}“ setzen`
   },
   pending: {
-    conflict: (change: string) => `Nicht gespeichert: ${change}. Die Datei wurde inzwischen geändert; Minimap hat nichts geschrieben und zeigt jetzt den aktuellen Stand.`,
+    conflict: (change: string) =>
+      `Nicht gespeichert: ${change}. Die Datei wurde inzwischen geändert; Minimap hat nichts geschrieben und zeigt jetzt den aktuellen Stand.`,
     failed: (change: string, message: string) => `Nicht gespeichert: ${change}. ${message}`,
     reapply: 'Auf neuem Stand anwenden',
     retry: 'Erneut speichern',
@@ -699,19 +744,40 @@ export const workflow = {
   templates: {
     // Namen und Beschreibungen des eingebauten Satzes (Vorgabe); die Texte dazu stehen in workflow/builtin-templates.ts.
     builtin: {
-      'neue-session': { name: 'Neue Session', description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.' },
+      'neue-session': {
+        name: 'Neue Session',
+        description: 'Schlichte Session im Kontext des Features; wartet auf meinen Auftrag.'
+      },
       grilling: { name: 'Grilling', description: 'Plan oder Idee mit /grilling hart hinterfragen.' },
       umsetzen: { name: 'Umsetzen', description: 'Ticket test-first mit /tdd umsetzen, danach in Nachprüfen.' },
       review: { name: 'Review', description: 'Umgesetztes Ticket mit /code-review prüfen.' },
       'bug-diagnose': { name: 'Bug-Diagnose', description: 'Bug nachstellen und mit /diagnosing-bugs eingrenzen.' },
       recherche: { name: 'Recherche', description: 'Frage mit /research an Primärquellen klären.' },
-      'ticket-bearbeiten': { name: 'Ticket bearbeiten', description: 'Ticket lesen und nach Phase und Typ bearbeiten.' },
-      'feature-klaeren': { name: 'Feature klären', description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.' },
+      'ticket-bearbeiten': {
+        name: 'Ticket bearbeiten',
+        description: 'Ticket lesen und nach Phase und Typ bearbeiten.'
+      },
+      'feature-klaeren': {
+        name: 'Feature klären',
+        description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.'
+      },
       'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' },
-      'idee-zu-feature': { name: 'Idee zu Feature', description: 'Idee mit mir ausarbeiten, dann Feature mit Spezifikation und Tickets anlegen.' },
-      'worktree-vorbereiten': { name: 'Worktree vorbereiten', description: 'Abhängigkeiten installieren, Build prüfen, dann auf den Auftrag warten.' },
-      'grilling-ohne-ticket': { name: 'Grilling ohne Ticket', description: 'Frage oder Idee mit /grilling klären, bevor es ein Ticket gibt.' },
-      'recherche-ohne-ticket': { name: 'Recherche ohne Ticket', description: 'Frage mit /research an Primärquellen klären, ohne Ticket.' }
+      'idee-zu-feature': {
+        name: 'Idee zu Feature',
+        description: 'Idee mit mir ausarbeiten, dann Feature mit Spezifikation und Tickets anlegen.'
+      },
+      'worktree-vorbereiten': {
+        name: 'Worktree vorbereiten',
+        description: 'Abhängigkeiten installieren, Build prüfen, dann auf den Auftrag warten.'
+      },
+      'grilling-ohne-ticket': {
+        name: 'Grilling ohne Ticket',
+        description: 'Frage oder Idee mit /grilling klären, bevor es ein Ticket gibt.'
+      },
+      'recherche-ohne-ticket': {
+        name: 'Recherche ohne Ticket',
+        description: 'Frage mit /research an Primärquellen klären, ohne Ticket.'
+      }
     },
     // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).
     picker: {
@@ -739,8 +805,7 @@ export const workflow = {
       localPath: (file: string) => `(Benutzerdaten)/templates/${file}`,
       standard: 'Standard',
       prompt: 'Prompt',
-      editHint: 'Änderungen gelten nur für diese Session; die Vorlage bleibt, wie sie ist.',
-      edited: 'Für diese Session geändert.',
+      edited: 'Geändert',
       reset: 'Text zurücksetzen',
       moveTo: (column: string) => `Das Ticket wandert nach „${column}“.`,
       stays: 'Das Ticket bleibt in seiner Spalte.',
@@ -752,32 +817,32 @@ export const workflow = {
       altHint: 'Alt+Klick: mit Optionen',
       /** Derselbe Knopf in „Neues Ticket“, „Neuer Bug“ und „Neues Feature“: Angelegt wird zuerst. */
       createWithOptions: 'Anlegen, mit Optionen…',
-      optionsHint: 'Öffnet den Dialog „Neue Session“ mit diesem Prompt: Ordner, Worktree und Modell wählen, dann starten.',
+      optionsHint:
+        'Öffnet den Dialog „Neue Session“ mit diesem Prompt: Ordner, Worktree und Modell wählen, dann starten.',
       /** Titel der Auswahl für eine Session ohne Feature (Raster, Explorer). */
       sessionTitle: 'Neue Session mit Vorlage',
       /** Dort startet die Auswahl nicht, sondern öffnet „Neue Session“. */
       continue: 'Weiter',
-      forSession: 'Ohne Feature. Ordner, Worktree und Modell kommen im nächsten Schritt.',
-      forFile: (path: string) => `Mit der Datei ${path}. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      forFile: (path: string) => `Mit der Datei ${path}`,
       /** Mehrere markierte Dateien (session-templates/10). */
-      forFiles: (count: number) => `Mit ${count} Dateien. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      forFiles: (count: number) => `Mit ${count} Dateien`,
       /** Erster Eintrag bei „Neue Session mit Datei…“. */
       none: 'Keine Vorlage',
       noneDescription: 'Nur die Datei im Prompt.',
-      noneHint: 'Ohne Vorlage: Der Prompt nennt nur die Datei.',
-      noneDescriptionFiles: 'Nur die Dateien im Prompt.',
-      noneHintFiles: 'Ohne Vorlage: Der Prompt nennt nur die Dateien.'
+      noneDescriptionFiles: 'Nur die Dateien im Prompt.'
     },
     // Reiter „Vorlagen“ in „Workflow konfigurieren“ (session-templates/06).
     manage: {
-      intro: 'Jede Vorlage ist eine Datei: im Repository unter .minimap/templates/ für alle, oder lokal nur für dich. Eine lokale gilt für dich an Stelle einer Repo-Vorlage gleicher ID.',
+      intro:
+        'Jede Vorlage ist eine Datei: im Repository unter .minimap/templates/ für alle, oder lokal nur für dich. Eine lokale gilt für dich an Stelle einer Repo-Vorlage gleicher ID.',
       list: 'Vorlagen',
       add: 'Neue Vorlage',
       newName: 'Neue Vorlage',
       shadowed: 'von lokaler Vorlage überschrieben',
       defaultFor: (entries: string) => `Standard für ${entries}`,
       offeredNowhere: 'nirgends angeboten',
-      builtinOnly: 'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.',
+      builtinOnly:
+        'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.',
       builtinRest: 'Vorgaben gelten nur noch für Einstiege, die keine Datei-Vorlage anbietet.',
       seed: 'Vorlagen anlegen …',
       seedQuestion: 'Wohin sollen die Vorgaben als Dateien?',
@@ -785,7 +850,11 @@ export const workflow = {
       seedLocal: 'Lokal',
       seedPlan: (where: string) => `So wird angelegt, in ${where}:`,
       seedCreate: 'wird angelegt',
-      seedSkip: { exists: 'gibt es schon, bleibt', refused: 'abgelehnt: Ort oder Name taugt nicht', failed: 'gescheitert' },
+      seedSkip: {
+        exists: 'gibt es schon, bleibt',
+        refused: 'abgelehnt: Ort oder Name taugt nicht',
+        failed: 'gescheitert'
+      },
       seedConfirm: 'Anlegen',
       seedCancel: 'Abbrechen',
       seedDone: (created: number, skipped: number) =>
@@ -799,7 +868,8 @@ export const workflow = {
       seedAskNo: 'Nein, nur diese Vorlage',
       seedAskCancel: 'Abbrechen',
       invalid: 'Dateien, die nicht taugen',
-      invalidHint: 'Sie fehlen in der Auswahl: ohne Frontmatter, mit ungültigem Namen, nicht UTF-8, größer als 1 MB oder mit einem Prompt über 10.000 Zeichen.',
+      invalidHint:
+        'Sie fehlen in der Auswahl: ohne Frontmatter, mit ungültigem Namen, nicht UTF-8, größer als 1 MB oder mit einem Prompt über 10.000 Zeichen.',
       name: 'Name',
       description: 'Beschreibung',
       descriptionHint: 'steht in der Auswahl',
@@ -830,7 +900,8 @@ export const workflow = {
       storageRepo: 'Im Repo (für alle)',
       storageLocal: 'Lokal (nur für mich)',
       prompt: 'Prompt',
-      promptHint: 'Platzhalter für Tickets: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}, {{ticket}}; für Features: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}}, {{ticket}}; für Sessions ohne Feature nur {{datei}} (die Datei aus dem Explorer, sonst leer). Skills direkt in den Text schreiben, etwa `/tdd`.',
+      promptHint:
+        'Platzhalter für Tickets: {{datei}}, {{spezifikation}}, {{referenzen}}, {{auftrag}}, {{ticket}}; für Features: {{name}}, {{ordner}}, {{spezifikation}}, {{beschreibung}}, {{ticket}}; für Sessions ohne Feature nur {{datei}} (die Datei aus dem Explorer, sonst leer). Skills direkt in den Text schreiben, etwa `/tdd`.',
       file: 'Datei',
       remove: 'Vorlage löschen',
       removeQuestion: (name: string) => `„${name}“ löschen? Die Datei wird entfernt.`,
@@ -856,22 +927,34 @@ export const workflow = {
       partial: (id: string, reason: string) => `Die Vorlage ist gespeichert, aber ${id} blieb, wie es war: ${reason}`,
       discardQuestion: (name: string) => `Änderungen an „${name}“ verwerfen?`,
       none: 'Wähl links eine Vorlage oder leg eine neue an.'
-    },
+    }
   },
   // Verknüpfen von Sessions mit Tickets.
   links: {
-    linkToTicket: 'Mit Ticket verknüpfen …',
+    linkTo: 'Mit Ticket oder Feature verknüpfen …',
     linked: (id: string) => `Die Session ist jetzt mit ${id} verknüpft.`,
-    pending: (count: number) => (count === 1 ? '1 Verknüpfung steht noch aus.' : `${count} Verknüpfungen stehen noch aus.`),
+    unlinked: 'Die Session ist nicht mehr verknüpft.',
+    unlinkFailed: 'Die bisherige Verknüpfung ließ sich nicht lösen.',
+    relinkFailed: 'Die neue Verknüpfung ließ sich nicht schreiben; die bisherige bleibt.',
+    pending: (count: number) =>
+      count === 1 ? '1 Verknüpfung steht noch aus.' : `${count} Verknüpfungen stehen noch aus.`,
     discard: 'Verwerfen',
     /** Knopf an Kachel und Kopf einer Session ohne Ticket. */
     link: 'Verknüpfen …',
-    /** Titel der Auswahl „Mit Ticket verknüpfen“. */
-    pickTitle: 'Mit Ticket verknüpfen',
-    pickHint: 'Die Session kommt an das Ticket; seine Spalte bleibt.',
-    filter: 'Tickets filtern',
-    none: 'Kein offenes Ticket in diesem Ordner.',
-    noMatch: (query: string) => `Kein Ticket passt zu „${query}“.`,
+    /** Titel der Auswahl „Mit Ticket oder Feature verknüpfen“. */
+    pickTitle: 'Mit Ticket oder Feature verknüpfen',
+    /** Titel der Auswahl, wenn die Session schon hängt (sessions/55). */
+    changeTitle: 'Verknüpfung ändern',
+    change: 'Verknüpfung ändern …',
+    current: (where: string) => `Jetzt: ${where}`,
+    unlink: 'Verknüpfung lösen',
+    pickHint: 'Die Session kommt an das Ticket oder Feature; die Spalte eines Tickets bleibt.',
+    filter: 'Tickets und Features filtern',
+    none: 'Kein laufendes Feature in diesem Ordner.',
+    noMatch: (query: string) => `Nichts passt zu „${query}“.`,
+    /** Eintrag je Gruppe: die Session ans Feature selbst (sessions/54). */
+    wholeFeature: 'Feature selbst',
+    linkFeature: (feature: string) => `Mit Feature ${feature} verknüpfen`,
     /** An der Session, deren Verknüpfung scheiterte. */
     failed: (id: string) => `${id} nicht verknüpft`,
     failedTitle: (id: string) => `Die Verknüpfung mit ${id} ist gescheitert. Die Session läuft weiter.`
@@ -908,14 +991,16 @@ export const workflow = {
     changed: '`.minimap/workflow.json` wurde inzwischen geändert. Minimap hat nichts geschrieben.',
     /** Die Konfiguration änderte sich, während der Dialog offen war und der Entwurf geändert ist. */
     changedWhileEditing: 'Die Konfiguration wurde geändert, während dieser Dialog offen war.',
-    changedChoice: '„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen. Bearbeitest du weiter, ersetzt „Speichern“ den neuen Stand.',
+    changedChoice:
+      '„Neu laden“ zeigt den neuen Stand und verwirft deine Änderungen. Bearbeitest du weiter, ersetzt „Speichern“ den neuen Stand.',
     reload: 'Neu laden',
     keepEditing: 'Weiter bearbeiten',
     /** Ein Wort für Screenreader vor der Zeile. */
     label: 'Ort der Konfiguration',
     problem: {
       invalid: '`.minimap/workflow.json` lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.',
-      version: '`.minimap/workflow.json` stammt aus einer neueren Minimap. Es gilt die Konfiguration auf diesem Rechner.'
+      version:
+        '`.minimap/workflow.json` stammt aus einer neueren Minimap. Es gilt die Konfiguration auf diesem Rechner.'
     }
   },
   // Bilder an Bug-Tickets: Einfügen im Dialog „Neuer Bug“ und Anzeige in den Details (workflow-board/42).

@@ -1,9 +1,12 @@
 import { defineConfig } from 'vitest/config'
+import { resolveAlias } from './vitest.config'
 
 // Die Konformitätssuite gegen echte PTYs (technik/81): `npm run test:pty`.
 // Nicht Teil von `npm test` und `npm run check`; die Dateien heißen `*.pty.test.ts`,
 // und vitest.config.ts nimmt sie aus dem Projekt `node`.
 export default defineConfig({
+  // Dieselben Aliase wie vitest.config.ts (codebase-quality/81).
+  resolve: resolveAlias,
   test: {
     name: 'pty',
     allowOnly: false,

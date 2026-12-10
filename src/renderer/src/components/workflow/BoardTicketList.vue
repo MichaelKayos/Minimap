@@ -3,7 +3,8 @@
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardColumnSelect from './BoardColumnSelect.vue'
 import BoardDescription from './BoardDescription.vue'
 import BoardHint from './BoardHint.vue'
@@ -11,23 +12,24 @@ import BoardStageDot from './BoardStageDot.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, type BoardColumn, type Hint } from './board-view'
+import { canWorkOn, hintsOf, type BoardColumn, type Hint } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 defineProps<{ rows: { ticket: Ticket; column: BoardColumn }[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
 
 const rowClass = (ticket: Ticket, column: BoardColumn): Record<string, boolean> => ({
-  selected: ticket.path === workflow.ticketPath,
+  selected: ticket.path === board.ticketPath,
   archive: column.archive,
   done: isClosed(ticket) || isArchived(ticket),
-  'needs-you': workflow.sessionState(ticket) === 'needs-you'
+  'needs-you': boardSessions.sessionState(ticket) === 'needs-you'
 })
 const hints = (ticket: Ticket): Hint[] => hintsOf(ticket, t.value.workflow.board)
 /** Verschieben nur, wo sich am Ticket arbeiten lässt, und nie aus dem Archiv. */
-const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(ticket, workflow.feature) && !column.archive
+const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(ticket, board.feature) && !column.archive
 </script>
 
 <template>
@@ -62,7 +64,11 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
             <span v-else class="column-name">{{ column.title }}</span>
           </span>
         </td>
-        <td class="state-cell"><div class="row-state"><TicketState :ticket="ticket" :blockers="openBlockers(ticket, workflow.tickets)" /></div></td>
+        <td class="state-cell">
+          <div class="row-state">
+            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, board.tickets)" />
+          </div>
+        </td>
       </tr>
     </tbody>
   </table>
@@ -93,8 +99,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   border-bottom: 1px solid var(--line);
 }
 
-.ticket-list th:first-child { border-top-left-radius: var(--radius-l); }
-.ticket-list th:last-child { border-top-right-radius: var(--radius-l); }
+.ticket-list th:first-child {
+  border-top-left-radius: var(--radius-l);
+}
+.ticket-list th:last-child {
+  border-top-right-radius: var(--radius-l);
+}
 
 /*
  * Oben ausgerichtet: Bricht ein Titel um, bleiben Nummer, Typ, Spalte und Stand
@@ -116,8 +126,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   border-bottom: 0;
 }
 
-.ticket-list tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-l); }
-.ticket-list tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius-l); }
+.ticket-list tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--radius-l);
+}
+.ticket-list tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--radius-l);
+}
 
 .ticket-list tbody tr:hover td {
   background: var(--hover);
@@ -212,14 +226,18 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   color: var(--text);
 }
 
-/* Schlägt die allgemeine Feldregel in WorkflowView: kompakt in der Zeile. */
+/* Schlägt die allgemeine Feldregel in styles/fields.css: kompakt in der Zeile. */
 .ticket-list .column-select {
   /* Alle Auswahlen gleich breit, damit die Spalte ruhig steht. */
   inline-size: 100%;
   min-inline-size: 8em;
   max-inline-size: 10.5em;
   min-height: 30px;
-  padding: 2px 6px;
+  /* Rechts Platz für den Pfeil (styles/fields.css). */
+  padding: 2px 26px 2px 6px;
+  background-position:
+    right 14px center,
+    right 8px center;
   font-size: var(--text-s);
   border-radius: var(--radius-m);
 }
@@ -233,8 +251,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
 
 /* Mittel: Typ steht nicht in eigener Spalte, der Bug bleibt vor dem Titel. */
 @container ticket-list (width < 800px) {
-  .ticket-list .type { display: none; }
-  .bug-mark { display: inline-flex; }
+  .ticket-list .type {
+    display: none;
+  }
+  .bug-mark {
+    display: inline-flex;
+  }
 }
 
 /*
@@ -319,10 +341,18 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   }
 
   /* Die Flächen liegen jetzt auf der Zeile; die Zellen ziehen mit. */
-  .ticket-list tbody tr:hover { background: var(--hover); }
-  .ticket-list tr:has(.card-title:focus-visible) { background: var(--hover); }
-  .ticket-list tr.needs-you:not(.selected) { background: var(--amber-bg); }
+  .ticket-list tbody tr:hover {
+    background: var(--hover);
+  }
+  .ticket-list tr:has(.card-title:focus-visible) {
+    background: var(--hover);
+  }
+  .ticket-list tr.needs-you:not(.selected) {
+    background: var(--amber-bg);
+  }
   .ticket-list tr.selected,
-  .ticket-list tbody tr.selected:hover { background: var(--selected); }
+  .ticket-list tbody tr.selected:hover {
+    background: var(--selected);
+  }
 }
 </style>

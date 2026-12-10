@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import ResumeButton from '../../../../../../src/renderer/src/components/sessions/ResumeButton.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import ResumeButton from '@src/renderer/src/components/sessions/ResumeButton.vue'
 
 describe('ResumeButton', () => {
   it('steht nur bei einer Session da, die nirgends läuft', () => {
-    const shown = (s?: ReturnType<typeof session>) => mountWithApp(ResumeButton, { props: { session: s } }).wrapper.find('button').exists()
+    const shown = (s?: ReturnType<typeof session>) =>
+      mountWithApp(ResumeButton, { props: { session: s } })
+        .wrapper.find('button')
+        .exists()
     expect(shown(session({ location: 'nowhere' }))).toBe(true)
     expect(shown(session({ location: 'app' }))).toBe(false)
     expect(shown(undefined)).toBe(false)

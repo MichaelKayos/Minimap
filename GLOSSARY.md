@@ -47,9 +47,24 @@ Wo eine Session gerade läuft: in der App, im fremden Terminal, im Hintergrund o
 _Avoid_: Modus, Quelle
 _English_: Location: *App*, *Terminal*, *Background*, *nowhere*
 
+**Shell**:
+Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des Systems läuft (unter Windows `pwsh`, sonst `powershell`; unter macOS und Linux die Login-Shell aus `$SHELL`), gestartet mit „Neues Terminal“. Sie lebt nur so lange wie ihr Fenster (siehe **Fenster-Bereich**) und hat statt des Status nur zwei Zustände: *offen* und *beendet (Code n)*. Sie ist keine Session: Sie zählt in keinem Status-Zähler, Filter, keiner Benachrichtigung und keinen Kosten, und im Reiter „Sessions“ steht sie in der eigenen Gruppe „Terminals“. Plan in `.scratch/terminal/specs/shell.md`.
+_Avoid_: Terminal (allein; das ist auch die Ansicht einer Session), Konsole, Shell-Session
+_English_: Shell; die Oberfläche sagt *terminal* („New terminal“, Gruppe „Terminals“), Zustände *open*, *exited (code n)*
+
 **Herkunft** (_English_: Origin):
 Aus welcher Oberfläche eine Session gestartet wurde: *App* (Claude Desktop), *VS Code* oder *CLI*. Sie steht im Transkript (`entrypoint`) und ist darum auch bei beendeten Sessions bekannt. Die Herkunft ist unabhängig von Ort und Status. Bei Hintergrund-Sessions kommt der Ort als Zusatz dazu („CLI · Hintergrund“). Die Oberfläche nennt die Herkunft; Anhängen, Umbenennen und Übernehmen hängen weiter vom Ort ab.
 _Avoid_: Quelle, Client
+
+**Worktree**:
+Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *ungespeicherte Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
+_Avoid_: Arbeitsbereich, Workspace, Sandbox, Kopie (allein; das ist eine Umsetzung)
+_English_: Worktree
+
+**Hauptordner**:
+Der Ordner, den das Fenster zeigt, im Unterschied zu seinen Worktrees. Bei Git der Haupt-Checkout.
+_Avoid_: Main-Checkout (in der Oberfläche), Original
+_English_: Main folder
 
 **Übernehmen**:
 Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.
@@ -67,7 +82,7 @@ _Avoid_: Stoppen, Kill, Schließen
 _English_: End. _Not_: Stop, Kill, Close
 
 **Aufbau**:
-Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/start/start-steps.ts`).
+Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/sessions/start-steps.ts`).
 _Avoid_: Ladebildschirm, Start-Seite
 _English_: Starting the session (Beschriftung der Liste)
 
@@ -108,7 +123,7 @@ _Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Boa
 _English_: Ticket
 
 **Session-Baum**:
-Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Daneben der Reiter **Explorer**.
+Der Reiter **Sessions** der Seitenleiste: die Sessions des Ordners unter Feature und Ticket, gestartete unter ihrer startenden Session, beendete je Ebene zu „n beendet“ zusammengefasst. Sessions am Feature selbst (`sessions:` in seiner `spec.md`) stehen direkt unter seiner Überschrift vor den Tickets; hängt eine Session an Ticket und Feature, steht sie beim Ticket. Jede oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen und hängt danach nur noch dort; auf „Ohne Ticket“ gezogen ist sie gelöst. Dasselbe über „Verknüpfen …“ bzw. „Verknüpfung ändern …“ im Kontextmenü und neben dem Chip an Kachel und Kopf. Daneben der Reiter **Explorer**.
 _Avoid_: Session-Liste, Sidebar (in der Oberfläche heißt sie „Seitenleiste“)
 _English_: Session tree
 
@@ -127,6 +142,31 @@ Die erste Nachricht für eine Session, die vom Workflow-Board aus startet, mit N
 _Avoid_: Prompt (das ist nur ihr Text), Preset, Muster
 _English_: Template (in der Oberfläche), Session template
 
+**Autopilot**:
+Setzt die freigegebenen Tickets eines Ordners selbständig um: Der *Wächter* holt sie aus der *Auslöserspalte*, Minimap legt je Ticket einen Worktree an und startet darin einen *Orchestrator*; der Lauf endet in der Prüfspalte, ohne Merge. Eingeschaltet je Ordner, eingestellt lokal je Rechner im Dialog „Autopilot“ im Kopf von „Alle Sessions“. Plan in `.scratch/always-on-agents/spec.md`.
+_Avoid_: Always on (in der Oberfläche), Dauerbetrieb, Automatik
+_English_: Autopilot
+
+**Wächter**:
+Der Teil des *Autopilots* im Hauptprozess, der Tickets, Worktrees und Sessions eines Ordners beobachtet und abholbare Tickets startet, ohne ein Modell aufzurufen. Einer je Ordner; er lebt, solange ein Fenster des Ordners offen ist. Nur in Code und Doku, nicht in der Oberfläche.
+_Avoid_: Watcher, Daemon, Scheduler
+_English_: Watcher (Code)
+
+**Orchestrator**:
+Die Session, die der *Wächter* an einem Ticket startet und die es mit Subagents im Worktree bis in die Prüfspalte umsetzt. Eine normale Session mit der Vorlage des Einstiegs `auto-ticket` oder `auto-bug-ticket`; in der Oberfläche trägt sie den Zusatz „automatisch“ an der Herkunft. Nur in Code und Doku.
+_Avoid_: Agent (allein), Worker
+_English_: Orchestrator (Code)
+
+**Auslöserspalte**:
+Die Spalte, aus der der *Autopilot* Tickets abholt, ab Werk „Bereit“ (`ready`); nie die Zielspalte und keine Spalte der Triage. Beim Abholen rückt das Ticket in die Zielspalte; mit Worktree und außerhalb der Auslöserspalte gilt es als beansprucht.
+_Avoid_: Trigger-Spalte, Eingangsspalte
+_English_: Trigger column
+
+**Hängengeblieben**:
+Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das weder in der Auslöserspalte noch in einer Prüfspalte steht, etwa nach einem Absturz oder einem gescheiterten Start. Der Wächter startet es nie von selbst neu; der Dialog „Autopilot“ bietet „Erneut starten“.
+_Avoid_: verwaist, kaputt
+_English_: Stuck
+
 **Einrichtung**:
 Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen, die noch nicht auf `docs/agents/` verweist), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, `docs/adr/README.md`, den Ticket-Ordner mit dem Feature „Erste Schritte“ (nur, wenn er noch keines hat), `.minimap/workflow.json` und die Startvorlagen. Die Inhalte sind eine allgemeine Abschrift der Anleitungen von Minimap selbst (`src/shared/setup/content/`). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog einmal von selbst auf. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache, die der Dialog wählt (vorbelegt mit der der App); eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
 _Avoid_: Initialisierung, Onboarding, Scaffolding
@@ -140,6 +180,14 @@ _English_: setup session
 **setup.json**:
 Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es sie, gilt die Umgebung als eingerichtet, und der Hinweis „Projekt einrichten …“ erscheint nicht. Sie hält je betrachteter Datei Vorlage, Vorlagen-Fassung, Herkunft, Modus (`file`, `section`, `skipped`) und das Kennzeichen des Geschriebenen, für eine spätere Aktualisierung. Format in `docs/agents/issue-tracker.md`.
 _Avoid_: Setup-Datei, Marker
+
+**Feld** (_English_: Pane):
+Ein Teil des Hauptbereichs mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px; ihre Zahl ist nicht begrenzt, reicht der Platz nicht, rollt der Hauptbereich. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
+_Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im Raster), View, Pane im Deutschen
+
+**Anordnung** (_English_: Layout):
+Alle Felder des Hauptbereichs mit ihren Teilungen neben- und untereinander und dem aktiven Feld. Mit einem Feld ist sie das Vollbild. Minimap merkt sie sich je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
+_Avoid_: Split, geteilte Ansicht, Layout im Deutschen
 
 **Titelzeile**:
 Die oberste Zeile jedes Fensters (40 px), die Minimap selbst zeichnet, statt Titelleiste und Menüleiste des Systems: Menü (☰, nicht unter macOS), Knopf der Seitenleiste, Zurück und Vor, Umschalter des Ordners, „Projekt einrichten …“, Datei suchen und die Fensterknöpfe des Systems (`titleBarOverlay`; unter macOS die Ampel). Freie Stellen sind Ziehfläche. Entscheidung in ADR 0012, im Code `TitleBar.vue`.
@@ -181,5 +229,5 @@ Die ID, unter der Claude Code eine Session im Hintergrund für `claude attach`, 
 _Avoid_: Attach-ID, Job-ID
 
 **Ticket (der Vorschau)**:
-Ein zufälliger, nicht erratbarer Wert (32 Bytes als Hex), den der Hauptprozess für eine Hälfte eines Fensters und die HTML-Datei darin ausstellt. Die Adresse des Rahmens der HTML-Vorschau (`minimap-preview://<Ticket>/?v=<Version>`) nennt nur das Ticket, keinen Pfad; wer es nicht kennt, bekommt nichts. Laden lässt sich nur die zuletzt ausgegebene Version. Es gilt, solange diese Hälfte diese Datei zeigt, und endet mit dem Wechsel der Datei und mit dem Fenster-Bereich. Im Code `PreviewTicket` (`shared/preview-frame.ts`), ausgestellt in `preview-tickets.ts`. Nicht zu verwechseln mit einem Ticket des Workflow-Boards, der Markdown-Datei unter `.scratch/<Bereich>/issues/`. Siehe ADR 0016.
+Ein zufälliger, nicht erratbarer Wert (32 Bytes als Hex), den der Hauptprozess für ein *Feld* eines Fensters und die HTML-Datei darin ausstellt. Die Adresse des Rahmens der HTML-Vorschau (`minimap-preview://<Ticket>/?v=<Version>`) nennt nur das Ticket, keinen Pfad; wer es nicht kennt, bekommt nichts. Laden lässt sich nur die zuletzt ausgegebene Version. Es gilt, solange dieses Feld diese Datei zeigt, und endet mit dem Wechsel der Datei, mit dem Feld und mit dem Fenster-Bereich. Im Code `PreviewTicket` (`shared/preview-frame.ts`), ausgestellt in `preview-tickets.ts`. Nicht zu verwechseln mit einem Ticket des Workflow-Boards, der Markdown-Datei unter `.scratch/<Bereich>/issues/`. Siehe ADR 0018.
 _Avoid_: Token, Schlüssel

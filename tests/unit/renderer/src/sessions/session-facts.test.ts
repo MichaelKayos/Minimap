@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Subagent } from '../../../../../src/shared/session'
+import type { Subagent } from '@src/shared/session'
 import {
   canOpen,
   hasFailed,
@@ -14,8 +14,8 @@ import {
   tileOrigin,
   tileSummary,
   tileSurface
-} from '../../../../../src/renderer/src/sessions/session-facts'
-import { attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
+} from '@src/renderer/src/sessions/session-facts'
+import { attachBuild, fail, finish, reach, startBuild } from '@src/renderer/src/sessions/start-steps'
 
 const fresh = startBuild(0, { name: 'Wunschname' })
 const done = finish(startBuild(0), 10)
@@ -87,14 +87,19 @@ describe('tileSurface', () => {
   })
 
   it('scheitert das Anhängen, „Verbinden gescheitert“ mit Knopf', () => {
-    expect(surface({ build: fail(attach, 'weg', 1), failed: true })).toEqual({ text: 'Verbinden gescheitert', retry: true })
+    expect(surface({ build: fail(attach, 'weg', 1), failed: true })).toEqual({
+      text: 'Verbinden gescheitert',
+      retry: true
+    })
     const drawing = fail(reach(attach, 'drawing', 1), 'weg', 2)
     expect(surface({ build: drawing, failed: true })).toEqual({ text: 'Verbinden gescheitert', retry: true })
   })
 
   it('scheitert ein früherer Schritt des Starts, nennt sie den Schritt', () => {
-    expect(surface({ build: fail(fresh, 'kaputt', 1), failed: true }))
-      .toEqual({ text: 'Startordner konnte nicht geprüft werden', retry: true })
+    expect(surface({ build: fail(fresh, 'kaputt', 1), failed: true })).toEqual({
+      text: 'Startordner konnte nicht geprüft werden',
+      retry: true
+    })
   })
 
   it('der Fehler geht dem Warten vor, das Warten dem Schritt', () => {
@@ -105,7 +110,10 @@ describe('tileSurface', () => {
 
   it('ohne Aufbau verbindet es, mit Aufbau der laufende Schritt, mit Bild nichts', () => {
     expect(surface({})).toEqual({ text: 'Terminal wird verbunden …', retry: false })
-    expect(surface({ build: reach(attach, 'drawing', 1) })).toEqual({ text: 'Claude Code wird geladen …', retry: false })
+    expect(surface({ build: reach(attach, 'drawing', 1) })).toEqual({
+      text: 'Claude Code wird geladen …',
+      retry: false
+    })
     expect(surface({ build: done })).toBeUndefined()
   })
 
@@ -133,10 +141,18 @@ describe('tileOrigin', () => {
 
 describe('tileSummary', () => {
   it('sagt, wo die Session läuft: anderes Fenster, anderes Programm, Terminal', () => {
-    expect(tileSummary({ location: 'app' })).toEqual({ kind: 'elsewhere', note: 'In einem anderen Fenster offen.', text: '' })
+    expect(tileSummary({ location: 'app' })).toEqual({
+      kind: 'elsewhere',
+      note: 'In einem anderen Fenster offen.',
+      text: ''
+    })
     expect(tileSummary({ location: 'terminal', hostApp: 'vscode' })?.kind).toBe('elsewhere')
     expect(tileSummary({ location: 'terminal', hostApp: 'vscode' })?.note).toMatch(/Hier nur zum Lesen\.$/)
-    expect(tileSummary({ location: 'terminal' })).toEqual({ kind: 'elsewhere', note: 'Läuft in einem Terminal.', text: '' })
+    expect(tileSummary({ location: 'terminal' })).toEqual({
+      kind: 'elsewhere',
+      note: 'Läuft in einem Terminal.',
+      text: ''
+    })
   })
 
   it('zeigt auch bei einer Session, die anderswo läuft, ihre letzten Nachrichten', () => {
@@ -148,7 +164,10 @@ describe('tileSummary', () => {
   })
 
   it('läuft sie nirgends mehr, ihre letzten Nachrichten, ohne Verlauf den Satz dazu', () => {
-    expect(tileSummary({ location: 'nowhere', recentMessages: ['Eins', 'Zwei'] })).toEqual({ kind: 'transcript', text: 'Eins\nZwei' })
+    expect(tileSummary({ location: 'nowhere', recentMessages: ['Eins', 'Zwei'] })).toEqual({
+      kind: 'transcript',
+      text: 'Eins\nZwei'
+    })
     expect(tileSummary({ location: 'nowhere' })).toEqual({ kind: 'transcript', text: 'Kein Verlauf vorhanden.' })
   })
 
@@ -184,11 +203,13 @@ describe('Subagents in der Kopfzeile', () => {
 
   it('der Tooltip: je Zeile Name und Status, Namen als Text, ohne Namen „Subagent“', () => {
     expect(subagentTooltip(undefined)).toBeUndefined()
-    expect(subagentTooltip(agents)).toBe([
-      'Explore · Dateien suchen · läuft',
-      '<img src=x onerror="document.title=1"> · fertig',
-      'Subagent · unbekannt'
-    ].join('\n'))
+    expect(subagentTooltip(agents)).toBe(
+      [
+        'Explore · Dateien suchen · läuft',
+        '<img src=x onerror="document.title=1"> · fertig',
+        'Subagent · unbekannt'
+      ].join('\n')
+    )
   })
 })
 

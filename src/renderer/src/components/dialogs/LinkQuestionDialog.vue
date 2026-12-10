@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 /**
  * Die Rückfrage vor einem Link aus dem Terminal, dessen Text ein anderes Ziel
@@ -18,7 +18,7 @@ const t = useMessages()
     v-slot="{ close, answer }"
     once
     required
-    class="modal-dialog simple-dialog link-question"
+    class="modal-dialog link-question"
     role="alertdialog"
     aria-labelledby="link-question-title"
     aria-describedby="link-question-detail"
@@ -40,13 +40,15 @@ const t = useMessages()
       <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button primary confirm" @click="answer(() => emit('answer', true))">{{ t.dialogs.link.open }}</button>
+      <button type="button" class="button primary confirm" @click="answer(() => emit('answer', true))">
+        {{ t.dialogs.link.open }}
+      </button>
     </div>
   </ModalDialog>
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css. */
 .link-question {
   width: min(480px, calc(100vw - 24px));
   white-space: normal;

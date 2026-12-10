@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handlesEscape, leaveKind } from '../../../../../src/renderer/src/preview/escape'
+import { handlesEscape, leaveKind } from '@src/renderer/src/preview/escape'
 
 const esc = { key: 'Escape', defaultPrevented: false }
 

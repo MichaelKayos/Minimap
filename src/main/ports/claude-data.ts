@@ -118,6 +118,11 @@ export interface ClaudeData {
    * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
    */
   watchTranscripts(changed: (change?: TranscriptChange) => void): Promise<TranscriptIndex>
+  /**
+   * Beobachtet die Datensätze der Jobs von `claude --bg`: `changed` meldet jede
+   * Änderung, ohne etwas zu lesen. Ein Ausfall des Wächters meldet nichts.
+   */
+  watchJobs(changed: () => void): Promise<{ close(): void }>
   /** Beobachtet, was die Desktop-App als archiviert führt. */
   watchDesktopArchive(changed: () => void): Promise<DesktopArchive>
   /**
@@ -142,5 +147,9 @@ export interface ClaudeData {
    * Werte von `settingsVariables`, so wie Claude Code sie bekommt. `chosenModel`:
    * die Wahl im Dialog, denn der Effort kann je Model verschieden sein.
    */
-  claudeDefaults(startFolder: string, shell: Record<string, string | undefined>, chosenModel?: Model): Promise<ClaudeDefaults>
+  claudeDefaults(
+    startFolder: string,
+    shell: Record<string, string | undefined>,
+    chosenModel?: Model
+  ): Promise<ClaudeDefaults>
 }

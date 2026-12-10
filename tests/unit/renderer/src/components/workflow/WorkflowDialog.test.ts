@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import WorkflowDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import WorkflowDialog from '@src/renderer/src/components/workflow/WorkflowDialog.vue'
 
 function mountDialog(props: { busy?: boolean; wide?: boolean } = {}) {
   return mountWithApp(WorkflowDialog, {
     props: { title: 'Ein Dialog', ...props },
     slots: {
-      default: '<input id="first" type="text" /><textarea id="notes"></textarea><select id="pick"><option>a</option></select>',
-      actions: '<template #actions="{ keys }"><button type="button" class="other">Anders {{ keys.cancel }}</button><button type="submit" class="go">Los {{ keys.submit }}</button></template>'
+      default:
+        '<input id="first" type="text" /><textarea id="notes"></textarea><select id="pick"><option>a</option></select>',
+      actions:
+        '<template #actions="{ keys }"><button type="button" class="other">Anders {{ keys.cancel }}</button><button type="submit" class="go">Los {{ keys.submit }}</button></template>'
     },
     attach: true
   })
@@ -77,7 +79,9 @@ describe('WorkflowDialog', () => {
 
   it('bestätigt nicht mit wiederholtem Strg+Enter oder beim Schreiben, verschluckt es aber', () => {
     const repeated = mountDialog()
-    expect(keydown(repeated.wrapper, '#first', { key: 'Enter', ctrlKey: true, repeat: true }).defaultPrevented).toBe(true)
+    expect(keydown(repeated.wrapper, '#first', { key: 'Enter', ctrlKey: true, repeat: true }).defaultPrevented).toBe(
+      true
+    )
     expect(repeated.wrapper.emitted('submit')).toBeUndefined()
     repeated.wrapper.unmount()
     const busy = mountDialog({ busy: true })

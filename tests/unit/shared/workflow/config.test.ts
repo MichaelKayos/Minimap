@@ -1,12 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_EPIC_TITLE, MAX_PROMPT_TEMPLATE, normalizeConfig, withUnknownKeys } from '../../../../src/shared/workflow/config'
+import {
+  defaultConfig,
+  MAX_COLUMN_TITLE,
+  MAX_COLUMNS,
+  MAX_EPIC_TITLE,
+  MAX_PROMPT_TEMPLATE,
+  normalizeConfig,
+  withUnknownKeys
+} from '@src/shared/workflow/config'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = defaultConfig(titles, 'P', 'F', 'B')
+
+describe('normalizeConfig: kaputter Inhalt', () => {
+  it('nimmt für alles, was kein Objekt ist, die Vorgabe', () => {
+    for (const value of [undefined, null, 7, 'text', [], [1, 2]]) {
+      expect(normalizeConfig(value, config)).toEqual(config)
+    }
+  })
+
+  it('übernimmt Spalten mit falschen Feldtypen nur, soweit sie taugen', () => {
+    const changed = normalizeConfig(
+      {
+        columns: [
+          { id: 'a', title: 5, color: 'teal' },
+          { id: 'b', title: 'B', color: 42 },
+          { id: 7, title: 'Zahl als ID' },
+          [],
+          'text'
+        ]
+      },
+      config
+    )
+    // Zwei brauchbare Spalten: Titel fällt auf die ID zurück, unbekannte Farbe auf `slate`.
+    expect(changed.columns).toEqual([
+      { id: 'a', title: 'a', color: 'teal' },
+      { id: 'b', title: 'B', color: 'slate' }
+    ])
+  })
+
+  it('übernimmt Epics mit falschen Feldtypen nur, soweit sie taugen', () => {
+    const changed = normalizeConfig(
+      { epics: [{ id: 'a', title: 'A', description: 5 }, { id: 'b', title: 6 }, null, 'x'] },
+      config
+    )
+    expect(changed.epics).toEqual([{ id: 'a', title: 'A', description: '' }])
+  })
+})
 
 describe('normalizeConfig: Spalten', () => {
   it('nimmt höchstens MAX_COLUMNS Spalten und kürzt lange Namen', () => {
-    const many = Array.from({ length: MAX_COLUMNS + 3 }, (_, index) => ({ id: `c${index}`, title: 'x'.repeat(MAX_COLUMN_TITLE + 5), color: 'teal' }))
+    const many = Array.from({ length: MAX_COLUMNS + 3 }, (_, index) => ({
+      id: `c${index}`,
+      title: 'x'.repeat(MAX_COLUMN_TITLE + 5),
+      color: 'teal'
+    }))
     const changed = normalizeConfig({ columns: many }, config)
     expect(changed.columns).toHaveLength(MAX_COLUMNS)
     expect(changed.columns[0]!.title).toHaveLength(MAX_COLUMN_TITLE)
@@ -23,16 +78,25 @@ describe('normalizeConfig: Spalten', () => {
 })
 
 describe('normalizeConfig: Zuordnung', () => {
-  const columns = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }]
+  const columns = [
+    { id: 'a', title: 'A' },
+    { id: 'b', title: 'B' },
+    { id: 'c', title: 'C' }
+  ]
 
   it('nimmt als geschlossene Spalte die gültige Angabe, sonst die der Vorgabe, sonst die letzte', () => {
     expect(normalizeConfig({ columns, mapping: { resolved: 'b' } }, config).mapping.resolved).toBe('b')
-    expect(normalizeConfig({ columns: [...columns, { id: 'closed', title: 'Zu' }] }, config).mapping.resolved).toBe('closed')
+    expect(normalizeConfig({ columns: [...columns, { id: 'closed', title: 'Zu' }] }, config).mapping.resolved).toBe(
+      'closed'
+    )
     expect(normalizeConfig({ columns }, config).mapping.resolved).toBe('c')
   })
 
   it('lässt offene Zuordnungen nie auf die geschlossene Spalte zeigen', () => {
-    const changed = normalizeConfig({ columns, mapping: { resolved: 'a', 'needs-info': 'a', claimed: 'b' }, fallback: 'a' }, config)
+    const changed = normalizeConfig(
+      { columns, mapping: { resolved: 'a', 'needs-info': 'a', claimed: 'b' }, fallback: 'a' },
+      config
+    )
     expect(changed.fallback).toBe('b')
     expect(changed.mapping['needs-info']).toBe('b')
     expect(changed.mapping.claimed).toBe('b')
@@ -40,7 +104,11 @@ describe('normalizeConfig: Zuordnung', () => {
   })
 
   it('nimmt für fehlende Zuordnungen die der Vorgabe, wenn es die Spalte gibt, sonst die Auffangspalte', () => {
-    const own = [{ id: 'inbox', title: 'I' }, { id: 'x', title: 'X' }, { id: 'y', title: 'Y' }]
+    const own = [
+      { id: 'inbox', title: 'I' },
+      { id: 'x', title: 'X' },
+      { id: 'y', title: 'Y' }
+    ]
     const changed = normalizeConfig({ columns: own, fallback: 'x' }, config)
     expect(changed.fallback).toBe('x')
     expect(changed.mapping['needs-triage']).toBe('inbox')
@@ -64,7 +132,17 @@ describe('normalizeConfig: Zielspalte der Session', () => {
 
   it('nimmt ohne Angabe die Vorgabe, wenn es die Spalte gibt und sie offen ist', () => {
     expect(normalizeConfig({}, config).sessionTarget).toBe('build')
-    expect(normalizeConfig({ columns: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] }, config).sessionTarget).toBe('')
+    expect(
+      normalizeConfig(
+        {
+          columns: [
+            { id: 'a', title: 'A' },
+            { id: 'b', title: 'B' }
+          ]
+        },
+        config
+      ).sessionTarget
+    ).toBe('')
     expect(normalizeConfig({}, { ...config, sessionTarget: 'closed' }).sessionTarget).toBe('')
   })
 
@@ -84,8 +162,17 @@ describe('normalizeConfig: Vorlagen und Schalter', () => {
   })
 
   it('nimmt Vorgaben für Vorlagen und Schalter, die keine Texte oder Wahrheitswerte sind', () => {
-    const changed = normalizeConfig({ prompt: 3, featurePrompt: null, boardPrompt: [], ticketSession: 'nein', featureSession: 0 }, { ...config, ticketSession: false })
-    expect(changed).toMatchObject({ prompt: 'P', featurePrompt: 'F', boardPrompt: 'B', ticketSession: false, featureSession: true })
+    const changed = normalizeConfig(
+      { prompt: 3, featurePrompt: null, boardPrompt: [], ticketSession: 'nein', featureSession: 0 },
+      { ...config, ticketSession: false }
+    )
+    expect(changed).toMatchObject({
+      prompt: 'P',
+      featurePrompt: 'F',
+      boardPrompt: 'B',
+      ticketSession: false,
+      featureSession: true
+    })
     expect(normalizeConfig({ featureSession: false }, config).featureSession).toBe(false)
   })
 
@@ -126,8 +213,17 @@ describe('normalizeConfig: Epics (workflow-board/48)', () => {
       'kein Objekt',
       { id: 'letztes', title: 'Letztes', description: 7 }
     ]
-    expect(normalizeConfig({ epics }, config).epics.map(({ id }) => id)).toEqual(['gut', 'y'.repeat(40), 'titel-genau', 'letztes'])
-    expect(normalizeConfig({ epics }, config).epics.at(-1)).toEqual({ id: 'letztes', title: 'Letztes', description: '' })
+    expect(normalizeConfig({ epics }, config).epics.map(({ id }) => id)).toEqual([
+      'gut',
+      'y'.repeat(40),
+      'titel-genau',
+      'letztes'
+    ])
+    expect(normalizeConfig({ epics }, config).epics.at(-1)).toEqual({
+      id: 'letztes',
+      title: 'Letztes',
+      description: ''
+    })
   })
 
   it('nimmt ohne Liste die Vorgabe, eine leere Liste bleibt leer', () => {
@@ -154,8 +250,19 @@ describe('withUnknownKeys: unbekannte Schlüssel bleiben (workflow-board/48)', (
         'kaputt'
       ]
     }
-    const written = withUnknownKeys({ epics: [{ id: 'a', title: 'Neu' }, { id: 'b', title: 'B' }] }, previous)
-    expect(written['epics']).toEqual([{ id: 'a', title: 'Neu', farbe: 'rot', reihenfolge: 3 }, { id: 'b', title: 'B' }])
+    const written = withUnknownKeys(
+      {
+        epics: [
+          { id: 'a', title: 'Neu' },
+          { id: 'b', title: 'B' }
+        ]
+      },
+      previous
+    )
+    expect(written['epics']).toEqual([
+      { id: 'a', title: 'Neu', farbe: 'rot', reihenfolge: 3 },
+      { id: 'b', title: 'B' }
+    ])
     expect(Object.keys((written['epics'] as object[])[0]!)).toEqual(['id', 'title', 'farbe', 'reihenfolge'])
   })
 

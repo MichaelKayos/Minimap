@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createPreviewTickets, LOADS_PER_VERSION } from '../../../../src/main/explorer/preview-tickets'
-import { frameAddressOf, frameUrl, type PreviewTicket } from '../../../../src/shared/preview-frame'
+import { absolutePath, entryPath } from '@src/shared/brands'
+import { createPreviewTickets, LOADS_PER_VERSION } from '@src/main/explorer/preview-tickets'
+import { frameAddressOf, frameUrl, type PreviewTicket } from '@src/shared/preview-frame'
 
 const tickets = createPreviewTickets()
 const { issueTicket, targetOf, isCurrent, load } = tickets
-const target = { environmentPath: '/projekt', slot: 'primary', entry: 'index.html' } as const
+const target = { environmentPath: absolutePath('/projekt'), slot: 'p1', entry: entryPath('index.html') }
 
 describe('preview-tickets', () => {
   it('stellt ein Ticket aus, das sein Ziel kennt', () => {
@@ -21,14 +22,14 @@ describe('preview-tickets', () => {
     expect(fixed.issueTicket(target).ticket).toBe('ab'.repeat(32))
   })
 
-  it('gibt derselben Datei in beiden Hälften je ein eigenes Ticket', () => {
-    const primary = issueTicket({ environmentPath: '/projekt', slot: 'primary', entry: 'index.html' })
-    const secondary = issueTicket({ environmentPath: '/projekt', slot: 'secondary', entry: 'index.html' })
-    expect(primary.ticket).not.toBe(secondary.ticket)
-    expect(targetOf(primary.nextUrl())?.slot).toBe('primary')
-    expect(targetOf(secondary.nextUrl())?.slot).toBe('secondary')
-    primary.dispose()
-    secondary.dispose()
+  it('gibt derselben Datei in zwei Feldern je ein eigenes Ticket', () => {
+    const first = issueTicket(target)
+    const second = issueTicket({ ...target, slot: 'p2' })
+    expect(first.ticket).not.toBe(second.ticket)
+    expect(targetOf(first.nextUrl())?.slot).toBe('p1')
+    expect(targetOf(second.nextUrl())?.slot).toBe('p2')
+    first.dispose()
+    second.dispose()
   })
 
   it('kennt ein beendetes Ticket nicht mehr, auch nach zweimal Beenden', () => {
@@ -73,7 +74,8 @@ describe('preview-tickets: nur die aktuelle Version lädt (html-vorschau 4.4)', 
 
     const next = issued.nextUrl()
     expect(load(url, LOADS_PER_VERSION.windowMs)).toBeUndefined()
-    for (let index = 0; index < LOADS_PER_VERSION.limit; index++) expect(load(next, LOADS_PER_VERSION.windowMs)).toEqual(target)
+    for (let index = 0; index < LOADS_PER_VERSION.limit; index++)
+      expect(load(next, LOADS_PER_VERSION.windowMs)).toEqual(target)
     issued.dispose()
   })
 

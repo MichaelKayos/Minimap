@@ -3,20 +3,22 @@
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import { columnChoices } from './board-view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { columnChoices } from '../../workflow/board-view'
 
 const props = defineProps<{ ticket: Ticket; column: string }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
-const choices = computed(() => (workflow.config
-  ? columnChoices(workflow.config, props.column, (column) => workflow.moveRefusalOf(props.ticket, column))
-  : []))
+const choices = computed(() =>
+  board.config ? columnChoices(board.config, props.column, (column) => board.moveRefusalOf(props.ticket, column)) : []
+)
 
 async function move(event: Event): Promise<void> {
   const select = event.target as HTMLSelectElement
-  const moved = await workflow.moveTicket(props.ticket.path, select.value)
+  const moved = await writes.moveTicket(props.ticket.path, select.value)
   if (!moved) select.value = props.column
 }
 </script>

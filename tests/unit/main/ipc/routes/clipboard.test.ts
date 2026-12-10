@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { clipboard } from '../../../../../src/shared/contract/clipboard'
-import type { Page } from '../../../../../src/main/ports/page'
+import { clipboard } from '@src/shared/contract/clipboard'
+import type { Page } from '@src/main/ports/page'
 import { fakeSystemHost } from '../../../fake-system-host'
-import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { routeClipboard } from '../../../../../src/main/ipc/routes/clipboard'
+import { routeClipboard } from '@src/main/ipc/routes/clipboard'
+import { routeHarness } from '@tests/support/route-harness'
 
 const focused = { contents: undefined as unknown }
 const host = fakeSystemHost()
@@ -14,17 +14,10 @@ const log = { error: vi.fn(), info: vi.fn() }
 
 /** Die Anfrage „schreiben“, wie sie aus einem Fenster kommt. */
 function writeRoute(): (text: string, sender: Page) => Promise<{ ok: boolean }> {
-  const handlers = new Map<string, (input: unknown, sender: Page) => unknown>()
-  const router = {
-    handle: (entry: { channel: string }, handler: (input: unknown, sender: Page) => unknown) => {
-      handlers.set(entry.channel, handler)
-      return { dispose() {} }
-    },
-    on: () => ({ dispose() {} })
-  } as unknown as AppRouter
-  routeClipboard(router, host.clipboard, { focusedPage: () => (focused.contents ?? null) as Page | null }, log)
-  const write = handlers.get(clipboard.writeText.channel)!
-  return async (text, sender) => (await write(text, sender)) as { ok: boolean }
+  const route = routeHarness<Page>((router) =>
+    routeClipboard(router, host.clipboard, { focusedPage: () => (focused.contents ?? null) as Page | null }, log)
+  )
+  return (text, sender) => route.call(clipboard.writeText, text, sender)
 }
 
 beforeEach(() => {

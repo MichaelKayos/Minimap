@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { fileIcon, folderIcon } from '../../explorer/file-icon'
 
 const props = defineProps<{ name: string; folder?: boolean; expanded?: boolean }>()
-const icon = computed(() => props.folder ? folderIcon(!!props.expanded) : fileIcon(props.name))
+const icon = computed(() => (props.folder ? folderIcon(!!props.expanded) : fileIcon(props.name)))
 </script>
 
 <template>

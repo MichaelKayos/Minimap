@@ -33,7 +33,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 function mergeRecord<T extends Rec>(
   base: T | undefined,
   mine: T | undefined,
-  theirs: T | undefined,
+  theirs: T | undefined
 ): { value: T | undefined; fields: string[] } {
   if (sameValue(mine, base)) return { value: theirs, fields: [] }
   if (sameValue(theirs, base) || sameValue(mine, theirs)) return { value: mine, fields: [] }
@@ -61,7 +61,7 @@ function pickField(
   base: Rec | undefined,
   mine: Rec,
   theirs: Rec,
-  key: string,
+  key: string
 ): { take: 'mine' | 'theirs'; conflict: boolean } {
   const inBase = !!base && key in base
   const inMine = key in mine
@@ -77,7 +77,7 @@ function mergeList<T extends { id: string }>(
   mine: T[],
   theirs: T[],
   kind: 'node' | 'edge',
-  conflicts: MergeConflict[],
+  conflicts: MergeConflict[]
 ): T[] {
   // Bei doppelten ids zählt nur das erste Vorkommen; weitere bleiben unverändert stehen.
   const first = (list: T[]) => {
@@ -109,7 +109,7 @@ function mergeList<T extends { id: string }>(
 export function mergeCanvas(
   base: CanvasDoc,
   mine: CanvasDoc,
-  theirs: CanvasDoc,
+  theirs: CanvasDoc
 ): { doc: CanvasDoc; conflicts: MergeConflict[] } {
   // Keine eigenen Änderungen: theirs gilt unverändert.
   if (sameValue(mine, base)) return { doc: theirs, conflicts: [] }
@@ -121,7 +121,7 @@ export function mergeCanvas(
   const nodes: CanvasNode[] = mergeList(base.nodes, mine.nodes, theirs.nodes, 'node', conflicts)
   const known = new Set(nodes.map((n) => n.id))
   const edges: CanvasEdge[] = mergeList(base.edges, mine.edges, theirs.edges, 'edge', conflicts).filter(
-    (e) => known.has(e.fromNode) && known.has(e.toNode),
+    (e) => known.has(e.fromNode) && known.has(e.toNode)
   )
 
   const doc: CanvasDoc = { ...merged, nodes, edges }

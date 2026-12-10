@@ -1,0 +1,99 @@
+/*
+ * Felder in Dialogen mit Formular (`form-dialog`): WorkflowDialog.vue und
+ * „Neue Session“. Ein Feld (`.field`) ist Beschriftung (`.caption`, „optional“
+ * als `small` leise dahinter), Eingabe und Hinweis (`.hint`). Unter der Klasse
+ * des Dialogs, damit die Namen nicht in andere Ansichten greifen; was ein Dialog
+ * darüber hinaus braucht, bleibt bei ihm.
+ */
+.form-dialog h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+}
+
+.form-dialog .field {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-dialog .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-dialog .caption small {
+  font-weight: 400;
+}
+
+.form-dialog .hint,
+.form-dialog small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .error {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
+.form-dialog .dialog-note {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
+.form-dialog .error-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-dialog .error-row .error {
+  flex: 1 1 16em;
+}
+
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form-dialog .toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}

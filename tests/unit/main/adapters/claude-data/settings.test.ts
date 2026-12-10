@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defaultsFrom, type SettingsPlaces, type Variables } from '../../../../../src/main/adapters/claude-data/settings'
+import { defaultsFrom, type SettingsPlaces, type Variables } from '@src/main/adapters/claude-data/settings'
 
 let root: string
 let places: SettingsPlaces

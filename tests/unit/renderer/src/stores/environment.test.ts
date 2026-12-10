@@ -1,24 +1,29 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useEnvironmentStore } from '../../../../../src/renderer/src/stores/environment'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import { contract } from '@src/shared/contract'
+import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 
-const api = vi.hoisted(() => ({ app: { environment: vi.fn() } }))
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
 
 describe('Umgebung dieses Fensters (technik/138)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    api.app.environment.mockReset()
   })
 
   it('fragt den Hauptprozess einmal und teilt die Antwort', async () => {
     const found = { name: 'Minimap', path: '/p/Minimap' }
-    api.app.environment.mockResolvedValue(found)
+    api.answer(contract.app.environment, () => found)
     const store = useEnvironmentStore()
     const [first, second] = await Promise.all([store.load(), store.load()])
-    expect(await store.load()).toBe(found)
+    expect(await store.load()).toBe(first)
     expect([first, second]).toEqual([found, found])
-    expect(store.environment).toBe(found)
+    expect(store.environment).toEqual(found)
     expect(api.app.environment).toHaveBeenCalledTimes(1)
   })
 

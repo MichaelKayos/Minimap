@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { readJsonFile, writeJsonFile } from '../../../../../src/main/adapters/app-data/json-file'
+import { readJsonFile, writeJsonFile } from '@src/main/adapters/app-data/json-file'
 
 let folder: string | undefined
 afterEach(() => {
@@ -14,12 +14,15 @@ afterEach(() => {
 
 /** Ein eigener Node-Prozess, der `count`-mal dieselbe Datei schreibt. */
 function writer(file: string, name: string, count: number): Promise<{ code: number; stderr: string }> {
-  const module = pathToFileURL(resolve(import.meta.dirname, '../../../../../src/main/adapters/app-data/json-file.ts')).href
+  const module = pathToFileURL(
+    resolve(import.meta.dirname, '../../../../../src/main/adapters/app-data/json-file.ts')
+  ).href
   const script = `const { writeJsonFile } = await import(${JSON.stringify(module)});
-for (let i = 1; i <= ${count}; i++) writeJsonFile(${JSON.stringify(file)}, { writer: ${JSON.stringify(name)}, i })`
+for (let i = 1; i <= ${count}; i++) writeJsonFile(${JSON.stringify(file)}, { writer: ${JSON.stringify(name)}, i }, { retryBusy: process.platform === 'win32' })`
   return new Promise((done) => {
     execFile(process.execPath, ['--input-type=module', '-e', script], (error, _stdout, stderr) =>
-      done({ code: error ? Number(error.code ?? 1) : 0, stderr }))
+      done({ code: error ? Number(error.code ?? 1) : 0, stderr })
+    )
   })
 }
 
@@ -37,7 +40,10 @@ describe('JSON-Dateien der App', () => {
     folder = mkdtempSync(join(tmpdir(), 'minimap-json-'))
     const file = join(folder, 'state.json')
     const results = await Promise.all([writer(file, 'a', 200), writer(file, 'b', 200)])
-    expect(results).toEqual([{ code: 0, stderr: '' }, { code: 0, stderr: '' }])
+    expect(results).toEqual([
+      { code: 0, stderr: '' },
+      { code: 0, stderr: '' }
+    ])
     const last = readJsonFile(file) as { writer: string; i: number }
     expect(last).toEqual({ writer: expect.stringMatching(/^[ab]$/), i: 200 })
     expect(readdirSync(folder)).toEqual(['state.json'])

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import type { SetupGroups } from './plan-groups'
+import AppIcon from '../ui/AppIcon.vue'
+import type { SetupGroups } from '../../setup/plan-groups'
 import SetupPlanGroup from './SetupPlanGroup.vue'
 import SetupPlanList from './SetupPlanList.vue'
 
@@ -21,7 +21,9 @@ const unchangedRows = computed(() => props.groups.unchanged.map((item) => ({ kin
   <div class="plan-groups" :class="{ stale }">
     <SetupPlanGroup v-for="group in groups.changing" :key="group.id" :group="group" />
     <details v-if="groups.unchanged.length" class="unchanged">
-      <summary><AppIcon name="right" class="disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}</summary>
+      <summary>
+        <AppIcon name="right" class="small disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}
+      </summary>
       <SetupPlanList :rows="unchangedRows" />
     </details>
   </div>
@@ -64,8 +66,6 @@ const unchangedRows = computed(() => props.groups.unchanged.map((item) => ({ kin
 }
 
 .unchanged .disclosure {
-  width: 14px;
-  height: 14px;
   transition: transform 120ms ease-out;
 }
 

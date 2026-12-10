@@ -14,8 +14,10 @@ import { useMessages } from '../../composables/use-i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { phaseExplain } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{
@@ -29,14 +31,15 @@ const props = defineProps<{
   accent: boolean
 }>()
 
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
+const workflow = useWorkflowBoardStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
 
 const id = computed(() => `#${props.ticket.number}`)
 const entry = computed(() => ticketEntry(props.ticket))
 /** Die Vorlage des Starts, wenn es einen gibt. */
-const template = computed(() => (props.canStart ? workflow.defaultTemplate(entry.value) : undefined))
+const template = computed(() => (props.canStart ? workflowTemplates.defaultTemplate(entry.value) : undefined))
 const arrowClass = computed(() => (props.accent ? 'state-button accent' : 'state-button'))
 /** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
@@ -45,7 +48,7 @@ const startTitle = computed(() => {
   const current = props.next
   const picker = t.value.workflow.templates.picker
   return current && template.value
-    ? `${picker.startWith(template.value.name)}. ${workflow.phaseExplain(current.phase)}. ${picker.altHint}`
+    ? `${picker.startWith(template.value.name)}. ${phaseExplain(current.phase)}. ${picker.altHint}`
     : undefined
 })
 
@@ -65,12 +68,12 @@ function openSession(): void {
       :title="t.workflow.board.openSession(id)"
       @click="openSession"
     >
-      <AppIcon name="terminal" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
+      <AppIcon name="terminal" class="small" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
     </button>
     <TemplateSplitButton
       v-if="template"
       :entry="entry"
-      :subject="() => workflow.ticketSubject(ticket)"
+      :subject="() => workflowTemplates.ticketSubject(ticket)"
       :arrow-class="arrowClass"
       :context="t.workflow.templates.picker.forTicket(id, ticket.title)"
       :disabled="!!startup.sessionBlock"
@@ -85,7 +88,7 @@ function openSession(): void {
         :disabled="!!startup.sessionBlock"
         @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
       >
-        <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
+        <AppIcon name="play" class="small" /><span class="start-name">{{ template.name }}</span>
       </button>
     </TemplateSplitButton>
   </span>
@@ -122,11 +125,6 @@ function openSession(): void {
 
 .state-actions :deep(.state-button.labelled) {
   padding: 0 10px 0 8px;
-}
-
-.state-actions :deep(.state-button .ui-icon) {
-  width: 14px;
-  height: 14px;
 }
 
 .state-actions :deep(.state-button:hover) {

@@ -1,16 +1,25 @@
 import { defineStore } from 'pinia'
 import type { SessionProgress } from '../../../shared/session-progress'
-import { menuEntries, sessionMenuCommands, type MenuEntry, type SessionMenuCommandId, type SessionMenuState } from '../../../shared/commands'
+import {
+  menuEntries,
+  sessionMenuCommands,
+  type MenuEntry,
+  type SessionMenuCommandId,
+  type SessionMenuState
+} from '../../../shared/commands'
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import { titleOf } from '../sessions/status'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
 import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
-import { useWorkflowStore } from './workflow'
+import { useViewStore } from './view'
+import { useWorkflowStateStore } from './workflow-state'
 import { canOpen } from '../sessions/session-facts'
+import { canOpenBeside } from '../sessions/session-tree'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen
@@ -24,7 +33,8 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const notices = useNoticesStore()
   const dialogs = useDialogsStore()
   const startup = useStartupStore()
-  const workflow = useWorkflowStore()
+  const board = useWorkflowStateStore()
+  const view = useViewStore()
   let requestId = 0
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
@@ -35,7 +45,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     notices.pendingStops.set(id, pending)
     let success: boolean
     try {
-      if (!(await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
+      const result = await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId })
+      // Abgebrochen, oder gescheitert: Die Meldung dazu zeigt der Hauptprozess.
+      if (!result.ok || !result.stopped) return
       // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
       if (terminals.openIds.includes(id)) terminals.showStopped(id)
       success = true
@@ -56,7 +68,13 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   /** Das Ticket, das sie nennt. */
   function ticketOf(session: Session): string | undefined {
     const ids = [session.id, ...(session.replaces ?? [])]
-    return workflow.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
+    return board.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
+  }
+
+  /** Hängt sie am Feature selbst (sessions/54)? */
+  function featureHolds(session: Session): boolean {
+    const ids = [session.id, ...(session.replaces ?? [])]
+    return board.features.some(({ sessions }) => ids.some((id) => sessions.includes(id)))
   }
 
   /** Das Menü einer Session nach dem heutigen Stand. */
@@ -64,14 +82,17 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     const state: SessionMenuState = {
       place,
       openable: canOpen(session) || terminals.openIds.includes(session.id),
-      canOpenBeside: canOpen(session),
+      // Nur, was in keinem Feld steht (app-rahmen/39).
+      canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: view.sessionsInPanes.has(session.id) }),
       renameBlocked: renameBlock(session, m()),
       ended: session.location === 'nowhere',
       resuming: terminals.resuming.has(session.id),
       startBlocked: startup.sessionBlockText,
       stop: stopOption(session),
       stopping: notices.pendingStops.has(session.id),
-      ticket: !!ticketOf(session)
+      ticket: !!ticketOf(session),
+      linked: !!ticketOf(session) || featureHolds(session),
+      linkable: board.features.some(({ sunset }) => !sunset)
     }
     return menuEntries(sessionMenuCommands, m(), state, api.host.id)
   }
@@ -80,7 +101,11 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   function showMenu(session: Session): void {
     api.sessions.showMenu({
       sessionId: session.id,
-      entries: entries(session, 'tile').map(({ id, plainLabel, enabled }) => ({ action: id, label: plainLabel, enabled }))
+      entries: entries(session, 'tile').map(({ id, plainLabel, enabled }) => ({
+        action: id,
+        label: plainLabel,
+        enabled
+      }))
     })
   }
 
@@ -91,9 +116,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     if (action === 'session-stop') void stop(session)
     else if (action === 'session-rename') dialogs.openRename(session)
     else if (action === 'session-resume') {
-      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
-      terminals.read(sessionId)
-      void terminals.resume(sessionId)
+      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
+      // aktive Feld, wie ein Klick auf die Kachel; eine behaltene Anordnung kommt dabei zurück (app-rahmen/43).
+      void terminals.openSession(session).then(() => terminals.resume(sessionId))
     } else if (action === 'session-open') void terminals.openSession(session)
   }
 
@@ -106,13 +131,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.sessions.onMenuChosen(choose)
-    api.sessions.onProgress(showProgress)
-  }
+  const follow = followOnce(() => [api.sessions.onMenuChosen(choose), api.sessions.onProgress(showProgress)])
 
   return { stop, undoStop, ticketOf, entries, showMenu, choose, follow }
 })

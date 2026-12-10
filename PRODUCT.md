@@ -42,10 +42,10 @@ What a terminal or VS Code with Claude Code beside it does not give you:
 
 ## Capabilities and Constraints
 
-- **Built:** session grid with status, location, origin and subagents; starting, reading, taking over, stopping, resuming and renaming sessions; embedded terminal; file explorer with preview, plain text editing and `.canvas`; Git branch in the status bar; workflow board with features, tickets, board and list views, bug tickets, archiving, sunsetting and sessions started from tickets.
+- **Built:** session grid with status, location, origin and subagents; starting, reading, taking over, stopping, resuming and renaming sessions; embedded terminal; file explorer with preview, plain text editing and `.canvas`; Git branch and the state of the checkout (clean or changes, conflicts, ahead and behind, a running rebase or merge) in the status bar; workflow board with features, tickets, board and list views, bug tickets, archiving, sunsetting and sessions started from tickets.
 - **Restrained toward Claude Code:** no hooks and no changes to the Claude configuration. Minimap does not rebuild Claude Code; it runs the normal `claude` program.
 - **Careful with running work:** never two processes writing into the same session; never overwrite a file changed outside the app.
-- **Not in version 1:** no full code editor (no completion or language tooling), no full-text search, no Git interface, no cloud sessions, no cost or token display.
+- **Not in version 1:** no full code editor (no completion or language tooling), no full-text search, no Git interface (Minimap runs `git` only to create, inspect and clean up worktrees and to read the state of the checkout, see `docs/adr/0016-git-nur-fuer-worktrees.md` and `docs/adr/0017-git-status-in-der-statusleiste.md`), no cloud sessions, no cost or token display.
 - **Terminology** is fixed in `GLOSSARY.md` (Umgebung/folder, Session, Subagent, Status with exactly four words: needs you, ready, running, ended). The UI uses these words, in German and English.
 - **Languages:** German and English, following the system language until the user picks one in the menu.
 - **Open decision:** what Minimap offers teams beyond each developer's own copy. The shared backlog already works through the repository (tickets are Markdown files under version control); sharing sessions or presence between developers inside the app is not designed or decided.

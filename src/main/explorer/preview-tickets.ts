@@ -1,6 +1,6 @@
 /**
  * Tickets der HTML-Vorschau (Spec 4.1): Ein Ticket ist ein zufälliger, nicht
- * erratbarer Wert für eine Hälfte eines Fensters und ihre Datei. Die Adresse
+ * erratbarer Wert für ein Feld eines Fensters und ihre Datei. Die Adresse
  * des Rahmens trägt nur das Ticket und eine Version; wer es nicht kennt, bekommt
  * nichts. Es gilt, bis der Aussteller es beendet (Wechsel der Datei, Ende des
  * Fensters).
@@ -14,15 +14,16 @@
  * die Vorschau und an das Schema, nicht als Zustand auf Modulebene (technik/124).
  */
 import { frameAddressOf, frameUrl, type PreviewTicket } from '../../shared/preview-frame'
-import type { PreviewSlot } from '../../shared/explorer'
-import { rateLimit } from '../diagnostics/rate-limit'
-import type { Disposable } from '../page/window-scope'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import type { PaneId } from '../../shared/pane'
+import { rateLimit } from '../diagnostics'
+import type { Disposable } from '../ports/disposable'
 
-/** Was ein Ticket zeigt: diese Datei der Umgebung in dieser Hälfte. */
+/** Was ein Ticket zeigt: diese Datei der Umgebung in diesem Feld. */
 export interface TicketTarget {
-  environmentPath: string
-  slot: PreviewSlot
-  entry: string
+  environmentPath: AbsolutePath
+  slot: PaneId
+  entry: EntryPath
 }
 
 /** Ein ausgestelltes Ticket; `dispose` beendet es. */

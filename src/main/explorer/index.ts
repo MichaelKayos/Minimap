@@ -1,0 +1,13 @@
+/** Einstieg von src/main/explorer: nur, was andere Ordner brauchen (codebase-quality/77). */
+export { saveCanvas } from './canvas-file'
+export { createCanvasWatch, type CanvasWatch } from './canvas-watch'
+export { showEntryMenu } from './context-menu'
+export { deleteEntries } from './delete'
+export { createFileSearch, type FileSearch } from './file-search'
+export { openEntry } from './open-entry'
+export { handlePreviewScheme } from './preview-frame'
+export { guardPreviewFrames } from './preview-frame-guard'
+export { createPreviewTickets } from './preview-tickets'
+export { createPreviewWatch, type PreviewWatch } from './preview-watch'
+export { saveFile } from './save'
+export { createExplorerWatch, type ExplorerWatch } from './watch'

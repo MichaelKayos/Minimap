@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { TranscriptIndex } from '../../../../src/main/ports/claude-data'
-import { createStartedFromScanner, createStartedFromStore } from '../../../../src/main/sessions/started-from'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { TranscriptIndex } from '@src/main/ports/claude-data'
+import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 
 /** Der Pfad einer Datei in einem neuen Ordner. */
 const inTempFolder = () => {
@@ -112,22 +112,30 @@ describe('Suche im Hintergrund', () => {
     const waiting: (() => void)[] = []
     const release = (): void => waiting.forEach((resolve) => resolve())
     const slow = {
-      startedSessionsOf: (ids: string[]) => new Promise((resolve) => {
-        waiting.push(() => resolve(ids.includes(parentId) ? [start] : []))
-      }),
+      startedSessionsOf: (ids: string[]) =>
+        new Promise((resolve) => {
+          waiting.push(() => resolve(ids.includes(parentId) ? [start] : []))
+        }),
       launchedFrom: async () => undefined
     } as unknown as TranscriptIndex
     const otherParent = 'cccccccc-0000-4000-8000-000000000003'
     const otherChild = 'dddddddd-0000-4000-8000-000000000004'
     const otherStart = { ...start, attachId: 'dddddddd' }
-    const index = (parentOf: string, found: typeof start) => ({
-      startedSessionsOf: async (ids: string[]) => (ids.includes(parentOf) ? [found] : []),
-      launchedFrom: async () => undefined
-    }) as unknown as TranscriptIndex
+    const index = (parentOf: string, found: typeof start) =>
+      ({
+        startedSessionsOf: async (ids: string[]) => (ids.includes(parentOf) ? [found] : []),
+        launchedFrom: async () => undefined
+      }) as unknown as TranscriptIndex
     const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
     scanner.request([parent, child()], slow)
     // Zwei weitere Ordner melden sich, solange die erste Suche wartet.
-    scanner.request([{ id: otherParent, ids: [{ id: otherParent }] }, { id: otherChild, ids: [{ id: otherChild }] }], index(otherParent, otherStart))
+    scanner.request(
+      [
+        { id: otherParent, ids: [{ id: otherParent }] },
+        { id: otherChild, ids: [{ id: otherChild }] }
+      ],
+      index(otherParent, otherStart)
+    )
     scanner.request([parent, child()], index('niemand', start))
     await vi.waitFor(() => expect(waiting).toHaveLength(2))
     release()
@@ -140,7 +148,8 @@ describe('Suche im Hintergrund', () => {
     const launchedChild = '12345678-0000-4000-8000-000000000007'
     const transcripts = {
       startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : []),
-      launchedFrom: async (ids: string[]) => (ids.includes(childId) || ids.includes(launchedChild) ? desktopParent : undefined)
+      launchedFrom: async (ids: string[]) =>
+        ids.includes(childId) || ids.includes(launchedChild) ? desktopParent : undefined
     } as unknown as TranscriptIndex
     const scanner = createStartedFromScanner(store, vi.fn(), vi.fn())
     scanner.request([parent, child(), { id: launchedChild, ids: [{ id: launchedChild }] }], transcripts)
@@ -164,8 +173,16 @@ describe('Suche im Hintergrund', () => {
   it('meldet einen Fehler der Suche und läuft danach weiter', async () => {
     const store = createStartedFromStore(createAppData(inTempFolder()))
     const onError = vi.fn()
-    const broken = { startedSessionsOf: async () => { throw new Error('kaputt') }, launchedFrom: async () => undefined } as unknown as TranscriptIndex
-    const working = { startedSessionsOf: async () => [start], launchedFrom: async () => undefined } as unknown as TranscriptIndex
+    const broken = {
+      startedSessionsOf: async () => {
+        throw new Error('kaputt')
+      },
+      launchedFrom: async () => undefined
+    } as unknown as TranscriptIndex
+    const working = {
+      startedSessionsOf: async () => [start],
+      launchedFrom: async () => undefined
+    } as unknown as TranscriptIndex
     const scanner = createStartedFromScanner(store, vi.fn(), onError)
     scanner.request([parent, child()], broken)
     scanner.request([parent, child()], working)

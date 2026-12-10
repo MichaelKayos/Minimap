@@ -1,31 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: { showMenu: vi.fn(), onMenuChosen: listen(), onProgress: listen(), onStopQuestion: listen() },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    app: { onLeaveRequested: vi.fn(), answerLeave: vi.fn(), focusWindow: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 let dialogs: ReturnType<typeof useDialogsStore>
 let newSessions: ReturnType<typeof useNewSessionStore>
@@ -39,45 +24,45 @@ beforeEach(() => {
 describe('Datei suchen über Dialogen (dateien/23)', () => {
   it('öffnet sich ohne Dialog', () => {
     dialogs.openSearch()
-    expect(dialogs.searchOpen).toBe(true)
-    dialogs.closeSearch()
-    expect(dialogs.searchOpen).toBe(false)
+    expect(dialogs.open?.kind === 'search').toBe(true)
+    dialogs.close('search')
+    expect(dialogs.open?.kind === 'search').toBe(false)
   })
 
   it('öffnet sich nicht über dem Dialog „Neue Session“', () => {
     newSessions.openDialog()
-    expect(dialogs.dialogOpen).toBe(true)
+    expect(dialogs.open?.kind === 'new-session').toBe(true)
     dialogs.openSearch()
-    expect(dialogs.searchOpen).toBe(false)
+    expect(dialogs.open?.kind === 'search').toBe(false)
   })
 
   it('öffnet sich nicht über einem Dialog, den der Store nicht kennt, wohl aber über einem Menü (Stapel, technik/137)', () => {
     const overlays = useOverlaysStore()
     const menu = overlays.open('menu')
     dialogs.openSearch()
-    expect(dialogs.searchOpen).toBe(true)
-    dialogs.closeSearch()
+    expect(dialogs.open?.kind === 'search').toBe(true)
+    dialogs.close('search')
     overlays.close(menu)
     overlays.open('dialog')
     dialogs.openSearch()
-    expect(dialogs.searchOpen).toBe(false)
+    expect(dialogs.open?.kind === 'search').toBe(false)
   })
 
   it('„Datei suchen“ aus dem Menü des Hauptprozesses folgt derselben Regel', () => {
     dialogs.follow()
-    const request = api.search.onRequested.mock.calls[0]![0] as () => void
+    const request = (): void => api.emit('app.commandRequested', 'file-search')
     newSessions.openDialog()
     request()
-    expect(dialogs.searchOpen).toBe(false)
-    dialogs.closeDialog()
+    expect(dialogs.open?.kind === 'search').toBe(false)
+    dialogs.close('new-session')
     request()
-    expect(dialogs.searchOpen).toBe(true)
+    expect(dialogs.open?.kind === 'search').toBe(true)
   })
 
   it('„Neue Session“ schließt eine offene Suche', () => {
     dialogs.openSearch()
     newSessions.openDialog()
-    expect(dialogs.searchOpen).toBe(false)
-    expect(dialogs.dialogOpen).toBe(true)
+    expect(dialogs.open?.kind === 'search').toBe(false)
+    expect(dialogs.open?.kind === 'new-session').toBe(true)
   })
 })

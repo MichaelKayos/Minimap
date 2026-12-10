@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commentItems, noticeTone, numberedSteps, showsNotices } from '../../../../../src/renderer/src/workflow/workflow-notices'
+import { commentItems, noticeTone, numberedSteps, showsNotices } from '@src/renderer/src/workflow/workflow-notices'
 
 describe('noticeTone (workflow-board/26)', () => {
   it('unterscheidet einen Eingabehinweis von einem Fehler beim Speichern', () => {
@@ -25,7 +25,11 @@ describe('showsNotices (workflow-board/27)', () => {
 
 describe('numberedSteps', () => {
   it('liest eine nummerierte Liste als Schritte', () => {
-    expect(numberedSteps('1. Feature öffnen\n2) Ticket wählen\n   mit Enter\n3. Prüfen')).toEqual(['Feature öffnen', 'Ticket wählen mit Enter', 'Prüfen'])
+    expect(numberedSteps('1. Feature öffnen\n2) Ticket wählen\n   mit Enter\n3. Prüfen')).toEqual([
+      'Feature öffnen',
+      'Ticket wählen mit Enter',
+      'Prüfen'
+    ])
   })
 
   it('lässt anderen Text stehen', () => {

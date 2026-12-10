@@ -1,5 +1,5 @@
 import type { HostInfo } from '../../../shared/host'
-import { menuLettersWithCtrlShift } from '../../../shared/menu-keys'
+import { menuLettersWithCtrlShift } from '../../../shared/app-menu-commands'
 
 /** Was der Handler von einem Tastendruck wissen muss. */
 export interface KeyInput {
@@ -18,7 +18,18 @@ export interface KeyInput {
 
 export function keyInputOf(event: KeyboardEvent): KeyInput {
   const { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode } = event
-  return { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode, altGraph: event.getModifierState('AltGraph') }
+  return {
+    type,
+    key,
+    code,
+    ctrlKey,
+    shiftKey,
+    altKey,
+    metaKey,
+    isComposing,
+    keyCode,
+    altGraph: event.getModifierState('AltGraph')
+  }
 }
 
 export type TerminalAction =
@@ -62,15 +73,33 @@ const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
  *
  * Nie angefasst: AltGr und Strg+Alt (auf deutscher Tastatur `@ { } [ ] \ | ~ €`),
  * Akzent-Tasten und Eingaben eines Eingabe-Editors. Jede Strg-Regel verlangt
- * darum `!altKey`.
+ * darum `!altKey`. Die einzige Ausnahme sind Strg+Alt+Pfeiltasten: Sie sind kein
+ * Zeichen und wechseln das Feld (app-rahmen/41), also gehören sie dem Menü.
  */
 export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
+  if (event.type === 'keydown' && switchesPane(event)) return { kind: 'menu' }
   if (event.type !== 'keydown' || untouched(event)) return PASS
   if (event.ctrlKey && !event.altKey) return ctrlActionOf(event, hasSelection)
   if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
     return { kind: 'send', data: NEW_LINE }
   }
   return PASS
+}
+
+/**
+ * Strg+Alt+Pfeil wählt das Nachbarfeld. Vor `untouched` geprüft, denn unter
+ * Windows meldet Chromium Strg+Alt auch als AltGr (`altGraph`); ein Pfeil ist
+ * aber nie ein AltGr-Zeichen. Mit Umschalt oder Cmd ist es eine andere Taste.
+ */
+function switchesPane(event: KeyInput): boolean {
+  return (
+    event.ctrlKey &&
+    event.altKey &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.isComposing &&
+    event.key.startsWith('Arrow')
+  )
 }
 
 /** Eingabe-Editor, Akzent-Taste, AltGr und Cmd bleiben bei xterm.js. */
@@ -156,6 +185,9 @@ export function keepsRightButton(
  * Rechtsklick sie kopieren. Darum gehen Bewegungen ohne Taste nicht an claude,
  * solange etwas markiert ist (T14). `true`: xterm.js bekommt das Ereignis nicht.
  */
-export function keepsSelection(event: { buttons: number }, terminal: { hasKeys: boolean; hasSelection: boolean }): boolean {
+export function keepsSelection(
+  event: { buttons: number },
+  terminal: { hasKeys: boolean; hasSelection: boolean }
+): boolean {
   return event.buttons === 0 && terminal.hasKeys && terminal.hasSelection
 }

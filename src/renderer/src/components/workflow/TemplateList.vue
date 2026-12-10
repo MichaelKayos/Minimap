@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import type { SessionTemplate, TemplateEntry, TemplateFileOrigin } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { templateKey, type templateList } from './template-form'
+import { templateKey, type templateList } from '../../workflow/template-form'
 import TemplateChip from './TemplateChip.vue'
 
 const props = defineProps<{
@@ -23,9 +23,11 @@ const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 const picker = computed(() => t.value.workflow.templates.picker)
 
-const itemEntries = (entries: readonly TemplateEntry[]): string => entries.map((entry) => words.value.entryNames[entry]).join(', ')
+const itemEntries = (entries: readonly TemplateEntry[]): string =>
+  entries.map((entry) => words.value.entryNames[entry]).join(', ')
 const current = (template: SessionTemplate): true | undefined => props.selected === templateKey(template) || undefined
-const offeredAt = (template: SessionTemplate): string => (template.entries.length ? itemEntries(template.entries) : words.value.offeredNowhere)
+const offeredAt = (template: SessionTemplate): string =>
+  template.entries.length ? itemEntries(template.entries) : words.value.offeredNowhere
 </script>
 
 <template>
@@ -39,8 +41,15 @@ const offeredAt = (template: SessionTemplate): string => (template.entries.lengt
       >
         <span class="item-head">
           <span class="item-name">{{ item.template.name }}</span>
-          <TemplateChip v-if="item.defaultFor.length" standard :title="words.defaultFor(itemEntries(item.defaultFor))">{{ words.standard }}</TemplateChip>
-          <TemplateChip :title="picker.originHint[item.template.origin]">{{ picker.origin[item.template.origin] }}</TemplateChip>
+          <TemplateChip
+            v-if="item.defaultFor.length"
+            standard
+            :title="words.defaultFor(itemEntries(item.defaultFor))"
+            >{{ words.standard }}</TemplateChip
+          >
+          <TemplateChip :title="picker.originHint[item.template.origin]">{{
+            picker.origin[item.template.origin]
+          }}</TemplateChip>
         </span>
         <span class="item-line">
           {{ offeredAt(item.template) }}<template v-if="item.shadowed"> · {{ words.shadowed }}</template>
@@ -49,7 +58,10 @@ const offeredAt = (template: SessionTemplate): string => (template.entries.lengt
     </li>
     <li v-if="newItem">
       <button type="button" class="template-item" aria-current="true">
-        <span class="item-head"><span class="item-name">{{ newItem.name }}</span><TemplateChip>{{ picker.origin[newItem.origin] }}</TemplateChip></span>
+        <span class="item-head"
+          ><span class="item-name">{{ newItem.name }}</span
+          ><TemplateChip>{{ picker.origin[newItem.origin] }}</TemplateChip></span
+        >
       </button>
     </li>
   </ul>

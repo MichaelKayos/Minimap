@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { configText, parsedJson, parseRepoConfig, repoConfigText } from '../../../../src/shared/workflow/repo-config'
-import { messagesFor } from '../../../../src/shared/i18n'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { configText, parsedJson, parseRepoConfig, repoConfigText } from '@src/shared/workflow/repo-config'
+import { messagesFor } from '@src/shared/i18n'
 
 const BOM = String.fromCharCode(0xfeff)
 const defaults = defaultConfig(messagesFor('de').workflow.defaultColumns, 'p', 'f', 'b')
@@ -11,7 +11,11 @@ describe('parseRepoConfig', () => {
     const parsed = parseRepoConfig(`${BOM}${JSON.stringify({ root: 'docs/t' })}`, defaults)
     expect(parsed).toMatchObject({ kind: 'ok', config: { root: 'docs/t' } })
   })
-  it.each([['kein JSON', 'x'], ['Liste', '[]'], ['null', 'null']])('%s ist ungültig', (_, text) => {
+  it.each([
+    ['kein JSON', 'x'],
+    ['Liste', '[]'],
+    ['null', 'null']
+  ])('%s ist ungültig', (_, text) => {
     expect(parseRepoConfig(text, defaults)).toEqual({ kind: 'problem', problem: 'invalid' })
   })
   it('eine fremde version ist ein eigenes Problem', () => {

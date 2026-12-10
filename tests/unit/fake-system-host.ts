@@ -17,6 +17,7 @@ export function fakeSystemHost() {
     shell: {
       openUrl: vi.fn<ShellHost['openUrl']>(async () => {}),
       openPath: vi.fn<ShellHost['openPath']>(async () => null),
+      openFolder: vi.fn<ShellHost['openFolder']>(async () => null),
       reveal: vi.fn<ShellHost['reveal']>(),
       trash: vi.fn<ShellHost['trash']>(async () => {})
     },

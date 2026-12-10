@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import type { DialogPreset } from '../../shell/dialog-preset'
-import AppIcon from '../frame/AppIcon.vue'
+import type { DialogPreset } from '../../sessions/dialog-preset'
+import AppIcon from '../ui/AppIcon.vue'
 
 /** Im Dialog „Neue Session“ aus einem Ticket: was die Session tut, welches Ticket, und ob es schon eine hat. */
 defineProps<{ ticket: NonNullable<DialogPreset['ticket']> }>()
@@ -12,7 +12,9 @@ const t = useMessages()
 <template>
   <div class="ticket-preset">
     <p v-if="ticket.phase" class="phase-explain">{{ ticket.phase.explain }}</p>
-    <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(ticket.label) }} · <code>{{ ticket.path }}</code></span></p>
+    <p class="ticket-path">
+      <AppIcon name="file" /> <span>{{ t.workflow.start.preset(ticket.label) }} · <code>{{ ticket.path }}</code></span>
+    </p>
     <p v-if="ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
   </div>
 </template>

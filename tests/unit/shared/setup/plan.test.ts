@@ -1,25 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '../../../../src/shared/setup/model'
-import { builtinTemplates, fillPlaceholders, fillSection } from '../../../../src/shared/setup/templates'
-import { appendSection, planContent, sectionOf, setupRecord, setupRecordText, type Probe, type ResolvedTemplate } from '../../../../src/shared/setup/plan'
+import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '@src/shared/setup/model'
+import { builtinTemplates, fillPlaceholders, fillSection } from '@src/shared/setup/templates'
+import {
+  appendSection,
+  planContent,
+  sectionOf,
+  setupRecord,
+  setupRecordText,
+  type Probe,
+  type ResolvedTemplate
+} from '@src/shared/setup/plan'
 
-const templates = Object.fromEntries(setupTemplateIds.map((id) => [id, {
-  text: fillPlaceholders(builtinTemplates[id].text.de, { project: 'Demo', tickets: 'tickets' }),
-  source: 'builtin',
-  version: builtinTemplates[id].version
-}])) as Record<SetupTemplateId, ResolvedTemplate>
+const templates = Object.fromEntries(
+  setupTemplateIds.map((id) => [
+    id,
+    {
+      text: fillPlaceholders(builtinTemplates[id].text.de, { project: 'Demo', tickets: 'tickets' }),
+      source: 'builtin',
+      version: builtinTemplates[id].version
+    }
+  ])
+) as Record<SetupTemplateId, ResolvedTemplate>
 templates.agents = { ...templates.agents, text: fillSection(templates.agents.text, templates['agents-section'].text) }
 
 /** Ein Kennzeichen für den Test; das echte (SHA-256) gibt der Hauptprozess mit, siehe `setup.test.ts`. */
 const hashText = (text: string): string => `hash:${text.length}:${text}`
 const file = (text: string): Probe => ({ kind: 'file', text })
 const plan = (files: Record<string, Probe>) => planContent({ templates, files, hash: hashText })
-const actions = (files: Record<string, Probe>) => Object.fromEntries(plan(files).steps.map(({ path, action }) => [path, action]))
+const actions = (files: Record<string, Probe>) =>
+  Object.fromEntries(plan(files).steps.map(({ path, action }) => [path, action]))
 
 describe('Platzhalter', () => {
   it('setzt Projektname und Ticket-Ordner ein und lässt andere stehen', () => {
-    expect(fillPlaceholders('{{project}} in {{tickets}}/ mit {{file}}', { project: 'Nordlicht', tickets: '.scratch' }))
-      .toBe('Nordlicht in .scratch/ mit {{file}}')
+    expect(
+      fillPlaceholders('{{project}} in {{tickets}}/ mit {{file}}', { project: 'Nordlicht', tickets: '.scratch' })
+    ).toBe('Nordlicht in .scratch/ mit {{file}}')
   })
 
   it('setzt in die eingebauten Vorlagen beider Sprachen alles ein', () => {
@@ -73,8 +88,10 @@ describe('Planen', () => {
   })
 
   it('ergänzt bei beiden Dateien AGENTS.md und lässt CLAUDE.md unberührt', () => {
-    expect(actions({ 'AGENTS.md': file('# A\n'), 'CLAUDE.md': file('@AGENTS.md\nmehr\n') }))
-      .toMatchObject({ 'AGENTS.md': 'section', 'CLAUDE.md': 'skip' })
+    expect(actions({ 'AGENTS.md': file('# A\n'), 'CLAUDE.md': file('@AGENTS.md\nmehr\n') })).toMatchObject({
+      'AGENTS.md': 'section',
+      'CLAUDE.md': 'skip'
+    })
   })
 
   it('ergänzt nur AGENTS.md, wenn es nur sie gibt', () => {
@@ -94,9 +111,16 @@ describe('Planen', () => {
 
   // setup-onboarding/03: So stand die CLAUDE.md dieses Repos auf 58c9055, mit eigenem Abschnitt ohne Kennzeichen.
   const ownAgentSkills = [
-    '## Agent skills', '', '### Issue tracker', '',
-    'Issues live as local markdown files under `.scratch/<area>/`, grouped by product area, one folder each. See `docs/agents/issue-tracker.md`.', '',
-    '### Triage labels', '', 'Default vocabulary: `needs-triage`, `needs-info`. See `docs/agents/triage-labels.md`.', ''
+    '## Agent skills',
+    '',
+    '### Issue tracker',
+    '',
+    'Issues live as local markdown files under `.scratch/<area>/`, grouped by product area, one folder each. See `docs/agents/issue-tracker.md`.',
+    '',
+    '### Triage labels',
+    '',
+    'Default vocabulary: `needs-triage`, `needs-info`. See `docs/agents/triage-labels.md`.',
+    ''
   ].join('\n')
 
   it('hängt keinen zweiten Abschnitt an eine Agenten-Datei, die schon auf docs/agents/ verweist (setup-onboarding/03)', () => {
@@ -108,12 +132,19 @@ describe('Planen', () => {
   })
 
   it('ergänzt eine Agenten-Datei weiter, die docs/agents/ nicht nennt (setup-onboarding/03)', () => {
-    expect(actions({ 'CLAUDE.md': file('# Regeln\n\nSiehe docs/README.md und agents/.\n') })['CLAUDE.md']).toBe('section')
+    expect(actions({ 'CLAUDE.md': file('# Regeln\n\nSiehe docs/README.md und agents/.\n') })['CLAUDE.md']).toBe(
+      'section'
+    )
   })
 
   it('überspringt vorhandene Dateien, auch Verweise nach draußen und Ordner', () => {
-    expect(actions({ 'GLOSSARY.md': file('# Mein Glossar\n'), 'docs/agents/domain.md': { kind: 'other' } }))
-      .toMatchObject({ 'GLOSSARY.md': 'skip', 'docs/agents/domain.md': 'skip', 'docs/agents/issue-tracker.md': 'create' })
+    expect(
+      actions({ 'GLOSSARY.md': file('# Mein Glossar\n'), 'docs/agents/domain.md': { kind: 'other' } })
+    ).toMatchObject({
+      'GLOSSARY.md': 'skip',
+      'docs/agents/domain.md': 'skip',
+      'docs/agents/issue-tracker.md': 'create'
+    })
   })
 
   it('erkennt nach einem Abbruch die eigenen Dateien wieder, statt sie als übersprungen zu führen', () => {
@@ -152,12 +183,42 @@ describe('setup.json', () => {
       language: 'de',
       agentFile: 'CLAUDE.md',
       files: {
-        'CLAUDE.md': { template: 'agents-section', templateVersion: 1, source: 'builtin', mode: 'section', hash: hashText(templates['agents-section'].text) },
+        'CLAUDE.md': {
+          template: 'agents-section',
+          templateVersion: 1,
+          source: 'builtin',
+          mode: 'section',
+          hash: hashText(templates['agents-section'].text)
+        },
         'GLOSSARY.md': { template: 'glossary', templateVersion: 1, source: 'builtin', mode: 'skipped' },
-        'docs/agents/issue-tracker.md': { template: 'issue-tracker', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['issue-tracker'].text) },
-        'docs/agents/triage-labels.md': { template: 'triage-labels', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['triage-labels'].text) },
-        'docs/agents/domain.md': { template: 'domain', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates.domain.text) },
-        'docs/adr/README.md': { template: 'adr-readme', templateVersion: 1, source: 'builtin', mode: 'file', hash: hashText(templates['adr-readme'].text) }
+        'docs/agents/issue-tracker.md': {
+          template: 'issue-tracker',
+          templateVersion: 1,
+          source: 'builtin',
+          mode: 'file',
+          hash: hashText(templates['issue-tracker'].text)
+        },
+        'docs/agents/triage-labels.md': {
+          template: 'triage-labels',
+          templateVersion: 1,
+          source: 'builtin',
+          mode: 'file',
+          hash: hashText(templates['triage-labels'].text)
+        },
+        'docs/agents/domain.md': {
+          template: 'domain',
+          templateVersion: 1,
+          source: 'builtin',
+          mode: 'file',
+          hash: hashText(templates.domain.text)
+        },
+        'docs/adr/README.md': {
+          template: 'adr-readme',
+          templateVersion: 1,
+          source: 'builtin',
+          mode: 'file',
+          hash: hashText(templates['adr-readme'].text)
+        }
       }
     })
     const text = setupRecordText(record)

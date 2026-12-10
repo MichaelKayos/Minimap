@@ -4,10 +4,11 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
+import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
 import { readHistoryFile } from './history'
-import type { WatchRule } from '../../ports/file-watcher'
+import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { TranscriptChange, TranscriptIndex, TranscriptSummary } from '../../ports/claude-data'
 import { readTranscriptSummary } from './jsonl-reader'
@@ -98,17 +99,23 @@ const HISTORIES_KEPT = 4
 export async function watchTranscripts(
   claudeDir: string,
   changed: (change?: TranscriptChange) => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
-   * Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn.
+   * Der Verlauf, nach Pfad des Transkripts, mit dem Stand der Datei beim Lesen.
+   * Eine Änderung der Datei verwirft ihn, auch bevor der Wächter sie meldet: Die
+   * Liste der Sessions sieht die neue Änderungszeit schon über das SDK, und kommt
+   * die Meldung danach, fragt das Fenster nicht noch einmal (technik/159).
    * Nur die zuletzt gelesenen bleiben (A10): Ein Verlauf kann viele MB groß sein.
    */
-  const histories = new RecentCache<string, Promise<HistoryEntry[]>>(HISTORIES_KEPT)
+  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryEntry[]> }>(
+    HISTORIES_KEPT
+  )
   /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
@@ -184,16 +191,15 @@ export async function watchTranscripts(
   function readSubagent(file: string, entry: SubagentFile): Promise<StartedSubagent> {
     if (entry.read) return entry.read
     const readNo = (entry.reads = (entry.reads ?? 0) + 1)
-    const read: Promise<StartedSubagent> = Promise.all([
-      readSubagentMetaFile(file),
-      subagentStart(file)
-    ]).then(([meta, startedAt]) => {
-      // Halb geschrieben: Dann gilt weiter, was davor dastand.
-      // Ein früher begonnener Lesevorgang kann zuletzt fertig werden.
-      if (meta && readNo > (entry.last?.readNo ?? 0)) entry.last = { meta, readNo }
-      else if (!meta && entry.read === read) entry.read = undefined
-      return { id: subagentIdOf(file), meta: entry.last?.meta ?? UNREAD_META, startedAt }
-    })
+    const read: Promise<StartedSubagent> = Promise.all([readSubagentMetaFile(file), subagentStart(file)]).then(
+      ([meta, startedAt]) => {
+        // Halb geschrieben: Dann gilt weiter, was davor dastand.
+        // Ein früher begonnener Lesevorgang kann zuletzt fertig werden.
+        if (meta && readNo > (entry.last?.readNo ?? 0)) entry.last = { meta, readNo }
+        else if (!meta && entry.read === read) entry.read = undefined
+        return { id: subagentIdOf(file), meta: entry.last?.meta ?? UNREAD_META, startedAt }
+      }
+    )
     entry.read = read
     return read
   }
@@ -215,7 +221,8 @@ export async function watchTranscripts(
     join(claudeDir, 'projects'),
     { rule: watchedFiles, update },
     changed,
-    logger
+    logger,
+    watcher
   )
 
   return {
@@ -239,11 +246,12 @@ export async function watchTranscripts(
     async historyOf(sessionId) {
       const file = files.get(sessionId)
       if (!file) return []
-      let history = histories.get(file)
-      if (!history) {
-        history = readHistoryFile(file)
-        histories.set(file, history)
-      }
+      const stats = await stat(file).catch(() => undefined)
+      const mark = stats && `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
+      const cached = histories.get(file)
+      if (cached && cached.mark === mark) return cached.history
+      const history = readHistoryFile(file)
+      histories.set(file, { mark, history })
       return history
     },
     async summaryOf(sessionId) {
@@ -257,11 +265,13 @@ export async function watchTranscripts(
       return summary
     },
     async startedSessionsOf(ids) {
-      const read = ids.flatMap((id) => files.get(id) ?? []).map((file) => {
-        const readStarts = startReaders.get(file) ?? followStarts(file)
-        startReaders.set(file, readStarts)
-        return readStarts()
-      })
+      const read = ids
+        .flatMap((id) => files.get(id) ?? [])
+        .map((file) => {
+          const readStarts = startReaders.get(file) ?? followStarts(file)
+          startReaders.set(file, readStarts)
+          return readStarts()
+        })
       return (await Promise.all(read)).flat()
     },
     async launchedFrom(ids) {
@@ -278,12 +288,8 @@ export async function watchTranscripts(
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])
       if (!transcriptFiles.length) return undefined
-      const read = ids.flatMap((id) =>
-        [...(subagents.get(id) ?? [])].map(([file, entry]) => readSubagent(file, entry))
-      )
-      const found = (await Promise.all(read)).sort(
-        (a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id)
-      )
+      const read = ids.flatMap((id) => [...(subagents.get(id) ?? [])].map(([file, entry]) => readSubagent(file, entry)))
+      const found = (await Promise.all(read)).sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))
       // Das ganze Transkript liest die App nur, wenn eine Datei offen lässt, ob
       // ihr Subagent zu Ende ist.
       const someWithoutEnd = found.some(({ meta }) => !meta.ended)

@@ -1,4 +1,5 @@
 /** Die Einträge einer Umgebung: auflisten und Pfade aus der Oberfläche prüfen. */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { ExplorerEntry } from '../../shared/explorer'
 import type { EntryStat, EnvironmentFiles, FolderEntry, Refused } from '../ports/environment-files'
 
@@ -10,15 +11,22 @@ function shown({ name, kind, link }: FolderEntry): ExplorerEntry {
 }
 
 /** Die Einträge eines Ordners (`''`: die Umgebung), bei Verweisen mit ihrem Ziel (`EnvironmentFiles.list` mit `links`). */
-export const listWithLinks = (files: EnvironmentFiles, environmentPath: string, folder: string): Promise<FolderEntry[] | Refused> =>
-  files.list(environmentPath, folder, { links: true })
+export const listWithLinks = (
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  folder: EntryPath
+): Promise<FolderEntry[] | Refused> => files.list(environmentPath, folder, { links: true })
 
 /**
  * Alles im Ordner `folder` (relativ zur Umgebung, `''` für sie selbst), ohne
  * Ausnahmen und ohne Unterordner zu lesen, unsortiert (die Oberfläche sortiert, `sortEntries`).
  * Lässt er sich nicht lesen, wirft es mit dem Grund.
  */
-export async function readEntries(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<ExplorerEntry[]> {
+export async function readEntries(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  folder: EntryPath
+): Promise<ExplorerEntry[]> {
   const found = await listWithLinks(files, environmentPath, folder)
   if (!Array.isArray(found)) throw new Error(`${found.reason}: ${folder}`)
   return found.map(shown)
@@ -36,7 +44,11 @@ export interface EntryPaths {
  * Umgebung selbst ist oder wenn es ihn nicht gibt. Ein Verweis zählt, sein Ziel
  * steht nur in `target`, wenn es in der Umgebung liegt (`EnvironmentFiles.resolve`).
  */
-export async function resolveEntry(files: EnvironmentFiles, environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> {
+export async function resolveEntry(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: unknown
+): Promise<EntryPaths | undefined> {
   const found = await files.resolve(environmentPath, entry)
   if (found.kind === 'entry') return { path: found.path, target: found.target }
   if (found.kind === 'link') return { path: found.path, target: undefined }
@@ -44,4 +56,8 @@ export async function resolveEntry(files: EnvironmentFiles, environmentPath: str
 }
 
 /** Was über einen Eintrag bekannt ist (`EnvironmentFiles.stat`); `''` ist die Umgebung selbst. */
-export const statOfEntry = (files: EnvironmentFiles, environmentPath: string, entry: string): Promise<EntryStat | Refused> => files.stat(environmentPath, entry)
+export const statOfEntry = (
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath
+): Promise<EntryStat | Refused> => files.stat(environmentPath, entry)

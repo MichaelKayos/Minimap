@@ -16,11 +16,12 @@ import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/m
 import { placeWithoutAnchor } from '../../terminal/anchor-placement'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
-const workflow = useWorkflowStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const menuId = useId()
 const hintId = useId()
@@ -31,10 +32,15 @@ const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
 const items = ref<HTMLButtonElement[]>([])
-const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, { items: () => items.value, show: (focus) => void show(focus) })
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
+  items: () => items.value,
+  show: (focus) => void show(focus)
+})
 
-const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
-const choices = computed(() => manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) })))
+const word = computed(() => (props.status ? statusLabel(props.status) : t.value.workflow.ticket.noStatus))
+const choices = computed(() =>
+  manualStatuses.map((status) => ({ status, word: statusLabel(status), title: statusTitle(status) }))
+)
 
 async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   open.value = true
@@ -48,15 +54,21 @@ async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
 async function choose(status: ManualStatus): Promise<void> {
   hide(true)
   if (status === props.status || props.busy) return
-  await workflow.setStatus(props.path, status)
+  await writes.setStatus(props.path, status)
   // Der Knopf bleibt, das Wort wechselt: Der Fokus bleibt, wo er war.
   await nextTick()
   if (!toggle.value?.isConnected) return
   if (document.activeElement === document.body) toggle.value.focus()
 }
 
-watch(() => props.busy, (now) => now && hide(false))
-watch(() => props.path, () => hide(false))
+watch(
+  () => props.busy,
+  (now) => now && hide(false)
+)
+watch(
+  () => props.path,
+  () => hide(false)
+)
 </script>
 
 <template>
@@ -67,7 +79,7 @@ watch(() => props.path, () => hide(false))
       class="status-toggle"
       :disabled="busy"
       :aria-label="t.workflow.statusMenu.menu(word)"
-      :title="status ? `${workflow.statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
+      :title="status ? `${statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
       aria-haspopup="menu"
       :style="`anchor-name: ${anchor}`"
       :aria-expanded="open"
@@ -80,7 +92,13 @@ watch(() => props.path, () => hide(false))
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
     <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
-      <div :id="menuId" class="menu-items" role="menu" :aria-label="commandTitle(t, 'ticket-status')" :aria-describedby="hintId">
+      <div
+        :id="menuId"
+        class="menu-items"
+        role="menu"
+        :aria-label="commandTitle(t, 'ticket-status')"
+        :aria-describedby="hintId"
+      >
         <button
           v-for="choice in choices"
           :key="choice.status"
@@ -164,7 +182,10 @@ watch(() => props.path, () => hide(false))
   -webkit-app-region: no-drag;
   top: calc(anchor(bottom) + 4px);
   left: calc(anchor(left) - 6px);
-  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -183,7 +204,7 @@ watch(() => props.path, () => hide(false))
   flex-direction: column;
 }
 
-/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
+/* Der Rest des Eintrags steht für beide Menüs in styles/buttons.css (`.menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);

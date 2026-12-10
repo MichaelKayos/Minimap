@@ -6,18 +6,23 @@
  */
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ blocker: Blocker }>()
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 </script>
 
 <template>
   <li>
     <AppIcon name="lock" />
-    <button v-if="blocker.ticket" type="button" class="text-button blocker" @click="workflow.openTicket(blocker.ticket.path)">
+    <button
+      v-if="blocker.ticket"
+      type="button"
+      class="text-button blocker"
+      @click="navigation.openTicket(blocker.ticket.path)"
+    >
       <span class="mono">{{ blockerLabel(blocker) }}</span> <span>{{ blocker.ticket.title }}</span>
     </button>
     <span v-else class="muted">{{ t.workflow.ticket.missingTicket(blockerLabel(blocker)) }}</span>
@@ -25,12 +30,6 @@ const t = useMessages()
 </template>
 
 <style scoped>
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
 /* Blocker: neutral, Schloss und Wort tragen die Bedeutung (kein Bernstein: das heißt „braucht dich“). */
 .blockers li > .ui-icon {
   margin-top: 3px;

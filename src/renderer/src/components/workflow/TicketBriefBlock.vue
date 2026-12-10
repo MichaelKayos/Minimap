@@ -3,7 +3,7 @@
  * Ein Abschnitt im Auftrag eines Tickets (`TicketBrief`): Überschrift, Text
  * oder nummerierte Schritte, darunter die Bilder des Abschnitts.
  */
-import MarkdownView from '../explorer/MarkdownView.vue'
+import MarkdownView from '../preview/MarkdownView.vue'
 import TicketImageView from './TicketImageView.vue'
 
 defineProps<{
@@ -27,7 +27,14 @@ defineProps<{
     <MarkdownView v-else-if="text && html !== undefined" class="rich" :html="html" />
     <p v-else-if="text" class="text">{{ text }}</p>
     <div v-if="images.length" class="images">
-      <TicketImageView v-for="(image, at) in images" :key="`${at}:${image.src}`" :ticket-path="ticketPath" :src="image.src" :alt="image.alt" :index="at + 1" />
+      <TicketImageView
+        v-for="(image, at) in images"
+        :key="`${at}:${image.src}`"
+        :ticket-path="ticketPath"
+        :src="image.src"
+        :alt="image.alt"
+        :index="at + 1"
+      />
     </div>
   </div>
 </template>

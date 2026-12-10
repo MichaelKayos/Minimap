@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.6. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
 
@@ -41,3 +41,4 @@ Nach dem Neuladen zeigt das Terminal den Stand der Session.
 - `npm run check` wurde mehrfach vom Speicher beendet (Exit 137, `Killed`, 7 GB RAM mit anderen Agenten); der Lauf nach Wartezeit war grün (Exit 0, 4377 Tests). fallow meldet nur berichtend `health` für `src/renderer/src/stores/terminals.ts`, nicht aus diesem Diff.
 - Nur auf Linux geprüft, nichts für Windows oder macOS behauptet.
 - 2026-12-08, Review: Commit `dbaf34d` geprüft. Die Prüfung `scope.alive` steht synchron direkt vor `attachTerminal`, nach dem letzten `await`; eine PTY, die vorher schon lief, endet wie bisher mit dem Bereich (`terminals.ts:134`). Der neue Test in `tests/unit/main/ipc/routes/terminal.test.ts` läuft durch (15/15) und wird rot, wenn man die Prüfung entfernt. `npm run check` grün (Exit 0; fallow nur berichtend). Keine Änderungen außerhalb des Tickets, keine abgeschwächten Tests, keine neuen Ausnahmen für Lint oder fallow. Offen bleibt nur das Kriterium „Schritte zum Nachstellen, E2E-Stufe `fake`, einmal von Hand“: Es braucht die gestartete App (Session öffnen, sofort Strg+R, Terminal zeigt danach den Stand). Der E2E-Lauf auf `dbaf34d` (Linux, alle Stufen grün) deckt es nicht ab, kein Fall lädt während eines Anhängens neu. Darum nicht `resolved`.
+- 2026-12-10, Ende Welle 3: Offen ist nur Kriterium 2 (einmal von Hand mit der E2E-Stufe `fake` nachstellen); das kann nur ein Mensch. Status `ready-for-human`.

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { createDragSession } from '../../../../../src/renderer/src/canvas/drag'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import { createDragSession } from '@src/renderer/src/canvas/drag'
 
-const node = (id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode => ({ id, type: 'text', x, y, width: 100, height: 100, ...extra })
+const node = (id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode => ({
+  id,
+  type: 'text',
+  x,
+  y,
+  width: 100,
+  height: 100,
+  ...extra
+})
 const at = (id: string, x: number, y: number) => ({ id, position: { x, y } })
 
 const doc: CanvasDoc = {
@@ -20,7 +28,9 @@ describe('createDragSession', () => {
   })
   it('nimmt den Knoten des Ereignisses als Hauptknoten, sonst den ersten', () => {
     const s = createDragSession()
-    expect(s.start(doc, { nodes: [at('in', 50, 60), at('out', 900, 900)], node: at('out', 900, 900) }, true)).toEqual({ primary: 'out' })
+    expect(s.start(doc, { nodes: [at('in', 50, 60), at('out', 900, 900)], node: at('out', 900, 900) }, true)).toEqual({
+      primary: 'out'
+    })
     expect(s.start(doc, { nodes: [at('in', 50, 60)] }, true)).toEqual({ primary: 'in' })
   })
   it('schiebt mit einer Gruppe ihren Inhalt mit, den Vue Flow nicht bewegt', () => {

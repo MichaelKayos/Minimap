@@ -10,7 +10,7 @@ const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(page
 describe('CSP der App', () => {
   it('ist genau diese', () => {
     expect(csp).toBe(
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-src minimap-preview: http: https:"
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src minimap-preview: http: https:; form-action 'none'; base-uri 'none'"
     )
   })
 })

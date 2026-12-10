@@ -55,19 +55,32 @@ export async function attachAndClose(port, project) {
   const { targets, page, connect } = devtools(port)
   try {
     const start = await page((target) => target.type === 'page')
-    if (!(await until(() => start.evaluate('typeof window.minimap?.environments'), (type) => type === 'object', 30_000))) {
+    if (
+      !(await until(
+        () => start.evaluate('typeof window.minimap?.environments'),
+        (type) => type === 'object',
+        30_000
+      ))
+    ) {
       throw new Error('Die Startseite lädt nicht.')
     }
     // Nicht warten: Das Startfenster schließt, sobald die Umgebung offen ist.
     await start.evaluate(`void window.minimap.environments.open(${JSON.stringify(project)}), 1`)
-    const shown = await until(async () => {
-      for (const target of await targets()) {
-        const text = await (await connect(target)).evaluate(`document.querySelector('article.has-live .xterm-rows')?.innerText ?? ''`)
-        if (text.includes(LINE)) return true
-      }
-      return undefined
-    }, Boolean, 30_000)
-    if (!shown) throw new Error(`Das Terminal zeigt „${LINE}“ nicht. Die Kacheln zeigen: ${await tiles(targets, connect)}`)
+    const shown = await until(
+      async () => {
+        for (const target of await targets()) {
+          const text = await (
+            await connect(target)
+          ).evaluate(`document.querySelector('article.has-live .xterm-rows')?.innerText ?? ''`)
+          if (text.includes(LINE)) return true
+        }
+        return undefined
+      },
+      Boolean,
+      30_000
+    )
+    if (!shown)
+      throw new Error(`Das Terminal zeigt „${LINE}“ nicht. Die Kacheln zeigen: ${await tiles(targets, connect)}`)
     console.log(`Terminal angehängt, Ausgabe gelesen: ${LINE}`)
     for (const target of await targets()) await (await connect(target)).evaluate('window.close(), 1').catch(() => {})
     return undefined
@@ -80,9 +93,13 @@ export async function attachAndClose(port, project) {
 async function tiles(targets, connect) {
   const texts = []
   for (const target of await targets().catch(() => [])) {
-    const text = await (await connect(target)).evaluate(
-      "[...document.querySelectorAll('article')].map((a) => a.className + ': ' + a.innerText).join(' // ') || document.body.innerText"
-    ).catch(() => '')
+    const text = await (
+      await connect(target)
+    )
+      .evaluate(
+        "[...document.querySelectorAll('article')].map((a) => a.className + ': ' + a.innerText).join(' // ') || document.body.innerText"
+      )
+      .catch(() => '')
     texts.push(`[${target.title}] ${String(text).replace(/\s+/g, ' ').slice(0, 600)}`)
   }
   return texts.join(' | ') || '(keine)'
@@ -95,7 +112,12 @@ async function tiles(targets, connect) {
  */
 export async function finish({ app, leftover, work, failure, signal = 'SIGTERM', settle = 1000 }) {
   const ended = await until(() => app.exitCode !== null || app.signalCode !== null, Boolean, 15_000)
-  const left = (await until(() => leftover(), (list) => list.length === 0, 5_000)) ?? leftover()
+  const left =
+    (await until(
+      () => leftover(),
+      (list) => list.length === 0,
+      5_000
+    )) ?? leftover()
   if (!ended || left.length) stop([app.pid, ...left.map((p) => p.pid)], signal)
   await pause(settle)
   removeWork(work)
@@ -115,7 +137,11 @@ function problemOf(failure, ended, left) {
 
 function stop(pids, signal) {
   for (const pid of pids) {
-    try { process.kill(pid, signal) } catch { /* schon weg */ }
+    try {
+      process.kill(pid, signal)
+    } catch {
+      /* schon weg */
+    }
   }
 }
 

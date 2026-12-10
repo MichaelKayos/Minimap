@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { sessions } from '../../../../src/shared/contract/sessions'
+import { sessions } from '@src/shared/contract/sessions'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
@@ -21,8 +21,8 @@ describe('Vertrag Sessions', () => {
   it('nimmt nur bekannte Aktionen ins Menü', () => {
     const entry = { action: 'session-stop', label: 'Beenden …', enabled: true }
     expect(accepts(sessions.showMenu.input, { sessionId: 'abc', entries: [entry] })).toBe(true)
-    expect(
-      accepts(sessions.showMenu.input, { sessionId: 'abc', entries: [{ ...entry, action: 'delete' }] })
-    ).toBe(false)
+    expect(accepts(sessions.showMenu.input, { sessionId: 'abc', entries: [{ ...entry, action: 'delete' }] })).toBe(
+      false
+    )
   })
 })

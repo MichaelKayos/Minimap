@@ -10,8 +10,8 @@ defineSlots<{ default(): unknown }>()
 
 <template>
   <span class="card-label">
-    <span class="name" :title="name">{{ name }}</span>
-    <span class="path" :title="path">{{ path }}</span>
+    <span class="name truncate" :title="name">{{ name }}</span>
+    <span class="path truncate" :title="path">{{ path }}</span>
     <slot />
   </span>
 </template>
@@ -26,13 +26,6 @@ defineSlots<{ default(): unknown }>()
 
 .name {
   font-weight: 650;
-}
-
-.name,
-.path {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .path {

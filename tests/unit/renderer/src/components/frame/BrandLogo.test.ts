@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import BrandLogo from '../../../../../../src/renderer/src/components/frame/BrandLogo.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import BrandLogo from '@src/renderer/src/components/frame/BrandLogo.vue'
 
 describe('BrandLogo', () => {
   it('ist ein Zeichen ohne Text und für Bildschirmleser verborgen', () => {

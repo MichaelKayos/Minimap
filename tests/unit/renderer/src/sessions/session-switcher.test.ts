@@ -1,17 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Build } from '../../../../../src/renderer/src/start/start-steps'
+import type { Build } from '@src/renderer/src/sessions/start-steps'
 import {
-  availableSessions, badgeFor, capitalized, groupByStatus, openMarker, othersOf, rowAfterKey, shortcutLabel, startsFresh
-} from '../../../../../src/renderer/src/sessions/session-switcher'
+  availableSessions,
+  badgeFor,
+  capitalized,
+  groupByStatus,
+  openMarker,
+  othersOf,
+  rowAfterKey,
+  shortcutLabel,
+  startsFresh
+} from '@src/renderer/src/sessions/session-switcher'
 
-const build = (fields: Partial<Build> = {}): Build => ({
-  steps: [{ key: 'drawing', state: 'done' }],
-  startedAt: 0,
-  fresh: true,
-  waking: false,
-  ...fields
-} as Build)
+const build = (fields: Partial<Build> = {}): Build =>
+  ({
+    steps: [{ key: 'drawing', state: 'done' }],
+    startedAt: 0,
+    fresh: true,
+    waking: false,
+    ...fields
+  }) as Build
 
 describe('Was der Umschalter anbietet', () => {
   it('lässt Archiviertes, Unbekanntes und Session ohne Ort weg', () => {
@@ -35,7 +44,13 @@ describe('Gruppen nach Status', () => {
       session({ id: 'f', status: 'free' }),
       session({ id: 'n', status: 'needs-you' })
     ]
-    expect(groupByStatus(list).map(({ status }) => status)).toEqual(['needs-you', 'free', 'running', 'ended', undefined])
+    expect(groupByStatus(list).map(({ status }) => status)).toEqual([
+      'needs-you',
+      'free',
+      'running',
+      'ended',
+      undefined
+    ])
   })
 
   it('lässt leere Gruppen weg und behält die Reihenfolge innerhalb', () => {
@@ -101,7 +116,10 @@ describe('Zahl am Knopf', () => {
   })
 
   it('setzt ein Plus davor, wenn Chips schon Wartende zeigen und weitere bleiben', () => {
-    expect(badgeFor(2, state(['needs-you', 'needs-you'], 3, 5), needsYou)).toEqual({ attention: true, text: '+1 brauchen dich' })
+    expect(badgeFor(2, state(['needs-you', 'needs-you'], 3, 5), needsYou)).toEqual({
+      attention: true,
+      text: '+1 brauchen dich'
+    })
   })
 
   it('zählt nur die Chips, die bei dieser Breite stehen', () => {
@@ -112,9 +130,9 @@ describe('Zahl am Knopf', () => {
 })
 
 describe('Beschriftung und Namen', () => {
-  it('setzt Name, Status und andere Hälfte zusammen', () => {
-    expect(shortcutLabel('Alpha', 'läuft', true, 'andere Hälfte')).toBe('Alpha · läuft · andere Hälfte')
-    expect(shortcutLabel('Alpha', 'läuft', false, 'andere Hälfte')).toBe('Alpha · läuft')
+  it('setzt Name, Status und Nebenan geöffnet zusammen', () => {
+    expect(shortcutLabel('Alpha', 'läuft', true, 'Nebenan geöffnet')).toBe('Alpha · läuft · Nebenan geöffnet')
+    expect(shortcutLabel('Alpha', 'läuft', false, 'Nebenan geöffnet')).toBe('Alpha · läuft')
   })
 
   it('lässt einen leeren Status weg', () => {
@@ -128,7 +146,7 @@ describe('Beschriftung und Namen', () => {
 
   it('markiert die aktive und die nebenan geöffnete Session, sonst nichts', () => {
     expect(openMarker('a', 'a', 'b')).toBe('current')
-    expect(openMarker('b', 'a', 'b')).toBe('otherHalf')
+    expect(openMarker('b', 'a', 'b')).toBe('beside')
     expect(openMarker('c', 'a', 'b')).toBeUndefined()
     expect(openMarker('a', 'a', 'a')).toBe('current')
   })

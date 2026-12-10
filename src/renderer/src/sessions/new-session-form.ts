@@ -1,5 +1,5 @@
 import type { Effort, Model, NewSessionRequest, PermissionMode } from '../../../shared/new-session'
-import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
+import type { DialogPreset, SessionLink } from './dialog-preset'
 
 /** Die Eingaben des Dialogs; `''` steht in jeder Auswahl für „Standard“. */
 export interface NewSessionInput {
@@ -11,7 +11,13 @@ export interface NewSessionInput {
   prompt: string
 }
 
-/** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
+/** Eine Einstellung der eingeklappten Zeile: welche, und der Name der Wahl. */
+interface OptionSummaryItem {
+  key: 'model' | 'effort' | 'permissionMode'
+  value: string
+}
+
+/** Die eingeklappte Zeile: je Einstellung der Name der Wahl, ohne Wahl „Standard“. */
 export function optionSummary(
   options: {
     models: { value: Model | ''; label: string }[]
@@ -20,14 +26,14 @@ export function optionSummary(
   },
   input: Pick<NewSessionInput, 'model' | 'effort' | 'permissionMode'>,
   standardShort: string
-): string {
+): OptionSummaryItem[] {
   const name = <Value extends string>(list: { value: Value | ''; label: string }[], value: Value | ''): string =>
-    value ? list.find((option) => option.value === value)?.label ?? value : standardShort
+    value ? (list.find((option) => option.value === value)?.label ?? value) : standardShort
   return [
-    name(options.models, input.model),
-    name(options.efforts, input.effort),
-    name(options.permissionModes, input.permissionMode)
-  ].join(' · ')
+    { key: 'model', value: name(options.models, input.model) },
+    { key: 'effort', value: name(options.efforts, input.effort) },
+    { key: 'permissionMode', value: name(options.permissionModes, input.permissionMode) }
+  ]
 }
 
 /** Der Start: leere Wahl heißt „nicht gesetzt“ (`undefined`). */
@@ -42,8 +48,8 @@ export function startRequest(input: NewSessionInput): NewSessionRequest {
   }
 }
 
-/** Mit welchem Ticket die neue Session verknüpft wird, und ob es dabei die Spalte wechselt. */
-export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): TicketLink | undefined {
+/** Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein Ticket dabei die Spalte wechselt. */
+export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): SessionLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }
   return preset?.link
 }

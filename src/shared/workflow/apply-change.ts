@@ -13,6 +13,7 @@ import {
   archiveTicket,
   changeStatus,
   removeCriterion,
+  removeField,
   reopenTicket,
   resolveTicket,
   restoreTicket,
@@ -69,6 +70,7 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
     case 'archive':
     case 'criterion':
     case 'linkSession':
+    case 'unlinkSession':
     case 'removeCriterion':
     case 'removeReference':
     case 'reopen':
@@ -108,7 +110,11 @@ type ChangeHandlers = { [K in Change['kind']]: (context: ChangeContext, change: 
 const statusOf = (ticket: Ticket): string => ticket.statusText || ticket.status
 
 /** Ein Kriterium ändern oder entfernen, wenn es noch da ist (siehe `criterionIndex`). */
-function withCriterion(ticket: Ticket, change: { index: number; label: string }, apply: (index: number) => string): Applied {
+function withCriterion(
+  ticket: Ticket,
+  change: { index: number; label: string },
+  apply: (index: number) => string
+): Applied {
   const index = criterionIndex(ticket, change)
   return index === undefined ? { refused: 'gone' } : { text: apply(index) }
 }
@@ -126,12 +132,21 @@ function addReference({ ticket, text, facts }: ChangeContext, path: string): App
 function removeReference({ ticket, text }: ChangeContext, raw: string): Applied {
   const path = relativePath(raw) ?? raw
   if (!ticket.references.includes(path)) return { text }
-  return { text: setField(text, 'references', ticket.references.filter((one) => one !== path)) }
+  return {
+    text: setField(
+      text,
+      'references',
+      ticket.references.filter((one) => one !== path)
+    )
+  }
 }
 
 function resolveIfAllowed({ ticket, text, facts }: ChangeContext): Applied {
   const tickets = facts.boardTickets ?? []
-  const refusal = closeRefusal(ticket, tickets.map((one) => (one.path === ticket.path ? ticket : one)))
+  const refusal = closeRefusal(
+    ticket,
+    tickets.map((one) => (one.path === ticket.path ? ticket : one))
+  )
   if (refusal) return { refused: refusal }
   return { text: resolveTicket(text, statusOf(ticket)) }
 }
@@ -150,6 +165,12 @@ function linkSession({ config, ticket, text }: ChangeContext, { sessionId, stage
   return { text: move ? setField(next, 'stage', stage) : next }
 }
 
+function unlinkSession({ ticket, text }: ChangeContext, { sessionIds }: ChangeOf<'unlinkSession'>): Applied {
+  const rest = ticket.sessions.filter((id) => !sessionIds.includes(id))
+  if (rest.length === ticket.sessions.length) return { text }
+  return { text: rest.length ? setField(text, 'sessions', rest) : removeField(text, 'sessions') }
+}
+
 function moveToStage({ config, ticket, text }: ChangeContext, stage: string): Applied {
   const refusal = moveRefusal(ticket, stage, config)
   // Geschlossene und archivierte wie bisher als `column`; `triage` mit eigenem Grund.
@@ -161,19 +182,29 @@ function moveToStage({ config, ticket, text }: ChangeContext, stage: string): Ap
 const changeHandlers: ChangeHandlers = {
   archive: ({ ticket, text }) => ({ text: isArchived(ticket) ? text : archiveTicket(text, statusOf(ticket)) }),
   restore: ({ ticket, text }) => ({ text: isArchived(ticket) ? restoreTicket(text, ticket.archivedFrom) : text }),
-  wontfix: ({ ticket, text }, { note }) => ({ text: isOpenWork(ticket) ? sunsetTicket(text, statusOf(ticket), note) : text }),
-  revive: ({ ticket, text, language }, { date }) =>
-    ({ text: ticket.status === 'wontfix' && ticket.sunsetFrom ? reviveTicket(text, ticket.sunsetFrom, reviveNotes[language](date, ticket.sunsetFrom)) : text }),
+  wontfix: ({ ticket, text }, { note }) => ({
+    text: isOpenWork(ticket) ? sunsetTicket(text, statusOf(ticket), note) : text
+  }),
+  revive: ({ ticket, text, language }, { date }) => ({
+    text:
+      ticket.status === 'wontfix' && ticket.sunsetFrom
+        ? reviveTicket(text, ticket.sunsetFrom, reviveNotes[language](date, ticket.sunsetFrom))
+        : text
+  }),
   stage: (context, { stage }) => moveToStage(context, stage),
-  criterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
-  addCriterion: ({ text, language }, { label }) => ({ text: addCriterion(text, label, fileHeadings[language].criteria) }),
+  criterion: ({ ticket, text }, change) =>
+    withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
+  addCriterion: ({ text, language }, { label }) => ({
+    text: addCriterion(text, label, fileHeadings[language].criteria)
+  }),
   removeCriterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => removeCriterion(text, index)),
   resolve: resolveIfAllowed,
   reopen: ({ ticket, text }) => ({ text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }),
   addReference: (context, { path }) => addReference(context, path),
   removeReference: (context, { path }) => removeReference(context, path),
   status: (context, { status }) => setManualStatus(context, status),
-  linkSession
+  linkSession,
+  unlinkSession
 }
 
 /**
@@ -205,12 +236,23 @@ export interface NewTicket {
 }
 
 /** Der Text eines neuen Tickets. Ein Bug bekommt seine Abschnitte, die Bilder unter „Was passiert“. */
-export function newTicketText(input: NewTicket, number: string, imageNames: readonly string[], language: Language): string {
+export function newTicketText(
+  input: NewTicket,
+  number: string,
+  imageNames: readonly string[],
+  language: Language
+): string {
   const headings = fileHeadings[language]
   const bug = input.bug
-  const pictures = imageNames.map((file, index) => `![${screenshotAlts[language](index + 1)}](${TICKET_ASSETS}/${file})`).join('\n')
+  const pictures = imageNames
+    .map((file, index) => `![${screenshotAlts[language](index + 1)}](${TICKET_ASSETS}/${file})`)
+    .join('\n')
   return ticketMarkdown({
-    number, title: input.title, type: input.type, description: input.description, status: 'needs-triage',
+    number,
+    title: input.title,
+    type: input.type,
+    description: input.description,
+    status: 'needs-triage',
     criteriaHeading: headings.criteria,
     // Das Kriterium zu den Schritten nur, wenn es Schritte gibt.
     criteria: input.criteria ?? (bug ? bugCriteria[language].slice(0, bug.steps.trim() ? 2 : 1) : undefined),

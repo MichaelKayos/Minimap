@@ -20,11 +20,19 @@ Bezug: [138](138-aenderungen-nur-ueber-stores.md), Abschnitt "Nacharbeit". Plan:
 
 ## Abnahmekriterien
 
-- [ ] Keiner der acht Aufrufe steht noch in `src/renderer/src/components/**`; sie gehen über Stores.
-- [ ] `componentApiTemporary` und `temporary` im Lint-Test sind gestrichen, `npx eslint` meldet nichts.
-- [ ] Verhalten unverändert: die berührten Komponententests laufen ohne inhaltliche Änderung.
-- [ ] `npm run check` grün.
+- [x] Keiner der acht Aufrufe steht noch in `src/renderer/src/components/**`; sie gehen über Stores.
+- [x] `componentApiTemporary` und `temporary` im Lint-Test sind gestrichen, `npx eslint` meldet nichts.
+- [x] Verhalten unverändert: die berührten Komponententests laufen ohne inhaltliche Änderung.
+- [x] `npm run check` grün.
+- [ ] Probe: Ein ändernder Aufruf in einer Komponente, auch über ein Composable, scheitert am Lint (`tests/lint/komponenten-ohne-schreiben.test.ts`).
 
 ## Comments
 
 - 2026-12-09, angelegt aus der Nacharbeit zu `138` (Review, Kriterium 2).
+- 2026-12-10, Plan Politur, Welle 4, Paket 4.9 (Größe S, Modell `sonnet`, blockiert von [workflow-board/55](../../workflow-board/issues/55-workflow-store-teilen.md)): Die acht Einträge in `componentApiTemporary` (`preview.save`, `canvas.save`, `setup.run`, `setup.markOffered`, `setup.dismissHint`, `environments.forget`, `environments.restore`, `newSession.resetChoices`) gehen hinter Stores, danach wird die Liste gelöscht. Komponenten rufen nur Einträge mit `reads: true` (entschieden am 10. Dezember 2026, keine zweite Liste). Zusätzliche Kriterien aus dem Plan: `componentApiTemporary` ist leer und gelöscht; Probe: Ein ändernder Aufruf in einer Komponente, auch über ein Composable, scheitert am Lint (`tests/lint/komponenten-ohne-schreiben.test.ts`).
+- 2026-12-10, umgesetzt (Paket 4.9, Branch `pol/technik-146`). Stand vorher: Keiner der acht Aufrufe war schon umgezogen (`workflow-board/55` und `stores/settings.ts` ändern daran nichts); alle acht standen in Komponenten. Änderung: `preview.save` und `canvas.save` über `useEditingStore` (`savePreview`, `saveCanvas`); `environments.forget`/`restore` über `useEnvironmentStore`; `newSession.resetChoices` über `useNewSessionStore` (`resetChoices`); für `setup.run`, `markOffered`, `dismissHint` gab es keinen passenden Store, darum neu `stores/setup.ts` (`useSetupStore`, nur Durchreichen, ein Store für den Bereich `setup`). Die Store-Methoden reichen Argumente und Antwort unverändert durch; Deutung und Fehlertexte bleiben in den Komponenten. `componentApiTemporary` und `temporary` im Lint-Test sind gelöscht, die Regel erlaubt nur Einträge mit `reads: true`. Neue Probe im Lint-Test: Ein ändernder Aufruf im Rückruf, den eine Komponente einer Fabrik oder einem Composable übergibt (`createCanvasDocument({ save: … api.canvas.save … })`, `useThing(() => api.setup.run())`), wird gemeldet.
+  - Zahlen: `componentApiTemporary` 8 Einträge in 5 Bereichen vorher, 0 nachher; schreibende `api.*`-Aufrufe in `components/**` für die acht Einträge 8 vorher, 0 nachher.
+  - Geprüft: `npm run typecheck`, `npx eslint` (Config, `stores/`, `components/`), `tests/lint/komponenten-ohne-schreiben.test.ts` (7 grün), die elf berührten Komponententests (157 grün, unverändert, auch Erwartungen: Sie prüfen weiter `api.…` über die Fake-API), `quality:change --base feature/fundament` ohne neues Finding. Nicht geprüft: `npm run check` (laut Regeln des Pakets nicht gelaufen), E2E.
+  - Kriterien (nicht abgehakt): 1 erfüllt (Grep über `src/renderer/src/components` ohne Treffer); 2 erfüllt (Liste gelöscht, ESLint ohne Meldung); 3 erfüllt (Tests ohne Änderung); 4 offen (`check` steht aus); 5 erfüllt (Probe im Lint-Test).
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). Kriterium 5 nur teilweise: Die Regel `componentApi` gilt nur unter `components/**`; ein Composable, das selbst einen nicht lesenden Eintrag ruft, fällt nicht auf (etwa `composables/use-view-history.ts` mit `api.terminal.showElsewhere`). Bleibt in der Spalte; offen für das Gespräch nach Welle 5.
+- 2026-12-10, Entscheidung im Gespräch nach Welle 5: Die Schreibregel gilt auch für Composables. Das Ticket bleibt in seiner Spalte; Kriterium 5 verlangt das schon. Die bekannten Stellen werden umgestellt (`use-view-history.ts` und `showElsewhere`; heute ruft `composables/use-view-history.ts:88` `api.terminal.showElsewhere` selbst), und die Lint-Regel (`componentApi` in `eslint.config.js`) deckt `composables/**` ab. Im Plan Politur als Paket 6.16 (Welle 6).

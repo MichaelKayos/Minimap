@@ -9,14 +9,20 @@ describe('Name einer Session in der Oberfläche (L3, U17)', () => {
   it('heißt ohne Titel „Unbenannte Session“, mit den ersten Wörtern der frühesten bekannten Nachricht', () => {
     expect(sessionTitle(undefined, 'Unbenannte Session')).toBe('Unbenannte Session')
     expect(sessionTitle({ title: '  ' }, 'Unbenannte Session')).toBe('Unbenannte Session')
-    expect(sessionTitle({ recentMessages: ['Bitte  prüf\ndie Tests', 'Später'], lastMessage: 'Später' }, 'Unbenannte Session'))
-      .toBe('Unbenannte Session: Bitte prüf die Tests')
-    expect(sessionTitle({ lastMessage: 'eins zwei drei vier fünf sechs sieben acht' }, 'Untitled session'))
-      .toBe('Untitled session: eins zwei drei vier fünf sechs …')
+    expect(
+      sessionTitle(
+        { recentMessages: ['Bitte  prüf\ndie Tests', 'Später'], lastMessage: 'Später' },
+        'Unbenannte Session'
+      )
+    ).toBe('Unbenannte Session: Bitte prüf die Tests')
+    expect(sessionTitle({ lastMessage: 'eins zwei drei vier fünf sechs sieben acht' }, 'Untitled session')).toBe(
+      'Untitled session: eins zwei drei vier fünf sechs …'
+    )
   })
 
   it('kürzt sehr lange Wörter', () => {
-    expect(sessionTitle({ lastMessage: 'x'.repeat(80) }, 'Unbenannte Session'))
-      .toBe(`Unbenannte Session: ${'x'.repeat(40)}…`)
+    expect(sessionTitle({ lastMessage: 'x'.repeat(80) }, 'Unbenannte Session')).toBe(
+      `Unbenannte Session: ${'x'.repeat(40)}…`
+    )
   })
 })

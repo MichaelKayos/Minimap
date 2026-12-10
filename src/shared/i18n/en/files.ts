@@ -11,6 +11,9 @@ export const files: FilesMessages = {
     link: 'Link',
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
+    /** After the name of a file that already stands in a pane (app-rahmen/39). */
+    inField: 'in a pane',
+    inFieldHint: 'Already in a pane. A click activates that pane.',
     noMention: 'This name cannot be passed to the terminal.',
     hidden: 'Hidden: the name or a folder above it starts with a dot.'
   },
@@ -52,7 +55,7 @@ export const files: FilesMessages = {
     view: 'View',
     rendered: 'Rendered',
     source: 'Source',
-    closeHalf: 'Close this half',
+    closePane: 'Close pane',
     more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
@@ -145,7 +148,8 @@ export const files: FilesMessages = {
         `A change to "${what}"${more > 0 ? ` and ${more} more` : ''} was overwritten from outside.`,
       undoOverwritten: 'Undo',
       dismiss: 'Dismiss',
-      invalid: 'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
+      invalid:
+        'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
       deleted: 'The file was deleted or renamed. Your changes stay here.',
       restore: 'Restore',
       close: 'Close',
@@ -181,6 +185,7 @@ export const files: FilesMessages = {
   editing: {
     textArea: 'Text of the file',
     unsavedMark: 'Unsaved changes',
+    unsavedWord: 'unsaved',
     notice: {
       changed: 'The file was changed outside the app.',
       missing: 'The file was deleted or renamed outside the app. Saving creates it again.',
@@ -215,7 +220,8 @@ export const files: FilesMessages = {
     howTakeOver: 'How to take over?',
     whyNoTakeOver: 'Why no take over?',
     takeOverBefore: 'Type',
-    takeOverAfter: 'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
+    takeOverAfter:
+      'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
     hostAppOnly: 'Taking over only works from a terminal. You can resume it here once it has ended.',
     copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',

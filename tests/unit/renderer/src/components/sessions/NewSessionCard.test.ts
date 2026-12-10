@@ -1,10 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { ClaudeStatus } from '../../../../../../src/shared/claude-check'
-import { de } from '../../../../../../src/shared/i18n/de'
-import { useStartupStore } from '../../../../../../src/renderer/src/stores/startup'
-import NewSessionCard from '../../../../../../src/renderer/src/components/sessions/NewSessionCard.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import { de } from '@src/shared/i18n/de'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
+import NewSessionCard from '@src/renderer/src/components/sessions/NewSessionCard.vue'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
 
@@ -35,7 +35,10 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
   it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {
     const { wrapper } = mountWithApp(NewSessionCard, {
       stubs: { TemplateSplitButton: true },
-      api: { app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } }
+      api: {
+        app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) },
+        newSession: { choices: () => Promise.resolve({ folder: '' }) }
+      }
     })
     useStartupStore().follow()
     await flushPromises()

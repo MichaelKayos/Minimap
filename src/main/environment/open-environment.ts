@@ -2,11 +2,12 @@
  * Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken und das
  * Fenster schließen, von dem man kommt.
  */
-import { constants, statSync } from 'node:fs'
+import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
-import type { Environment, RecentEnvironment } from '../../shared/environment'
+import type { RecentEnvironment } from '../../shared/environment'
+import { absolutePath, type AbsolutePath } from '../../shared/brands'
 import type { AppData } from '../ports/app-data'
-import { detailOf, showNotice } from '../windows/window-notice'
+import { detailOf, showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import { messages } from '../../shared/i18n/current'
 import {
@@ -19,7 +20,7 @@ import {
   toEnvironment
 } from './recent-environments'
 import type { Page } from '../ports/page'
-import type { WindowRegistry } from '../ports/window-registry'
+import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 
 /**
  * Was nur die Fenster von Electron können (`windows.ts`): ein Umgebungs-Fenster
@@ -28,19 +29,19 @@ import type { WindowRegistry } from '../ports/window-registry'
  */
 interface EnvironmentWindows {
   /** Öffnet das Fenster der Umgebung oder holt es nach vorn; `opened`: neu angelegt. */
-  show(environment: Environment): { page: Page; opened: boolean }
+  show(environment: OpenEnvironment): { page: Page; opened: boolean }
   /** Die Startseite zeigt die neue Liste, falls sie offen ist. */
   showRecent(environments: RecentEnvironment[]): void
 }
 
 /**
- * Ob es den Ordner einer Umgebung gibt, auch über einen Verweis, sofort: Die
- * Liste der Startseite entsteht ohne Warten. Er gehört zu keiner Umgebung,
- * darum nicht über den Datei-Port (technik/111).
+ * Ob es den Ordner einer Umgebung gibt, auch über einen Verweis. Er gehört zu
+ * keiner Umgebung, darum nicht über den Datei-Port (technik/111). Asynchron:
+ * Ein Netzpfad, der nicht antwortet, hält so nichts an (technik/165).
  */
-function isFolderNow(path: string): boolean {
+async function isFolderNow(path: string): Promise<boolean> {
   try {
-    return statSync(path).isDirectory()
+    return (await stat(path)).isDirectory()
   } catch {
     return false
   }
@@ -59,9 +60,26 @@ interface EnvironmentOpenerParts {
  * Liste fiel und welche Ordnerauswahl läuft, gehört zu diesem Objekt.
  */
 export function createEnvironmentOpener({ appData, dialog, registry, windows }: EnvironmentOpenerParts) {
-  /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
+  /** Die Pfade, deren Ordner beim letzten Prüfen fehlte. Die Liste entsteht ohne Warten, „fehlt“ kommt nach. */
+  const missing = new Set<string>()
+
+  /** Mit Hinweis an jedem Eintrag, dessen Ordner beim letzten Prüfen fehlte (U19). */
   function recentEnvironments(): RecentEnvironment[] {
-    return markMissing(listRecentEnvironments(appData), isFolderNow)
+    return markMissing(listRecentEnvironments(appData), (path) => !missing.has(path))
+  }
+
+  /** Prüft die Ordner der Liste und gibt der Startseite die Liste neu, wenn sich ein Hinweis ändert. */
+  async function refreshMissing(): Promise<void> {
+    const paths = listRecentEnvironments(appData).map((entry) => entry.path)
+    const gone = new Set(
+      (await Promise.all(paths.map(async (path) => ((await isFolderNow(path)) ? null : path)))).filter(
+        (path) => path !== null
+      )
+    )
+    if (gone.size === missing.size && [...gone].every((path) => missing.has(path))) return
+    missing.clear()
+    for (const path of gone) missing.add(path)
+    windows.showRecent(recentEnvironments())
   }
 
   /** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
@@ -70,6 +88,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
   /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
   function forgetRecentEnvironment(path: string): void {
     const removed = forgetEnvironment(appData, path)
+    missing.delete(path)
     if (removed) forgotten.set(removed.path, removed.openedAt)
     windows.showRecent(recentEnvironments())
   }
@@ -94,7 +113,8 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
    */
   async function openRecentEnvironment(path: string, origin: Page | null): Promise<void> {
     if (!isRecentEnvironment(appData, path)) return
-    if (!isFolderNow(path)) {
+    if (!(await isFolderNow(path))) {
+      missing.add(path)
       windows.showRecent(recentEnvironments())
       return
     }
@@ -128,10 +148,10 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     origin: Page | null,
     { keepOrigin = false }: { keepOrigin?: boolean } = {}
   ): Promise<void> {
-    let resolved: string
+    let resolved: AbsolutePath
     try {
       // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
-      resolved = await realpath(path)
+      resolved = absolutePath(await realpath(path))
       if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
       // Ohne diese Rechte bliebe der Explorer leer.
       await access(resolved, constants.R_OK | constants.X_OK)
@@ -147,6 +167,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     if (opened) {
       try {
         rememberEnvironment(appData, resolved)
+        missing.delete(resolved)
         windows.showRecent(recentEnvironments())
       } catch (error) {
         notSaved = { error }
@@ -181,6 +202,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
 
   return {
     recentEnvironments,
+    refreshMissing,
     forgetRecentEnvironment,
     restoreRecentEnvironment,
     openRecentEnvironment,

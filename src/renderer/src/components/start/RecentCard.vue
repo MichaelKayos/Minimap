@@ -3,10 +3,10 @@ import { commandKeys } from '../../../../shared/commands'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { SessionOverview } from '../../../../shared/session'
 import { api } from '../../app/api'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../sessions/status'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StartCardLabel from './StartCardLabel.vue'
 
 /** Ein zuletzt geöffneter Ordner auf der Startseite, mit seiner Übersicht, soweit es eine gibt. */
@@ -80,7 +80,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
         :disabled="opening !== undefined"
         @click="$emit('forget')"
       >
-        <AppIcon name="close" />
+        <AppIcon name="close" class="small" />
       </button>
     </template>
   </li>
@@ -100,7 +100,9 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .card:hover:not(:disabled) {
@@ -159,11 +161,6 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   opacity: 1;
 }
 
-.forget .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
 /* Name und Pfad: StartCardLabel.vue. */
 .card-details {
   display: flex;
@@ -177,7 +174,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 
 /* Der Punkt zwischen den Angaben entfällt, wenn eine Angabe fehlt. */
 .card-details > * + *::before {
-  content: "·";
+  content: '·';
   margin: 0 6px;
   color: var(--hidden);
 }
@@ -207,7 +204,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   color: var(--accent);
 }
 
-/* Der Kreis selbst: `.spinner` in App.vue. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .spinner {
   width: 14px;
   height: 14px;
@@ -216,6 +213,8 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .forget { transition: none; }
+  .forget {
+    transition: none;
+  }
 }
 </style>

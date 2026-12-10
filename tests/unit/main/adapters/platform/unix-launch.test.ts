@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DirectRun, LoginShell } from '../../../../../src/main/adapters/platform/unix'
-import { createUnixPlatform, type UnixFlavor } from '../../../../../src/main/adapters/platform/unix'
-import table from '../../../../../fixtures/platform/unix-launch.json'
+import type { DirectRun, LoginShell } from '@src/main/adapters/platform/unix'
+import { createUnixPlatform, loginShellResult, type UnixFlavor } from '@src/main/adapters/platform/unix'
+import table from '@fixtures/platform/unix-launch.json'
 
 // Die Startregel der POSIX-Plattformen als Tabelle (technik/105), auch für eine
 // zweite Implementierung: Quoting der Argumente, Shell-Argumente mit Marke und
@@ -24,18 +24,27 @@ interface TerminalCase {
 }
 
 const flavorOf = (shell: string, fallbackLocale: string): UnixFlavor => ({
-  id: 'linux', shell, resolveScript: RESOLVE, fallbackLocale, managedSettingsDir: '', desktopSessionsDirs: () => []
+  id: 'linux',
+  shell,
+  resolveScript: RESOLVE,
+  fallbackLocale,
+  managedSettingsDir: '',
+  desktopSessionsDirs: () => []
 })
 
 /** Die Ausgabe des Auflösungsskripts, wie `parseClaudeRuntime` sie liest. */
 const runtimeOutput = ({ kind, file, env }: NonNullable<TerminalCase['resolved']>): string =>
-  `claude: ${kind}\n\0${file}\n\0${Object.entries(env).map(([name, value]) => `${name}=${value}\0`).join('')}`
+  `claude: ${kind}\n\0${file}\n\0${Object.entries(env)
+    .map(([name, value]) => `${name}=${value}\0`)
+    .join('')}`
 
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Unix-Start: Quoting der Argumente über die Login-Shell', () => {
   it.each(table.quoting)('$name', async ({ args, command }) => {
-    const shell = vi.fn<LoginShell>(async (script) => ok(script === RESOLVE ? 'claude: alias\n\0\n\0' : 'aus der Shell'))
+    const shell = vi.fn<LoginShell>(async (script) =>
+      ok(script === RESOLVE ? 'claude: alias\n\0\n\0' : 'aus der Shell')
+    )
     const platform = createUnixPlatform(flavorOf('zsh', 'UTF-8'), shell, vi.fn<DirectRun>())
 
     await platform.runClaude(args)
@@ -45,21 +54,45 @@ describe('Unix-Start: Quoting der Argumente über die Login-Shell', () => {
 })
 
 describe('Unix-Start: das Terminal', () => {
-  it.each(table.terminal as TerminalCase[])('$name', async ({ shell, fallbackLocale, resolved, processEnv, args, expected }) => {
-    for (const name of ['LANG', 'LC_ALL', 'LC_CTYPE']) vi.stubEnv(name, processEnv?.[name])
-    const login = vi.fn<LoginShell>(async () => ok(resolved ? runtimeOutput(resolved) : ''))
-    const platform = createUnixPlatform(flavorOf(shell, fallbackLocale), login, vi.fn<DirectRun>())
-    if (resolved) await platform.findClaude()
+  it.each(table.terminal as TerminalCase[])(
+    '$name',
+    async ({ shell, fallbackLocale, resolved, processEnv, args, expected }) => {
+      for (const name of ['LANG', 'LC_ALL', 'LC_CTYPE']) vi.stubEnv(name, processEnv?.[name])
+      const login = vi.fn<LoginShell>(async () => ok(resolved ? runtimeOutput(resolved) : ''))
+      const platform = createUnixPlatform(flavorOf(shell, fallbackLocale), login, vi.fn<DirectRun>())
+      if (resolved) await platform.findClaude()
 
-    const terminal = platform.claudeTerminal(args)
+      const terminal = platform.claudeTerminal(args)
 
-    // Die Marke ist bei jedem Aufruf neu; die Tabelle nennt sie `<Marke>`.
-    const marker = terminal.args.join('\n').match(MARKER)?.[0]
-    expect({ file: terminal.file, args: terminal.args.map((arg) => (marker ? arg.replace(marker, '<Marke>') : arg)) })
-      .toEqual({ file: expected.file, args: expected.args })
-    expect(terminal.env).toMatchObject(expected.env)
-    // Die Marke als Daten ist dieselbe, die die Shell ausgibt; ohne Shell gibt es keine.
-    expect(terminal.startMarker).toBe(marker ?? null)
-    for (const name of expected.absent ?? []) expect(terminal.env[name]).toBeUndefined()
+      // Die Marke ist bei jedem Aufruf neu; die Tabelle nennt sie `<Marke>`.
+      const marker = terminal.args.join('\n').match(MARKER)?.[0]
+      expect({
+        file: terminal.file,
+        args: terminal.args.map((arg) => (marker ? arg.replace(marker, '<Marke>') : arg))
+      }).toEqual({ file: expected.file, args: expected.args })
+      expect(terminal.env).toMatchObject(expected.env)
+      // Die Marke als Daten ist dieselbe, die die Shell ausgibt; ohne Shell gibt es keine.
+      expect(terminal.startMarker).toBe(marker ?? null)
+      for (const name of expected.absent ?? []) expect(terminal.env[name]).toBeUndefined()
+    }
+  )
+})
+
+describe('loginShellResult', () => {
+  const marker = '__minimap_m__'
+
+  it('nur, was zwischen den Marken steht', () => {
+    expect(loginShellResult(0, `rc-ausgabe${marker}ok${marker}`, `${marker}warn${marker}`, marker)).toEqual({
+      stdout: 'ok',
+      stderr: 'warn',
+      exitCode: 0
+    })
+  })
+
+  it('ohne Marken oder ohne Exit-Code ein Fehler ohne die Ausgabe der Shell', () => {
+    const missing = loginShellResult(1, 'geheim', '', marker)
+    expect(missing).toBeInstanceOf(Error)
+    expect((missing as Error).message).not.toContain('geheim')
+    expect(loginShellResult(null, `${marker}${marker}`, `${marker}${marker}`, marker)).toBeInstanceOf(Error)
   })
 })

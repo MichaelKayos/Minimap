@@ -54,3 +54,7 @@ Basis: `feature/28-eigener-fensterrahmen` (Fast-Forward in den Arbeitszweig, wei
 - Echte Tasten im Terminal (Alt+← darf nicht eingreifen) nur über ein Ereignis auf `.xterm` getestet, nicht mit echtem `claude`.
 
 2026-12-08: Vom Nutzer unter Windows von Hand geprüft: alles wie gewünscht. Geschlossen.
+
+### 2026-12-09, Hinweis aus app-rahmen/44
+
+Der Eintrag „offen“ ist jetzt die ganze Anordnung: Baum der Felder mit Inhalten und aktivem Feld, ohne Anteile der Teiler, dazu `via` mit dem Epic (workflow-board/49). Einen neuen Eintrag gibt es beim Teilen, Schließen, Verschieben und Ersetzen; ein Wechsel nur des aktiven Feldes aktualisiert den aktuellen. Das Wiederherstellen geht nicht mehr über `terminals.back()`: Es baut die Anordnung direkt auf, Inhalte, die es nicht mehr gibt (auch Dateien), fallen weg, und gefragt wird nur, wenn eine Datei mit Änderungen ihr Feld verlässt. Siehe [44](44-zurueck-und-vor-mit-anordnungen.md).

@@ -7,14 +7,18 @@ import { computed } from 'vue'
 import { ariaKeys, commandKeys } from '../../../../shared/commands'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
-import { useWorkflowStore } from '../../stores/workflow'
-import { canWorkOn } from './board-view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { canWorkOn } from '../../workflow/board-view'
 
 const props = defineProps<{ ticket: Ticket }>()
-const workflow = useWorkflowStore()
-const current = computed(() => props.ticket.path === workflow.ticketPath || undefined)
-const moveKeys = (['ticket-move-back', 'ticket-move-forward'] as const).map((id) => ariaKeys(commandKeys(api.host.id, id))).join(' ')
-const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? moveKeys : undefined))
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const current = computed(() => props.ticket.path === board.ticketPath || undefined)
+const moveKeys = (['ticket-move-back', 'ticket-move-forward'] as const)
+  .map((id) => ariaKeys(commandKeys(api.host.id, id)))
+  .join(' ')
+const shortcuts = computed(() => (canWorkOn(props.ticket, board.feature) ? moveKeys : undefined))
 </script>
 
 <template>
@@ -24,7 +28,7 @@ const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? mo
     :data-path="ticket.path"
     :aria-current="current"
     :aria-keyshortcuts="shortcuts"
-    @click="workflow.openTicket(ticket.path)"
+    @click="navigation.openTicket(ticket.path)"
   >
     {{ ticket.title }}
   </button>

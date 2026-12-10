@@ -19,7 +19,12 @@ export function pendingLinks(environmentPath: string): PendingLink[] {
 export function rememberLink(environmentPath: string, link: PendingLink): PendingLink[] {
   const links = byEnvironment.get(environmentPath) ?? new Map<string, PendingLink>()
   links.delete(link.sessionId)
-  links.set(link.sessionId, { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) })
+  links.set(link.sessionId, {
+    sessionId: link.sessionId,
+    path: link.path,
+    ...(link.stage ? { stage: link.stage } : {}),
+    ...(link.feature ? { feature: true as const } : {})
+  })
   while (links.size > MAX_PENDING_LINKS) links.delete(links.keys().next().value!)
   byEnvironment.set(environmentPath, links)
   return pendingLinks(environmentPath)

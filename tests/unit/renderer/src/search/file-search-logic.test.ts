@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { queryPieces } from '../../../../../src/renderer/src/explorer/fuzzy'
+import { queryPieces } from '@src/renderer/src/explorer/fuzzy'
 import {
   activeHitId,
   countNote,
@@ -13,10 +13,10 @@ import {
   searchKey,
   steppedChoice,
   type SearchKeyPress
-} from '../../../../../src/renderer/src/search/file-search-logic'
-import type { FileHit } from '../../../../../src/renderer/src/search/file-index'
-import { nameParts } from '../../../../../src/renderer/src/search/name-parts'
-import type { SearchState } from '../../../../../src/renderer/src/search/search-messages'
+} from '@src/renderer/src/search/file-search-logic'
+import type { FileHit } from '@src/renderer/src/search/file-index'
+import { nameParts } from '@src/renderer/src/search/name-parts'
+import type { SearchState } from '@src/renderer/src/search/search-messages'
 
 const hit = (path: string): FileHit => ({ path, name: path.split('/').at(-1)! })
 const state = (fields: Partial<SearchState> = {}): SearchState => ({
@@ -55,7 +55,12 @@ describe('Hervorhebung im Namen', () => {
   })
 
   it('markiert mehrere Stücke unabhängig voneinander', () => {
-    expect(parts('plan.canvas', 'pl cvs').filter((part) => part.match).map((part) => part.text).join('')).toBe('plcvs')
+    expect(
+      parts('plan.canvas', 'pl cvs')
+        .filter((part) => part.match)
+        .map((part) => part.text)
+        .join('')
+    ).toBe('plcvs')
   })
 
   it('markiert nichts, wenn ein Stück nur im Pfad passt', () => {

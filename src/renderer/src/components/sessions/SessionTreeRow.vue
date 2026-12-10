@@ -10,7 +10,7 @@ import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
-import MarkedText from '../explorer/MarkedText.vue'
+import MarkedText from './MarkedText.vue'
 
 const props = defineProps<{
   row: TreeRow<Session>
@@ -18,6 +18,11 @@ const props = defineProps<{
   /** Trägt den wandernden Tabindex. */
   active: boolean
   current: boolean
+  /**
+   * Die Session steht schon in einem Feld (app-rahmen/39): „· im Feld“ hinter dem Titel, nicht ziehbar,
+   * ein Klick macht ihr Feld aktiv. Nicht ausgegraut und mit Hover wie jede Zeile, denn sie bleibt klickbar.
+   */
+  inField?: boolean
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
@@ -27,11 +32,13 @@ const node = computed(() => props.row.node)
 const kindClass = computed(() => [
   `kind-${node.value.kind}`,
   node.value.kind === 'session' && statusClass(node.value.session.status),
-  { current: props.current }
+  { current: props.current, 'in-field': props.inField }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
-const headingNeedsYou = computed(() => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou)
+const headingNeedsYou = computed(
+  () => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou
+)
 
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
 function headingTitle(node: TreeNode<Session>): string | undefined {
@@ -39,7 +46,7 @@ function headingTitle(node: TreeNode<Session>): string | undefined {
     const text = `${node.ticket.number} ${node.ticket.title}`
     return node.featureTitle ? `${node.featureTitle} › ${text}` : text
   }
-  return node.kind === 'feature' || node.kind === 'loose' ? node.title : undefined
+  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' ? node.title : undefined
 }
 
 function ticketClicked(event: MouseEvent): void {
@@ -69,22 +76,28 @@ function ticketClicked(event: MouseEvent): void {
       </svg>
     </span>
     <span class="title" :title="headingTitle(node)">
-      <MarkedText v-if="node.kind === 'session'" :text="node.title" :query="query" />
+      <template v-if="node.kind === 'session'">
+        <MarkedText :text="node.title" :query="query" />
+        <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
+      </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
         <span class="number">{{ node.ticket.number }}</span>
-        {{ ' ' }}<span class="ticket-title" @click="ticketClicked"><MarkedText :text="node.ticket.title" :query="query" /></span>
+        {{ ' '
+        }}<span class="ticket-title" @click="ticketClicked"
+          ><MarkedText :text="node.ticket.title" :query="query"
+        /></span>
       </template>
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="node.kind === 'session'" class="dot" aria-hidden="true"></span>
-    <span v-else-if="headingNeedsYou" class="dot status-needs-you" aria-hidden="true"></span>
+    <span v-if="node.kind === 'session'" class="dot status-dot" aria-hidden="true"></span>
+    <span v-else-if="headingNeedsYou" class="dot status-dot status-needs-you" aria-hidden="true"></span>
   </li>
 </template>
 
 <style scoped>
-/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
+/* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
 .row {
   height: 30px;
 }
@@ -134,6 +147,7 @@ function ticketClicked(event: MouseEvent): void {
 
 .kind-feature,
 .kind-loose,
+.kind-hosted,
 .kind-ticket {
   color: var(--muted);
   font-size: var(--text-s);
@@ -157,16 +171,13 @@ function ticketClicked(event: MouseEvent): void {
   font-size: var(--text-s);
 }
 
-.status-ended .title {
+.in-field-label {
   color: var(--hidden);
+  white-space: nowrap;
 }
 
-.dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--status-color, var(--muted));
-  border-radius: var(--radius-round);
+.status-ended .title {
+  color: var(--hidden);
 }
 
 .status-ended .dot {
@@ -177,7 +188,6 @@ function ticketClicked(event: MouseEvent): void {
   /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
   .dot {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
   }
 
   .row.current {

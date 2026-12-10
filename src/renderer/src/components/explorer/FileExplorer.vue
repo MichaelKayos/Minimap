@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { measureAfterPaint } from '../../shell/performance'
-import { shortcutsFor } from '../../shell/shortcuts'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import { measureAfterPaint } from '../../util/performance'
+import { shortcutsFor } from '../../menus/shortcuts'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../../explorer/file-drag'
 import {
@@ -34,7 +34,6 @@ import { entryMention, sessionFiles } from '../../terminal/mention'
 import { nextFocus, rangeOf } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useStartReportStore } from '../../stores/start-report'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
@@ -49,7 +48,6 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const startReport = useStartReportStore()
-const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
@@ -58,8 +56,8 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
-const searchShortcut = shortcutsFor(api.host).command('fileSearch')
-const activeFile = computed(() => mainView.primaryHasKeys ? mainView.previewPath : mainView.secondPath)
+const searchShortcut = shortcutsFor(api.host).command('file-search')
+const activeFile = computed(() => mainView.activeFile)
 
 const scroller = useTemplateRef('scroller')
 const tree = useTemplateRef('tree')
@@ -148,24 +146,24 @@ watch(
 
 // Wer die Vorschau der Datei verlässt, bevor sie im Baum ankommt, will nicht
 // mehr dorthin.
-watch(
-  activeFile,
-  (path) => {
-    if (path !== undefined) cursorPath.value = path
-    if (path !== store.revealPath) store.endReveal()
-  }
-)
+watch(activeFile, (path) => {
+  if (path !== undefined) cursorPath.value = path
+  if (path !== store.revealPath) store.endReveal()
+})
 
 // Der Baum ist gelesen und gezeichnet: Das Fenster einer Umgebung ist bedienbar (stores/start-report.ts).
-watch(() => store.complete, (complete) => {
-  if (complete) void nextTick(() => startReport.markUsable())
-}, { immediate: true })
+watch(
+  () => store.complete,
+  (complete) => {
+    if (complete) void nextTick(() => startReport.markUsable())
+  },
+  { immediate: true }
+)
 
 let resizes: ResizeObserver | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
-  store.follow()
 })
 onUnmounted(() => {
   resizes?.disconnect()
@@ -178,10 +176,15 @@ function mentionOf(row: EntryRow): string | undefined {
   return entryMention(row.link, row.path)
 }
 
+/** Die Datei steht schon in einem Feld: Sie bleibt dort, ein Klick macht das Feld aktiv. */
+const inField = (row: EntryRow): boolean => row.kind === 'file' && mainView.filesInPanes.has(row.path)
+
 const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
 
 /** Die Zeile unter dem Cursor für Screenreader. */
-const activeDescendant = computed(() => (cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`))
+const activeDescendant = computed(() =>
+  cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`
+)
 
 /** `index`: die Stelle der Zeile im ganzen Baum. */
 function rowClass(row: EntryRow, index: number): Record<string, boolean> {
@@ -194,12 +197,12 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined
+  return mentionOf(row) !== undefined && !inField(row)
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || !event.dataTransfer) return
+  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
   if (row.kind === 'file') drag.fileDragStarted()
@@ -239,7 +242,7 @@ function clicked(row: EntryRow): void {
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
     // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
-    void terminals.showFile(row.path).then(() => emit('open-file', row.path))
+    void mainView.showFile(row.path).then(() => emit('open-file', row.path))
   }
 }
 
@@ -356,10 +359,13 @@ function showMenu(row: EntryRow): void {
   // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl,
   // „Neue Session mit Datei…“ für ihre Dateien (session-templates/10).
   const targets = menuTargets(selected.value, orderedSelection(), row.path)
-  const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
+  const selectedRows = store.rows.filter(
+    (entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path)
+  )
   entryMenu.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
-    sessionFiles: sessionFiles(row, selectedRows)
+    sessionFiles: sessionFiles(row, selectedRows),
+    inPane: inField(row)
   })
 }
 </script>
@@ -368,16 +374,22 @@ function showMenu(row: EntryRow): void {
   <header>
     <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
     <div class="search-row">
-    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="dialogs.openSearch">
-      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="8.5" cy="8.5" r="4.7" />
-        <path d="m12 12 4 4" />
-      </svg>
-      <span>{{ t.files.explorer.searchFile }}</span>
-      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
-    </button>
-    <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
-    <slot name="beside-search" />
+      <button
+        class="search-trigger"
+        type="button"
+        :aria-label="t.files.explorer.searchFile"
+        :title="t.files.explorer.searchFileShortcut(searchShortcut)"
+        @click="dialogs.openSearch"
+      >
+        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="4.7" />
+          <path d="m12 12 4 4" />
+        </svg>
+        <span class="truncate">{{ t.files.explorer.searchFile }}</span>
+        <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
+      </button>
+      <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+      <slot name="beside-search" />
     </div>
     <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
@@ -421,6 +433,8 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
+            :aria-disabled="inField(row) || undefined"
+            :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
             :draggable="isDraggable(row)"
@@ -429,6 +443,7 @@ function showMenu(row: EntryRow): void {
             :expandable="row.expandable"
             :expanded="row.expanded"
             :link="row.link"
+            :in-field="inField(row)"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"
@@ -443,17 +458,6 @@ function showMenu(row: EntryRow): void {
 <style scoped>
 header {
   flex-shrink: 0;
-}
-
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
@@ -494,18 +498,6 @@ header {
 .search-trigger span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.search-trigger kbd {
-  flex: none;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
 }
 
 .scroller {
@@ -533,7 +525,7 @@ ul {
   list-style: none;
 }
 
-/* Die Zeile selbst gestaltet App.vue für beide Bäume der Seitenleiste. */
+/* Die Zeile selbst gestaltet styles/components.css für beide Bäume der Seitenleiste. */
 .row:hover {
   background: var(--hover);
 }

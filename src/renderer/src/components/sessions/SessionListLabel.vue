@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Session } from '../../../../shared/session'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useNow } from '../../composables/use-now'
 import { titleOf } from '../../sessions/status'
 
@@ -18,8 +18,10 @@ const now = useNow()
     <span class="name">{{ titleOf(session) }}</span>
     <span class="meta">
       <!-- Relativ wie auf der Kachel, genau im Tooltip (F16). -->
-      <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{ formatWhen(session.lastActivity, now) }}</time>
-      <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
+      <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{
+        formatWhen(session.lastActivity, now)
+      }}</time>
+      <span v-if="session.lastMessage" class="last-message truncate">{{ session.lastMessage }}</span>
     </span>
   </span>
 </template>
@@ -51,8 +53,5 @@ time {
 
 .last-message {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

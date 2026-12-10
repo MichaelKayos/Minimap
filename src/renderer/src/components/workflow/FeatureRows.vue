@@ -11,12 +11,17 @@ import type { Feature } from '../../../../shared/workflow/model'
 import { menuEntries, featureMenuCommands, type FeatureMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems, type MenuItem } from '../../shell/menu-items'
+import { toMenuItems, type MenuItem } from '../../menus/menu-items'
+import { useOverlaysStore } from '../../stores/overlays'
 import { useStartupStore } from '../../stores/startup'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import ContextMenu from '../frame/ContextMenu.vue'
-import { NO_STATS, type FeatureStats } from './feature-list'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import AppIcon from '../ui/AppIcon.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
+import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
 import FeatureRow from './FeatureRow.vue'
 
 const props = defineProps<{
@@ -29,8 +34,13 @@ const props = defineProps<{
   labelledby?: string | undefined
 }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const workflow = useWorkflowBoardStore()
 const startup = useStartupStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 
 const statsOf = (id: string): FeatureStats => props.stats.get(id) ?? NO_STATS
@@ -49,27 +59,46 @@ let departing: { id: string; neighbours: string[] } | undefined
 
 function planFocus(feature: Feature): void {
   const at = props.features.findIndex(({ id }) => id === feature.id)
-  departing = { id: feature.id, neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? []) }
+  departing = {
+    id: feature.id,
+    neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? [])
+  }
 }
 
 function focusAfterDeparture(): void {
   const plan = departing
   if (!plan) return
-  // Ein Dialog hat den Fokus noch: danach noch einmal.
-  if (document.querySelector('dialog[open]')) return void document.addEventListener('close', () => void nextTick(focusAfterDeparture), { capture: true, once: true })
+  // Ein Dialog hat den Fokus noch: wenn er zu ist, noch einmal (der Stapel der Overlays, nicht das DOM).
+  if (overlays.has('dialog')) return void (afterDialog = true)
   const active = document.activeElement
   departing = undefined
   // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
   if (active && active !== document.body && active.isConnected) return
-  const row = plan.neighbours.map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`)).find((one) => !!one)
+  const row = plan.neighbours
+    .map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`))
+    .find((one) => !!one)
   const heading = props.labelledby ? document.getElementById(props.labelledby) : null
   if (!row && heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
   ;(row ?? heading)?.focus()
 }
 
-watch(() => props.features, (now) => {
-  if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
-})
+/** Das Feature ging, während ein Dialog offen war: Der Fokus folgt, sobald er zu ist. */
+let afterDialog = false
+watch(
+  () => overlays.has('dialog'),
+  (open) => {
+    if (open || !afterDialog) return
+    afterDialog = false
+    void nextTick(focusAfterDeparture)
+  }
+)
+
+watch(
+  () => props.features,
+  (now) => {
+    if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
+  }
+)
 // Die letzte Zeile ging: Die Liste verschwindet mit ihrem Aufrufer.
 onBeforeUnmount(() => {
   if (departing) void nextTick(focusAfterDeparture)
@@ -80,19 +109,19 @@ const menuItems = computed<MenuItem[]>(() => {
   if (!feature) return []
   const words = t.value.workflow.features.menu
   // Im geöffneten Epic gehört „Aus Epic entfernen“ dazu (workflow-board/50).
-  const inOpenEpic = workflow.view === 'features' && !!workflow.epicId && feature.epic === workflow.epicId
+  const inOpenEpic = board.view === 'features' && !!board.epicId && feature.epic === board.epicId
   const state: FeatureMenuState = {
-    configured: !!workflow.config,
+    configured: !!board.config,
     startBlocked: feature.sunset ? words.sunset : startup.sessionBlockText,
     inOpenEpic
   }
   return toMenuItems(menuEntries(featureMenuCommands, t.value, state, api.host.id), {
-    'feature-open': () => workflow.showBoard(feature.id),
+    'feature-open': () => navigation.showBoard(feature.id),
     'feature-start-session': () => void workflow.startBoardSession(feature.id),
-    'feature-edit': () => workflow.editFeature(feature.id),
+    'feature-edit': () => workflowDialogs.editFeature(feature.id),
     'feature-epic': () => {
       if (inOpenEpic) planFocus(feature)
-      workflow.epicDialog = { kind: 'pick', feature: feature.id }
+      workflowDialogs.openEpic({ kind: 'pick', feature: feature.id })
     },
     'feature-remove-from-epic': () => void removeFromEpic(feature)
   })
@@ -102,13 +131,16 @@ const menuItems = computed<MenuItem[]>(() => {
 async function removeFromEpic(feature: Feature): Promise<void> {
   const text = t.value.workflow.epic
   planFocus(feature)
-  const result = await workflow.epicWork.assign([feature.id], '')
-  workflow.notifyPage(!result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title))
+  const result = await board.epicWork.assign([feature.id], '')
+  boardNotices.notifyPage(
+    !result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title)
+  )
 }
 
 function showMenu(feature: Feature, x: number, y: number, opener: EventTarget | null): void {
   // Der Fokus kehrt zur Zeile zurück oder zum ⋯-Knopf, je nachdem, woher das Menü kam.
-  menuOpener = opener instanceof HTMLElement ? opener.closest<HTMLElement>('.feature-row, .row-more') ?? undefined : undefined
+  menuOpener =
+    opener instanceof HTMLElement ? (opener.closest<HTMLElement>('.feature-row, .row-more') ?? undefined) : undefined
   menu.value = { id: ++menuCount, feature, x, y }
 }
 
@@ -127,9 +159,10 @@ function menuFromButton(event: MouseEvent, feature: Feature): void {
 function closeMenu(restoreFocus: boolean): void {
   menu.value = undefined
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus) void nextTick(() => {
-    if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
-  })
+  if (restoreFocus)
+    void nextTick(() => {
+      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
+    })
 }
 </script>
 
@@ -142,7 +175,7 @@ function closeMenu(restoreFocus: boolean): void {
         :data-feature="feature.id"
         :epic="epicOf?.(feature)"
         :class="{ 'menu-open': menu?.feature.id === feature.id }"
-        @click="workflow.showBoard(feature.id)"
+        @click="navigation.showBoard(feature.id)"
         @contextmenu.prevent="showMenu(feature, $event.clientX, $event.clientY, $event.currentTarget)"
         @keydown="menuFromKeyboard($event, feature)"
       />

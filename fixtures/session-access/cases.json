@@ -1,0 +1,2178 @@
+{
+  "about": "Fälle für nextAccess() aus src/shared/sessions/session-access.ts (sessions/48). Jeder Fall beginnt ohne Zugang und ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ereignisse vom Typ terminal gehen an den Lebenszyklus der Terminals (fixtures/terminal-lifecycle); seine Wirkungen stehen mit in der Liste. Fenster sind Zahlen (owner); Starts, Fortsetzen und Anhängen tragen die Nummern des Aufrufers (start, resume, attempt). Die Wirkungen look-up, check und ready führt der Hauptprozess aus und meldet das Ergebnis als looked-up, checked oder Ereignis terminal/attach zurück.",
+  "invariant": "Nie zwei Prozesse, die in eine Session schreiben: Nach jedem Schritt jedes Falls hat jede Session höchstens einen: ein angehängtes attach, ein endendes (auch unter der alten ID nach /clear) oder ein laufendes Fortsetzen.",
+  "knownGaps": "Ein Fall mit knownGap verletzt die Invariante heute; der Test erwartet das, bis das Ticket die Lücke schließt. Dann den Fall umschreiben.",
+  "cases": [
+    {
+      "note": "Zwei Fenster wollen dieselbe Session: beide schlagen nach und prüfen; das erste hängt an, das zweite weist der Lebenszyklus ab (elsewhere)",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "s",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 2,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 2,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 2
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "elsewhere"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 2
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Anhängen während Beenden: es wartet und schlägt erst nach dem Beenden nach",
+      "steps": [
+        {
+          "event": {
+            "type": "stop-begin",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "stop-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "stop-begin",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "stop-joined",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "stop-done",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Ein Beenden beginnt während des Nachschlagens: Die Antwort gilt nicht, nach dem Beenden schlägt es noch einmal nach",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "stop-begin",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "stop-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "alt"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "stop-done",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "neu"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "neu",
+              "own": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Ein Beenden beginnt und endet während des Nachschlagens: Die neue Runde verwirft die Antwort",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "stop-begin",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "stop-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "stop-done",
+            "sessionId": "s"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "alt"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "neu"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "neu",
+              "own": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Anhängen während ein anderes Fenster fortsetzt: es wartet und wird abgewiesen; das fortsetzende Fenster hängt mit der kurzen ID aus dem Fortsetzen an und gibt die Session frei",
+      "steps": [
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "s",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-done",
+            "resume": 1,
+            "sessionId": "s",
+            "keep": true,
+            "attachId": "geweckt"
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "resuming"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 2,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "s",
+              "reason": "elsewhere"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "s",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2,
+              "attachId": "geweckt"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 2,
+            "attachId": "geweckt"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 2,
+              "attachId": "geweckt",
+              "own": true
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 2
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 2
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 3,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "s",
+              "reason": "attached"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Anhängen wartet auf das Fortsetzen einer anderen Session, damit keine Kopie bleibt; ein gescheitertes Fortsetzen reserviert nichts",
+      "steps": [
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "andere",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "andere"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-done",
+            "resume": 1,
+            "sessionId": "andere",
+            "keep": false
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Fortsetzen: ein Doppelklick bekommt das laufende, ein anderes Fenster wird abgewiesen, eine offene Session gilt als fortgesetzt",
+      "steps": [
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 2,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-joined",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 3,
+            "sessionId": "s",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "s",
+              "reason": "elsewhere"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-done",
+            "resume": 1,
+            "sessionId": "s",
+            "keep": false
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 4,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "s",
+              "reason": "attached"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Ein Fortsetzen beginnt, während ein Anhängen prüft: Das Anhängen wartet darauf und wird abgewiesen",
+      "steps": [
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "s",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-done",
+            "resume": 1,
+            "sessionId": "s",
+            "keep": true
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "resuming"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Fortsetzen, während das letzte attach der Session noch endet: Es läuft erst nach dessen Ende",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "s",
+              "owner": 1
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "timer": "force",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Anhängen während Umbenennen: Das Umbenennen hält nicht auf; ein zweites Umbenennen derselben Session wird abgewiesen",
+      "steps": [
+        {
+          "event": {
+            "type": "rename-begin",
+            "sessionId": "s"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "rename-begin",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "rename-refused",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "rename-done",
+            "sessionId": "s"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "rename-begin",
+            "sessionId": "s"
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Neuladen mitten im Anhängen: Der alte Seitenaufruf startet keine PTY, die Reservierung seines Starts endet; der neue hängt an",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "gone"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "s",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 2,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 2,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 2
+          },
+          "effects": [
+            {
+              "kind": "ready",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "s",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 2
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 3,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Neuladen beim Fortsetzen: Ein laufendes Fortsetzen bleibt bis zu seinem Ende reserviert, danach nichts mehr",
+      "steps": [
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 1,
+            "sessionId": "s",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 2,
+            "sessionId": "s",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-refused",
+              "sessionId": "s",
+              "reason": "elsewhere"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "resume-done",
+            "resume": 1,
+            "sessionId": "s",
+            "keep": true,
+            "attachId": "w"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "resume-begin",
+            "resume": 3,
+            "sessionId": "s",
+            "owner": 2
+          },
+          "effects": [
+            {
+              "kind": "resume-run",
+              "sessionId": "s"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "/clear: Das Fenster baut die alte ID ab (movedTo); das Anhängen der neuen ID wartet auf das Ende des alten attach (terminal/28)",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "alt",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "alt",
+              "owner": 1,
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "timer": "force",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "neu",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "/clear: Endet das alte attach auch nach force nicht, wartet niemand länger; der Lebenszyklus weist das neue ab (ending)",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "alt",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "alt",
+              "owner": 1,
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "force"
+            }
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "timer": "give-up",
+              "ms": 1000,
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "lost",
+              "ms": 5000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "force",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "timeout",
+              "pty": 1,
+              "timer": "give-up"
+            }
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "neu",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Start in einem anderen Fenster derselben Umgebung: Das Anhängen wartet; die neue Session hängt nur das startende Fenster an, mit der kurzen ID aus dem Start",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 2,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": [
+            {
+              "kind": "denied",
+              "attempt": 1,
+              "reason": "reserved"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2,
+              "attachId": "kn"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 2,
+            "attachId": "kn"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 2,
+              "attachId": "kn",
+              "own": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Start in einem anderen Fenster: Ein Unterordner hält auf, eine fremde Umgebung nicht, ein eigener Start nicht; ohne bekannte Umgebung hält jeder Start auf (sessions/46)",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 2,
+            "environment": "/u/unter",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 2,
+            "owner": 2,
+            "environment": "/anderswo",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 3,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "a",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "b",
+            "owner": 1,
+            "environment": "/u/unter/tiefer"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 3,
+            "sessionId": "c",
+            "owner": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 4,
+            "sessionId": "d",
+            "owner": 3,
+            "environment": "/anderswo"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            },
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 2
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 3
+            },
+            {
+              "kind": "look-up",
+              "attempt": 4
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 3
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Ein Start, dessen Session ihr Fenster schon angehängt hat, reserviert nichts",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "neu",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "/clear, die neue ID ist schon offen (ihr Anhängen läuft): Der Hauptprozess meldet den Wechsel (cleared); das alte attach endet, das neue startet erst danach. Die Meldung der Kachel danach ändert nichts (terminal/32)",
+      "steps": [
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "alt",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 1,
+            "sessionId": "neu",
+            "owner": 1,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "cleared",
+              "sessionId": "alt",
+              "movedTo": "neu"
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "timer": "force",
+              "ms": 3000,
+              "pty": 1
+            },
+            {
+              "kind": "kill",
+              "mode": "hangup",
+              "pty": 1
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "looked-up",
+            "attempt": 1,
+            "attachId": "k"
+          },
+          "effects": [
+            {
+              "kind": "check",
+              "attempt": 1,
+              "attachId": "k",
+              "own": false
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "checked",
+            "attempt": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "detach",
+              "sessionId": "alt",
+              "owner": 1,
+              "movedTo": "neu"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "timer": "force",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            },
+            {
+              "kind": "ready",
+              "attempt": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "attach",
+              "sessionId": "neu",
+              "owner": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 3,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 3,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-end",
+            "attempt": 1
+          },
+          "effects": []
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,9 @@ export const files = {
     link: 'Verweis',
     linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
+    /** Hinter dem Namen einer Datei, die schon in einem Feld steht (app-rahmen/39). */
+    inField: 'im Feld',
+    inFieldHint: 'Steht schon in einem Feld. Klick macht dieses Feld aktiv.',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
     hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
@@ -54,7 +57,7 @@ export const files = {
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
-    closeHalf: 'Diese Hälfte schließen',
+    closePane: 'Feld schließen',
     more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
@@ -131,7 +134,12 @@ export const files = {
       },
       borders: { solid: 'Durchgezogen', dashed: 'Gestrichelt', dotted: 'Gepunktet', invisible: 'Unsichtbar' },
       aligns: { left: 'Links', center: 'Mitte', right: 'Rechts' },
-      paths: { solid: 'Durchgezogen', 'long-dashed': 'Lang gestrichelt', 'short-dashed': 'Kurz gestrichelt', dotted: 'Gepunktet' },
+      paths: {
+        solid: 'Durchgezogen',
+        'long-dashed': 'Lang gestrichelt',
+        'short-dashed': 'Kurz gestrichelt',
+        dotted: 'Gepunktet'
+      },
       arrows: {
         triangle: 'Dreieck',
         'triangle-outline': 'Dreieck, hohl',
@@ -148,7 +156,8 @@ export const files = {
         `Änderung an „${what}“${more > 0 ? ` und ${more} weiteren` : ''} wurde von außen überschrieben.`,
       undoOverwritten: 'Rückgängig',
       dismiss: 'Schließen',
-      invalid: 'Die Datei ist von außen ungültig geworden. Die Ansicht bleibt stehen, gespeichert wird erst, wenn sie wieder gültig ist.',
+      invalid:
+        'Die Datei ist von außen ungültig geworden. Die Ansicht bleibt stehen, gespeichert wird erst, wenn sie wieder gültig ist.',
       deleted: 'Die Datei wurde gelöscht oder umbenannt. Deine Änderungen bleiben hier stehen.',
       restore: 'Wiederherstellen',
       close: 'Schließen',
@@ -188,6 +197,8 @@ export const files = {
   editing: {
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',
+    /** In der Kopfzeile des Feldes vor dem Pfad (app-rahmen/38). */
+    unsavedWord: 'ungespeichert',
     notice: {
       changed: 'Die Datei wurde außerhalb geändert.',
       missing: 'Die Datei wurde außerhalb gelöscht oder umbenannt. Speichern legt sie neu an.',
@@ -227,7 +238,8 @@ export const files = {
     whyNoTakeOver: 'Warum nicht übernehmen?',
     /** Um `<code>/bg</code>` herum. */
     takeOverBefore: 'Tippe im Terminal',
-    takeOverAfter: 'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
+    takeOverAfter:
+      'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
     hostAppOnly: 'Übernehmen geht nur aus einem Terminal. Fortsetzen kannst du sie hier, sobald sie beendet ist.',
     /** Nach `<code>/bg</code>` im Knopf. */
     copy: 'kopieren',

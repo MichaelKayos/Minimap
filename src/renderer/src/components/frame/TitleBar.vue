@@ -16,17 +16,18 @@
  *
  * Solange die Schublade offen ist, ist alles außer ihrem Knopf `inert`.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { altAlone } from '../../terminal/alt-alone'
 import { api } from '../../app/api'
+import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
-import { historyShortcut } from '../../shell/history-keys'
+import { historyShortcut } from '../../frame/history-keys'
 import { useMessages } from '../../composables/use-i18n'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewHistoryStore } from '../../stores/view-history'
-import AppIcon from './AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import FolderSwitcher from '../start/FolderSwitcher.vue'
 import ProjectSetup from '../setup/ProjectSetup.vue'
 
@@ -53,9 +54,9 @@ function openMenu(): void {
   api.app.showMenu({ x: Math.max(0, Math.round(box.left)), y: Math.max(0, Math.round(box.bottom)) })
 }
 
-function rememberToggle(element: unknown): void {
-  drawer.toggleButton = element instanceof HTMLElement ? element : null
-}
+// Der Fokus kehrt nach der Schublade zum Knopf zurück; den Knopf hält die Titelzeile, nicht der Store.
+const toggleButton = useTemplateRef('toggleButton')
+onScopeDispose(drawer.handleFocus(() => toggleButton.value?.focus()))
 
 // Alt allein öffnet das Menü, auch mit dem Fokus im Terminal: Dort schickt Alt
 // allein nichts an `claude`. Im Erfassen, damit kein Element es vorher schluckt,
@@ -63,9 +64,12 @@ function rememberToggle(element: unknown): void {
 const alt = altAlone()
 if (!mac) {
   useWindowKey((event) => alt.keydown(event), { capture: true, always: true })
-  useWindowKey((event) => {
-    if (alt.keyup(event)) openMenu()
-  }, { capture: true, always: true, type: 'keyup' })
+  useWindowKey(
+    (event) => {
+      if (alt.keyup(event)) openMenu()
+    },
+    { capture: true, always: true, type: 'keyup' }
+  )
 }
 const cancelAlt = (): void => alt.cancel()
 const onFocus = (): void => {
@@ -76,20 +80,13 @@ const onBlur = (): void => {
   alt.cancel()
 }
 
-onMounted(() => {
-  active.value = document.hasFocus()
-  window.addEventListener('focus', onFocus)
-  window.addEventListener('blur', onBlur)
-  if (mac) return
-  window.addEventListener('pointerdown', cancelAlt, true)
-  window.addEventListener('wheel', cancelAlt, { capture: true, passive: true })
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('focus', onFocus)
-  window.removeEventListener('blur', onBlur)
-  window.removeEventListener('pointerdown', cancelAlt, true)
-  window.removeEventListener('wheel', cancelAlt, { capture: true })
-})
+onMounted(() => (active.value = document.hasFocus()))
+useDomEvent('window', 'focus', onFocus)
+useDomEvent('window', 'blur', onBlur)
+if (!mac) {
+  useDomEvent('window', 'pointerdown', cancelAlt, { capture: true })
+  useDomEvent('window', 'wheel', cancelAlt, { capture: true, passive: true })
+}
 </script>
 
 <template>
@@ -113,7 +110,7 @@ onBeforeUnmount(() => {
       </button>
       <button
         v-if="environment"
-        :ref="rememberToggle"
+        ref="toggleButton"
         type="button"
         class="bar-button sidebar-toggle"
         :aria-label="t.sidebar.label"
@@ -218,7 +215,7 @@ onBeforeUnmount(() => {
 
 /* Zurück und Vor ohne Ziel: da, aber zurückgenommen. */
 .bar-button:disabled {
-  opacity: .38;
+  opacity: 0.38;
   cursor: default;
 }
 

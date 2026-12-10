@@ -1,9 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { FakeApiOverrides } from '../../../../fake-api'
-import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
-import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
+import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
 
 const ticketPreset: DialogPreset = {
   name: 'Ticket 02',
@@ -133,7 +133,17 @@ describe('NewSessionDialog', () => {
     await wrapper.get('textarea').setValue('Hallo')
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')).toEqual([
-      [{ folder: '', model: undefined, effort: undefined, permissionMode: undefined, name: 'Meine Session', prompt: 'Hallo' }, undefined]
+      [
+        {
+          folder: '',
+          model: undefined,
+          effort: undefined,
+          permissionMode: undefined,
+          name: 'Meine Session',
+          prompt: 'Hallo'
+        },
+        undefined
+      ]
     ])
     wrapper.unmount()
   })
@@ -169,7 +179,9 @@ describe('NewSessionDialog', () => {
   })
 
   it('meldet einen Fehler beim Laden als Hinweis', async () => {
-    const { wrapper } = await mountDialog(undefined, { newSession: { form: () => Promise.reject(new Error('kaputt')) } as never })
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { form: () => Promise.reject(new Error('kaputt')) } as never
+    })
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
     expect(wrapper.get('.failure').text()).toContain('kaputt')
     wrapper.unmount()
@@ -186,7 +198,11 @@ describe('NewSessionDialog', () => {
       expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Bitte triagieren.')
       const summary = wrapper.get('button.options-summary')
       expect(summary.attributes('aria-expanded')).toBe('false')
-      expect(summary.get('.summary-values').text()).toBe('Standard · Standard · Standard')
+      expect(summary.findAll('.summary-item').map((item) => item.text())).toEqual([
+        'Modell Standard',
+        'Aufwand Standard',
+        'Rechte Standard'
+      ])
       expect(wrapper.get('#new-session-options').isVisible()).toBe(false)
       wrapper.unmount()
     })
@@ -201,10 +217,13 @@ describe('NewSessionDialog', () => {
 
     it('hebt „Alles erlauben“ eingeklappt rot hervor', async () => {
       const { wrapper } = await mountDialog(ticketPreset, {
-        newSession: { form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } }) } as never
+        newSession: {
+          form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } })
+        } as never
       })
-      expect(wrapper.get('.summary-values').classes()).toContain('danger')
-      expect(wrapper.get('.summary-values').text()).toContain('Alles erlauben')
+      const items = wrapper.findAll('.summary-item')
+      expect(items.map((item) => item.classes().includes('danger'))).toEqual([false, false, true])
+      expect(items[2]?.get('.summary-value').text()).toBe('Alles erlauben')
       wrapper.unmount()
     })
 

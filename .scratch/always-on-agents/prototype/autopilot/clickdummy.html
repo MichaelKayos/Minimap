@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clickdummy Autopilot</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 6px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+.row.ended-group { color: var(--muted); }
+.row .place { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.row.ended .title { color: var(--muted); }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .ui-icon { color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Übersicht (EnvironmentView.vue, OverviewTop.vue, StatusCounts.vue) */
+.overview { --overview-padding: var(--page-inline); flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.top, .raster { width: 100%; padding-inline: var(--overview-padding); }
+.top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts li { display: flex; align-items: center; gap: 6px; }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+}
+
+/* Karte „Neue Session“ (NewSessionCard.vue) */
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-session:focus-visible { outline: 0; }
+.new-session:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.quick-choices { max-width: 100%; overflow: hidden; color: var(--muted); font: 400 var(--text-s) var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; padding-inline: 12px; }
+.new-options { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+
+/* Neu: Schalter „Worktree“. Ein Knopf mit aria-pressed; an: Grund und Rahmen wie eine Auswahl (selected, line-accent).
+   Mit vorhandenem Worktree trägt er dessen Namen. Ohne Git aus und mit „Kein Git“. */
+.wt-switch { gap: 5px; }
+.wt-switch .ui-icon { width: 13px; height: 13px; }
+.wt-switch[aria-pressed='true'] { color: var(--text); background: var(--selected); border-color: var(--line-accent); }
+.wt-switch[aria-pressed='true']:hover:not(:disabled) { background: var(--selected); border-color: var(--accent); }
+.wt-switch .wt-switch-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+
+/* Kachel einer Session (SessionTile.vue) */
+.session { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session:hover { border-color: var(--status-color, var(--line-hover)); }
+.session.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session.status-running { --frame: var(--frame-blue); }
+.session.status-free { --frame: var(--frame-green); }
+.session .title, .session .message { margin: 0; overflow-wrap: anywhere; }
+.session .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session .title { min-width: 0; font-size: var(--text-l); font-weight: 670; }
+.session .title .text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-session { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; min-width: 0; }
+.session:has(.open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+/* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
+   Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
+.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: baseline; }
+/* Inline statt Flex, damit alle Angaben dieselbe Grundlinie haben: Ein Flex-Element mit dem Punkt als erstem Kind
+   nimmt dessen Unterkante als Grundlinie, dann steht „läuft“ tiefer. Punkt und Zeichen sitzen per vertical-align. */
+.session .facts .status-word { display: inline; white-space: nowrap; }
+.session .facts .status-word::before { display: inline-block; margin-inline-end: 5px; vertical-align: 1px; }
+.session .facts .wt-fact { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session .facts .wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
+.session .facts .wt-name { display: inline; }
+.session .facts .wt-fact { overflow: hidden; }
+.facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facts .model:not(:empty) + time::before { margin-inline-end: 8px; content: '·'; }
+.message { flex-shrink: 0; min-height: 1lh; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
+.tile-meta { display: flex; flex-shrink: 0; min-height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.tile-meta .ticket { margin-left: auto; font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+/* Fußzeile wie SessionTile.vue: Herkunft, Subagents (kompakt), Ticket. */
+.tile-meta .location { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin: 0; }
+.tile-meta .location .ui-icon { width: 13px; height: 13px; }
+.tile-meta .subagents { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session.status-ended .live { opacity: .72; }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .ok { color: var(--green); }
+
+/* Neu: Worktree als Angabe (Kachel, Kopfzeile, Seitenleiste): Zeichen, Name in Mono, Zustand als Wort.
+   Zustände sind keine Session-Status: keine Statusfarbe; nur „fehlt“ ist rot (Fehler). */
+/* Inline, nicht Flex: So teilt die Angabe die Grundlinie mit dem Text daneben (Statuswort, Modell, Zeit). */
+.wt-fact { display: inline; min-width: 0; white-space: nowrap; }
+.wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; color: var(--hidden); vertical-align: -1px; }
+.wt-fact .wt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--muted); }
+.wt-state { color: var(--text); font-weight: 600; white-space: nowrap; }
+.wt-fact + .wt-state::before { margin-inline: 6px; color: var(--muted); font-weight: 400; content: '·'; }
+.wt-state.removed { color: var(--muted); font-weight: 400; }
+.tile-meta .wt-fact { min-width: 0; overflow: hidden; }
+.tile-meta .small { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+
+/* Feld einer Session (LayoutPane.vue, SessionHeader.vue), hier ein Feld */
+.field { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; background: var(--base); }
+.bar { box-sizing: border-box; flex: 0 0 62px; min-width: 0; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sidebar); container-type: inline-size; }
+.bar-content { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bar .identity { min-width: 0; overflow: hidden; }
+.bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.bar .title bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar .facts { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts > * { flex: none; }
+.bar .status-word { display: inline; }
+.bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+.bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.bar .fact.mono { font-family: var(--mono); }
+.bar .actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.bar .actions .button { min-height: 29px; padding: 3px 7px; font-size: var(--text-s); }
+@container (max-width: 520px) { .bar .facts .fact.mono { display: none; } }
+.term-frame { position: relative; flex: 1; min-height: 0; margin: 8px; padding: 12px; background: var(--base); border-radius: var(--radius-m); overflow: auto; }
+.term-frame .screen { padding: 0; font-size: 13px; overflow: visible; white-space: pre-wrap; }
+
+/* Aufbau (StartSteps.vue) */
+.start-steps { position: absolute; inset: 0; z-index: 1; padding: 12px; overflow: auto; color: var(--muted); background: var(--base); line-height: 1.6; font: 13px/1.6 var(--mono); }
+.steps { display: grid; grid-template-columns: 1.4em minmax(0, 70ch); gap: 0 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: contents; }
+.mark { display: inline-grid; place-items: center; }
+.open .mark::before { content: '·'; }
+.done { color: var(--text); }
+.done .mark::before { color: var(--green); content: '✓'; }
+.running { color: var(--text); }
+.running .mark::before { width: .8em; height: .8em; box-sizing: border-box; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; content: ''; animation: turn .9s linear infinite; }
+.failed { color: var(--text); }
+.failed .mark::before { color: var(--red); content: '✕'; }
+.duration { margin-inline-start: .6em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.failure { grid-column: 2 / -1; max-width: 70ch; margin: 4px 0 12px; font-family: var(--sans); }
+.failure p { margin: 6px 0 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.failure .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .running .mark::before { animation: none; } }
+/* Neu: aufklappbare Ausgabe eines Schritts der Vorbereitung. */
+.output-toggle { margin-inline-start: .8em; padding: 0 6px; color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); font: var(--text-s) var(--sans); cursor: pointer; }
+.output-toggle:hover { background: var(--hover); }
+.step-output { grid-column: 2 / -1; max-width: 90ch; margin: 2px 0 8px; padding: 8px 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; }
+
+/* Dialoge (shell/dialog.css, NewSessionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.new-session-dialog[open] { display: flex; flex-direction: column; }
+.fields { display: flex; flex-direction: column; flex-shrink: 0; gap: 11px; padding: 14px 16px; }
+.heading-text { min-width: 0; }
+.subtitle { margin: 2px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.caption small { font-weight: 400; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.mode-note { color: var(--muted); font-size: var(--text-s); }
+.move-ticket { display: flex; align-items: center; gap: 8px; }
+.dlg select, .dlg textarea, .dlg input[type='text'] { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.dlg input[readonly] { color: var(--muted); }
+.dlg select { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px; cursor: pointer; }
+.dlg select:disabled { cursor: default; opacity: .6; }
+.dlg select:hover:not(:disabled) { border-color: var(--line-hover); }
+.dlg textarea { resize: vertical; }
+.dlg .mono { font-family: var(--mono); font-size: var(--text-m); }
+/* Neu: Warnung im Startdialog, Wortlaut aus der Spec (Q15). Rot wie andere Warnungen im Dialog (mode-note.danger). */
+.wt-warning { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+/* Rückfragen (QuitQuestionDialog.vue) mit Angaben als Liste */
+.question-dialog .facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.question-dialog dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.question-dialog dd ul { margin: 0; padding: 0; list-style: none; }
+.question-dialog .mono { font-family: var(--mono); font-size: var(--text-m); }
+.actions .left { margin-inline-end: auto; }
+.busy-question { width: min(660px, calc(100vw - 24px)); }
+/* Vorlagenauswahl, angedeutet (TemplatePicker.vue) */
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Neu: Reiter „Worktrees“. Ein Block je Worktree: Kopf mit Name und ⋯, eine Zeile Besitzer · Zustand, eine Zeile Branch,
+   darunter seine Sessions wie Zeilen im Baum (höchstens drei, dann „+n“). Höhe wächst nicht mit den Sessions. */
+.wt-list { margin: 0; padding: 0 8px 12px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.wt-item { min-width: 0; padding: 6px 4px 6px 8px; border-radius: var(--radius-s); }
+.wt-item:hover { background: var(--hover); }
+.wt-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wt-item.current { background: var(--selected); }
+.wt-head { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; }
+.wt-head .ui-icon { width: 14px; height: 14px; color: var(--hidden); }
+.wt-head .wt-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-m) var(--mono); }
+.wt-head .icon-button { width: 24px; height: 24px; }
+.wt-head .icon-button .ui-icon { fill: currentColor; stroke: none; color: inherit; }
+.wt-line { display: flex; gap: 6px; padding-left: 21px; min-width: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.wt-line .owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line .owner .number { font-family: var(--mono); color: var(--hidden); }
+.wt-line.branch { font-family: var(--mono); color: var(--hidden); gap: 5px; }
+.wt-line.branch .b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line.branch .base { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.wt-sessions { margin: 2px 0 0; padding: 0; list-style: none; }
+.wt-sessions .row { --depth: 1; height: 26px; }
+.wt-sessions .more { display: block; padding: 2px 0 2px 34px; color: var(--muted); font-size: var(--text-s); cursor: pointer; }
+.wt-sessions .more:hover { color: var(--text); }
+.wt-section { margin: 12px 0 4px; padding: 0 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-offer { display: flex; padding: 4px 0 0 21px; }
+.wt-offer .button { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+.wt-main { display: flex; align-items: center; gap: 7px; height: 30px; margin: 0 8px 6px; padding: 0 8px; color: var(--text); font-size: var(--text-m); white-space: nowrap; }
+.wt-main .ui-icon { flex: none; width: 14px; height: 14px; color: var(--hidden); }
+.wt-main .wt-main-name { flex: none; font-weight: 600; }
+.wt-main .wt-main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.wt-main .count { flex: none; color: var(--muted); font-size: var(--text-s); }
+.wt-caption { flex-shrink: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-item { cursor: pointer; }
+/* Neu: Ansicht eines Worktrees in der Arbeitsfläche (wie „Alle Sessions“, nur seine Sessions). */
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.wt-view-title h1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wt-view-title h1 .ui-icon { width: 22px; height: 22px; color: var(--hidden); stroke-width: 1.3; }
+.wt-view-title h1 bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-view-meta { margin: -8px 0 17px; color: var(--muted); font-size: var(--text-m); overflow-wrap: anywhere; }
+.wt-view-meta .mono { font-family: var(--mono); font-size: var(--text-s); }
+.wt-view-meta .sep { margin-inline: 6px; }
+.panel-empty { display: grid; place-items: center; flex: 1; color: var(--muted); padding: 24px; }
+
+/* Board (BoardColumns.vue, BoardCard.vue, BoardHint.vue, BoardTicketNumber.vue), vereinfacht */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.board-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; padding: var(--page-top) var(--page-inline) 24px; }
+.board-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 18px; }
+.board-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.board-title .group { display: flex; flex-wrap: wrap; gap: 8px; }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 10px; align-items: start; }
+.column { display: flex; flex-direction: column; min-width: 0; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.column-head { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 10px 10px 6px 12px; }
+.column-head h2 { margin: 0; font-size: var(--text-m); font-weight: 650; }
+.column-head .count { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--stage); flex: none; }
+.cards { display: grid; gap: 6px; padding: 4px 8px 10px; }
+.card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.card:hover { border-color: var(--line-hover); }
+.card.selected { background: var(--selected); border-color: var(--line-accent); }
+.card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 20px; color: var(--muted); font-size: var(--text-s); }
+.ticket-id { font-family: var(--mono); font-size: var(--text-s); color: var(--muted); }
+.hint { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.hint .ui-icon { width: 12px; height: 12px; }
+.card h3 { margin: 0; font-size: var(--text-m); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* Neu: Hinweis „im Worktree <Name>“ auf der Karte; Name in Mono, wie im Reiter. */
+.hint.in-worktree { flex: 1 1 100%; order: 3; white-space: nowrap; overflow: hidden; }
+.hint.in-worktree .wt-name { min-width: 0; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ticket-Details, angedeutet */
+.details { width: 340px; min-height: 0; overflow: auto; padding: 20px 18px; background: var(--sidebar); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.details h2 { margin: 0; font-size: var(--text-l); line-height: 1.35; }
+.details .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: var(--text-s); }
+.details p { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.details .start-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.split { display: inline-flex; }
+.split .button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split .button + .button { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 8px; }
+.split .button.primary + .button.primary { border-left-color: #a9bde6; }
+.details .close-details { align-self: flex-end; }
+@media (max-width: 1100px) { .board { grid-template-columns: minmax(0, 1fr); } .details { width: auto; border-left: 0; border-top: 1px solid var(--line); } .columns { grid-template-columns: repeat(2, minmax(180px, 1fr)); } }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+
+/* ===================== Neu für den Autopilot ===================== */
+
+/* Kopf von „Sessions“ (OverviewTop.vue): Knöpfe rechts neben dem Titel. */
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-buttons .button .count { color: var(--muted); }
+
+/* Eingabefelder: Platzhalter wie fields.css der App. */
+.dlg input::placeholder { color: var(--muted); }
+
+/* Neu: Knopf „Autopilot“ vor „Beendet (n)“. Farbe nur, wo sie Status ist (DESIGN.md „Farbe ist Status“):
+   Punkt blau nur neben „läuft“, rot bei „angehalten“ (Fehler), sonst neutral. */
+.ap-button { gap: 7px; }
+.ap-button .ap-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.ap-button.ap-off { color: var(--muted); }
+.ap-button.ap-off .ap-dot { background: transparent; border: 1px solid var(--muted); }
+.ap-button .ap-word { color: var(--status-color, inherit); font-weight: 600; }
+.ap-button .ap-rest { color: var(--muted); font-variant-numeric: tabular-nums; }
+.status-failed { --status-color: var(--red); }
+
+/* Dialog „Autopilot“: Rahmen wie WorkflowConfigDialog.vue (Kopf und Fuß stehen, Inhalt scrollt), Reiter wie dort.
+   Feste Höhe, damit Kopf und Reiter beim Wechsel des Reiters nicht springen. */
+.ap-dialog { width: min(720px, calc(100vw - 24px)); height: min(780px, calc(100vh - 32px)); overflow: hidden; }
+.ap-dialog[open] { display: flex; flex-direction: column; }
+.ap-dialog .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ap-dialog .subtitle .on-word { color: var(--text); }
+.config-tabs { display: inline-flex; flex-shrink: 0; align-self: flex-start; margin: 12px 16px 0; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.config-tabs button { min-height: 28px; padding: 4px 14px; font: inherit; font-size: var(--text-m); color: var(--muted); background: none; border: 0; cursor: pointer; outline-offset: -2px; }
+.config-tabs button + button { border-left: 1px solid var(--line); }
+.config-tabs button:hover { color: var(--text); background: var(--hover); }
+.config-tabs button[aria-selected='true'] { color: var(--text); background: var(--selected); }
+.group { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; }
+.group + .group { border-top: 1px solid var(--line); }
+.group h2 { margin: 0; font-size: var(--text-base); font-weight: 600; line-height: 1.3; }
+.group h2 .n { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Neu: Zeilen im Reiter „Tickets“. Nummer in Mono, Titel kürzt, rechts Angaben und höchstens ein Knopf.
+   Kein Hover-Grund: Eine Zeile ist keine Aktion, nur ihr Knopf. */
+.ap-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ap-list.scroll { max-height: calc(6 * 36px); overflow-y: auto; }
+.ap-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 34px; padding: 3px 8px; border-radius: var(--radius-s); }
+.ap-row .ticket-id { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); white-space: nowrap; }
+.ap-row .ticket-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-row .ticket-title .chip { margin-inline-start: 6px; }
+.ap-row .right { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.ap-row .right .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.ap-row .right .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.ap-row .right .wt-name { font-family: var(--mono); }
+.ap-row .right .ui-icon { width: 12px; height: 12px; vertical-align: -1px; margin-inline-end: 3px; }
+.ap-row .right .button { min-height: 26px; padding: 2px 10px; font-size: var(--text-s); }
+.ap-row time { font-variant-numeric: tabular-nums; }
+/* Hängengeblieben: zwei Zeilen, damit der Titel lesbar bleibt; darunter Ursache, Zeit, Worktree und die Knöpfe rechts. */
+.ap-row.stacked { grid-template-columns: auto minmax(0, 1fr); padding-block: 5px; }
+.ap-row.stacked .right { grid-column: 1 / -1; flex-wrap: wrap; }
+.ap-row.stacked .right .push { margin-inline-start: auto; display: flex; gap: 6px; }
+.ap-row .output-toggle .ui-icon { width: 12px; height: 12px; margin: 0 0 0 3px; transition: transform .12s ease-out; }
+.ap-row .output-toggle[aria-expanded='true'] .ui-icon { transform: rotate(180deg); }
+/* Ausgabe eines gescheiterten Schritts, wie die aufklappbare Ausgabe im Aufbau (StartSteps.vue). */
+.ap-output { margin: 0 8px 6px; padding: 8px 10px; max-height: 160px; overflow: auto; color: var(--muted); background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; }
+.ap-empty { margin: 0; color: var(--muted); font-size: var(--text-s); }
+/* „Blockiert“ zugeklappt, Pfeil als Strichsymbol (i-down) wie im Aufbau. */
+.ap-dialog details.group { display: block; }
+.ap-dialog details > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; border-radius: var(--radius-s); }
+.ap-dialog details > summary::-webkit-details-marker { display: none; }
+.ap-dialog details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ap-dialog details > summary .ui-icon { width: 13px; height: 13px; color: var(--muted); transform: rotate(-90deg); transition: transform .12s ease-out; }
+.ap-dialog details[open] > summary .ui-icon { transform: none; }
+.ap-dialog details[open] > summary { margin-bottom: 10px; }
+.ap-dialog .actions .left { display: flex; gap: 7px; }
+
+/* Neu: Reiter „Einstellungen“. Felder wie im Dialog „Neue Session“ (.dfield, .pair). */
+.radio-row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.radio-row label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.feature-pick { display: flex; flex-direction: column; gap: 6px; }
+.feature-pick .pick-head { display: flex; align-items: center; gap: 10px; }
+.feature-pick .pick-head input { flex: 1; }
+.feature-pick .pick-count { color: var(--muted); font-size: var(--text-s); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.feature-pick .pick-list { max-height: 220px; overflow-y: auto; padding: 4px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.feature-pick .pick-group { padding: 6px 6px 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.feature-pick .pick-list label { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: var(--radius-s); cursor: pointer; }
+.feature-pick .pick-list label:hover { background: var(--hover); }
+.feature-pick .pick-list label.epic { font-weight: 600; }
+.feature-pick .pick-list label.in-epic { padding-left: 30px; }
+.triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pair-narrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.dlg input[type='checkbox'], .dlg input[type='radio'] { accent-color: var(--accent); }
+.dlg input[type='checkbox']:focus-visible, .dlg input[type='radio']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .triple, .pair-narrow { grid-template-columns: minmax(0, 1fr); }
+  /* Schmal: Der Worktree steht schon auf der Kachel; in den Zeilen bleibt Platz für den Titel. */
+  .ap-row:not(.stacked) .right .wt { display: none; }
+}
+
+/* Neu: Zusatz „automatisch“ im Session-Baum, wie „Worktree entfernt“ (.place). */
+.row .place { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/frame/AppIcon.vue -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Autopilot</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Features und Tickets aus diesem Repo (10.12.2026); welche Tickets bereit sind, Sessions, Worktrees und Läufe sind erfunden. Nichts wird gespeichert.</p>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-fail"> Nächster Start scheitert</label>
+      <label><input type="checkbox" id="opt-stress"> Viele (40 in Ready)</label>
+    </div>
+    <h2>Laufende automatische Session</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-sim="verify">fertig → Verify</button>
+      <button type="button" class="button" data-sim="red">Check rot</button>
+      <button type="button" class="button" data-sim="needs">braucht dich</button>
+      <button type="button" class="button" data-sim="answer">Antwort gegeben</button>
+    </div>
+    <h2>Springen</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-jump="off">Aus</button>
+      <button type="button" class="button" data-jump="on">An</button>
+      <button type="button" class="button" data-jump="paused">Angehalten</button>
+      <button type="button" class="button" data-jump="tickets">Dialog: Tickets</button>
+      <button type="button" class="button" data-jump="settings">Dialog: Einstellungen</button>
+    </div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was der Hauptprozess täte</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<dialog id="dialog" class="modal-dialog simple-dialog dlg ap-dialog" aria-labelledby="ap-title"></dialog>
+
+<script>
+'use strict'
+
+/* ---------- Daten ---------- */
+
+const MAIN_BRANCH = 'feature/new-areas-codebase-quality-session-templates'
+const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
+
+/* Bereiche aus .scratch/<Bereich>/spec.md (Titel und epic:). */
+const EPICS = [{ id: 'agentic-development', title: 'Agentic Development' }]
+const FEATURES = {
+  'agent-and-session-organization': { title: 'Agent and Session Organization', epic: 'agentic-development' },
+  'always-on-agents': { title: 'Always on Agents', epic: 'agentic-development' },
+  'dreaming-and-agentic-improvement': { title: 'Dreaming and agentic improvement', epic: 'agentic-development' },
+  'live-prototyping-and-designing': { title: 'Live Prototyping and Designing', epic: 'agentic-development' },
+  'message-inbox': { title: 'Message Inbox', epic: 'agentic-development' },
+  'workflow-board': { title: 'Workflow-Board', epic: 'agentic-development' },
+  'worktree-management': { title: 'Worktree Management', epic: 'agentic-development' },
+  'app-rahmen': { title: 'App-Rahmen' },
+  'codebase-quality': { title: 'Codebase & Quality' },
+  dateien: { title: 'Dateien und Vorschau' },
+  integrationen: { title: 'Integrationen' },
+  kosten: { title: 'Kosten und Analytics' },
+  'session-templates': { title: 'Session Templates' },
+  sessions: { title: 'Sessions' },
+  'setup-onboarding': { title: 'Setup & Onboarding' },
+  technik: { title: 'Technik' },
+  terminal: { title: 'Terminal' },
+  'the-minimap-cli': { title: 'The Minimap CLI' },
+}
+/* Spalten aus .minimap/workflow.json dieses Repos (Titel dort englisch). Auslöser: links der Zielspalte „Build“, ohne Triage-Spalten (Q35). */
+const COLUMNS = [{ id: 'inbox', title: 'Inbox' }, { id: 'clarify', title: 'Clarify' }, { id: 'ready', title: 'Ready' }, { id: 'build', title: 'Build' }, { id: 'verify', title: 'Verify' }]
+const TRIGGER_COLUMNS = ['ready']
+
+const MODELS = ['Standard', 'Fable', 'Opus', 'Sonnet', 'Haiku']
+const EFFORTS = ['Standard', 'low', 'medium', 'high', 'xhigh', 'max']
+/* Wie im Dialog „Neue Session“ (sessionDialogs.ts), ohne „Alles erlauben“ (Q15). */
+const MODES = [['standard', 'Standard'], ['manual', 'Nachfragen'], ['acceptEdits', 'Änderungen annehmen'], ['plan', 'Nur planen'], ['auto', 'Automatisch'], ['dontAsk', 'Nicht fragen']]
+/* Vorlagen je Einstieg, gruppiert nach Quelle wie im Reiter „Vorlagen“ von „Workflow konfigurieren“. */
+const TEMPLATES = {
+  task: { Repo: [['implement-ticket', 'Ticket umsetzen mit /implement-ticket']], Vorgabe: [['auto-ticket', 'Automatisch umsetzen']] },
+  bug: { Vorgabe: [['auto-bug-ticket', 'Bug automatisch beheben']] },
+}
+
+const NPM_FAIL = 'npm ci\nnpm error code ERESOLVE\nnpm error ERESOLVE could not resolve\nnpm error While resolving: minimap@0.1.0\nnpm error Found: vite@7.2.1\nnpm error Could not resolve dependency:\nnpm error peer vite@"^6" from @vitejs/plugin-vue@5.2.4\nExit 1'
+
+/* Tickets mit Titeln aus .scratch/<Bereich>/issues/ (Stand 10.12.2026). Spalte, Läufe und Worktrees erfunden. */
+function baseTickets() {
+  return [
+    { f: 'codebase-quality', n: '07', title: 'fallow-Konfiguration nach Sichtung', type: 'task', col: 'build', wt: 'codebase-quality-07', run: 's1' },
+    { f: 'app-rahmen', n: '20', title: 'Startseite überarbeitet: was dich braucht zuerst, Fehler ohne Sackgasse, Tastatur', type: 'task', col: 'build', wt: 'app-rahmen-20', run: 's2' },
+    { f: 'app-rahmen', n: '32', title: 'Start ohne Warten auf Claude', type: 'task', col: 'build', wt: 'app-rahmen-32', stuck: { word: 'Vorbereitung gescheitert', at: '10:21', output: NPM_FAIL } },
+    { f: 'worktree-management', n: '03', title: 'Zugang zu git als Port', type: 'task', col: 'ready' },
+    { f: 'app-rahmen', n: '33', title: 'Der Link zur Installationshilfe öffnet nichts', type: 'bug', col: 'ready' },
+    { f: 'app-rahmen', n: '46', title: 'Anordnung als Modell ohne sichtbare Änderung', type: 'task', col: 'ready' },
+    { f: 'codebase-quality', n: '08', title: 'Lizenzliste der gebündelten Pakete', type: 'bug', col: 'ready' },
+    { f: 'codebase-quality', n: '09', title: 'Ungenutzte Exporte entfernen', type: 'task', col: 'ready' },
+    { f: 'codebase-quality', n: '10', title: 'Doppelte Exporte benennen', type: 'task', col: 'ready' },
+    { f: 'codebase-quality', n: '14', title: 'Komplexität im Workflow-Board senken', type: 'task', col: 'ready' },
+    { f: 'codebase-quality', n: '13', title: 'Echte Coverage für fallow', type: 'task', col: 'ready', blocked: '#07' },
+    { f: 'app-rahmen', n: '38', title: 'Felder teilen und schließen', type: 'task', col: 'ready', blocked: '#46' },
+    { f: 'always-on-agents', n: '01', title: 'Clickdummy: Knopf und Dialog „Autopilot“', type: 'prototype', col: 'ready' },
+  ]
+}
+
+/* Sessions heißen wie bei jedem Ticket-Start „#<nn> <Titel>“ (sessionName in src/shared/workflow/prompt.ts). */
+function baseSessions() {
+  return [
+    { id: 's1', auto: true, title: '#07 fallow-Konfiguration nach Sichtung', status: 'running', f: 'codebase-quality', n: '07', model: 'Opus 5.5', time: 'vor 4 Min.', message: 'Writer-Subagent arbeitet an der fallow-Konfiguration …', wt: 'codebase-quality-07', screen: 'running' },
+    { id: 's2', auto: true, title: '#20 Startseite überarbeitet: was dich braucht zuerst, Fehler ohne Sackgasse, Tastatur', status: 'needs-you', f: 'app-rahmen', n: '20', model: 'Opus 5.5', time: 'vor 12 Min.', message: 'Soll „Zuletzt geöffnet“ über oder unter „Braucht dich“ stehen?', wt: 'app-rahmen-20', screen: 'needs' },
+    { id: 's3', title: 'Spec Autopilot schärfen', status: 'free', f: 'always-on-agents', n: null, model: 'Opus 5.5', time: 'vor 20 Min.', message: 'Fertig. Tickets 01–09 angelegt.', screen: 'free' },
+  ]
+}
+
+function baseRuns() {
+  return [
+    { f: 'codebase-quality', n: '07', result: 'läuft', start: '10:41', end: '' },
+    { f: 'app-rahmen', n: '20', result: 'braucht dich', start: '10:22', end: '' },
+    { f: 'app-rahmen', n: '32', result: 'Vorbereitung gescheitert', start: '10:20', end: '10:21' },
+    { f: 'codebase-quality', n: '04', title: 'Regel: Check vor der Abnahme', result: 'in Prüfung', start: '09:05', end: '10:18' },
+    { f: 'codebase-quality', n: '18', title: 'CRAP: Tests für den Workflow-Store', result: 'Check rot', start: '08:12', end: '09:03' },
+    { f: 'codebase-quality', n: '05', title: 'fallow einführen', result: 'in Prüfung', start: 'gestern 17:40', end: '18:55' },
+  ]
+}
+
+const SCREENS = {
+  running: ['<span class="dim">● Agent(Writer: fallow-Konfiguration)</span>', '  ⎿ 3 Commits', '<span class="dim">● Bash(npm run check)</span>', '  ⎿ läuft …', '✻ Prüfe die Befunde …'],
+  needs: ['<span class="dim">● Read(.scratch/app-rahmen/issues/20-startseite-ueberarbeitet.md)</span>', '', 'Das Ticket lässt eine Reihenfolge offen:', '  1. „Zuletzt geöffnet“ oben', '  2. „Braucht dich“ oben', '> '],
+  free: ['<span class="dim">● Write(.scratch/always-on-agents/issues/09-autopilot-ohne-fenster.md)</span>', '', 'Fertig. Tickets 01–09 angelegt.', '<span class="dim">></span> '],
+  verify: ['<span class="dim">● Update(.scratch/…/issues/…)</span>', '  ⎿ stage: verify', '', 'Fertig. Das Ticket steht in Verify.', '<span class="dim">></span> '],
+  red: ['<span class="dim">● Bash(npm run check)</span>', '  ⎿ 2 failed', '', 'Check rot, Ausgabe steht im Ticket.', '<span class="dim">></span> '],
+}
+
+/* Viele: 40 Tickets in Ready über alle Bereiche, 4 gleichzeitig. */
+function stressTickets() {
+  const list = baseTickets()
+  const keys = Object.keys(FEATURES)
+  for (let i = 0; i < 40; i++) {
+    const f = keys[i % keys.length]
+    list.push({ f, n: String(50 + i), title: i % 7 === 0 ? 'Ein sehr langer Titel eines Tickets, der in keiner Zeile des Dialogs mehr Platz hat und gekürzt wird' : `Ticket ${50 + i} aus ${FEATURES[f].title}`, type: i % 5 === 0 ? 'bug' : 'task', col: 'ready' })
+  }
+  return list
+}
+
+/* ---------- Zustand ---------- */
+
+const S = {}
+function defaultCfg(stress) {
+  return { column: 'ready', scope: 'all', picked: [], concurrency: stress ? 4 : 1, tplTask: 'implement-ticket', tplBug: 'auto-bug-ticket', model: 'Standard', effort: 'Standard', mode: 'auto' }
+}
+function resetState(keep) {
+  const opts = keep ? { fail: S.fail, stress: S.stress } : { fail: false, stress: false }
+  Object.assign(S, opts, {
+    on: true,
+    paused: null,
+    failsInRow: 0,
+    tickets: opts.stress ? stressTickets() : baseTickets(),
+    sessions: baseSessions(),
+    runs: baseRuns(),
+    cfg: defaultCfg(opts.stress),
+    draft: null,
+    dialog: null,
+    log: [],
+    next: 4,
+  })
+  if (opts.stress) {
+    ;['sessions', 'kosten', 'terminal'].forEach((f, i) => {
+      const t = S.tickets.find((x) => x.f === f && x.col === 'ready')
+      t.col = 'build'; t.wt = `${f}-${t.n}`; t.run = 'x' + i
+      S.sessions.push({ id: 'x' + i, auto: true, title: `#${t.n} ${t.title}`, status: 'running', f, n: t.n, model: 'Opus 5.5', time: 'vor 1 Min.', message: '…', wt: t.wt, screen: 'running' })
+    })
+  }
+}
+
+/* ---------- Regeln des Wächters (Q2, Q8, Q9, Q13) ---------- */
+
+const $ = (sel) => document.querySelector(sel)
+function esc(text) { return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) }
+function icon(name, cls = 'ui-icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>` }
+function log(file, text) { S.log.unshift({ file, text }); renderLog() }
+function now() { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+function sessionOf(t) { return t.run ? S.sessions.find((s) => s.id === t.run) : null }
+function columnTitle(id) { return COLUMNS.find((c) => c.id === id).title }
+function featureOrder(f) {
+  const epic = FEATURES[f].epic
+  return [epic ? EPICS.findIndex((e) => e.id === epic) : EPICS.length, f]
+}
+function inScope(t, cfg = S.cfg) {
+  if (cfg.scope === 'all') return true
+  return cfg.picked.includes(t.f) || (FEATURES[t.f].epic && cfg.picked.includes('epic:' + FEATURES[t.f].epic))
+}
+function eligible(t, cfg = S.cfg) { return t.col === cfg.column && inScope(t, cfg) && (t.type === 'task' || t.type === 'bug') && !t.blocked && !t.run && !t.stuck }
+function queue(cfg = S.cfg) {
+  return S.tickets.filter((t) => eligible(t, cfg)).sort((a, b) => {
+    const [ea, fa] = featureOrder(a.f); const [eb, fb] = featureOrder(b.f)
+    return ea - eb || fa.localeCompare(fb) || a.n.localeCompare(b.n)
+  })
+}
+function blockedInTrigger() { return S.tickets.filter((t) => t.col === S.cfg.column && inScope(t) && t.blocked) }
+/* Was dich braucht zuerst (PRODUCT.md, Grundsatz 2). */
+function workingTickets() {
+  const rank = { 'needs-you': 0, running: 1 }
+  return S.tickets.filter((t) => t.run && sessionOf(t) && sessionOf(t).status in rank).sort((a, b) => rank[sessionOf(a).status] - rank[sessionOf(b).status])
+}
+function stuckTickets() { return S.tickets.filter((t) => t.stuck) }
+function busySlots() { return S.sessions.filter((s) => s.auto && s.status === 'running').length }
+function apState() { return !S.on ? 'off' : S.paused ? 'paused' : 'on' }
+function readyText() { const n = queue().length; return n ? `${n} in ${columnTitle(S.cfg.column)}` : `${columnTitle(S.cfg.column)} leer` }
+
+/* ---------- Wächter: holt, solange Plätze frei sind ---------- */
+
+let tickTimer = null
+function schedule() { clearTimeout(tickTimer); tickTimer = setTimeout(tick, 900) }
+function tick() {
+  if (apState() !== 'on') return
+  if (busySlots() >= S.cfg.concurrency) return
+  const t = queue()[0]
+  if (!t) return
+  startTicket(t, false)
+  schedule()
+}
+
+/* manual: „Erneut starten“ – zählt nicht zu den 3 Fehlstarts hintereinander (Vorschlag, siehe README). */
+function startTicket(t, manual) {
+  const name = `${t.f}-${t.n}`
+  const branch = `minimap/${t.f}/${t.n}-${t.title.toLowerCase().normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40)}`
+  const tpl = t.type === 'bug' ? S.cfg.tplBug : S.cfg.tplTask
+  const flags = [S.cfg.model !== 'Standard' ? `--model=${S.cfg.model.toLowerCase()}` : '', S.cfg.effort !== 'Standard' ? `--effort=${S.cfg.effort}` : '', S.cfg.mode !== 'standard' ? `--permission-mode=${S.cfg.mode}` : ''].filter(Boolean).join(' ')
+  if (!t.wt) log('git', `git worktree add --lock -b ${branch} ../Minimap.worktrees/${name} HEAD`)
+  log('Vorbereitung', `npm ci (../Minimap.worktrees/${name})`)
+  if (S.fail) {
+    S.fail = false; syncProto()
+    t.wt = name; t.col = 'build'
+    t.stuck = { word: 'Vorbereitung gescheitert', at: now(), output: NPM_FAIL }
+    S.runs.unshift({ f: t.f, n: t.n, result: 'Vorbereitung gescheitert', start: now(), end: now() })
+    if (!manual) {
+      S.failsInRow++
+      log('Wächter', `Vorbereitung gescheitert: npm ci, Exit 1. ${S.failsInRow} von 3 hintereinander.`)
+      if (S.failsInRow >= 3) { S.paused = '3 Starts gescheitert'; log('Wächter', 'Angehalten: 3 Starts gescheitert.') }
+    }
+    render(); return
+  }
+  if (!manual) S.failsInRow = 0
+  const id = 'n' + S.next++
+  t.col = 'build'; t.wt = name; t.run = id; t.stuck = null
+  log(`../Minimap.worktrees/${name}/.scratch/${t.f}/issues/${t.n}-….md`, `stage: build\nsessions:\n  - ${id}`)
+  log('claude', `claude --bg ${flags} --name="#${t.n} ${t.title}" -- <Vorlage ${tpl}>  (Startordner ../Minimap.worktrees/${name})`)
+  /* Neue Kacheln hinten anfügen: Das Raster verschiebt sich nicht unter dem Zeiger. */
+  S.sessions.push({ id, auto: true, title: `#${t.n} ${t.title}`, status: 'running', f: t.f, n: t.n, model: S.cfg.model === 'Standard' ? 'Opus 5.5' : S.cfg.model + ' 5.5', time: 'gerade', message: t.type === 'bug' ? 'Stelle den Bug nach …' : 'Lese Ticket, Spec und Glossar …', wt: name, screen: 'running', since: 'gerade' })
+  S.runs.unshift({ f: t.f, n: t.n, result: 'läuft', start: now(), end: '' })
+  render()
+}
+
+function runOf(t) { return S.runs.find((r) => r.f === t.f && r.n === t.n && (r.result === 'läuft' || r.result === 'braucht dich')) }
+
+/* Prototyp: was die laufende automatische Session tut. */
+function simulate(what) {
+  const s = S.sessions.find((x) => x.auto && (what === 'answer' ? x.status === 'needs-you' : x.status === 'running'))
+  if (!s) return
+  const t = S.tickets.find((x) => x.run === s.id)
+  const r = t && runOf(t)
+  if (what === 'verify') { s.status = 'free'; s.message = 'Fertig. Das Ticket steht in Verify.'; s.screen = 'verify'; t.col = 'verify'; if (r) { r.result = 'in Prüfung'; r.end = now() }; log(`../Minimap.worktrees/${t.wt}/.scratch/${t.f}/issues/${t.n}-….md`, 'stage: verify  (schreibt die Session)') }
+  if (what === 'red') { s.status = 'free'; s.message = 'Check rot, Ausgabe steht im Ticket.'; s.screen = 'red'; if (r) { r.result = 'Check rot'; r.end = now() } }
+  if (what === 'needs') { s.status = 'needs-you'; s.message = 'Welche Variante soll ich nehmen?'; s.screen = 'needs'; if (r) r.result = 'braucht dich' }
+  if (what === 'answer') { s.status = 'running'; s.message = 'Arbeite mit deiner Antwort weiter …'; s.screen = 'running'; if (r) r.result = 'läuft' }
+  render(); schedule()
+}
+
+/* ---------- Darstellung: Seitenleiste (SidebarViews.vue, SessionTree.vue) ---------- */
+
+function renderSidebar() {
+  const tabs = [['sessions', 'Sessions'], ['explorer', 'Explorer'], ['worktrees', 'Worktrees']]
+  const head = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === 'sessions'}">${label}</button>`).join('')}</div></div>`
+  const views = `<div class="views">
+    <button type="button" class="view-row" aria-current="page"><span class="name">Alle Sessions</span><span class="count">${S.sessions.filter((s) => s.status !== 'ended').length}</span></button>
+    <button type="button" class="view-row"><span class="name">Features</span><span class="count">${Object.keys(FEATURES).length}</span></button>
+  </div>`
+  const groups = new Map()
+  S.sessions.forEach((s) => { if (!groups.has(s.f)) groups.set(s.f, []); groups.get(s.f).push(s) })
+  let rows = ''
+  for (const [f, list] of groups) {
+    rows += `<li><div class="row kind-feature" style="--depth:0"><span class="title">${esc(FEATURES[f].title)}</span></div></li>`
+    list.forEach((s) => {
+      let depth = 1
+      if (s.n) {
+        const t = S.tickets.find((x) => x.f === f && x.n === s.n)
+        rows += `<li><div class="row kind-ticket" style="--depth:1"><span class="number">#${esc(s.n)}</span><span class="title">${esc(t ? t.title : '')}</span></div></li>`
+        depth = 2
+      }
+      rows += `<li><div class="row status-${s.status}" style="--depth:${depth}" title="${esc(STATUS[s.status])}" aria-label="${esc(s.title)}, ${esc(STATUS[s.status])}${s.auto ? ', automatisch' : ''}"><span class="dot"></span><span class="title">${esc(s.title)}</span>${s.auto ? '<span class="place">automatisch</span>' : ''}</div></li>`
+    })
+  }
+  $('#sidebar').innerHTML = head + `<div class="tab-panel" role="tabpanel">${views}<div class="scroller"><ul class="tree">${rows}</ul></div></div>`
+}
+
+/* ---------- Darstellung: Arbeitsfläche (EnvironmentView.vue, OverviewTop.vue, SessionTile.vue) ---------- */
+
+/* Eine Formel für Knopf und Dialog: „n von m läuft“, dann „k in <Spalte>“. */
+function runningText() { return `${busySlots()} von ${S.cfg.concurrency} läuft` }
+
+function apButtonHtml() {
+  const st = apState()
+  if (st === 'off') return `<button type="button" class="button ap-button ap-off" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot aus</span></button>`
+  if (st === 'paused') return `<button type="button" class="button ap-button status-failed" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot <span class="ap-word">angehalten</span></span></button>`
+  const running = busySlots()
+  const parts = running ? [`<span class="ap-word">${runningText()}</span>`, esc(readyText())] : [esc(readyText())]
+  return `<button type="button" class="button ap-button ${running ? 'status-running' : ''}" data-act="open-ap"><span class="ap-dot"></span><span>Autopilot</span><span class="ap-rest">· ${parts.join(' · ')}</span></button>`
+}
+
+function renderWorkspace() {
+  const counts = { 'needs-you': 0, free: 0, running: 0, ended: 0 }
+  S.sessions.forEach((s) => { counts[s.status]++ })
+  const newCard = `<div class="new-card">
+      <button type="button" class="new-session"><span class="new-icon">${icon('plus')}</span>Neue Session<span class="quick-choices">Opus 5.5 · Hoch · Standard</span></button>
+      <div class="new-actions"><button type="button" class="button new-options">Mit Optionen</button><button type="button" class="button new-options">Vorlage wählen …</button></div>
+    </div>`
+  $('#workspace').innerHTML = `<div class="overview">
+    <div class="top">
+      <div class="overview-title"><h1>Sessions</h1>
+        <div class="list-buttons">${apButtonHtml()}<button type="button" class="button">Beendet <span class="count">(4)</span></button><button type="button" class="button" disabled>Archiv <span class="count">(0)</span></button></div>
+      </div>
+      <ul class="counts">${Object.entries(counts).map(([k, n]) => `<li class="status-${k}"><span class="status-dot"></span><strong>${n}</strong> ${STATUS[k]}</li>`).join('')}</ul>
+    </div>
+    <div class="raster">${newCard}${S.sessions.map(tileHtml).join('')}</div>
+  </div>`
+}
+
+function tileHtml(s) {
+  const wt = s.wt ? `<span class="wt-fact" title="Worktree ${esc(s.wt)}">${icon('branch')}<span class="wt-name">${esc(s.wt)}</span></span>` : '<span></span>'
+  const origin = s.auto ? `<p class="location">${icon('terminal')}CLI · Hintergrund · automatisch</p>` : '<p class="location">App</p>'
+  const ticket = s.n ? `<span class="ticket">${esc(s.f)} #${esc(s.n)}</span>` : ''
+  return `<article class="session status-${s.status}">
+    <div class="heading"><h2 class="title"><button type="button" class="open-session"><span class="text">${esc(s.title)}</span></button></h2></div>
+    <p class="facts"><span class="status-word">${STATUS[s.status]}</span>${wt}<span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
+    <p class="message">${esc(s.message)}</p>
+    <div class="live"><pre class="screen">${(SCREENS[s.screen] || []).join('\n')}</pre></div>
+    <div class="tile-meta">${origin}${ticket}</div>
+  </article>`
+}
+
+function renderStatusBar() {
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}<span>${esc(MAIN_BRANCH)}</span></span><span class="spacer"></span><span>Claude Code 2.1.340</span>`
+}
+function renderLog() {
+  $('#write-log').innerHTML = S.log.length ? S.log.map((e) => `<li><div class="file">${esc(e.file)}</div><pre>${esc(e.text)}</pre></li>`).join('') : '<li><pre>Noch nichts.</pre></li>'
+}
+
+/* ---------- Dialog „Autopilot“ ---------- */
+
+function openAp(tab) {
+  S.dialog = { tab: tab || 'tickets', search: '', blockedOpen: false, outputs: {}, retrying: null }
+  renderDialog()
+  const d = $('#dialog')
+  if (!d.open) d.showModal()
+  /* Fokus auf den Reiter, ohne Fokusring nach einem Mausklick. */
+  $(`#tab-${S.dialog.tab}`).focus({ focusVisible: false })
+}
+function closeAp() { S.dialog = null; S.draft = null; const d = $('#dialog'); if (d.open) d.close() }
+
+function subtitleHtml() {
+  const st = apState()
+  if (st === 'off') return '<span class="on-word">aus</span>'
+  if (st === 'paused') return `<span class="status-failed"><span class="status-word">angehalten</span></span> · ${esc(S.paused)}`
+  const running = busySlots()
+  return `<span class="on-word">an</span> · ${running ? `<span class="status-running"><span class="status-word">${runningText()}</span></span>` : runningText()} · ${esc(readyText())}`
+}
+
+function ticketRow(t, right, after, cls = '') {
+  return `<li><div class="ap-row ${cls}"><span class="ticket-id">${esc(t.f)} #${esc(t.n)}</span><span class="ticket-title" title="${esc(t.title)}">${esc(t.title)}${t.type === 'bug' ? '<span class="chip">Bug</span>' : ''}</span><span class="right">${right || ''}</span></div>${after || ''}</li>`
+}
+function wtHtml(name) { return `<span class="wt">${icon('branch')}<span class="wt-name">${esc(name)}</span></span>` }
+const FAILED = ['Vorbereitung gescheitert', 'Start gescheitert', 'Check rot']
+function resultHtml(result) {
+  if (result === 'läuft') return `<span class="status-running"><span class="status-word">läuft</span></span>`
+  if (result === 'braucht dich') return `<span class="status-needs-you"><span class="status-word">braucht dich</span></span>`
+  if (FAILED.includes(result)) return `<span class="status-failed"><span class="status-word">${esc(result)}</span></span>`
+  return `<span>${esc(result)}</span>`
+}
+
+function ticketsTab() {
+  const working = workingTickets()
+  const stuck = stuckTickets()
+  const q = queue()
+  const blocked = blockedInTrigger()
+  const col = columnTitle(S.cfg.column)
+  const key = (t) => `${t.f}/${t.n}`
+  const stuckRows = stuck.map((t) => {
+    const open = !!S.dialog.outputs[key(t)]
+    const busy = S.dialog.retrying === key(t)
+    const right = `${resultHtml(t.stuck.word)}<time>${esc(t.stuck.at)}</time>${wtHtml(t.wt)}
+      <span class="push"><button type="button" class="button quiet output-toggle" data-output="${esc(key(t))}" aria-expanded="${open}" aria-controls="out-${esc(t.f)}-${esc(t.n)}">Ausgabe${icon('down')}</button>
+      <button type="button" class="button" data-retry="${esc(key(t))}"${busy ? ' disabled' : ''}>${busy ? 'Startet …' : 'Erneut starten'}</button></span>`
+    return ticketRow(t, right, open ? `<pre class="ap-output" id="out-${esc(t.f)}-${esc(t.n)}">${esc(t.stuck.output)}</pre>` : '', 'stacked')
+  }).join('')
+  const workRows = working.map((t) => { const s = sessionOf(t); return ticketRow(t, `<span class="status-${s.status}"><span class="status-word">${STATUS[s.status]}</span></span>${s.since ? `<time>${esc(s.since)}</time>` : ''}${wtHtml(t.wt)}<button type="button" class="button">Öffnen</button>`) }).join('')
+  const nextRows = q.map((t) => ticketRow(t, '')).join('')
+  const blockedRows = blocked.map((t) => ticketRow(t, `blockiert durch ${esc(t.blocked)}`)).join('')
+  /* Nur abgeschlossene Läufe, die oben nicht schon stehen. */
+  const shown = new Set([...working, ...stuck].map(key))
+  const done = S.runs.filter((r) => r.end && !shown.has(key(r)))
+  const runsRows = done.slice(0, 8).map((r) => {
+    const t = S.tickets.find((x) => x.f === r.f && x.n === r.n) || { f: r.f, n: r.n, title: r.title || '', type: 'task' }
+    return ticketRow(t, `${resultHtml(r.result)}<time>${esc(r.start)}–${esc(r.end)}</time>`)
+  }).join('')
+  return `
+    ${stuck.length ? `<section class="group" aria-labelledby="h-stuck"><h2 id="h-stuck">Hängengeblieben <span class="n">(${stuck.length})</span></h2><ul class="ap-list">${stuckRows}</ul></section>` : ''}
+    <section class="group" aria-labelledby="h-work"><h2 id="h-work">In Arbeit <span class="n">(${working.length})</span></h2>${working.length ? `<ul class="ap-list">${workRows}</ul>` : '<p class="ap-empty">Keine.</p>'}</section>
+    <section class="group" aria-labelledby="h-next"><h2 id="h-next">Als Nächstes aus ${esc(col)} <span class="n">(${q.length})</span></h2>${q.length ? `<ul class="ap-list scroll">${nextRows}</ul>` : `<p class="ap-empty">${esc(col)} leer.</p>`}</section>
+    ${blocked.length ? `<details class="group" id="blocked"${S.dialog.blockedOpen ? ' open' : ''}><summary><h2>Blockiert <span class="n">(${blocked.length})</span></h2>${icon('down')}</summary><ul class="ap-list">${blockedRows}</ul></details>` : ''}
+    <section class="group" aria-labelledby="h-runs"><h2 id="h-runs">Letzte Läufe</h2>${done.length ? `<ul class="ap-list">${runsRows}</ul>` : '<p class="ap-empty">Keine.</p>'}</section>`
+}
+
+function options(list, value) { return list.map((x) => { const [v, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(l)}</option>` }).join('') }
+function templateOptions(groups, value) { return Object.entries(groups).map(([src, list]) => `<optgroup label="${esc(src)}">${options(list, value)}</optgroup>`).join('') }
+
+function pickedFeatures(cfg) { return Object.keys(FEATURES).filter((f) => cfg.picked.includes(f) || (FEATURES[f].epic && cfg.picked.includes('epic:' + FEATURES[f].epic))) }
+
+function featurePickHtml(d) {
+  const q = S.dialog.search.toLowerCase()
+  const match = (f) => !q || FEATURES[f].title.toLowerCase().includes(q) || f.includes(q)
+  let html = ''
+  EPICS.forEach((e) => {
+    const members = Object.keys(FEATURES).filter((f) => FEATURES[f].epic === e.id && match(f))
+    if (!members.length && q && !e.title.toLowerCase().includes(q)) return
+    const epicOn = d.picked.includes('epic:' + e.id)
+    html += `<div class="pick-group">Epic</div><label class="epic"><input type="checkbox" data-pick="epic:${e.id}"${epicOn ? ' checked' : ''}> ${esc(e.title)}</label>`
+    html += members.map((f) => `<label class="in-epic"><input type="checkbox" data-pick="${f}"${epicOn || d.picked.includes(f) ? ' checked' : ''}> ${esc(FEATURES[f].title)}</label>`).join('')
+  })
+  const loose = Object.keys(FEATURES).filter((f) => !FEATURES[f].epic && match(f))
+  if (loose.length) html += `<div class="pick-group">Ohne Epic</div>` + loose.map((f) => `<label><input type="checkbox" data-pick="${f}"${d.picked.includes(f) ? ' checked' : ''}> ${esc(FEATURES[f].title)}</label>`).join('')
+  return `<div class="feature-pick">
+    <div class="pick-head"><input type="text" id="pick-search" placeholder="Features suchen" value="${esc(S.dialog.search)}" aria-label="Features suchen"><span class="pick-count">${pickedFeatures(d).length} ausgewählt · ${queue(d).length} in ${esc(columnTitle(d.column))}</span></div>
+    <div class="pick-list" id="pick-list">${html || '<p class="ap-empty">Kein Feature passt.</p>'}</div>
+  </div>`
+}
+
+function draft() { if (!S.draft) S.draft = { ...S.cfg, picked: [...S.cfg.picked] }; return S.draft }
+function dirty() { return !!S.draft && JSON.stringify(S.draft) !== JSON.stringify(S.cfg) }
+
+function settingsTab() {
+  const d = draft()
+  return `
+    <section class="group"><h2>Abholen</h2>
+      <div class="pair-narrow">
+        <label class="dfield"><span class="caption">Aus Spalte</span><select id="cfg-column" data-cfg="column">${options(TRIGGER_COLUMNS.map((id) => [id, columnTitle(id)]), d.column)}</select></label>
+        <label class="dfield"><span class="caption">Gleichzeitig</span><select id="cfg-concurrency" data-cfg="concurrency">${options(['1', '2', '3', '4'], String(d.concurrency))}</select></label>
+      </div>
+      <div class="dfield"><span class="caption" id="scope-caption">Features</span>
+        <div class="radio-row" role="radiogroup" aria-labelledby="scope-caption">
+          <label><input type="radio" id="scope-all" name="scope" value="all"${d.scope === 'all' ? ' checked' : ''}> Alle</label>
+          <label><input type="radio" id="scope-picked" name="scope" value="picked"${d.scope === 'picked' ? ' checked' : ''}> Ausgewählte</label>
+        </div>
+      </div>
+      ${d.scope === 'picked' ? featurePickHtml(d) : ''}
+    </section>
+    <section class="group"><h2>Vorlagen</h2>
+      <div class="pair-narrow">
+        <label class="dfield"><span class="caption">Aufgabe</span><select id="cfg-tplTask" data-cfg="tplTask">${templateOptions(TEMPLATES.task, d.tplTask)}</select></label>
+        <label class="dfield"><span class="caption">Bug</span><select id="cfg-tplBug" data-cfg="tplBug">${templateOptions(TEMPLATES.bug, d.tplBug)}</select></label>
+      </div>
+    </section>
+    <section class="group"><h2>Session</h2>
+      <div class="triple">
+        <label class="dfield"><span class="caption">Modell</span><select id="cfg-model" data-cfg="model">${options(MODELS, d.model)}</select></label>
+        <label class="dfield"><span class="caption">Aufwand (Effort)</span><select id="cfg-effort" data-cfg="effort">${options(EFFORTS, d.effort)}</select></label>
+        <label class="dfield"><span class="caption">Berechtigungsmodus</span><select id="cfg-mode" data-cfg="mode">${options(MODES, d.mode)}</select></label>
+      </div>
+    </section>`
+}
+
+function footerHtml() {
+  const st = apState()
+  const changed = S.dialog.tab === 'settings' && dirty()
+  /* Höchstens ein Hauptknopf: Bei ungespeicherten Einstellungen ist es „Übernehmen“. */
+  const primary = changed ? '' : ' primary'
+  const toggle = st === 'off' ? `<button type="button" class="button${primary}" data-act="ap-on">Einschalten</button>`
+    : st === 'paused' ? `<button type="button" class="button${primary}" data-act="ap-resume">Fortsetzen</button><button type="button" class="button" data-act="ap-off">Ausschalten</button>`
+    : '<button type="button" class="button" data-act="ap-off">Ausschalten</button>'
+  const right = changed ? '<button type="button" class="button" data-act="discard">Verwerfen</button><button type="button" class="button primary" data-act="apply">Übernehmen</button>' : '<button type="button" class="button" data-act="close-ap">Schließen</button>'
+  return `<span class="left">${toggle}</span>${right}`
+}
+
+/* Baut den Dialog neu und behält dabei Fokus und Scrollstand. */
+function renderDialog() {
+  if (!S.dialog) return
+  const tabs = [['tickets', 'Tickets'], ['settings', 'Einstellungen']]
+  const active = document.activeElement
+  const focusSel = active && $('#dialog').contains(active) ? (active.id ? '#' + active.id : active.dataset.act ? `[data-act="${active.dataset.act}"]` : active.dataset.retry ? `[data-retry="${active.dataset.retry}"]` : active.dataset.output ? `[data-output="${active.dataset.output}"]` : active.dataset.pick ? `[data-pick="${active.dataset.pick}"]` : null) : null
+  const bodyScroll = $('#dialog .dialog-body') ? $('#dialog .dialog-body').scrollTop : 0
+  const pickScroll = $('#pick-list') ? $('#pick-list').scrollTop : 0
+  $('#dialog').innerHTML = `
+    <div class="dialog-heading"><div class="heading-text"><h1 id="ap-title">Autopilot</h1><p class="subtitle">${subtitleHtml()}</p></div><button type="button" class="button quiet close" data-act="close-ap" aria-label="Schließen">${icon('close')}</button></div>
+    <div class="config-tabs" role="tablist" aria-label="Autopilot">${tabs.map(([id, l]) => `<button type="button" role="tab" id="tab-${id}" aria-selected="${S.dialog.tab === id}" aria-controls="ap-panel" tabindex="${S.dialog.tab === id ? 0 : -1}" data-tab="${id}">${l}</button>`).join('')}</div>
+    <div class="dialog-body" id="ap-panel" role="tabpanel" aria-labelledby="tab-${S.dialog.tab}">${S.dialog.tab === 'tickets' ? ticketsTab() : settingsTab()}</div>
+    <div class="actions">${footerHtml()}</div>`
+  $('#dialog .dialog-body').scrollTop = bodyScroll
+  if ($('#pick-list')) $('#pick-list').scrollTop = pickScroll
+  if (focusSel) {
+    const el = $('#dialog').querySelector(focusSel)
+    if (el) { el.focus({ preventScroll: true }); if (el.id === 'pick-search') el.setSelectionRange(el.value.length, el.value.length) }
+  }
+}
+
+function render() {
+  renderSidebar()
+  renderWorkspace()
+  renderStatusBar()
+  renderLog()
+  renderDialog()
+  syncProto()
+}
+
+/* ---------- Ereignisse ---------- */
+
+document.addEventListener('click', (event) => {
+  const el = event.target.closest('[data-act], [data-tab], [data-retry], [data-output]')
+  if (!el) return
+  if (el.dataset.tab && el.closest('#dialog')) { S.dialog.tab = el.dataset.tab; renderDialog(); $(`#tab-${el.dataset.tab}`).focus(); return }
+  if (el.dataset.output) { S.dialog.outputs[el.dataset.output] = !S.dialog.outputs[el.dataset.output]; renderDialog(); return }
+  if (el.dataset.retry) {
+    const [f, n] = el.dataset.retry.split('/')
+    const t = S.tickets.find((x) => x.f === f && x.n === n)
+    S.dialog.retrying = el.dataset.retry
+    renderDialog()
+    log('Wächter', `Erneut starten im vorhandenen Worktree ${t.wt}`)
+    setTimeout(() => { if (S.dialog) S.dialog.retrying = null; startTicket(t, true) }, 700)
+    return
+  }
+  switch (el.dataset.act) {
+    case 'open-ap': openAp(); break
+    case 'close-ap': closeAp(); break
+    case 'ap-on': S.on = true; S.paused = null; S.failsInRow = 0; log('Benutzerdatenordner/autopilot.json', 'on: true'); render(); schedule(); break
+    case 'ap-off': S.on = false; S.paused = null; clearTimeout(tickTimer); log('Benutzerdatenordner/autopilot.json', 'on: false  (laufende Sessions laufen weiter)'); render(); break
+    case 'ap-resume': S.paused = null; S.failsInRow = 0; log('Wächter', 'Fortgesetzt.'); render(); schedule(); break
+    case 'discard': S.draft = null; renderDialog(); break
+    case 'apply': {
+      const changes = Object.keys(S.draft).filter((k) => JSON.stringify(S.draft[k]) !== JSON.stringify(S.cfg[k]))
+      log('Benutzerdatenordner/autopilot.json', changes.map((k) => `${k}: ${JSON.stringify(S.draft[k])}`).join('\n'))
+      S.cfg = { ...S.draft, picked: [...S.draft.picked] }; S.draft = null
+      render(); schedule()
+      break
+    }
+  }
+})
+$('#dialog').addEventListener('close', () => { S.dialog = null; S.draft = null })
+$('#dialog').addEventListener('toggle', (event) => { if (event.target.id === 'blocked' && S.dialog) S.dialog.blockedOpen = event.target.open }, true)
+$('#dialog').addEventListener('keydown', (event) => {
+  const tab = event.target.closest('[role="tab"]')
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  S.dialog.tab = S.dialog.tab === 'tickets' ? 'settings' : 'tickets'
+  if (event.key === 'Home') S.dialog.tab = 'tickets'
+  if (event.key === 'End') S.dialog.tab = 'settings'
+  renderDialog(); $(`#tab-${S.dialog.tab}`).focus()
+})
+$('#dialog').addEventListener('change', (event) => {
+  const el = event.target
+  const d = draft()
+  if (el.dataset.cfg) d[el.dataset.cfg] = el.dataset.cfg === 'concurrency' ? Number(el.value) : el.value
+  if (el.name === 'scope') d.scope = el.value
+  if (el.dataset.pick) {
+    const p = el.dataset.pick
+    const epic = FEATURES[p] && FEATURES[p].epic
+    if (!el.checked && epic && d.picked.includes('epic:' + epic)) {
+      /* Ein Feature aus einem gewählten Epic abwählen: Das Epic wird zur Auswahl seiner übrigen Features. */
+      d.picked = d.picked.filter((x) => x !== 'epic:' + epic).concat(Object.keys(FEATURES).filter((f) => FEATURES[f].epic === epic && f !== p))
+    } else if (el.checked) {
+      d.picked = [...new Set([...d.picked, p])]
+      if (p.startsWith('epic:')) d.picked = d.picked.filter((f) => !(FEATURES[f] && FEATURES[f].epic === p.slice(5)))
+    } else d.picked = d.picked.filter((x) => x !== p)
+  }
+  renderDialog()
+})
+$('#dialog').addEventListener('input', (event) => {
+  if (event.target.id === 'pick-search') { S.dialog.search = event.target.value; renderDialog() }
+})
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+
+function syncProto() { $('#opt-fail').checked = S.fail; $('#opt-stress').checked = S.stress }
+function setPanel(open) { $('#proto-panel').hidden = !open; $('#proto-toggle').setAttribute('aria-expanded', String(open)) }
+$('#proto-toggle').addEventListener('click', () => setPanel($('#proto-panel').hidden))
+$('#proto-close').addEventListener('click', () => setPanel(false))
+$('#proto-reset').addEventListener('click', () => { clearTimeout(tickTimer); closeAp(); resetState(false); history.replaceState(null, '', location.pathname); render() })
+$('#opt-fail').addEventListener('change', (e) => { S.fail = e.target.checked })
+$('#opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; resetState(true); render() })
+document.querySelectorAll('[data-sim]').forEach((b) => b.addEventListener('click', () => simulate(b.dataset.sim)))
+document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => jump(b.dataset.jump)))
+
+function makePaused() {
+  S.paused = '3 Starts gescheitert'
+  ;[['codebase-quality', '09', '10:43'], ['codebase-quality', '10', '10:44']].forEach(([f, n, at]) => {
+    const t = S.tickets.find((x) => x.f === f && x.n === n)
+    t.col = 'build'; t.wt = `${f}-${n}`; t.stuck = { word: 'Vorbereitung gescheitert', at, output: NPM_FAIL }
+    S.runs.unshift({ f, n, result: 'Vorbereitung gescheitert', start: at, end: at })
+  })
+}
+
+function jump(where) {
+  clearTimeout(tickTimer)
+  if (where === 'off') { closeAp(); S.on = false; S.paused = null }
+  if (where === 'on') { closeAp(); S.on = true; S.paused = null }
+  if (where === 'paused') { closeAp(); S.on = true; if (!S.paused) makePaused() }
+  render()
+  if (where === 'tickets') openAp('tickets')
+  if (where === 'settings') openAp('settings')
+}
+
+function applyHash() {
+  const opts = {}
+  location.hash.replace(/^#/, '').split('&').filter(Boolean).forEach((p) => { const [k, v] = p.split('='); opts[k] = v === undefined ? true : decodeURIComponent(v) })
+  S.stress = !!opts.stress
+  S.fail = !!opts.fail
+  resetState(true)
+  if (opts.off) S.on = false
+  if (opts.paused) makePaused()
+  if (opts.scope === 'picked') { S.cfg.scope = 'picked'; S.cfg.picked = ['epic:agentic-development', 'codebase-quality'] }
+  render()
+  if (opts.panel) setPanel(true)
+  if (opts.dialog) openAp(opts.dialog === 'settings' ? 'settings' : 'tickets')
+  if (opts.output && S.dialog) { S.dialog.outputs['app-rahmen/32'] = true; renderDialog() }
+  if (opts.blocked && S.dialog) { S.dialog.blockedOpen = true; renderDialog() }
+}
+
+window.addEventListener('hashchange', () => { clearTimeout(tickTimer); closeAp(); applyHash() })
+applyHash()
+</script>
+</body>
+</html>

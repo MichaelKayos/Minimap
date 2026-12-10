@@ -128,9 +128,11 @@ function pieces(text: string, { emit, exit }: Script): void {
 function bytewise(text: string, { emit, exit }: Script): void {
   const decoder = new StringDecoder('utf8')
   const bytes = [...Buffer.from(text, 'utf8')]
-  bytes.forEach((byte, index) => later(() => {
-    const decoded = decoder.write(Buffer.from([byte]))
-    if (decoded) emit(decoded)
-  }, index * 5))
+  bytes.forEach((byte, index) =>
+    later(() => {
+      const decoded = decoder.write(Buffer.from([byte]))
+      if (decoded) emit(decoded)
+    }, index * 5)
+  )
   later(() => exit(0), bytes.length * 5)
 }

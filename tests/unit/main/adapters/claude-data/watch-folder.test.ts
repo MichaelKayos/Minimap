@@ -2,34 +2,27 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileWatch, FileWatcher, WatchEvent, WatchRule } from '../../../../../src/main/ports/file-watcher'
-import { watchFolder } from '../../../../../src/main/adapters/claude-data/watch-folder'
+import type { FileWatch, WatchEvent, WatchRule } from '@src/main/ports/file-watcher'
+import { fakeFileWatcher, type FakeFileWatcher } from '@tests/fakes/file-watcher'
+import { watchFolder } from '@src/main/adapters/claude-data/watch-folder'
 
 let root: string
-let on: (event: WatchEvent) => void
-let watchedRule: WatchRule | undefined
-/** Ob der Griff des Wächters geschlossen wurde. */
-let portClosed = false
+/** Der Wächter, von Hand bedient: `ready` meldet der Test selbst. */
+let fake: FakeFileWatcher
+/** Meldet ein Ereignis an die jüngste Beobachtung. */
+const on = (event: WatchEvent): void => fake.watches.at(-1)?.emit(event)
 let updates: { parts: string[]; removed: boolean; size?: number | bigint }[]
 const changed = vi.fn()
 const logger = { error: vi.fn(), info: vi.fn() }
 
-/** Der Wächter, von Hand bedient. */
-const files: FileWatcher = {
-  watch(_root, given, listener) {
-    watchedRule = given
-    on = listener
-    portClosed = false
-    return {
-      close: () => {
-        portClosed = true
-      }
-    }
-  }
-}
-
 /** Tiefe 0 die Projekte, darin nur `.jsonl` und der Ordner `keep`. */
-const rule: WatchRule = { depth: 1, keep: [{ depth: 1, suffix: '.jsonl' }, { depth: 1, name: 'keep' }] }
+const rule: WatchRule = {
+  depth: 1,
+  keep: [
+    { depth: 1, suffix: '.jsonl' },
+    { depth: 1, name: 'keep' }
+  ]
+}
 
 const start = (): Promise<FileWatch> =>
   watchFolder(
@@ -43,11 +36,12 @@ const start = (): Promise<FileWatch> =>
     },
     changed,
     logger,
-    files
+    fake
   )
 
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-folder-')))
+  fake = fakeFileWatcher({ ready: false })
   updates = []
   changed.mockReset()
 })
@@ -82,7 +76,7 @@ describe('watchFolder', () => {
       on({ kind: 'ready' })
       await started
 
-      expect(watchedRule?.followLinks).toBe(true)
+      expect(fake.watches[0]?.rule.followLinks).toBe(true)
       expect(updates).toEqual([{ parts: ['p', 'a.jsonl'], removed: false, size: 1 }])
     } finally {
       await rm(elsewhere, { recursive: true, force: true })
@@ -161,7 +155,7 @@ describe('watchFolder', () => {
     on({ kind: 'ready' })
     const watch = await started
     watch.close()
-    expect(portClosed).toBe(true)
+    expect(fake.watches[0]?.closed).toBe(true)
 
     await mkdir(join(root, 'p'))
     await writeFile(join(root, 'p', 'a.jsonl'), '1')

@@ -1,12 +1,13 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { feature } from '../../../../builders'
-import type { FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
+import { feature } from '@tests/unit/builders'
+import type { FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket, TicketChange } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
@@ -28,7 +29,7 @@ async function openDetails(number: string, options: Parameters<typeof openBoard>
 
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
     const before = workflow.tickets.find((one) => one.path === at)!
     return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
@@ -37,18 +38,35 @@ function saves(api: FakeApi): void {
 
 function applied(before: Ticket, change: TicketChange): Ticket {
   switch (change.kind) {
-    case 'stage': return { ...before, stage: change.stage }
-    case 'criterion': return { ...before, criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one)) }
-    case 'resolve': return { ...before, status: 'resolved', resolvedFrom: before.status }
-    case 'reopen': return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
-    case 'archive': return { ...before, status: 'archived', archivedFrom: before.status }
-    case 'restore': return { ...before, status: before.archivedFrom, archivedFrom: '' }
-    default: return before
+    case 'stage':
+      return { ...before, stage: change.stage }
+    case 'criterion':
+      return {
+        ...before,
+        criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one))
+      }
+    case 'resolve':
+      return { ...before, status: 'resolved', resolvedFrom: before.status }
+    case 'reopen':
+      return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
+    case 'archive':
+      return { ...before, status: 'archived', archivedFrom: before.status }
+    case 'restore':
+      return { ...before, status: before.archivedFrom, archivedFrom: '' }
+    case 'addCriterion':
+    case 'addReference':
+    case 'linkSession':
+    case 'unlinkSession':
+    case 'removeCriterion':
+    case 'removeReference':
+    case 'status':
+      return before
   }
 }
 
 const select = (wrapper: VueWrapper) => wrapper.get('#ticket-column').element as HTMLSelectElement
-const button = (wrapper: VueWrapper, label: string) => wrapper.findAll('button').find((one) => one.text().includes(label))
+const button = (wrapper: VueWrapper, label: string) =>
+  wrapper.findAll('button').find((one) => one.text().includes(label))
 const closeButton = (wrapper: VueWrapper) => button(wrapper, 'Ticket schließen')!
 
 describe('TicketDetails', () => {
@@ -57,7 +75,13 @@ describe('TicketDetails', () => {
     expect(wrapper.get('h2').text()).toBe('#02 Zwei')
     expect(wrapper.get('.status-comment').text()).toBe('mit Kommentar')
     expect(select(wrapper).value).toBe('ready')
-    expect([...select(wrapper).options].map((option) => option.value)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect([...select(wrapper).options].map((option) => option.value)).toEqual([
+      'inbox',
+      'clarify',
+      'ready',
+      'build',
+      'verify'
+    ])
     expect(wrapper.get('#ticket-criteria').text()).toBe('Abnahmekriterien')
     expect(wrapper.find('.read-only').exists()).toBe(false)
   })
@@ -67,7 +91,11 @@ describe('TicketDetails', () => {
     saves(api)
     await wrapper.get('#ticket-column').setValue('build')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'build' }
+    })
     expect(select(wrapper).value).toBe('build')
     // Der Hinweis bietet „Rückgängig“ an.
     expect(wrapper.get('.ticket-notice').text()).toContain('#02 ist jetzt in „Bauen“.')
@@ -76,20 +104,28 @@ describe('TicketDetails', () => {
 
   it('scheitert das Speichern, nennt es den Grund und zeigt wieder die Spalte aus der Datei', async () => {
     const { wrapper, api } = await openDetails('02')
-    api.workflow.update.mockResolvedValue({ kind: 'failed', message: 'EACCES: permission denied' } as never)
+    api.workflow.update.mockResolvedValue({
+      kind: 'failed',
+      reason: 'denied',
+      entry: '.scratch/alpha/issues/02-t.md'
+    } as never)
     await wrapper.get('#ticket-column').setValue('verify')
     await flushPromises()
     const notice = wrapper.get('.ticket-notice.error')
     expect(notice.attributes('role')).toBe('alert')
     expect(notice.text()).toContain('Speichern gescheitert')
-    expect(notice.text()).toContain('EACCES')
+    expect(notice.text()).toContain('Dafür fehlen die Rechte.')
     expect(select(wrapper).value).toBe('ready')
     // Erneut versuchen schreibt dieselbe Änderung.
     api.workflow.update.mockClear()
     saves(api)
     await button(wrapper, 'Erneut speichern')!.trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'verify' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'verify' }
+    })
   })
 
   it('erkennt eine parallele Änderung und wendet sie auf dem neuen Stand an', async () => {
@@ -103,17 +139,21 @@ describe('TicketDetails', () => {
     expect((wrapper.get('.criteria li:nth-child(1) input').element as HTMLInputElement).checked).toBe(false)
 
     // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen Hinweiskasten.
-    workflow.openTicket(path('03'))
+    useWorkflowNavigationStore().openTicket(path('03'))
     await flushPromises()
     expect(wrapper.get('h2').text()).toContain('#03 Drei')
     expect(wrapper.find('.notices').exists()).toBe(false)
 
-    workflow.openTicket(path('02'))
+    useWorkflowNavigationStore().openTicket(path('02'))
     await flushPromises()
     saves(api)
     await button(wrapper, 'Auf neuem Stand anwenden')!.trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h-neu', change: { kind: 'criterion', index: 0, label: 'a', checked: true } })
+    expect(api.workflow.update).toHaveBeenLastCalledWith({
+      path: path('02'),
+      hash: 'h-neu',
+      change: { kind: 'criterion', index: 0, label: 'a', checked: true }
+    })
     expect(wrapper.find('.ticket-notice.error').exists()).toBe(false)
   })
 
@@ -151,7 +191,9 @@ describe('TicketDetails', () => {
   })
 
   it('„Wieder öffnen“ nennt den Status vor dem Schließen', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one))
+    const tickets = standardTickets().map((one) =>
+      one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one
+    )
     const { wrapper } = await openDetails('01', { tickets })
     expect(button(wrapper, 'Wieder öffnen')!.attributes('title')).toContain('ready-for-agent')
     expect(closeButton(wrapper)).toBeUndefined()
@@ -163,7 +205,9 @@ describe('TicketDetails', () => {
     const fields = wrapper.get('.fields').text()
     expect(fields).toContain('Klären')
     // Warum es keine Auswahl gibt, steht im Tooltip, nicht als Satz darunter.
-    expect(wrapper.get('.fields .value').attributes('title')).toBe('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.')
+    expect(wrapper.get('.fields .value').attributes('title')).toBe(
+      'Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.'
+    )
     // Das Statuswort ist ein Menü, der Blocker fehlt als Ticket.
     expect(wrapper.get('button.status-toggle').text()).toContain('wartet auf Angaben')
     expect(wrapper.get('.blockers').text()).toContain('#09')
@@ -212,18 +256,22 @@ describe('TicketDetails', () => {
   it('fügt ein Kriterium an und leert das Feld', async () => {
     const { wrapper, api } = await openDetails('02')
     api.workflow.update.mockImplementation(({ path: at }: { path: string }) =>
-      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! }))
+      Promise.resolve({ kind: 'saved', ticket: useWorkflowStateStore().tickets.find((one) => one.path === at)! })
+    )
     await wrapper.get('#ticket-new-criterion').setValue('  c  ')
     await wrapper.get('form.manual').trigger('submit')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'addCriterion', label: 'c' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'addCriterion', label: 'c' }
+    })
     expect((wrapper.get('#ticket-new-criterion').element as HTMLInputElement).value).toBe('')
   })
 
   it('„Als Datei öffnen“ zeigt die Ticketdatei in der Vorschau; Esc schließt die Details', async () => {
     const { wrapper, workflow } = await openDetails('02')
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     expect(wrapper.find('.head-actions [aria-label^="Ticketdatei"]').exists()).toBe(false)
     await wrapper.get('button.open-file').trigger('click')
     expect(show).toHaveBeenCalledWith(path('02'))
@@ -234,7 +282,10 @@ describe('TicketDetails', () => {
 
   it('ein Pfad außerhalb erscheint als Hinweis, nicht als Fehler', async () => {
     const { wrapper } = await openDetails('02')
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('../draussen.md')
     await wrapper.get('#ticket-reference-path').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()

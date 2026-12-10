@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { CreateResult } from '../../../../../../src/shared/workflow/model'
-import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
+import { ticket } from '@tests/unit/builders'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CreateResult } from '@src/shared/workflow/model'
+import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 
 interface Options {
   bug?: boolean
@@ -18,12 +21,18 @@ function mountDialog({ bug, config, choice, createTicket }: Options = {}) {
     featureId: 'alpha',
     snapshot: { tickets: [ticket({ number: '01' }), ticket({ number: '03', path: '.scratch/alpha/issues/03-x.md' })] }
   })
-  seeded.workflow.sessionChoice = { ticket: choice?.ticket, bug: choice?.bug }
-  const opened = vi.spyOn(seeded.workflow, 'openCreated').mockImplementation(() => undefined)
+  const settings = useSettingsStore(seeded.pinia)
+  settings.values = { ...settings.values, workflowTicketSession: choice?.ticket, workflowBugSession: choice?.bug }
+  const opened = vi.spyOn(useWorkflowBoardStore(seeded.pinia), 'openCreated').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewTicketDialog, {
     props: bug === undefined ? {} : { bug },
     pinia: seeded.pinia,
-    api: { workflow: { createTicket: createTicket ?? (() => Promise.resolve({ kind: 'created', path: '.scratch/alpha/issues/04-vier.md' })) } },
+    api: {
+      workflow: {
+        createTicket:
+          createTicket ?? (() => Promise.resolve({ kind: 'created', path: '.scratch/alpha/issues/04-vier.md' }))
+      }
+    },
     attach: true
   })
   return { ...mounted, ...seeded, opened }
@@ -52,7 +61,9 @@ describe('NewTicketDialog: Ticket', () => {
     expect(wrapper.find('option[value="bug"]').exists()).toBe(false)
     expect(wrapper.get('#new-ticket-type-hint').text()).toBe('Etwas bauen oder ändern, mit Abnahmekriterien.')
     await wrapper.get('select').setValue('research')
-    expect(wrapper.get('#new-ticket-type-hint').text()).toBe('Ein Agent liest Primärquellen, das Ergebnis kommt nach research/.')
+    expect(wrapper.get('#new-ticket-type-hint').text()).toBe(
+      'Ein Agent liest Primärquellen, das Ergebnis kommt nach research/.'
+    )
     wrapper.unmount()
   })
 
@@ -75,9 +86,18 @@ describe('NewTicketDialog: Ticket', () => {
     await wrapper.get('textarea').setValue('Neu aus dem Board.')
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.createTicket).toHaveBeenCalledWith({ feature: 'alpha', title: 'Vier', type: 'task', description: 'Neu aus dem Board.' })
+    expect(api.workflow.createTicket).toHaveBeenCalledWith({
+      feature: 'alpha',
+      title: 'Vier',
+      type: 'task',
+      description: 'Neu aus dem Board.'
+    })
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(opened).toHaveBeenCalledWith('.scratch/alpha/issues/04-vier.md', 'Ticket .scratch/alpha/issues/04-vier.md angelegt.', { entry: 'new-ticket', choice: undefined })
+    expect(opened).toHaveBeenCalledWith(
+      '.scratch/alpha/issues/04-vier.md',
+      'Ticket .scratch/alpha/issues/04-vier.md angelegt.',
+      { entry: 'new-ticket', choice: undefined }
+    )
     wrapper.unmount()
   })
 
@@ -96,7 +116,10 @@ describe('NewTicketDialog: Ticket', () => {
     [{ kind: 'invalid', reason: 'sunset' }, 'eingestellt'],
     [{ kind: 'invalid', reason: 'root' }, 'Basisordner'],
     [{ kind: 'invalid', reason: 'name' }, 'Dateiname'],
-    [{ kind: 'failed', message: 'Platte voll', created: [] }, 'Platte voll']
+    [
+      { kind: 'failed', reason: 'no-space', entry: '.scratch/alpha/issues', created: [] },
+      'Es ist kein Speicherplatz mehr frei.'
+    ]
   ] as [CreateResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
     const { wrapper, opened } = mountDialog({ createTicket: () => Promise.resolve(result) })
     await titleInput(wrapper).setValue('Vier')
@@ -148,24 +171,24 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
   })
 
   it('merkt sich die Wahl erst beim Anlegen, für alle Fenster', async () => {
-    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    const { wrapper, api } = mountDialog({ config: { ticketSession: true } })
     await titleInput(wrapper).setValue('Ohne')
     await startBox(wrapper).setValue(false)
-    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
+    expect(api.settings.set).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ ticketSession: false })
-    expect(workflow.sessionDefault('ticket')).toBe(false)
+    expect(api.settings.set).toHaveBeenCalledWith({ key: 'workflowTicketSession', value: false })
+    expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(false)
     wrapper.unmount()
   })
 
   it('merkt beim Abbrechen nichts', async () => {
-    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    const { wrapper, api } = mountDialog({ config: { ticketSession: true } })
     await startBox(wrapper).setValue(false)
     await wrapper.get('button.quiet:not(.close)').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
-    expect(workflow.sessionDefault('ticket')).toBe(true)
+    expect(api.settings.set).not.toHaveBeenCalled()
+    expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(true)
     wrapper.unmount()
   })
 
@@ -176,7 +199,7 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     await startBox(wrapper).setValue(false)
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ bugSession: false })
+    expect(api.settings.set).toHaveBeenCalledWith({ key: 'workflowBugSession', value: false })
     wrapper.unmount()
   })
 
@@ -208,13 +231,20 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     expect(wrapper.get('dialog.template-picker').text()).toContain('Für das neue Ticket')
     await wrapper.get('dialog.template-picker form').trigger('submit')
     await settle()
-    expect(opened.mock.calls[0]![2]).toMatchObject({ entry: 'new-ticket', choice: { template: { id: expect.any(String) } } })
+    expect(opened.mock.calls[0]![2]).toMatchObject({
+      entry: 'new-ticket',
+      choice: { template: { id: expect.any(String) } }
+    })
     wrapper.unmount()
   })
 })
 
 describe('NewTicketDialog: Bug', () => {
-  const field = (wrapper: Wrapper, caption: string) => wrapper.findAll('label.field').find((l) => l.get('.caption').text().startsWith(caption))!.get('textarea')
+  const field = (wrapper: Wrapper, caption: string) =>
+    wrapper
+      .findAll('label.field')
+      .find((l) => l.get('.caption').text().startsWith(caption))!
+      .get('textarea')
 
   it('zeigt die Felder eines Bugs und keinen Typ', () => {
     const { wrapper } = mountDialog({ bug: true, choice: { bug: false } })
@@ -244,7 +274,10 @@ describe('NewTicketDialog: Bug', () => {
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(api.workflow.createTicket).toHaveBeenCalledWith({
-      feature: 'alpha', title: 'Absturz', type: 'bug', description: 'Die App stürzt ab.',
+      feature: 'alpha',
+      title: 'Absturz',
+      type: 'bug',
+      description: 'Die App stürzt ab.',
       bug: { actual: 'Die App stürzt ab.', expected: 'Die Datei öffnet sich.', steps: '1. Datei öffnen' }
     })
     wrapper.unmount()

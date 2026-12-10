@@ -7,9 +7,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn as spawnNodePty } from 'node-pty'
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { byKind, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { byKind, type ConformanceProgram, type ProgramHandlers } from '@tests/pty/programs'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 const log = { error: () => {}, info: () => {} }
 
@@ -21,7 +21,10 @@ const printfBytes = (bytes: Iterable<number>): string =>
 function cutBytes(text: string, at: number): [Buffer, Buffer] {
   const bytes = Buffer.from(text, 'utf8')
   const high = text.charCodeAt(at - 1)
-  const offset = high >= 0xd800 && high <= 0xdbff ? Buffer.byteLength(text.slice(0, at - 1)) + 2 : Buffer.byteLength(text.slice(0, at))
+  const offset =
+    high >= 0xd800 && high <= 0xdbff
+      ? Buffer.byteLength(text.slice(0, at - 1)) + 2
+      : Buffer.byteLength(text.slice(0, at))
   return [bytes.subarray(0, offset), bytes.subarray(offset)]
 }
 
@@ -37,9 +40,11 @@ const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
   'echo-input': () => ({ file: '/bin/cat', args: [] }),
   exit: (program) => sh('exit "$1"', String(program.code)),
   print: (program) => sh('printf %s "$1"; exit "$2"', program.text, String(program.code)),
-  repeat: (program) => sh('i=0; while [ "$i" -lt "$2" ]; do printf %s "$1"; i=$((i+1)); done', program.text, String(program.times)),
+  repeat: (program) =>
+    sh('i=0; while [ "$i" -lt "$2" ]; do printf %s "$1"; i=$((i+1)); done', program.text, String(program.times)),
   // Jedes Byte für sich, mit Pause, damit die Blockgrenze mitten im Zeichen liegt.
-  'split-utf8': (program) => sh([...Buffer.from(program.text, 'utf8')].map((byte) => `${printfBytes([byte])}; sleep 0.05`).join('; ')),
+  'split-utf8': (program) =>
+    sh([...Buffer.from(program.text, 'utf8')].map((byte) => `${printfBytes([byte])}; sleep 0.05`).join('; ')),
   cut(program) {
     const [first, rest] = cutBytes(program.text, program.at)
     return sh(`${printfBytes(first)}; sleep 0.1; ${printfBytes(rest)}`)

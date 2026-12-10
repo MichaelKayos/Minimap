@@ -1,9 +1,30 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../../fixtures/fixtures.mjs'
-import { clickClosingWindow, closeCurrentWindow, ensureClaude, exists, expect, find, inPage, switchTo, test, waitUntil, windows } from '../../support/harness.mjs'
+import {
+  clickClosingWindow,
+  closeCurrentWindow,
+  ensureClaude,
+  exists,
+  expect,
+  find,
+  inPage,
+  switchTo,
+  test,
+  waitUntil,
+  windows,
+  e2eRoot
+} from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
-import { projectCard, startTitle, windowTitles, expectWindows, switchToNewWindow, environmentReady, showStartPage } from './shared.mjs'
+import {
+  projectCard,
+  startTitle,
+  windowTitles,
+  expectWindows,
+  switchToNewWindow,
+  environmentReady,
+  showStartPage
+} from './shared.mjs'
 
 /**
  * Der Rahmen für alle Fälle mit dem Beispielprojekt: Jede Datei unter tests/e2e/fake ruft ihn mit ihren Fällen auf;
@@ -23,19 +44,26 @@ export function nordlicht(define) {
     let seededAgents
 
     test.beforeAll(async () => {
-      seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
+      seededAgents = await readFile(join(e2eRoot, 'agents.json'), 'utf8')
       // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `--grep`, steht noch dessen Seite da.
-      await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
+      await rm(join(e2eRoot, 'claude-fehlt'), { force: true })
       await ensureClaude()
       // Jede Datei beginnt hier neu: Die Datei davor ließ eine Umgebung oder die Startseite offen.
       await showOnlyStartPage()
+      await forgetLayouts()
       await expect(find('h1=Startseite')).toBeVisible()
     })
 
     async function findStartWindow() {
       for (const handle of windows()) {
         // Ein Fenster, dessen Oberfläche abstürzte, bleibt für Playwright abgestürzt, auch neu geladen (Feinschliff 19).
-        if (!(await switchTo(handle).then(() => true, () => false))) continue
+        if (
+          !(await switchTo(handle).then(
+            () => true,
+            () => false
+          ))
+        )
+          continue
         if (await exists(find('h1=Startseite')).catch(() => false)) return handle
       }
       throw new Error('Das Fenster mit der Startseite fehlt.')
@@ -59,7 +87,7 @@ export function nordlicht(define) {
     test.afterEach(async () => {
       // Bricht Playwright einen Fall wegen der Zeit ab, läuft dessen `finally` nicht mehr rechtzeitig:
       // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
-      await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
+      await writeFile(join(e2eRoot, 'agents.json'), seededAgents)
       keptWindow = await reusableProjectWindow()
       if (keptWindow) {
         try {
@@ -67,6 +95,8 @@ export function nordlicht(define) {
           // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
           await host.viewport.clear()
           await host.media.emulate({ reducedMotion: null })
+          // Jeder Fall beginnt ohne gemerkte Anordnung (app-rahmen/43): Das Neuladen schreibt, was wartet.
+          await inPage(() => window.minimap.app.setLayout(null))
           // Neu laden beendet, was die Seite im Hauptprozess hielt (`page/window-scope.ts`), und
           // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
           await keptWindow.reload()
@@ -76,12 +106,18 @@ export function nordlicht(define) {
           return
         } catch (error) {
           // Der Weg von vorher über die Startseite. Er kostet mehr, geht aber immer.
-          console.warn(`Umgebungsfenster nicht weiterverwendet: ${error.message}`)
+          console.warn(`Umgebungsfenster nicht weiterverwendet: ${error instanceof Error ? error.message : error}`)
           keptWindow = undefined
         }
       }
       await showOnlyStartPage()
+      await forgetLayouts()
     })
+
+    /** Ohne Fenster der Umgebung: Die nächste beginnt ohne gemerkte Anordnung (app-rahmen/43). */
+    function forgetLayouts() {
+      return rm(join(e2eRoot, 'profile', 'layouts.json'), { force: true })
+    }
 
     /**
      * Wartet, bis der Hauptprozess die Sessions der Vorlage wieder als einzige laufende kennt.
@@ -90,15 +126,30 @@ export function nordlicht(define) {
      * samt beendetem Terminal. Mit einem neuen Fenster lag immer eine Abfrage dazwischen.
      */
     async function waitForSeededActivity() {
-      const seeded = JSON.stringify(JSON.parse(seededAgents).map(({ sessionId }) => sessionId).sort())
+      const seeded = JSON.stringify(
+        JSON.parse(seededAgents)
+          .map(({ sessionId }) => sessionId)
+          .sort()
+      )
       let seen
-      await waitUntil(async () => {
-        seen = JSON.stringify(await inPage(async () => (await window.minimap.sessions.list()).sessions
-          // Eine Session, die nicht (mehr) läuft, steht als `nowhere` darin.
-          .filter(({ location }) => location !== undefined && location !== 'nowhere').map(({ id }) => id).sort()))
-        return seen === seeded
-      }, { timeout: 8_000 }).catch(() => {
-        throw new Error(`Der Hauptprozess kennt nach dem Fall nicht wieder nur die Sessions der Vorlage: ${seen}, erwartet ${seeded}`)
+      await waitUntil(
+        async () => {
+          seen = JSON.stringify(
+            await inPage(async () =>
+              (await window.minimap.sessions.list()).sessions
+                // Eine Session, die nicht (mehr) läuft, steht als `nowhere` darin.
+                .filter(({ location }) => location !== undefined && location !== 'nowhere')
+                .map(({ id }) => id)
+                .sort()
+            )
+          )
+          return seen === seeded
+        },
+        { timeout: 8_000 }
+      ).catch(() => {
+        throw new Error(
+          `Der Hauptprozess kennt nach dem Fall nicht wieder nur die Sessions der Vorlage: ${seen}, erwartet ${seeded}`
+        )
       })
     }
 
@@ -133,6 +184,7 @@ export function nordlicht(define) {
       if (keptWindow) {
         keptWindow = undefined
         await showOnlyStartPage()
+        await forgetLayouts()
       }
       return startWindow
     }
@@ -163,8 +215,12 @@ export function nordlicht(define) {
 
     // Die Fälle lesen und setzen das Startfenster, das dieser Rahmen für den `afterEach` führt.
     const start = {
-      get window() { return startWindow },
-      set window(handle) { startWindow = handle }
+      get window() {
+        return startWindow
+      },
+      set window(handle) {
+        startWindow = handle
+      }
     }
     define({ openProject, startPage, start, switchToProjectWindow })
   })

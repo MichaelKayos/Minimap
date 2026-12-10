@@ -1,10 +1,7 @@
 /** Die Umrisse der Knotenformen; rein, ohne Oberfläche. Ein Abstand von 1 hält die Linie im Bild. */
 import type { SHAPES } from '../../../shared/canvas/model'
 
-type ShapeGeometry =
-  | { kind: 'rect'; rx: number }
-  | { kind: 'ellipse' }
-  | { kind: 'path'; d: string }
+type ShapeGeometry = { kind: 'rect'; rx: number } | { kind: 'ellipse' } | { kind: 'path'; d: string }
 
 /** Die Größe, die eine Form mindestens bekommt. */
 export const MIN_SHAPE_SIZE = 4

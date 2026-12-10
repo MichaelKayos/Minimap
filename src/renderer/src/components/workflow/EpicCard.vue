@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 import { attentionLine, type EpicCard } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 
@@ -31,14 +31,16 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
       <span class="label">
         <span class="epic-title">
           <strong :class="card.listed ? undefined : 'id'">{{ card.title }}</strong>
-          <span class="kind">{{ words.kind(card.members.length) }}<template v-if="!card.listed"> · {{ words.unlisted }}</template></span>
+          <span class="kind"
+            >{{ words.kind(card.members.length) }}<template v-if="!card.listed"> · {{ words.unlisted }}</template></span
+          >
         </span>
         <span v-if="card.listed && card.description" class="description">{{ card.description }}</span>
         <span v-else-if="!card.listed" class="description epic-note">{{ words.unlistedNote }}</span>
         <span v-if="hasLine" class="epic-attention">
           <span v-if="line.needsYou" class="grp">
             <span class="chip status-needs-you">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ words.needsYou }}</span>
             </span>
             <span class="names">{{ line.needsYou.names.join(', ') }}</span>
@@ -46,7 +48,7 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
           </span>
           <span v-if="line.running" class="grp">
             <span class="chip status-running">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ words.running }}</span>
             </span>
             <span class="names">{{ line.running.names.join(', ') }}</span>
@@ -85,7 +87,9 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-l);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .epic-card:hover {
@@ -200,13 +204,6 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   white-space: nowrap;
 }
 
-.chip .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
-}
-
 .names {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -233,7 +230,9 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
 
 .go {
   color: var(--hidden);
-  transition: color 120ms ease, transform 120ms ease;
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
 }
 
 .epic-card:hover .go,
@@ -272,12 +271,6 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   .epic-card:hover .go,
   .epic-card:focus-visible .go {
     transform: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .chip .dot {
-    border: 1px solid CanvasText;
   }
 }
 </style>

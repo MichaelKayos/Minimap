@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
 /**
@@ -13,20 +13,13 @@ import { useViewStore } from './view'
 export const useEntryMenuStore = defineStore('entryMenu', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
-  const terminals = useTerminalsStore()
   /**
    * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
    * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
    */
   const insertables = shallowReactive(new Map<string, (text: string) => void>())
   /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
-  const insertTargetId = computed(() =>
-    insertTarget(
-      view.splitView,
-      { primary: view.activeId, secondary: view.secondTerminalId },
-      new Set(insertables.keys())
-    )
-  )
+  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys())))
   /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
   function insertText(text: string): boolean {
     const id = insertTargetId.value
@@ -46,7 +39,12 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
   let entryMenu:
-    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | {
+        path: string
+        mention: string | undefined
+        targets: string[]
+        sessionFiles: { path: string; mention: string }[]
+      }
     | undefined
 
   /**
@@ -61,13 +59,18 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     path: string,
     mention: string | undefined,
     canOpenBeside: boolean,
-    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+    {
+      targets = [path],
+      sessionFiles = [],
+      inPane = false
+    }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
     api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
       canOpenBeside,
+      ...(inPane ? { inPane } : {}),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
@@ -81,7 +84,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(files.map((file) => file.path), files.map((file) => file.mention).join(' '))
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -100,21 +107,27 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     return targets
   }
 
-  function entryBesideChosen(path: string): void {
+  /** „Rechts daneben öffnen“ oder „Darunter öffnen“: die Datei im neuen Feld neben dem aktiven. */
+  function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    terminals.showFileBeside(path)
+    view.showFileBeside(path, edge)
+  }
+
+  /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
+  function entryActivateChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    void view.showFile(path)
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
-  }
+  ])
 
   return {
     insertText,

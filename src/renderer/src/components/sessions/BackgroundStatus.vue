@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const startup = useStartupStore()
 const t = useMessages()
@@ -32,12 +32,12 @@ const label = computed(() => {
       aria-haspopup="dialog"
       @click="startup.openTroubleshooting()"
     >
-      <AppIcon name="warning" />
-      <span>{{ t.environment.background.claudeUnavailable }}</span>
+      <AppIcon name="warning" class="small" />
+      <span class="truncate">{{ t.environment.background.claudeUnavailable }}</span>
     </button>
     <p v-else class="working" :data-task="startup.running[0]">
       <span class="indicator spinner" aria-hidden="true"></span>
-      <span>{{ label }}</span>
+      <span class="truncate">{{ label }}</span>
     </p>
   </div>
 </template>
@@ -75,13 +75,6 @@ const label = computed(() => {
   color: var(--muted);
 }
 
-.working span:last-child,
-.claude-warning span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* Rot wie Fehler, nicht Amber: Amber heißt „braucht dich“ (DESIGN.md). */
 .claude-warning {
   height: 24px;
@@ -98,12 +91,7 @@ const label = computed(() => {
   border-color: var(--red);
 }
 
-.claude-warning .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
-/* Der Kreis selbst: `.spinner` in App.vue. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .indicator {
   width: 11px;
   height: 11px;

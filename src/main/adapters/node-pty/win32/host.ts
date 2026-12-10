@@ -28,7 +28,15 @@ export type PtyMessage =
    * oder `force`); ein Fehler an der Leitung zählt nicht. Die Beta von
    * node-pty startet asynchron: Ein gescheiterter Start kommt nicht als Wurf, sondern so.
    */
-  | { kind: 'exit'; id: number; exitCode: number; signal?: number; beforeOutput: boolean; killed: boolean; swallowed?: SwallowedErrors }
+  | {
+      kind: 'exit'
+      id: number
+      exitCode: number
+      signal?: number
+      beforeOutput: boolean
+      killed: boolean
+      swallowed?: SwallowedErrors
+    }
   /** Gleich nach dem Start des Helfers: welche Version von node-pty, welches ConPTY. */
   | { kind: 'hello'; nodePty: string; conpty: { present: boolean; path: string } }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */

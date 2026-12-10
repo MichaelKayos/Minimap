@@ -1,10 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { beforeEach, describe, expect, it } from 'vitest'
+import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
 import { renderHtml } from '../render.testutil'
-import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 
 const ticket = (extra: Partial<NonNullable<DialogPreset['ticket']>> = {}): DialogPreset => ({
   name: 'Ticket 3',
@@ -55,10 +53,14 @@ describe('NewSessionDialog', () => {
         '<p class="linked-notice">Dieses Ticket hat bereits eine verknüpfte Session.</p>\n</div>\n<label class="field">'
     )
     expect(html).toContain('<textarea rows="9" autofocus>Lies das Ticket.</textarea>')
-    expect(html).toContain('<label class="move-ticket">\n<input checked type="checkbox"> Ticket nach „In Arbeit“ verschieben</label>')
+    expect(html).toContain(
+      '<label class="move-ticket">\n<input checked type="checkbox"> Ticket nach „In Arbeit“ verschieben</label>'
+    )
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
-        '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +
+        '<span class="summary-item">\n<span class="caption">Modell</span> <span class="summary-value">Standard</span> </span>\n' +
+        '<span class="summary-item">\n<span class="caption">Aufwand</span> <span class="summary-value">Standard</span> </span>\n' +
+        '<span class="summary-item">\n<span class="caption">Rechte</span> <span class="summary-value">Standard</span> </span>\n' +
         '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
     expect(html.match(/<select/g)).toHaveLength(3)

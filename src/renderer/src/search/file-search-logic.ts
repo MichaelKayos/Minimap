@@ -16,7 +16,10 @@ export function folderLabel(folder: string): string {
  * solange er in der Liste steht, sonst der beste.
  */
 export function highlightedIndex(hits: readonly Pick<FileHit, 'path'>[], chosen: string | undefined): number {
-  return Math.max(0, hits.findIndex(({ path }) => path === chosen))
+  return Math.max(
+    0,
+    hits.findIndex(({ path }) => path === chosen)
+  )
 }
 
 /** Der Pfad des Treffers `step` Plätze weiter, rundum. `undefined` ohne Treffer. */

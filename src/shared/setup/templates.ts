@@ -30,12 +30,23 @@ function content(language: Language, id: SetupTemplateId): string {
 }
 
 /** Die Fassung je Vorlage. */
-const versions: Record<SetupTemplateId, number> = Object.fromEntries(setupTemplateIds.map((id) => [id, 1])) as Record<SetupTemplateId, number>
+const versions: Record<SetupTemplateId, number> = Object.fromEntries(setupTemplateIds.map((id) => [id, 1])) as Record<
+  SetupTemplateId,
+  number
+>
 
-export const builtinTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object.fromEntries(setupTemplateIds.map((id) => [id, {
-  version: versions[id],
-  text: Object.fromEntries(LANGUAGES.map((language: Language) => [language, content(language, id)])) as Record<Language, string>
-}])) as Record<SetupTemplateId, BuiltinTemplate>
+export const builtinTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object.fromEntries(
+  setupTemplateIds.map((id) => [
+    id,
+    {
+      version: versions[id],
+      text: Object.fromEntries(LANGUAGES.map((language: Language) => [language, content(language, id)])) as Record<
+        Language,
+        string
+      >
+    }
+  ])
+) as Record<SetupTemplateId, BuiltinTemplate>
 
 /** Die Werte der Platzhalter. */
 interface SetupPlaceholders {

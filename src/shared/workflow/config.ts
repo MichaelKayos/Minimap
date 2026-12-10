@@ -1,6 +1,18 @@
 /** Die Workflow-Einstellungen je Umgebung: Standard, Prüfen und Ändern der Spalten. */
+import * as v from 'valibot'
 import type { Language } from '../i18n'
-import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, type LegacyColumnColor, type TriageStatus, type WorkflowColumn, type WorkflowConfig, type WorkflowEpic } from './model'
+import { isRecord } from '../util/as-object'
+import {
+  columnColors,
+  legacyColumnColors,
+  triageStatuses,
+  type ColumnColor,
+  type LegacyColumnColor,
+  type TriageStatus,
+  type WorkflowColumn,
+  type WorkflowConfig,
+  type WorkflowEpic
+} from './model'
 import { relativePath } from './paths'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
 
@@ -18,7 +30,12 @@ const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'close
 type DefaultColumnId = (typeof defaultColumnIds)[number]
 
 const defaultColors: Record<DefaultColumnId, ColumnColor> = {
-  inbox: 'slate', clarify: 'violet', ready: 'teal', build: 'orchid', verify: 'moss', closed: 'stone'
+  inbox: 'slate',
+  clarify: 'violet',
+  ready: 'teal',
+  build: 'orchid',
+  verify: 'moss',
+  closed: 'stone'
 }
 
 /** Welcher Stufen-Ton eine frühere Status-Farbe ersetzt, solange keine andere Spalte ihn trägt. */
@@ -40,7 +57,9 @@ export function migrateColumnColors(colors: readonly unknown[]): ColumnColor[] {
     if (isStage(color)) return color
     if (!isLegacy(color)) return 'slate'
     const wanted = legacyReplacement[color]
-    const next = !used.has(wanted) ? wanted : columnColors.find((one) => !used.has(one)) ?? columnColors[(last + 1) % columnColors.length]!
+    const next = !used.has(wanted)
+      ? wanted
+      : (columnColors.find((one) => !used.has(one)) ?? columnColors[(last + 1) % columnColors.length]!)
     used.add(next)
     last = columnColors.indexOf(next)
     return next
@@ -57,7 +76,12 @@ const defaultMapping: Record<TriageStatus, DefaultColumnId> = {
   resolved: 'closed'
 }
 
-export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: string, featurePrompt: string, boardPrompt: string): WorkflowConfig {
+export function defaultConfig(
+  titles: Record<DefaultColumnId, string>,
+  prompt: string,
+  featurePrompt: string,
+  boardPrompt: string
+): WorkflowConfig {
   return {
     root: DEFAULT_ROOT,
     columns: defaultColumnIds.map((id) => ({ id, title: titles[id], color: defaultColors[id] })),
@@ -80,30 +104,60 @@ export const isEpicId = (id: unknown): id is string => typeof id === 'string' &&
 
 type ConfigInput = Partial<Record<keyof WorkflowConfig, unknown>>
 
+/** Die Zuordnung mit dem Wert, den `pick` je Status aus dem bisherigen Wert macht; ohne Umweg über Einträge. */
+function mapStatuses(
+  base: Record<TriageStatus, string>,
+  pick: (status: TriageStatus, column: string) => string
+): Record<TriageStatus, string> {
+  const mapped = { ...base }
+  for (const status of triageStatuses) mapped[status] = pick(status, base[status])
+  return mapped
+}
+
+/** Eine Spalte aus der Datei: gültige ID; Titel und Farbe prüft erst `normalizeColumns`. */
+const columnSchema = v.object({
+  id: v.pipe(v.string(), v.regex(COLUMN_ID)),
+  title: v.optional(v.fallback(v.string(), ''), ''),
+  color: v.optional(v.unknown())
+})
+
 /** Die gültigen Spalten aus `raw`: eindeutige IDs, Namen gekürzt, alte Farben umgestellt. */
 function normalizeColumns(raw: unknown): WorkflowColumn[] {
   if (!Array.isArray(raw)) return []
   const seen = new Set<string>()
-  const columns: WorkflowColumn[] = []
-  for (const entry of raw.slice(0, MAX_COLUMNS) as unknown[]) {
-    const column = (entry ?? {}) as Partial<Record<keyof WorkflowColumn, unknown>>
-    if (typeof column.id !== 'string' || !COLUMN_ID.test(column.id) || seen.has(column.id)) continue
-    seen.add(column.id)
-    const title = typeof column.title === 'string' && column.title.trim() ? column.title.trim().slice(0, MAX_COLUMN_TITLE) : column.id
-    columns.push({ id: column.id, title, color: column.color as ColumnColor })
+  const parsed: { id: string; title: string; color: unknown }[] = []
+  for (const entry of raw.slice(0, MAX_COLUMNS)) {
+    const column = v.safeParse(columnSchema, entry)
+    if (!column.success || seen.has(column.output.id)) continue
+    const { id, title, color } = column.output
+    seen.add(id)
+    parsed.push({ id, title: title.trim() ? title.trim().slice(0, MAX_COLUMN_TITLE) : id, color })
   }
-  const colors = migrateColumnColors(columns.map(({ color }) => color))
-  columns.forEach((column, index) => (column.color = colors[index]!))
-  return columns
+  const colors = migrateColumnColors(parsed.map(({ color }) => color))
+  return parsed.map(({ id, title }, index) => ({ id, title, color: colors[index]! }))
 }
 
-/** Ein Epic-Eintrag, wenn ID und Titel taugen (Entscheidung 17); eine zu lange Beschreibung wird gekürzt. */
+/** Ein Epic-Eintrag: ID und Titel müssen taugen (Entscheidung 17); eine zu lange Beschreibung wird gekürzt. */
+const epicSchema = v.object({
+  id: v.pipe(v.string(), v.regex(COLUMN_ID)),
+  title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
+  description: v.optional(
+    v.fallback(
+      v.pipe(
+        v.string(),
+        v.trim(),
+        v.transform((text) => text.slice(0, MAX_EPIC_DESCRIPTION))
+      ),
+      ''
+    ),
+    ''
+  )
+})
+
+/** Ein Epic-Eintrag, wenn ID und Titel taugen. */
 function epicOf(entry: unknown): WorkflowEpic | undefined {
-  const epic = (entry && typeof entry === 'object' ? entry : {}) as Partial<Record<keyof WorkflowEpic, unknown>>
-  const title = typeof epic.title === 'string' ? epic.title.trim() : ''
-  if (!isEpicId(epic.id) || !title || title.length > MAX_EPIC_TITLE) return undefined
-  const description = typeof epic.description === 'string' ? epic.description.trim().slice(0, MAX_EPIC_DESCRIPTION) : ''
-  return { id: epic.id, title, description }
+  const epic = v.safeParse(epicSchema, entry)
+  return epic.success ? epic.output : undefined
 }
 
 /**
@@ -111,7 +165,7 @@ function epicOf(entry: unknown): WorkflowEpic | undefined {
  * Ein Eintrag fällt weg, wenn ID oder Titel nicht taugen oder die ID schon
  * vorkam; die übrigen bleiben.
  */
-function normalizeEpics(raw: unknown[]): WorkflowEpic[] {
+function normalizeEpics(raw: readonly unknown[]): WorkflowEpic[] {
   const byId = new Map<string, WorkflowEpic>()
   for (const epic of raw.map(epicOf)) if (epic && !byId.has(epic.id)) byId.set(epic.id, epic)
   return [...byId.values()].slice(0, MAX_EPICS)
@@ -130,16 +184,20 @@ function normalizeMapping(
   fallback: WorkflowConfig
 ): Pick<WorkflowConfig, 'mapping' | 'fallback' | 'sessionTarget'> {
   const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
-  const mappingInput = (input.mapping && typeof input.mapping === 'object' ? input.mapping : {}) as Record<string, unknown>
+  const mappingInput = isRecord(input.mapping) ? input.mapping : {}
   const resolved = [mappingInput['resolved'], fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
   const isOpen = (id: unknown): id is string => has(id) && id !== resolved
-  const openId = (id: unknown, otherwise: string): string => [id, otherwise].find(isOpen) ?? usable.find((column) => column.id !== resolved)!.id
+  const openId = (id: unknown, otherwise: string): string =>
+    [id, otherwise].find(isOpen) ?? usable.find((column) => column.id !== resolved)!.id
   const fallbackColumn = openId(input.fallback, fallback.fallback)
-  const mapping = Object.fromEntries(triageStatuses.map((status) => [
-    status,
-    status === 'resolved' ? resolved : openId(mappingInput[status], has(fallback.mapping[status]) ? fallback.mapping[status] : fallbackColumn)
-  ])) as Record<TriageStatus, string>
-  return { mapping, fallback: fallbackColumn, sessionTarget: sessionTargetOf(input.sessionTarget, fallback.sessionTarget, isOpen) }
+  const mapping = mapStatuses(fallback.mapping, (status, column) =>
+    status === 'resolved' ? resolved : openId(mappingInput[status], has(column) ? column : fallbackColumn)
+  )
+  return {
+    mapping,
+    fallback: fallbackColumn,
+    sessionTarget: sessionTargetOf(input.sessionTarget, fallback.sessionTarget, isOpen)
+  }
 }
 
 /** Eine Vorlage, wenn sie nicht leer ist, auf `MAX_PROMPT_TEMPLATE` gekürzt; sonst die Vorgabe. */
@@ -155,7 +213,7 @@ const switchOf = (value: unknown, otherwise: boolean): boolean => (typeof value 
  * vorhandene Spalten; die geschlossene Spalte ist nie Auffang- oder Zielspalte.
  */
 export function normalizeConfig(value: unknown, fallback: WorkflowConfig): WorkflowConfig {
-  const input = (value && typeof value === 'object' ? value : {}) as ConfigInput
+  const input: ConfigInput = isRecord(value) ? value : {}
   const columns = normalizeColumns(input.columns)
   const usable = columns.length >= 2 ? columns : fallback.columns.map((column) => ({ ...column }))
   const root = typeof input.root === 'string' ? relativePath(input.root) : undefined
@@ -168,7 +226,7 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
     featureSession: switchOf(input.featureSession, fallback.featureSession),
     featurePrompt: templateOf(input.featurePrompt, fallback.featurePrompt),
     boardPrompt: templateOf(input.boardPrompt, fallback.boardPrompt),
-    epics: Array.isArray(input.epics) ? normalizeEpics(input.epics as unknown[]) : fallback.epics.map((epic) => ({ ...epic }))
+    epics: Array.isArray(input.epics) ? normalizeEpics(input.epics) : fallback.epics.map((epic) => ({ ...epic }))
   }
 }
 
@@ -178,14 +236,22 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
  * und `version` der Repo-Datei. Alles andere ist unbekannt und bleibt.
  */
 const configKeys: Record<keyof WorkflowConfig | 'version', true> = {
-  version: true, root: true, columns: true, mapping: true, fallback: true, sessionTarget: true, prompt: true,
-  ticketSession: true, featureSession: true, featurePrompt: true, boardPrompt: true, epics: true
+  version: true,
+  root: true,
+  columns: true,
+  mapping: true,
+  fallback: true,
+  sessionTarget: true,
+  prompt: true,
+  ticketSession: true,
+  featureSession: true,
+  featurePrompt: true,
+  boardPrompt: true,
+  epics: true
 }
 const epicKeys: Record<keyof WorkflowEpic, true> = { id: true, title: true, description: true }
 const knownConfigKeys: ReadonlySet<string> = new Set(Object.keys(configKeys))
 const knownEpicKeys: ReadonlySet<string> = new Set(Object.keys(epicKeys))
-
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** Die Einträge von `previous`, deren Schlüssel nicht in `known` stehen, in ihrer Reihenfolge. */
 const unknownEntries = (previous: unknown, known: ReadonlySet<string>): [string, unknown][] =>
@@ -200,14 +266,17 @@ const unknownEntries = (previous: unknown, known: ReadonlySet<string>): [string,
  * reisen nicht durch die Oberfläche, sie kommen beim Schreiben aus der Datei.
  */
 export function withUnknownKeys(written: Record<string, unknown>, previous: unknown): Record<string, unknown> {
-  const previousEpics = isRecord(previous) && Array.isArray(previous['epics']) ? (previous['epics'] as unknown[]).filter(isRecord) : []
+  const previousEpics = isRecord(previous) && Array.isArray(previous['epics']) ? previous['epics'].filter(isRecord) : []
   const epicEntries = (epic: unknown): unknown => {
     if (!isRecord(epic)) return epic
     const before = previousEpics.find((one) => one['id'] === epic['id'])
     // `Object.fromEntries` legt auch einen Schlüssel `__proto__` als gewöhnlichen an.
     return Object.fromEntries([...Object.entries(epic), ...unknownEntries(before, knownEpicKeys)])
   }
-  const known = Object.entries(written).map(([key, value]): [string, unknown] => [key, key === 'epics' && Array.isArray(value) ? value.map(epicEntries) : value])
+  const known = Object.entries(written).map(([key, value]): [string, unknown] => [
+    key,
+    key === 'epics' && Array.isArray(value) ? value.map(epicEntries) : value
+  ])
   return Object.fromEntries([...known, ...unknownEntries(previous, knownConfigKeys)])
 }
 
@@ -226,11 +295,16 @@ export function newColumnId(config: WorkflowConfig, usedStages: readonly string[
 export function removeColumn(config: WorkflowConfig, id: string): WorkflowConfig {
   if (id === config.mapping.resolved || config.columns.length <= 2) return config
   const columns = config.columns.filter((column) => column.id !== id)
-  const fallback = config.fallback === id ? columns.find((column) => column.id !== config.mapping.resolved)!.id : config.fallback
-  const mapping = Object.fromEntries(
-    Object.entries(config.mapping).map(([status, column]) => [status, column === id ? fallback : column])
-  ) as Record<TriageStatus, string>
-  return { ...config, columns, fallback, mapping, sessionTarget: config.sessionTarget === id ? '' : config.sessionTarget }
+  const fallback =
+    config.fallback === id ? columns.find((column) => column.id !== config.mapping.resolved)!.id : config.fallback
+  const mapping = mapStatuses(config.mapping, (_status, column) => (column === id ? fallback : column))
+  return {
+    ...config,
+    columns,
+    fallback,
+    mapping,
+    sessionTarget: config.sessionTarget === id ? '' : config.sessionTarget
+  }
 }
 
 /** Verschiebt eine Spalte um `by` Plätze. */
@@ -250,9 +324,9 @@ export function moveColumn(config: WorkflowConfig, id: string, by: -1 | 1): Work
 export function changeResolvedColumn(config: WorkflowConfig, id: string): WorkflowConfig {
   const previous = config.mapping.resolved
   if (id === previous || !config.columns.some((column) => column.id === id)) return config
-  const mapping = Object.fromEntries(
-    Object.entries(config.mapping).map(([status, column]) => [status, status === 'resolved' ? id : column === id ? previous : column])
-  ) as Record<TriageStatus, string>
+  const mapping = mapStatuses(config.mapping, (status, column) =>
+    status === 'resolved' ? id : column === id ? previous : column
+  )
   return {
     ...config,
     mapping,
@@ -265,7 +339,11 @@ export function changeResolvedColumn(config: WorkflowConfig, id: string): Workfl
 type TemplateKey = 'prompt' | 'featurePrompt' | 'boardPrompt'
 
 export function defaultTemplates(language: Language): Record<TemplateKey, string> {
-  return { prompt: defaultPrompts[language], featurePrompt: defaultFeaturePrompts[language], boardPrompt: defaultBoardPrompts[language] }
+  return {
+    prompt: defaultPrompts[language],
+    featurePrompt: defaultFeaturePrompts[language],
+    boardPrompt: defaultBoardPrompts[language]
+  }
 }
 
 /**
@@ -274,7 +352,10 @@ export function defaultTemplates(language: Language): Record<TemplateKey, string
  * Phase und Typ, also auch nicht „Triagiere, setze nicht um“.
  */
 const requiredPlaceholders: Record<TemplateKey, readonly { de: string; en: string }[]> = {
-  prompt: [{ de: 'datei', en: 'file' }, { de: 'auftrag', en: 'task' }],
+  prompt: [
+    { de: 'datei', en: 'file' },
+    { de: 'auftrag', en: 'task' }
+  ],
   featurePrompt: [{ de: 'ordner', en: 'folder' }],
   boardPrompt: [{ de: 'ordner', en: 'folder' }]
 }

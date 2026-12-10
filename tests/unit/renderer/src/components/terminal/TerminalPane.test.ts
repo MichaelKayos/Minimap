@@ -1,8 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { PtyExit } from '../../../../../../src/shared/terminal'
-import TerminalPane from '../../../../../../src/renderer/src/components/terminal/TerminalPane.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { AttachSessionResult, PtyExit } from '@src/shared/terminal'
+import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { session } from '@tests/unit/builders'
+import { createFakeApi } from '@tests/unit/fake-api'
+import { terminal } from '@src/shared/contract/terminal'
+import { Failed } from '@src/shared/failure'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
 const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
@@ -39,11 +44,17 @@ vi.mock('@xterm/xterm', () => ({
     }
   }
 }))
-vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { readonly fit = (): void => undefined } }))
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    readonly fit = (): void => undefined
+  }
+}))
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
 vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
+vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
+  loadTerminalFont: () => Promise.resolve()
+}))
 
 beforeEach(() => {
   xterm.instances.length = 0
@@ -82,5 +93,48 @@ describe('TerminalPane: Hinweis zum Ende', () => {
     api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit: exited })
     expect(terminal.written).toEqual([])
     wrapper.unmount()
+  })
+})
+
+describe('TerminalPane: Abbau (terminal/28)', () => {
+  it('meldet beim Abbau das Ende seines attach', async () => {
+    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    await flushPromises()
+    wrapper.unmount()
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a' })
+  })
+
+  it('zog es nach /clear zur neuen ID, nennt es diese', async () => {
+    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    await flushPromises()
+    const store = useTerminalsStore()
+    store.add('a')
+    store.syncWithSessions([session({ id: 'b', replaces: ['a'], location: 'background' })])
+    wrapper.unmount()
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', movedTo: 'b' })
+  })
+})
+
+describe('TerminalPane: Anhängen scheitert (sessions/50)', () => {
+  const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+
+  async function failedWith(answer: () => AttachSessionResult): Promise<string[]> {
+    const api = createFakeApi()
+    api.answer(terminal.attach, answer)
+    const { wrapper } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true, api })
+    const written = xterm.instances.at(-1)!.written
+    // Das Anhängen wartet auf Schrift und Layout (`calmLayout`), dann auf die Antwort.
+    await vi.waitFor(() => expect(written.join('')).toContain('Öffnen nicht möglich'))
+    wrapper.unmount()
+    return written
+  }
+
+  it('zeigt `busy` als Ergebnis mit demselben Satz wie früher als abgelehnte Anfrage', async () => {
+    const asResult = await failedWith(() => ({ ok: false, failure: { kind: 'busy', message } }))
+    const asRejection = await failedWith(() => {
+      throw new Failed('busy', message)
+    })
+    expect(asResult.join('')).toContain(`Öffnen nicht möglich: ${message}`)
+    expect(asResult).toEqual(asRejection)
   })
 })

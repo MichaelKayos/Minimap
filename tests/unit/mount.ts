@@ -39,14 +39,17 @@ export function mountWithApp<C extends Component>(component: C, options: MountOp
   const pinia = options.pinia ?? createPinia()
   setActivePinia(pinia)
   setLanguage(options.language ?? 'de')
-  const wrapper = mount(component as Component, {
-    props: options.props,
-    slots: options.slots,
-    attachTo: options.attach ? document.body : undefined,
-    global: {
-      plugins: [pinia],
-      stubs: { teleport: true, transition: false, ...options.stubs }
-    }
-  } as ComponentMountingOptions<Component>)
+  const wrapper = mount(
+    component as Component,
+    {
+      props: options.props,
+      slots: options.slots,
+      attachTo: options.attach ? document.body : undefined,
+      global: {
+        plugins: [pinia],
+        stubs: { teleport: true, transition: false, ...options.stubs }
+      }
+    } as ComponentMountingOptions<Component>
+  )
   return { wrapper: wrapper as Mounted<C>['wrapper'], api, pinia }
 }

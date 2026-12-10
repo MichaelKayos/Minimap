@@ -1,15 +1,13 @@
 import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { app } from '../../../../../src/shared/contract/app'
+import { app } from '@src/shared/contract/app'
 import { fakeSystemHost } from '../../../fake-system-host'
-import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc/routes/app'
+import { routeHarness } from '@tests/support/route-harness'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { routeApp, type AppRouteDependencies } from '@src/main/ipc/routes/app'
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
-vi.mock('../../../../../src/main/quit/leave', () => ({ answerLeave: vi.fn() }))
-vi.mock('../../../../../src/main/quit/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
@@ -24,10 +22,11 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
   scopes,
   shell: host.shell,
+  leave: { answerLeave: vi.fn() },
+  quit: { quitAnswerReceived: vi.fn() },
   language: { chosenLanguage: vi.fn() },
-  sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
-  sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },
-  sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() },
+  layouts: { remembered: vi.fn(), writer: vi.fn() },
+  files: { kind: vi.fn() },
   log,
   startReport: { rendered: vi.fn() }
 })
@@ -36,19 +35,14 @@ let lastId = 0
 /** Eine Seite; `id` nur, wenn der Test dieselbe Seite als anderes Objekt braucht. */
 const page = (id = ++lastId) => ({ id, isDestroyed: () => false }) as unknown as WebContents
 
+/** Meldet die Routen der App am echten Router an. */
+const routes = (windows: AppRouteDependencies['windows']) =>
+  routeHarness<WebContents>((router) => routeApp(router, dependencies(windows)))
+
 /** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
 function openRoute(): (url: string, sender: WebContents) => void {
-  const listeners = new Map<string, (input: unknown, sender: WebContents) => void>()
-  const router = {
-    handle: () => ({ dispose() {} }),
-    on: (entry: { channel: string }, listener: (input: unknown, sender: WebContents) => void) => {
-      listeners.set(entry.channel, listener)
-      return { dispose() {} }
-    }
-  } as unknown as AppRouter
-  routeApp(router, dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() }))
-  const open = listeners.get(app.openExternal.channel)!
-  return (url, sender) => open({ url }, sender)
+  const route = routes({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  return (url, sender) => route.send(app.openExternal, { url }, sender)
 }
 
 beforeEach(() => {
@@ -67,7 +61,14 @@ it('öffnet http und https im Browser (A2)', () => {
 it('öffnet weder andere Schemas noch Adressen mit Zugangsdaten', () => {
   const open = openRoute()
   const sender = page()
-  for (const url of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'ms-settings:privacy', 'https://user:geheim@example.com/', 'nur Text', '']) {
+  for (const url of [
+    'file:///C:/Windows/System32/calc.exe',
+    'javascript:alert(1)',
+    'ms-settings:privacy',
+    'https://user:geheim@example.com/',
+    'nur Text',
+    ''
+  ]) {
     open(url, sender)
   }
   expect(openExternal).not.toHaveBeenCalled()
@@ -95,18 +96,10 @@ it('zählt Links nach der id der Seite, nicht nach dem Objekt', () => {
 })
 
 it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (app-rahmen/28)', () => {
-  const listeners = new Map<string, (input: unknown, sender: WebContents) => void>()
-  const router = {
-    handle: () => ({ dispose() {} }),
-    on: (entry: { channel: string }, listener: (input: unknown, sender: WebContents) => void) => {
-      listeners.set(entry.channel, listener)
-      return { dispose() {} }
-    }
-  } as unknown as AppRouter
   const shell = { showStartPage: vi.fn(), showMenu: vi.fn() }
-  routeApp(router, dependencies(shell))
+  const route = routes(shell)
 
   const sender = page()
-  listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)
+  route.send(app.showMenu, { x: 6, y: 35 }, sender)
   expect(shell.showMenu).toHaveBeenCalledExactlyOnceWith(sender, { x: 6, y: 35 })
 })

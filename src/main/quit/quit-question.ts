@@ -13,11 +13,6 @@ import type { WindowRegistry } from '../ports/window-registry'
 import { windowQuestions } from '../page/window-question'
 import type { ScopeOf } from '../page/window-scope'
 
-const questions = windowQuestions<QuitChoice>('cancel')
-
-/** Nur das Fenster, das gefragt wurde, darf antworten. */
-export const quitAnswerReceived = questions.answer
-
 /** Eine Oberfläche, die eine Frage zeigen und beantworten kann. */
 function ready(page: Page): boolean {
   return !page.isDestroyed() && !page.isCrashed() && !page.isLoading()
@@ -49,7 +44,10 @@ function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
 }
 
 /** Die Meldung des Systems, wenn kein Fenster fragen kann. */
-async function askNatively(question: Omit<QuitQuestion, 'requestId'>, dialog: Pick<DialogHost, 'message'>): Promise<QuitChoice> {
+async function askNatively(
+  question: Omit<QuitQuestion, 'requestId'>,
+  dialog: Pick<DialogHost, 'message'>
+): Promise<QuitChoice> {
   const response = await dialog.message(null, {
     kind: 'question',
     message: question.message,
@@ -61,7 +59,6 @@ async function askNatively(question: Omit<QuitQuestion, 'requestId'>, dialog: Pi
   return QUIT_CHOICES[response] ?? 'cancel'
 }
 
-/** Was mit `count` laufenden Sessions geschehen soll, wenn die App endet. */
 /** Was die Rückfrage braucht: den Dialog des Systems und die offenen Fenster. */
 export interface QuitQuestionHost {
   dialog: Pick<DialogHost, 'message'>
@@ -69,16 +66,29 @@ export interface QuitQuestionHost {
   scopeOf: ScopeOf
 }
 
-export function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost): Promise<QuitChoice> {
-  const question = questionText(count)
-  const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
-  if (!page) return askNatively(question, dialog)
-  windows.focusPage(page.id)
-  return questions.ask(
-    page,
-    scopeOf,
-    (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
-    // Die Oberfläche antwortet nicht: Das System fragt.
-    () => askNatively(question, dialog)
-  )
+/** Die Rückfrage mit ihren offenen Fragen; ein Zustand für die ganze App, im Zusammenbau gebaut (technik/170). */
+export function createQuitQuestion() {
+  const questions = windowQuestions<QuitChoice>('cancel')
+
+  function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost): Promise<QuitChoice> {
+    const question = questionText(count)
+    const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
+    if (!page) return askNatively(question, dialog)
+    windows.focusPage(page.id)
+    return questions.ask(
+      page,
+      scopeOf,
+      (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
+      // Die Oberfläche antwortet nicht: Das System fragt.
+      () => askNatively(question, dialog)
+    )
+  }
+
+  return {
+    askQuit,
+    /** Nur das Fenster, das gefragt wurde, darf antworten. */
+    quitAnswerReceived: questions.answer
+  }
 }
+
+export type QuitQuestions = ReturnType<typeof createQuitQuestion>

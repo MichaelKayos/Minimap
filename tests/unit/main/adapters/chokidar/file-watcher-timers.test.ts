@@ -5,13 +5,15 @@
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WatchEvent } from '../../../../../src/main/ports/file-watcher'
+import type { WatchEvent } from '@src/main/ports/file-watcher'
 
 /** Ein nachgebauter chokidar-Wächter: Der Test sendet `ready`, `raw` und `error`. */
 class FakeChokidar extends EventEmitter {
   closed = false
-  constructor(readonly path: string) {
+  readonly path: string
+  constructor(path: string) {
     super()
+    this.path = path
   }
   close(): Promise<void> {
     this.closed = true
@@ -40,7 +42,7 @@ vi.mock('node:fs/promises', async (original) => ({
 }))
 
 const { realpath, stat } = await import('node:fs/promises')
-const { chokidarFileWatcher } = await import('../../../../../src/main/adapters/chokidar/file-watcher')
+const { chokidarFileWatcher } = await import('@src/main/adapters/chokidar/file-watcher')
 
 const ROOT = '/umgebung/docs'
 const watchers = (): FakeChokidar[] => fake.watchers as FakeChokidar[]

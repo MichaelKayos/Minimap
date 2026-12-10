@@ -8,31 +8,33 @@ import { computed } from 'vue'
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardDescription from './BoardDescription.vue'
 import BoardHint from './BoardHint.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, showKind as showKindOf } from './board-view'
+import { canWorkOn, hintsOf, showKind as showKindOf } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
 
-const workable = computed(() => canWorkOn(props.ticket, workflow.feature))
+const workable = computed(() => canWorkOn(props.ticket, board.feature))
 const cardClass = computed(() => ({
-  selected: props.ticket.path === workflow.ticketPath,
+  selected: props.ticket.path === board.ticketPath,
   dragging: props.dragging,
   done: isClosed(props.ticket) || isArchived(props.ticket),
-  'needs-you': workflow.sessionState(props.ticket) === 'needs-you'
+  'needs-you': boardSessions.sessionState(props.ticket) === 'needs-you'
 }))
 const hints = computed(() => hintsOf(props.ticket, t.value.workflow.board))
 /** Der Typ steht nur, wenn er nicht der übliche ist: „Bau-Ticket“ auf jeder Karte sagt nichts. */
 const showKind = computed(() => showKindOf(props.ticket))
-const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
+const blockers = computed(() => openBlockers(props.ticket, board.tickets))
 </script>
 
 <template>
@@ -43,9 +45,12 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
       <span class="card-top-end">
         <BoardTicketType v-if="showKind" :type="ticket.type" />
         <svg v-if="workable" class="grip" viewBox="0 0 12 12" aria-hidden="true">
-          <circle cx="4" cy="2.5" r="1" /><circle cx="8" cy="2.5" r="1" />
-          <circle cx="4" cy="6" r="1" /><circle cx="8" cy="6" r="1" />
-          <circle cx="4" cy="9.5" r="1" /><circle cx="8" cy="9.5" r="1" />
+          <circle cx="4" cy="2.5" r="1" />
+          <circle cx="8" cy="2.5" r="1" />
+          <circle cx="4" cy="6" r="1" />
+          <circle cx="8" cy="6" r="1" />
+          <circle cx="4" cy="9.5" r="1" />
+          <circle cx="8" cy="9.5" r="1" />
         </svg>
       </span>
     </div>
@@ -72,7 +77,9 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .card:hover {

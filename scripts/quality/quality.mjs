@@ -1,14 +1,18 @@
 // Startet fallow. Ohne Argumente (`npm run quality`, Teil von `npm run check`):
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
 //   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
-//   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc); ein Befund beendet das Skript mit Exit 1.
-//   Dazu das Budget für den Einstieg der Oberfläche (scripts/quality/entry-budget.json, technik/142):
-//   `fallow list --entry-weight` darf über der Toleranz nicht wachsen, und Pakete wie vue-flow
-//   und shiki laden nicht vor dem ersten Bild.
-//   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
-//   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
+//   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc), dazu dasselbe mit .fallowrc.main.jsonc (Ordner
+//   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; codebase-quality/77); ein Befund beendet das
+//   Skript mit Exit 1.
+//   gegen einen Deckel: `fallow health` (Komplexität und CRAP). Mehr Funktionen über einer Schwelle als
+//   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger meldet nur, dass der Deckel sinken soll. Kein Fehler,
+//   weil die Coverage je System verschieden ist (übersprungene Tests unter Windows, macOS, Linux).
+//   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
+//   (codebase-quality/62).
+//   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
-//   prüft nur, was die Änderung hinzufügt. Weitere Argumente dahinter gehen an fallow audit, auch ein
+//   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
+//   .fallowrc.jsonc, und dort steht heute kein Befund). Weitere Argumente dahinter gehen an fallow audit, auch ein
 //   eigenes `--base <Ref>` (etwa `npm run quality:change -- --base feature/fundament`).
 // Sonst gehen die Argumente unverändert und berichtend an fallow, etwa `npm run quality -- health --format markdown`.
 //
@@ -22,10 +26,17 @@
 // und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
 // health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { entryBudgetProblems } from '../lib/entry-budget.mjs'
+import { judgeHealth } from '../lib/health-ceiling.mjs'
+
+/**
+ * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
+ * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026 nach Welle 5: 39 (größtes Ergebnis der CI: Windows 36, macOS 39; Linux lokal 39).
+ * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
+ */
+const MAX_HEALTH_FINDINGS = 39
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
@@ -35,7 +46,10 @@ const env = { ...process.env }
 if (!env.FALLOW_COVERAGE && !args.some((arg) => arg === '--coverage' || arg.startsWith('--coverage='))) {
   // Ohne Datei läuft fallow wie bisher; eine fehlende Datei in FALLOW_COVERAGE wäre für fallow ein Fehler.
   if (existsSync(coverage)) env.FALLOW_COVERAGE = coverage
-  else console.error('Keine Coverage (coverage/coverage-final.json): CRAP-Werte sind geschätzt. Erst `npm test` ausführen.')
+  else
+    console.error(
+      'Keine Coverage (coverage/coverage-final.json): CRAP-Werte sind geschätzt. Erst `npm test` ausführen.'
+    )
 }
 
 function run(fallowArgs, stdio) {
@@ -73,6 +87,27 @@ function reporting(fallowArgs) {
   return status
 }
 
+// Komplexität und CRAP gegen den Deckel. Gibt den Exit-Status zurück.
+function healthCeiling() {
+  console.error('\n> fallow health (Deckel)')
+  const result = spawnSync(process.execPath, [bin, 'health', '--format', 'json', '--report-only'], {
+    env,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit']
+  })
+  let report
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    console.error('fallow health lieferte kein lesbares JSON.')
+    return 2
+  }
+  const verdict = judgeHealth(report, MAX_HEALTH_FINDINGS)
+  console.error(verdict.message)
+  return verdict.exit
+}
+
 // Merge-Basis der Änderung zu main (lokal, sonst origin/main).
 function mergeBase() {
   for (const ref of ['main', 'origin/main']) {
@@ -83,41 +118,22 @@ function mergeBase() {
   process.exit(2)
 }
 
-// Das Budget für den Einstieg; 0 eingehalten, 1 verletzt, 2 fallow lieferte keinen lesbaren Bericht.
-function entryBudget() {
-  console.error('\n> Budget für den Einstieg (fallow list --entry-weight)')
-  const budget = JSON.parse(readFileSync(new URL('./entry-budget.json', import.meta.url), 'utf8'))
-  const result = spawnSync(
-    process.execPath,
-    [bin, 'list', '--entry-weight', budget.entry, '--format', 'json', '--quiet'],
-    { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 }
-  )
-  let report
-  try {
-    report = JSON.parse(result.stdout)
-  } catch {
-    console.error(`fallow list lieferte keinen lesbaren Bericht (Status ${result.status}).\n${result.stderr}`)
-    return 2
-  }
-  const problems = entryBudgetProblems(report, budget)
-  for (const problem of problems) console.error(problem)
-  return problems.length > 0 ? 1 : 0
-}
+// Die Ordner des Hauptprozesses: eigene Datei, weil `publicFiles` sonst auch die Unit-Tests träfe.
+const mainFolders = ['architecture', '--boundaries', '--config', '.fallowrc.main.jsonc']
 
 if (args[0] === '--change') {
   const rest = args.slice(1)
   // Ein eigenes --base (etwa der Zweig, auf dem aufgebaut wird) geht vor.
   const ownBase = rest.some((arg) => arg === '--base' || arg.startsWith('--base='))
-  process.exit(step(['audit', ...(ownBase ? [] : ['--base', mergeBase()]), ...rest]))
+  const status = step(['audit', ...(ownBase ? [] : ['--base', mergeBase()]), ...rest])
+  process.exit(status !== 0 ? status : step(mainFolders))
 }
 if (args.length > 0) process.exit(reporting(args))
 
 // Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
 // dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
-const budgetStatus = entryBudget()
-if (budgetStatus !== 0) process.exit(budgetStatus)
-for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries']]) {
+for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries'], mainFolders]) {
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }
-process.exit(Math.max(reporting(['dupes']), reporting(['health'])))
+process.exit(Math.max(reporting(['dupes']), healthCeiling()))

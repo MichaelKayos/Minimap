@@ -8,12 +8,12 @@ import { computed, useTemplateRef } from 'vue'
 import { ariaKeys, commandKeys, keyLabel } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 
 const props = defineProps<{ sunsetCount: number; placeholder?: string | undefined }>()
 const emit = defineEmits<{ submit: [] }>()
 
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 const input = useTemplateRef('input')
 
@@ -32,7 +32,7 @@ defineExpose({
     <span class="search-field">
       <input
         ref="input"
-        v-model="workflow.featureQuery"
+        v-model="navigation.featureQuery"
         type="search"
         class="search"
         :placeholder="label"
@@ -41,9 +41,18 @@ defineExpose({
         aria-controls="feature-list"
         @keydown.enter.prevent="emit('submit')"
       />
-      <kbd v-if="!workflow.featureQuery" aria-hidden="true" :title="t.workflow.features.searchShortcut(searchKey)">{{ searchKey }}</kbd>
+      <kbd
+        v-if="!navigation.featureQuery"
+        class="key-hint"
+        aria-hidden="true"
+        :title="t.workflow.features.searchShortcut(searchKey)"
+        >{{ searchKey }}</kbd
+      >
     </span>
-    <label v-if="sunsetCount" class="toggle"><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label>
+    <label v-if="sunsetCount" class="toggle"
+      ><input v-model="navigation.showSunset" type="checkbox" />
+      {{ t.workflow.features.showSunset(sunsetCount) }}</label
+    >
   </div>
 </template>
 
@@ -78,16 +87,12 @@ defineExpose({
   border-color: var(--line-accent);
 }
 
+/* Aussehen der Taste: `.key-hint` in styles/components.css. */
 .search-field kbd {
   position: absolute;
   top: 50%;
   right: 8px;
-  padding: 0 4px;
-  color: var(--hidden);
-  font: var(--text-s)/1.5 var(--sans);
   white-space: nowrap;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
   transform: translateY(-50%);
   pointer-events: none;
 }

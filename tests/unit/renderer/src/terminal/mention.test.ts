@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryMention, fileMention, sessionFiles, type MentionedEntry } from '../../../../../src/renderer/src/terminal/mention'
+import { entryMention, fileMention, sessionFiles, type MentionedEntry } from '@src/renderer/src/terminal/mention'
 
 describe('fileMention', () => {
   it.each([
@@ -78,12 +78,9 @@ describe('fileMention', () => {
   })
 
   // Dafür kennt claude keine Schreibweise. Es läse sonst eine andere Datei.
-  it.each(['sag "hallo".txt', '"zitat".txt', 'zoll"', 'Plan (agent)'])(
-    'verweigert %j',
-    (path) => {
-      expect(fileMention(path)).toBeUndefined()
-    }
-  )
+  it.each(['sag "hallo".txt', '"zitat".txt', 'zoll"', 'Plan (agent)'])('verweigert %j', (path) => {
+    expect(fileMention(path)).toBeUndefined()
+  })
 })
 
 describe('entryMention', () => {
@@ -109,7 +106,11 @@ describe('entryMention', () => {
 })
 
 describe('sessionFiles (Neue Session mit Datei…, session-templates/10)', () => {
-  const file = (path: string, link?: MentionedEntry['link']): MentionedEntry => ({ path, kind: 'file', ...(link ? { link } : {}) })
+  const file = (path: string, link?: MentionedEntry['link']): MentionedEntry => ({
+    path,
+    kind: 'file',
+    ...(link ? { link } : {})
+  })
   const folder = (path: string): MentionedEntry => ({ path, kind: 'folder' })
   const mentions = (clicked: MentionedEntry, selection: MentionedEntry[]): string[] =>
     sessionFiles(clicked, selection).map(({ mention }) => mention)
@@ -128,7 +129,14 @@ describe('sessionFiles (Neue Session mit Datei…, session-templates/10)', () =>
   })
 
   it('lässt Ordner und Einträge weg, die sich nicht erwähnen lassen', () => {
-    const selection = [file('a.md'), file('C# Notizen.md'), file('weg', 'outside'), file('kaputt', 'broken'), folder('src'), file('b.md')]
+    const selection = [
+      file('a.md'),
+      file('C# Notizen.md'),
+      file('weg', 'outside'),
+      file('kaputt', 'broken'),
+      folder('src'),
+      file('b.md')
+    ]
     expect(mentions(file('a.md'), selection)).toEqual(['@a.md', '@b.md'])
     // Auch die angeklickte selbst, solange andere bleiben.
     expect(mentions(file('C# Notizen.md'), selection)).toEqual(['@a.md', '@b.md'])

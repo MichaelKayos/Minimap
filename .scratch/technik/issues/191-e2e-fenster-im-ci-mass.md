@@ -1,0 +1,31 @@
+# 191: E2E-Fenster fest auf das CI-Maß 1024 × 684
+
+**What to build:** Der E2E-Start setzt das Fenster überall auf 1024 × 684, das Maß der CI, damit Fehler wegen der Breite schon lokal auffallen.
+
+**Type:** task
+
+**Blocked by:** –
+
+**Status:** ready-for-agent
+
+Plan: [Politur](../../technik/specs/politur.md), Paket 6.15, Größe S, Modell `sonnet`.
+
+## Entwurf
+
+Bezug: Entscheidung 23 im Gespräch nach Welle 5; „Stand nach Welle 3“ im Plan (drei E2E-Fälle aus app-rahmen/41, 43 und 44 waren nur in der CI rot, weil das Fenster dort 1024 × 684 misst; Ursache in [app-rahmen/43](../../app-rahmen/issues/43-anordnung-je-umgebung-merken.md), Comments).
+
+**Heute:** `launch()` in `tests/e2e/support/harness.mjs:40-53` startet die App und nimmt das erste Fenster, wie es kommt; lokal unter xvfb ist es größer als in der CI. Der Treiber kann die Größe setzen: `resize` (`setSize`, `tests/e2e/support/driver.mjs:305-312`) und `resizeContent` (Z. 316). In app-rahmen/43 wurde 1024 × 684 vorübergehend mit `resizeContent` im Fall nachgestellt.
+
+**Was:**
+- Der Start im Harness setzt jedes Fenster, das ein Fall bekommt, auf 1024 × 684. Ob das Maß der CI die Größe des Fensters oder die des Inhalts ist, prüft das Paket zuerst (Fehlerbild im Artefakt der CI) und nennt es im Ticket.
+- Fälle, die selbst eine Größe setzen, behalten sie.
+- Fälle, die mit dem festen Maß lokal rot werden, sind echte Befunde: Sie werden behoben oder als eigenes Ticket gemeldet, nicht durch ein anderes Maß umgangen.
+
+## Abnahmekriterien
+
+- [ ] Ein Fall prüft am Start, dass das Fenster 1024 × 684 misst (lokal unter xvfb und in der CI).
+- [ ] Die E2E-Stufe `fake` ist lokal mit dem festen Maß grün (ganze Stufe nur, wenn kein anderer Agent läuft, sonst durch den Koordinator am Ende der Welle); jeder Fall, der dafür geändert wurde, steht mit Grund im Ticket.
+
+## Comments
+
+- 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).

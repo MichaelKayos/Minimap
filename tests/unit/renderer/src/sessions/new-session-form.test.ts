@@ -1,35 +1,68 @@
 import { describe, expect, it } from 'vitest'
-import type { DialogPreset } from '../../../../../src/renderer/src/shell/dialog-preset'
-import { isStartShortcut, optionSummary, startRequest, ticketLinkFor, type NewSessionInput } from '../../../../../src/renderer/src/sessions/new-session-form'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
+import {
+  isStartShortcut,
+  optionSummary,
+  startRequest,
+  ticketLinkFor,
+  type NewSessionInput
+} from '@src/renderer/src/sessions/new-session-form'
 
 const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({
-  folder: '', model: '', effort: '', permissionMode: '', name: '', prompt: '', ...fields
+  folder: '',
+  model: '',
+  effort: '',
+  permissionMode: '',
+  name: '',
+  prompt: '',
+  ...fields
 })
 
 describe('Eingeklappte Zeile der Optionen', () => {
   const options = {
-    models: [{ value: '' as const, label: 'Standard' }, { value: 'opus' as const, label: 'Opus' }],
-    efforts: [{ value: '' as const, label: 'Standard' }, { value: 'high' as const, label: 'high' }],
-    permissionModes: [{ value: '' as const, label: 'Standard' }, { value: 'plan' as const, label: 'Planen' }]
+    models: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'opus' as const, label: 'Opus' }
+    ],
+    efforts: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'high' as const, label: 'high' }
+    ],
+    permissionModes: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'plan' as const, label: 'Planen' }
+    ]
   }
 
-  it('sagt dreimal „Standard“, wenn nichts gewählt ist', () => {
-    expect(optionSummary(options, input(), 'Standard')).toBe('Standard · Standard · Standard')
+  const values = (fields: Partial<NewSessionInput>) =>
+    optionSummary(options, input(fields), 'Standard').map((item) => `${item.key}=${item.value}`)
+
+  it('sagt je Einstellung „Standard“, wenn nichts gewählt ist', () => {
+    expect(values({})).toEqual(['model=Standard', 'effort=Standard', 'permissionMode=Standard'])
   })
 
   it('nennt die Beschriftung der Wahl', () => {
-    expect(optionSummary(options, input({ model: 'opus', permissionMode: 'plan' }), 'Standard')).toBe('Opus · Standard · Planen')
+    expect(values({ model: 'opus', permissionMode: 'plan' })).toEqual([
+      'model=Opus',
+      'effort=Standard',
+      'permissionMode=Planen'
+    ])
   })
 
   it('fällt auf den Wert zurück, wenn die Liste ihn nicht kennt', () => {
-    expect(optionSummary(options, input({ effort: 'max' }), 'Standard')).toBe('Standard · max · Standard')
+    expect(values({ effort: 'max' })).toEqual(['model=Standard', 'effort=max', 'permissionMode=Standard'])
   })
 })
 
 describe('Anfrage zum Start', () => {
   it('macht aus „Standard“ (leer) ein fehlendes Feld', () => {
     expect(startRequest(input({ folder: 'src', name: 'n', prompt: 'p' }))).toEqual({
-      folder: 'src', model: undefined, effort: undefined, permissionMode: undefined, name: 'n', prompt: 'p'
+      folder: 'src',
+      model: undefined,
+      effort: undefined,
+      permissionMode: undefined,
+      name: 'n',
+      prompt: 'p'
     })
   })
 
@@ -58,12 +91,17 @@ describe('Verknüpfung mit einem Ticket', () => {
   })
 
   it('wechselt keine Spalte, wenn es keine Zielspalte gibt', () => {
-    expect(ticketLinkFor(preset(), true)?.stage).toBeUndefined()
+    expect(ticketLinkFor(preset(), true)).toEqual({ path: '.scratch/a/issues/01.md', stage: undefined })
   })
 
   it('nimmt ohne Ticket-Block den Link der Vorgabe', () => {
     const link = { path: 'x.md', stage: 's' }
     expect(ticketLinkFor({ name: '', prompt: '', link }, false)).toBe(link)
+  })
+
+  it('nimmt ohne Ticket-Block auch ein Feature der Vorgabe (sessions/54)', () => {
+    const link = { feature: 'alpha' }
+    expect(ticketLinkFor({ name: '', prompt: '', link }, true)).toBe(link)
   })
 })
 
@@ -86,6 +124,9 @@ describe('Tastenkürzel zum Starten', () => {
 
   it('erkennt das Kürzel, startet aber nicht bei gehaltener Taste oder IME-Eingabe', () => {
     expect(isStartShortcut(key({ ctrlKey: true, repeat: true }), 'ctrlKey')).toEqual({ matches: true, start: false })
-    expect(isStartShortcut(key({ ctrlKey: true, isComposing: true }), 'ctrlKey')).toEqual({ matches: true, start: false })
+    expect(isStartShortcut(key({ ctrlKey: true, isComposing: true }), 'ctrlKey')).toEqual({
+      matches: true,
+      start: false
+    })
   })
 })

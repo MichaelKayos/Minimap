@@ -1,11 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import type { EditGuard } from '../../../../../src/renderer/src/explorer/edit-guard'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
-const api = vi.hoisted(() => ({ app: { focusWindow: vi.fn() } }))
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
 
 let store: ReturnType<typeof useEditingStore>
 beforeEach(() => {
@@ -33,7 +38,10 @@ describe('Rückfrage vor dem Überschreiben', () => {
 })
 
 /** Eine offene Datei, wie `FilePreview` sie meldet. */
-function fakeGuard(name: string, overrides: Partial<EditGuard> = {}): EditGuard & {
+function fakeGuard(
+  name: string,
+  overrides: Partial<EditGuard> = {}
+): EditGuard & {
   save: Mock<() => Promise<boolean>>
   autoSave: Mock<() => Promise<boolean>>
 } {
@@ -59,7 +67,7 @@ async function answer(store: ReturnType<typeof useEditingStore>, id: string): Pr
 
 describe('Verlassen mit ungespeicherten Dateien', () => {
   it('ohne Änderungen fragt nichts und es geht', async () => {
-    store.register('primary', fakeGuard('a.txt', { isDirty: () => false }))
+    store.register('p1', fakeGuard('a.txt', { isDirty: () => false }))
     expect(store.hasUnsaved()).toBe(false)
     expect(await store.confirmLeave()).toBe(true)
     expect(store.asking).toBeUndefined()
@@ -67,7 +75,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
 
   it('„Abbrechen“ lässt alles, wie es war: nichts wird gespeichert', async () => {
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
+    store.register('p1', guard)
     expect(store.hasUnsaved()).toBe(true)
     const left = store.confirmLeave()
     expect(await answer(store, 'cancel')).toEqual(['save', 'discard', 'cancel'])
@@ -77,7 +85,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
   })
 
   it('die Rückfrage nennt die Datei und Esc wählt „Abbrechen“', async () => {
-    store.register('primary', fakeGuard('a.txt'))
+    store.register('p1', fakeGuard('a.txt'))
     const left = store.confirmLeave()
     await vi.waitFor(() => expect(store.asking).toBeDefined())
     expect(store.asking?.message).toContain('a.txt')
@@ -88,7 +96,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
 
   it('„Verwerfen“ geht, ohne zu schreiben', async () => {
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     await answer(store, 'discard')
     expect(await left).toBe(true)
@@ -97,7 +105,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
 
   it('„Speichern“ ruft guard.save() und geht, wenn es gelingt', async () => {
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     await answer(store, 'save')
     expect(await left).toBe(true)
@@ -107,7 +115,7 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
   it('scheitert das Speichern, bleibt es beim Bleiben', async () => {
     const guard = fakeGuard('a.txt')
     guard.save.mockResolvedValue(false)
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     await answer(store, 'save')
     expect(await left).toBe(false)
@@ -116,8 +124,8 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
   it('geschrieben wird erst, wenn alle entschieden sind: „Abbrechen“ bei der zweiten lässt die erste ungespeichert', async () => {
     const first = fakeGuard('a.txt')
     const second = fakeGuard('b.txt')
-    store.register('primary', first)
-    store.register('secondary', second)
+    store.register('p1', first)
+    store.register('p2', second)
     const left = store.confirmLeave()
     await answer(store, 'save')
     await answer(store, 'cancel')
@@ -127,29 +135,29 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
   })
 
   it('nur die genannten Hälften zählen', async () => {
-    store.register('secondary', fakeGuard('b.txt'))
-    expect(store.hasUnsaved(['primary'])).toBe(false)
-    expect(await store.confirmLeave(['primary'])).toBe(true)
+    store.register('p2', fakeGuard('b.txt'))
+    expect(store.hasUnsaved(['p1'])).toBe(false)
+    expect(await store.confirmLeave(['p1'])).toBe(true)
   })
 
   it('ein abgemeldeter Wächter fragt nicht mehr, ein fremder meldet nichts ab', async () => {
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
-    store.unregister('primary', fakeGuard('anders.txt'))
+    store.register('p1', guard)
+    store.unregister('p1', fakeGuard('anders.txt'))
     expect(store.hasUnsaved()).toBe(true)
-    store.unregister('primary', guard)
+    store.unregister('p1', guard)
     expect(store.hasUnsaved()).toBe(false)
   })
 })
 
 describe('Automatisch speichern beim Verlassen', () => {
   beforeEach(() => {
-    store.autoSave = true
+    useSettingsStore().set('autoSave', true)
   })
 
   it('speichert sofort und fragt nicht', async () => {
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
+    store.register('p1', guard)
     expect(await store.confirmLeave()).toBe(true)
     expect(guard.autoSave).toHaveBeenCalledOnce()
     expect(guard.save).not.toHaveBeenCalled()
@@ -159,7 +167,7 @@ describe('Automatisch speichern beim Verlassen', () => {
   it('scheitert das Speichern, wird doch gefragt', async () => {
     const guard = fakeGuard('a.txt')
     guard.autoSave.mockResolvedValue(false)
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     expect(await answer(store, 'cancel')).toEqual(['save', 'discard', 'cancel'])
     expect(await left).toBe(false)
@@ -167,7 +175,7 @@ describe('Automatisch speichern beim Verlassen', () => {
 
   it('steht eine Entscheidung zur Änderung von außen aus, wird nicht automatisch gespeichert, sondern gefragt', async () => {
     const guard = fakeGuard('a.txt', { canAutoSave: () => false })
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     await answer(store, 'discard')
     expect(await left).toBe(true)
@@ -175,9 +183,9 @@ describe('Automatisch speichern beim Verlassen', () => {
   })
 
   it('ohne den Schalter wird nie automatisch gespeichert', async () => {
-    store.autoSave = false
+    useSettingsStore().set('autoSave', false)
     const guard = fakeGuard('a.txt')
-    store.register('primary', guard)
+    store.register('p1', guard)
     const left = store.confirmLeave()
     await answer(store, 'discard')
     await left

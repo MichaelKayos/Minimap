@@ -26,8 +26,8 @@ import {
 } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import {
   draftDirty,
@@ -44,11 +44,21 @@ import {
   toggleEntry,
   type SeedChoice,
   type TemplateDraft
-} from './template-form'
-import { filePathOf } from './template-picker'
+} from '../../workflow/template-form'
+import { filePathOf } from '../../workflow/template-picker'
 import {
-  canSaveDraft, draftToOpen, entryRowOf, NEW_ORIGIN, newDraft, originOf, reasonOf as reasonKindOf, renamed, seedCounts, shadowKind, withTarget
-} from './template-tab'
+  canSaveDraft,
+  draftToOpen,
+  entryRowOf,
+  NEW_ORIGIN,
+  newDraft,
+  originOf,
+  reasonOf as reasonKindOf,
+  renamed,
+  seedCounts,
+  shadowKind,
+  withTarget
+} from '../../workflow/template-tab'
 import TemplateEntryRow from './TemplateEntryRow.vue'
 import TemplateFileRow from './TemplateFileRow.vue'
 import TemplateInvalidFiles from './TemplateInvalidFiles.vue'
@@ -56,13 +66,13 @@ import TemplateList from './TemplateList.vue'
 import TemplateSeedSection from './TemplateSeedSection.vue'
 import TemplateTargetField from './TemplateTargetField.vue'
 
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 const notices = useNoticesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
-const lists = computed(() => workflow.templateLists)
-const builtin = computed(() => workflow.builtinTemplates)
+const lists = computed(() => workflowTemplates.templateLists)
+const builtin = computed(() => workflowTemplates.builtinTemplates)
 const items = computed(() => templateList(lists.value, builtin.value))
 const hasFiles = computed(() => lists.value.repo.length + lists.value.local.length > 0)
 
@@ -87,8 +97,23 @@ const isBuiltin = computed(() => source.value?.origin === 'builtin')
 const dirty = computed(() => !!draft.value && !!base.value && draftDirty(draft.value, base.value))
 const problem = computed(() => (draft.value ? draftProblem(draft.value) : undefined))
 /** Neu und Vorgaben lassen sich auch unverändert speichern: Das legt die Datei an. */
-const canSave = computed(() => canSaveDraft({ hasDraft: !!draft.value, problem: problem.value, busy: busy.value, dirty: dirty.value, isNew: isNew.value, isBuiltin: isBuiltin.value }))
-const blocker = computed(() => (problem.value === 'name' ? words.value.blockedName : problem.value === 'prompt' ? words.value.blockedPrompt : undefined))
+const canSave = computed(() =>
+  canSaveDraft({
+    hasDraft: !!draft.value,
+    problem: problem.value,
+    busy: busy.value,
+    dirty: dirty.value,
+    isNew: isNew.value,
+    isBuiltin: isBuiltin.value
+  })
+)
+const blocker = computed(() =>
+  problem.value === 'name'
+    ? words.value.blockedName
+    : problem.value === 'prompt'
+      ? words.value.blockedPrompt
+      : undefined
+)
 /** Es gibt die Datei schon (nicht neu, keine Vorgabe): Sie lässt sich löschen. */
 const removable = computed(() => !isNew.value && !isBuiltin.value)
 /** Der Name in der Rückfrage vor dem Löschen: wie die Datei heißt, nicht der geänderte Entwurf. */
@@ -172,11 +197,16 @@ const entryRows = computed(() => {
   const current = draft.value
   if (!current) return []
   return templateEntries.map((entry) => {
-    return { entry, on: current.entries.includes(entry), ...entryRowOf(entryState(current, entry, lists.value, source.value, builtin.value), words.value) }
+    return {
+      entry,
+      on: current.entries.includes(entry),
+      ...entryRowOf(entryState(current, entry, lists.value, source.value, builtin.value), words.value)
+    }
   })
 })
 
-const filePath = (origin: TemplateFileOrigin, id: string): string => filePathOf(origin, id, t.value.workflow.templates.picker.localPath)
+const filePath = (origin: TemplateFileOrigin, id: string): string =>
+  filePathOf(origin, id, t.value.workflow.templates.picker.localPath)
 
 /** Die Repo-Vorlage, die die gewählte lokale verdeckt, oder umgekehrt. */
 const shadowNote = computed(() => {
@@ -184,26 +214,40 @@ const shadowNote = computed(() => {
   return kind === 'shadowing' ? words.value.shadowingNote : kind === 'shadowed' ? words.value.shadowedNote : undefined
 })
 /** Die leisen Hinweise über dem Editor: eine Vorgabe, eine verdeckte oder verdeckende Vorlage. */
-const quietNotes = computed(() => [isBuiltin.value ? words.value.builtinNote : undefined, shadowNote.value].filter((note): note is string => !!note))
+const quietNotes = computed(() =>
+  [isBuiltin.value ? words.value.builtinNote : undefined, shadowNote.value].filter((note): note is string => !!note)
+)
 
 /* Die Hinweise mit Rückfrage über dem Editor. */
 const discardQuestion = computed(() => words.value.discardQuestion(base.value?.name ?? ''))
 const conflictText = computed(() => (conflict.value === 'save' ? words.value.changed : words.value.outside))
 const cannotOverwrite = computed(() => busy.value || !!problem.value)
 const seedAskText = computed(() =>
-  words.value.seedAsk((seedAsk.value ?? []).map(entryName).join(', '), draft.value?.origin === 'repo' ? words.value.seedAskRepo : words.value.seedAskLocal))
+  words.value.seedAsk(
+    (seedAsk.value ?? []).map(entryName).join(', '),
+    draft.value?.origin === 'repo' ? words.value.seedAskRepo : words.value.seedAskLocal
+  )
+)
 /** Die neue Vorlage in der Liste, solange sie offen ist. */
 const newItem = computed(() =>
-  selected.value === 'new' && draft.value ? { name: draft.value.name || words.value.newName, origin: draft.value.origin } : undefined)
+  selected.value === 'new' && draft.value
+    ? { name: draft.value.name || words.value.newName, origin: draft.value.origin }
+    : undefined
+)
 
 function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
   const reason = reasonKindOf(result)
   switch (reason.kind) {
-    case 'changed': return words.value.changed
-    case 'exists': return words.value.exists
-    case 'refused': return words.value.refused
-    case 'failed': return words.value.failed(reason.message)
-    case 'none': return ''
+    case 'changed':
+      return words.value.changed
+    case 'exists':
+      return words.value.exists
+    case 'refused':
+      return words.value.refused
+    case 'failed':
+      return words.value.failed(reason.message)
+    case 'none':
+      return ''
   }
 }
 
@@ -229,10 +273,15 @@ async function save(choice?: SeedChoice): Promise<void> {
   failure.value = undefined
   notice.value = undefined
   try {
-    const { outcome, seeded } = await runSave(savePlan(current, source.value, lists.value), {
-      write: (origin, id, content, hash) => workflow.saveTemplate(origin, id, content, hash),
-      remove: (origin, id, hash) => workflow.deleteTemplate(origin, id, hash)
-    }, choice, () => workflow.seedTemplates(current.origin))
+    const { outcome, seeded } = await runSave(
+      savePlan(current, source.value, lists.value),
+      {
+        write: (origin, id, content, hash) => workflowTemplates.saveTemplate(origin, id, content, hash),
+        remove: (origin, id, hash) => workflowTemplates.deleteTemplate(origin, id, hash)
+      },
+      choice,
+      () => workflowTemplates.seedTemplates(current.origin)
+    )
     // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
     if (outcome.kind === 'conflict') return void (conflict.value = 'save')
     if (outcome.kind === 'refused') return void (failure.value = reasonOf(outcome.failure.result))
@@ -244,7 +293,9 @@ async function save(choice?: SeedChoice): Promise<void> {
     selected.value = templateKey(saved)
     conflict.value = undefined
     if (outcome.failures.length) {
-      failure.value = outcome.failures.map(({ step, result }) => words.value.partial(step.id, reasonOf(result))).join(' ')
+      failure.value = outcome.failures
+        .map(({ step, result }) => words.value.partial(step.id, reasonOf(result)))
+        .join(' ')
       return
     }
     let text = words.value.saved(saved.name)
@@ -296,7 +347,7 @@ async function remove(): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.deleteTemplate(from.origin, from.id, from.hash)
+    const result = await workflowTemplates.deleteTemplate(from.origin, from.id, from.hash)
     if (result.kind === 'changed') {
       confirmingRemove.value = false
       conflict.value = 'save'
@@ -335,13 +386,17 @@ function openFirst(): void {
  * zu tun; ein unveränderter Entwurf lädt still neu; ein geänderter bleibt,
  * und der Reiter sagt es.
  */
-watch(lists, () => {
-  const reaction = listsReaction(source.value, selected.value, dirty.value, lists.value, items.value)
-  if (reaction.kind === 'openFirst') openFirst()
-  else if (reaction.kind === 'open') open(reaction.template)
-  else if (reaction.kind === 'source') source.value = reaction.template
-  else if (reaction.kind === 'conflict') conflict.value ??= 'outside'
-}, { immediate: true })
+watch(
+  lists,
+  () => {
+    const reaction = listsReaction(source.value, selected.value, dirty.value, lists.value, items.value)
+    if (reaction.kind === 'openFirst') openFirst()
+    else if (reaction.kind === 'open') open(reaction.template)
+    else if (reaction.kind === 'source') source.value = reaction.template
+    else if (reaction.kind === 'conflict') conflict.value ??= 'outside'
+  },
+  { immediate: true }
+)
 
 /* Ohne Datei-Vorlagen: die Vorgaben als Dateien anlegen, erst mit Vorschau. */
 const seedChoosing = ref(false)
@@ -351,7 +406,7 @@ async function planSeed(origin: TemplateFileOrigin): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.planTemplates(origin)
+    const result = await workflowTemplates.planTemplates(origin)
     if (!result.ok) failure.value = words.value.seedFailed(result.message)
     else seedPlan.value = { origin, entries: result.entries }
   } finally {
@@ -365,7 +420,7 @@ async function seed(): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.seedTemplates(plan.origin)
+    const result = await workflowTemplates.seedTemplates(plan.origin)
     if (!result.ok) {
       failure.value = words.value.seedFailed(result.message)
       return
@@ -394,7 +449,10 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
       :plan="seedPlan"
       @choose="seedChoosing = $event"
       @plan="planSeed"
-      @cancel="seedPlan = undefined; seedChoosing = false"
+      @cancel="
+        seedPlan = undefined;
+        seedChoosing = false
+      "
       @seed="seed"
     />
 
@@ -404,7 +462,9 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
         <h2 id="templates-list-heading" class="visually-hidden">{{ words.list }}</h2>
         <TemplateList :items="items" :selected="selected" :new-item="newItem" @choose="choose" />
         <p v-if="builtinRest" class="list-note">{{ words.builtinRest }}</p>
-        <button type="button" class="button add" :disabled="busy" @click="request(openNew)"><AppIcon name="plus" /> {{ words.add }}</button>
+        <button type="button" class="button add" :disabled="busy" @click="request(openNew)">
+          <AppIcon name="plus" /> {{ words.add }}
+        </button>
 
         <TemplateInvalidFiles v-if="lists.invalid.length" :files="lists.invalid" />
       </div>
@@ -414,7 +474,9 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
         <div v-if="pending" class="note" role="alert">
           <span>{{ discardQuestion }}</span>
           <span class="note-actions">
-            <button type="button" class="button quiet" @click="pending = undefined">{{ t.workflow.config.keepEditing }}</button>
+            <button type="button" class="button quiet" @click="pending = undefined">
+              {{ t.workflow.config.keepEditing }}
+            </button>
             <button type="button" class="button danger" @click="discardAndGo">{{ t.workflow.config.discard }}</button>
           </span>
         </div>
@@ -422,15 +484,21 @@ defineExpose({ save: () => save(), dirty, canSave, blocker, busy, builtin: isBui
           <span>{{ conflictText }}</span>
           <span class="note-actions">
             <button type="button" class="button quiet" :disabled="busy" @click="reload">{{ words.reload }}</button>
-            <button type="button" class="button" :disabled="cannotOverwrite" @click="overwrite">{{ words.overwrite }}</button>
+            <button type="button" class="button" :disabled="cannotOverwrite" @click="overwrite">
+              {{ words.overwrite }}
+            </button>
           </span>
         </div>
         <div v-if="seedAsk" class="note" role="alert" aria-labelledby="templates-seed-ask">
           <span id="templates-seed-ask">{{ seedAskText }}</span>
           <span class="note-actions">
-            <button type="button" class="button quiet" :disabled="busy" @click="seedAsk = undefined">{{ words.seedAskCancel }}</button>
+            <button type="button" class="button quiet" :disabled="busy" @click="seedAsk = undefined">
+              {{ words.seedAskCancel }}
+            </button>
             <button type="button" class="button" :disabled="busy" @click="save('no')">{{ words.seedAskNo }}</button>
-            <button type="button" class="button primary" :disabled="busy" @click="save('yes')">{{ words.seedAskYes }}</button>
+            <button type="button" class="button primary" :disabled="busy" @click="save('yes')">
+              {{ words.seedAskYes }}
+            </button>
           </span>
         </div>
         <p v-if="failure" class="error" role="alert">{{ failure }}</p>

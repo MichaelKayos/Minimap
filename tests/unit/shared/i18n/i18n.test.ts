@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { de } from '../../../../src/shared/i18n/de'
-import { en } from '../../../../src/shared/i18n/en'
-import { languageFromArguments, messagesFor, resolveLanguage, systemLanguage, toLanguageSetting } from '../../../../src/shared/i18n'
+import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
+import {
+  languageFromArguments,
+  messagesFor,
+  resolveLanguage,
+  systemLanguage,
+  toLanguageSetting
+} from '@src/shared/i18n'
 
 /** Alle Pfade zu Blättern, Funktionen zählen als Blatt. */
 function leaves(value: unknown, prefix = ''): string[] {
@@ -45,7 +51,9 @@ describe('Katalog', () => {
   it('kein Eintrag ist leer', () => {
     for (const language of ['de', 'en'] as const) {
       for (const path of leaves(messagesFor(language))) {
-        const value = path.split('.').reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], messagesFor(language))
+        const value = path
+          .split('.')
+          .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], messagesFor(language))
         if (typeof value === 'string') expect(value, `${language}: ${path}`).not.toBe('')
       }
     }

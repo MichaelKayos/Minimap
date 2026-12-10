@@ -3,20 +3,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { PREVIEW_HTML_BYTES } from '../../../../src/shared/explorer'
-import { frameUrl, PREVIEW_SCHEME, type PreviewTicket } from '../../../../src/shared/preview-frame'
-import { createPreviewTickets, LOADS_PER_VERSION } from '../../../../src/main/explorer/preview-tickets'
-import { FRAME_CSP, frameResponse, handlePreviewScheme, readFrameDocument } from '../../../../src/main/explorer/preview-frame'
-import type { SchemeResponse } from '../../../../src/main/ports/app-shell'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
+import { PREVIEW_HTML_BYTES } from '@src/shared/explorer'
+import { frameUrl, PREVIEW_SCHEME, type PreviewTicket } from '@src/shared/preview-frame'
+import { createPreviewTickets, LOADS_PER_VERSION } from '@src/main/explorer/preview-tickets'
+import { FRAME_CSP, frameResponse, handlePreviewScheme, readFrameDocument } from '@src/main/explorer/preview-frame'
+import type { SchemeResponse } from '@src/main/ports/app-shell'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const tickets = createPreviewTickets()
 let root: string
-let environment: string
+let environment: AbsolutePath
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-frame-')))
-  environment = join(root, 'projekt')
+  environment = absolutePath(join(root, 'projekt'))
   await mkdir(join(environment, 'docs'), { recursive: true })
   await writeFile(join(root, 'geheim.html'), '<p>geheim</p>')
 })
@@ -30,7 +31,7 @@ async function file(name: string, content: string): Promise<string> {
 
 /** Eine Adresse mit gültigem Ticket für diese Datei. */
 function urlFor(entry: string): { url: string; nextUrl(): string; dispose(): void } {
-  const issued = tickets.issueTicket({ environmentPath: environment, slot: 'primary', entry })
+  const issued = tickets.issueTicket({ environmentPath: environment, slot: 'p1', entry: entryPath(entry) })
   return { url: issued.nextUrl(), nextUrl: () => issued.nextUrl(), dispose: () => issued.dispose() }
 }
 
@@ -43,32 +44,39 @@ function expectNotFound(response: SchemeResponse): void {
 describe('readFrameDocument', () => {
   it('liefert die Bytes einer HTML-Datei', async () => {
     const name = await file('seite.html', '<h1>Hallo</h1>')
-    expect(Buffer.from((await readFrameDocument(environmentFiles, environment, name)) ?? []).toString()).toBe('<h1>Hallo</h1>')
+    expect(
+      Buffer.from((await readFrameDocument(environmentFiles, environment, entryPath(name))) ?? []).toString()
+    ).toBe('<h1>Hallo</h1>')
   })
 
   it('liest nichts über einen Verweis nach außen', async ({ skip }) => {
     if (!(await tryFileSymlink(join(root, 'geheim.html'), join(environment, 'raus.html')))) {
       skip('Dieses System erlaubt keinen Verweis auf eine Datei.')
     }
-    expect(await readFrameDocument(environmentFiles, environment, 'raus.html')).toBeUndefined()
+    expect(await readFrameDocument(environmentFiles, environment, entryPath('raus.html'))).toBeUndefined()
   })
 
   it.each([
     ['eine andere Art', async () => file('notiz.md', '# Notiz')],
     ['eine fehlende Datei', async () => 'fehlt.html'],
-    ['einen Ordner', async () => {
-      await mkdir(join(environment, 'ordner.html'), { recursive: true })
-      return 'ordner.html'
-    }],
-    ['eine Datei über der Grenze', async () => {
-      const name = await file('riesig.html', '')
-      await truncate(join(environment, name), PREVIEW_HTML_BYTES + 1)
-      return name
-    }],
-    ['einen Pfad hinaus', async () => '../geheim.html'],
-    ['keinen Text als Eintrag', async () => 3 as unknown as string]
+    [
+      'einen Ordner',
+      async () => {
+        await mkdir(join(environment, 'ordner.html'), { recursive: true })
+        return 'ordner.html'
+      }
+    ],
+    [
+      'eine Datei über der Grenze',
+      async () => {
+        const name = await file('riesig.html', '')
+        await truncate(join(environment, name), PREVIEW_HTML_BYTES + 1)
+        return name
+      }
+    ],
+    ['einen Pfad hinaus', async () => '../geheim.html']
   ])('liefert nichts für %s', async (_case, entry) => {
-    expect(await readFrameDocument(environmentFiles, environment, await entry())).toBeUndefined()
+    expect(await readFrameDocument(environmentFiles, environment, entryPath(await entry()))).toBeUndefined()
   })
 })
 
@@ -169,7 +177,9 @@ describe('handlePreviewScheme', () => {
   it('meldet das Schema an und beantwortet es mit frameResponse', async () => {
     const { url, dispose } = urlFor(await file('angemeldet.html', '<p>da</p>'))
     const unhandle = vi.fn()
-    const handleScheme = vi.fn((_scheme: string, _handler: (url: string) => Promise<SchemeResponse>) => ({ dispose: unhandle }))
+    const handleScheme = vi.fn((_scheme: string, _handler: (url: string) => Promise<SchemeResponse>) => ({
+      dispose: unhandle
+    }))
     const handled = handlePreviewScheme({ handleScheme }, environmentFiles, tickets)
     expect(handleScheme).toHaveBeenCalledWith(PREVIEW_SCHEME, expect.any(Function))
     const response = await handleScheme.mock.calls[0]![1](url)

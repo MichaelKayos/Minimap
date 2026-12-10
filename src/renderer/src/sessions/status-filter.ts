@@ -3,7 +3,7 @@
  * Sessions; ein Klick zeigt nur Sessions mit diesem Status, ein zweiter wieder
  * alle. Ausgeblendete Kacheln bleiben im Raster, damit ihre Terminals angehängt
  * bleiben. Der Filter gilt je Fenster. Reine Funktionen; der Zustand steht in
- * `composables/use-status-filter.ts`, Fokus und DOM bleiben in `EnvironmentView.vue`.
+ * `composables/use-status-filter.ts`, Fokus und DOM bleiben in `components/sessions/SessionOverview.vue`.
  */
 import { sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
@@ -28,12 +28,17 @@ export function isStateKnown(all: readonly Session[] | undefined): boolean {
  * Je Status die Zahl der Sessions im Raster, ohne bekannten Stand ohne Zahl.
  * Die beendeten stehen hinter ihrem eigenen Knopf.
  */
-export function statusCounts(all: readonly Session[] | undefined, inRaster: readonly Session[] | undefined): StatusCount[] {
+export function statusCounts(
+  all: readonly Session[] | undefined,
+  inRaster: readonly Session[] | undefined
+): StatusCount[] {
   const known = isStateKnown(all)
-  return sessionStatuses.filter((status) => status !== 'ended').map((status) => ({
-    status,
-    count: known ? inRaster?.filter((session) => session.status === status).length : undefined
-  }))
+  return sessionStatuses
+    .filter((status) => status !== 'ended')
+    .map((status) => ({
+      status,
+      count: known ? inRaster?.filter((session) => session.status === status).length : undefined
+    }))
 }
 
 /** Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). */
@@ -56,7 +61,10 @@ export function filterAfterCounts(
 }
 
 /** Ausgeblendet; eine neue Session, deren Status noch fehlt, bleibt immer sichtbar. */
-export function isFilteredOut(filter: SessionStatus | undefined, session: { status?: SessionStatus | undefined }): boolean {
+export function isFilteredOut(
+  filter: SessionStatus | undefined,
+  session: { status?: SessionStatus | undefined }
+): boolean {
   return !!filter && !!session.status && session.status !== filter
 }
 
@@ -72,6 +80,9 @@ export function countTitle(status: SessionStatus, nextNeedsYou: string): string 
 }
 
 /** Esc im Raster hebt einen Filter auf (F14). Ohne Filter oder schon behandelt geht Esc weiter. */
-export function clearsFilterOn(event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>, filter: SessionStatus | undefined): boolean {
+export function clearsFilterOn(
+  event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>,
+  filter: SessionStatus | undefined
+): boolean {
   return event.key === 'Escape' && !event.defaultPrevented && !!filter
 }

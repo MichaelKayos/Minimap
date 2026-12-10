@@ -1,9 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { FakeApiOverrides } from '../../../../fake-api'
-import RenameDialog from '../../../../../../src/renderer/src/components/dialogs/RenameDialog.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import RenameDialog from '@src/renderer/src/components/dialogs/RenameDialog.vue'
 
 const free = session({ id: 's1', title: 'Alt', location: 'app', status: 'free' })
 
@@ -34,7 +34,9 @@ describe('RenameDialog', () => {
   })
 
   it('benennt um mit dem eingegebenen Namen und schließt bei Erfolg', async () => {
-    const { wrapper, api, closed } = mountDialog(undefined, { sessions: { rename: () => Promise.resolve({ ok: true }) } as never })
+    const { wrapper, api, closed } = mountDialog(undefined, {
+      sessions: { rename: () => Promise.resolve({ ok: true }) } as never
+    })
     await input(wrapper).setValue('Neu')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -57,7 +59,9 @@ describe('RenameDialog', () => {
   })
 
   it('meldet auch eine unerwartete Ausnahme der Anfrage', async () => {
-    const { wrapper } = mountDialog(undefined, { sessions: { rename: () => Promise.reject(new Error('kaputt')) } as never })
+    const { wrapper } = mountDialog(undefined, {
+      sessions: { rename: () => Promise.reject(new Error('kaputt')) } as never
+    })
     await input(wrapper).setValue('Neu')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

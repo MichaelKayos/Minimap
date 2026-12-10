@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeStyle, nodeStyle } from '../../../../../src/renderer/src/canvas/style'
+import { edgeStyle, nodeStyle } from '@src/renderer/src/canvas/style'
 
 describe('nodeStyle', () => {
   it('nimmt Standardwerte ohne Angabe und bei Fremdem', () => {
@@ -16,8 +16,23 @@ describe('nodeStyle', () => {
 describe('edgeStyle', () => {
   it('zeigt ohne Angabe einen Pfeil nur am Ziel', () => {
     const s = edgeStyle({ id: 'e', fromNode: 'a', toNode: 'b' })
-    expect(s).toMatchObject({ fromEnd: 'none', toEnd: 'arrow', path: 'solid', arrow: 'triangle', pathfinding: 'bezier' })
-    expect(edgeStyle({ id: 'e', fromNode: 'a', toNode: 'b', fromEnd: 'arrow', toEnd: 'none', styleAttributes: { pathfindingMethod: 'a-star', arrow: 'blunt' } })).toMatchObject({
+    expect(s).toMatchObject({
+      fromEnd: 'none',
+      toEnd: 'arrow',
+      path: 'solid',
+      arrow: 'triangle',
+      pathfinding: 'bezier'
+    })
+    expect(
+      edgeStyle({
+        id: 'e',
+        fromNode: 'a',
+        toNode: 'b',
+        fromEnd: 'arrow',
+        toEnd: 'none',
+        styleAttributes: { pathfindingMethod: 'a-star', arrow: 'blunt' }
+      })
+    ).toMatchObject({
       fromEnd: 'arrow',
       toEnd: 'none',
       pathfinding: 'a-star',

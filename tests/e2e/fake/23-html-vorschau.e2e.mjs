@@ -151,7 +151,7 @@ nordlicht(({ openProject }) => {
           'srcdoc fetch: Fehler TypeError'
         ])
         // Auch `preconnect` und das eingebettete `iframe` haben keinen Lauscher erreicht.
-        // WebRTC prüft der Fall nicht: Es erreicht das Netz, eine bekannte Grenze (ADR 0016, Ticket dateien/28).
+        // WebRTC prüft der Fall nicht: Es erreicht das Netz, eine bekannte Grenze (ADR 0018, Ticket dateien/33).
         await pause(2000)
         expect(listener.contacts).toEqual([])
 

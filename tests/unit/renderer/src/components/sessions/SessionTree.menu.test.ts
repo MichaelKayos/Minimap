@@ -1,15 +1,23 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Failure } from '../../../../../../src/shared/failure'
-import type { Session } from '../../../../../../src/shared/session'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import SessionTree from '../../../../../../src/renderer/src/components/sessions/SessionTree.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Failure } from '@src/shared/failure'
+import type { Session } from '@src/shared/session'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({ id, title: `Titel ${id}`, status: 'ended', location: 'nowhere', lastActivity: NOW, archived: false, ...extra }) as Session
+  buildSession({
+    id,
+    title: `Titel ${id}`,
+    status: 'ended',
+    location: 'nowhere',
+    lastActivity: NOW,
+    ...extra
+  })
 
 let mounted: VueWrapper | undefined
 afterEach(() => {
@@ -35,7 +43,12 @@ async function openFoldMenu(wrapper: VueWrapper) {
 describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
   it('archiviert jede Session der Gruppe, auch Nachkommen, eine nach der anderen', async () => {
     const { wrapper, api } = await tree(
-      [session('live', { status: 'running', location: 'background' }), session('e1'), session('e2'), session('kind', { startedFrom: 'e1' })],
+      [
+        session('live', { status: 'running', location: 'background' }),
+        session('e1'),
+        session('e2'),
+        session('kind', { startedFrom: 'e1' })
+      ],
       () => Promise.resolve({ ok: true })
     )
     const items = await openFoldMenu(wrapper)
@@ -49,7 +62,8 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
 
   it('meldet Fehlschläge am Ende in einem Hinweis', async () => {
     const { wrapper } = await tree([session('e1'), session('e2'), session('e3')], (id) =>
-      Promise.resolve(id === 'e2' ? { ok: false, failure: { message: 'gesperrt' } as Failure } : { ok: true }))
+      Promise.resolve(id === 'e2' ? { ok: false, failure: { message: 'gesperrt' } as Failure } : { ok: true })
+    )
     await (await openFoldMenu(wrapper))[0]!.trigger('click')
     await flushPromises()
     expect(useNoticesStore().notice?.text).toBe('1 von 3 Sessions ließen sich nicht archivieren: gesperrt')

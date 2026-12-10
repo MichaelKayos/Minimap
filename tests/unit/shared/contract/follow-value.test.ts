@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followValue } from '../../../../src/shared/contract/follow-value'
+import { followValue } from '@src/shared/contract/follow-value'
 
 /** Ein Ereigniskanal und eine Anfrage, deren Antwort der Test selbst auslöst. */
 function setup<T>() {
@@ -20,7 +20,14 @@ function setup<T>() {
       (value, fromEvent) => seen.push([value, fromEvent]),
       options
     )
-  return { stop, seen, emit: (value: T) => listener?.(value), answer: (value: T) => answer(value), fail: (error: unknown) => fail(error), unsubscribed: () => unsubscribed }
+  return {
+    stop,
+    seen,
+    emit: (value: T) => listener?.(value),
+    answer: (value: T) => answer(value),
+    fail: (error: unknown) => fail(error),
+    unsubscribed: () => unsubscribed
+  }
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))

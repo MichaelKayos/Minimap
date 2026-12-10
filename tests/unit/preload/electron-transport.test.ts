@@ -12,7 +12,8 @@ import { transportConformance, type TransportUnderTest } from '../shared/contrac
 function electron(): TransportUnderTest {
   const handlers = new Map<string, (input: unknown) => unknown>()
   const listeners = new Map<string, Array<(event: unknown, ...args: unknown[]) => void>>()
-  const remote = (channel: string, text: string): Error => new Error(`Error invoking remote method '${channel}': ${text}`)
+  const remote = (channel: string, text: string): Error =>
+    new Error(`Error invoking remote method '${channel}': ${text}`)
   const ipc: RendererIpc = {
     invoke: (channel, ...args) => {
       const handler = handlers.get(channel)

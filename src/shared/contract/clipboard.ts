@@ -16,18 +16,20 @@ export type ClipboardPaste =
   | { kind: 'files'; paths: string[] }
   | { kind: 'nothing' }
 
-const clipboardPaste = schemaOf<ClipboardPaste>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string() }),
-  v.object({ kind: v.literal('image') }),
-  v.object({ kind: v.literal('files'), paths: v.array(v.string()) }),
-  v.object({ kind: v.literal('nothing') })
-]))
+const clipboardPaste = schemaOf<ClipboardPaste>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string() }),
+    v.object({ kind: v.literal('image') }),
+    v.object({ kind: v.literal('files'), paths: v.array(v.string()) }),
+    v.object({ kind: v.literal('nothing') })
+  ])
+)
 
 export const clipboard = {
-  readText: request('clipboard.read-text', { in: none, out: v.string() }),
-  readPaste: request('clipboard.read-paste', { in: none, out: clipboardPaste }),
+  readText: request('clipboard.read-text', { in: none, out: v.string(), reads: true }),
+  readPaste: request('clipboard.read-paste', { in: none, out: clipboardPaste, reads: true }),
   /** `ok`: Es steht in der Zwischenablage. Ohne Fokus oder bei einem Fehler des Systems ist es `false`. */
-  writeText: request('clipboard.write-text', { in: terminalText, out: v.object({ ok: v.boolean() }) })
+  writeText: request('clipboard.write-text', { in: terminalText, out: v.object({ ok: v.boolean() }), reads: true })
 }
 
 /** Was der Adapter an der Zwischenablage liest, roh. */

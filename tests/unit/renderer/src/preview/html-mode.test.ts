@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FilePreview } from '../../../../../src/shared/explorer'
-import { htmlModeOf } from '../../../../../src/renderer/src/preview/html-mode'
+import type { FilePreview } from '@src/shared/explorer'
+import { htmlModeOf } from '@src/renderer/src/preview/html-mode'
 
 const text = (fields: Partial<Extract<FilePreview, { kind: 'text' }>> = {}): FilePreview => ({
   kind: 'text',

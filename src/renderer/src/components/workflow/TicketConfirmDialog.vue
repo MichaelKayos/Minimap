@@ -5,7 +5,7 @@
  * alles, wie es ist; der Knopf zum Bestätigen hat den Fokus.
  */
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 defineProps<{ title: string; text: string; confirm: string; icon: 'check' | 'archive' }>()
@@ -19,9 +19,7 @@ const t = useMessages()
     <p class="ticket-confirm-text">{{ text }}</p>
     <template #actions>
       <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }} <kbd>Esc</kbd></button>
-      <button type="submit" class="button primary" autofocus>
-        <AppIcon :name="icon" /> {{ confirm }}
-      </button>
+      <button type="submit" class="button primary" autofocus><AppIcon :name="icon" /> {{ confirm }}</button>
     </template>
   </WorkflowDialog>
 </template>

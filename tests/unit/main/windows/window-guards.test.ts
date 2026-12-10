@@ -1,19 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { rateLimit } from '../../../../src/main/diagnostics/rate-limit'
-import { denyWindowOpen, LINKS_PER_WINDOW, mayNavigate, openOutside } from '../../../../src/main/windows/window-guards'
+import { rateLimit } from '@src/main/diagnostics/rate-limit'
+import { LINKS_PER_WINDOW, openOutside } from '@src/main/windows/window-guards'
 
-describe('Fenster bleiben bei der App', () => {
-  it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
-    const page = 'file:///C:/Programme/Minimap/resources/app.asar/out/renderer/index.html'
-    expect(mayNavigate(page, page)).toBe(true)
-    // Eine abgelegte Datei, ein Link aus der Vorschau, eine andere Seite der App.
-    expect(mayNavigate('file:///C:/Users/x/Bild.png', page)).toBe(false)
-    expect(mayNavigate('https://example.com/', page)).toBe(false)
-    expect(mayNavigate(`${page}?anders`, page)).toBe(false)
-    expect(mayNavigate(`${page}#teil`, page)).toBe(false)
-    expect(mayNavigate('http://localhost:5173/', 'http://localhost:5173/')).toBe(true)
-  })
-
+describe('Links aus einem Fenster', () => {
   it('gibt http und https an den Browser (A2)', () => {
     const open = vi.fn()
     openOutside('https://example.com/hilfe', open)
@@ -52,9 +41,5 @@ describe('Fenster bleiben bei der App', () => {
     const gate = vi.fn(() => true)
     openOutside('javascript:alert(1)', open, gate)
     expect(gate).not.toHaveBeenCalled()
-  })
-
-  it('öffnet nie ein neues Fenster der App', () => {
-    expect(denyWindowOpen()).toEqual({ action: 'deny' })
   })
 })

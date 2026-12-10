@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { unexpected } from '../../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../../shared/session'
 import { cleanSessionName } from '../../../../shared/session-name'
 import { canRename } from '../../sessions/session-actions'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
-import { errorText } from '../../shell/readable-error'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { readableFailure } from '../../errors/readable-error'
 import { useSessionsStore } from '../../stores/sessions'
 
 /** Der Dialog „Umbenennen“. */
@@ -24,7 +23,12 @@ const name = ref(session.value?.title ?? '')
 const pending = ref(false)
 const failure = ref('')
 const possible = computed(() =>
-  canRename({ found: !!session.value, pending: pending.value, blocked: blocked.value, cleanName: cleanSessionName(name.value) })
+  canRename({
+    found: !!session.value,
+    pending: pending.value,
+    blocked: blocked.value,
+    cleanName: cleanSessionName(name.value)
+  })
 )
 
 const field = useTemplateRef('field')
@@ -50,7 +54,7 @@ async function submit(): Promise<void> {
   failure.value = ''
   const result = await sessionStore
     .rename({ sessionId: target.id, name: name.value })
-    .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+    .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
   pending.value = false
   if (result.ok) emit('close')
   else failure.value = result.failure.message
@@ -65,7 +69,7 @@ function cancel(): void {
 <template>
   <!-- Während des Umbenennens (`busy`) bleibt der Dialog, auch wenn der Browser ihn schließt. -->
   <ModalDialog
-    class="modal-dialog simple-dialog rename-dialog"
+    class="modal-dialog form-dialog rename-dialog"
     aria-labelledby="rename-title"
     :busy="pending"
     @close="cancel"
@@ -84,8 +88,8 @@ function cancel(): void {
     </header>
     <form @submit.prevent="submit">
       <div class="fields">
-        <label>
-          {{ t.sessionDialogs.rename.newName }}
+        <label class="field">
+          <span class="caption">{{ t.sessionDialogs.rename.newName }}</span>
           <input
             ref="field"
             v-model="name"
@@ -114,7 +118,7 @@ function cancel(): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; das Feld: `form-dialog` in styles/forms.css. */
 .rename-dialog {
   width: min(470px, calc(100vw - 24px));
   overflow: auto;
@@ -126,23 +130,9 @@ function cancel(): void {
   padding: 14px 16px;
 }
 
-.fields label {
-  display: grid;
-  gap: 4px;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
+/* Aussehen des Felds: styles/fields.css. */
 input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
 }
 
 .notice,
@@ -157,9 +147,5 @@ input {
 
 .failure {
   color: var(--red);
-}
-
-.actions {
-  flex-wrap: wrap;
 }
 </style>

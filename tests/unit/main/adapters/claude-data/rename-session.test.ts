@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { claudeData } from '../../../../../src/main/adapters/claude-data'
+import { claudeData } from '@src/main/adapters/claude-data'
+import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 
 /**
  * Das echte Agent SDK schreibt den Titel einer beendeten Session, in einem
@@ -26,7 +27,11 @@ beforeAll(() => {
   const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
   const lines = [
     { ...origin, type: 'user', message: { role: 'user', content: 'Bitte lies die Datei.' } },
-    { ...origin, type: 'assistant', message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'Gelesen.' }] } },
+    {
+      ...origin,
+      type: 'assistant',
+      message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'Gelesen.' }] }
+    },
     { type: 'custom-title', sessionId, customTitle: 'Startseite entwerfen' }
   ]
   writeFileSync(transcript, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
@@ -42,7 +47,8 @@ describe('Beendete Session umbenennen über das Agent SDK', () => {
   it('schreibt den neuen Titel als Zeile ins Transkript, ohne das Bisherige anzufassen', async () => {
     const data = claudeData(
       { claudeDir: () => configDir, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
-      { error: () => {}, info: () => {} }
+      { error: () => {}, info: () => {} },
+      fakeFileWatcher()
     )
     const before = readFileSync(transcript, 'utf8')
 

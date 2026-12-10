@@ -1,21 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { appMenuCommands, type AppMenuState } from '../../../src/shared/app-menu-commands'
+import { appMenuCommands, appMenuKeys, menuLettersWithCtrlShift } from '@src/shared/app-menu-commands'
 import {
+  acceleratorOf,
   ariaKeys,
+  boardNewMenuCommands,
+  folderMenuCommands,
+  commandForKey,
   commandKeys,
+  execute,
+  matchesKeys,
   epicMenuCommands,
   featureMenuCommands,
   keyLabel,
   menuEntries,
+  paneMenuCommands,
   sessionMenuCommands,
   treeHeadingCommands,
   uiCommands,
-  type Command,
+  type Group,
+  type Handlers,
+  type KeyPress,
   type SessionMenuState,
   type TreeHeadingState
-} from '../../../src/shared/commands'
-import { entryMenuCommands } from '../../../src/shared/entry-menu-commands'
-import { messagesFor } from '../../../src/shared/i18n'
+} from '@src/shared/commands'
+import { entryMenuCommands } from '@src/shared/entry-menu-commands'
+import { messagesFor } from '@src/shared/i18n'
 
 const de = messagesFor('de')
 const en = messagesFor('en')
@@ -31,80 +40,349 @@ const session = (fields: Partial<SessionMenuState> = {}): SessionMenuState => ({
   stop: {},
   stopping: false,
   ticket: false,
+  linked: false,
+  linkable: false,
   ...fields
 })
 const ids = <Id extends string>(entries: { id: Id }[]): Id[] => entries.map(({ id }) => id)
 
 describe('Befehls-Register (technik/140)', () => {
   it('jede Kennung kommt in allen Gruppen nur einmal vor', () => {
-    const groups = [appMenuCommands, sessionMenuCommands, treeHeadingCommands, featureMenuCommands, epicMenuCommands, entryMenuCommands, uiCommands]
+    const groups = [
+      appMenuCommands,
+      sessionMenuCommands,
+      treeHeadingCommands,
+      featureMenuCommands,
+      epicMenuCommands,
+      paneMenuCommands,
+      folderMenuCommands,
+      boardNewMenuCommands,
+      entryMenuCommands,
+      uiCommands
+    ]
     const all = groups.flatMap((group) => Object.keys(group))
     expect(new Set(all).size).toBe(all.length)
   })
 
   it('das Menü einer Session: im Baum alle Einträge, auf der Kachel nur, was sie ausführt', () => {
-    expect(ids(menuEntries(sessionMenuCommands, de, session(), 'win32')))
-      .toEqual(['session-open', 'session-beside', 'session-rename', 'session-archive', 'session-stop'])
-    expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label))
-      .toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Archivieren', 'Beenden …'])
-    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32')))
-      .toEqual(['session-open', 'session-rename', 'session-stop'])
+    expect(ids(menuEntries(sessionMenuCommands, de, session(), 'win32'))).toEqual([
+      'session-open',
+      'session-beside',
+      'session-rename',
+      'session-archive',
+      'session-stop'
+    ])
+    expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label)).toEqual([
+      'Öffnen',
+      'Daneben öffnen',
+      'Umbenennen …',
+      'Archivieren',
+      'Beenden …'
+    ])
+    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32'))).toEqual([
+      'session-open',
+      'session-rename',
+      'session-stop'
+    ])
     // Auf der Kachel fehlt „Beenden …“, wenn es nichts zu beenden gibt; im Baum steht es gesperrt.
-    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: undefined, openable: false }), 'win32')))
-      .toEqual(['session-rename'])
+    expect(
+      ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: undefined, openable: false }), 'win32'))
+    ).toEqual(['session-rename'])
     const tree = menuEntries(sessionMenuCommands, de, session({ stop: undefined, ticket: true }), 'win32')
     expect(ids(tree)).toContain('session-ticket')
-    expect(tree.find(({ id }) => id === 'session-stop')).toMatchObject({ enabled: false, danger: true, separated: true })
+    // sessions/55: „Verknüpfen …“ nur mit laufendem Feature, „Verknüpfung ändern …“, wenn sie hängt
+    expect(ids(tree)).not.toContain('session-link')
+    const offer = menuEntries(sessionMenuCommands, de, session({ linkable: true }), 'win32')
+    expect(offer.find(({ id }) => id === 'session-link')?.label).toBe('Verknüpfen …')
+    const change = menuEntries(sessionMenuCommands, de, session({ linked: true }), 'win32')
+    expect(change.find(({ id }) => id === 'session-link')?.label).toBe('Verknüpfung ändern …')
+    expect(tree.find(({ id }) => id === 'session-stop')).toMatchObject({
+      enabled: false,
+      danger: true,
+      separated: true
+    })
+  })
+
+  it('das ⋯-Menü eines Feldes: Session zuerst, dann Teilen mit Kürzel, Schließen nur bei mehreren Feldern (app-rahmen/38)', () => {
+    const pane = {
+      inPane: true,
+      session: true,
+      renameBlocked: undefined,
+      stoppable: true,
+      stopping: false,
+      popup: true,
+      closable: false,
+      maximized: false
+    }
+    const entries = menuEntries(paneMenuCommands, de, pane, 'win32')
+    // Beenden steht ganz am Ende, mit Strich davor.
+    expect(ids(entries)).toEqual(['pane-rename', 'pane-beside', 'pane-split-right', 'pane-split-down', 'pane-stop'])
+    expect(entries.map(({ separated }) => separated)).toEqual([false, true, false, false, true])
+    expect(entries.find(({ id }) => id === 'pane-split-right')?.keys).toBe('Control+Shift+D')
+    expect(menuEntries(paneMenuCommands, de, pane, 'darwin').find(({ id }) => id === 'pane-split-down')?.keys).toBe(
+      'Command+Shift+U'
+    )
+    // Das leere Feld: nur Teilen, ohne Strich davor; mit mehreren Feldern auch Schließen.
+    const empty = { ...pane, session: false, stoppable: false, popup: false, closable: true }
+    expect(ids(menuEntries(paneMenuCommands, de, empty, 'win32'))).toEqual([
+      'pane-split-right',
+      'pane-split-down',
+      'pane-maximize',
+      'pane-close'
+    ])
+    expect(
+      menuEntries(paneMenuCommands, de, { ...empty, maximized: true }, 'win32').find(({ id }) => id === 'pane-maximize')
+    ).toMatchObject({ label: de.environment.pane.restore, keys: 'Control+Shift+M' })
+    // Außerhalb der Anordnung nur, was die Session kann.
+    expect(ids(menuEntries(paneMenuCommands, de, { ...pane, inPane: false, closable: true }, 'win32'))).toEqual([
+      'pane-rename',
+      'pane-stop'
+    ])
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {
-    const ended = menuEntries(sessionMenuCommands, de, session({ ended: true, startBlocked: 'Claude Code fehlt.' }), 'win32')
+    const ended = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ ended: true, startBlocked: 'Claude Code fehlt.' }),
+      'win32'
+    )
     expect(ids(ended)).not.toContain('session-stop')
-    expect(ended.find(({ id }) => id === 'session-resume')).toMatchObject({ enabled: false, reason: 'Claude Code fehlt.' })
+    expect(ended.find(({ id }) => id === 'session-resume')).toMatchObject({
+      enabled: false,
+      reason: 'Claude Code fehlt.'
+    })
     const resuming = menuEntries(sessionMenuCommands, de, session({ ended: true, resuming: true }), 'win32')
     expect(resuming.find(({ id }) => id === 'session-resume')?.enabled).toBe(false)
   })
 
   it('ohne Tooltip nennt der Eintrag den Grund der Sperre', () => {
-    const [, rename] = menuEntries(sessionMenuCommands, de, session({ place: 'tile', renameBlocked: 'Im Terminal /rename tippen.' }), 'win32')
-    expect(rename).toMatchObject({ id: 'session-rename', label: 'Umbenennen …', plainLabel: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
-    const stop = menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: { blocked: 'Erst übernehmen, dann beenden' } }), 'win32').at(-1)
+    const [, rename] = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ place: 'tile', renameBlocked: 'Im Terminal /rename tippen.' }),
+      'win32'
+    )
+    expect(rename).toMatchObject({
+      id: 'session-rename',
+      label: 'Umbenennen …',
+      plainLabel: 'Umbenennen: Im Terminal /rename tippen.',
+      enabled: false
+    })
+    const stop = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ place: 'tile', stop: { blocked: 'Erst übernehmen, dann beenden' } }),
+      'win32'
+    ).at(-1)
     expect(stop?.plainLabel).toBe('Erst übernehmen, dann beenden')
   })
 
   it('Überschriften im Baum: Ordner, Ticket und andere, ein Strich nur zwischen Einträgen', () => {
-    const heading = (fields: Partial<TreeHeadingState>): TreeHeadingState =>
-      ({ kind: 'other', expanded: true, searching: false, count: 2, archiving: false, startBlocked: undefined, ...fields })
-    expect(menuEntries(treeHeadingCommands, de, heading({}), 'win32')).toMatchObject([{ id: 'tree-toggle', label: 'Zuklappen', separated: false }])
-    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32'))).toEqual(['tree-archive-all', 'tree-toggle'])
-    expect(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32')[0]?.label).toBe('Alle 2 archivieren')
-    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual(['ticket-open', 'ticket-new-session', 'tree-toggle'])
+    const heading = (fields: Partial<TreeHeadingState>): TreeHeadingState => ({
+      kind: 'other',
+      expanded: true,
+      searching: false,
+      count: 2,
+      archiving: false,
+      startBlocked: undefined,
+      ...fields
+    })
+    expect(menuEntries(treeHeadingCommands, de, heading({}), 'win32')).toMatchObject([
+      { id: 'tree-toggle', label: 'Zuklappen', separated: false }
+    ])
+    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32'))).toEqual([
+      'tree-archive-all',
+      'tree-toggle'
+    ])
+    expect(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32')[0]?.label).toBe(
+      'Alle 2 archivieren'
+    )
+    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual([
+      'ticket-open',
+      'ticket-new-session',
+      'tree-toggle'
+    ])
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
   it('Features und Epics', () => {
-    expect(ids(menuEntries(featureMenuCommands, de, { configured: true, startBlocked: undefined, inOpenEpic: true }, 'win32')))
-      .toEqual(['feature-open', 'feature-start-session', 'feature-edit', 'feature-epic', 'feature-remove-from-epic'])
-    expect(menuEntries(featureMenuCommands, de, { configured: false, startBlocked: undefined, inOpenEpic: false }, 'win32')
-      .map(({ enabled }) => enabled)).toEqual([true, false, true, false])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual(['epic-open', 'epic-register'])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32')))
-      .toEqual(['epic-open', 'epic-new-feature', 'epic-assign', 'epic-edit', 'epic-delete'])
+    expect(
+      ids(
+        menuEntries(featureMenuCommands, de, { configured: true, startBlocked: undefined, inOpenEpic: true }, 'win32')
+      )
+    ).toEqual(['feature-open', 'feature-start-session', 'feature-edit', 'feature-epic', 'feature-remove-from-epic'])
+    expect(
+      menuEntries(
+        featureMenuCommands,
+        de,
+        { configured: false, startBlocked: undefined, inOpenEpic: false },
+        'win32'
+      ).map(({ enabled }) => enabled)
+    ).toEqual([true, false, true, false])
+    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual([
+      'epic-open',
+      'epic-register'
+    ])
+    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32'))).toEqual([
+      'epic-open',
+      'epic-new-feature',
+      'epic-assign',
+      'epic-edit',
+      'epic-delete'
+    ])
   })
 
   it('Kürzel je System, für Tooltip und `aria-keyshortcuts`', () => {
-    const appKeys = (host: 'darwin' | 'win32', id: keyof typeof appMenuCommands): string => {
-      const command: Command<AppMenuState> = appMenuCommands[id]
-      return command.keys?.(host) ?? ''
-    }
-    expect(keyLabel(appKeys('win32', 'go-backToGrid'))).toBe('Ctrl+Shift+G')
-    expect(keyLabel(appKeys('darwin', 'go-backToGrid'))).toBe('Cmd+Shift+G')
-    expect(ariaKeys(appKeys('darwin', 'go-explorer'))).toBe('Meta+Shift+E')
+    expect(keyLabel(appMenuKeys('win32', 'go-backToGrid'))).toBe('Ctrl+Shift+G')
+    expect(keyLabel(appMenuKeys('darwin', 'go-backToGrid'))).toBe('Cmd+Shift+G')
+    expect(ariaKeys(appMenuKeys('darwin', 'go-explorer'))).toBe('Meta+Shift+E')
     expect(ariaKeys(commandKeys('darwin', 'sessions-search'))).toBe('Meta+F')
     expect(ariaKeys(commandKeys('linux', 'sessions-search'))).toBe('Control+F')
     expect(keyLabel(commandKeys('win32', 'history-back'))).toBe('Alt+←')
     expect(ariaKeys(commandKeys('win32', 'history-forward'))).toBe('Alt+ArrowRight')
     expect(keyLabel(commandKeys('darwin', 'history-back'))).toBe('Cmd+[')
     expect(commandKeys('win32', 'board-new-ticket')).toBe('N')
+  })
+
+  it('schreibt `Mod` als Cmd unter macOS und Strg sonst; Strg+O bleibt unter Windows bei claude', () => {
+    expect(appMenuKeys('darwin', 'new-session')).toBe('Command+N')
+    expect(appMenuKeys('win32', 'new-session')).toBe('Control+N')
+    expect(appMenuKeys('win32', 'open-folder')).toBe('Control+Shift+O')
+    expect(appMenuKeys('darwin', 'open-folder')).toBe('Command+O')
+    expect(appMenuKeys('darwin', 'save')).toBe('Command+S')
+    expect(appMenuKeys('linux', 'go-paneLeft')).toBe('Control+Alt+Left')
+    expect(appMenuKeys('darwin', 'go-paneDown')).toBe('Command+Alt+Down')
+    expect(appMenuKeys('win32', 'project-setup')).toBe('')
+    expect(acceleratorOf({ darwin: 'Command+[', other: 'Alt+Left' }, 'linux')).toBe('Alt+Left')
+  })
+
+  it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
+    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual([
+      'a',
+      'd',
+      'e',
+      'f',
+      'g',
+      'm',
+      'n',
+      'o',
+      's',
+      'u',
+      'w'
+    ])
+    // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.
+    expect(menuLettersWithCtrlShift('darwin').size).toBe(0)
+  })
+
+  it('„Gehe zu“ nimmt die Tasten des ⋯-Menüs: eine Taste, zwei Orte', () => {
+    expect(appMenuCommands['go-splitRight'].keys).toBe(paneMenuCommands['pane-split-right'].keys)
+    expect(appMenuCommands['go-maximize'].keys).toBe(paneMenuCommands['pane-maximize'].keys)
+  })
+})
+
+describe('Tasten aus dem Register (app-rahmen/49)', () => {
+  const press = (fields: Partial<KeyPress>): KeyPress => ({
+    key: '',
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...fields
+  })
+
+  it('verlangt die Zusatztasten genau', () => {
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'F', ctrlKey: true }), 'Mod+F', 'linux')).toBe(true)
+    expect(matchesKeys(press({ key: 'f', metaKey: true }), 'Mod+F', 'darwin')).toBe(true)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'darwin')).toBe(false)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true, shiftKey: true }), 'Mod+F', 'win32')).toBe(false)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true, altKey: true }), 'Mod+F', 'win32')).toBe(false)
+    expect(matchesKeys(press({ key: 'F', ctrlKey: true, shiftKey: true }), 'Mod+Shift+F', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'ArrowLeft', altKey: true }), 'Alt+Left', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: '+', ctrlKey: true }), 'Mod+Plus', 'win32')).toBe(true)
+  })
+
+  it('ein Zeichen ohne Zusatztaste gilt auch mit Umschalt; AltGr und Eingabe-Editor nie', () => {
+    expect(matchesKeys(press({ key: '/', shiftKey: true }), '/', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'N', shiftKey: true }), 'N', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'n', isComposing: true }), 'N', 'win32')).toBe(false)
+    const altGraph = { getModifierState: (name: string) => name === 'AltGraph' }
+    expect(matchesKeys(press({ key: 'ArrowLeft', altKey: true, ...altGraph }), 'Alt+Left', 'linux')).toBe(false)
+  })
+
+  /** Die Gruppen, deren Tasten ein Handler bekommt, und das Ereignis, das ihre Taste auf einem System schickt. */
+  const groups: Group<string, never>[] = [
+    appMenuCommands,
+    sessionMenuCommands,
+    treeHeadingCommands,
+    featureMenuCommands,
+    epicMenuCommands,
+    paneMenuCommands,
+    entryMenuCommands,
+    uiCommands
+  ]
+  const hosts = ['darwin', 'win32', 'linux'] as const
+  const KEYS: Record<string, string> = { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown' }
+  const KEYS_PLUS: Record<string, string> = { ...KEYS, Plus: '+' }
+  function pressOf(accelerator: string): KeyPress {
+    const parts = accelerator.split('+')
+    const key = parts.pop()!
+    return press({
+      key: KEYS_PLUS[key] ?? (key.length === 1 ? key.toLowerCase() : key),
+      ctrlKey: parts.includes('Control'),
+      metaKey: parts.includes('Command'),
+      altKey: parts.includes('Alt'),
+      shiftKey: parts.includes('Shift')
+    })
+  }
+  /** Je System und Bereich alle Befehle mit Taste. */
+  const scoped = hosts.flatMap((host) =>
+    groups.flatMap((group) =>
+      Object.entries(group)
+        .filter(([, command]) => command.keys !== undefined && command.scope !== undefined)
+        .map(([id, command]) => ({ host, id, scope: command.scope!, keys: acceleratorOf(command.keys!, host), group }))
+    )
+  )
+
+  it('jede Taste aus dem Register trifft ihren Befehl in seinem Bereich, auf jedem System', () => {
+    expect(scoped.length).toBeGreaterThan(30)
+    for (const { host, id, scope, keys, group } of scoped) {
+      const neighbours = scoped.filter((other) => other.host === host && other.scope === scope && other.group === group)
+      expect([
+        host,
+        keys,
+        commandForKey(
+          pressOf(keys),
+          group,
+          neighbours.map(({ id }) => id),
+          host
+        )
+      ]).toEqual([host, keys, id])
+    }
+  })
+
+  it('keine zwei Befehle im selben Bereich teilen eine Taste', () => {
+    const seen = new Map<string, string>()
+    for (const { host, id, scope, keys } of scoped) {
+      const slot = `${host} ${scope} ${keys}`
+      expect([slot, seen.get(slot)]).toEqual([slot, undefined])
+      seen.set(slot, id)
+    }
+  })
+
+  it('kein Kürzel der Oberfläche nimmt eine Taste des App-Menüs: Die hat Electron vorher', () => {
+    for (const host of hosts) {
+      const app = new Set(scoped.filter((one) => one.host === host && one.scope === 'app').map(({ keys }) => keys))
+      const taken = scoped.filter((one) => one.host === host && one.scope !== 'app' && app.has(one.keys))
+      expect(taken).toEqual([])
+    }
+  })
+
+  it('führt einen Befehl aus der Tabelle aus; `false` und ein fehlender Handler nehmen nichts', () => {
+    const handlers: Handlers<'a' | 'b' | 'c', number> = { a: (n) => void n, b: () => false }
+    expect(execute(handlers, 'a', 1)).toBe(true)
+    expect(execute(handlers, 'b', 1)).toBe(false)
+    expect(execute(handlers, 'c', 1)).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import { canRename, listState, resumeView, stopBlockReason } from '../../../../../src/renderer/src/sessions/session-actions'
+import { canRename, listState, resumeView, stopBlockReason } from '@src/renderer/src/sessions/session-actions'
 
 describe('Grund, warum „Beenden“ gesperrt ist', () => {
   it('nennt den Grund der Option vor allem anderen', () => {

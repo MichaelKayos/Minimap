@@ -2,23 +2,33 @@
 // Karte, Standard-Vorlage je Einstieg, Füllen aus dem Text der Vorlage und
 // Zielspalte beim Start.
 import { describe, expect, it } from 'vitest'
-import { sessionMove } from '../../../../src/shared/workflow/board'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../src/shared/workflow/model'
-import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../../src/shared/workflow/prompt'
-import { defaultFor, templatesFor, templateTarget, ticketEntry, type SessionTemplate } from '../../../../src/shared/workflow/templates'
+import { sessionMove } from '@src/shared/workflow/board'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import { fillPrompt, freeSessionPrompt, type PromptSubject } from '@src/shared/workflow/prompt'
+import {
+  defaultFor,
+  templatesFor,
+  templateTarget,
+  ticketEntry,
+  type SessionTemplate
+} from '@src/shared/workflow/templates'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = defaultConfig(titles, 'ALT {{file}}', 'ALT-F {{name}}', 'ALT-B {{name}}')
 const builtin = builtinTemplates('de', config, false)
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: '.scratch/f/issues/04-t.md', feature: 'f', number: '04', title: 'T', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
+  return buildTicket({ path: '.scratch/f/issues/04-t.md', feature: 'f', number: '04', title: 'T', ...fields })
 }
 
 function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
@@ -28,12 +38,16 @@ function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
 describe('Einstieg einer Karte', () => {
   it('ist für Bugs „bug-ticket“, für jeden anderen Typ „ticket“', () => {
     expect(ticketEntry({ type: 'bug' })).toBe('bug-ticket')
-    for (const type of ['task', 'research', 'prototype', 'grilling', 'review', 'unbekannt']) expect(ticketEntry({ type })).toBe('ticket')
+    for (const type of ['task', 'research', 'prototype', 'grilling', 'review', 'unbekannt'])
+      expect(ticketEntry({ type })).toBe('ticket')
   })
 
   it('bietet einem Bug nur Bug-Vorlagen an und anderen Karten nie eine reine Bug-Vorlage', () => {
-    const bugOnly = (template: SessionTemplate): boolean => template.entries.includes('bug-ticket') && !template.entries.includes('ticket')
-    expect(templatesFor([], ticketEntry({ type: 'bug' }), builtin).every(({ entries }) => entries.includes('bug-ticket'))).toBe(true)
+    const bugOnly = (template: SessionTemplate): boolean =>
+      template.entries.includes('bug-ticket') && !template.entries.includes('ticket')
+    expect(
+      templatesFor([], ticketEntry({ type: 'bug' }), builtin).every(({ entries }) => entries.includes('bug-ticket'))
+    ).toBe(true)
     expect(templatesFor([], ticketEntry({ type: 'task' }), builtin).some(bugOnly)).toBe(false)
     const files = [file('diagnose', { entries: ['bug-ticket'] }), file('bauen', { entries: ['ticket'] })]
     expect(templatesFor(files, 'bug-ticket').map(({ id }) => id)).toEqual(['diagnose'])
@@ -52,7 +66,10 @@ describe('Standard-Vorlage beim Klick', () => {
   })
 
   it('nimmt die markierte Datei-Vorlage, die Knopf und Start benennt', () => {
-    const files = [file('a', { entries: ['ticket'] }), file('b', { name: 'Umsetzen', entries: ['ticket'], defaults: ['ticket'] })]
+    const files = [
+      file('a', { entries: ['ticket'] }),
+      file('b', { name: 'Umsetzen', entries: ['ticket'], defaults: ['ticket'] })
+    ]
     expect(defaultFor(files, 'ticket', builtin)?.name).toBe('Umsetzen')
   })
 })
@@ -62,24 +79,44 @@ describe('Prompt aus dem Text der Vorlage', () => {
 
   it('füllt den Text der Vorlage, nicht die Prompts der Konfiguration', () => {
     const subject: PromptSubject = { kind: 'ticket', ticket: ticket(), feature }
-    expect(fillPrompt('/tdd {{file}} {{spec}} {{ticket}} {{x}}', subject, config, 'de'))
-      .toBe('/tdd .scratch/f/issues/04-t.md .scratch/alpha/spec.md .scratch/f/issues/04-t.md {{x}}')
+    expect(fillPrompt('/tdd {{file}} {{spec}} {{ticket}} {{x}}', subject, config, 'de')).toBe(
+      '/tdd .scratch/f/issues/04-t.md .scratch/alpha/spec.md .scratch/f/issues/04-t.md {{x}}'
+    )
     expect(fillPrompt('{{task}}', subject, config, 'en')).toContain('Implement the ticket.')
   })
 
   it('füllt ein Ticket, das es noch nicht gibt, nach seiner Phase (Vorschau in „Neues Ticket“)', () => {
     const fresh: PromptSubject = {
-      kind: 'ticket', ticket: { path: '.scratch/alpha/issues/05-neu.md', type: 'bug', status: 'needs-triage', stage: '', references: [] }, feature
+      kind: 'ticket',
+      ticket: {
+        path: '.scratch/alpha/issues/05-neu.md',
+        type: 'bug',
+        status: 'needs-triage',
+        stage: '',
+        references: []
+      },
+      feature
     }
     const text = fillPrompt('{{datei}}: {{auftrag}}', fresh, config, 'de')
     expect(text.startsWith('.scratch/alpha/issues/05-neu.md: Triagiere das Ticket')).toBe(true)
   })
 
   it('füllt Features und das Board mit ihren Platzhaltern', () => {
-    const created: PromptSubject = { kind: 'feature', feature: { title: 'Beta', path: '.scratch/beta', description: 'Kurz.', ticket: '.scratch/beta/issues/01-erstes-konzept.md' } }
-    expect(fillPrompt('{{name}}|{{folder}}|{{ticket}}|{{description}}', created, config, 'de'))
-      .toBe('Beta|.scratch/beta|.scratch/beta/issues/01-erstes-konzept.md|Bisherige Beschreibung: Kurz.\n\n')
-    expect(fillPrompt('{{name}} {{ordner}} {{spec}}', { kind: 'board', feature }, config, 'de')).toBe('Alpha .scratch/alpha .scratch/alpha/spec.md')
+    const created: PromptSubject = {
+      kind: 'feature',
+      feature: {
+        title: 'Beta',
+        path: '.scratch/beta',
+        description: 'Kurz.',
+        ticket: '.scratch/beta/issues/01-erstes-konzept.md'
+      }
+    }
+    expect(fillPrompt('{{name}}|{{folder}}|{{ticket}}|{{description}}', created, config, 'de')).toBe(
+      'Beta|.scratch/beta|.scratch/beta/issues/01-erstes-konzept.md|Bisherige Beschreibung: Kurz.\n\n'
+    )
+    expect(fillPrompt('{{name}} {{ordner}} {{spec}}', { kind: 'board', feature }, config, 'de')).toBe(
+      'Alpha .scratch/alpha .scratch/alpha/spec.md'
+    )
   })
 })
 
@@ -93,12 +130,18 @@ describe('Prompt einer Session ohne Feature (session-templates/07 und 08)', () =
   })
 
   it('mit Platzhalter: die Erwähnung steht an seiner Stelle, nicht zusätzlich am Anfang', () => {
-    expect(fillPrompt('/research {{file}}\n\nUse sources.', session('@docs/a.md'), config, 'en')).toBe('/research @docs/a.md\n\nUse sources.')
-    expect(fillPrompt('Lies {{datei}} und {{file}}.', session('@"a b.md"'), config, 'de')).toBe('Lies @"a b.md" und @"a b.md".')
+    expect(fillPrompt('/research {{file}}\n\nUse sources.', session('@docs/a.md'), config, 'en')).toBe(
+      '/research @docs/a.md\n\nUse sources.'
+    )
+    expect(fillPrompt('Lies {{datei}} und {{file}}.', session('@"a b.md"'), config, 'de')).toBe(
+      'Lies @"a b.md" und @"a b.md".'
+    )
   })
 
   it('ohne Platzhalter: die Erwähnung steht am Anfang, durch eine Leerzeile getrennt', () => {
-    expect(fillPrompt('Ich habe eine Idee.', session('@notes/idee.md'), config, 'de')).toBe('@notes/idee.md\n\nIch habe eine Idee.')
+    expect(fillPrompt('Ich habe eine Idee.', session('@notes/idee.md'), config, 'de')).toBe(
+      '@notes/idee.md\n\nIch habe eine Idee.'
+    )
   })
 
   it('„Keine Vorlage“ (leerer Text): nur die Erwähnung, mit Leerzeichen zum Weiterschreiben', () => {
@@ -108,8 +151,9 @@ describe('Prompt einer Session ohne Feature (session-templates/07 und 08)', () =
 
   it('mehrere markierte Dateien (session-templates/10): alle Erwähnungen an der Stelle des Platzhalters oder am Anfang', () => {
     const files = '@a.md @"docs/b c.md" @src/main.ts'
-    expect(fillPrompt('/grilling {{datei}}\n\nFrag mich.', session(files), config, 'de'))
-      .toBe('/grilling @a.md @"docs/b c.md" @src/main.ts\n\nFrag mich.')
+    expect(fillPrompt('/grilling {{datei}}\n\nFrag mich.', session(files), config, 'de')).toBe(
+      '/grilling @a.md @"docs/b c.md" @src/main.ts\n\nFrag mich.'
+    )
     expect(fillPrompt('Ich habe eine Idee.', session(files), config, 'de')).toBe(`${files}\n\nIch habe eine Idee.`)
     expect(fillPrompt('', session(files), config, 'de')).toBe(`${files} `)
   })

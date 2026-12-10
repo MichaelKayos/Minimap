@@ -1,26 +1,37 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { describe, expect, it } from 'vitest'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
+import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const feature: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', epic: '', specHash: ''
+  id: 'alpha',
+  path: '.scratch/alpha',
+  title: 'Alpha',
+  description: '',
+  hasSpec: true,
+  hasMap: false,
+  hasIssues: true,
+  sunset: false,
+  sunsetReason: '',
+  epic: '',
+  sessions: [],
+  specHash: ''
 }
 
 function ticket(number: string): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: ''
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}` })
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -40,7 +51,7 @@ function attribute(html: string, pattern: RegExp, name: string): string | undefi
 function render(props: { bug?: boolean }, session: boolean): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ticketSession: session }
   workflow.snapshot = { root: '.scratch', features: [feature], tickets: [ticket('01'), ticket('07')], unreadable: [] }
   workflow.featureId = 'alpha'
@@ -55,7 +66,9 @@ describe('NewTicketDialog: Ticket', () => {
   it('zeigt Titel, Ergebnis mit der nächsten Nummer, Typ ohne Bug und Beschreibung', async () => {
     const html = await render({}, false)
     expect(html).toMatch(/<h1 id="[^"]+">Neues Ticket<\/h1>/)
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="200"', 'required', 'autofocus', 'aria-describedby="new-ticket-result"'))
+    expect(html).toMatch(
+      tag('input', 'type="text"', 'maxlength="200"', 'required', 'autofocus', 'aria-describedby="new-ticket-result"')
+    )
     expect(html).toContain('<p id="new-ticket-result" class="path">.scratch/alpha/issues/08-ticket.md</p>')
     expect(html).toMatch(tag('select', 'aria-describedby="new-ticket-type-hint"'))
     expect(html).not.toContain('value="bug"')

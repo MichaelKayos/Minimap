@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { treeKey, type KeyRow, type TreePress } from '../../../../../src/renderer/src/sessions/session-tree-keys'
+import { treeKey, type KeyRow, type TreePress } from '@src/renderer/src/sessions/session-tree-keys'
 
 const press = (key: string, more: Partial<TreePress> = {}): TreePress => ({
   key,
@@ -48,7 +48,10 @@ describe('Tasten im Baum der Sessions', () => {
 
   it('links klappt in einer Suche nicht zu, sondern geht zur Zeile darüber', () => {
     const found = [row('top', { expanded: true }), row('f', { expanded: true, parentKey: 'top' })]
-    expect(treeKey(press('ArrowLeft'), found, 'f', { searching: true, typing: false })).toEqual({ kind: 'focus', key: 'top' })
+    expect(treeKey(press('ArrowLeft'), found, 'f', { searching: true, typing: false })).toEqual({
+      kind: 'focus',
+      key: 'top'
+    })
   })
 
   it('Eingabe öffnet die Zeile, Schrägstrich geht in die Suche', () => {

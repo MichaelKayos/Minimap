@@ -1,19 +1,30 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
     "lib": ["ES2023"],
     "types": ["node", "electron-vite/node"],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "noEmit": true
+    "resolveJsonModule": true
   },
-  "include": ["electron.vite.config.ts", "vite.config.web.ts", "src/main/**/*.ts", "src/preload/**/*.ts", "src/shared/**/*.ts", "tests/e2e/**/*.ts", "tests/fakes/**/*.ts", "tests/pty/**/*.ts", "tests/fake-claude/**/*.ts", "tests/lint/**/*.ts", "tests/unit/fake-window.ts", "tests/unit/builders.ts", "tests/unit/main/**/*.ts", "tests/unit/preload/**/*.ts", "tests/unit/shared/**/*.ts"]
+  "include": [
+    "electron.vite.config.ts",
+    "vite.config.web.ts",
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/shared/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/fakes/**/*.ts",
+    "tests/pty/**/*.ts",
+    "tests/fake-claude/**/*.ts",
+    "tests/lint/**/*.ts",
+    "tests/unit/fake-window.ts",
+    "tests/unit/builders.ts",
+    "tests/unit/main/**/*.ts",
+    "tests/unit/preload/**/*.ts",
+    "tests/unit/scripts/**/*.ts",
+    "tests/unit/shared/**/*.ts",
+    "tests/file-symlink.ts",
+    "tests/file-watcher/**/*.ts",
+    "tests/files/**/*.ts",
+    "tests/skipped-reporter.ts"
+  ]
 }

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { canTakeOver } from '../../preview/reading'
+import { canTakeOver } from '../../sessions/reading'
 
 /**
  * Eine Zeile über dem Verlauf einer Session, die woanders läuft: wo, dass man
@@ -44,9 +44,7 @@ defineExpose({ copy })
     </p>
     <details class="more">
       <summary>{{ takeOver ? t.files.reading.howTakeOver : t.files.reading.whyNoTakeOver }}</summary>
-      <p v-if="takeOver">
-        {{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}
-      </p>
+      <p v-if="takeOver">{{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}</p>
       <p v-else>{{ t.files.reading.hostAppOnly }}</p>
     </details>
   </section>

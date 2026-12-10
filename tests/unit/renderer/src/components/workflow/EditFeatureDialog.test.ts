@@ -1,17 +1,40 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Feature, FeatureEditResult } from '../../../../../../src/shared/workflow/model'
-import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import { feature, ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Feature, FeatureEditResult } from '@src/shared/workflow/model'
+import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
-function mountDialog(fields: Partial<Feature> = {}, editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })) {
+function mountDialog(
+  fields: Partial<Feature> = {},
+  editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })
+) {
   const seeded = seedWorkflow({
     featureId: 'alpha',
-    snapshot: { features: [feature({ id: 'alpha', title: 'Alpha', description: 'Erstes Feature.', path: '.scratch/alpha', specHash: 'h1', ...fields })], tickets: [ticket()] }
+    snapshot: {
+      features: [
+        feature({
+          id: 'alpha',
+          title: 'Alpha',
+          description: 'Erstes Feature.',
+          path: '.scratch/alpha',
+          sessions: [],
+          specHash: 'h1',
+          ...fields
+        })
+      ],
+      tickets: [ticket()]
+    }
   })
-  const notify = vi.spyOn(seeded.workflow, 'notifyBoard').mockImplementation(() => undefined)
-  const mounted = mountWithApp(EditFeatureDialog, { pinia: seeded.pinia, api: { workflow: { editFeature } }, attach: true })
+  const notify = vi.spyOn(useWorkflowNoticesStore(seeded.pinia), 'notifyBoard').mockImplementation(() => undefined)
+  const mounted = mountWithApp(EditFeatureDialog, {
+    pinia: seeded.pinia,
+    api: { workflow: { editFeature } },
+    attach: true
+  })
   return { ...mounted, ...seeded, notify }
 }
 
@@ -36,7 +59,12 @@ describe('EditFeatureDialog', () => {
     expect(save(wrapper).attributes('disabled')).toBeUndefined()
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.editFeature).toHaveBeenCalledWith({ feature: 'alpha', hash: 'h1', title: 'Alpha neu', description: 'Erstes Feature.' })
+    expect(api.workflow.editFeature).toHaveBeenCalledWith({
+      feature: 'alpha',
+      hash: 'h1',
+      title: 'Alpha neu',
+      description: 'Erstes Feature.'
+    })
     expect(notify).toHaveBeenCalledWith('Feature gespeichert.')
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
@@ -53,7 +81,10 @@ describe('EditFeatureDialog', () => {
     [{ kind: 'changed' }, 'spec.md hat sich inzwischen geändert'],
     [{ kind: 'refused', reason: 'gone' }, 'Dieses Feature gibt es nicht mehr.'],
     [{ kind: 'refused', reason: 'outside' }, 'Der Feature-Ordner liegt nicht im Ticket-Ordner.'],
-    [{ kind: 'failed', message: 'Platte voll' }, 'Platte voll']
+    [
+      { kind: 'failed', reason: 'no-space', entry: '.scratch/alpha/spec.md' },
+      '.scratch/alpha/spec.md: Es ist kein Speicherplatz mehr frei.'
+    ]
   ] as [FeatureEditResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
     const { wrapper } = mountDialog({}, () => Promise.resolve(result))
     await name(wrapper).setValue('Anders')
@@ -74,7 +105,7 @@ describe('EditFeatureDialog', () => {
   })
 
   it('öffnet „Feature einstellen“ erst ohne ungespeicherte Eingaben', async () => {
-    const { wrapper, workflow } = mountDialog()
+    const { wrapper } = mountDialog()
     const sunset = wrapper.get('button.side-action')
     await name(wrapper).setValue('Anders')
     expect(sunset.attributes('disabled')).toBeDefined()
@@ -83,15 +114,15 @@ describe('EditFeatureDialog', () => {
     expect(sunset.attributes('disabled')).toBeUndefined()
     await sunset.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(workflow.sunsetOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'sunset').toBe(true)
     wrapper.unmount()
   })
 
   it('zeigt bei einem eingestellten Feature Grund und „Wiederbeleben“ statt „Einstellen“', async () => {
-    const { wrapper, workflow } = mountDialog({ sunset: true, sunsetReason: 'Nicht mehr nötig' })
+    const { wrapper } = mountDialog({ sunset: true, sunsetReason: 'Nicht mehr nötig' })
     expect(wrapper.find('button.side-action').exists()).toBe(false)
     expect(wrapper.get('.revive .state').text()).toBe('Eingestellt. Grund: Nicht mehr nötig')
-    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: true })
+    const revive = vi.spyOn(useWorkflowWritesStore(), 'revive').mockResolvedValue({ ok: true })
     await wrapper.get('.revive-action button').trigger('click')
     await settle()
     expect(revive).toHaveBeenCalledWith('alpha', { restoreTickets: false })
@@ -101,10 +132,13 @@ describe('EditFeatureDialog', () => {
 
   it('stellt Tickets nur wieder her, wenn es welche gibt und der Haken steht', async () => {
     const { wrapper, workflow } = mountDialog({ sunset: true })
-    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
+    const revive = vi.spyOn(useWorkflowWritesStore(), 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
     workflow.snapshot = {
       ...workflow.snapshot!,
-      tickets: [ticket({ status: 'wontfix', sunsetFrom: 'ready-for-agent' }), ticket({ number: '02', path: 'x/02.md', status: 'wontfix', sunsetFrom: 'claimed' })]
+      tickets: [
+        ticket({ status: 'wontfix', sunsetFrom: 'ready-for-agent' }),
+        ticket({ number: '02', path: 'x/02.md', status: 'wontfix', sunsetFrom: 'claimed' })
+      ]
     }
     await settle()
     const box = wrapper.get('.revive .toggle input')

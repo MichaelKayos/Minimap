@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, provide, ref } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import type { CanvasNode as CanvasNodeRecord } from '../../../../../../src/shared/canvas/model'
-import type { FilePreview } from '../../../../../../src/shared/explorer'
-import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/composables/use-canvas-context'
-import CanvasNode from '../../../../../../src/renderer/src/components/canvas/CanvasNode.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CanvasNode as CanvasNodeRecord } from '@src/shared/canvas/model'
+import type { FilePreview } from '@src/shared/explorer'
+import { canvasContextKey, type CanvasContext } from '@src/renderer/src/composables/use-canvas-context'
+import CanvasNode from '@src/renderer/src/components/canvas/CanvasNode.vue'
 
 // Vue Flow braucht seinen Speicher und eine Fläche; hier genügen Platzhalter, die ihre Eigenschaften zeigen.
 vi.mock('@xyflow/vue', async () => {
@@ -14,13 +14,24 @@ vi.mock('@xyflow/vue', async () => {
     Handle: define({
       name: 'Handle',
       props: ['id', 'type', 'position', 'isConnectable', 'isConnectableStart', 'isConnectableEnd'],
-      setup: (props) => () => render('i', { class: 'handle', 'data-id': props.id, 'data-type': props.type, 'data-connectable': String(props.isConnectable) })
+      setup: (props) => () =>
+        render('i', {
+          class: 'handle',
+          'data-id': props.id,
+          'data-type': props.type,
+          'data-connectable': String(props.isConnectable)
+        })
     }),
     NodeResizer: define({
       name: 'NodeResizer',
       props: ['isVisible', 'minWidth', 'minHeight', 'keepAspectRatio'],
       emits: ['resizeStart', 'resizeEnd'],
-      setup: (props) => () => render('b', { class: 'resizer', 'data-visible': String(props.isVisible), 'data-ratio': String(props.keepAspectRatio) })
+      setup: (props) => () =>
+        render('b', {
+          class: 'resizer',
+          'data-visible': String(props.isVisible),
+          'data-ratio': String(props.keepAspectRatio)
+        })
     })
   }
 })
@@ -29,7 +40,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const record = (extra: Partial<CanvasNodeRecord> = {}): CanvasNodeRecord => ({ id: 'n1', type: 'text', x: 0, y: 0, width: 200, height: 100, ...extra })
+const record = (extra: Partial<CanvasNodeRecord> = {}): CanvasNodeRecord => ({
+  id: 'n1',
+  type: 'text',
+  x: 0,
+  y: 0,
+  width: 200,
+  height: 100,
+  ...extra
+})
 
 interface Setup {
   node?: Partial<CanvasNodeRecord>
@@ -42,7 +61,15 @@ interface Setup {
 function open({ node = {}, context = {}, selected = false, width = 200, height = 100 }: Setup = {}) {
   const editing = ref<string | undefined>()
   const draft = ref('')
-  const edit = { editing, draft, begin: vi.fn(), typed: vi.fn(), end: vi.fn(), resume: vi.fn(), hasUnsaved: vi.fn(() => false) }
+  const edit = {
+    editing,
+    draft,
+    begin: vi.fn(),
+    typed: vi.fn(),
+    end: vi.fn(),
+    resume: vi.fn(),
+    hasUnsaved: vi.fn(() => false)
+  }
   const ctx: CanvasContext = {
     theme: 'dark',
     uid: 'canvas-test',
@@ -71,9 +98,14 @@ const textPreview = (text: string): FilePreview => ({ kind: 'text', text, trunca
 
 describe('CanvasNode', () => {
   it('trägt Art, Form, Rahmen und Ausrichtung als Klassen und die Farbe als Eigenschaft', () => {
-    const { wrapper } = open({ node: { color: '1', styleAttributes: { shape: 'pill', border: 'dashed', textAlign: 'right' } }, selected: true })
+    const { wrapper } = open({
+      node: { color: '1', styleAttributes: { shape: 'pill', border: 'dashed', textAlign: 'right' } },
+      selected: true
+    })
     const root = wrapper.get('.canvas-node')
-    expect(root.classes()).toEqual(expect.arrayContaining(['type-text', 'shape-pill', 'border-dashed', 'align-right', 'selected', 'editable']))
+    expect(root.classes()).toEqual(
+      expect.arrayContaining(['type-text', 'shape-pill', 'border-dashed', 'align-right', 'selected', 'editable'])
+    )
     expect(root.attributes('style')).toContain('--node-line: #fb464c')
     wrapper.unmount()
   })
@@ -81,7 +113,10 @@ describe('CanvasNode', () => {
   it('zeigt einen Textknoten ohne gerendertes HTML als reinen Text und mit HTML gerendert', () => {
     const plain = open({ node: { text: 'Hallo <b>' } })
     expect(plain.wrapper.get('p.plain').text()).toBe('Hallo <b>')
-    const html = open({ node: { text: 'x' }, context: { html: (key) => (key === 'n:n1' ? '<p>Gerendert</p>' : undefined) } })
+    const html = open({
+      node: { text: 'x' },
+      context: { html: (key) => (key === 'n:n1' ? '<p>Gerendert</p>' : undefined) }
+    })
     expect(html.wrapper.get('.markdown-view').text()).toBe('Gerendert')
     plain.wrapper.unmount()
     html.wrapper.unmount()
@@ -121,7 +156,16 @@ describe('CanvasNode', () => {
   it('legt je Seite einen Anschluss für den Anfang und einen für das Ende an', () => {
     const { wrapper } = open()
     const handles = wrapper.findAll('.handle').map((h) => `${h.attributes('data-id')}:${h.attributes('data-type')}`)
-    expect(handles).toEqual(['top:source', 'top:target', 'right:source', 'right:target', 'bottom:source', 'bottom:target', 'left:source', 'left:target'])
+    expect(handles).toEqual([
+      'top:source',
+      'top:target',
+      'right:source',
+      'right:target',
+      'bottom:source',
+      'bottom:target',
+      'left:source',
+      'left:target'
+    ])
     wrapper.unmount()
   })
 
@@ -148,7 +192,13 @@ describe('CanvasNode', () => {
     })
 
     it('zeigt Markdown gerendert und anderen Text roh in einer Karte „Keine Vorschau“', () => {
-      const md = open({ node: file, context: { file: () => textPreview('# x'), html: (key) => (key === 'f:Notizen/plan.md' ? '<h1>x</h1>' : undefined) } })
+      const md = open({
+        node: file,
+        context: {
+          file: () => textPreview('# x'),
+          html: (key) => (key === 'f:Notizen/plan.md' ? '<h1>x</h1>' : undefined)
+        }
+      })
       expect(md.wrapper.get('.file-body .markdown-view').html()).toContain('<h1>x</h1>')
       const txt = open({ node: { type: 'file', file: 'a.txt' }, context: { file: () => textPreview('roh') } })
       expect(txt.wrapper.get('.card span').text()).toBe('Keine Vorschau in der Canvas.')
@@ -176,7 +226,10 @@ describe('CanvasNode', () => {
 
     it('zeigt ein Bild und danach die Karte, wenn es sich nicht laden lässt', async () => {
       const preview: FilePreview = { kind: 'image', mimeType: 'image/png', data: new Uint8Array() }
-      const { wrapper } = open({ node: { type: 'file', file: 'b.png' }, context: { file: () => preview, image: () => 'blob:x' } })
+      const { wrapper } = open({
+        node: { type: 'file', file: 'b.png' },
+        context: { file: () => preview, image: () => 'blob:x' }
+      })
       const img = wrapper.get('img')
       expect(img.attributes('src')).toBe('blob:x')
       expect(img.attributes('alt')).toBe('b.png')
@@ -222,7 +275,10 @@ describe('CanvasNode', () => {
     })
 
     it('zeigt von einer Gruppe Namen und Hintergrund, aber keine Form', () => {
-      const { wrapper } = open({ node: { type: 'group', label: 'Plan', background: 'bild.png', backgroundStyle: 'repeat' }, context: { image: () => 'blob:bg' } })
+      const { wrapper } = open({
+        node: { type: 'group', label: 'Plan', background: 'bild.png', backgroundStyle: 'repeat' },
+        context: { image: () => 'blob:bg' }
+      })
       expect(wrapper.get('.group-label').text()).toBe('Plan')
       expect(wrapper.get('.group-background').attributes('style')).toContain('blob:bg')
       expect(wrapper.find('svg.shape').exists()).toBe(false)

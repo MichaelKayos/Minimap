@@ -5,8 +5,10 @@ import type { ScreenRow, TerminalScreen } from '../../../shared/terminal'
 /** Die nicht leeren Zeilen samt Verlauf, ohne Leerraum am Rand. */
 export function screenLines(terminal: Terminal): string[] {
   const buffer = terminal.buffer.active
-  return Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row)?.translateToString(true).trim() ?? '')
-    .filter(Boolean)
+  return Array.from(
+    { length: buffer.length },
+    (_, row) => buffer.getLine(row)?.translateToString(true).trim() ?? ''
+  ).filter(Boolean)
 }
 
 /** Der Bildschirm ohne Verlauf, auch wenn man gerade zurückgescrollt hat. */

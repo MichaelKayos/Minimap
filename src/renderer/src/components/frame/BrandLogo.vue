@@ -8,8 +8,17 @@
       <path d="M160 294h214" stroke="var(--amber)" />
       <path class="logo-line" d="M110 408h236" />
     </g>
-    <rect x="84" y="164" width="344" height="184" rx="44" fill="var(--accent)" fill-opacity="0.12"
-      stroke="var(--accent)" stroke-width="24" />
+    <rect
+      x="84"
+      y="164"
+      width="344"
+      height="184"
+      rx="44"
+      fill="var(--accent)"
+      fill-opacity="0.12"
+      stroke="var(--accent)"
+      stroke-width="24"
+    />
   </svg>
 </template>
 

@@ -1,8 +1,12 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PtyExit, PtyHandle, PtyPort } from '../../../../../../src/main/ports/pty'
+import type { PtyExit, PtyHandle, PtyPort } from '@src/main/ports/pty'
 
-type Helper = EventEmitter & { postMessage: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn>; stderr: EventEmitter }
+type Helper = EventEmitter & {
+  postMessage: ReturnType<typeof vi.fn>
+  kill: ReturnType<typeof vi.fn>
+  stderr: EventEmitter
+}
 const forks = vi.hoisted(() => [] as unknown[])
 const forkOptions = vi.hoisted(() => [] as unknown[])
 /** Lässt den nächsten Start des Helfers scheitern. */
@@ -15,14 +19,20 @@ vi.mock('electron', () => ({
         throw new Error('fork kaputt')
       }
       forkOptions.push(options)
-      const process = Object.assign(new EventEmitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new EventEmitter() })
+      const process = Object.assign(new EventEmitter(), {
+        postMessage: vi.fn(),
+        kill: vi.fn(),
+        stderr: new EventEmitter()
+      })
       forks.push(process)
       return process
     }
   }
 }))
-vi.mock('../../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../../src/shared/util/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+vi.mock('@src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
+vi.mock('@src/shared/util/timing', () => ({
+  timeOperation: (_name: string, run: () => unknown) => run()
+}))
 
 const log = { error: vi.fn(), info: vi.fn() }
 let port: PtyPort
@@ -31,21 +41,35 @@ beforeEach(async () => {
   log.error.mockClear()
   log.info.mockClear()
   vi.resetModules()
-  const { windowsPty } = await import('../../../../../../src/main/adapters/node-pty/win32/pty')
+  const { windowsPty } = await import('@src/main/adapters/node-pty/win32/pty')
   port = windowsPty(log)
 })
 
-const request = { file: 'C:\\claude.exe', args: ['attach', 'abc'], cwd: 'C:\\projekt', env: { TERM: 'xterm-256color' }, cols: 80, rows: 24 }
+const request = {
+  file: 'C:\\claude.exe',
+  args: ['attach', 'abc'],
+  cwd: 'C:\\projekt',
+  env: { TERM: 'xterm-256color' },
+  cols: 80,
+  rows: 24
+}
 const spawn = (): PtyHandle => port.spawn(request)
 
 const helper = (index = 0): Helper => forks[index] as Helper
 /** Was die Terminals an den Helfer geschickt haben. */
 const requests = (of: Helper, kind: string) =>
-  of.postMessage.mock.calls.map(([message]) => message as { kind: string; id: number }).filter((message) => message.kind === kind)
+  of.postMessage.mock.calls
+    .map(([message]) => message as { kind: string; id: number })
+    .filter((message) => message.kind === kind)
 /** Die Nummer des zuletzt gestarteten Terminals. */
 const lastId = (of = helper()) => requests(of, 'start').at(-1)!.id
-const exited = (exitCode: number, facts: { beforeOutput?: boolean; killed?: boolean } = {}) =>
-  ({ kind: 'exit', exitCode, beforeOutput: false, killed: false, ...facts })
+const exited = (exitCode: number, facts: { beforeOutput?: boolean; killed?: boolean } = {}) => ({
+  kind: 'exit',
+  exitCode,
+  beforeOutput: false,
+  killed: false,
+  ...facts
+})
 
 function watch(pty: PtyHandle) {
   const output: string[] = []
@@ -79,7 +103,10 @@ describe('Ein Helfer für alle Terminals', () => {
   it('startet im Helfer mit Befehl, Ordner, Umgebung und Größe', () => {
     spawn()
     expect(requests(helper(), 'start')[0]).toEqual({
-      kind: 'start', id: 1, file: 'C:\\claude.exe', args: ['attach', 'abc'],
+      kind: 'start',
+      id: 1,
+      file: 'C:\\claude.exe',
+      args: ['attach', 'abc'],
       options: { name: 'xterm-256color', cols: 80, rows: 24, cwd: 'C:\\projekt', env: { TERM: 'xterm-256color' } }
     })
   })
@@ -91,7 +118,10 @@ describe('Ein Helfer für alle Terminals', () => {
     helper().emit('message', { kind: 'data', id: b, data: 'zwei' })
     helper().emit('message', { kind: 'data', id: a, data: 'eins' })
     helper().emit('message', { id: a, ...exited(0) })
-    expect(first).toEqual({ output: ['eins'], exits: [{ kind: 'exited', code: 0, beforeOutput: false, killed: false }] })
+    expect(first).toEqual({
+      output: ['eins'],
+      exits: [{ kind: 'exited', code: 0, beforeOutput: false, killed: false }]
+    })
     expect(second).toEqual({ output: ['zwei'], exits: [] })
     expect(helper().kill).not.toHaveBeenCalled()
   })
@@ -118,7 +148,11 @@ describe('Ein Helfer für alle Terminals', () => {
     expect(requests(helper(), 'force')).toHaveLength(0)
     helper().emit('message', { kind: 'started', id: lastId() })
     await settle()
-    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual(['start', 'kill', 'force'])
+    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual([
+      'start',
+      'kill',
+      'force'
+    ])
   })
 
   it('endet der Helfer, enden alle Terminals mit host-lost, und ein neues Anhängen geht danach', () => {
@@ -191,7 +225,10 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
   it('schreibt Version und ConPTY, Absturz-Stack, open-failed und verschluckte Fehler ins Protokoll', () => {
     port.warmUp()
     helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: true, path: 'conpty.dll' } })
-    expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
+    expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
+      nodePty: '1.2.0-beta.19',
+      conpty: 'mitgeliefert'
+    })
     helper().emit('message', { kind: 'fatal', stack: 'Error: kaputt\n    at x' })
     expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer: Ausnahme', 'Error: kaputt\n    at x')
     const failing = watch(spawn())
@@ -208,12 +245,18 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
     helper().emit('message', { kind: 'conpty-missing', path: 'C:/app/conpty.dll' })
     const missing = log.error.mock.calls.filter(([name]) => String(name).startsWith('Mitgeliefertes ConPTY fehlt'))
-    expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'C:/app/conpty.dll']])
+    expect(missing).toEqual([
+      ['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'C:/app/conpty.dll']
+    ])
   })
 
   it('nennt ein fehlendes mitgeliefertes ConPTY beim Start und meldet es danach nur einmal', () => {
     port.warmUp()
-    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: false, path: 'conpty.dll' } })
+    helper().emit('message', {
+      kind: 'hello',
+      nodePty: '1.2.0-beta.19',
+      conpty: { present: false, path: 'conpty.dll' }
+    })
     expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
       nodePty: '1.2.0-beta.19',
       conpty: 'eingebaut',
@@ -221,7 +264,9 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
-    const missing = log.error.mock.calls.filter(([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten')
+    const missing = log.error.mock.calls.filter(
+      ([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten'
+    )
     expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'conpty.dll']])
   })
 
@@ -287,7 +332,11 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     pty.resize(10, 10)
     pty.kill('terminate')
     expect(terminal.output).toEqual(['Hallo'])
-    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual(['start', 'write', 'resize'])
+    expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual([
+      'start',
+      'write',
+      'resize'
+    ])
   })
 })
 
@@ -304,7 +353,9 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
 
   it('spawn wirft nie: scheitert das Senden an den Helfer, ist started false und das Ende open-failed', async () => {
     port.warmUp()
-    helper().postMessage.mockImplementationOnce(() => { throw new Error('Kanal zu') })
+    helper().postMessage.mockImplementationOnce(() => {
+      throw new Error('Kanal zu')
+    })
     const pty = spawn()
     const terminal = watch(pty)
     await expect(pty.started).resolves.toBe(false)

@@ -1,11 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
-import TemplateSplitButton from '../../../../../../src/renderer/src/components/workflow/TemplateSplitButton.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { PromptSubject } from '@src/shared/workflow/prompt'
+import TemplateSplitButton from '@src/renderer/src/components/workflow/TemplateSplitButton.vue'
 import { seedWorkflow, templateFile } from './test-support'
 
-const subject: PromptSubject = { kind: 'feature', feature: { title: 'Beta', path: '.scratch/beta', description: '', ticket: '.scratch/beta/issues/01-x.md' } }
-const lists = { repo: [templateFile('feature', { name: 'Feature', entries: ['new-feature'], defaults: ['new-feature'], prompt: 'F {{name}}' })] }
+const subject: PromptSubject = {
+  kind: 'feature',
+  feature: { title: 'Beta', path: '.scratch/beta', description: '', ticket: '.scratch/beta/issues/01-x.md' }
+}
+const lists = {
+  repo: [
+    templateFile('feature', {
+      name: 'Feature',
+      entries: ['new-feature'],
+      defaults: ['new-feature'],
+      prompt: 'F {{name}}'
+    })
+  ]
+}
 
 function mountSplit(props: Record<string, unknown> = {}, subjectOf: () => PromptSubject | undefined = () => subject) {
   const { pinia } = seedWorkflow({ lists })
@@ -89,7 +101,9 @@ describe('TemplateSplitButton', () => {
     const options = wrapper.get('dialog.template-picker button.with-options')
     expect(options.text()).toBe('Anlegen, mit Optionen…')
     await options.trigger('click')
-    expect(wrapper.emitted('start')).toEqual([[{ template: expect.objectContaining({ id: 'feature' }), withOptions: true }]])
+    expect(wrapper.emitted('start')).toEqual([
+      [{ template: expect.objectContaining({ id: 'feature' }), withOptions: true }]
+    ])
     wrapper.unmount()
   })
 

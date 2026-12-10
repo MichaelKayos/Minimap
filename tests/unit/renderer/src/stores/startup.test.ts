@@ -2,16 +2,21 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
-import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
-import { de } from '../../../../../src/shared/i18n/de'
-import { liveText } from '../../../../../src/renderer/src/composables/use-announcer'
-import { setLanguage } from '../../../../../src/renderer/src/composables/use-i18n'
-import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import { de } from '@src/shared/i18n/de'
+import { liveText } from '@src/renderer/src/composables/use-announcer'
+import { setLanguage } from '@src/renderer/src/composables/use-i18n'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 
-const failed: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' }
+const failed: ClaudeStatus = {
+  state: 'failed',
+  missing: 'Claude Code fehlt.',
+  fix: { kind: 'install', command: 'x' },
+  details: ''
+}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -48,7 +53,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.dialogOpen).toBe(false)
+    expect(dialogs.open?.kind === 'new-session').toBe(false)
 
     api.emit('app.claudeStatusChanged', { state: 'ok' })
     expect(startup.claudePending).toBe(false)
@@ -71,7 +76,11 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     // Das Problem bleibt dazwischen, gesperrt bleibt es auch; angesagt wird nichts neu.
     liveText.value = ''
     api.emit('app.claudeStatusChanged', { state: 'checking' })
-    expect(startup.problem).toEqual({ missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' })
+    expect(startup.problem).toEqual({
+      missing: 'Claude Code fehlt.',
+      fix: { kind: 'install', command: 'x' },
+      details: ''
+    })
     expect(startup.claudeUnavailable).toBe(true)
     expect(startup.running).toEqual(['claude'])
     expect(startup.troubleshooting).toBe(true)
@@ -130,7 +139,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.dialogOpen).toBe(false)
+    expect(dialogs.open?.kind === 'new-session').toBe(false)
     expect(startup.troubleshooting).toBe(true)
   })
 })

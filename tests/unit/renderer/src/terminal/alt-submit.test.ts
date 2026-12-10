@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createAltSubmit } from '../../../../../src/renderer/src/terminal/alt-submit'
+import { createAltSubmit } from '@src/renderer/src/terminal/alt-submit'
 
 describe('createAltSubmit', () => {
   it('merkt Alt vom Klick und gibt es einmal her', () => {

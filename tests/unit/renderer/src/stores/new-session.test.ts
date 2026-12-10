@@ -1,26 +1,20 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SessionProgress } from '../../../../../src/shared/session-progress'
-import { startBuild } from '../../../../../src/renderer/src/start/start-steps'
-import type { TicketLink } from '../../../../../src/renderer/src/shell/dialog-preset'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import { startBuild } from '@src/renderer/src/sessions/start-steps'
+import type { TicketLink } from '@src/renderer/src/sessions/dialog-preset'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Start braucht. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: { onProgress: vi.fn<(listener: (progress: SessionProgress) => void) => () => void>() },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    app: { onLeaveRequested: listen(), answerLeave: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const trust = { kind: 'workspace-trust', message: 'Ordner vertrauen?' } as const
 const ticket: TicketLink = { path: '.scratch/alpha/issues/01-t.md', stage: 'build' }
@@ -60,7 +54,12 @@ describe('Start an einem Ticket (workflow-board/53)', () => {
 
 describe('„In Minimap bestätigen“', () => {
   const failed = (failure: { kind: string; message: string }) => {
-    terminals.newSession = { requestId: 1, request: { name: 'Neu' } as never, failure: failure as never, build: startBuild(0) }
+    terminals.newSession = {
+      requestId: 1,
+      request: { name: 'Neu' } as never,
+      failure: failure as never,
+      build: startBuild(0)
+    }
   }
 
   it('startet denselben Start noch einmal im Terminal', () => {
@@ -77,7 +76,7 @@ describe('„In Minimap bestätigen“', () => {
     newSessions.confirmNewSession()
     expect(terminals.newSession?.inTerminal).toBeUndefined()
     failed(trust)
-    useDialogsStore().showDialog(undefined)
+    useDialogsStore().show({ kind: 'new-session' })
     newSessions.confirmNewSession()
     expect(terminals.newSession?.inTerminal).toBeUndefined()
   })
@@ -98,5 +97,267 @@ describe('Fortschritt des Starts', () => {
     expect(running()).toBe('folder')
     progress({ kind: 'start', requestId, phase: 'launching' })
     expect(running()).toBe('started')
+  })
+})
+
+describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
+  beforeEach(() => {
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right' })
+  })
+
+  it('startet im Hintergrund und setzt die Session in das Feld, die Anordnung bleibt', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    expect(newSessions.startingPanes.has('p2')).toBe(true)
+    await started
+    expect(newSessions.startingPanes.has('p2')).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledWith({ requestId: expect.any(Number) })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p2')
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('ein Feld mit Inhalt startet nichts', async () => {
+    await newSessions.startInPane('p1')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('ist das Feld inzwischen gefüllt, bleibt die Session im Raster', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    void mainView.navigate({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'b.md' } })
+    await started
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('will Claude Code eine Bestätigung, geht der Start ins Vollbild', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.inTerminal).toBe(true)
+  })
+
+  it('auch dann bleibt die Anordnung behalten und kommt mit „Anordnung öffnen“ zurück', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    const before = mainView.panes.map(({ id }) => id)
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(mainView.parked && mainView.arrangementPanes.map(({ id }) => id)).toEqual(before)
+  })
+})
+
+describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', () => {
+  beforeEach(() => {
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+  })
+
+  it('der Schnellstart öffnet ein neues Feld rechts neben dem aktiven, das aktiv wird; die anderen bleiben', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('open')
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3'])
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p3')
+  })
+
+  it('das neue Feld zeigt den Start, bis die Session ihre ID hat', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValue(new Promise((resolve) => (started = resolve)) as never)
+    const starting = newSessions.startNewSession()
+    expect(mainView.contentOf('p3')).toBeUndefined()
+    expect(newSessions.startingPanes.has('p3')).toBe(true)
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+  })
+
+  it('aus dem Dialog: mit der Eingabe, und das Ticket wird danach verknüpft', async () => {
+    const link = vi.fn()
+    newSessions.onTicketSessionStarted(link)
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
+    expect(api.newSession.start).toHaveBeenCalledWith({ request: { name: 'Neu' }, requestId: expect.any(Number) })
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    expect(link).toHaveBeenCalledWith(ticket, 'neu')
+  })
+
+  it('ein leeres aktives Feld nimmt die neue Session auf, statt ein weiteres anzulegen', async () => {
+    void mainView.navigate({ type: 'split', edge: 'bottom' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(3)
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+  })
+
+  it('ist das aktive Feld zu schmal für zwei, kommt das neue Feld darunter', async () => {
+    mainView.measured({ width: 700, height: 300 })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.layout!.root).toMatchObject({
+      direction: 'row',
+      children: [{ id: 'p1' }, { direction: 'column', children: [{ id: 'p2' }, { id: 'p3' }] }]
+    })
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+  })
+
+  it('scheitert der Start, geht das neue Feld wieder; die Meldung kommt', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
+    await newSessions.startNewSession()
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2'])
+    expect(mainView.activePane).toBe('p2')
+  })
+
+  it('ohne Anordnung öffnet sie sich im Vollbild', async () => {
+    void mainView.navigate({ type: 'leave' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(1)
+    expect(mainView.activeTerminal).toBe('neu')
+  })
+
+  it('aus dem Raster bekommt die behaltene Anordnung das neue Feld', async () => {
+    void mainView.park()
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' },
+      { kind: 'file', path: 'b.md' },
+      { kind: 'session', id: 'neu', reading: false }
+    ])
+    expect(mainView.activeTerminal).toBe('neu')
+  })
+
+  it('füllt man das neue Feld inzwischen anders, bleibt die Session im Hintergrund', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startNewSession()
+    void mainView.navigate({ type: 'replace', pane: 'p3', content: { kind: 'file', path: 'c.md' } })
+    await started
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'c.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('scheitert ein Start, nachdem die Anordnung wieder geöffnet wurde, bleibt sie behalten', async () => {
+    void mainView.park()
+    let fail: (value: unknown) => void = () => {}
+    api.newSession.start.mockReturnValue(new Promise((resolve) => (fail = resolve)) as never)
+    const started = newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    void mainView.unpark()
+    expect(mainView.panes).toHaveLength(2)
+    fail({ ok: false, failure: { kind: 'unexpected', message: 'kaputt' } })
+    await started
+    expect(terminals.newSession?.failure).toBeDefined()
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' },
+      { kind: 'file', path: 'b.md' }
+    ])
+  })
+
+  it('der Dialog lässt die Anordnung stehen', () => {
+    newSessions.openDialog()
+    expect(useDialogsStore().open?.kind === 'new-session').toBe(true)
+    expect(mainView.panes).toHaveLength(2)
+  })
+})
+
+describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verworfen', () => {
+  const canvas = { kind: 'file', path: 'plan.canvas' } as const
+  const file = { kind: 'file', path: 'a.md' } as const
+  const arrangement = () => mainView.arrangementPanes.map(({ content }) => content)
+  beforeEach(() => {
+    void mainView.navigate({ type: 'show', content: file })
+    void mainView.navigate({ type: 'split', edge: 'right', content: canvas })
+  })
+
+  it('will Claude Code eine Bestätigung, kommt die Anordnung mit der geänderten Canvas hinter das Raster, ohne zu fragen', async () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    useLeaveGuardsStore().registerLeaveGuard('p2', guard, () => true)
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: trust })
+    await newSessions.startNewSession()
+    await vi.waitFor(() => expect(mainView.view.kind).toBe('starting'))
+    expect(guard).not.toHaveBeenCalled()
+    expect(arrangement()).toEqual([file, canvas])
+    // Der Start im Terminal gelingt: Die Session kommt in ein neues Feld der Anordnung.
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    await vi.waitFor(() => expect(mainView.activeTerminal).toBe('neu'))
+    expect(arrangement()).toEqual([file, canvas, { kind: 'session', id: 'neu', reading: false }])
+  })
+
+  it('läuft schon ein Start im Vollbild, kommt er nach vorn, und die Anordnung bleibt; danach bekommt die Session ein Feld darin', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
+    void mainView.park()
+    const running = newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    // Inzwischen öffnet eine Datei die Anordnung wieder, dann „Neue Session“ noch einmal.
+    await useViewStore().showFile('b.md')
+    await newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    expect(arrangement()).toEqual([file, canvas, { kind: 'file', path: 'b.md' }])
+    started({ ok: true, sessionId: 'neu' })
+    await running
+    expect(mainView.activeTerminal).toBe('neu')
+    expect(arrangement()).toEqual([
+      file,
+      canvas,
+      { kind: 'file', path: 'b.md' },
+      { kind: 'session', id: 'neu', reading: false }
+    ])
+  })
+
+  it('„Start zeigen“ behält die offene Anordnung ebenso', () => {
+    terminals.newSession = { requestId: 1, build: startBuild(0) }
+    newSessions.showStarting()
+    expect(mainView.view.kind).toBe('starting')
+    expect(arrangement()).toEqual([file, canvas])
+  })
+})
+
+describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () => {
+  beforeEach(() => {
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+  })
+
+  it('zurück ins Raster während des Starts: Die Session kommt in ihr Feld der behaltenen Anordnung', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
+    const starting = newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(2)
+    void mainView.park()
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' },
+      { kind: 'session', id: 'neu', reading: false }
+    ])
+  })
+
+  it('zurück ins Raster, und der Start scheitert: Das leere Feld geht auch aus der behaltenen Anordnung', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
+    const starting = newSessions.startNewSession()
+    void mainView.park()
+    started({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
+    await starting
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
+  })
+
+  it('schließt man das neue Feld während des Starts, läuft die Session ohne Feld weiter; nichts anderes schließt', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
+    const starting = newSessions.startNewSession()
+    void mainView.navigate({ type: 'close', pane: 'p2' })
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
+    expect(terminals.openIds).toEqual(['neu'])
   })
 })

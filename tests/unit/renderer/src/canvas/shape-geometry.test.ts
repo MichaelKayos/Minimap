@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SHAPES } from '../../../../../src/shared/canvas/model'
-import { shapeGeometry } from '../../../../../src/renderer/src/canvas/shape-geometry'
+import { SHAPES } from '@src/shared/canvas/model'
+import { shapeGeometry } from '@src/renderer/src/canvas/shape-geometry'
 
 describe('shapeGeometry', () => {
   it('zeichnet das Rechteck mit Rundung 8, die Pille mit halber Höhe', () => {
@@ -18,8 +18,12 @@ describe('shapeGeometry', () => {
     expect(shapeGeometry('parallelogram', 400, 50)).toMatchObject({ d: 'M 40 1 L 399 1 L 360 49 L 1 49 Z' })
   })
   it('begrenzt die Streifen des vordefinierten Prozesses auf 14', () => {
-    expect(shapeGeometry('predefined-process', 100, 50)).toMatchObject({ d: expect.stringContaining('M 10 1 V 49 M 90 1 V 49') })
-    expect(shapeGeometry('predefined-process', 400, 50)).toMatchObject({ d: expect.stringContaining('M 14 1 V 49 M 386 1 V 49') })
+    expect(shapeGeometry('predefined-process', 100, 50)).toMatchObject({
+      d: expect.stringContaining('M 10 1 V 49 M 90 1 V 49')
+    })
+    expect(shapeGeometry('predefined-process', 400, 50)).toMatchObject({
+      d: expect.stringContaining('M 14 1 V 49 M 386 1 V 49')
+    })
   })
   it('hält die Welle des Dokuments und die Kappen der Datenbank in Grenzen', () => {
     expect(shapeGeometry('document', 100, 50)).toMatchObject({ d: 'M 1 1 H 99 V 42.5 Q 75 50 50 42.5 T 1 42.5 Z' })

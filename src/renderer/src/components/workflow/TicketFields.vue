@@ -10,55 +10,64 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorkflowStore } from '../../stores/workflow'
-import { columnChoices as columnChoicesOf } from './board-view'
-import { statusComment as statusCommentOf } from './ticket-view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle as statusMeaning } from '../../workflow/ticket-words'
+import { columnChoices as columnChoicesOf } from '../../workflow/board-view'
+import { statusComment as statusCommentOf } from '../../workflow/ticket-view'
 import TicketBlockerItem from './TicketBlockerItem.vue'
 import TicketColumnSelect from './TicketColumnSelect.vue'
 import TicketSessionItem from './TicketSessionItem.vue'
 import TicketStatusMenu from './TicketStatusMenu.vue'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const sessions = useSessionsStore()
 const t = useMessages()
 
-const config = computed(() => workflow.config)
+const config = computed(() => board.config)
 const column = computed(() => (config.value ? columnOf(props.ticket, config.value) : ''))
 const columnChoices = computed(() => {
   const settings = config.value
   if (!settings) return []
-  return columnChoicesOf(settings, column.value, (id) => workflow.moveRefusalOf(props.ticket, id))
+  return columnChoicesOf(settings, column.value, (id) => board.moveRefusalOf(props.ticket, id))
 })
 /** Archiviert oder nur zu lesen: die Spalte als Wort statt als Feld. */
 const fixedColumn = computed((): string | undefined => {
   if (isArchived(props.ticket)) return t.value.workflow.ticket.archivedNotice(trackerStatus(props.ticket.archivedFrom))
-  return props.readOnly ? workflow.columnTitle(column.value) : undefined
+  return props.readOnly ? board.columnTitle(column.value) : undefined
 })
 /** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status, verschoben wird über das Status-Menü (workflow-board/44). */
 const columnByStatus = computed(() => inTriage(props.ticket))
-const columnHint = computed(() => (config.value && columnFromStage(props.ticket, config.value) ? t.value.workflow.ticket.fromStage : t.value.workflow.ticket.fromStatus))
+const columnHint = computed(() =>
+  config.value && columnFromStage(props.ticket, config.value)
+    ? t.value.workflow.ticket.fromStage
+    : t.value.workflow.ticket.fromStatus
+)
 
 /** Das Statuswort eines Tickets, das nur zu lesen ist; im eingestellten Feature ohne den Hinweis zum Menü. */
 const statusTitle = computed(() => {
-  const title = workflow.statusTitle(props.ticket.status)
-  return workflow.isSunset(props.ticket.feature) ? title : `${title}\n${t.value.workflow.statusMenu.closedHint}`
+  const title = statusMeaning(props.ticket.status)
+  return board.isSunset(props.ticket.feature) ? title : `${title}\n${t.value.workflow.statusMenu.closedHint}`
 })
 /** Der Tracker-Wert daneben, wenn das Wort ihn nicht schon zeigt. */
-const showToken = computed(() => !!props.ticket.status && workflow.statusLabel(props.ticket.status) !== props.ticket.status)
+const showToken = computed(() => !!props.ticket.status && statusLabel(props.ticket.status) !== props.ticket.status)
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
 const statusComment = computed(() => statusCommentOf(props.ticket.statusText))
 
-const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, workflow.tickets)))
-const linked = computed(() => props.ticket.sessions.map((id) => ({
-  id,
-  session: sessions.sessions?.find((session) => session.id === id)
-})))
+const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, board.tickets)))
+const linked = computed(() =>
+  props.ticket.sessions.map((id) => ({
+    id,
+    session: sessions.sessions?.find((session) => session.id === id)
+  }))
+)
 
 /* Scheitert das Speichern, zeigt das Feld wieder, was in der Datei steht. */
 async function setColumn(event: Event): Promise<void> {
   const select = event.target as HTMLSelectElement
-  await workflow.moveTicket(props.ticket.path, select.value)
+  await writes.moveTicket(props.ticket.path, select.value)
   select.value = column.value
 }
 </script>
@@ -70,7 +79,7 @@ async function setColumn(event: Event): Promise<void> {
       <dd>
         <span v-if="fixedColumn !== undefined" class="value">{{ fixedColumn }}</span>
         <template v-else-if="columnByStatus">
-          <span class="value" :title="t.workflow.ticket.columnByStatus">{{ workflow.columnTitle(column) }}</span>
+          <span class="value" :title="t.workflow.ticket.columnByStatus">{{ board.columnTitle(column) }}</span>
         </template>
         <TicketColumnSelect
           v-else
@@ -88,7 +97,7 @@ async function setColumn(event: Event): Promise<void> {
       <dd>
         <!-- Offen: das Wort ist ein Menü (workflow-board/43). Geschlossen, archiviert, eingestellt: nur das Wort. -->
         <TicketStatusMenu v-if="!readOnly" :path="ticket.path" :status="ticket.status" :busy="busy" />
-        <span v-else-if="ticket.status" class="status-word" :title="statusTitle">{{ workflow.statusLabel(ticket.status) }}</span>
+        <span v-else-if="ticket.status" class="status-word" :title="statusTitle">{{ statusLabel(ticket.status) }}</span>
         <span v-else class="muted">{{ t.workflow.ticket.noStatus }}</span>
         <code v-if="showToken" class="token">{{ ticket.status }}</code>
         <small v-if="statusComment" class="status-comment">{{ statusComment }}</small>
@@ -156,8 +165,7 @@ async function setColumn(event: Event): Promise<void> {
   overflow-wrap: anywhere;
 }
 
-.status-comment,
-.muted {
+.status-comment {
   color: var(--muted);
   font-size: var(--text-s);
   overflow-wrap: anywhere;

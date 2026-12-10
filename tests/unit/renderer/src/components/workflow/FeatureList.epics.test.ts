@@ -1,15 +1,26 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { FakeApiOverrides } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import { snapshot } from '../../../../builders'
-import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
-import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { settingDefaults } from '@src/shared/settings'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import { snapshot } from '@tests/unit/builders'
+import { gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowSessionsStore } from '@src/renderer/src/stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const mounted: VueWrapper[] = []
 
 afterEach(() => {
@@ -19,10 +30,12 @@ afterEach(() => {
 async function mountList(environmentPath: string | undefined = 'C:/a', api: FakeApiOverrides = {}) {
   const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath }, api })
   mounted.push(result.wrapper)
-  const workflow = useWorkflowStore()
+  // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+  useSettingsStore().follow()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
   workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
-  workflow.showFeatures()
+  useWorkflowNavigationStore().showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }
@@ -44,7 +57,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
 
   it('führt vom Epic mit dem Weg „Feature Backlog“ zurück nach oben', async () => {
     const { wrapper, workflow } = await mountList()
-    workflow.showEpic('welt')
+    useWorkflowNavigationStore().showEpic('welt')
     await flushPromises()
     const back = wrapper.get('button.back')
     expect(back.text()).toBe('Feature Backlog')
@@ -62,7 +75,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
     await input.trigger('keydown', { key: 'Enter' })
     expect(workflow.epicId).toBe('steuerung')
 
-    workflow.showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await flushPromises()
     await wrapper.get('input[type="search"]').setValue('ideen')
     await wrapper.get('input[type="search"]').trigger('keydown', { key: 'Enter' })
@@ -81,8 +94,12 @@ describe('FeatureList mit Epics: Bedienung', () => {
     expect(toggle(wrapper, 'loose').attributes('aria-expanded')).toBe('true')
 
     // Gemerkt im Hauptprozess (technik/144): dieselbe Umgebung bleibt neu geöffnet eingeklappt, eine andere beginnt offen.
-    expect(api.workflow.setBacklogCollapsed).toHaveBeenLastCalledWith({ environment: 'C:/a', sections: ['epics'] })
-    const remembered = { workflow: { backlogCollapsed: () => Promise.resolve({ 'C:/a': ['epics' as const] }) } }
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'backlogCollapsed', value: { 'C:/a': ['epics'] } })
+    const remembered = {
+      settings: {
+        all: () => Promise.resolve({ ...settingDefaults(), backlogCollapsed: { 'C:/a': ['epics' as const] } })
+      }
+    }
     mounted.pop()!.unmount()
     const again = await mountList('C:/a', remembered)
     expect(toggle(again.wrapper, 'epics').attributes('aria-expanded')).toBe('false')
@@ -96,9 +113,14 @@ describe('FeatureList mit Epics: Bedienung', () => {
   })
 
   it('zeigt eingeklappt die Chips „braucht dich“ und „läuft“ des Abschnitts', async () => {
-    const { wrapper, workflow } = await mountList()
+    const { wrapper } = await mountList()
     // Ein Ticket mit wartender Session in einem Epic: den Zustand liefert die Sitzungsabfrage des Stores.
-    workflow.attentionOf = (id: string) => (id === 'gamepad' ? { needsYou: 2, running: 0 } : id === 'dorf' ? { needsYou: 0, running: 1 } : { needsYou: 0, running: 0 })
+    useWorkflowSessionsStore().attentionOf = (id: string) =>
+      id === 'gamepad'
+        ? { needsYou: 2, running: 0 }
+        : id === 'dorf'
+          ? { needsYou: 0, running: 1 }
+          : { needsYou: 0, running: 0 }
     await toggle(wrapper, 'epics').trigger('click')
     await flushPromises()
     const head = wrapper.get('#section-epics').element.closest('.section-head')!
@@ -114,7 +136,7 @@ describe('Board aus einem Epic', () => {
   function mountBoard() {
     const result = mountWithApp(WorkflowBoard, { attach: true })
     mounted.push(result.wrapper)
-    const workflow = useWorkflowStore()
+    const workflow = useWorkflowStateStore()
     workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
     workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
     return { ...result, workflow }
@@ -122,8 +144,8 @@ describe('Board aus einem Epic', () => {
 
   it('hat aus einem Epic geöffnet „← <Epic>“ als Rückweg, sonst „← Feature Backlog“', async () => {
     const { wrapper, workflow } = mountBoard()
-    workflow.showEpic('steuerung')
-    workflow.showBoard('gamepad')
+    useWorkflowNavigationStore().showEpic('steuerung')
+    useWorkflowNavigationStore().showBoard('gamepad')
     await flushPromises()
     const back = wrapper.get('button.back')
     expect(back.text()).toBe('Steuerung')
@@ -131,8 +153,8 @@ describe('Board aus einem Epic', () => {
     expect(workflow.view).toBe('features')
     expect(workflow.epicId).toBe('steuerung')
 
-    workflow.showFeatures()
-    workflow.showBoard('ideen')
+    useWorkflowNavigationStore().showFeatures()
+    useWorkflowNavigationStore().showBoard('ideen')
     await flushPromises()
     expect(wrapper.get('button.back').text()).toBe('Feature Backlog')
   })

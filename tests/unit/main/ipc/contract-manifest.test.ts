@@ -1,17 +1,22 @@
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contractEntries, contractManifest } from '../../../support/contract-manifest'
+import { contractEntries } from '@src/shared/contract'
+import { contractManifest } from '../../../support/contract-manifest'
 
 describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
-  // 131 zur Zeit des Reviews; seitdem kamen fünf Anfragen (Epics, workflow-board/50; technik/144), ein Ereignis (technik/128) eine Nachricht (technik/151) und ein Ereignis (dateien/16, Links aus der HTML-Vorschau) dazu.
-  it('entsteht für alle 139 Einträge, jeder Kanal einmal', () => {
+  // Ohne feste Zahl (technik/172): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
+  it('entsteht für jeden Eintrag des Vertrags, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
-    expect(contractEntries()).toHaveLength(139)
-    expect(Object.keys(manifest)).toHaveLength(139)
+    expect(contractEntries.length).toBeGreaterThan(100)
+    expect(Object.keys(manifest).sort()).toEqual(contractEntries.map((entry) => entry.channel).sort())
     for (const [channel, entry] of Object.entries(manifest)) {
-      expect.soft(entry.kind === 'event' ? entry.input : entry.input?.$schema, channel).toBe(entry.kind === 'event' ? undefined : 'http://json-schema.org/draft-07/schema#')
-      expect.soft(entry.kind === 'message' ? entry.output : entry.output?.$schema, channel).toBe(entry.kind === 'message' ? undefined : 'http://json-schema.org/draft-07/schema#')
+      expect
+        .soft(entry.kind === 'event' ? entry.input : entry.input?.$schema, channel)
+        .toBe(entry.kind === 'event' ? undefined : 'http://json-schema.org/draft-07/schema#')
+      expect
+        .soft(entry.kind === 'message' ? entry.output : entry.output?.$schema, channel)
+        .toBe(entry.kind === 'message' ? undefined : 'http://json-schema.org/draft-07/schema#')
     }
     const file = process.env['MINIMAP_MANIFEST']
     if (file) writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
@@ -21,7 +26,11 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
     const { output } = contractManifest()['clipboard.read-paste'] ?? {}
 
     expect(output?.oneOf).toHaveLength(4)
-    expect(output?.oneOf?.[2]).toMatchObject({ type: 'object', required: ['kind', 'paths'], properties: { paths: { type: 'array' } } })
+    expect(output?.oneOf?.[2]).toMatchObject({
+      type: 'object',
+      required: ['kind', 'paths'],
+      properties: { paths: { type: 'array' } }
+    })
   })
 
   it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {

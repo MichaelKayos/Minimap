@@ -3,6 +3,14 @@ import vue from '@vitejs/plugin-vue'
 import type { Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 
+// Tests importieren src, tests und fixtures über Aliase statt über ../../../../ (codebase-quality/81); gilt für jedes
+// Projekt, auch in vitest.pty.config.ts. Dieselben Aliase stehen in tsconfig.base.json.
+export const resolveAlias = {
+  alias: Object.fromEntries(
+    ['src', 'tests', 'fixtures'].map((dir) => [`@${dir}`, fileURLToPath(new URL(`./${dir}`, import.meta.url))])
+  )
+}
+
 const realApi = fileURLToPath(new URL('./src/renderer/src/app/api.ts', import.meta.url))
 const fakeApi = fileURLToPath(new URL('./tests/unit/api-module.ts', import.meta.url))
 
@@ -34,23 +42,40 @@ export default defineConfig({
       {
         // Hauptprozess, Preload, gemeinsamer Code, Skripte und Testhilfen: ohne DOM.
         // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92).
+        resolve: resolveAlias,
         test: {
           name: 'node',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: [...exclude, 'tests/unit/renderer/**']
+          exclude: [...exclude, 'tests/unit/renderer/**', 'tests/lint/**']
+        }
+      },
+      {
+        // Regeln für den Quelltext (tests/lint/): Sie starten ESLint und dauern lange, darum ein
+        // eigenes Projekt. `check:fast` lässt es aus, `npm test` und `check` führen es aus
+        // (codebase-quality/73).
+        resolve: resolveAlias,
+        test: {
+          name: 'lint',
+          environment: 'node',
+          include: ['tests/lint/**/*.test.ts'],
+          exclude
         }
       },
       {
         // Oberfläche: Stores, Logik und Komponenten in happy-dom (ADR 0010).
         plugins: [vue(), fakeApiModule()],
+        resolve: resolveAlias,
         define: { __MINIMAP_E2E__: 'false' },
         test: {
           name: 'dom',
           environment: 'happy-dom',
-          // Je Worker einmal happy-dom statt je Datei; jede Datei bleibt in
-          // ihrem eigenen VM-Kontext getrennt (ADR 0010).
-          pool: 'vmThreads',
+          // `threads` mit der Vorgabe `isolate`: Jede Datei bekommt ihren eigenen happy-dom und
+          // gibt ihn danach frei. `vmThreads` (einmal happy-dom je Worker) war um 15 s schneller,
+          // wuchs aber auf über 4,6 GB, weil die VM-Kontexte der Dateien nicht freigegeben werden;
+          // `vmMemoryLimit` und weniger Worker (`--maxWorkers=3`) hielten es nicht unter 4 GB
+          // (codebase-quality/72, ADR 0010). Gemessen: Spitze 2,3 GB, 56 s auf 8 Kernen und 7 GB.
+          pool: 'threads',
           include: ['tests/unit/renderer/**/*.test.ts'],
           exclude: [...exclude, 'tests/unit/renderer/**/*.ssr.test.ts'],
           setupFiles: ['./tests/unit/setup-dom.ts']
@@ -60,6 +85,7 @@ export default defineConfig({
         // Komponenten ohne DOM auf dem Server gerendert (`vue/server-renderer`), siehe
         // tests/unit/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
         plugins: [vue(), fakeApiModule()],
+        resolve: resolveAlias,
         define: { __MINIMAP_E2E__: 'false' },
         test: {
           name: 'ssr',
@@ -69,8 +95,8 @@ export default defineConfig({
         }
       }
     ],
-    // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` schaltet
-    // sie ein (--coverage), damit ein direkter `vitest run <datei>` die Datei nicht mit Teilwerten
+    // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` (und damit `check`) schaltet
+    // sie ein (--coverage); `check:fast`, `test:watch` und ein direkter `vitest run <datei>` laufen ohne, damit sie die Datei nicht mit Teilwerten
     // überschreibt (`npm test -- <datei>` tut es).
     // scripts/quality/quality.mjs gibt coverage/coverage-final.json an fallow weiter. Nur das Istanbul-JSON,
     // keine Text- oder HTML-Tabelle: Sie wäre lang und hier kein Ziel.

@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
-import { FitAddon } from '@xterm/addon-fit'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
-import { Terminal, type IBufferRange } from '@xterm/xterm'
-import '@xterm/xterm/css/xterm.css'
+import type { IBufferRange } from '@xterm/xterm'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
 import { exitCodeOfPty, type PtyExit } from '../../../../shared/terminal'
@@ -12,15 +9,14 @@ import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
 import { m } from '../../composables/use-i18n'
-import { errorText } from '../../shell/readable-error'
+import { errorText } from '../../errors/readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
-import { loadTerminalFont } from '../../composables/use-terminal-font'
-import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
-import { pathsAsText } from '../../terminal/clipboard-paste'
+import { useXterm } from '../../composables/use-xterm'
+import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
@@ -29,12 +25,11 @@ import {
   terminalKeysFor,
   type TerminalAction
 } from '../../terminal/terminal-keys'
-import { isComplete } from '../../start/start-steps'
+import { isComplete } from '../../sessions/start-steps'
 import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
-import { reportError } from '../../shell/report-error'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -50,6 +45,8 @@ const props = defineProps<{
 }>()
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
+/** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
+const holdsKeys = computed(() => dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search')
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
@@ -85,21 +82,23 @@ function answerLink(open: boolean): void {
   void nextTick(() => terminal.focus())
 }
 
-const terminal = new Terminal({
-  ...terminalLookFor(api.host),
-  // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
-  macOptionClickForcesSelection: true,
-  // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
-  linkHandler: {
-    activate: activateLink,
-    hover: (event, uri) => (linkTip.value = { uri, x: event.clientX, y: event.clientY }),
-    leave: () => (linkTip.value = undefined)
-  }
+const { terminal, open, fit, useWebgl } = useXterm(host, {
+  options: {
+    // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
+    macOptionClickForcesSelection: true,
+    // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
+    linkHandler: {
+      activate: activateLink,
+      hover: (event, uri) => (linkTip.value = { uri, x: event.clientX, y: event.clientY }),
+      leave: () => (linkTip.value = undefined)
+    }
+  },
+  addons: () => [new WebLinksAddon(openLink)],
+  resized
 })
-const fitAddon = new FitAddon()
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
 const keys = terminalKeysFor(api.host)
-const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
+const cleanups: (() => void)[] = []
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
 const toBottomLine = '\x1b[0m\x1b[999;1H\r\n'
@@ -191,7 +190,6 @@ function paste(text: string): void {
   terminal.paste(text)
   terminal.focus()
 }
-let webgl: WebglAddon | undefined
 
 /** Was eine Taste oder ein Rechtsklick auslöst (`terminal-keys.ts`). */
 async function perform(action: TerminalAction): Promise<void> {
@@ -202,11 +200,9 @@ async function perform(action: TerminalAction): Promise<void> {
   } else if (action.kind === 'send') {
     api.terminal.write({ sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    const content = await api.clipboard.readPaste()
-    if (content.kind === 'text') paste(content.text)
-    // Nur ein Bild: Claude Code liest es selbst aus der Zwischenablage (Alt+V bzw. Strg+V).
-    else if (content.kind === 'image' && keys) api.terminal.write({ sessionId, data: keys.pasteImage })
-    else if (content.kind === 'files') paste(pathsAsText(content.paths))
+    const step = pasteStepOf(await api.clipboard.readPaste(), keys?.pasteImage)
+    if (step.kind === 'insert') paste(step.text)
+    else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
     else showPasteNotice()
   }
 }
@@ -247,14 +243,6 @@ function keepSelection(event: MouseEvent): void {
   if (keepsSelection(event, { hasKeys: !!keys, hasSelection: terminal.hasSelection() })) event.stopPropagation()
 }
 
-/** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
-function fit(): void {
-  if (!host.value?.clientWidth || !host.value.clientHeight) return
-  // Für die E2E: wie oft ein Terminal neu rechnet.
-  if (__MINIMAP_E2E__) Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
-  fitAddon.fit()
-}
-
 /** Beim Ziehen am Teiler höchstens so oft eine neue Größe für die PTY. */
 const fitWhileMovingMs = 100
 let fitTimer: ReturnType<typeof setTimeout> | undefined
@@ -287,29 +275,6 @@ watch(
     fit()
   }
 )
-
-/** Mit WebGL oder im DOM, und mit welcher Schrift (`terminal-look.ts`). */
-const drawing = terminalDrawingFor(api.host)
-
-// Wo WebGL zeichnet, auch in der Kachel, soweit der Browser es zulässt: Ohne
-// ist ein Zeichen etwas breiter, und das Terminal bekäme eine andere
-// Spaltenzahl. Unter Windows zeichnen alle im DOM (ADR 0003).
-function useWebgl(): void {
-  if (webgl || !drawing.webgl) return
-  try {
-    const addon = new WebglAddon()
-    // Der Browser erlaubt nur eine begrenzte Zahl an Kontexten und entzieht
-    // dann alte. Bis zum nächsten Vollbild zeichnet xterm.js ohne WebGL.
-    addon.onContextLoss(() => {
-      addon.dispose()
-      webgl = undefined
-    })
-    terminal.loadAddon(addon)
-    webgl = addon
-  } catch (error) {
-    reportError('Terminal ohne WebGL', error)
-  }
-}
 
 /** Neue Größen für die PTY, ab dem Anhängen. */
 let resizes: ResizeThrottle | undefined
@@ -347,7 +312,7 @@ function listen(sessionId: string): void {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
       terminal.write('', () => api.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    api.terminal.onSessionExit(sessionId, (exit) => {
+    api.terminal.onExit(sessionId, (exit) => {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
@@ -385,6 +350,14 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
   }
 }
 
+/** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
+async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
+  // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
+  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
+  if (!attached) store.attachDone(turn)
+  await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+}
+
 async function attach(): Promise<void> {
   const { sessionId } = props
   listen(sessionId)
@@ -404,24 +377,25 @@ async function attach(): Promise<void> {
     }
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
-    resizes = resizeThrottle(
-      (next) => api.terminal.resize({ sessionId, size: next }),
-      sizing.resizeIntervalMs,
-      size
-    )
-    const attached = await api.terminal.attach({ sessionId, size })
-    if (!attached) store.attachDone(turn)
-    await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+    resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
+    const result = await api.terminal.attach({ sessionId, size })
+    if (result.ok) await settleAttach(sessionId, result.attached)
+    else attachFailed(sessionId, result.failure.message)
   } catch (error) {
-    store.attachDone(turn)
-    if (attachFollowUp('failed', unmounted) === 'nothing') return
-    setAttachState('ended')
-    screen.dispose()
-    const message = m().environment.terminal.openFailed(errorText(error))
-    failBeforeShown(message)
-    terminal.write(`${toBottomLine}${message}`)
-    store.fail(sessionId)
+    attachFailed(sessionId, errorText(error))
   }
+}
+
+/** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
+function attachFailed(sessionId: string, reason: string): void {
+  store.attachDone(turn)
+  if (attachFollowUp('failed', unmounted) === 'nothing') return
+  setAttachState('ended')
+  screen.dispose()
+  const message = m().environment.terminal.openFailed(reason)
+  failBeforeShown(message)
+  terminal.write(`${toBottomLine}${message}`)
+  store.fail(sessionId)
 }
 
 /** Tastatur nur im Vollbild. */
@@ -439,7 +413,7 @@ function activate(): void {
   // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
   // den Fokus vorher ab (SessionTree.vue).
   if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
+  if (!holdsKeys.value && !drag.pickerOpen) terminal.focus()
 }
 
 /**
@@ -463,8 +437,8 @@ function dragOver(event: DragEvent): void {
 
 function dragLeave(event: DragEvent): void {
   const surface = event.currentTarget
-  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node &&
-      surface.contains(event.relatedTarget)) return
+  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
+    return
   dragOverTerminal.value = false
 }
 
@@ -477,10 +451,12 @@ function drop(event: DragEvent): void {
   dragOverTerminal.value = false
   if (!takes(event)) return
   event.preventDefault()
-  const mention = droppedMention(event.dataTransfer)
-  if (mention !== undefined) return paste(`${mention} `)
-  if (!keys || !event.dataTransfer) return
-  const text = keys.droppedPathsText([...event.dataTransfer.files].map((file) => api.pathOfFile(file)))
+  const transfer = event.dataTransfer
+  const text = droppedInput(
+    droppedMention(transfer),
+    keys?.droppedPathsText,
+    transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
+  )
   if (text) paste(text)
 }
 
@@ -509,13 +485,8 @@ function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element
 onMounted(async () => {
   // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
-  // Die Zeichenbreite misst xterm.js beim Öffnen.
-  await loadTerminalFont(drawing.font)
-  if (unmounted) return
+  if (!(await open())) return
   const element = host.value!
-  terminal.loadAddon(fitAddon)
-  terminal.loadAddon(new WebLinksAddon(openLink))
-  terminal.open(element)
   if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
   useWebgl()
   fit()
@@ -523,10 +494,7 @@ onMounted(async () => {
   terminal.onData(input)
   if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
-  const observer = new ResizeObserver(resized)
-  observer.observe(element)
   cleanups.push(() => {
-    observer.disconnect()
     clearTimeout(fitTimer)
     fits.dispose()
     resizes?.dispose()
@@ -540,8 +508,7 @@ watch(
   [
     () => props.fullscreen,
     () => props.target,
-    () => dialogs.renameId,
-    () => dialogs.searchOpen,
+    holdsKeys,
     () => drag.pickerOpen,
     () => mainView.hasKeys(props.sessionId)
   ],
@@ -553,19 +520,23 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(() => drag.dragging, (dragging) => {
-  if (!dragging) dragOverTerminal.value = false
-})
+watch(
+  () => drag.dragging,
+  (dragging) => {
+    if (!dragging) dragOverTerminal.value = false
+  }
+)
 
 onUnmounted(() => {
   unmounted = true
+  // Mit dem Terminal endet sein `claude attach` (terminal/28).
+  store.detach(props.sessionId)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)
   store.buildEnded(props.sessionId, attempt)
   clearTimeout(pasteNoticeTimer)
   cleanups.forEach((cleanup) => cleanup())
-  terminal.dispose()
 })
 </script>
 
@@ -590,7 +561,12 @@ onUnmounted(() => {
     </div>
   </Teleport>
   <Teleport to="body">
-    <p v-if="linkTip" class="link-tip" role="tooltip" :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }">
+    <p
+      v-if="linkTip"
+      class="link-tip"
+      role="tooltip"
+      :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }"
+    >
       {{ linkTip.uri }}
     </p>
   </Teleport>

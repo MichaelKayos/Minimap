@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { siblingPlaces, treeMove, type TreeRow } from '../../../../../src/renderer/src/explorer/explorer-keys'
-import { isMoveKey } from '../../../../../src/renderer/src/explorer/explorer-navigation'
+import { siblingPlaces, treeMove, type TreeRow } from '@src/renderer/src/explorer/explorer-keys'
+import { isMoveKey } from '@src/renderer/src/explorer/explorer-navigation'
 
 /** a/ (offen) mit a/b.md und einem Hinweis, c/ (zu), d.md */
 const rows: TreeRow[] = [
@@ -39,7 +39,8 @@ describe('Tasten im Datei-Baum', () => {
   })
 
   it('andere Tasten bewegen nichts; nur die Bewegungen erweitern mit Umschalt die Auswahl', () => {
-    for (const key of [' ', 'Enter', 'Escape', 'F10', 'a', 'toString']) expect(treeMove(key, rows, 1, 3)).toBeUndefined()
+    for (const key of [' ', 'Enter', 'Escape', 'F10', 'a', 'toString'])
+      expect(treeMove(key, rows, 1, 3)).toBeUndefined()
     expect(treeMove('ArrowDown', rows, 9, 3)).toBeUndefined()
     expect(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].every(isMoveKey)).toBe(true)
     expect(['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'a', 'constructor'].some(isMoveKey)).toBe(false)
@@ -74,6 +75,12 @@ describe('siblingPlaces', () => {
       { kind: 'file', depth: 1 },
       { kind: 'file', depth: 1 }
     ]
-    expect(siblingPlaces(rows).map((place) => place && `${place.position}/${place.size}`)).toEqual(['1/2', '1/1', '2/2', '1/2', '2/2'])
+    expect(siblingPlaces(rows).map((place) => place && `${place.position}/${place.size}`)).toEqual([
+      '1/2',
+      '1/1',
+      '2/2',
+      '1/2',
+      '2/2'
+    ])
   })
 })

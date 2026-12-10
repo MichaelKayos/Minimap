@@ -11,6 +11,7 @@ import type { Environment, RecentEnvironment } from '../../src/shared/environmen
 import type { ExplorerEntry, ExplorerListing, PreviewUpdate } from '../../src/shared/explorer'
 import { messagesFor } from '../../src/shared/i18n'
 import type { Session } from '../../src/shared/session'
+import { settingDefaults } from '../../src/shared/settings'
 import type { SetupStatus } from '../../src/shared/setup/model'
 import { defaultConfig } from '../../src/shared/workflow/config'
 import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../../src/shared/workflow/model'
@@ -29,23 +30,60 @@ const recent: RecentEnvironment[] = [
 const hour = 60 * 60 * 1000
 const sessions: Session[] = [
   {
-    id: 'sitzung-1', cwd: environment.path, lastActivity: Date.UTC(2026, 11, 8, 7, 30), archived: false, status: 'needs-you',
-    location: 'background', origin: 'app', waitingFor: 'permission prompt', title: 'Anmeldung prüfen', model: 'claude-sonnet-5-5',
-    lastMessage: 'Darf ich die Tests ausführen?', recentMessages: ['Prüfe die Anmeldung.', 'Darf ich die Tests ausführen?'], subagents: []
+    id: 'sitzung-1',
+    cwd: environment.path,
+    lastActivity: Date.UTC(2026, 11, 8, 7, 30),
+    archived: false,
+    status: 'needs-you',
+    location: 'background',
+    origin: 'app',
+    waitingFor: 'permission prompt',
+    title: 'Anmeldung prüfen',
+    model: 'claude-sonnet-5-5',
+    lastMessage: 'Darf ich die Tests ausführen?',
+    recentMessages: ['Prüfe die Anmeldung.', 'Darf ich die Tests ausführen?'],
+    subagents: []
   },
   {
-    id: 'sitzung-2', cwd: environment.path, lastActivity: Date.UTC(2026, 11, 8, 6, 0), archived: false, status: 'running',
-    location: 'background', origin: 'app', title: 'Board aufräumen', model: 'claude-opus-5-5',
-    lastMessage: 'Ich sortiere die Tickets.', recentMessages: ['Ich sortiere die Tickets.'], subagents: []
+    id: 'sitzung-2',
+    cwd: environment.path,
+    lastActivity: Date.UTC(2026, 11, 8, 6, 0),
+    archived: false,
+    status: 'running',
+    location: 'background',
+    origin: 'app',
+    title: 'Board aufräumen',
+    model: 'claude-opus-5-5',
+    lastMessage: 'Ich sortiere die Tickets.',
+    recentMessages: ['Ich sortiere die Tickets.'],
+    subagents: []
   },
   {
-    id: 'sitzung-3', cwd: environment.path, lastActivity: Date.UTC(2026, 11, 7, 12, 0), archived: false, status: 'free',
-    location: 'nowhere', origin: 'cli', title: 'Erstes Konzept', model: 'claude-sonnet-5-5',
-    lastMessage: 'Fertig.', recentMessages: ['Fertig.'], subagents: []
+    id: 'sitzung-3',
+    cwd: environment.path,
+    lastActivity: Date.UTC(2026, 11, 7, 12, 0),
+    archived: false,
+    status: 'free',
+    location: 'nowhere',
+    origin: 'cli',
+    title: 'Erstes Konzept',
+    model: 'claude-sonnet-5-5',
+    lastMessage: 'Fertig.',
+    recentMessages: ['Fertig.'],
+    subagents: []
   },
   {
-    id: 'sitzung-4', cwd: environment.path, lastActivity: Date.UTC(2026, 11, 5, 12, 0) - hour, archived: false, status: 'ended',
-    location: 'nowhere', origin: 'app', title: 'Alte Aufgabe', lastMessage: 'Erledigt.', recentMessages: ['Erledigt.'], subagents: []
+    id: 'sitzung-4',
+    cwd: environment.path,
+    lastActivity: Date.UTC(2026, 11, 5, 12, 0) - hour,
+    archived: false,
+    status: 'ended',
+    location: 'nowhere',
+    origin: 'app',
+    title: 'Alte Aufgabe',
+    lastMessage: 'Erledigt.',
+    recentMessages: ['Erledigt.'],
+    subagents: []
   }
 ]
 
@@ -70,15 +108,43 @@ const config = defaultConfig(columns, defaultPrompts.de, defaultFeaturePrompts.d
 const configState: WorkflowConfigState = { config, source: 'local' }
 
 const feature: Feature = {
-  id: 'anmeldung', path: '.scratch/anmeldung', title: 'Anmeldung', description: 'Wie sich Nutzer anmelden.', hasSpec: true,
-  hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: 'spec'
+  id: 'anmeldung',
+  path: '.scratch/anmeldung',
+  title: 'Anmeldung',
+  description: 'Wie sich Nutzer anmelden.',
+  hasSpec: true,
+  hasMap: false,
+  hasIssues: true,
+  sunset: false,
+  sunsetReason: '',
+  epic: '',
+  sessions: [],
+  specHash: 'spec'
 }
 
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {
   return {
-    path: `.scratch/anmeldung/issues/${number}.md`, feature: feature.id, number, title, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: 'ready-for-agent', stage: '', blockedBy: [], criteria: [], references: [], sessions: [],
-    archivedFrom: '', resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: `# ${title}\n`, hash: `h${number}`, ...fields
+    path: `.scratch/anmeldung/issues/${number}.md`,
+    feature: feature.id,
+    number,
+    title,
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: 'ready-for-agent',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: `# ${title}\n`,
+    hash: `h${number}`,
+    ...fields
   }
 }
 
@@ -86,7 +152,13 @@ const snapshot: WorkflowSnapshot = {
   root: config.root,
   features: [feature],
   tickets: [
-    ticket('01', 'Formular bauen', { status: 'ready-for-agent', criteria: [{ checked: true, label: 'Felder da' }, { checked: false, label: 'Prüfung' }] }),
+    ticket('01', 'Formular bauen', {
+      status: 'ready-for-agent',
+      criteria: [
+        { checked: true, label: 'Felder da' },
+        { checked: false, label: 'Prüfung' }
+      ]
+    }),
     ticket('02', 'Sitzung halten', { status: 'needs-info', statusText: 'needs-info', blockedBy: ['01'] }),
     ticket('03', 'Fehler bei leerem Namen', { type: 'bug', status: 'needs-triage', statusText: 'needs-triage' }),
     ticket('04', 'Altes aufräumen', { status: 'resolved', statusText: 'resolved' })
@@ -104,8 +176,23 @@ function later(run: () => void): void {
 export function createSampleTransport(view: WebView): FakeTransport {
   const fake = createFakeTransport({ host: { id: 'linux' }, language: 'de' })
   const { answer, emit } = fake
-  const { app, environments, sessions: sessionRoutes, newSession, terminal, explorer, preview, setup, workflow, clipboard } = contract
-  const same = <T>(value: T) => () => value
+  const {
+    app,
+    environments,
+    sessions: sessionRoutes,
+    newSession,
+    terminal,
+    explorer,
+    preview,
+    setup,
+    settings,
+    workflow,
+    clipboard
+  } = contract
+  const same =
+    <T>(value: T) =>
+    () =>
+      value
   /** Der Zähler der Stände, wie ihn der Hauptprozess mitgibt (technik/149). */
   let revision = 0
   answer(app.claudeStatus, same({ state: 'ok' }))
@@ -113,7 +200,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(clipboard.writeText, same({ ok: true }))
   answer(app.environment, same(view === 'start' ? null : environment))
   answer(app.language, same('de'))
-  answer(app.sidebarWidth, same(null))
+  answer(settings.all, settingDefaults)
   answer(environments.recent, same(recent))
   answer(sessionRoutes.list, () => ({ revision: ++revision, sessions: view === 'start' ? [] : sessions }))
   answer(
@@ -125,13 +212,10 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(newSession.choices, same({ folder: '' }))
   answer(newSession.folders, same({ folders: ['.scratch', 'docs', 'src'], truncated: false }))
   answer(newSession.claudeDefaults, same({}))
-  answer(terminal.attach, same(true))
+  answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
-  answer(preview.autoSave, same(false))
   answer(setup.status, same(status))
   answer(workflow.config, same(configState))
-  answer(workflow.preferences, same({ openOnly: false, layout: 'board' }))
-  answer(workflow.backlogCollapsed, same({}))
   answer(workflow.pendingLinks, same([]))
   answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
   answer(workflow.checkRoot, same(null))
@@ -147,7 +231,8 @@ export function createSampleTransport(view: WebView): FakeTransport {
     const { slot, path } = input
     if (path === undefined) return
     const text = texts[path]
-    const update: PreviewUpdate['preview'] = text === undefined ? { kind: 'none' } : { kind: 'text', text, truncated: false, hash: path }
+    const update: PreviewUpdate['preview'] =
+      text === undefined ? { kind: 'none' } : { kind: 'text', text, truncated: false, hash: path }
     later(() => emit(preview.update, { slot, path, preview: update }))
   })
   answer(workflow.show, () => later(() => emit(workflow.snapshot, { ...snapshot, revision: ++revision })))

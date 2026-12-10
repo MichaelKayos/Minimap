@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { PtyExit } from '../../../../../src/main/ports/pty'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import type { PtyExit } from '@src/main/ports/pty'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
@@ -33,7 +33,14 @@ function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } =
   return { spawn, calls, emit: (name: 'data' | 'exit', value: unknown) => events.emit(name, value) }
 }
 
-const request = { file: '/bin/claude', args: ['attach', 'abc'], cwd: '/projekt', env: { LANG: 'de_DE.UTF-8' }, cols: 80, rows: 24 }
+const request = {
+  file: '/bin/claude',
+  args: ['attach', 'abc'],
+  cwd: '/projekt',
+  env: { LANG: 'de_DE.UTF-8' },
+  cols: 80,
+  rows: 24
+}
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
@@ -48,10 +55,13 @@ function setup(options?: Parameters<typeof fakeNodePty>[0]) {
 describe('PTY unter Unix (node-pty)', () => {
   it('startet node-pty mit Befehl, Ordner, Umgebung und Größe; started ist sofort true', async () => {
     const { node, pty, port } = setup()
-    expect(node.calls.spawn).toEqual([[
-      '/bin/claude', ['attach', 'abc'],
-      { name: 'xterm-256color', cols: 80, rows: 24, cwd: '/projekt', env: { LANG: 'de_DE.UTF-8' } }
-    ]])
+    expect(node.calls.spawn).toEqual([
+      [
+        '/bin/claude',
+        ['attach', 'abc'],
+        { name: 'xterm-256color', cols: 80, rows: 24, cwd: '/projekt', env: { LANG: 'de_DE.UTF-8' } }
+      ]
+    ])
     await expect(pty.started).resolves.toBe(true)
     expect(port.waitsForExitsOnQuit).toBe(false)
   })
@@ -150,9 +160,13 @@ describe('PTY unter Unix (node-pty)', () => {
   it('Ein Zuhörer, der wirft, hält die anderen nicht auf (Zusage am Port)', () => {
     const { node, pty, log, exits } = setup()
     const data: string[] = []
-    pty.onData(() => { throw new Error('Zuhörer kaputt') })
+    pty.onData(() => {
+      throw new Error('Zuhörer kaputt')
+    })
     pty.onData((text) => data.push(text))
-    pty.onExit(() => { throw new Error('Zuhörer kaputt') })
+    pty.onExit(() => {
+      throw new Error('Zuhörer kaputt')
+    })
     const later: PtyExit[] = []
     pty.onExit((exit) => later.push(exit))
     node.emit('data', 'x')
@@ -167,7 +181,9 @@ describe('PTY unter Unix (node-pty)', () => {
 describe('Zusagen des PTY-Ports unter Unix', () => {
   it('spawn wirft nie: scheitert node-pty, ist started false und das Ende open-failed', async () => {
     const log = { error: vi.fn(), info: vi.fn() }
-    const port = unixPty(log, () => { throw new Error('EACCES') })
+    const port = unixPty(log, () => {
+      throw new Error('EACCES')
+    })
     let pty: ReturnType<typeof port.spawn> | undefined
     expect(() => (pty = port.spawn(request))).not.toThrow()
     const exits: PtyExit[] = []

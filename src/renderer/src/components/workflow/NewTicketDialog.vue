@@ -11,11 +11,22 @@ import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { ticketTypes } from '../../../../shared/workflow/model'
 import { useCreateStart } from '../../composables/use-create-start'
 import { useMessages } from '../../composables/use-i18n'
-import { errorText } from '../../shell/readable-error'
+import { errorText } from '../../errors/readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { createProblem, createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketResultPath } from './new-ticket-form'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import AppIcon from '../ui/AppIcon.vue'
+import {
+  createProblem,
+  createTicketRequest,
+  missingFields,
+  startedTyping,
+  submitLabelKind,
+  ticketResultPath
+} from '../../workflow/new-ticket-form'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
@@ -23,7 +34,10 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const props = defineProps<{ bug?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const title = ref('')
@@ -38,24 +52,45 @@ const imageField = useTemplateRef('imageField')
 // Bugs entstehen über „Neuer Bug“ mit ihren eigenen Feldern.
 const types = ticketTypes.filter((value) => value !== 'bug')
 const text = computed(() => (props.bug ? t.value.workflow.newBug : t.value.workflow.newTicket))
-const fields = computed(() => ({ title: title.value, type: type.value, description: description.value, actual: actual.value, expected: expected.value, steps: steps.value }))
+const fields = computed(() => ({
+  title: title.value,
+  type: type.value,
+  description: description.value,
+  actual: actual.value,
+  expected: expected.value,
+  steps: steps.value
+}))
 // Ein Bug braucht außer dem Titel nur, was passiert.
-const missing = computed(() => missingFields(fields.value, !!props.bug).map((field) => (field === 'title' ? t.value.workflow.newTicket.name : t.value.workflow.newBug.actual)))
+const missing = computed(() =>
+  missingFields(fields.value, !!props.bug).map((field) =>
+    field === 'title' ? t.value.workflow.newTicket.name : t.value.workflow.newBug.actual
+  )
+)
 const ready = computed(() => missing.value.length === 0)
 // Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt.
 const started = computed(() => startedTyping(fields.value))
 const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
-const startSession = ref(workflow.sessionDefault(sessionKind))
+const startSession = ref(workflowDialogs.sessionDefault(sessionKind))
 const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
-const result = computed(() => ticketResultPath(workflow.feature?.path, workflow.featureTickets.map((ticket) => ticket.number), title.value))
+const result = computed(() =>
+  ticketResultPath(
+    board.feature?.path,
+    board.featureTickets.map((ticket) => ticket.number),
+    title.value
+  )
+)
 const entry = props.bug ? 'new-bug' : 'new-ticket'
 const { startup, startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart(entry, startSession)
 const submitLabel = computed(() => {
   const kind = submitLabelKind(busy.value, startNow.value, !!template.value)
-  return kind === 'busy' ? t.value.workflow.newTicket.busy : kind === 'template' ? t.value.workflow.templates.picker.createWith(template.value!.name) : text.value.create
+  return kind === 'busy'
+    ? t.value.workflow.newTicket.busy
+    : kind === 'template'
+      ? t.value.workflow.templates.picker.createWith(template.value!.name)
+      : text.value.create
 })
 // Für die Knöpfe im Fuß: gesperrt, solange etwas fehlt; der Hinweis dazu erst nach der ersten Eingabe.
 const blocked = computed(() => busy.value || !ready.value)
@@ -63,19 +98,25 @@ const missingShown = computed(() => started.value && !ready.value)
 const describedBy = computed(() => (missingShown.value ? 'new-ticket-missing' : undefined))
 const missingText = computed(() => t.value.workflow.newTicket.missing(missing.value))
 const pickerContext = computed(() => (props.bug ? picker.value.forNewBug : picker.value.forNewTicket))
-const templateTitle = computed(() => (ready.value
-  ? `${picker.value.startWith(template.value?.name ?? '')}. ${picker.value.altHint}`
-  : missingText.value))
+const templateTitle = computed(() =>
+  ready.value ? `${picker.value.startWith(template.value?.name ?? '')}. ${picker.value.altHint}` : missingText.value
+)
 const submitTitle = computed(() => (ready.value ? undefined : missingText.value))
-const submitIcon = computed<'bug' | 'plus'>(() =>(props.bug ? 'bug' : 'plus'))
+const submitIcon = computed<'bug' | 'plus'>(() => (props.bug ? 'bug' : 'plus'))
 function paste(event: ClipboardEvent): void {
   if (props.bug) imageField.value?.paste(event)
 }
 /** Für die Vorschau: das Ticket, wie es entstehen wird (Pfad, Typ, Triage). */
 const subject = (): PromptSubject => ({
   kind: 'ticket',
-  ticket: { path: result.value, type: props.bug ? 'bug' : type.value, status: 'needs-triage', stage: '', references: [] },
-  feature: workflow.feature
+  ticket: {
+    path: result.value,
+    type: props.bug ? 'bug' : type.value,
+    status: 'needs-triage',
+    stage: '',
+    references: []
+  },
+  feature: board.feature
 })
 
 /**
@@ -85,15 +126,18 @@ const subject = (): PromptSubject => ({
  */
 async function create(picked?: TemplateChoice): Promise<void> {
   const choice = choiceOf(picked)
-  const feature = workflow.featureId
+  const feature = board.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true
   problem.value = undefined
-  workflow.rememberSessionChoice(sessionKind, startSession.value)
+  workflowDialogs.rememberSessionChoice(sessionKind, startSession.value)
   try {
     // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
-    const pictures = images.value.map(({ image }) => ({ type: image.type, data: image.data as Uint8Array<ArrayBuffer> }))
-    const result = await workflow.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
+    const pictures = images.value.map(({ image }) => ({
+      type: image.type,
+      data: image.data as Uint8Array<ArrayBuffer>
+    }))
+    const result = await writes.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
@@ -124,7 +168,13 @@ async function create(picked?: TemplateChoice): Promise<void> {
       <NewTicketImages ref="imageField" v-model="images" hint-id="new-bug-images-hint" :disabled="busy">
         <label class="field">
           <span class="caption">{{ t.workflow.newBug.actual }}</span>
-          <textarea v-model="actual" rows="3" maxlength="5000" required aria-describedby="new-bug-images-hint"></textarea>
+          <textarea
+            v-model="actual"
+            rows="3"
+            maxlength="5000"
+            required
+            aria-describedby="new-bug-images-hint"
+          ></textarea>
         </label>
       </NewTicketImages>
       <label class="field">
@@ -133,23 +183,30 @@ async function create(picked?: TemplateChoice): Promise<void> {
       </label>
       <label class="field">
         <span class="caption">{{ t.workflow.newBug.steps }} <small>{{ t.workflow.newTicket.optional }}</small></span>
-        <textarea v-model="steps" rows="4" maxlength="5000" :placeholder="t.workflow.newBug.stepsPlaceholder"></textarea>
+        <textarea
+          v-model="steps"
+          rows="4"
+          maxlength="5000"
+          :placeholder="t.workflow.newBug.stepsPlaceholder"
+        ></textarea>
       </label>
     </template>
     <template v-else>
       <label class="field">
         <span class="caption">{{ t.workflow.newTicket.type }}</span>
         <select v-model="type" aria-describedby="new-ticket-type-hint">
-          <option v-for="value in types" :key="value" :value="value">{{ workflow.typeName(value) }}</option>
+          <option v-for="value in types" :key="value" :value="value">{{ board.typeName(value) }}</option>
         </select>
         <small id="new-ticket-type-hint">{{ t.workflow.newTicket.typeHints[type] }}</small>
       </label>
       <label class="field">
-        <span class="caption">{{ t.workflow.newTicket.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+        <span class="caption"
+          >{{ t.workflow.newTicket.description }} <small>{{ t.workflow.newTicket.optional }}</small></span
+        >
         <textarea v-model="description" rows="4" maxlength="5000"></textarea>
       </label>
     </template>
-    <p class="hint">{{ text.hint(workflow.columnTitle(workflow.inboxColumn ?? '')) }}</p>
+    <p class="hint">{{ text.hint(board.columnTitle(board.inboxColumn ?? '')) }}</p>
     <label class="toggle">
       <input v-model="startNow" type="checkbox" :disabled="!!startup.sessionBlock" />
       {{ t.workflow.newTicket.startSession }}
@@ -158,7 +215,9 @@ async function create(picked?: TemplateChoice): Promise<void> {
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
       <p v-if="missingShown" id="new-ticket-missing" class="dialog-note">{{ missingText }}</p>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <TemplateSplitButton
         v-if="withTemplate"
         :entry="entry"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachLimitFor, attachQueue, type AttachRank } from '../../../../../src/renderer/src/sessions/attach-queue'
+import { attachLimitFor, attachQueue, type AttachRank } from '@src/renderer/src/sessions/attach-queue'
 
 /** Eine Warteschlange mit festen Rängen; `started` hält fest, wer in welcher Reihenfolge dran kam. */
 function setup(limit: number | undefined, ranks: Record<string, AttachRank>) {
@@ -12,7 +12,11 @@ function setup(limit: number | undefined, ranks: Record<string, AttachRank>) {
 describe('Anhängen der Reihe nach', () => {
   it('aktive zuerst, dann die sichtbaren in der Reihenfolge des Rasters, dann der Rest', () => {
     const { queue, started, request } = setup(1, {
-      erste: [1, 0], rest: [2, 0], sichtbar2: [1, 2], sichtbar1: [1, 1], aktiv: [0]
+      erste: [1, 0],
+      rest: [2, 0],
+      sichtbar2: [1, 2],
+      sichtbar1: [1, 1],
+      aktiv: [0]
     })
     request('erste', 'rest', 'sichtbar2', 'sichtbar1', 'aktiv')
     // Die erste kam sofort dran, die aktive überholt alle wartenden.
@@ -60,11 +64,20 @@ describe('Anhängen der Reihe nach', () => {
 
   it('meldet, wer wartet', () => {
     const changes: [string, boolean][] = []
-    const queue = attachQueue(1, () => [1], (id, waiting) => changes.push([id, waiting]))
+    const queue = attachQueue(
+      1,
+      () => [1],
+      (id, waiting) => changes.push([id, waiting])
+    )
     queue.request('a', () => {})
     queue.request('b', () => {})
     queue.release('a')
-    expect(changes).toEqual([['a', true], ['a', false], ['b', true], ['b', false]])
+    expect(changes).toEqual([
+      ['a', true],
+      ['a', false],
+      ['b', true],
+      ['b', false]
+    ])
   })
 })
 

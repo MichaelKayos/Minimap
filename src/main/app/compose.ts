@@ -1,77 +1,93 @@
 /**
- * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien von
- * Claude Code) und der Hülle (`ports/app-shell.ts`) entsteht der Hauptprozess.
- * `main/index.ts` ruft das mit den echten Bausteinen auf (`app/host-parts.ts`),
- * der E2E-Einstieg mit Ersatzteilen aus `tests/fakes/`, der Unit-Test mit einer
- * falschen Hülle. Kein anderes Modul holt sich ein fertiges Plattform-Objekt.
+ * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, Wächter,
+ * CLI, PTY, App-Daten, Fenster, Menüs, Aufzeichnung) und der Hülle (`ports/app-shell.ts`) entsteht
+ * der Hauptprozess. `compose` importiert keinen Adapter (technik/168): Die echten
+ * Bausteine baut `app/host-parts.ts`; `main/index.ts` nimmt sie, der E2E-Einstieg
+ * ersetzt einzelne davon, der Unit-Test alle. Kein anderes Modul holt sich ein
+ * fertiges Plattform-Objekt.
  *
  * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (technik/123):
  * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer, dazu die
  * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (technik/148).
+ * Alles steht in einer Liste (`lifecycle.ts`, technik/163); das Beenden der App
+ * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
-import { setTimeout as pause } from 'node:timers/promises'
-import { createAppFiles } from '../host/app-files'
-import { createAppData } from '../adapters/app-data'
-import { createAutoSave } from '../explorer/auto-save'
-import { createDiagnostics } from '../diagnostics/diagnostics'
-import { createLanguage } from '../i18n/language'
-import { installMenu } from '../menu/menu'
-import { mayQuit } from '../quit/quit'
-import type { RenameDependencies } from '../rename/rename'
-import { isResuming, type ResumeDependencies } from '../sessions/resume'
-import { createSessions } from '../sessions'
-import { createSidebarCollapsed } from '../sidebar/sidebar-collapsed'
-import { createSidebarTabs } from '../sidebar/sidebar-tabs'
-import { createSidebarWidth } from '../sidebar/sidebar-width'
-import { isStopping, type StopDependencies } from '../quit/stop'
+import { createAppFiles, type AppFiles, type SystemHost } from '../host'
 import {
-  detachAllTerminals,
-  isAttached,
-  onAttachmentsChanged,
-  pendingTerminalExits,
-  terminalForRenaming
-} from '../terminal/terminals'
+  createCanvasWatch,
+  createExplorerWatch,
+  createFileSearch,
+  createPreviewTickets,
+  createPreviewWatch,
+  guardPreviewFrames,
+  handlePreviewScheme
+} from '../explorer'
+import { createBranchWatch, createCheckoutWatch } from '../git'
+import { createLanguage } from '../i18n'
+import type { MenuParts } from '../menu'
+import type { Diagnostics } from '../ports/diagnostics'
+import type { MenuHost } from '../ports/menu-host'
+import { createQuit } from '../quit'
+import { createSessions, sessionActions } from '../sessions'
+import { createSettings } from '../settings'
+import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
-import { createWindows, showAppMenuOn } from '../windows/windows'
+import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
-import { createEnvironmentOpener } from '../environment/open-environment'
+import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
-import { terminalDrain } from './quit-drain'
-import { appQuitSteps, quitFlow } from './quit-flow'
-import { followWindowLifecycle } from './window-lifecycle'
-import { folderLog, logUncaught } from '../diagnostics/logger'
-import { createStartReport, processStartClock, type StartClock } from '../diagnostics/start-report'
-import { allowsPermission } from '../windows/permissions'
-import { claudeCli } from '../adapters/claude-cli'
-import { checkClaude } from '../claude-check/claude-check'
-import { createClaudeReady } from '../claude-check/claude-ready'
-import { claudeStatusKeeper } from '../claude-check/claude-status'
+import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { quitFlow } from './quit-flow'
+import { createLifecycle } from './lifecycle'
+import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
+import { folderLog, logUncaught, createStartReport, processStartClock, type StartClock } from '../diagnostics'
+import { checkClaude, createClaudeReady, claudeStatusKeeper } from '../claude-check'
 import { app as appContract } from '../../shared/contract/app'
+import type { AppData } from '../ports/app-data'
+import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { FileWatcher } from '../ports/file-watcher'
+import type { GitCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
-import type { SystemHost } from '../host/system-host'
+import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
-import { ptyPortFor } from './pty-spawner'
-import { unixPty } from '../adapters/node-pty/unix'
-import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
-import { detailOf, showNotice } from '../windows/window-notice'
-import { createWindowScopes, type Disposable } from '../page/window-scope'
-import { disposeAll } from '../ipc/routes/dispose-all'
-import { createBacklogSections } from '../workflow/backlog-sections'
-import { createBoardPreferences } from '../workflow/preferences'
-import { handlePreviewScheme } from '../explorer/preview-frame'
-import { createPreviewTickets } from '../explorer/preview-tickets'
+import { detailOf, showNotice } from '../page/window-notice'
+import type { Disposable } from '../ports/disposable'
+import { createWindowScopes } from '../page/window-scope'
+import { guardEveryPage } from '../page/page-guards'
+import { createBoard, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
   platform: HostPlatform
   files: EnvironmentFiles
+  /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
+  watcher: FileWatcher
   gitFiles: GitFiles
+  /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
+  gitCli: GitCli
+  /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
+  cli: ClaudeCli
+  /**
+   * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
+   * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
+   */
+  pty(log: Logger): PtyPort
+  /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
+  appData(file: AppFiles['file'], log: Logger): AppData
+  /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
+  windows(parts: WindowParts): AppWindows
+  /** Das native Menü und die Kontextmenüs (Port `MenuHost`, technik/169). */
+  menus: MenuHost
+  /** Das Menü der App (`menu/menu.ts`); der Abbau nimmt seine Zuhörer ab. */
+  menu(parts: MenuParts): Disposable
+  /** Die Performance-Aufzeichnung im Ordner `diagnostics` der App-Daten (Port `Diagnostics`). */
+  diagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log: Pick<Logger, 'error'>): Diagnostics
   /**
    * Die Teile, die ins Protokoll schreiben. Den Ordner der Protokolle kennt erst
    * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
@@ -93,62 +109,108 @@ const APP_USER_MODEL_ID = 'local.minimap'
 const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
+/** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
+const QUIT_ALLOWED_LIMIT_MS = 10_000
+
+/** Was ein Fehler beim Start braucht; füllt sich, während der Zusammenbau läuft. */
+interface StartFailure {
+  log?: Pick<Logger, 'error'>
+  /** Die Meldung im Dialog, sobald es ihn gibt. */
+  report?: (reason: string) => void
+  lifecycle?: Disposable
+}
+
+/**
+ * Ein Fehler beim Start (app-rahmen/37): protokollieren, melden, abbauen, mit 1
+ * enden. Sonst bliebe ein Prozess ohne Fenster zurück, der die Instanz hält.
+ * Vor dem Protokoll steht der Fehler nur auf der Konsole, vor den Dialogen
+ * kommt keine Meldung.
+ */
+function failStart(error: unknown, at: StartFailure, shell: Pick<AppShell, 'exit'>): void {
+  const log = at.log ?? folderLog(undefined)
+  log.error('Start der App', error)
+  try {
+    at.report?.(error instanceof Error ? error.message : String(error))
+  } finally {
+    at.lifecycle?.dispose()
+    shell.exit(1)
+  }
+}
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
  * Prozess; der Abbau gibt frei, was der Zusammenbau angemeldet hat.
  */
-export function compose(
-  { platform, files, gitFiles, logged, startClock = processStartClock }: AppParts,
-  shell: AppShell<AppIpcEvent>
-): Disposable {
-  const owned: Disposable[] = []
-  const own = (resource: Disposable): void => void owned.push(resource)
-  let disposed = false
-  const teardown = disposeAll(owned)
-  const composed: Disposable = {
-    dispose() {
-      if (disposed) return
-      disposed = true
-      teardown.dispose()
-    }
+export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposable {
+  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
+  if (parts.platform.id === 'win32') shell.setAppUserModelId(APP_USER_MODEL_ID)
+  // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
+  // dieselben Sessions doppelt. Der zweite Start endet sofort.
+  if (!shell.requestSingleInstance()) {
+    shell.exit(0)
+    return { dispose() {} }
   }
+  const failure: StartFailure = {}
+  try {
+    return build(parts, shell, failure)
+  } catch (error) {
+    failStart(error, failure, shell)
+    return failure.lifecycle ?? { dispose() {} }
+  }
+}
+
+/** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
+function build(
+  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  shell: AppShell<AppIpcEvent>,
+  failure: StartFailure
+): Disposable {
+  // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
+  // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
+  const appFiles = createAppFiles(shell.info())
+  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
+  const log = folderLog(appFiles.logFolder())
+  failure.log = log
+  // Die eine Liste der Ressourcen: Abbau und Beenden entstehen daraus (technik/163).
+  const lifecycle = createLifecycle(log)
+  failure.lifecycle = lifecycle
+  const { own } = lifecycle
   /** Die Ereignisse der Hülle, so angemeldet, dass der Abbau sie wieder abmeldet. */
   const events = {
     on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): void {
       own(shell.on(event, listener))
     }
   }
-
-  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
-  if (platform.id === 'win32') shell.setAppUserModelId(APP_USER_MODEL_ID)
-  // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
-  // dieselben Sessions doppelt. Der zweite Start endet sofort.
-  if (!shell.requestSingleInstance()) {
-    shell.exit(0)
-    return composed
-  }
-  // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
-  // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
-  const appFiles = createAppFiles(shell.info())
-  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
-  const log = folderLog(appFiles.logFolder())
   own(logUncaught(process, log))
   const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
-  const appData = createAppData(appFiles.file, log)
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
-  const scopes = createWindowScopes(log.error)
-  own(scopes)
+  failure.report = (reason) =>
+    dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
+  const appData = parts.appData(appFiles.file, log)
+  // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
+  // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
+  // unter Windows den Helfer).
+  const pty = parts.pty(log)
+  own({ dispose: () => pty.shutdown() })
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
+  const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
+  // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
+  const terminals = createTerminals({ platform, pty, log, scopeOf })
   const startReport = createStartReport(log, startClock)
+  // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
+  const leave = createLeave()
+  const quit = createQuit(leave)
+  const board = createBoard({ files, watcher, scopeOf, log })
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
-  const language = createLanguage(appData, log)
-  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst
-  // sie ein, die Fenster lassen ihre Rahmen nur zu ihnen.
+  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein, der Wächter prüft sie.
   const previewTickets = createPreviewTickets()
-  const windows = createWindows({
+  // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
+  const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
+  const language = createLanguage(settings, () => shell.preferredLanguages())
+  const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
     appFiles,
@@ -156,8 +218,9 @@ export function compose(
     language,
     dialog,
     scopeOf,
+    leave,
     log,
-    previewTickets,
+    workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
   })
@@ -170,12 +233,9 @@ export function compose(
     windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
   })
   const claudeReady = createClaudeReady()
-  const diagnostics = createDiagnostics(appFiles, log)
-  const autoSave = createAutoSave({ appData, broadcast, log })
-  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
-
-  // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
-  const cli = claudeCli(platform)
+  const diagnostics = parts.diagnostics(appFiles, log)
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  diagnostics.startCrashReports()
 
   const sessions = createSessions({
     platform,
@@ -183,17 +243,21 @@ export function compose(
     data: claudeData,
     appData,
     registry,
-    isAttached,
-    isStopping,
+    isAttached: terminals.isAttached,
+    onAttachmentsChanged: terminals.onAttachmentsChanged,
+    sessionCleared: terminals.clearedTerminal,
+    isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
   own(sessions)
-  const { continuationOf, environmentSessions, forgetLocation, invalidateSessionMetadata, listedAfresh, schedulePush, sessionIdOfAttachId } = sessions
+  // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
+  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli),
+    () => checkClaude(platform, cli, log),
     (status) => {
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
@@ -202,175 +266,147 @@ export function compose(
   )
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const router = createRouter(shell.ipc, fromAppWindow(windows.isAppPage), log.error, (sender, error) =>
-    showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) }))
-
-  const resumeDependencies: ResumeDependencies = {
-    cli,
-    files,
-    whereabouts: sessions.whereabouts,
-    cwdInEnvironment: sessions.cwdInEnvironment,
-    sessionIdOf: sessionIdOfAttachId,
-    continuationOf,
-    scopeOf
-  }
-
-  const stopDependencies: StopDependencies = {
-    platform,
-    cli,
-    listedNow: sessions.listedNow,
-    listedAfresh,
-    continuationOf,
-    pushNow: sessions.pushNow,
-    forgetLocation,
-    schedulePush
-  }
-
-  const renameDependencies: RenameDependencies = {
-    sessionsOf: (path) => environmentSessions(path, { fresh: true }),
-    listedAfresh,
-    continuationOf,
-    isChanging: (sessionId) => isResuming(sessionId) || isStopping(sessionId),
-    terminalOf: terminalForRenaming,
-    writeTitle: (sessionId, title, dir) => claudeData.renameSession(sessionId, title, dir),
-    schedulePush: invalidateSessionMetadata,
-    pause: (milliseconds) => pause(milliseconds)
-  }
-
-  // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
-  // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
-  const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
-  // Der Abbau beendet den Helfer und jedes Terminal darin, wie der letzte Schritt
-  // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
-  own({ dispose: () => pty.shutdown() })
+  const router = createRouter(shell.ipc, fromAppWindow(windows), log.error, (sender, error) =>
+    showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) })
+  )
 
   function handleRequests(): void {
-    own(routeAll(router, {
-      platform,
-      cli,
-      claudeStatus,
-      data: claudeData,
-      sessionIdOf: sessionIdOfAttachId,
-      pty,
-      sessions: {
-        resume: resumeDependencies,
-        stop: { ...stopDependencies, dialog, scopeOf },
-        rename: renameDependencies,
-        archive: {
-          sessionsOf: (path) => environmentSessions(path, { fresh: true }),
-          archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
-          schedulePush: invalidateSessionMetadata
-        }
-      },
-      windows: {
-        showStartPage: windows.showStartWindow,
-        showMenu: (page, point) => showAppMenuOn(platform.id, page, point)
-      },
-      gitFiles,
-      files,
-      registry,
-      scopes,
-      system,
-      appData,
-      appFiles,
-      list: sessions,
-      opener,
-      language,
-      claudeReady,
-      autoSave,
-      sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
-      sidebarCollapsed,
-      sidebarTabs: createSidebarTabs(appData, log),
-      backlog: createBacklogSections(appData, log),
-      preferences: createBoardPreferences({ appData, broadcast, log }),
-      previewTickets,
-      log,
-      startReport
-    }))
+    const checkouts = createCheckoutWatch()
+    own(
+      routeAll(router, {
+        platform,
+        cli,
+        claudeStatus,
+        data: claudeData,
+        sessionIdOf: sessions.sessionIdOfAttachId,
+        pty,
+        terminals,
+        sessions: actions,
+        windows: {
+          showStartPage: windows.showStartWindow,
+          showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
+        },
+        gitFiles,
+        gitCli,
+        files,
+        watcher,
+        board,
+        leave,
+        quit,
+        registry,
+        scopes,
+        explorers: createExplorerWatch(),
+        previews: createPreviewWatch(previewTickets),
+        canvases: createCanvasWatch(),
+        searches: createFileSearch(),
+        branches: createBranchWatch(checkouts),
+        checkouts,
+        system,
+        menus: parts.menus,
+        appData,
+        appFiles,
+        list: sessions,
+        opener,
+        language,
+        claudeReady,
+        settings,
+        layouts: createLayoutStore(appData, log),
+        log,
+        startReport
+      })
+    )
   }
 
-  /** Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions. */
-  function followAttachments(): void {
-    own(onAttachmentsChanged((exitedId) => {
-      // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
-      if (exitedId) forgetLocation(exitedId)
-      schedulePush()
-    }))
+  /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
+  function followBoard(): void {
+    own(followWorkflow({ files, board, appData, appFiles, log }))
   }
 
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
-  // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
-  const terminals = terminalDrain({
+  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
+  own(guardEveryPage(shell))
+  // Die Rahmen der HTML-Vorschau kommen nur zu einem gültigen Ticket; ein Link wird zur Anfrage (html-vorschau 4.3).
+  own(guardPreviewFrames(shell, { tickets: previewTickets, log }))
+  // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
+  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
+  const drain = terminalDrain({
     pty,
-    detachAll: detachAllTerminals,
-    pendingExits: pendingTerminalExits,
+    detachAll: terminals.detachAllTerminals,
+    pendingExits: terminals.pendingTerminalExits,
     waitMs: QUIT_WAIT_MS
   })
-  const quitting = quitFlow({ on: events.on, quit: shell.quit.bind(shell) }, {
-    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, scopeOf, log }),
-    steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
-    log,
-    stepLimitMs: QUIT_STEP_LIMIT_MS
-  })
+  ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
+  // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
+  const quitting = quitFlow(
+    { on: events.on, quit: shell.quit.bind(shell) },
+    {
+      ask: () =>
+        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+      // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
+      quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
+      steps: lifecycle.quitSteps,
+      log,
+      stepLimitMs: QUIT_STEP_LIMIT_MS,
+      allowedLimitMs: QUIT_ALLOWED_LIMIT_MS
+    }
+  )
 
-  const lifecycle = {
-    platform: platform.id,
-    openWindowCount: () => registry.pages().length,
-    showStartWindow: windows.showStartWindow,
-    requestQuit: quitting.request
-  }
-
-  // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2).
+  // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2), nicht während des Beendens.
   events.on('second-instance', () => {
-    if (shell.isReady()) windows.bringAppToFront()
+    if (shell.isReady() && !quitting.isQuitting()) windows.bringAppToFront()
   })
 
-  shell.whenReady().then(() => {
-    // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-    if (disposed) return
-    startReport.ready()
-    // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
-    own(shell.restrictPermissions(allowsPermission))
-    // Vor dem ersten Fenster: Die Vorschau zeigt HTML über dieses Schema.
-    own(handlePreviewScheme(shell, files, previewTickets))
-    language.useChosenLanguage()
-    // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
-    pty.warmUp()
-    handleRequests()
-    followAttachments()
-    own(installMenu({
-      shell,
-      platform,
-      appFiles,
-      autoSave,
-      opener,
-      broadcast,
-      diagnostics,
-      host: system,
-      windows,
-      registry,
-      language,
-      claudeReady,
-      sidebar: sidebarCollapsed,
-      log
-    }))
-    windows.showStartWindow()
-    startReport.window(registry.startPage()?.id)
-    // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
-    claudeStatus.start()
-    followWindowLifecycle(events, 'activate', lifecycle)
-  }).catch((error: unknown) => {
-    // Sonst bliebe ein Prozess ohne Fenster zurück.
-    log.error('Start der App', error)
-    const text = messages().dialogs.appStart
-    dialog.fatal(text.failed, text.detail(error instanceof Error ? error.message : String(error), appFiles.logFolder()))
-    shell.exit(1)
-  })
+  shell
+    .whenReady()
+    .then(() => {
+      // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
+      if (!lifecycle.alive) return
+      startReport.ready()
+      // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
+      // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
+      own(shell.restrictPermissions(() => false))
+      // Vor dem ersten Fenster: Die Vorschau zeigt HTML über dieses Schema.
+      own(handlePreviewScheme(shell, files, previewTickets))
+      language.useChosenLanguage()
+      // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
+      pty.warmUp()
+      handleRequests()
+      followBoard()
+      own(
+        parts.menu({
+          menus: parts.menus,
+          shell,
+          platform,
+          appFiles,
+          settings,
+          opener,
+          broadcast,
+          diagnostics,
+          host: system,
+          windows,
+          registry,
+          language,
+          claudeReady,
+          log
+        })
+      )
+      windows.showStartWindow()
+      startReport.window(registry.startPage()?.id)
+      // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
+      claudeStatus.start()
+      // Erst nach „bereit“: Wer die App ohne Fenster aktiviert (macOS), bekommt die Startseite.
+      events.on('activate', () => {
+        if (!quitting.isQuitting() && showsStartOnActivate(registry.pages().length)) windows.showStartWindow()
+      })
+    })
+    .catch((error: unknown) => failStart(error, failure, shell))
 
-  // Auf macOS bleibt die App ohne Fenster im Dock.
-  followWindowLifecycle(events, 'window-all-closed', lifecycle)
-  return composed
+  // Auf macOS bleibt die App ohne Fenster im Dock, sonst endet sie über den Ablauf (mit Rückfrage).
+  events.on('window-all-closed', () => {
+    if (quitsWhenAllClosed(platform.id)) quitting.request()
+  })
+  return lifecycle
 }

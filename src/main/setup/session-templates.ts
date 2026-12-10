@@ -9,7 +9,7 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { builtinTemplates } from '../../shared/workflow/builtin-templates'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { REPO_TEMPLATES_PATH, templateFileName, type SeedEntry } from '../../shared/workflow/templates'
-import { planBuiltinTemplates, seedBuiltinTemplates } from '../workflow/templates'
+import { planBuiltinTemplates, seedBuiltinTemplates } from '../workflow'
 import type { SessionTemplateSeeder } from './setup'
 
 const pathOf = (id: string): string => `${REPO_TEMPLATES_PATH}/${templateFileName(id)}`
@@ -30,7 +30,13 @@ export function sessionTemplateSeeder(files: EnvironmentFiles, language: Languag
       const created = entries.filter(({ action }) => action === 'create').map(({ id }) => pathOf(id))
       const failed = entries.find(({ reason }) => reason === 'failed')
       return failed
-        ? { kind: 'failed', path: pathOf(failed.id), message: failed.message ?? '', created, filesExist: filesExist(entries) }
+        ? {
+            kind: 'failed',
+            path: pathOf(failed.id),
+            fileReason: failed.problem?.reason ?? 'failed',
+            created,
+            filesExist: filesExist(entries)
+          }
         : { kind: 'done', created, filesExist: filesExist(entries) }
     }
   }

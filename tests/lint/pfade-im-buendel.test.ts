@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
 // Ordner des Bündels (`main` in package.json, also out/main), nicht der Ordner der
 // Quelldatei. Wer eine Datei verschiebt, darf solche Pfade nicht mitverschieben.
 
-/** Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt. */
-const BUILD_FILES = ['out/renderer/index.html', 'out/preload/index.cjs']
+/** Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (technik/181) und der Preload. */
+const BUILD_FILES = ['out/renderer', 'out/preload/index.cjs']
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { main: string }
 const bundleDir = resolve(dirname(pkg.main))
@@ -21,7 +21,11 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-interface Use { file: string; text: string; target: string | null }
+interface Use {
+  file: string
+  text: string
+  target: string | null
+}
 
 /** Jede Stelle mit `import.meta.dirname` oder `__dirname`, mit dem Pfad, falls sie ihn mit `join`/`resolve` bildet. */
 function uses(): Use[] {

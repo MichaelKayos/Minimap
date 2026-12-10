@@ -16,6 +16,7 @@ export interface FakeWebContents extends EventEmitter {
   send: ReturnType<typeof vi.fn<(channel: string, ...args: unknown[]) => void>>
   reload: ReturnType<typeof vi.fn<() => void>>
   setWindowOpenHandler: ReturnType<typeof vi.fn<(handler: unknown) => void>>
+  openDevTools: ReturnType<typeof vi.fn<() => void>>
   isDestroyed(): boolean
   isCrashed(): boolean
   isLoading(): boolean
@@ -56,11 +57,15 @@ export interface FakeWindow extends EventEmitter {
   flashFrame: ReturnType<typeof vi.fn<(flash: boolean) => void>>
   setProgressBar: ReturnType<typeof vi.fn<(progress: number, options?: { mode: string }) => void>>
   setOverlayIcon: ReturnType<typeof vi.fn<(icon: unknown, description: string) => void>>
+  /** Wie `AppWindow.setAttentionDot` (Port `app-windows.ts`). */
+  setAttentionDot: ReturnType<typeof vi.fn<(description: string | null) => void>>
 }
 
 let nextId = 1
 
-export function createFakeWebContents(fields: Partial<Pick<FakeWebContents, 'url' | 'loading' | 'crashed'>> = {}): FakeWebContents {
+export function createFakeWebContents(
+  fields: Partial<Pick<FakeWebContents, 'url' | 'loading' | 'crashed'>> = {}
+): FakeWebContents {
   const contents = new EventEmitter() as FakeWebContents
   Object.assign(contents, {
     id: nextId++,
@@ -72,6 +77,7 @@ export function createFakeWebContents(fields: Partial<Pick<FakeWebContents, 'url
     send: vi.fn(),
     reload: vi.fn(),
     setWindowOpenHandler: vi.fn(),
+    openDevTools: vi.fn(),
     isDestroyed: () => contents.destroyed,
     isCrashed: () => contents.crashed,
     isLoading: () => contents.loading,
@@ -85,7 +91,9 @@ export function createFakeWebContents(fields: Partial<Pick<FakeWebContents, 'url
   return contents
 }
 
-export function createFakeWindow(fields: Partial<Pick<FakeWindow, 'title' | 'bounds' | 'normalBounds' | 'focused' | 'maximized'>> = {}): FakeWindow {
+export function createFakeWindow(
+  fields: Partial<Pick<FakeWindow, 'title' | 'bounds' | 'normalBounds' | 'focused' | 'maximized'>> = {}
+): FakeWindow {
   const window = new EventEmitter() as FakeWindow
   const bounds = fields.bounds ?? { x: 0, y: 0, width: 1200, height: 800 }
   const webContents = createFakeWebContents()
@@ -128,7 +136,8 @@ export function createFakeWindow(fields: Partial<Pick<FakeWindow, 'title' | 'bou
     },
     flashFrame: vi.fn(),
     setProgressBar: vi.fn(),
-    setOverlayIcon: vi.fn()
+    setOverlayIcon: vi.fn(),
+    setAttentionDot: vi.fn()
   })
   return window
 }

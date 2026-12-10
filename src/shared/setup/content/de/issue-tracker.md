@@ -34,6 +34,7 @@ description: "Ein Satz: was das Feature ist oder für den Nutzer tut."
 - `description` ist ein Satz ohne Markdown, höchstens etwa 160 Zeichen. Sie wird **nur** aus dem Frontmatter gelesen; das Board greift nicht auf den ersten Absatz zurück, eine Spec ohne sie zeigt also keine Beschreibung. Wiederhole sie nicht als Absatz im Text.
 - Schreib beide als Zeichenketten in doppelten Anführungszeichen.
 - `epic: "<id>"` ist eine optionale Zeile, die das Feature einem Epic aus `epics` in `.minimap/workflow.json` zuordnet. Lass sie weg, wenn das Feature kein Epic hat.
+- `sessions: ["<id>", …]` nennt Claude-Code-Sessions, die am Feature selbst hängen statt an einem seiner Tickets. Das Board schreibt die Zeile; lass sie, wie sie ist.
 - Ein Feature, das nicht weiter verfolgt wird, bekommt `Status: sunset` und optional eine Zeile `Sunset reason:` (siehe `triage-labels.md`). Andere Status-Zeilen gehören nicht in eine Spec.
 
 ### Ticket: `issues/<NN>-<slug>.md`

@@ -4,65 +4,81 @@
  * Zurück und Vor die gemerkte Ansicht wieder (technik/136). Zurück und Vor
  * selbst tragen die Titelzeile, die Kürzel und die Maustasten des Fensters.
  */
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { api } from '../app/api'
-import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../shell/history-keys'
-import { terminalOf } from '../shell/main-view'
-import type { Content } from '../sessions/split-view'
+import { directionOfButton, keyBelongsToTerminal } from '../frame/history-keys'
+import { terminalOf } from '../frame/main-view'
+import { pageResolves, type PageFacts } from '../frame/pages'
+import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
 import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
-import { useWorkflowStore } from '../stores/workflow'
-import { contentsOf, historyView, viewKey, type View } from '../shell/view-history'
-import { useWindowKey } from './use-window-key'
-import { isFullscreen } from '../shell/workspace-view'
+import { useWorkflowStateStore } from '../stores/workflow-state'
+import { contentsOf, historyView, type View } from '../frame/view-history'
+import { useDomEvent } from './use-dom-event'
+import { useKeys, type KeyContext } from './use-keys'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()
   const drag = useDragStore()
-  const workflow = useWorkflowStore()
+  const board = useWorkflowStateStore()
   const sessions = useSessionsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
 
   const current = computed(() => historyView(shown.view))
 
-  const sessionOf = (id: string) => sessions.sessions?.find((one) => one.id === id)
-  /** Die Session gibt es noch (oder die Liste ist noch nicht da). */
-  const sessionExists = (id: string): boolean => !sessions.sessions || !!sessionOf(id)
-  const featureExists = (id: string): boolean => workflow.features.some((one) => one.id === id)
+  const featureExists = (id: string): boolean => board.features.some((one) => one.id === id)
 
   /** Das Epic gibt es noch: eingetragen oder von einem Feature genannt (solange Konfiguration und Stand fehlen, gilt es). */
   const epicExists = (id: string): boolean =>
-    !workflow.config || !workflow.snapshot || workflow.config.epics.some((one) => one.id === id) || workflow.features.some((one) => one.epic === id)
+    !board.config ||
+    !board.snapshot ||
+    board.config.epics.some((one) => one.id === id) ||
+    board.features.some((one) => one.epic === id)
+
+  /**
+   * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung
+   * (app-rahmen/43): unter der neuen ID seiner Session, als Leseansicht, wenn
+   * sie hier nicht laufen kann; Archiviertes und Dateien aus `missing` fallen
+   * weg. Solange die Liste der Sessions fehlt, bleiben alle.
+   */
+  function resolveToday(missing?: ReadonlySet<string>): Resolve {
+    return resolveWith(sessions.sessions ?? [], isReadOnly, {
+      keepUnknown: !sessions.sessions,
+      ...(missing ? { missing } : {})
+    })
+  }
+
+  const facts: PageFacts = { featureExists, epicExists }
 
   function resolves(view: View): boolean {
-    if (view.kind === 'features') return !view.epic || epicExists(view.epic)
-    if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
-    if (view.kind !== 'open') return true
-    if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
-    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic)) return false
-    return contentsOf(view).every((content) => content.kind === 'file' || sessionExists(content.id))
+    if (view.kind !== 'open') return pageResolves(view, facts)
+    // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).
+    if (view.via && !pageResolves(view.via, facts)) return false
+    // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
+    return !!refresh(view.layout, resolveToday())
   }
 
-  /** Eine Session geht heute so auf, wie ein Klick sie öffnet: als Terminal nur, wenn sie hier laufen kann. */
-  function today(content: Content): Content {
-    if (content.kind !== 'session') return content
-    const session = sessionOf(content.id)
-    return session ? { ...content, reading: isReadOnly(session) } : content
+  /** Die Dateien der Ansicht, die es nicht mehr gibt. Scheitert die Nachfrage, gelten alle als da. */
+  async function missingFiles(view: View): Promise<Set<string>> {
+    const paths = contentsOf(view).flatMap((content) => (content.kind === 'file' ? [content.path] : []))
+    if (!paths.length) return new Set()
+    return new Set(await api.app.missingFiles(paths).catch(() => []))
   }
 
-  /** Die Ansicht mit dem heutigen Stand ihrer Sessions. */
-  function restored(view: View): View {
+  /**
+   * Die Ansicht, wie es sie heute gibt (app-rahmen/44): Inhalte, die es nicht
+   * mehr gibt, fallen weg, und ihre Nachbarn bekommen den Platz. Bleibt nichts,
+   * gibt es keine Anordnung, nur das Board darunter oder das Raster.
+   */
+  async function restored(view: View): Promise<View> {
     if (view.kind !== 'open') return view
-    const { second } = view
-    return {
-      ...view,
-      primary: today(view.primary),
-      ...(second ? { second: { ...second, content: today(second.content) } } : {})
-    }
+    const layout = refresh(view.layout, resolveToday(await missingFiles(view)))
+    if (layout) return { ...view, layout }
+    return view.via ?? { kind: 'grid' }
   }
 
   /** Läuft eine Session schon in einem anderen Fenster, geht es dorthin, und hier bleibt alles. */
@@ -74,39 +90,37 @@ export function useViewHistory(): void {
     return false
   }
 
-  async function show(view: View): Promise<void> {
+  /**
+   * Zurück und Vor (app-rahmen/44): baut die Anordnung aus dem Eintrag auf. Was
+   * dabei sein Feld verlässt, verlässt es wirklich; eine Datei mit Änderungen
+   * darunter fragt vorher, und „Abbrechen“ lässt alles, wie es war (`false`).
+   * Führt der Schritt aus der Anordnung heraus, bleibt sie behalten wie bei
+   * Zurück zum Raster und fragt nichts.
+   */
+  async function show(view: View): Promise<boolean> {
     drag.closePicker()
-    // Erst aus dem Vollbild: Eine Datei mit Änderungen fragt, und bei „Abbrechen“ bleibt alles.
-    await terminals.back()
-    if (isFullscreen(shown)) return
-    const target = restored(view)
-    if (await shownElsewhere(target)) return
-    shown.set(target)
+    const target = await restored(view)
+    if (await shownElsewhere(target)) return false
+    return shown.navigate({ type: 'restore', view: target })
   }
 
-  // Jede neue Ansicht kommt in den Verlauf, nach einer Atempause: Mancher
-  // Wechsel läuft über Zwischenschritte (erst das Raster, dann das Board), die
-  // keine eigene Ansicht sind.
-  let timer: ReturnType<typeof setTimeout> | undefined
+  // Jeder Wechsel kommt in den Verlauf, sobald er steht: Ein Weg über mehrere
+  // Schritte (erst zurück zum Raster, dann das Board) ist ein Aufruf von
+  // `navigate` und darum ein Eintrag.
   const settle = (): void => {
     const view = current.value
     if (view) history.record(view)
   }
-  watch(
-    () => (current.value ? viewKey(current.value) : undefined),
-    () => {
-      clearTimeout(timer)
-      timer = setTimeout(settle, 0)
-    }
-  )
 
   // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
-  useWindowKey((event) => {
-    const direction = directionOfKey(event, api.host)
-    if (!direction || event.defaultPrevented || keyBelongsToTerminal(event.target, api.host)) return
-    event.preventDefault()
-    void history[direction]()
-  })
+  const go =
+    (direction: 'back' | 'forward') =>
+    ({ target }: KeyContext): boolean => {
+      if (keyBelongsToTerminal(target, api.host)) return false
+      void history[direction]()
+      return true
+    }
+  useKeys({ 'history-back': go('back'), 'history-forward': go('forward') })
   // Die Maustasten „Zurück“ und „Vor“; ohne `preventDefault` ginge Chromium selbst „zurück“.
   const onMouseup = (event: MouseEvent): void => {
     const direction = directionOfButton(event.button)
@@ -116,14 +130,15 @@ export function useViewHistory(): void {
   }
 
   let detach: (() => void) | undefined
+  let stopRecording: (() => void) | undefined
   onMounted(() => {
     detach = history.attach({ resolves, show, current: () => current.value })
+    stopRecording = shown.onNavigated(settle)
     settle()
-    window.addEventListener('mouseup', onMouseup)
   })
+  useDomEvent('window', 'mouseup', onMouseup)
   onBeforeUnmount(() => {
-    clearTimeout(timer)
+    stopRecording?.()
     detach?.()
-    window.removeEventListener('mouseup', onMouseup)
   })
 }

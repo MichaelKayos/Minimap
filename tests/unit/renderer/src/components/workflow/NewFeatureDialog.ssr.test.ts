@@ -1,14 +1,18 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { describe, expect, it } from 'vitest'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
+import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -22,9 +26,10 @@ function tag(name: string, ...attributes: string[]): RegExp {
 function render(session: boolean | undefined): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = { root: 'docs/features', features: [], tickets: [], unreadable: [] }
-  if (session !== undefined) workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), root: 'plan', featureSession: session }
+  if (session !== undefined)
+    workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), root: 'plan', featureSession: session }
   return renderHtml(NewFeatureDialog, {}, (app) => app.use(pinia))
 }
 
@@ -36,7 +41,15 @@ describe('NewFeatureDialog', () => {
     const html = await render(false)
     expect(html).toMatch(/<h1 id="[^"]+">Neues Feature<\/h1>/)
     expect(html).toMatch(tag('input', 'type="text"', 'maxlength="80"', 'required', 'autofocus'))
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="40"', 'spellcheck="false"', 'aria-describedby="feature-slug-hint feature-result"'))
+    expect(html).toMatch(
+      tag(
+        'input',
+        'type="text"',
+        'maxlength="40"',
+        'spellcheck="false"',
+        'aria-describedby="feature-slug-hint feature-result"'
+      )
+    )
     expect(html).not.toMatch(tag('input', 'aria-invalid="true"'))
     expect(html).toContain('<small id="feature-slug-hint">Kleinbuchstaben, Ziffern und Bindestriche</small>')
     expect(html).toContain('<p id="feature-result" class="path">plan/…/spec.md · issues/</p>')
@@ -45,14 +58,18 @@ describe('NewFeatureDialog', () => {
   })
 
   it('nimmt ohne Konfiguration den Basisordner des gelesenen Stands', async () => {
-    expect(await render(undefined)).toContain('<p id="feature-result" class="path">docs/features/…/spec.md · issues/</p>')
+    expect(await render(undefined)).toContain(
+      '<p id="feature-result" class="path">docs/features/…/spec.md · issues/</p>'
+    )
   })
 
   it('ohne Session: Hinweis auf Ordner und spec.md, ein gesperrter Knopf „Feature anlegen“', async () => {
     const html = await render(false)
     expect(html).toMatch(tag('input', 'type="checkbox"', 'aria-describedby="feature-session-hint"'))
     expect(html).not.toMatch(tag('input', 'type="checkbox"', 'checked'))
-    expect(html).toMatch(/<small id="feature-session-hint" class="toggle-hint">Legt den Ordner mit spec\.md \(Name und Beschreibung\) und issues\/ an\.[^<]*<\/small>/)
+    expect(html).toMatch(
+      /<small id="feature-session-hint" class="toggle-hint check-hint">Legt den Ordner mit spec\.md \(Name und Beschreibung\) und issues\/ an\.[^<]*<\/small>/
+    )
     const footer = actions(html)
     expect(footer).not.toContain('side-action')
     expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary"', 'disabled'))
@@ -63,10 +80,14 @@ describe('NewFeatureDialog', () => {
   it('mit Session: Hinweis auf „Erstes Konzept“ und Split-Button mit der Standard-Vorlage', async () => {
     const html = await render(true)
     expect(html).toMatch(tag('input', 'type="checkbox"', 'checked'))
-    expect(html).toMatch(/<small id="feature-session-hint" class="toggle-hint">Legt das Ticket „Erstes Konzept“ an[^<]*<\/small>/)
+    expect(html).toMatch(
+      /<small id="feature-session-hint" class="toggle-hint check-hint">Legt das Ticket „Erstes Konzept“ an[^<]*<\/small>/
+    )
     const footer = actions(html)
     expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary main"', 'disabled'))
-    expect(footer).toMatch(/<button(?=[^>]* type="submit")[^>]* title="Session mit der Vorlage „[^"]+“ starten\. Alt\+Klick: mit Optionen"/)
+    expect(footer).toMatch(
+      /<button(?=[^>]* type="submit")[^>]* title="Session mit der Vorlage „[^"]+“ starten\. Alt\+Klick: mit Optionen"/
+    )
     // Der Knopf steht im Slot von TemplateSplitButton; `<kbd` ohne `>`, weil die Slot-Kennung dort einen Rest lässt.
     expect(footer).toMatch(/Anlegen \+ [^<]+<kbd/)
     expect(footer).not.toContain('Feature anlegen')

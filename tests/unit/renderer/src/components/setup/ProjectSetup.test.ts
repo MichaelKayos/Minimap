@@ -1,10 +1,15 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { SetupPlan, SetupStatus } from '../../../../../../src/shared/setup/model'
-import ProjectSetup from '../../../../../../src/renderer/src/components/setup/ProjectSetup.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { SetupPlan, SetupStatus } from '@src/shared/setup/model'
+import ProjectSetup from '@src/renderer/src/components/setup/ProjectSetup.vue'
 
-const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({ configured: false, hintDismissed: false, offered: true, ...over })
+const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
+  configured: false,
+  hintDismissed: false,
+  offered: true,
+  ...over
+})
 const plan: SetupPlan = { kind: 'ready', root: '.scratch', rootLocked: false, agentFile: 'AGENTS.md', items: [] }
 
 async function mountSetup(initial: SetupStatus | Promise<SetupStatus>, language: 'de' | 'en' = 'de') {
@@ -18,7 +23,8 @@ async function mountSetup(initial: SetupStatus | Promise<SetupStatus>, language:
   return mounted
 }
 
-const dialogOpen = (wrapper: Awaited<ReturnType<typeof mountSetup>>['wrapper']) => wrapper.find('dialog.setup-dialog').exists()
+const dialogOpen = (wrapper: Awaited<ReturnType<typeof mountSetup>>['wrapper']) =>
+  wrapper.find('dialog.setup-dialog').exists()
 
 describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
   it('zeigt den Hinweis mit Knopf und Ausblenden, solange der Ordner nicht eingerichtet ist', async () => {
@@ -89,7 +95,7 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
 
   it('öffnet den Dialog auf Anfrage des Menüs, auch ohne Hinweis', async () => {
     const { wrapper, api } = await mountSetup(status({ hintDismissed: true }))
-    api.emit('setup.requested', undefined)
+    api.emit('app.commandRequested', 'project-setup')
     await flushPromises()
     expect(dialogOpen(wrapper)).toBe(true)
     wrapper.unmount()
@@ -97,9 +103,9 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
 
   it('meldet sich beim Entfernen von den Ereignissen ab', async () => {
     const { wrapper, api } = await mountSetup(status())
-    expect(api.listeners('setup.requested')).toBe(1)
+    expect(api.listeners('app.commandRequested')).toBe(1)
     wrapper.unmount()
-    expect(api.listeners('setup.requested')).toBe(0)
+    expect(api.listeners('app.commandRequested')).toBe(0)
     expect(api.listeners('setup.statusChanged')).toBe(0)
   })
 
@@ -120,7 +126,11 @@ describe('ProjectSetup: Angebot von selbst', () => {
   })
 
   it('bietet nichts an, wenn es schon angeboten, eingerichtet oder ausgeblendet ist', async () => {
-    for (const quiet of [status({ offered: true }), status({ offered: false, configured: true }), status({ offered: false, hintDismissed: true })]) {
+    for (const quiet of [
+      status({ offered: true }),
+      status({ offered: false, configured: true }),
+      status({ offered: false, hintDismissed: true })
+    ]) {
       const { wrapper, api } = await mountSetup(quiet)
       expect(dialogOpen(wrapper)).toBe(false)
       expect(api.setup.markOffered).not.toHaveBeenCalled()

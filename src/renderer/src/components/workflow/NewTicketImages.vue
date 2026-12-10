@@ -14,8 +14,8 @@ import { ticketImageTypes, type TicketImage } from '../../../../shared/workflow/
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { ticketImageOf } from '../../workflow/workflow-images'
-import AppIcon from '../frame/AppIcon.vue'
-import { carriesFiles, focusAfterRemove, pastedImages } from './ticket-images'
+import AppIcon from '../ui/AppIcon.vue'
+import { carriesFiles, focusAfterRemove, pastedImages } from '../../workflow/ticket-images'
 
 export interface NewTicketImage {
   key: number
@@ -77,7 +77,10 @@ async function remove(index: number): Promise<void> {
 
 /** Aus dem Dialog: ein Bild aus der Zwischenablage. Text geht vor, damit Einfügen in Felder bleibt, wie es ist. */
 function paste(event: ClipboardEvent): void {
-  const files = pastedImages(event.clipboardData ? { types: event.clipboardData.types, files: [...event.clipboardData.files] } : undefined, !!props.disabled)
+  const files = pastedImages(
+    event.clipboardData ? { types: event.clipboardData.types, files: [...event.clipboardData.files] } : undefined,
+    !!props.disabled
+  )
   if (!files) return
   event.preventDefault()
   void add(files)
@@ -133,7 +136,9 @@ defineExpose({ paste })
     <slot />
     <div class="image-hint">
       <small :id="hintId">{{ over ? t.workflow.images.dropNow : hint }}</small>
-      <button type="button" class="button quiet choose" :disabled="disabled" @click="picker?.click()">{{ t.workflow.images.choose }}</button>
+      <button type="button" class="button quiet choose" :disabled="disabled" @click="picker?.click()">
+        {{ t.workflow.images.choose }}
+      </button>
       <input ref="picker" type="file" :accept="accept" multiple hidden tabindex="-1" @change="picked" />
     </div>
     <ul v-if="images.length" class="thumbs" :aria-label="t.workflow.images.label">
@@ -147,7 +152,7 @@ defineExpose({ paste })
           :title="t.workflow.images.remove(index + 1)"
           @click="remove(index)"
         >
-          <AppIcon name="close" />
+          <AppIcon name="close" class="small" />
         </button>
       </li>
     </ul>
@@ -245,13 +250,8 @@ defineExpose({ paste })
 }
 
 .thumb-remove:disabled {
-  opacity: .48;
+  opacity: 0.48;
   cursor: default;
-}
-
-.thumb-remove .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 @media (forced-colors: active) {

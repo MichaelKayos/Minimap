@@ -7,12 +7,16 @@
 import { computed } from 'vue'
 import type { Criterion, Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { criteriaProgress, criterionChecked } from './ticket-view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import AppIcon from '../ui/AppIcon.vue'
+import { criteriaProgress, criterionChecked, restoredCriterion } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
 const criteria = computed(() => criteriaProgress(props.ticket.criteria))
@@ -26,7 +30,7 @@ const cannotAdd = computed(() => !newCriterion.value.trim() || props.busy)
 function addCriterion(): void {
   const label = newCriterion.value.trim()
   if (!label) return
-  void workflow.update(props.ticket.path, { kind: 'addCriterion', label }).then((done) => {
+  void writes.update(props.ticket.path, { kind: 'addCriterion', label }).then((done) => {
     if (done) newCriterion.value = ''
   })
 }
@@ -35,28 +39,33 @@ function addCriterion(): void {
 function removeCriterion(index: number, criterion: Criterion): void {
   const path = props.ticket.path
   const { label, checked } = criterion
-  void workflow.update(path, { kind: 'removeCriterion', index, label }, {
-    text: t.value.workflow.ticketDetails.removedCriterion(label),
-    error: false,
-    action: {
-      kind: 'undoRemove',
-      label: t.value.workflow.undo.action,
-      run: () => {
-        workflow.dismissNotice()
-        void workflow.update(path, { kind: 'addCriterion', label }).then((done) => {
-          const at = workflow.tickets.find((one) => one.path === path)?.criteria.findLastIndex((one) => one.label === label) ?? -1
-          if (done && checked && at >= 0) void workflow.update(path, { kind: 'criterion', index: at, label, checked: true })
-        })
+  void writes.update(
+    path,
+    { kind: 'removeCriterion', index, label },
+    {
+      text: t.value.workflow.ticketDetails.removedCriterion(label),
+      error: false,
+      action: {
+        kind: 'undoRemove',
+        label: t.value.workflow.undo.action,
+        run: () => {
+          boardNotices.dismissNotice()
+          void writes.update(path, { kind: 'addCriterion', label }).then((done) => {
+            const at = restoredCriterion(board.tickets, path, label)
+            if (done && checked && at >= 0)
+              void writes.update(path, { kind: 'criterion', index: at, label, checked: true })
+          })
+        }
       }
     }
-  })
+  )
 }
 
 /* Scheitert das Speichern, zeigt der Haken wieder, was in der Datei steht. */
 async function setCriterion(event: Event, index: number, label: string): Promise<void> {
   const box = event.target as HTMLInputElement
-  await workflow.update(props.ticket.path, { kind: 'criterion', index, label, checked: box.checked })
-  box.checked = criterionChecked(workflow.ticket, index, label)
+  await writes.update(props.ticket.path, { kind: 'criterion', index, label, checked: box.checked })
+  box.checked = criterionChecked(board.ticket, index, label)
 }
 </script>
 
@@ -72,7 +81,11 @@ async function setCriterion(event: Event, index: number, label: string): Promise
       <span :style="{ width: `${progress}%` }"></span>
     </div>
     <ul class="rows criteria">
-      <li v-for="(criterion, index) in ticket.criteria" :key="`${index}:${criterion.label}`" :class="{ done: criterion.checked }">
+      <li
+        v-for="(criterion, index) in ticket.criteria"
+        :key="`${index}:${criterion.label}`"
+        :class="{ done: criterion.checked }"
+      >
         <label>
           <input
             type="checkbox"
@@ -97,8 +110,16 @@ async function setCriterion(event: Event, index: number, label: string): Promise
     </ul>
     <form v-if="!readOnly" class="manual" @submit.prevent="addCriterion">
       <label class="visually-hidden" for="ticket-new-criterion">{{ t.workflow.ticket.newCriterion }}</label>
-      <input id="ticket-new-criterion" v-model="newCriterion" type="text" maxlength="500" :placeholder="t.workflow.ticket.newCriterion" />
-      <button type="submit" class="button" :disabled="cannotAdd"><AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}</button>
+      <input
+        id="ticket-new-criterion"
+        v-model="newCriterion"
+        type="text"
+        maxlength="500"
+        :placeholder="t.workflow.ticket.newCriterion"
+      />
+      <button type="submit" class="button" :disabled="cannotAdd">
+        <AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}
+      </button>
     </form>
   </section>
 </template>

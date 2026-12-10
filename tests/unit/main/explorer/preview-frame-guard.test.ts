@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { guardPreviewFrames, type FrameNavigationEvent } from '../../../../src/main/explorer/preview-frame-guard'
-import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
-import { LINK_GUARD_SCRIPT } from '../../../../src/main/explorer/preview-frame-links'
-import { preview } from '../../../../src/shared/contract/preview'
-import { frameUrl, type PreviewTicket } from '../../../../src/shared/preview-frame'
+import { guardPreviewFrames, type FramedPage } from '@src/main/explorer/preview-frame-guard'
+import { createPreviewTickets } from '@src/main/explorer/preview-tickets'
+import { LINK_GUARD_SCRIPT } from '@src/main/explorer/preview-frame-links'
+import type { FrameNavigationEvent } from '@src/main/ports/app-shell'
+import { absolutePath, entryPath } from '@src/shared/brands'
+import { preview } from '@src/shared/contract/preview'
+import { frameUrl, type PreviewTicket } from '@src/shared/preview-frame'
 
 const tickets = createPreviewTickets()
-const issued = tickets.issueTicket({ environmentPath: '/projekt', slot: 'secondary', entry: 'docs/Seite.html' })
+const issued = tickets.issueTicket({
+  environmentPath: absolutePath('/projekt'),
+  slot: 'p2',
+  entry: entryPath('docs/Seite.html')
+})
 const { ticket } = issued
 /** Die Adresse, die der Rahmen gerade zeigt: Version 1. Version 2 ist die aktuelle. */
 const shown = issued.nextUrl()
@@ -23,6 +29,7 @@ function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
   let listener: ((event: FrameNavigationEvent) => void) | undefined
   let loaded: ((event: unknown, isMainFrame: boolean, processId: number, routingId: number) => void) | undefined
   const page = {
+    isDestroyed: () => false,
     send: vi.fn(),
     on: (name: string, handler: never) => {
       if (name === 'will-frame-navigate') listener = handler
@@ -31,13 +38,19 @@ function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
   }
   const clock = { now: 0 }
   const log = { error: vi.fn() }
-  guardPreviewFrames(page, tickets, {
-    frameOf: (processId, routingId) => frames[`${processId}/${routingId}`],
-    log,
-    now: () => clock.now
-  })
+  let created: ((event: unknown, page: FramedPage) => void) | undefined
+  const app = {
+    on: (_event: 'web-contents-created', handler: (event: unknown, page: FramedPage) => void) => {
+      created = handler
+      return { dispose: () => void (created = undefined) }
+    },
+    frameOf: (processId: number, routingId: number) => frames[`${processId}/${routingId}`] ?? null
+  }
+  guardPreviewFrames(app, { tickets, log, now: () => clock.now })
+  created?.({}, page)
   /** Der Rahmen `processId/routingId` hat fertig geladen. */
-  const finishLoad = (processId: number, routingId: number, isMainFrame = false) => loaded?.({}, isMainFrame, processId, routingId)
+  const finishLoad = (processId: number, routingId: number, isMainFrame = false) =>
+    loaded?.({}, isMainFrame, processId, routingId)
   /** Ein Rahmen, der jetzt `frame` zeigt, will nach `url`. Gibt zurück, ob verhindert. */
   const navigate = (url: string, frame: string | null = shown, isMainFrame = false): boolean => {
     const preventDefault = vi.fn()
@@ -65,7 +78,7 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
     const { page, navigate } = guarded()
     expect(navigate('https://example.com/', `${shown}#unten`)).toBe(true)
     expect(page.send).toHaveBeenCalledExactlyOnceWith(preview.linkRequested.channel, {
-      slot: 'secondary',
+      slot: 'p2',
       path: 'docs/Seite.html',
       address: 'https://example.com/'
     })
@@ -81,7 +94,7 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
     const { page, navigate } = guarded()
     expect(navigate('https://example.com/hilfe')).toBe(true)
     expect(page.send).toHaveBeenCalledExactlyOnceWith(preview.linkRequested.channel, {
-      slot: 'secondary',
+      slot: 'p2',
       path: 'docs/Seite.html',
       address: 'https://example.com/hilfe'
     })
@@ -89,7 +102,12 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
 
   it('verhindert alles andere still', () => {
     const { page, navigate } = guarded()
-    for (const url of [frameUrl(unknown, 1), 'file:///C:/x.html', 'javascript:alert(1)', 'https://user:geheim@example.com/']) {
+    for (const url of [
+      frameUrl(unknown, 1),
+      'file:///C:/x.html',
+      'javascript:alert(1)',
+      'https://user:geheim@example.com/'
+    ]) {
       expect(navigate(url), url).toBe(true)
     }
     // Ein Rahmen ohne gültiges Ticket meldet auch einen Link nicht.
@@ -140,7 +158,10 @@ describe('guardPreviewFrames: Links in neuem Fenster (html-vorschau 4.3)', () =>
 
   it('schreibt ins Protokoll, wenn das Skript im Rahmen nicht läuft', async () => {
     const failure = new Error('Rahmen weg')
-    const frame = frameAt(frameUrl(ticket, 1), vi.fn(async () => Promise.reject(failure)))
+    const frame = frameAt(
+      frameUrl(ticket, 1),
+      vi.fn(async () => Promise.reject(failure))
+    )
     const { finishLoad, log } = guarded({ '7/3': frame })
     finishLoad(7, 3)
     await vi.waitFor(() => expect(log.error).toHaveBeenCalledWith(expect.any(String), failure))

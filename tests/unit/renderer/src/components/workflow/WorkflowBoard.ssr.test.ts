@@ -1,32 +1,52 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
-import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
-vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} })
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+)
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const alpha: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', epic: '', specHash: ''
+  id: 'alpha',
+  path: '.scratch/alpha',
+  title: 'Alpha',
+  description: '',
+  hasSpec: true,
+  hasMap: false,
+  hasIssues: true,
+  sunset: false,
+  sunsetReason: '',
+  epic: '',
+  sessions: [],
+  specHash: ''
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `Titel ${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `Titel ${number}`, ...fields })
 }
 
 let pinia: ReturnType<typeof createPinia>
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 function setup(tickets: Ticket[], feature: Partial<Feature> | null = {}): void {
   workflow.snapshot = { root: '.scratch', features: feature ? [{ ...alpha, ...feature }] : [], unreadable: [], tickets }
@@ -42,7 +62,7 @@ const column = (html: string, id: string): string =>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
 })
 
@@ -82,7 +102,14 @@ describe('WorkflowBoard: Zustände ohne Karten', () => {
 
 describe('WorkflowBoard: Spalten und Karten', () => {
   const tickets = (): Ticket[] => [
-    ticket('01', { criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }], references: ['src/a.ts'], sessions: ['s1'] }),
+    ticket('01', {
+      criteria: [
+        { label: 'a', checked: true },
+        { label: 'b', checked: false }
+      ],
+      references: ['src/a.ts'],
+      sessions: ['s1']
+    }),
     ticket('02', { type: 'bug', description: 'Kaputt' }),
     ticket('03', { status: 'resolved' }),
     ticket('04', { status: 'needs-triage' })
@@ -101,8 +128,10 @@ describe('WorkflowBoard: Spalten und Karten', () => {
     expect(ready).toContain('aria-label="1 von 2 Abnahmekriterien geprüft"')
     expect(ready).toMatch(/class="hint"[^>]*>[\s\S]*?1\/2/)
     expect(ready).toMatch(/<span class="(kind bug|bug kind)">/)
-    expect(ready).toContain('<p class="card-description" title="Kaputt">Kaputt</p>')
-    expect(ready).toMatch(/<article class="(card selected|selected card)" draggable="true">[\s\S]*?data-path="\.scratch\/alpha\/issues\/02-t\.md" aria-current="true"/)
+    expect(ready).toContain('<p class="card-description truncate" title="Kaputt">Kaputt</p>')
+    expect(ready).toMatch(
+      /<article class="(card selected|selected card)" draggable="true">[\s\S]*?data-path="\.scratch\/alpha\/issues\/02-t\.md" aria-current="true"/
+    )
     expect(ready).toContain('aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"')
     expect(column(html, 'inbox')).toContain('#04')
     const closed = column(html, 'closed')
@@ -113,8 +142,12 @@ describe('WorkflowBoard: Spalten und Karten', () => {
   })
 
   it('zeigt Zähler, Suche und Umschalter im Kopf', async () => {
-    setup([...tickets(), ticket('05', { status: 'archived', archivedFrom: 'needs-info' }), ticket('06', { blockedBy: ['02'] })])
-    workflow.openOnly = true
+    setup([
+      ...tickets(),
+      ticket('05', { status: 'archived', archivedFrom: 'needs-info' }),
+      ticket('06', { blockedBy: ['02'] })
+    ])
+    useWorkflowNavigationStore().setOpenOnly(true)
     const html = await render()
     expect(html).toContain('<div class="summary-row">')
     expect(html).toMatch(/<strong>4<\/strong> offen/)
@@ -135,7 +168,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 
   it('hängt mit „Archiv zeigen“ die Archiv-Spalte ohne Info-Knopf an', async () => {
     setup([...tickets(), ticket('05', { status: 'archived', archivedFrom: 'needs-info' })])
-    workflow.showArchived = true
+    useWorkflowNavigationStore().showArchived = true
     const html = await render()
     const archive = column(html, '_archive')
     expect(html).toMatch(/<section class="(archive column|column archive)" aria-labelledby="column-_archive">/)
@@ -146,7 +179,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 
   it('sagt, wenn die Suche nichts findet, und bietet das Zurücksetzen an', async () => {
     setup(tickets())
-    workflow.query = 'nichts passt hierzu'
+    useWorkflowNavigationStore().query = 'nichts passt hierzu'
     const html = await render()
     expect(html).toContain('<p class="notice board-notice no-match">')
     expect(html).toContain('<button type="button" class="text-button reset">')
@@ -157,7 +190,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 describe('WorkflowBoard: Liste', () => {
   it('zeigt dieselben Tickets als Zeilen mit Typ und Spalte', async () => {
     setup([ticket('01'), ticket('02', { type: 'bug', description: 'Kaputt' }), ticket('03', { status: 'resolved' })])
-    workflow.layout = 'list'
+    useWorkflowNavigationStore().setLayout('list')
     const html = await render()
     expect(html).not.toContain('class="columns')
     expect(html).toContain('<div class="list-wrap">')
@@ -165,7 +198,7 @@ describe('WorkflowBoard: Liste', () => {
     expect(html.match(/<th scope="col"/g)).toHaveLength(5)
     expect(html.match(/<tbody>[\s\S]*<\/tbody>/)?.[0].match(/<tr[ >]/g)).toHaveLength(3)
     expect(html).toContain('<span class="bug-mark">')
-    expect(html).toContain('<p class="card-description">Kaputt</p>')
+    expect(html).toContain('<p class="card-description truncate">Kaputt</p>')
     expect(html).toMatch(/<tr class="done">/)
     expect(html).toMatch(/<button type="button" aria-pressed="true">[\s\S]*?Liste/)
   })

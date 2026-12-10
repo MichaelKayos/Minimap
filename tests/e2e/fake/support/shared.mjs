@@ -1,10 +1,22 @@
 import { chmod, mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { projectName, sessionTitles } from '../../fixtures/fixtures.mjs'
-import { defaultTimeout, expect, find, inPage, page, screenshot, switchTo, waitUntil, windows } from '../../support/harness.mjs'
+import {
+  defaultTimeout,
+  expect,
+  find,
+  findAll,
+  inPage,
+  page,
+  screenshot,
+  switchTo,
+  waitUntil,
+  windows,
+  e2eRoot
+} from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 
-export const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
+export const project = join(e2eRoot, projectName)
 export const projectCard = () => find(`button*=${projectName}`)
 export const explorerRow = (name) => find(`[role="treeitem"]*=${name}`)
 export const sessionHeading = (title) => find(`h2=${title}`)
@@ -12,7 +24,7 @@ export const sessionHeading = (title) => find(`h2=${title}`)
  * Gehe zu › … im Menü, für das aktuelle Fenster, wie das Kürzel es auslöst. Synthetische
  * Tasten erreichen die Kürzel des Menüs nicht.
  */
-const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
+export const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
 /**
  * „Zurück zu den Sessions“ (Strg+Umschalt+G): aus dem Vollbild dorthin, wo es geöffnet wurde,
  * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
@@ -27,19 +39,27 @@ export const sidebarTab = (name) => find(`#sidebar-tab-${name}`)
 /** Eine Zeile im Session-Baum der Seitenleiste. */
 export const treeRow = (title) => find(`#session-tree li[aria-label^="${title}, "]`)
 /** Lage und Größe von Kopfzeile und Terminal-Rahmen der Session im Vollbild. */
-export const rectsOfSession = () => inPage(() =>
-  ['.fullscreen:not(.hidden) .bar', '.fullscreen:not(.hidden) .terminal-frame'].map((selector) => {
-    const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
-    return { selector, x, y, width, height }
-  }))
+export const rectsOfSession = () =>
+  inPage(() =>
+    ['.fullscreen:not(.hidden) .bar', '.fullscreen:not(.hidden) .terminal-frame'].map((selector) => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+      return { selector, x, y, width, height }
+    })
+  )
 /** Der Live-Bereich des Fensters (T17). Versteckt, deshalb über textContent. */
 export const liveText = () => inPage(() => document.querySelector('#live-region')?.textContent ?? '')
-export const expectLive = (text) => waitUntil(async () => (await liveText()) === text,
-  { timeoutMsg: `Live-Bereich sagt nicht „${text}“` })
+export const expectLive = (text) =>
+  waitUntil(async () => (await liveText()) === text, { timeoutMsg: `Live-Bereich sagt nicht „${text}“` })
 /** Wie oft ein Text in allen Live-Bereichen der Seite steht. */
-export const timesAnnounced = (text) => inPage((wanted) =>
-  [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
-    .reduce((count, region) => count + ((region.textContent ?? '').split(wanted).length - 1), 0), text)
+export const timesAnnounced = (text) =>
+  inPage(
+    (wanted) =>
+      [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].reduce(
+        (count, region) => count + ((region.textContent ?? '').split(wanted).length - 1),
+        0
+      ),
+    text
+  )
 /** Ein Eintrag der Listen „Beendet“ und „Archiv“; sein Knopf trägt Name, Datum und letzte Nachricht. */
 export const listEntry = (title) => find(`//li[.//span[contains(@class, "name") and normalize-space(.)="${title}"]]`)
 export const endedButton = () => find('button*=Beendet (')
@@ -56,7 +76,11 @@ export const startTitle = 'Minimap'
 export const isWindows = process.platform === 'win32'
 export const isMac = process.platform === 'darwin'
 /** „Im Finder zeigen“ heißt je System anders. */
-export const showInFolder = isWindows ? 'Im Datei-Explorer zeigen' : isMac ? 'Im Finder zeigen' : 'Im Dateimanager zeigen'
+export const showInFolder = isWindows
+  ? 'Im Datei-Explorer zeigen'
+  : isMac
+    ? 'Im Finder zeigen'
+    : 'Im Dateimanager zeigen'
 
 /**
  * Sperrt das Schreiben eines Tickets und gibt das Entsperren zurück. Minimap ersetzt
@@ -78,7 +102,8 @@ export async function lockTicket(file) {
 export const insertLabel = 'In Session einfügen'
 export async function menuOf(row) {
   await host.contextMenu.capture()
-  await row.click({ button: 'right' })
+  // Eine ausgegraute Zeile (aria-disabled) lässt Playwright sonst nicht anklicken; die Maus kann es.
+  await row.click({ button: 'right', force: true })
   await waitUntil(() => host.contextMenu.captured())
   return host.contextMenu.items()
 }
@@ -119,10 +144,13 @@ export const windowTitles = () => host.window.titles()
 export async function expectWindows(...titles) {
   const expected = JSON.stringify(titles.sort())
   let seen
-  await waitUntil(async () => {
-    seen = JSON.stringify(await windowTitles())
-    return seen === expected
-  }, { timeoutMsg: `Erwartete Fenster: ${expected}` }).catch((error) => {
+  await waitUntil(
+    async () => {
+      seen = JSON.stringify(await windowTitles())
+      return seen === expected
+    },
+    { timeoutMsg: `Erwartete Fenster: ${expected}` }
+  ).catch((error) => {
     throw new Error(`${error.message}, offen: ${seen}`)
   })
 }
@@ -134,19 +162,21 @@ export async function expectWindows(...titles) {
  */
 export async function watchFocus(title) {
   await host.window.countFocus(title)
-  return () => waitUntil(
-    async () => (await host.window.focusCalls()) > 0,
-    { timeoutMsg: `Das Fenster „${title}“ wurde nicht nach vorn geholt.` }
-  )
+  return () =>
+    waitUntil(async () => (await host.window.focusCalls()) > 0, {
+      timeoutMsg: `Das Fenster „${title}“ wurde nicht nach vorn geholt.`
+    })
 }
 
 /** Wechselt in das Fenster, das nicht zu `known` gehört, und wartet auf `ready`. */
 export async function switchToNewWindow(known, ready) {
   const isNew = (candidate) => !candidate.isClosed() && !known.includes(candidate)
   // Ohne `await` dazwischen: Ein Fenster, das zwischen beiden Zeilen entstünde, meldet Playwright erst danach.
-  const handle = windows().find(isNew) ?? await host.window
-    .next({ predicate: isNew, timeout: defaultTimeout })
-    .catch(() => { throw new Error('Es wurde kein neues Fenster geöffnet.') })
+  const handle =
+    windows().find(isNew) ??
+    (await host.window.next({ predicate: isNew, timeout: defaultTimeout }).catch(() => {
+      throw new Error('Es wurde kein neues Fenster geöffnet.')
+    }))
   await switchTo(handle)
   await expect(find(ready)).toBeVisible()
   return handle
@@ -179,8 +209,7 @@ export async function withDialogs(run) {
 export const pick = (choose, path) => choose.resolveWith(path)
 
 export async function waitForCalls(mock, count) {
-  await waitUntil(async () => (await mock.calls()).length >= count,
-    { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
+  await waitUntil(async () => (await mock.calls()).length >= count, { timeoutMsg: `Erwartet waren ${count} Aufrufe.` })
 }
 
 const diagnosticsReady = (action) => host.menu.enabled(action)
@@ -197,8 +226,17 @@ export async function saveDiagnostics(directory) {
   await waitUntil(() => diagnosticsReady('diagnostics-start'))
   const root = join(directory, 'diagnostics')
   const folders = (await readdir(root, { withFileTypes: true })).filter((item) => item.isDirectory())
-  const trace = join(root, folders.map((item) => item.name).sort().at(-1))
-  const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  const trace = join(
+    root,
+    folders
+      .map((item) => item.name)
+      .sort()
+      .at(-1) ?? ''
+  )
+  const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
   return { trace, events }
 }
 
@@ -239,11 +277,23 @@ export async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSH
 }
 
 export const preview = () => find('[aria-label="Inhalt der Datei"]')
-export const coloredCode =() => find('.code span[style*="color"]', preview())
+export const coloredCode = () => find('.code span[style*="color"]', preview())
+
+/**
+ * Schließt alle Felder außer dem aktiven: Seit terminal/35 kommt eine geöffnete Datei in ein neues
+ * Feld neben dem aktiven. Fälle, die eine Vorschau nach der anderen prüfen, behalten so genau eine.
+ */
+export async function closeOtherFields() {
+  // Erst wenn das neue Feld steht, gibt es etwas zu schließen.
+  await expect(find('section.field.active')).toBeAttached()
+  const others = () => findAll('section.field:not(.active) button[aria-label="Feld schließen"]')
+  while ((await others().count()) > 0) await others().first().click()
+  await expect(findAll('section.field')).toHaveCount(1)
+}
 export async function expectGrid() {
-  await expect(preview()).not.toBeAttached()
+  // Die Anordnung bleibt hinter dem Raster stehen, nur unsichtbar (app-rahmen/43).
+  await expect(preview()).not.toBeVisible()
   await expect(sessionHeading(sessionTitles.active)).toBeVisible()
 }
-
 
 export const copyWholePreview = () => copyContents('[aria-label="Inhalt der Datei"]')

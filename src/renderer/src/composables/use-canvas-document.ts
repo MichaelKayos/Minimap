@@ -4,7 +4,7 @@
  * Rückgängig. Je Hälfte eine Instanz.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue'
-import { mergeCanvas, type MergeConflict } from '../../../shared/canvas/merge'
+import { mergeCanvas } from '../../../shared/canvas/merge'
 import {
   CANVAS_EDIT_BYTES,
   type CanvasDoc,
@@ -15,6 +15,10 @@ import {
 } from '../../../shared/canvas/model'
 import { parseCanvas } from '../../../shared/canvas/parse'
 import { serializeCanvas } from '../../../shared/canvas/serialize'
+import { fileProblemText } from '../../../shared/file-problem'
+import { errorText } from '../errors/readable-error'
+import { m } from './use-i18n'
+import type { CanvasMode, CanvasNotice } from '../canvas/notice'
 
 /** So lange nach der letzten Änderung wird geschrieben. */
 const SAVE_DELAY_MS = 500
@@ -25,19 +29,15 @@ const SAVE_ATTEMPTS = 3
 /** So viele eigene Prüfsummen merkt sich die App, um ihren späten Widerhall zu erkennen. */
 const OWN_HASHES = 8
 
+/** Was ein Speichern ergab; `notSaved` mit dem Satz für den Hinweis, `missing`: Die Datei ist fort. */
+type SendResult =
+  | Exclude<CanvasSaveResult, { kind: 'failed' }>
+  | { kind: 'notSaved'; missing: boolean; message: string }
+
 interface CanvasDocumentDeps {
   save(text: string, baseHash: string, create: boolean): Promise<CanvasSaveResult>
   setTimer(fn: () => void, ms: number): () => void // für Tests ersetzbar
 }
-
-export type CanvasNotice =
-  /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
-  | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
-  | { kind: 'invalid' }
-  | { kind: 'deleted' }
-  | { kind: 'saveFailed'; message: string }
-
-export type CanvasMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
 
 interface CanvasDocument {
   readonly doc: ShallowRef<CanvasDoc | undefined>
@@ -197,7 +197,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     }
     const merged = mergeCanvas(base.doc, doc.value, other)
     base = baseFrom(theirs, layout, hash)
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    if (merged.conflicts.length > 0)
+      notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
   }
 
@@ -286,7 +287,7 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
       if (result.kind === 'saved') {
         return wasSaved({ doc: out, layout: base.layout, hash: result.hash, written: text }, replaced, waiting)
       }
-      if (result.kind === 'failed') return wasNotSaved(result)
+      if (result.kind === 'notSaved') return wasNotSaved(result)
       // Die Datei ist inzwischen anders: zusammenführen und gleich noch einmal.
       // Dieser Stand ist eben gelesen, also nie veraltet.
       create = false
@@ -296,13 +297,20 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     return false
   }
 
-  /** Schreibt über `deps.save`; solange ist `busy` gesetzt. Ein Fehler dabei gilt als „nicht lesbar“. */
-  async function send(text: string, baseHash: string, create: boolean): ReturnType<CanvasDocumentDeps['save']> {
+  /** Schreibt über `deps.save`; solange ist `busy` gesetzt. Ein Fehler dabei kommt als `notSaved`. */
+  async function send(text: string, baseHash: string, create: boolean): Promise<SendResult> {
     busy = true
     try {
-      return await deps.save(text, baseHash, create)
+      const result = await deps.save(text, baseHash, create)
+      if (result.kind !== 'failed') return result
+      // Der Grund kommt als Daten (technik/164); hier wird er zum Satz.
+      return {
+        kind: 'notSaved',
+        missing: result.reason === 'missing',
+        message: fileProblemText(result, m().failures.file)
+      }
     } catch (error) {
-      return { kind: 'failed', reason: 'unreadable', message: error instanceof Error ? error.message : String(error) }
+      return { kind: 'notSaved', missing: false, message: errorText(error) }
     } finally {
       busy = false
     }
@@ -337,8 +345,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
   }
 
   /** Nach einem gescheiterten Schreiben: Die Datei fehlt, oder es gibt einen Hinweis mit dem Grund. */
-  function wasNotSaved(result: { reason: string; message: string }): false {
-    if (result.reason === 'missing') {
+  function wasNotSaved(result: Extract<SendResult, { kind: 'notSaved' }>): false {
+    if (result.missing) {
       halt.value = 'deleted'
       notice.value = { kind: 'deleted' }
     } else {
@@ -355,7 +363,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     const merged = mergeCanvas(before, doc.value, base.doc)
     held.old = recordOf(base.doc, held.id)
     held.waiting = false
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    if (merged.conflicts.length > 0)
+      notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
   }
 

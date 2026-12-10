@@ -1,17 +1,27 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
-import { hasFailed, isStarting, pulseDelay, startStatusText, startTitle, tileOrigin, tileSummary, tileSurface } from '../../sessions/session-facts'
+import {
+  hasFailed,
+  isStarting,
+  pulseDelay,
+  startStatusText,
+  startTitle,
+  tileOrigin,
+  tileSummary,
+  tileSurface
+} from '../../sessions/session-facts'
 import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
-import AppIcon from '../frame/AppIcon.vue'
+import { useViewStore } from '../../stores/view'
+import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
@@ -34,7 +44,10 @@ const terminals = useTerminalsStore()
 const newSessions = useNewSessionStore()
 
 const sessionMenu = useSessionMenuStore()
+const view = useViewStore()
 const t = useMessages()
+/** Die Session steht in der Anordnung hinter dem Raster (app-rahmen/43): Ein Klick führt in ihr Feld. */
+const inLayout = computed(() => !!props.session.id && view.sessionsInArrangement.has(props.session.id))
 const now = useNow()
 
 // Neu gesetzt, sobald der Status wechselt.
@@ -43,18 +56,20 @@ const hasTerminal = computed(() => !!props.session.id && terminals.openIds.inclu
 // Auch die Meldung eines gescheiterten Terminals soll man öffnen können.
 const openable = computed(() => props.provisional || hasTerminal.value || canOpen(props.session))
 /** Der Aufbau: ohne ID der des Starts. */
-const build = computed(() => props.session.id
-  ? terminals.builds.get(props.session.id)
-  : terminals.newSession?.build)
+const build = computed(() => (props.session.id ? terminals.builds.get(props.session.id) : terminals.newSession?.build))
 /** Eine Terminal-Fläche hat die Kachel, sobald es ein Terminal gibt oder die Session startet. */
 const hasSurface = computed(() => hasTerminal.value || !!props.provisional)
 
 const slot = useTemplateRef('slot')
 // Ohne ID gibt es noch kein Terminal, das hierher ziehen könnte.
-watch([slot, () => props.session.id], ([element, id], [, before]) => {
-  if (before && before !== id) emit('slot', before, undefined)
-  if (id) emit('slot', id, element ?? undefined)
-}, { flush: 'post' })
+watch(
+  [slot, () => props.session.id],
+  ([element, id], [, before]) => {
+    if (before && before !== id) emit('slot', before, undefined)
+    if (id) emit('slot', id, element ?? undefined)
+  },
+  { flush: 'post' }
+)
 onUnmounted(() => {
   if (props.session.id) emit('slot', props.session.id, undefined)
 })
@@ -64,10 +79,14 @@ const tile = useTemplateRef('tile')
 const visibility = new IntersectionObserver(([entry]) => {
   if (entry && props.session.id) terminals.setTileVisible(props.session.id, entry.isIntersecting)
 })
-watch(tile, (element) => {
-  visibility.disconnect()
-  if (element) visibility.observe(element)
-}, { flush: 'post' })
+watch(
+  tile,
+  (element) => {
+    visibility.disconnect()
+    if (element) visibility.observe(element)
+  },
+  { flush: 'post' }
+)
 onUnmounted(() => {
   visibility.disconnect()
   if (props.session.id) terminals.setTileVisible(props.session.id, false)
@@ -80,19 +99,23 @@ const starting = computed(() => isStarting(build.value))
 const failed = computed(() => hasFailed(build.value, !props.session.id && !!terminals.newSession?.failure))
 
 /** Was die Terminal-Fläche zeigt, solange es kein Bild gibt (T1): nur hier, einmal. */
-const surface = computed(() => tileSurface({
-  hasSurface: hasSurface.value,
-  build: build.value,
-  failed: failed.value,
-  queued: queued.value
-}))
+const surface = computed(() =>
+  tileSurface({
+    hasSurface: hasSurface.value,
+    build: build.value,
+    failed: failed.value,
+    queued: queued.value
+  })
+)
 
 /** Bis zum Titel der gewünschte Name, bei einer neuen Session sonst „Neue Session“, nie „–“ (L3). */
 const titleText = computed(() => startTitle(props.session, build.value, !!props.provisional))
-const statusText = computed(() => startStatusText(props.session.status, build.value, {
-  starting: starting.value,
-  failed: failed.value
-}))
+const statusText = computed(() =>
+  startStatusText(props.session.status, build.value, {
+    starting: starting.value,
+    failed: failed.value
+  })
+)
 /** Das Model kurz (`model-name.ts`); der Tooltip nennt es ganz. */
 const modelText = computed(() => shortModel(props.session.model))
 /** Ohne Terminal-Fläche: wo die Session läuft oder ihre letzten Nachrichten. */
@@ -102,7 +125,8 @@ const origin = computed(() => tileOrigin(props.session, !!props.provisional))
 
 const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
 const openLabel = computed(() =>
-  titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open)
+  titleText.value ? t.value.environment.tile.openNamed(titleText.value) : t.value.environment.tile.open
+)
 /** Der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
 const statusTitle = computed(() => sessionStatusTitle(props.session) ?? t.value.environment.tile.status)
 
@@ -132,13 +156,7 @@ function retry(): void {
   >
     <div class="heading">
       <h2 class="title" :title="titleText">
-        <button
-          v-if="openable"
-          type="button"
-          class="open-session"
-          :aria-label="openLabel"
-          @click.stop="open"
-        >
+        <button v-if="openable" type="button" class="open-session" :aria-label="openLabel" @click.stop="open">
           <span>{{ titleText }}</span>
         </button>
         <span v-else>{{ titleText }}</span>
@@ -149,17 +167,14 @@ function retry(): void {
       </div>
     </div>
     <p class="facts">
-      <span
-        class="status-word"
-        :class="{ empty: !statusText }"
-        :title="statusTitle"
-      >{{ statusText }}</span>
-      <span class="model" :title="session.model">{{ modelText }}</span>
+      <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
+      <span class="model truncate" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
         :title="`${t.environment.tile.lastActivity}: ${formatTime(session.lastActivity)}`"
-      >{{ formatWhen(session.lastActivity, now) }}</time>
+        >{{ formatWhen(session.lastActivity, now) }}</time
+      >
     </p>
     <!-- Die letzte Nachricht steht immer hier, über der Fläche, mit und ohne Terminal (app-rahmen/21, F1). -->
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
@@ -181,6 +196,7 @@ function retry(): void {
       </p>
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
+      <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
       <TicketLink v-if="!provisional" :session-id="session.id" />
     </footer>
   </article>
@@ -367,10 +383,7 @@ function retry(): void {
 
 .facts .model {
   max-width: 100%;
-  overflow: hidden;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .summary {
@@ -443,6 +456,13 @@ function retry(): void {
   color: var(--text);
   padding-top: 5px;
   border-top: 1px solid var(--line);
+}
+
+.in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
 }
 
 .tile-meta {

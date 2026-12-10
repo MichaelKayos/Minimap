@@ -1,8 +1,8 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import TicketImageView from '../../../../../../src/renderer/src/components/workflow/TicketImageView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import TicketImageView from '@src/renderer/src/components/workflow/TicketImageView.vue'
 
 const ticketPath = '.scratch/alpha/issues/04-bildfehler.md'
 const image = { kind: 'image', data: new Uint8Array([137, 80, 78, 71]), mimeType: 'image/png' }
@@ -17,7 +17,12 @@ afterEach(() => vi.restoreAllMocks())
 
 async function mountImage(props: { src?: string; alt?: string; index?: number } = {}, reply: unknown = image) {
   const mounted = mountWithApp(TicketImageView, {
-    props: { ticketPath, src: props.src ?? 'assets/04-bildfehler-1.png', alt: props.alt ?? 'Screenshot 1', index: props.index ?? 1 },
+    props: {
+      ticketPath,
+      src: props.src ?? 'assets/04-bildfehler-1.png',
+      alt: props.alt ?? 'Screenshot 1',
+      index: props.index ?? 1
+    },
     api: { workflow: { ticketImage: () => Promise.resolve(reply as never) } }
   })
   await flushPromises()
@@ -41,7 +46,7 @@ describe('TicketImageView', () => {
 
   it('ein Klick öffnet das Bild in der Vorschau, relativ zur Umgebung', async () => {
     const { wrapper } = await mountImage()
-    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.image-button').trigger('click')
     expect(show).toHaveBeenCalledWith('.scratch/alpha/issues/assets/04-bildfehler-1.png')
   })

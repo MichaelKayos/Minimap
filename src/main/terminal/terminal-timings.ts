@@ -1,3 +1,9 @@
+/**
+ * Die Messpunkte eines Terminals für die Aufzeichnung (Diagnose): erste Ausgabe
+ * und Ruhe des Bildschirms ab dem Start, Größenänderungen je Sekunde und die Zeit
+ * vom Beenden bis zum Ende des Prozesses. `terminal-runtime.ts` meldet ihr seine
+ * Ereignisse; ohne laufende Aufzeichnung kostet es nichts.
+ */
 import { timingSink } from '../../shared/util/timing'
 import { settleDetector } from '../../shared/screen-settle'
 
@@ -27,7 +33,13 @@ export function terminalTimings(ready?: Promise<unknown>): TerminalTimings {
   if (!write) return NOTHING
 
   const span = (operation: string, from: number, extra: { bytes?: number; count?: number } = {}): void =>
-    write({ operation, startedAt: Date.now() - (performance.now() - from), durationMs: performance.now() - from, failed: false, ...extra })
+    write({
+      operation,
+      startedAt: Date.now() - (performance.now() - from),
+      durationMs: performance.now() - from,
+      failed: false,
+      ...extra
+    })
 
   let start = performance.now()
   void ready?.then(() => {

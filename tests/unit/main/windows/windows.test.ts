@@ -1,12 +1,17 @@
+/**
+ * Die Fenster der App (`windows/windows.ts`) mit dem Adapter für Electron
+ * (`adapters/electron/windows.ts`) über einem nachgebauten `BrowserWindow`.
+ */
+import type { OpenEnvironment } from '@src/main/ports/window-registry'
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '@src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { session } from '../../builders'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { PlatformId } from '../../../../src/main/ports/host-platform'
-import type { AppWindows } from '../../../../src/main/windows/windows'
-import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
-import { preview } from '../../../../src/shared/contract/preview'
+import type { AppData } from '@src/main/ports/app-data'
+import type { PlatformId } from '@src/main/ports/host-platform'
+import type { AppWindows } from '@src/main/windows/windows'
+import { watchPageHealth } from '@src/main/page/page-health'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -16,7 +21,7 @@ const electron = vi.hoisted(() => ({
   zoomFactor: 1,
   openExternal: vi.fn(),
   app: { isPackaged: true },
-  menu: { popup: vi.fn() } as { popup: ReturnType<typeof vi.fn> } | null
+  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() }
 }))
 
 vi.mock('electron', async () => {
@@ -38,7 +43,6 @@ vi.mock('electron', async () => {
         }),
         maximize: vi.fn(),
         loadURL: vi.fn(() => Promise.resolve()),
-        loadFile: vi.fn(() => Promise.resolve()),
         setTitleBarOverlay: vi.fn()
       })
       Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })
@@ -49,62 +53,65 @@ vi.mock('electron', async () => {
   return {
     app: electron.app,
     BrowserWindow,
-    Menu: { getApplicationMenu: () => electron.menu },
     shell: { openExternal: electron.openExternal },
+    protocol: electron.protocol,
     // Für den Punkt am Fenster (`attention-window.ts`).
     nativeImage: { createFromBitmap: () => ({}) }
   }
 })
 
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
-vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
+vi.mock('@src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
-vi.mock('../../../../src/main/windows/window-state-store', () => state)
+vi.mock('@src/main/windows/window-state-store', () => state)
 
-type Windows = typeof import('../../../../src/main/windows/windows') & AppWindows
+type Windows = typeof import('@src/main/adapters/electron/windows') & AppWindows
 let windows: Windows
 /** Hat der Ablauf zum Beenden die Rückfrage hinter sich (`app/quit-flow.ts`)? */
 let quitting = false
 const appData = {} as AppData
 const dialog = { message: vi.fn() }
+/** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
+const leave = { askToLeave: vi.fn() }
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
-/** Die Tickets der HTML-Vorschau, wie der Zusammenbau sie reicht. */
-const previewTickets = createPreviewTickets()
-
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
+/** Die Bildschirme, wie `AppShell.workAreas` sie meldet. */
+const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 
 /** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
 async function load(host: PlatformId = 'win32'): Promise<Windows> {
-  const module = await import('../../../../src/main/windows/windows')
+  const adapter = await import('@src/main/adapters/electron/windows')
+  const { createWindows } = await import('@src/main/windows/windows')
+  const native = adapter.electronWindowHost({ host, packaged: electron.app.isPackaged, log })
   return {
-    ...module,
-    ...module.createWindows({
+    ...adapter,
+    ...createWindows(native, {
       host,
       appFiles: {
         info: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
-        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/')
+        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/'),
+        logFolder: () => 'C:/Users/x/AppData/Roaming/Minimap/logs'
       },
       appData,
       language: { chosenLanguage: () => 'de' },
       dialog,
       scopeOf: scopes.scopeOf,
+      leave,
       log,
-      previewTickets,
+      workAreas: () => workAreas,
       quitting: () => quitting
     })
   }
 }
 
-const environment = { path: '/a/nordlicht', name: 'nordlicht' }
+const environment = { path: absolutePath('/a/nordlicht'), name: 'nordlicht' }
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
-const openWindow = (shown: { path: string; name: string }): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
+const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
 
 beforeEach(async () => {
@@ -115,7 +122,6 @@ beforeEach(async () => {
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
   electron.zoomFactor = 1
   electron.app.isPackaged = true
-  electron.menu = { popup: vi.fn() }
   quitting = false
   windows = await load()
 })
@@ -132,10 +138,15 @@ describe('Umgebungs-Fenster', () => {
       height: 600,
       x: 10,
       y: 20,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
     })
-    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, log)
-    expect(state.rememberWindowState).toHaveBeenCalledWith(appData, environment.path, window, log)
+    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, workAreas, log)
+    expect(state.rememberWindowState).toHaveBeenCalledWith(
+      appData,
+      environment.path,
+      expect.objectContaining({ page: window.webContents }),
+      log
+    )
   })
 
   it('lässt die Lage weg, wenn keine gemerkt ist, und maximiert, wenn es so gemerkt ist', () => {
@@ -167,50 +178,61 @@ describe('Umgebungs-Fenster', () => {
 
   it('kennt Umgebung und Seite je Fenster', () => {
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     expect(registry().environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
     expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
-    expect(registry().environmentPages().map((entry) => entry.page)).toEqual([one.webContents, two.webContents])
+    expect(
+      registry()
+        .environmentPages()
+        .map((entry) => entry.page)
+    ).toEqual([one.webContents, two.webContents])
   })
 
-  it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {
+  it('lässt den Titel der Seite den Namen nicht ersetzen', () => {
     const window = openWindow(environment)
     const title = { preventDefault: vi.fn() }
     window.emit('page-title-updated', title)
     expect(title.preventDefault).toHaveBeenCalled()
-
-    window.webContents.url = 'file:///app/index.html'
-    const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
-    window.webContents.emit('will-navigate', away)
-    expect(away.preventDefault).toHaveBeenCalled()
   })
 
-  it('hält einen Rahmen der Vorschau bei seinem Ticket und meldet einen Link nur (html-vorschau 4.3)', () => {
+  it('scheitert das Laden, zeigt das Fenster eine Meldung mit dem Ordner der Protokolle (technik/182)', async () => {
+    const actual = await vi.importActual<typeof import('@src/main/page/page-health')>('@src/main/page/page-health')
+    vi.mocked(watchPageHealth).mockImplementationOnce(actual.watchPageHealth)
+    dialog.message.mockResolvedValue(0)
     const window = openWindow(environment)
-    const { nextUrl, dispose } = previewTickets.issueTicket({ environmentPath: environment.path, slot: 'primary', entry: 'Seite.html' })
-    const frame = { url: nextUrl() }
-    const reload = { url: nextUrl(), isMainFrame: false, frame, preventDefault: vi.fn() }
-    window.webContents.emit('will-frame-navigate', reload)
-    expect(reload.preventDefault).not.toHaveBeenCalled()
-
-    const link = { url: 'https://example.com/', isMainFrame: false, frame, preventDefault: vi.fn() }
-    window.webContents.emit('will-frame-navigate', link)
-    expect(link.preventDefault).toHaveBeenCalled()
-    expect(window.webContents.send).toHaveBeenCalledWith(preview.linkRequested.channel, {
-      slot: 'primary',
-      path: 'Seite.html',
-      address: 'https://example.com/'
+    window.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'app://minimap/index.html', true)
+    await vi.waitFor(() => expect(window.webContents.reload).toHaveBeenCalledOnce())
+    expect(dialog.message).toHaveBeenCalledWith(window.webContents, {
+      kind: 'error',
+      message: 'Die Ansicht ließ sich nicht laden',
+      detail: expect.stringContaining('C:/Users/x/AppData/Roaming/Minimap/logs'),
+      buttons: ['Neu laden', 'Fenster schließen'],
+      defaultId: 0,
+      cancelId: 1
     })
-    expect(electron.openExternal).not.toHaveBeenCalled()
-    dispose()
+    expect(log.error).toHaveBeenCalledWith('Oberfläche laden', expect.any(Error))
   })
 
-  it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {
+  it('fragt bei einer hängenden Seite „Neu laden“ oder „Warten“ (technik/182)', async () => {
     const window = openWindow(environment)
-    const handler = window.webContents.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
-    expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
-    expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
-    expect(electron.openExternal).not.toHaveBeenCalled()
+    const ask = vi.mocked(watchPageHealth).mock.calls[0]![1]
+    dialog.message.mockResolvedValue(1)
+    await expect(ask('unresponsive')).resolves.toBe('wait')
+    expect(dialog.message).toHaveBeenLastCalledWith(
+      window.webContents,
+      expect.objectContaining({ message: 'Die Ansicht reagiert nicht', buttons: ['Neu laden', 'Warten'] })
+    )
+    await expect(ask('crashed')).resolves.toBe('close')
+    dialog.message.mockResolvedValue(0)
+    await expect(ask('crashed')).resolves.toBe('reload')
+  })
+
+  it('öffnet die Entwicklerwerkzeuge der Seite aus dem Menü „Diagnose“ (technik/182)', () => {
+    const window = openWindow(environment)
+    windows.openDevTools(window.webContents)
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
+    windows.openDevTools({ id: -1 })
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
   })
 })
 
@@ -255,24 +277,6 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
     windows = await load('darwin')
     windows.showStartWindow()
     expect(electron.options[1]).not.toHaveProperty('icon')
-  })
-
-  it('öffnet das App-Menü am Fenster der Seite, in Pixeln des Fensters (☰ und Alt allein)', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const window = windowOf(page)
-    electron.zoomFactor = 1.2
-    windows.showAppMenuOn('win32', page, { x: 6, y: 35 })
-    expect(electron.menu!.popup).toHaveBeenCalledExactlyOnceWith({ window, x: 7, y: 42 })
-  })
-
-  it('ohne Fenster der Seite, ohne Menü oder unter macOS öffnet es nichts', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const popup = electron.menu!.popup
-    windows.showAppMenuOn('darwin', page, { x: 0, y: 40 })
-    windows.showAppMenuOn('win32', { id: -1 }, { x: 0, y: 40 })
-    electron.menu = null
-    windows.showAppMenuOn('linux', page, { x: 0, y: 40 })
-    expect(popup).not.toHaveBeenCalled()
   })
 })
 
@@ -397,8 +401,18 @@ describe('Startseite und nach vorn holen', () => {
     expect(window.focus).toHaveBeenCalledOnce()
   })
 
-  it('isAppPage: im Paket nur die Seite der App', () => {
-    expect(windows.isAppPage('https://fremd.example/')).toBe(false)
+  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (technik/181)', () => {
+    const urls = ['app://minimap/index.html', 'file:///app/index.html', 'https://fremd.example/']
+    expect(urls.map((url) => windows.isAppPage(url))).toEqual([true, false, false])
+  })
+
+  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (technik/181)', () => {
+    windows.showStartWindow()
+    expect(created()[0]!['loadURL' as never]).toHaveBeenCalledWith('app://minimap/index.html')
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+    ])
+    expect(electron.protocol.handle).toHaveBeenCalledWith('app', expect.any(Function))
   })
 })
 
@@ -430,7 +444,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('environmentPages: die Seiten aller Umgebungs-Fenster mit ihrer Umgebung, ohne die Startseite', () => {
     windows.showStartWindow()
     const one = windows.showEnvironmentWindow(environment).page
-    const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).page
+    const two = windows.showEnvironmentWindow({ path: absolutePath('/b'), name: 'b' }).page
     expect(registry().environmentPages()).toEqual([
       { environment, page: one },
       { environment: { path: '/b', name: 'b' }, page: two }
@@ -441,6 +455,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     const { page } = windows.showEnvironmentWindow(environment)
     const window = asWindow(windowOf(page))
     expect(windows.windowOfPage(page)).toBe(window)
+    expect(windows.browserWindowOf(page)).toBe(window)
     expect(windows.pageOfWindow(window)).toBe(page)
     expect(windows.pageOfWindow(undefined)).toBeNull()
     expect(windows.pageOfWindow(asWindow(createFakeWindow()))).toBeNull()
@@ -452,7 +467,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('pages: die Seiten aller offenen Fenster, auch der Startseite', () => {
     windows.showStartWindow()
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     one.destroy()
     expect(registry().pages()).toEqual([created()[0]!.webContents, two.webContents])
   })
@@ -491,14 +506,5 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     expect(window.flashFrame).toHaveBeenCalledWith(true)
     registry().showAttention(createFakeWindow().webContents.id, 'fremd', [session({ id: 'b', status: 'needs-you' })])
     expect(window.flashFrame).toHaveBeenCalledOnce()
-  })
-
-  it('popupMenuOn zeigt ein Menü im Fenster der Seite, ohne Fenster nicht', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const menu = { popup: vi.fn() }
-    windows.popupMenuOn(page, menu as never)
-    expect(menu.popup).toHaveBeenCalledExactlyOnceWith({ window: windowOf(page) })
-    windows.popupMenuOn({ id: -1 }, menu as never)
-    expect(menu.popup).toHaveBeenCalledOnce()
   })
 })

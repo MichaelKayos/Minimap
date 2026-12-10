@@ -6,7 +6,8 @@
  * damit der Rahmen neu lädt.
  */
 import { externalUrl } from './external-url'
-import type { FilePreview, PreviewLinkRequest, PreviewSlot } from './explorer'
+import type { FilePreview, PreviewLinkRequest } from './explorer'
+import type { PaneId } from './pane'
 
 /** Das eigene Schema der Vorschau. */
 export const PREVIEW_SCHEME = 'minimap-preview'
@@ -54,7 +55,10 @@ export function frameNavigation(target: string, isCurrent: (url: string) => bool
 }
 
 /** Was eine verhinderte Navigation der Oberfläche meldet; ohne Ziel des Rahmens nichts. */
-export function linkRequestOf(frame: { slot: PreviewSlot; entry: string } | undefined, address: string): PreviewLinkRequest | undefined {
+export function linkRequestOf(
+  frame: { slot: PaneId; entry: string } | undefined,
+  address: string
+): PreviewLinkRequest | undefined {
   return frame && { slot: frame.slot, path: frame.entry, address }
 }
 

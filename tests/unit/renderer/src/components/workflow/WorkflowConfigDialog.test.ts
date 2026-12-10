@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { RootProblem, WorkflowConfig } from '../../../../../../src/shared/workflow/model'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
+import { ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { RootProblem, WorkflowConfig } from '@src/shared/workflow/model'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { seedWorkflow, settle } from './test-support'
-import WorkflowConfigDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
+import WorkflowConfigDialog from '@src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
 
 interface Options {
   checkRoot?: (relative: string) => Promise<RootProblem | null>
@@ -21,7 +21,9 @@ async function mountDialog({ checkRoot, saveConfig, tickets = [] }: Options = {}
       app: { environment: () => Promise.resolve({ name: 'Umgebung' } as never) },
       workflow: {
         checkRoot: checkRoot ?? (() => Promise.resolve(null)),
-        saveConfig: (saveConfig ?? ((input: { config: WorkflowConfig }) => Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } }))) as never
+        saveConfig: (saveConfig ??
+          ((input: { config: WorkflowConfig }) =>
+            Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } }))) as never
       }
     },
     attach: true
@@ -47,7 +49,14 @@ describe('WorkflowConfigDialog: Spalten', () => {
   it('zeigt die sechs Spalten mit Kennung und nennt die Abschlussspalte mit Grund', async () => {
     const { wrapper } = await mountDialog()
     expect(rows(wrapper)).toHaveLength(6)
-    expect(rows(wrapper).map((row) => row.get('.column-id').text())).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'])
+    expect(rows(wrapper).map((row) => row.get('.column-id').text())).toEqual([
+      'inbox',
+      'clarify',
+      'ready',
+      'build',
+      'verify',
+      'closed'
+    ])
     expect(rows(wrapper)[5]!.text()).toContain('Abschlussspalte')
     expect(rows(wrapper)[0]!.find('.keep-reason').exists()).toBe(false)
     wrapper.unmount()
@@ -78,7 +87,9 @@ describe('WorkflowConfigDialog: Spalten', () => {
     const { wrapper } = await mountDialog({ tickets: [{ status: 'ready-for-agent', stage: 'ready' }] })
     const row = rows(wrapper)[2]!
     expect(row.text()).toContain('hat Tickets')
-    expect(row.get('button.remove').attributes('aria-label')).toBe('Bereit bleibt: Offene Tickets stehen per stage in dieser Spalte.')
+    expect(row.get('button.remove').attributes('aria-label')).toBe(
+      'Bereit bleibt: Offene Tickets stehen per stage in dieser Spalte.'
+    )
     await row.get('button.remove').trigger('click')
     expect(rows(wrapper)).toHaveLength(6)
     wrapper.unmount()
@@ -89,7 +100,11 @@ describe('WorkflowConfigDialog: Spalten', () => {
     await wrapper.get('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')
     expect(rows(wrapper)[3]!.get('input').element).toHaveProperty('value', 'Umsetzen')
     await rows(wrapper)[3]!.get('button[aria-label="Umsetzen nach rechts"]').trigger('click')
-    expect(rows(wrapper).map((row) => row.get('.column-id').text()).slice(3, 5)).toEqual(['verify', 'build'])
+    expect(
+      rows(wrapper)
+        .map((row) => row.get('.column-id').text())
+        .slice(3, 5)
+    ).toEqual(['verify', 'build'])
     expect(rows(wrapper)[0]!.get('button[aria-label="Eingang nach links"]').attributes('disabled')).toBeDefined()
     await wrapper.get('button.add-column').trigger('click')
     expect(rows(wrapper)).toHaveLength(7)
@@ -109,7 +124,9 @@ describe('WorkflowConfigDialog: Spalten', () => {
 
 describe('WorkflowConfigDialog: Basisordner', () => {
   it('sagt „ungültig“ ohne Anfrage, „gibt es nicht“ mit Hinweis, „gefunden“', async () => {
-    const checkRoot = vi.fn((relative: string): Promise<RootProblem | null> => Promise.resolve(relative === 'docs/fehlt' ? 'missing' : null))
+    const checkRoot = vi.fn((relative: string): Promise<RootProblem | null> =>
+      Promise.resolve(relative === 'docs/fehlt' ? 'missing' : null)
+    )
     const { wrapper } = await mountDialog({ checkRoot })
     expect(rootState(wrapper)).toContain('Ordner gefunden.')
     checkRoot.mockClear()
@@ -137,7 +154,9 @@ describe('WorkflowConfigDialog: Basisordner', () => {
 
   it('meldet einen Fehler der Prüfung als nicht lesbar und lässt eine alte Antwort nicht gewinnen', async () => {
     let slow: (value: RootProblem | null) => void = () => undefined
-    const checkRoot = vi.fn((relative: string) => (relative === 'langsam' ? new Promise<RootProblem | null>((resolve) => (slow = resolve)) : Promise.resolve(null)))
+    const checkRoot = vi.fn((relative: string) =>
+      relative === 'langsam' ? new Promise<RootProblem | null>((resolve) => (slow = resolve)) : Promise.resolve(null)
+    )
     const { wrapper } = await mountDialog({ checkRoot })
     await rootInput(wrapper).setValue('langsam')
     await rootInput(wrapper).setValue('schnell')
@@ -183,7 +202,9 @@ describe('WorkflowConfigDialog: Speichern', () => {
   })
 
   it('zeigt einen abgewiesenen Ordner am Feld', async () => {
-    const { wrapper } = await mountDialog({ saveConfig: () => Promise.resolve({ kind: 'invalid', problem: 'outside' }) })
+    const { wrapper } = await mountDialog({
+      saveConfig: () => Promise.resolve({ kind: 'invalid', problem: 'outside' })
+    })
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(wrapper.emitted('close')).toBeUndefined()
@@ -192,10 +213,12 @@ describe('WorkflowConfigDialog: Speichern', () => {
   })
 
   it('zeigt einen Fehler im Fuß und bleibt offen', async () => {
-    const { wrapper } = await mountDialog({ saveConfig: () => Promise.resolve({ kind: 'failed', message: 'Platte voll' }) })
+    const { wrapper } = await mountDialog({
+      saveConfig: () => Promise.resolve({ kind: 'failed', reason: 'no-space', entry: '.minimap/workflow.json' })
+    })
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(wrapper.get('.footer-note.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.footer-note.error').text()).toContain('Es ist kein Speicherplatz mehr frei.')
     expect(wrapper.emitted('close')).toBeUndefined()
     wrapper.unmount()
   })
@@ -233,7 +256,9 @@ describe('WorkflowConfigDialog: Schließen und Reiter', () => {
   })
 
   it('speichert nach einer Änderung der Epics von außen und „Weiter bearbeiten“ die aktuellen Epics, nicht die alten (workflow-board/50)', async () => {
-    const saveConfig = vi.fn((input: { config: WorkflowConfig }) => Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } }))
+    const saveConfig = vi.fn((input: { config: WorkflowConfig }) =>
+      Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } })
+    )
     const { wrapper, workflow } = await mountDialog({ saveConfig })
     await wrapper.get('input[aria-label="Name der Spalte 2"]').setValue('Anders')
     const fresh = [{ id: 'farm', title: 'Farm', description: '' }]
@@ -261,7 +286,10 @@ describe('WorkflowConfigDialog: Schließen und Reiter', () => {
   it('wechselt die Reiter mit Pfeiltasten, Pos1 und Ende und zeigt je einen Bereich', async () => {
     const { wrapper } = await mountDialog()
     const tabs = () => wrapper.findAll('[role="tab"]')
-    expect(tabs().map((tab) => [tab.text(), tab.attributes('aria-selected')])).toEqual([['Workflow', 'true'], ['Vorlagen', 'false']])
+    expect(tabs().map((tab) => [tab.text(), tab.attributes('aria-selected')])).toEqual([
+      ['Workflow', 'true'],
+      ['Vorlagen', 'false']
+    ])
     expect(wrapper.get('#workflow-panel-templates').attributes('style')).toContain('display: none')
     await wrapper.get('[role="tablist"]').trigger('keydown', { key: 'ArrowRight' })
     expect(tabs().map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'true'])

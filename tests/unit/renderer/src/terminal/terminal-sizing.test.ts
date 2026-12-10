@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../../../../src/renderer/src/terminal/terminal-sizing'
+import { fitScheduler, resizeThrottle, terminalSizingFor } from '@src/renderer/src/terminal/terminal-sizing'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -29,7 +29,7 @@ describe('Bremse für neue Größen', () => {
     const send = vi.fn()
     const throttle = resizeThrottle(send, 100)
     for (let at = 0; at < 10_000; at += 16) {
-      throttle.request(size(80 + Math.floor(at / 16) % 60, 30))
+      throttle.request(size(80 + (Math.floor(at / 16) % 60), 30))
       vi.advanceTimersByTime(16)
     }
     throttle.request(size(150, 50))
@@ -79,7 +79,10 @@ describe('Bremse für neue Größen', () => {
 describe('Werte je Plattform', () => {
   it('unter Windows 100 ms Pause und höchstens 100 ms Warten aufs Layout', () => {
     expect(terminalSizingFor({ id: 'win32' })).toEqual({
-      resizeIntervalMs: 100, layoutWaitMs: 100, tileFitQuietMs: 150, fullscreenFitIntervalMs: 100
+      resizeIntervalMs: 100,
+      layoutWaitMs: 100,
+      tileFitQuietMs: 150,
+      fullscreenFitIntervalMs: 100
     })
   })
 

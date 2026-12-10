@@ -7,21 +7,23 @@
  */
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import './choice-list.css'
-import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from './epic-field'
+import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ featureId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
 const t = useMessages()
 const fields = useTemplateRef('fields')
 const group = useTemplateRef('group')
 
-const feature = computed(() => workflow.features.find(({ id }) => id === props.featureId))
+const feature = computed(() => board.features.find(({ id }) => id === props.featureId))
 const current = feature.value?.epic ?? ''
 const value = ref(current)
 const newTitle = ref('')
@@ -33,12 +35,12 @@ const titleMissing = ref(false)
 const madeEpic = ref<string>()
 
 function leave(): void {
-  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
   emit('close')
 }
 
 const words = computed(() => t.value.workflow.epic)
-const options = computed(() => epicOptions(workflow.config?.epics ?? [], workflow.features))
+const options = computed(() => epicOptions(board.config?.epics ?? [], board.features))
 const choice = computed(() => ({ value: value.value, title: newTitle.value, description: newDescription.value }))
 const featureTitle = computed(() => feature.value?.title ?? props.featureId)
 
@@ -65,7 +67,7 @@ async function save(): Promise<void> {
     let epic = value.value
     let epicTitle = options.value.find(({ id }) => id === epic)?.title ?? epic
     if (epic === NEW_EPIC) {
-      const created = await workflow.epicWork.addEpic(newTitle.value, newDescription.value)
+      const created = await board.epicWork.addEpic(newTitle.value, newDescription.value)
       if (!created.ok) {
         problem.value = created.message
         return
@@ -76,7 +78,7 @@ async function save(): Promise<void> {
       value.value = epic
       epicTitle = newTitle.value.trim()
     }
-    const result = await workflow.epicWork.assign([props.featureId], epic)
+    const result = await board.epicWork.assign([props.featureId], epic)
     if (!result.ok) {
       problem.value = result.message
       return
@@ -85,9 +87,11 @@ async function save(): Promise<void> {
       problem.value = words.value.notSaved(result.failed)
       return
     }
-    if (madeEpic.value && madeEpic.value !== epic) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+    if (madeEpic.value && madeEpic.value !== epic) void board.epicWork.discardEmptyEpic(madeEpic.value)
     emit('close')
-    workflow.notifyPage(epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value))
+    boardNotices.notifyPage(
+      epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value)
+    )
   } finally {
     busy.value = false
   }
@@ -99,13 +103,19 @@ async function save(): Promise<void> {
     <div ref="group" class="choice-list" role="radiogroup" :aria-label="words.pick.group">
       <label class="choice">
         <input type="radio" name="epic" value="" :checked="value === ''" @change="choose('')" />
-        <span class="choice-title">{{ words.field.none }}<span v-if="current === ''" class="current-note"> · {{ words.pick.current }}</span></span>
+        <span class="choice-title"
+          >{{ words.field.none
+          }}<span v-if="current === ''" class="current-note"> · {{ words.pick.current }}</span></span
+        >
         <span class="choice-sub">{{ words.pick.noneHint }}</span>
       </label>
       <label v-for="option in options" :key="option.id" class="choice">
         <input type="radio" name="epic" :value="option.id" :checked="value === option.id" @change="choose(option.id)" />
-        <span class="choice-title">{{ option.listed ? option.title : words.field.unlisted(option.id) }}<span v-if="current === option.id" class="current-note"> · {{ words.pick.current }}</span></span>
-        <span class="choice-sub">{{ words.pick.features(featureCountOf(workflow.features, option.id)) }}</span>
+        <span class="choice-title"
+          >{{ option.listed ? option.title : words.field.unlisted(option.id)
+          }}<span v-if="current === option.id" class="current-note"> · {{ words.pick.current }}</span></span
+        >
+        <span class="choice-sub">{{ words.pick.features(featureCountOf(board.features, option.id)) }}</span>
       </label>
       <label class="choice">
         <input type="radio" name="epic" :value="NEW_EPIC" :checked="value === NEW_EPIC" @change="choose(NEW_EPIC)" />
@@ -114,13 +124,22 @@ async function save(): Promise<void> {
       </label>
     </div>
     <template v-if="value === NEW_EPIC">
-      <NewEpicFields ref="fields" v-model:title="newTitle" v-model:description="newDescription" :invalid="titleMissing" />
+      <NewEpicFields
+        ref="fields"
+        v-model:title="newTitle"
+        v-model:description="newDescription"
+        :invalid="titleMissing"
+      />
       <small v-if="titleMissing" class="error" role="alert">{{ words.field.titleMissing }}</small>
     </template>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="leave">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button type="submit" class="button primary" :disabled="busy">{{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="leave">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
+      <button type="submit" class="button primary" :disabled="busy">
+        {{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+      </button>
     </template>
   </WorkflowDialog>
 </template>

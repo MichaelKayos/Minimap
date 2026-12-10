@@ -2,9 +2,9 @@
  * Die Konformitätssuite gegen das Fake-PTY (`tests/fakes/pty.ts`): Es ist nur
  * ein Ersatz für die Adapter, wenn es dieselben Fälle besteht (technik/115).
  */
-import { fakePtyPort, type FakePty } from '../../../../fakes/pty'
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
+import { fakePtyPort, type FakePty } from '@tests/fakes/pty'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from '@tests/pty/programs'
 
 const later = (action: () => void, ms = 0): void => void setTimeout(action, ms)
 

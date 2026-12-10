@@ -4,18 +4,19 @@
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
  * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
  */
+import { entryPath, type EntryPath } from '../brands'
 import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
-import { editFeatureSpec, ISSUE_FILE, ticketLocation } from './markdown'
+import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField, ticketLocation } from './markdown'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
-import { joinPath, relativePath } from './paths'
+import { relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
 
 /** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
-export function ticketTarget(root: string, path: string): string | undefined {
+export function ticketTarget(root: string, path: string): EntryPath | undefined {
   const relative = relativePath(path)
   if (!relative || !relative.startsWith(`${root}/`) || !ticketLocation(relative)) return undefined
   if (relative.split('/').length !== root.split('/').length + 3) return undefined
@@ -30,7 +31,10 @@ export function imagesValid(input: Pick<NewTicket, 'bug' | 'images'>): boolean {
   const images = input.images ?? []
   if (!images.length) return true
   if (!input.bug || images.length > MAX_TICKET_IMAGES) return false
-  return images.every(({ type, data }) => data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type)
+  return images.every(
+    ({ type, data }) =>
+      data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type
+  )
 }
 
 /** Die vergebenen Nummern aus den Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
@@ -39,14 +43,14 @@ export function usedNumbers(issueNames: readonly string[], assetNames: readonly 
 }
 
 /** Der Ordner der Bilder eines neuen Tickets; `undefined` ohne Bilder. */
-export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): string | undefined =>
-  input.images?.length ? joinPath(issues, TICKET_ASSETS) : undefined
+export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): EntryPath | undefined =>
+  input.images?.length ? entryPath(issues, TICKET_ASSETS) : undefined
 
 /** Was ein neues Ticket schreibt: Pfad, Text und Bilder, alle relativ zur Umgebung. */
 interface NewTicketFiles {
-  path: string
+  path: EntryPath
   text: string
-  images: { file: string; data: TicketImage['data'] }[]
+  images: { file: EntryPath; data: TicketImage['data'] }[]
 }
 
 /**
@@ -65,9 +69,9 @@ export function newTicketFiles(
   const images = input.images ?? []
   const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
   return {
-    path: joinPath(issues, `${number}-${slug}.md`),
+    path: entryPath(issues, `${number}-${slug}.md`),
     text: newTicketText(input, number, imageNames, language),
-    images: images.map(({ data }, index) => ({ file: joinPath(assets!, imageNames[index]!), data }))
+    images: images.map(({ data }, index) => ({ file: entryPath(assets!, imageNames[index]!), data }))
   }
 }
 
@@ -76,13 +80,19 @@ export function newTicketFiles(
  * nur in einen `issues/`-Ordner ohne Ticket: Beim Ergänzen eines Teilzustands
  * entsteht kein zweites. `names`: die Namen dort, `undefined`, wenn sie sich nicht lesen lassen.
  */
-export function firstTicketInput(feature: string, names: readonly string[] | undefined, startSession: boolean, language: Language): NewTicket | undefined {
+export function firstTicketInput(
+  feature: string,
+  names: readonly string[] | undefined,
+  startSession: boolean,
+  language: Language
+): NewTicket | undefined {
   if (!startSession || !names || names.some((name) => ISSUE_FILE.test(name))) return undefined
   return { feature, type: 'grilling', ...firstTickets[language] }
 }
 
 /** Gibt es den Feature-Ordner schon? Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen. */
-export const featureFolderTaken = (names: readonly string[], slug: string): boolean => names.some((name) => name.toLowerCase() === slug)
+export const featureFolderTaken = (names: readonly string[], slug: string): boolean =>
+  names.some((name) => name.toLowerCase() === slug)
 
 /** Der Vermerk, den „Feature einstellen“ in ein offenes Ticket schreibt. */
 export function sunsetNote(language: Language, date: string, previousStatus: string, reason: string): string {
@@ -97,9 +107,18 @@ export function editedFeatureSpec(
   language: Language
 ): string {
   if (current === undefined) {
-    return featureSpecMarkdown({ title: input.title, description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
+    return featureSpecMarkdown({
+      title: input.title,
+      description: input.description.trim(),
+      epic: input.epic,
+      ticketsHeading: fileHeadings[language].tickets
+    })
   }
-  const edited = editFeatureSpec(current, { title: feature.title }, { title: input.title, description: input.description })
+  const edited = editFeatureSpec(
+    current,
+    { title: feature.title },
+    { title: input.title, description: input.description }
+  )
   return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
 }
 
@@ -115,15 +134,31 @@ export function assignedEpicSpec(
   language: Language
 ): string | undefined {
   if (current !== undefined) return setSpecEpic(current, epic || undefined)
-  return epic ? featureSpecMarkdown({ title: feature.title, description: feature.description, epic, ticketsHeading: fileHeadings[language].tickets }) : undefined
+  return epic
+    ? featureSpecMarkdown({
+        title: feature.title,
+        description: feature.description,
+        epic,
+        ticketsHeading: fileHeadings[language].tickets
+      })
+    : undefined
 }
 
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge; Verweise zählen zu beiden (der Port prüft sie beim Lesen). */
-export function visibleEntries(entries: readonly { name: string; kind: string }[]): { folders: string[]; files: string[] } {
+export function visibleEntries(entries: readonly { name: string; kind: string }[]): {
+  folders: string[]
+  files: string[]
+} {
   const visible = entries.filter(({ name }) => !name.startsWith('.'))
   return {
-    folders: visible.filter(({ kind }) => kind === 'folder' || kind === 'link').map(({ name }) => name).sort(),
-    files: visible.filter(({ kind }) => kind === 'file' || kind === 'link').map(({ name }) => name).sort()
+    folders: visible
+      .filter(({ kind }) => kind === 'folder' || kind === 'link')
+      .map(({ name }) => name)
+      .sort(),
+    files: visible
+      .filter(({ kind }) => kind === 'file' || kind === 'link')
+      .map(({ name }) => name)
+      .sort()
   }
 }
 
@@ -136,4 +171,40 @@ export function featureShape(
   const hasMap = entries.files.includes('map.md')
   if (!hasSpec && !hasMap && !issueEntries) return undefined
   return { hasSpec, hasMap, issueEntries }
+}
+
+/**
+ * Die neue `spec.md`, wenn eine Session ans Feature selbst kommt (sessions/54):
+ * die ID in `sessions:`, sonst bleibt alles. Ohne Datei entsteht eine mit
+ * Titel, Beschreibung und der Liste. `undefined`, wenn die Session schon dort steht.
+ */
+export function linkedSessionSpec(
+  current: string | undefined,
+  feature: { title: string; description: string },
+  sessionId: string,
+  language: Language
+): string | undefined {
+  if (current === undefined) {
+    const created = featureSpecMarkdown({
+      title: feature.title,
+      description: feature.description,
+      ticketsHeading: fileHeadings[language].tickets
+    })
+    return setField(created, 'sessions', [sessionId])
+  }
+  const { sessions } = featureInfo('', current)
+  return sessions.includes(sessionId) ? undefined : setField(current, 'sessions', [...sessions, sessionId])
+}
+
+/**
+ * Die neue `spec.md`, wenn eine Session vom Feature selbst gelöst wird
+ * (sessions/55): ohne ihre IDs in `sessions:`; wird die Liste leer, fällt die
+ * Zeile weg. `undefined`, wenn keine der IDs dort steht oder es keine Datei gibt.
+ */
+export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly string[]): string | undefined {
+  if (current === undefined) return undefined
+  const { sessions } = featureInfo('', current)
+  const rest = sessions.filter((id) => !sessionIds.includes(id))
+  if (rest.length === sessions.length) return undefined
+  return rest.length ? setField(current, 'sessions', rest) : removeField(current, 'sessions')
 }

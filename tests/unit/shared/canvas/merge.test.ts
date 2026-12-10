@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasEdge, CanvasNode } from '../../../../src/shared/canvas/model'
-import { mergeCanvas } from '../../../../src/shared/canvas/merge'
+import type { CanvasDoc, CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
+import { mergeCanvas } from '@src/shared/canvas/merge'
 
 function node(id: string, extra: Record<string, unknown> = {}): CanvasNode {
   return { id, type: 'text', x: 0, y: 0, width: 100, height: 50, text: id, ...extra }
@@ -56,7 +56,17 @@ describe('mergeCanvas', () => {
     const mine = doc([node('a', { x: 7, label: 'L' })])
     const theirs = doc([{ id: 'a', color: '3', text: 'a', type: 'text', x: 0, y: 0, width: 100, height: 50 }])
     const { doc: merged } = mergeCanvas(base, mine, theirs)
-    expect(Object.keys(merged.nodes[0] ?? {})).toEqual(['id', 'color', 'text', 'type', 'x', 'y', 'width', 'height', 'label'])
+    expect(Object.keys(merged.nodes[0] ?? {})).toEqual([
+      'id',
+      'color',
+      'text',
+      'type',
+      'x',
+      'y',
+      'width',
+      'height',
+      'label'
+    ])
   })
 
   it('lässt im selben Feld außen gewinnen und meldet den Konflikt', () => {
@@ -73,7 +83,16 @@ describe('mergeCanvas', () => {
     const mine = doc([node('a', { color: '2', x: 5 })])
     const theirs = doc([node('a', { color: '2', y: 9 })])
     const { doc: merged, conflicts } = mergeCanvas(base, mine, theirs)
-    expect(merged.nodes[0]).toEqual({ id: 'a', type: 'text', x: 5, y: 9, width: 100, height: 50, text: 'a', color: '2' })
+    expect(merged.nodes[0]).toEqual({
+      id: 'a',
+      type: 'text',
+      x: 5,
+      y: 9,
+      width: 100,
+      height: 50,
+      text: 'a',
+      color: '2'
+    })
     expect(conflicts).toEqual([])
   })
 

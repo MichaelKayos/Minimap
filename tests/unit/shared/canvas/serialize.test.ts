@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture.testutil'
-import { DEFAULT_LAYOUT } from '../../../../src/shared/canvas/model'
-import { parseCanvas } from '../../../../src/shared/canvas/parse'
-import { serializeCanvas } from '../../../../src/shared/canvas/serialize'
+import { DEFAULT_LAYOUT } from '@src/shared/canvas/model'
+import { parseCanvas } from '@src/shared/canvas/parse'
+import { serializeCanvas } from '@src/shared/canvas/serialize'
 
 /** Zeilen, die sich zwischen alt und neu unterscheiden (gleiche Zeilenzahl vorausgesetzt). */
 function diffLines(a: string, b: string): string[] {
@@ -19,7 +19,7 @@ describe('serializeCanvas', () => {
       const text = fixture(name)
       const r = parseCanvas(text)
       expect(r.ok && serializeCanvas(r.file)).toBe(text)
-    },
+    }
   )
   it('schreibt im Stil der Datei zurück', () => {
     const text = fixture('two-spaces.canvas')
@@ -39,16 +39,18 @@ describe('serializeCanvas', () => {
     if (!node) throw new Error('kein Knoten')
     node.color = '1'
     expect(serializeCanvas(r.file)).toBe(
-      '{"nodes":[{"id":"a","type":"text","text":"t","x":0,"y":0,"width":1,"height":1,"color":"1"}],"edges":[]}',
+      '{"nodes":[{"id":"a","type":"text","text":"t","x":0,"y":0,"width":1,"height":1,"color":"1"}],"edges":[]}'
     )
   })
   it('schreibt neue Datei wie Obsidian', () => {
-    expect(serializeCanvas({ doc: { nodes: [], edges: [] }, layout: DEFAULT_LAYOUT })).toBe('{\n\t"nodes":[],\n\t"edges":[]\n}')
+    expect(serializeCanvas({ doc: { nodes: [], edges: [] }, layout: DEFAULT_LAYOUT })).toBe(
+      '{\n\t"nodes":[],\n\t"edges":[]\n}'
+    )
   })
   it('schreibt im Obsidian-Stil jeden Knoten kompakt auf eine Zeile', () => {
     const node = { id: 'a', type: 'text' as const, text: 't', x: 0, y: 0, width: 1, height: 1 }
     expect(serializeCanvas({ doc: { nodes: [node], edges: [] }, layout: DEFAULT_LAYOUT })).toBe(
-      '{\n\t"nodes":[\n\t\t' + JSON.stringify(node) + '\n\t],\n\t"edges":[]\n}',
+      '{\n\t"nodes":[\n\t\t' + JSON.stringify(node) + '\n\t],\n\t"edges":[]\n}'
     )
   })
   it('lässt fehlende Listen weg, solange sie leer sind', () => {

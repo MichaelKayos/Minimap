@@ -2,7 +2,13 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { collectStarts, derivedFromIn, followStarts, newStartScan, readDerivedFrom } from '../../../../../src/main/adapters/claude-data/started-sessions'
+import {
+  collectStarts,
+  derivedFromIn,
+  followStarts,
+  newStartScan,
+  readDerivedFrom
+} from '@src/main/adapters/claude-data/started-sessions'
 
 const call = (id: string, command: string, name = 'Bash', at = '2026-12-07T19:36:41.000Z'): string =>
   JSON.stringify({
@@ -18,13 +24,20 @@ const result = (id: string, content: unknown, at = '2026-12-07T19:36:53.411Z'): 
     message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] }
   })
 
-const output = 'Exit code 255\nbackgrounded · b2818665 · probe-a2\r\n  claude agents   list sessions\r\nbackgrounded · 4880274a · probe-g2\r\n'
+const output =
+  'Exit code 255\nbackgrounded · b2818665 · probe-a2\r\n  claude agents   list sessions\r\nbackgrounded · 4880274a · probe-g2\r\n'
 
 describe('Starts mit claude --bg aus dem Transkript', () => {
   it('findet einen Start mit den Zeiten von Aufruf und Antwort', () => {
-    const text = [call('t1', 'claude --bg --name=x -- "Aufgabe"'), result('t1', 'backgrounded · b2818665 · x')].join('\n')
+    const text = [call('t1', 'claude --bg --name=x -- "Aufgabe"'), result('t1', 'backgrounded · b2818665 · x')].join(
+      '\n'
+    )
     expect(collectStarts(text, newStartScan())).toEqual([
-      { attachId: 'b2818665', commandAt: Date.parse('2026-12-07T19:36:41.000Z'), resultAt: Date.parse('2026-12-07T19:36:53.411Z') }
+      {
+        attachId: 'b2818665',
+        commandAt: Date.parse('2026-12-07T19:36:41.000Z'),
+        resultAt: Date.parse('2026-12-07T19:36:53.411Z')
+      }
     ])
   })
 
@@ -37,7 +50,9 @@ describe('Starts mit claude --bg aus dem Transkript', () => {
   })
 
   it('liest PowerShell und claude.exe', () => {
-    const text = [call('t1', 'cd x; claude.exe --bg "y"', 'PowerShell'), result('t1', 'backgrounded · 0123abcd')].join('\n')
+    const text = [call('t1', 'cd x; claude.exe --bg "y"', 'PowerShell'), result('t1', 'backgrounded · 0123abcd')].join(
+      '\n'
+    )
     expect(collectStarts(text, newStartScan()).map((start) => start.attachId)).toEqual(['0123abcd'])
   })
 
@@ -109,11 +124,14 @@ describe('Fortlaufendes Lesen der Starts', () => {
 })
 
 describe('Gestartet aus nach der ersten Zeile (derived-from)', () => {
-  const derived = (sessions: unknown[]): string => JSON.stringify({ type: 'derived-from', v: 1, sessionId: 'kind', sessions })
+  const derived = (sessions: unknown[]): string =>
+    JSON.stringify({ type: 'derived-from', v: 1, sessionId: 'kind', sessions })
   const launch = (id: string) => ({ type: 'claude_code_session', id, via: 'launch', started: 'kind' })
 
   it('nennt die startende Session, die heutige ID vor der früheren', () => {
-    expect(derivedFromIn(derived([launch('eltern-neu'), launch('eltern-alt'), { id: 'kind', via: 'compact' }]))).toEqual({
+    expect(
+      derivedFromIn(derived([launch('eltern-neu'), launch('eltern-alt'), { id: 'kind', via: 'compact' }]))
+    ).toEqual({
       launchedFrom: 'eltern-neu'
     })
   })
