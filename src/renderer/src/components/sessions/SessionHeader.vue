@@ -320,6 +320,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
     overflow: hidden;
   }
   .facts .fact:not(.session-worktree),
+  .facts .session-worktree.stateless,
   .facts .session-worktree :deep(.worktree) {
     display: none;
   }

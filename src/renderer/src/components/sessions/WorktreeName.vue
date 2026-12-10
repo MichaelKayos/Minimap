@@ -21,6 +21,11 @@ const t = useMessages()
 </template>
 
 <style scoped>
+/* Bezug für das verborgene Wort: Absolut gesetzt verlängerte es sonst die Seite. */
+.worktree {
+  position: relative;
+}
+
 /* Inline mit `vertical-align`: So teilt das Zeichen die Grundlinie mit dem Text daneben. */
 .worktree svg {
   display: inline-block;

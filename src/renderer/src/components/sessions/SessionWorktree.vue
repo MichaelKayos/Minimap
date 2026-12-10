@@ -9,7 +9,7 @@ const t = useMessages()
 </script>
 
 <template>
-  <span class="session-worktree">
+  <span class="session-worktree" :class="{ stateless: !worktree.state }">
     <WorktreeName :name="worktree.name" :title="t.environment.worktree.label" />
     <span v-if="worktree.state" class="worktree-state" :title="t.environment.worktree.state">{{ worktree.state }}</span>
     <span v-if="worktree.branch" class="worktree-branch" :title="t.environment.worktree.branch">{{
