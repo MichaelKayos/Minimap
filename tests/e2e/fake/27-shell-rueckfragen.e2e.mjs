@@ -1,12 +1,25 @@
 // Rückfragen mit Shells (terminal/44, Plan `.scratch/terminal/specs/shell.md`, Entscheidungen 9, 18, 20):
 // Beenden der App, Schließen des Fensters und ein Wechsel der Umgebung, der das Fenster schließt,
-// nennen Terminals, in denen ein Programm läuft; Neuladen fragt nicht. `warten` in der Fake-Shell
+// nennen Terminals, in denen ein Programm läuft; der Wechsel fragt, bevor die neue Umgebung öffnet
+// (entschieden 2026-12-10). Neuladen fragt nicht. `warten` in der Fake-Shell
 // (`tests/e2e/fixtures/fake-shell.cjs`) startet dafür einen echten Kindprozess. Texte mit 0, 1 und
 // 2 Terminals auf Deutsch und Englisch prüfen die Unit-Tests (`quit-question.test.ts`).
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { e2eRoot, expect, find, inPage, innerText, keys, page, pause, test, waitUntil } from '../support/harness.mjs'
+import {
+  clickClosingWindow,
+  e2eRoot,
+  expect,
+  find,
+  inPage,
+  innerText,
+  keys,
+  page,
+  pause,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
   environmentReady,
@@ -90,26 +103,39 @@ nordlicht(({ openProject }) => {
       await endShell()
     })
 
-    test('ein Wechsel der Umgebung, der das Fenster schließt, fragt; „Abbrechen“ lässt das alte Fenster offen', async () => {
+    test('ein Wechsel der Umgebung, der das Fenster schließt, fragt vor dem Öffnen; „Abbrechen“ öffnet nichts', async () => {
       const first = await openProject()
       await shellWithProgram()
       await withDialogs(async ({ choose, message }) => {
         await pick(choose, other)
         await switchFolder().click()
-        // Das neue Fenster ist da; das alte fragt, bevor es schließt.
-        await expectWindows(otherName, projectName)
+        // Erst fragen, dann öffnen (Entscheidung 18, entschieden 2026-12-10): Noch gibt es kein zweites Fenster.
         await expect(question()).toBeVisible()
+        await expectWindows(projectName)
         await expect(question().locator('h1')).toHaveText('Fenster schließen? 1 Terminal wird geschlossen.', innerText)
         await question().locator('button.cancel').click()
         await pause(500)
-        await expectWindows(otherName, projectName)
+        await expectWindows(projectName)
         expect(page()).toBe(first)
         expect(await message.calls()).toEqual([])
       })
       expect(await screenOf()).not.toContain('WARTEN ENDE')
       await endShell()
-      await host.window.close(otherName)
-      await expectWindows(projectName)
+    })
+
+    test('„Fenster schließen“ beim Wechsel öffnet die Umgebung und schließt das alte Fenster ohne zweite Frage', async () => {
+      const first = await openProject()
+      await shellWithProgram()
+      await withDialogs(async ({ choose, message }) => {
+        await pick(choose, other)
+        await switchFolder().click()
+        await expect(question()).toBeVisible()
+        await expectWindows(projectName)
+        await clickClosingWindow(question().locator('button.keep'))
+        await switchToNewWindow([first], environmentReady)
+        await expectWindows(otherName)
+        expect(await message.calls()).toEqual([])
+      })
     })
 
     test('ohne laufendes Programm schließt ein Wechsel der Umgebung das Fenster ohne Rückfrage', async () => {

@@ -63,11 +63,15 @@ export function createWindows(
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
 
+  /** Seiten, deren Shells schon gefragt sind, nach ihrer `id`: Das nächste Schließen fragt nicht noch einmal danach. */
+  const shellsAsked = new Set<number>()
+
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
    * Änderungen nach, danach bei Shells, in denen ein Programm läuft (terminal/44).
    * Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt es offen.
-   * Auch ein Wechsel der Umgebung schließt so (`closePage`, Entscheidung 18).
+   * Ein Wechsel der Umgebung fragt nach den Shells schon vor dem Öffnen
+   * (Entscheidung 18) und schließt dann mit `shellsAsked` (`closePage`).
    */
   function askBeforeClosing(window: AppWindow): void {
     let confirmed = false
@@ -77,11 +81,13 @@ export function createWindows(
       event.preventDefault()
       if (asking) return
       asking = true
+      // Gilt nur für dieses eine Schließen; ein abgelehntes fragt beim nächsten Mal wieder.
+      const skipShells = shellsAsked.delete(window.page.id)
       void leave
         .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
-          return mayCloseShells(window.page).then((shellsAllowed) => {
+          return (skipShells ? Promise.resolve(true) : mayCloseShells(window.page)).then((shellsAllowed) => {
             if (!shellsAllowed || window.isDestroyed()) return
             confirmed = true
             window.close()
@@ -231,8 +237,11 @@ export function createWindows(
       return startWindow?.page ?? null
     },
 
-    closePage(pageId) {
-      native.ofPage({ id: pageId })?.close()
+    closePage(pageId, { shellsAsked: asked = false } = {}) {
+      const window = native.ofPage({ id: pageId })
+      if (!window) return
+      if (asked) shellsAsked.add(pageId)
+      window.close()
     },
 
     setProgress(pageId, text) {
