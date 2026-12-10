@@ -18,13 +18,22 @@ export async function pruneRecordings(folder: string, keep: number): Promise<voi
   }
 }
 
-/** Die Unterordner von Crashpad, in denen Berichte liegen: ohne Hochladen bleiben sie in `pending`. */
-const CRASH_REPORT_FOLDERS = ['pending', 'completed']
+/**
+ * Die Unterordner von Crashpad, in denen Berichte liegen. Ohne Hochladen bleiben
+ * sie in `pending`. Linux (gemessen, technik/188): `pending/`, `completed/` mit
+ * `<Kennung>.dmp` und `.meta`. macOS (aus der Crashpad-Doku, Beleg über die CI):
+ * dieselben Ordner, `.dmp` ohne `.meta` (die Angaben stehen in erweiterten
+ * Dateiattributen). Windows (aus der Doku, Beleg über die CI): `reports/` mit
+ * `.dmp`; die Angaben aller Berichte stehen in der einen Datei `metadata` im
+ * Ordner von Crashpad, sie bleibt immer stehen. `new/` (Bericht im Entstehen)
+ * rührt das Aufräumen nie an.
+ */
+const CRASH_REPORT_FOLDERS = ['pending', 'completed', 'reports']
 
 /**
- * Absturzberichte sind `<Kennung>.dmp` mit einer `<Kennung>.meta` daneben. Je
- * Unterordner bleiben die `keep` neuesten (nach Änderungszeit); der Rest fällt
- * samt `.meta` weg. Anderes im Ordner bleibt unberührt.
+ * Absturzberichte sind `<Kennung>.dmp`, wo vorhanden mit einer `<Kennung>.meta`
+ * daneben. Je Unterordner bleiben die `keep` neuesten (nach Änderungszeit); der
+ * Rest fällt samt `.meta` weg. Anderes im Ordner bleibt unberührt.
  */
 export async function pruneCrashReports(crashFolder: string, keep: number): Promise<void> {
   for (const sub of CRASH_REPORT_FOLDERS) {

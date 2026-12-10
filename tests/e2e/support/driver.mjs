@@ -488,7 +488,13 @@ export const host = {
         const helper = electron.app.getAppMetrics().find((metric) => metric.name === name)
         if (helper) process.kill(helper.pid)
         return !!helper
-      }, name)
+      }, name),
+
+    /**
+     * Lässt den Hauptprozess selbst abstürzen (`process.crash()` von Electron, auf allen
+     * Systemen gleich; ein Signal gäbe es unter Windows nicht). Kehrt vorher zurück.
+     */
+    crashMain: () => main(() => void setTimeout(() => process.crash(), 50))
   },
 
   /** Messungen im Hauptprozess. */
