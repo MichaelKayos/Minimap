@@ -31,6 +31,19 @@ function cutBytes(text: string, at: number): [Buffer, Buffer] {
 const sh = (script: string, ...args: string[]) => ({ file: '/bin/sh', args: ['-c', script, 'sh', ...args] })
 const sleeping = () => sh('sleep 30')
 
+/** Ignoriert hangup und terminate und läuft bis SIGKILL. */
+const IGNORING = "trap '' HUP TERM; while :; do sleep 0.1; done"
+
+/**
+ * `tree` (terminal/25): Mit `set -m` liegt der Hintergrundprozess in eigener
+ * Gruppe wie ein Job einer interaktiven Shell, ohne in der Gruppe der Shell.
+ */
+function tree(program: ConformanceProgram & { kind: 'tree' }) {
+  const groups = program.survivor === 'own-group' ? 'set -m; ' : ''
+  const root = program.root === 'stubborn' ? "trap '' HUP TERM; " : ''
+  return sh(`${groups}sh -c "$1" & printf 'survivor %s\\n' "$!"; ${root}wait`, IGNORING)
+}
+
 /** Programm und Argumente je abstraktem Programm. Der Text kommt als Argument, nie in den Skripttext. */
 const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
   sleep: sleeping,
@@ -53,7 +66,8 @@ const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
   'size-report': () => sh('sleep 0.3; stty size'),
   'show-launch': (program) =>
     sh('for a; do printf "[%s]" "$a"; done; printf "[%s][%s]" "$(pwd -P)" "$MINIMAP_PROBE"', ...program.args),
-  missing: () => ({ file: '/nonexistent/minimap-pty-test', args: [] })
+  missing: () => ({ file: '/nonexistent/minimap-pty-test', args: [] }),
+  tree
 }
 
 const driver: ConformanceDriver = {
@@ -70,6 +84,7 @@ const driver: ConformanceDriver = {
       const raw = spawnNodePty(file, args, options)
       raws.push(raw)
       return {
+        pid: raw.pid,
         write: (data: string | Buffer) => raw.write(data),
         resize: (cols: number, rows: number) => raw.resize(cols, rows),
         pause: () => raw.pause(),
@@ -96,6 +111,23 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      processes: {
+        alive(pid) {
+          try {
+            process.kill(pid, 0)
+            return true
+          } catch {
+            return false
+          }
+        },
+        reap(pid) {
+          try {
+            process.kill(pid, 'SIGKILL')
+          } catch {
+            // Schon beendet.
+          }
+        }
+      },
       cleanup() {
         // Was der Fall nicht beendet hat, endet hier hart, auch nach host-lost.
         for (const raw of raws) {
@@ -111,4 +143,7 @@ const driver: ConformanceDriver = {
   }
 }
 
-describeConformance('PtyPort-Konformität: node-pty unter Unix', driver, { skip: process.platform === 'win32' })
+describeConformance('PtyPort-Konformität: node-pty unter Unix', driver, {
+  skip: process.platform === 'win32',
+  processes: true
+})

@@ -36,6 +36,11 @@ interface Expectation {
   /** Das Programm ließ sich nicht starten: `exited` mit Code ≠ 0, oder `open-failed` mit `started: false`. */
   failedStart?: boolean
   output?: { contains?: string; equals?: string; whole?: boolean; noReplacement?: boolean; wholeCodePoints?: boolean }
+  /**
+   * Nach dem Ende lebt kein Prozess des Programms mehr (terminal/25): Der Prozess
+   * aus `survivor <PID>` ist spätestens `TREE_LIMIT_MS` nach dem Ende weg.
+   */
+  treeEnds?: boolean
   /** Was beim Programm an Beenden ankam: nichts, oder je Art höchstens einmal und mindestens eins. */
   rawKills?: 'none' | 'once-per-mode'
   /** Je Zuhörer aus einem `listen`-Schritt: wie oft das Ende und welche Ausgabe kam. */
@@ -44,8 +49,11 @@ interface Expectation {
 
 interface ConformanceCase {
   name: string
-  /** `helper`: nur für Adapter, deren Terminals in einem Helfer laufen. */
-  needs?: 'helper'
+  /**
+   * `helper`: nur für Adapter, deren Terminals in einem Helfer laufen.
+   * `processes`: nur für Treiber mit echten Prozessen (`ConformanceSession.processes`).
+   */
+  needs?: 'helper' | 'processes'
   program: ConformanceProgram
   size?: [number, number]
   steps?: Step[]
@@ -74,6 +82,11 @@ interface ConformanceSession {
     /** Der Helfer endet unerwartet. */
     crash(): void
   }
+  /** Nur bei Treibern mit echten Prozessen: ob eine PID lebt, und hart beenden beim Aufräumen. */
+  processes?: {
+    alive(pid: number): boolean
+    reap(pid: number): void
+  }
   /** Räumt Reste weg, auch nach einem gescheiterten Fall. */
   cleanup(): void
 }
@@ -84,6 +97,8 @@ export interface ConformanceDriver {
 
 const WAIT_MS = 5000
 const SETTLE_MS = 100
+/** So lange nach dem Ende darf ein Prozess des Baums noch leben (eine Sekunde bis zum harten Ende, dazu Luft). */
+const TREE_LIMIT_MS = 3000
 const DEFAULT_SIZE: [number, number] = [80, 24]
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -264,6 +279,22 @@ function checkListeners(want: Expectation['listeners'], named: Map<string, Liste
   }
 }
 
+/** Die PID aus `survivor <PID>` in der Ausgabe eines `tree`-Programms. */
+const survivorOf = (seen: Observed): number | undefined => {
+  const match = /survivor (\d+)/.exec(seen.chunks.join(''))
+  return match ? Number(match[1]) : undefined
+}
+
+async function checkTreeEnds(session: ConformanceSession, seen: Observed): Promise<void> {
+  const processes = session.processes
+  if (!processes) throw new Error('Der Fall braucht einen Treiber mit echten Prozessen')
+  const survivor = survivorOf(seen)
+  expect(survivor, 'survivor <PID> in der Ausgabe').toBeDefined()
+  const deadline = Date.now() + TREE_LIMIT_MS
+  while (processes.alive(survivor!) && Date.now() < deadline) await sleep(20)
+  expect(processes.alive(survivor!), `Prozess ${survivor} lebt ${TREE_LIMIT_MS} ms nach dem Ende noch`).toBe(false)
+}
+
 async function checkTerminal(seen: Observed, want: Expectation, whole: string | undefined): Promise<void> {
   await checkStarted(want.started, seen)
   checkExit(want, seen.exits)
@@ -280,18 +311,23 @@ async function checkTerminal(seen: Observed, want: Expectation, whole: string | 
 
 async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
   const session = driver.open()
+  let main: Observed | undefined
   try {
     const [cols, rows] = test.size ?? DEFAULT_SIZE
-    const main = observe(session.spawn(test.program, cols, rows))
+    main = observe(session.spawn(test.program, cols, rows))
     const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows))
     const run: Run = { session, main, all: other ? [main, other] : [main] }
     for (const step of test.steps ?? []) await playStep(run, step)
     await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
     await sleep(SETTLE_MS)
     await checkTerminal(main, test.expect, printed(test.program, session.workDir))
+    if (test.expect.treeEnds) await checkTreeEnds(session, main)
     if (other && test.alongside)
       await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
   } finally {
+    // Was den Fall überlebt hat, endet hier hart.
+    const survivor = main && survivorOf(main)
+    if (survivor !== undefined) session.processes?.reap(survivor)
     session.cleanup()
   }
 }
@@ -300,9 +336,12 @@ async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promis
  * Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer.
  * Fälle mit `needs: helper` laufen nur, wenn der Treiber `helper` meldet.
  */
-export function registerConformance(driver: ConformanceDriver, options: { helper?: boolean } = {}): void {
+export function registerConformance(
+  driver: ConformanceDriver,
+  options: { helper?: boolean; processes?: boolean } = {}
+): void {
   for (const test of cases.cases as ConformanceCase[]) {
-    if (test.needs === 'helper' && !options.helper) continue
+    if (test.needs && !options[test.needs]) continue
     it(test.name, () => runCase(driver, test), 15_000)
   }
 }
@@ -310,7 +349,7 @@ export function registerConformance(driver: ConformanceDriver, options: { helper
 export function describeConformance(
   name: string,
   driver: ConformanceDriver,
-  options: { skip?: boolean; helper?: boolean } = {}
+  options: { skip?: boolean; helper?: boolean; processes?: boolean } = {}
 ): void {
   describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
 }

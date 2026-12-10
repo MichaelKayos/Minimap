@@ -13,6 +13,13 @@ export type ConformanceProgram =
   | { kind: 'split-utf8'; text: string }
   | { kind: 'cut'; text: string; at: number }
   | { kind: 'show-launch'; args: string[]; probe: string }
+  /**
+   * Ein Prozessbaum (terminal/25): Die Shell startet einen Prozess, der hangup
+   * und terminate ignoriert, in eigener Gruppe (wie ein Job) oder in ihrer
+   * (wie `claude` hinter der Login-Shell), und meldet `survivor <PID>`.
+   * `stubborn`: Die Shell selbst ignoriert hangup und terminate.
+   */
+  | { kind: 'tree'; root: 'cooperative' | 'stubborn'; survivor: 'own-group' | 'same-group' }
 
 /** Was `show-launch` ausgibt: jedes Argument, dann Arbeitsordner und `MINIMAP_PROBE`, je in eckigen Klammern. */
 export function launchReport(args: readonly string[], cwd: string, probe: string): string {
@@ -37,6 +44,7 @@ export function printed(program: ConformanceProgram, cwd: string): string | unde
     case 'size-report':
     case 'sleep':
     case 'stubborn':
+    case 'tree':
     case 'unopenable':
       return undefined
   }

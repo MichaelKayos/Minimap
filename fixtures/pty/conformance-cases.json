@@ -1,5 +1,5 @@
 {
-  "$comment": "Fälle der PTY-Konformitätssuite (technik/81, 115), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, repeat {text, times} (gibt text times-mal aus, endet mit 0), split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), cut {text, at} (schickt text in zwei Stücken, geteilt nach at UTF-16-Einheiten, auch mitten in einem Zeichen; wo die Plattform Bytes liefert, mitten in dessen UTF-8-Bytes), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht), unopenable (die PTY lässt sich nicht anlegen), never-starts (der Helfer meldet den Start nie), show-launch {args, probe} (bekommt args als Argumente und probe als Umgebungsvariable MINIMAP_PROBE und gibt aus: je Argument, dann Arbeitsordner, dann MINIMAP_PROBE in eckigen Klammern). Schritte: waitStarted, write, resize [cols, rows], kill (Art), waitData (Text), waitExit, pause (ms), assertRunning, listen (Name, optional throws: der Zuhörer wirft), unlisten (Name), shutdown (PtyPort.shutdown; jedes Terminal muss noch im Aufruf geendet haben), passStartLimit (die Zeit bis zum Aufgeben eines Starts verstreicht), crashHelper (der Helfer endet unerwartet). Nach den Schritten wartet die Suite auf das Ende jedes Terminals (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), failedStart (exited mit Code ungleich 0, oder open-failed mit started false), output {contains, equals, whole (gleicht Byte für Byte dem, was das Programm schrieb; CR LF zählt als LF), noReplacement, wholeCodePoints}, rawKills ('none' oder 'once-per-mode': was beim Programm an Signalen oder Schließen ankam), listeners (je Name: exits, output). Für jedes Terminal gilt außerdem: keine Ausgabe nach dem Ende, kein Ende während einer Anmeldung an onExit, exited nur mit started true, open-failed und start-timeout nur mit started false. alongside {program, expect}: ein zweites Terminal derselben Sitzung, gleich danach gestartet. needs 'helper': nur für Adapter, deren Terminals in einem Helfer laufen.",
+  "$comment": "Fälle der PTY-Konformitätssuite (technik/81, 115), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, repeat {text, times} (gibt text times-mal aus, endet mit 0), split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), cut {text, at} (schickt text in zwei Stücken, geteilt nach at UTF-16-Einheiten, auch mitten in einem Zeichen; wo die Plattform Bytes liefert, mitten in dessen UTF-8-Bytes), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht), unopenable (die PTY lässt sich nicht anlegen), never-starts (der Helfer meldet den Start nie), show-launch {args, probe} (bekommt args als Argumente und probe als Umgebungsvariable MINIMAP_PROBE und gibt aus: je Argument, dann Arbeitsordner, dann MINIMAP_PROBE in eckigen Klammern), tree {root, survivor} (terminal/25: startet einen Prozess, der hangup und terminate ignoriert, in eigener Prozessgruppe wie ein Job ('own-group') oder in der Gruppe der Shell wie claude hinter der Login-Shell ('same-group'), meldet 'survivor <PID>' und wartet; root 'stubborn': die Shell selbst ignoriert hangup und terminate). Schritte: waitStarted, write, resize [cols, rows], kill (Art), waitData (Text), waitExit, pause (ms), assertRunning, listen (Name, optional throws: der Zuhörer wirft), unlisten (Name), shutdown (PtyPort.shutdown; jedes Terminal muss noch im Aufruf geendet haben), passStartLimit (die Zeit bis zum Aufgeben eines Starts verstreicht), crashHelper (der Helfer endet unerwartet). Nach den Schritten wartet die Suite auf das Ende jedes Terminals (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), failedStart (exited mit Code ungleich 0, oder open-failed mit started false), output {contains, equals, whole (gleicht Byte für Byte dem, was das Programm schrieb; CR LF zählt als LF), noReplacement, wholeCodePoints}, treeEnds (terminal/25: der Prozess aus 'survivor <PID>' lebt spätestens 3 s nach dem Ende nicht mehr), rawKills ('none' oder 'once-per-mode': was beim Programm an Signalen oder Schließen ankam), listeners (je Name: exits, output). Für jedes Terminal gilt außerdem: keine Ausgabe nach dem Ende, kein Ende während einer Anmeldung an onExit, exited nur mit started true, open-failed und start-timeout nur mit started false. alongside {program, expect}: ein zweites Terminal derselben Sitzung, gleich danach gestartet. needs 'helper': nur für Adapter, deren Terminals in einem Helfer laufen; needs 'processes': nur für Treiber mit echten Prozessen.",
   "cases": [
     {
       "name": "started erfüllt sich mit true für ein laufendes Programm",
@@ -829,6 +829,90 @@
           "kind": "exited",
           "killed": true
         }
+      }
+    },
+    {
+      "name": "hangup beendet den ganzen Baum: auch einen Job in eigener Gruppe, der hangup und terminate ignoriert (terminal/25)",
+      "needs": "processes",
+      "program": {
+        "kind": "tree",
+        "root": "cooperative",
+        "survivor": "own-group"
+      },
+      "steps": [
+        {
+          "waitStarted": true
+        },
+        {
+          "waitData": "survivor"
+        },
+        {
+          "kill": "hangup"
+        }
+      ],
+      "expect": {
+        "exitCount": 1,
+        "exit": {
+          "kind": "exited",
+          "killed": true
+        },
+        "treeEnds": true
+      }
+    },
+    {
+      "name": "terminate beendet auch ein Kind in der Gruppe der Shell, das terminate ignoriert, wie claude hinter der Login-Shell (terminal/25)",
+      "needs": "processes",
+      "program": {
+        "kind": "tree",
+        "root": "cooperative",
+        "survivor": "same-group"
+      },
+      "steps": [
+        {
+          "waitStarted": true
+        },
+        {
+          "waitData": "survivor"
+        },
+        {
+          "kill": "terminate"
+        }
+      ],
+      "expect": {
+        "exitCount": 1,
+        "exit": {
+          "kind": "exited",
+          "killed": true
+        },
+        "treeEnds": true
+      }
+    },
+    {
+      "name": "force beendet den ganzen Baum, auch wenn die Shell selbst hangup und terminate ignoriert (terminal/25)",
+      "needs": "processes",
+      "program": {
+        "kind": "tree",
+        "root": "stubborn",
+        "survivor": "own-group"
+      },
+      "steps": [
+        {
+          "waitStarted": true
+        },
+        {
+          "waitData": "survivor"
+        },
+        {
+          "kill": "force"
+        }
+      ],
+      "expect": {
+        "exitCount": 1,
+        "exit": {
+          "kind": "exited",
+          "killed": true
+        },
+        "treeEnds": true
       }
     }
   ]

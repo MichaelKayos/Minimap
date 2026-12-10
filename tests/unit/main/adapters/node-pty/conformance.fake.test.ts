@@ -28,6 +28,8 @@ const scripts: ProgramHandlers<[FakePty], void> = {
     later(() => (pty.output(text.slice(at)), pty.exit()), 20)
   },
   stubborn: (_program, pty) => later(() => pty.output('ready')),
+  // Nur für Treiber mit echten Prozessen (`needs: processes`).
+  tree: still,
   'size-report': (_program, pty) =>
     later(() => {
       const [cols, rows] = pty.resized.at(-1) ?? [pty.request.cols, pty.request.rows]

@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import type { PtyExit } from '../../../../../src/main/ports/pty'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import { SESSION_KILL_AFTER_MS, unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import type { SessionProcesses } from '../../../../../src/main/adapters/node-pty/session-groups'
 
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
@@ -70,7 +71,8 @@ describe('PTY unter Unix (node-pty)', () => {
       ]
     ])
     await expect(pty.started).resolves.toBe(true)
-    expect(port.waitsForExitsOnQuit).toBe(false)
+    // terminal/25: Das Beenden der App wartet, bis die Terminals geendet haben.
+    expect(port.waitsForExitsOnQuit).toBe(true)
   })
 
   it('hält node-pty an und liest weiter, je Wechsel einmal; vor dem Beenden liest es weiter (terminal/42)', () => {
@@ -264,5 +266,133 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
     nodes[1]!.emit('exit', { exitCode: 0, signal: 1 })
     port.shutdown()
     expect(livingExits).toHaveLength(1)
+  })
+})
+
+/** Die Prozesse des Systems für den Adapter: welche Gruppen die Sitzung hat und was SIGKILL bekam. */
+function fakeProcesses(groups: readonly number[] = [500, 510]) {
+  const calls: { asked: number[]; askedNow: number[]; killed: Array<readonly number[]> } = {
+    asked: [],
+    askedNow: [],
+    killed: []
+  }
+  let answer!: () => void
+  const processes: SessionProcesses = {
+    groups(leader) {
+      calls.asked.push(leader)
+      return new Promise((resolve) => (answer = () => resolve(groups)))
+    },
+    groupsNow(leader) {
+      calls.askedNow.push(leader)
+      return groups
+    },
+    kill: (found) => void calls.killed.push(found)
+  }
+  return { processes, calls, answer: () => answer() }
+}
+
+/** Ein Terminal mit PID 500, wie node-pty es anlegt, und die Prozesse seiner Sitzung. */
+function setupSession() {
+  const node = fakeNodePty()
+  const spawn: NodePtySpawn = (...args) => Object.assign(node.spawn(...args), { pid: 500 })
+  const system = fakeProcesses()
+  const port = unixPty({ error: vi.fn(), info: vi.fn() }, spawn, system.processes)
+  const pty = port.spawn(request)
+  const exits: PtyExit[] = []
+  pty.onExit((exit) => exits.push(exit))
+  return { node, system, port, pty, exits }
+}
+
+describe('Prozessbaum unter Unix (terminal/25)', () => {
+  it('erst die Gruppen der Sitzung, dann SIGHUP an die Shell, nach 1 s SIGKILL an jede Gruppe', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, pty } = setupSession()
+      pty.kill('hangup')
+      expect(system.calls.asked).toEqual([500])
+      expect(node.calls.kill).toEqual([])
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(node.calls.kill).toEqual(['SIGHUP'])
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS - 1)
+      expect(system.calls.killed).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(system.calls.killed).toEqual([[500, 510]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('endet die Shell schon auf SIGHUP, bekommt die Sitzung trotzdem nach 1 s SIGKILL', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, pty, exits } = setupSession()
+      pty.kill('terminate')
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      node.emit('exit', { exitCode: 0, signal: 15 })
+      expect(exits).toMatchObject([{ kind: 'exited', killed: true }])
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
+      expect(system.calls.killed).toEqual([[500, 510]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('force: SIGKILL an die Shell und sofort an jede Gruppe, ohne zweites Mal nach 1 s', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, pty } = setupSession()
+      pty.kill('hangup')
+      pty.kill('force')
+      expect(system.calls.asked).toEqual([500])
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(node.calls.kill).toEqual(['SIGHUP', 'SIGKILL'])
+      expect(system.calls.killed).toEqual([[500, 510]])
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
+      expect(system.calls.killed).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('endet das Terminal von selbst, bleibt, was es gestartet hat: keine Prozessliste, kein SIGKILL', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, port } = setupSession()
+      node.emit('exit', { exitCode: 0 })
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS * 2)
+      port.shutdown()
+      expect(system.calls).toEqual({ asked: [], askedNow: [], killed: [] })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shutdown: Gruppen sofort, SIGHUP an die Shell, gleich danach SIGKILL an jede Gruppe, Ende host-lost', () => {
+    const { node, system, port, exits } = setupSession()
+    port.shutdown()
+    expect(system.calls.askedNow).toEqual([500])
+    expect(node.calls.kill).toEqual(['SIGHUP'])
+    expect(system.calls.killed).toEqual([[500, 510]])
+    expect(exits).toEqual([{ kind: 'host-lost' }])
+  })
+
+  it('shutdown wartet nicht auf die Sekunde einer beendeten Sitzung: Sie bekommt SIGKILL im Aufruf, nur einmal', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, port, pty } = setupSession()
+      pty.kill('hangup')
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      node.emit('exit', { exitCode: 0, signal: 1 })
+      port.shutdown()
+      expect(system.calls.killed).toEqual([[500, 510]])
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
+      expect(system.calls.killed).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
