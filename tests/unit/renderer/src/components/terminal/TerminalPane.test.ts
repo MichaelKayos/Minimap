@@ -8,9 +8,25 @@ import { session } from '@tests/unit/builders'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { terminal } from '@src/shared/contract/terminal'
 import { Failed } from '@src/shared/failure'
+import { explorer } from '@src/shared/contract/explorer'
+import type { ILink, ILinkProvider, ITerminalOptions } from '@xterm/xterm'
+import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
+import { useExplorerStore } from '@src/renderer/src/stores/explorer'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
-/** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
-const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
+/**
+ * xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal
+ * geschrieben wird, seine Optionen und die Link-Anbieter. `lines` ist der
+ * Puffer, eine Zelle je Zeichen.
+ */
+const xterm = vi.hoisted(() => ({
+  instances: [] as {
+    written: string[]
+    init: ITerminalOptions
+    linkProviders: ILinkProvider[]
+    lines: string[]
+  }[]
+}))
 
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
@@ -18,9 +34,31 @@ vi.mock('@xterm/xterm', () => ({
     rows = 24
     options: { cursorBlink?: boolean } = {}
     written: string[] = []
-    buffer = { active: { length: 0, getLine: () => undefined } }
-    constructor() {
+    linkProviders: ILinkProvider[] = []
+    lines: string[] = []
+    get buffer() {
+      const lines = this.lines
+      const lineOf = (text: string) => ({
+        isWrapped: false,
+        length: text.length,
+        getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1 }),
+        translateToString: (_trim?: boolean, start = 0, end?: number) => text.slice(start, end)
+      })
+      return {
+        active: {
+          length: lines.length,
+          getLine: (y: number) => (lines[y] === undefined ? undefined : lineOf(lines[y]))
+        }
+      }
+    }
+    readonly init: ITerminalOptions
+    constructor(init: ITerminalOptions) {
+      this.init = init
       xterm.instances.push(this)
+    }
+    registerLinkProvider(provider: ILinkProvider) {
+      this.linkProviders.push(provider)
+      return { dispose: (): void => void this.linkProviders.splice(this.linkProviders.indexOf(provider), 1) }
     }
     loadAddon(): void {}
     open(): void {}
@@ -136,5 +174,98 @@ describe('TerminalPane: Anhängen scheitert (sessions/50)', () => {
     })
     expect(asResult.join('')).toContain(`Öffnen nicht möglich: ${message}`)
     expect(asResult).toEqual(asRejection)
+  })
+})
+
+describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
+  /** Ein Terminal der Session `a` in der Umgebung `C:\\umgebung` (Windows); `files` sind die vorhandenen Dateien. */
+  async function mounted(fullscreen: boolean, files: string[] = ['src/foo.ts']) {
+    const api = createFakeApi()
+    api.answer(explorer.filesExist, (entries) => entries.map((entry) => files.includes(entry)))
+    const result = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen }, attach: true, api })
+    useEnvironmentStore().environment = { name: 'umgebung', path: 'C:\\umgebung' }
+    const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const reveal = vi.spyOn(useExplorerStore(), 'reveal')
+    await flushPromises()
+    const terminal = xterm.instances.at(-1)!
+    const linksAt = (y: number): Promise<ILink[] | undefined> =>
+      new Promise((done) => terminal.linkProviders[0]!.provideLinks(y, done))
+    return { ...result, terminal, showFile, reveal, linksAt }
+  }
+
+  const click = new MouseEvent('click')
+  const range = { start: { x: 1, y: 1 }, end: { x: 1, y: 1 } }
+
+  it('öffnet einen Dateipfad im Feld wie Cmd+P und zeigt die Datei im Explorer', async () => {
+    const { wrapper, terminal, showFile, reveal, linksAt } = await mounted(true)
+    terminal.lines = ['● Update(C:\\umgebung\\src\\foo.ts:12)']
+    const [link] = (await linksAt(1)) ?? []
+    expect(link?.text).toBe('C:\\umgebung\\src\\foo.ts:12')
+    link!.activate(click, link!.text)
+    await flushPromises()
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    expect(reveal).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    wrapper.unmount()
+  })
+
+  it('macht in der Kachel keine Links und öffnet nichts', async () => {
+    const { wrapper, api, terminal, showFile, linksAt } = await mounted(false)
+    terminal.lines = ['src/foo.ts']
+    expect(await linksAt(1)).toBeUndefined()
+    await terminal.init.linkHandler!.activate(click, 'file:///C:/umgebung/src/foo.ts', range)
+    await flushPromises()
+    expect(api.explorer.filesExist).not.toHaveBeenCalled()
+    expect(showFile).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('meldet den Link-Anbieter beim Abbau ab', async () => {
+    const { wrapper, terminal } = await mounted(true)
+    expect(terminal.linkProviders).toHaveLength(1)
+    wrapper.unmount()
+    expect(terminal.linkProviders).toHaveLength(0)
+  })
+
+  it('öffnet einen OSC-8-Link mit file:// in der Umgebung in der App, nie im System', async () => {
+    const { wrapper, api, terminal, showFile, reveal } = await mounted(true)
+    const handler = terminal.init.linkHandler!
+    expect(handler.allowNonHttpProtocols).toBe(true)
+    handler.activate(click, 'file:///C:/umgebung/src/foo.ts', range)
+    await flushPromises()
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    expect(reveal).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    for (const uri of ['file:///C:/Windows/win.ini', 'file:///C:/umgebung/src/weg.ts', 'mailto:a@example.com']) {
+      handler.activate(click, uri, range)
+    }
+    await flushPromises()
+    expect(showFile).toHaveBeenCalledOnce()
+    expect(api.app.openExternal).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('zeigt bei einem Dateilink keinen Tooltip, bei einem Web-Link sein Ziel', async () => {
+    const { wrapper, terminal } = await mounted(true)
+    const handler = terminal.init.linkHandler!
+    handler.hover!(new MouseEvent('mousemove'), 'file:///C:/umgebung/src/foo.ts', range)
+    await flushPromises()
+    expect(document.querySelector('.link-tip')).toBeNull()
+    handler.hover!(new MouseEvent('mousemove'), 'https://example.com/hilfe', range)
+    await flushPromises()
+    expect(document.querySelector('.link-tip')?.textContent?.trim()).toBe('https://example.com/hilfe')
+    handler.leave!(new MouseEvent('mouseleave'), 'https://example.com/hilfe', range)
+    wrapper.unmount()
+  })
+
+  it('öffnet Web-Links weiter über app.openExternal und fragt bei abweichendem Text', async () => {
+    const { wrapper, api, terminal } = await mounted(true)
+    terminal.lines = ['example.com/hilfe und Dokumentation']
+    const handler = terminal.init.linkHandler!
+    handler.activate(click, 'https://example.com/hilfe', { start: { x: 1, y: 1 }, end: { x: 17, y: 1 } })
+    expect(api.app.openExternal).toHaveBeenCalledExactlyOnceWith({ url: 'https://example.com/hilfe' })
+    handler.activate(click, 'https://evil.example.net/x', { start: { x: 23, y: 1 }, end: { x: 35, y: 1 } })
+    await flushPromises()
+    expect(api.app.openExternal).toHaveBeenCalledOnce()
+    expect(document.body.textContent).toContain('https://evil.example.net/x')
+    wrapper.unmount()
   })
 })

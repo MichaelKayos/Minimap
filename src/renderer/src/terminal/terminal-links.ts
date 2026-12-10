@@ -15,6 +15,15 @@ export function linkNamesTarget(text: string, uri: string): boolean {
   return [shown, `https://${shown}`, `http://${shown}`].some((candidate) => bare(candidate) === bare(uri))
 }
 
+/**
+ * Wohin ein Link des Programms (OSC 8) führt: ins Web (`http`, `https`), zu
+ * einer Datei (`file`, terminal/55) oder woandershin; das öffnet die App nicht.
+ */
+export function linkKindOf(uri: string): 'web' | 'file' | 'other' {
+  if (/^https?:\/\//i.test(uri)) return 'web'
+  return /^file:/i.test(uri) ? 'file' : 'other'
+}
+
 /** Das, was ein Bereich im Puffer zeigt. Spalten und Zeilen zählen ab 1, das Ende gehört dazu. */
 interface TextRange {
   start: { x: number; y: number }
