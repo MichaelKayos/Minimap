@@ -41,7 +41,7 @@ Dazu zwei Links auf `http://127.0.0.1:<port>/ziel`, einer ohne, einer mit `targe
   - Die Datei zur Laufzeit ändern (`<h1>` anders): Der Rahmen zeigt es ohne Zutun.
   - Englische Oberfläche: Umschalter und Leiste stehen englisch da (beim vorhandenen englischen Fall ergänzen).
 - [x] **2. Eigener Prozess?** Zweite Datei `Schleife.html` mit `<script>while(true){}</script>`. Sie öffnen, danach auf „Quelltext“ schalten und eine andere Datei öffnen. Geht das: Der Rahmen hat einen eigenen Prozess. Hängt das Fenster: Fall nicht einchecken, anhalten, Befund unter „Comments“ und den Nutzer fragen (Spec 5).
-- [ ] **3. Erst nur diesen Fall laufen lassen** (`npm run build:e2e`, dann `node tests/e2e/run.mjs --stage=…`; nachsehen, welche Stufe `minimap.e2e.mjs` fährt, und den Fall während der Arbeit mit `describe.only` eingrenzen, ohne das einzuchecken). Zeigt der Befund eine Lücke (WebRTC verbindet, `preconnect` erreicht den Lauscher): anhalten und den Nutzer fragen, bevor etwas gelockert oder als Grenze hingenommen wird (Spec 4.5).
+- [x] **3. Erst nur diesen Fall laufen lassen** (`npm run build:e2e`, dann `node tests/e2e/run.mjs --stage=…`; nachsehen, welche Stufe `minimap.e2e.mjs` fährt, und den Fall während der Arbeit mit `describe.only` eingrenzen, ohne das einzuchecken). Zeigt der Befund eine Lücke (WebRTC verbindet, `preconnect` erreicht den Lauscher): anhalten und den Nutzer fragen, bevor etwas gelockert oder als Grenze hingenommen wird (Spec 4.5).
 - [x] **4. ADR 0009 schreiben**, im Stil von `docs/adr/0003-…`: die Entscheidung in zwei Sätzen; warum (Agenten legen interaktive HTML-Dateien ab); die verworfenen Wege B und C aus Spec 3; was der Rahmen darf und was nicht; die Befunde aus Ticket 03 (Rechte des Schemas), Ticket 04 (`executeJavaScript`) und diesem Ticket (eigener Prozess, WebRTC, `preconnect`), jeweils mit dem, was gemessen wurde; die Grenzen aus Spec 4.4; `dns-prefetch` als nicht lokal prüfbar, mit `X-DNS-Prefetch-Control: off` als Vorkehrung. Datum der Entscheidung: 4. Dezember 2026.
 - [x] **5. Glossar:** unter „Für Entwickler“ den Begriff **Ticket** (der Vorschau) eintragen: was es ist, wie lange es gilt, im Code `preview-tickets.ts`; _Avoid_: Token, Schlüssel. Achtung: „Ticket“ heißt im Repo auch die Datei unter `.scratch/…/issues/`; der Eintrag sagt das.
 - [x] **6. `README.md` und `docs/user-flows.md`:** dort, wo die Vorschau beschrieben ist, HTML ergänzen (gerendert, ohne Netz, ohne Nachbardateien; Links nach außen über die Leiste).
@@ -50,7 +50,7 @@ Dazu zwei Links auf `http://127.0.0.1:<port>/ziel`, einer ohne, einer mit `targe
 
 ## Acceptance criteria
 
-- [ ] Der E2E-Fall ist grün und zählt am Lauscher keine Verbindung, die nicht über „Im Browser öffnen“ kam
+- [x] Der E2E-Fall ist grün und zählt am Lauscher keine Verbindung, die nicht über „Im Browser öffnen“ kam
 - [x] Im Rahmen gibt es keine Brücke der App
 - [x] Eine Endlosschleife in einer Datei friert die App nicht ein, oder der Befund steht im ADR und der Nutzer hat entschieden
 - [x] ADR 0009, Glossar, README und `docs/user-flows.md` sind ergänzt
@@ -95,3 +95,10 @@ E2E-Läufe (macOS, 9. Dezember 2026, abends):
 
 
 Nach dem Merge von `html-vorschau` (5c76463b, nichts Neues, „Already up to date“): `npm run check` zweimal rot, beide Male nur Unit-Tests mit Zeitgrenzen (Lauf 1: 5 Komponententests mit je ~1011 s Laufzeit; Lauf 2: 11 andere, Datei-Wächter, PTY-Konformität, Lint-Tests mit `Test timed out`). Der Rechner ging in der Nacht laut `pmset -g log` wiederholt in den Ruhezustand (DarkWake); derselbe Stand war vor dem Commit grün. Nachzuholen an einem wachen Rechner.
+
+**Entscheidung des Nutzers, 10. Dezember 2026: WebRTC bleibt als bekannte Grenze, mit Folgeticket.** Eingetragen in Spec 4.4/4.5 und ADR 0016 (mit Gründen und den geprüften Varianten: IP-Richtlinie, toter Proxy, vorgesetztes Skript). Der `test.fixme`-Fall zu WebRTC und seine Lauscher für TURN/STUN sind entfernt; der E2E-Fall prüft WebRTC nicht und sagt das im Kommentar. Folgeticket für eine saubere Sperre: [28](28-webrtc-in-der-html-vorschau-sperren.md) (`needs-triage`). Damit ist das erste Kriterium erfüllt: Der Fall zählt an seinen Lauschern (Netz, `preconnect`) keine Verbindung, die nicht über „Im Browser öffnen“ kam; WebRTC ist die benannte Ausnahme.
+
+Nachlauf am 10. Dezember 2026 (Rechner wach gehalten mit `caffeinate -di`): `npm run check` grün (5411 bestanden), `npm run quality:change -- --base 68f84120` grün, `npm run build:e2e` und Stufe `fake` grün (106 bestanden, 6 übersprungen), Stufe `englisch` grün. Die roten Läufe von vorher gingen damit auf den schlafenden Rechner zurück. Stufen `real` und `sprache` sowie `npm run check:full` nicht gelaufen (nur auf Anfrage), darum das Kriterium zu `check:full` offen.
+
+Offen für den Nutzer: `docs/clickdummy.html` von Hand durchklicken, allein und in der geteilten Ansicht (Schritt 7, letztes Kriterium). Solange das und `check:full` offen sind, bleibt das Ticket in seiner Spalte.
+

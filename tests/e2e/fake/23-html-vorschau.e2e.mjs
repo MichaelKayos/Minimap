@@ -1,4 +1,3 @@
-import { createSocket } from 'node:dgram'
 import { once } from 'node:events'
 import { rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -85,33 +84,7 @@ window.addEventListener('load', async () => {
 `
 }
 
-/** Eine Seite, die über WebRTC einen TURN-Server (TCP) und einen STUN-Server (UDP) ansprechen will. */
-function webrtcPage({ turn, stun }) {
-  return `<!doctype html>
-<h1>WebRTC</h1>
-<pre id="befund"></pre>
-<script>
-const befund = document.getElementById('befund')
-try {
-  const connection = new RTCPeerConnection({ iceServers: [
-    { urls: 'turn:127.0.0.1:${turn}?transport=tcp', username: 'a', credential: 'b' },
-    { urls: 'stun:127.0.0.1:${stun}' }
-  ] })
-  connection.createDataChannel('befund')
-  connection.createOffer()
-    .then((offer) => connection.setLocalDescription(offer))
-    .then(() => { befund.textContent = 'Angebot gesetzt' }, (error) => { befund.textContent = 'Fehler ' + error.name })
-} catch (error) {
-  befund.textContent = 'Fehler ' + error.name
-}
-</script>
-`
-}
-
-/**
- * Lauscher an 127.0.0.1, je Art des Versuchs einer, damit der Befund sagt, wer ihn erreichte:
- * TCP für Netz, `preconnect` und TURN, UDP für STUN. Gezählt wird jede Verbindung und jedes Paket.
- */
+/** Lauscher an 127.0.0.1 für Netz und `preconnect`; jede Verbindung zählt, mit dem Namen des Lauschers. */
 async function startListeners() {
   /** @type {string[]} */
   const contacts = []
@@ -129,15 +102,10 @@ async function startListeners() {
   }
   const netz = await tcp('netz')
   const preconnect = await tcp('preconnect')
-  const turn = await tcp('turn')
-  const stun = createSocket('udp4')
-  stun.on('message', () => contacts.push('stun udp'))
-  stun.bind(0, '127.0.0.1')
-  await once(stun, 'listening')
   return {
-    ports: { netz: netz.port, preconnect: preconnect.port, turn: turn.port, stun: stun.address().port },
+    ports: { netz: netz.port, preconnect: preconnect.port },
     contacts,
-    close: () => Promise.all([netz.close(), preconnect.close(), turn.close(), new Promise((done) => stun.close(() => done(undefined)))])
+    close: () => Promise.all([netz.close(), preconnect.close()])
   }
 }
 
@@ -183,6 +151,7 @@ nordlicht(({ openProject }) => {
           'srcdoc fetch: Fehler TypeError'
         ])
         // Auch `preconnect` und das eingebettete `iframe` haben keinen Lauscher erreicht.
+        // WebRTC prüft der Fall nicht: Es erreicht das Netz, eine bekannte Grenze (ADR 0016, Ticket dateien/28).
         await pause(2000)
         expect(listener.contacts).toEqual([])
 
@@ -226,25 +195,6 @@ nordlicht(({ openProject }) => {
         expect(page().url()).not.toContain('127.0.0.1')
       } finally {
         await external.restore()
-        await listener.close()
-        await rm(file, { force: true })
-      }
-    })
-
-    // Offen (Spec 4.5, ADR 0010): Electron 45 kennt `webrtc 'block'` nicht. Gemessen erreichen
-    // aus dem Rahmen ein STUN-Paket über UDP und eine Verbindung zum TURN-Server über TCP den
-    // Lauscher. Ob und wie das gesperrt wird, entscheidet der Nutzer; bis dahin steht der Fall aus.
-    test.fixme('WebRTC aus dem Rahmen erreicht keinen STUN- oder TURN-Server', async () => {
-      const file = join(project, 'Webrtc.html')
-      const listener = await startListeners()
-      await writeFile(file, webrtcPage(listener.ports))
-      try {
-        await openProject()
-        await openFile('Webrtc.html')
-        await expect(find('#befund', frame())).not.toBeEmpty()
-        await pause(2000)
-        expect(listener.contacts).toEqual([])
-      } finally {
         await listener.close()
         await rm(file, { force: true })
       }

@@ -95,6 +95,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 - Der Klick-Wächter für `target="_blank"` greift erst nach `did-frame-finish-load`; ein Klick davor geht verloren (Chromium verwirft ihn still).
 - Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet, wie bei einem Rechtsklick.
 - Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen still (4.3).
+- WebRTC ist nicht gesperrt: Ein Skript der Datei kann einen STUN- oder TURN-Server seiner Wahl ansprechen und dabei den Inhalt der Datei und die Adresse des Rechners verraten (4.5; Entscheidung des Nutzers, 10. Dezember 2026, Folgeticket 28).
 
 ### 4.5 Wie dicht „kein Netz“ ist
 
@@ -110,7 +111,7 @@ Bleibt eine dieser Lücken offen, steht sie mit Begründung im ADR, und der Nutz
 Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0016](../../../docs/adr/0016-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md)):
 
 - `preconnect` erreicht den Lauscher nicht. `dns-prefetch` löst im Netzprotokoll keinen Namen auf, auch ohne `X-DNS-Prefetch-Control: off`; eine Gegenprobe mit Auflösung fehlt.
-- **WebRTC ist offen:** Electron 45 kennt `webrtc 'block'` nicht. Aus dem Rahmen kommen ein STUN-Paket über UDP und eine TURN-Verbindung über TCP am Lauscher an. Die Richtlinie für WebRTC-Adressen allein hält TURN über TCP nicht auf; zusammen mit einem toten Proxy für die Standard-Session blieb an einer Adresse im lokalen Netz alles aus. Die Entscheidung des Nutzers steht aus.
+- **WebRTC ist offen:** Electron 45 kennt `webrtc 'block'` nicht. Aus dem Rahmen kommen ein STUN-Paket über UDP und eine TURN-Verbindung über TCP am Lauscher an. Die Richtlinie für WebRTC-Adressen allein hält TURN über TCP nicht auf; zusammen mit einem toten Proxy für die Standard-Session blieb an einer Adresse im lokalen Netz alles aus. Entscheidung des Nutzers, 10. Dezember 2026: als bekannte Grenze hingenommen (4.4); eine saubere Sperre sucht [Ticket 28](../issues/28-webrtc-in-der-html-vorschau-sperren.md). Geprüft und verworfen: `setWebRTCIPHandlingPolicy('default_public_interface_only')` (STUN aus, TURN über TCP kommt an), `'disable_non_proxied_udp'` allein (TURN über TCP kommt an), dieselbe Richtlinie mit totem Proxy für die Standard-Session (an einer Adresse im lokalen Netz kommt nichts an, an `127.0.0.1` TURN trotzdem; der Proxy gälte für die ganze Session), ein vorgesetztes Skript ohne `RTCPeerConnection` (ein `iframe srcdoc` hat sein eigenes).
 
 ## 5. Vom Umsetzenden zu klären
 
