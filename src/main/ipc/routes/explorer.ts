@@ -36,12 +36,15 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
       const environment = registry.environmentOf(sender)
       if (environment) parts.explorers.showExplorerFolders(environment.path, folders, sender)
     },
-    showMenu: ({ path, canInsert, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 }, sender) =>
+    showMenu: (
+      { path, canInsert, insertTitle, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 },
+      sender
+    ) =>
       showEntryMenu(
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, canOpenBeside, inPane, newSession, newSessionFiles },
+        { canInsert, insertTitle, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
     delete: ({ paths, permanent }, sender) =>

@@ -13,8 +13,8 @@
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
-import type { Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { sessionName, type PromptFeature } from '../../../shared/workflow/prompt'
+import type { Ticket, WorkflowEpic, WorkflowSnapshot } from '../../../shared/workflow/model'
+import { sessionName, type PromptEpic, type PromptFeature } from '../../../shared/workflow/prompt'
 import { ticketEntry, type SessionTemplate } from '../../../shared/workflow/templates'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
@@ -340,6 +340,35 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     }
   }
 
+  /**
+   * „Neue Session in diesem Epic“ (workflow-board/57): gleich eine Session mit
+   * dem Epic und seinen nicht eingestellten Features im Prompt, ohne Dialog,
+   * mit den gemerkten Optionen und der Standard-Vorlage für „Session im Epic“.
+   * Sie hängt an nichts: Der Sessions-Reiter kennt keine Epics (Entscheidung 14).
+   * Ein nicht eingetragenes Epic hat die ID als Titel und keine Beschreibung.
+   */
+  async function startEpicSession(id: string, choice?: TemplateChoice): Promise<void> {
+    const template = choice?.template ?? workflowTemplates.defaultTemplate('epic-session')
+    if (!state.config || !template) return
+    const epic = epicSubject(id, state.config.epics)
+    try {
+      const prompt = workflowTemplates.promptOf(choice ?? { template }, { kind: 'epic', epic })
+      if (choice?.withOptions) return newSessions.openDialog({ name: epic.title, prompt })
+      const { choices } = await api.newSession.form()
+      await newSessions.startNewSession({ ...choices, folder: '', name: epic.title, prompt })
+    } catch (error) {
+      reportError('Session im Epic starten', error)
+      notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
+    }
+  }
+
+  /** Das Epic mit seinen nicht eingestellten Features; ohne Eintrag mit der ID als Titel. */
+  function epicSubject(id: string, epics: readonly WorkflowEpic[]): PromptEpic {
+    const listed = epics.find((one) => one.id === id) ?? { title: id, description: '' }
+    const features = state.features.filter((one) => one.epic === id && !one.sunset)
+    return { id, title: listed.title, description: listed.description, features }
+  }
+
   return {
     follow,
     startQuestion,
@@ -349,6 +378,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     startTicketSession,
     startFeatureSession,
     startBoardSession,
+    startEpicSession,
     startSetupSession,
     openCreated
   }

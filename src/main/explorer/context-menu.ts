@@ -24,7 +24,14 @@ export async function showEntryMenu(
   parts: EntryMenuParts,
   environmentPath: AbsolutePath,
   entry: EntryPath,
-  { canInsert, canOpenBeside, inPane, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
+  {
+    canInsert,
+    insertTitle,
+    canOpenBeside,
+    inPane,
+    newSession,
+    newSessionFiles
+  }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: Page
 ): Promise<void> {
   const { files, host, system } = parts
@@ -69,6 +76,7 @@ export async function showEntryMenu(
     contents,
     entryMenuItems(messages(), host, {
       canInsert,
+      insertTitle,
       canOpenBeside,
       inPane,
       newSession,

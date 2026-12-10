@@ -110,6 +110,7 @@ export const board: Pick<
       menu: {
         label: (title) => `Actions for epic ${title}`,
         open: 'Open',
+        startSession: 'New session in this epic',
         newFeature: 'New feature in it …',
         assign: 'Assign features …',
         edit: 'Edit epic …',

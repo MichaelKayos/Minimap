@@ -8,8 +8,10 @@ import { loadTerminalFont } from './composables/use-terminal-font'
 import { terminalDrawingFor } from './terminal/terminal-look'
 import './styles.css'
 import './sessions/status.css'
+import { keepDotPulsesInStep } from './sessions/pulse-sync'
 
 followLanguage(api)
+keepDotPulsesInStep(document)
 // Gleich beim Start: Die Schrittliste zeigt sich erst mit der Schrift der Terminals (T12).
 void loadTerminalFont(terminalDrawingFor(api.host).font)
 // Fehler der Oberfläche gehen ins Protokoll des Hauptprozesses (A15).

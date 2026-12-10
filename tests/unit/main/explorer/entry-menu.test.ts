@@ -44,6 +44,12 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
     ])
   })
 
+  it('nennt die aktive Session, in die eingefügt wird (app-rahmen/39)', () => {
+    expect(labels({ insertTitle: 'Startseite entwerfen' })[0]).toBe('In „Startseite entwerfen“ einfügen')
+    expect(labels({ insertTitle: 'Startseite entwerfen' }, 'en')[0]).toBe('Insert into “Startseite entwerfen”')
+    expect(labels({})[0]).toBe('In Session einfügen')
+  })
+
   it('nennt bei mehreren markierten Dateien deren Zahl (session-templates/10)', () => {
     expect(labels({ newSession: true, newSessionFiles: 3 })[1]).toBe('Neue Session mit 3 Dateien…')
     expect(labels({ newSession: true, newSessionFiles: 3 }, 'en')[1]).toBe('New Session with 3 Files…')

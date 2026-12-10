@@ -238,6 +238,32 @@ describe('FilePreview', () => {
       expect(wrapper.get('[role="alert"]').text()).toBe('Ließ sich nicht öffnen: Kein Programm')
     })
 
+    it('sperrt den Knopf mit „Wird geöffnet …“, solange das Standardprogramm startet', async () => {
+      const { wrapper, api } = await open({ kind: 'none' })
+      let finish: (reason: string | null) => void = () => undefined
+      api.preview.openFile.mockReturnValue(new Promise<string | null>((resolve) => (finish = resolve)))
+      const button = () => wrapper.get('.nothing button')
+      await button().trigger('click')
+      expect(button().attributes('disabled')).toBeDefined()
+      expect(button().attributes('aria-busy')).toBe('true')
+      expect(button().text()).toBe('Wird geöffnet …')
+      await button().trigger('click')
+      expect(api.preview.openFile).toHaveBeenCalledTimes(1)
+      finish(null)
+      await flushPromises()
+      expect(button().attributes('disabled')).toBeUndefined()
+      expect(button().attributes('aria-busy')).toBeUndefined()
+      expect(button().text()).toBe('Im Standardprogramm öffnen')
+    })
+
+    it('sperrt auch den Knopf im Hinweis bei nur dem Anfang einer Datei', async () => {
+      const { wrapper, api } = await open(text('Anfang', 'h1', true))
+      api.preview.openFile.mockReturnValue(new Promise(() => undefined))
+      await wrapper.get('p.banner button').trigger('click')
+      expect(wrapper.get('p.banner button').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('p.banner button').text()).toBe('Wird geöffnet …')
+    })
+
     it('weist bei nur dem Anfang einer Datei darauf hin und bietet kein Textfeld', async () => {
       const { wrapper, api } = await open(text('Anfang', 'h1', true))
       expect(wrapper.get('p.banner').text()).toContain('nur der Anfang')

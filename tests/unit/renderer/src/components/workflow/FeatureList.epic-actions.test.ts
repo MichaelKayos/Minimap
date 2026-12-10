@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { mountWithApp } from '@tests/unit/mount'
 import { snapshot } from '@tests/unit/builders'
@@ -8,6 +8,7 @@ import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 
 const titles = {
@@ -47,7 +48,7 @@ const choose = async (label: string) => {
 }
 
 describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
-  it('bietet Öffnen, Neues Feature darin, Features zuordnen, Epic bearbeiten und Epic löschen', async () => {
+  it('bietet Öffnen, Neue Session, Neues Feature darin, Features zuordnen, Epic bearbeiten und Epic löschen', async () => {
     const { wrapper } = await mountList()
     const button = more(wrapper, 1)
     expect(button.attributes('aria-label')).toBe('Aktionen für Epic Welt')
@@ -55,6 +56,7 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
     await button.trigger('click')
     expect(labels()).toEqual([
       'Öffnen',
+      'Neue Session in diesem Epic',
       'Neues Feature darin …',
       'Features zuordnen …',
       'Epic bearbeiten …',
@@ -64,6 +66,14 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
     expect(entries().at(-1)!.classList.contains('danger')).toBe(true)
     // Der ⋯-Knopf liegt neben der Karte, nicht darin.
     expect(button.element.closest('button.epic-card')).toBeNull()
+  })
+
+  it('„Neue Session in diesem Epic“ startet eine Session im Epic (workflow-board/57)', async () => {
+    const { wrapper } = await mountList()
+    const start = vi.spyOn(useWorkflowBoardStore(), 'startEpicSession').mockResolvedValue()
+    await more(wrapper, 1).trigger('click')
+    await choose('Neue Session in diesem Epic')
+    expect(start).toHaveBeenCalledWith('welt')
   })
 
   it('öffnet das Epic, legt darin ein Feature an, ordnet zu, bearbeitet und löscht', async () => {
@@ -94,12 +104,12 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
     expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'delete', id: 'welt' })
   })
 
-  it('bietet einem nicht eingetragenen Epic Öffnen und Eintragen und sagt auf der Karte, wie man es einträgt', async () => {
+  it('bietet einem nicht eingetragenen Epic Öffnen, Neue Session und Eintragen und sagt auf der Karte, wie man es einträgt', async () => {
     const { wrapper } = await mountList()
     const index = cards(wrapper).length - 1
     expect(cards(wrapper)[index]!.text()).toContain('Öffnen, um es einzutragen')
     await more(wrapper, index).trigger('click')
-    expect(labels()).toEqual(['Öffnen', 'Eintragen …'])
+    expect(labels()).toEqual(['Öffnen', 'Neue Session in diesem Epic', 'Eintragen …'])
     await choose('Eintragen …')
     expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'register', id: 'aussenwelt' })
   })
@@ -108,7 +118,7 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
     const { wrapper } = await mountList()
     const card = cards(wrapper)[0]!.get('button.epic-card')
     await card.trigger('contextmenu', { clientX: 30, clientY: 30 })
-    expect(entries()).toHaveLength(5)
+    expect(entries()).toHaveLength(6)
     expect(card.classes()).toContain('menu-open')
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
@@ -116,7 +126,7 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
 
     ;(card.element as HTMLElement).focus()
     await card.trigger('keydown', { key: 'F10', shiftKey: true })
-    expect(entries()).toHaveLength(5)
+    expect(entries()).toHaveLength(6)
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(document.activeElement).toBe(card.element)

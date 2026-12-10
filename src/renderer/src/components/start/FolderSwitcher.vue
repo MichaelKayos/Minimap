@@ -21,12 +21,14 @@ import {
 } from '../../../../shared/commands'
 import type { Environment, RecentEnvironment } from '../../../../shared/environment'
 import { api } from '../../app/api'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { useGitBranchStore } from '../../stores/git-branch'
 import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
 
 const props = defineProps<{ environment: Environment }>()
 
@@ -91,16 +93,34 @@ async function show(focus: 'current' | 'last' | undefined): Promise<void> {
   focusItem(focus === 'last' ? all.length - 1 : Math.max(0, current))
 }
 
+/** Ein anderer Ordner öffnet sich oder der Ordnerdialog ist offen; beides meldet der Aufruf erst am Ende. */
+const busy = ref(false)
+/** Das Öffnen scheiterte: ein Hinweis unter dem Knopf, bis er geschlossen wird. */
+const failure = ref<ReadableError>()
+
+async function run(action: () => Promise<void>): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  failure.value = undefined
+  try {
+    await action()
+  } catch (error) {
+    failure.value = readableError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
 function openRecent(entry: Environment): void {
   hide(true)
   if (entry.path === props.environment.path) return
-  void api.environments.openBeside(entry.path)
+  void run(() => api.environments.openBeside(entry.path))
 }
 
 const runs: Handlers<FolderMenuCommandId, void> = {
   'folder-choose': () => {
     hide(true)
-    void api.environments.chooseBeside()
+    void run(() => api.environments.chooseBeside())
   },
   'folder-start-page': () => {
     hide(true)
@@ -119,14 +139,26 @@ const runs: Handlers<FolderMenuCommandId, void> = {
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
+      :aria-busy="busy"
       @click="open ? hide(false) : show(undefined)"
       @keydown="onToggleKey"
     >
       <BrandLogo />
       <bdi class="name truncate">{{ environment.name }}</bdi>
-      <span v-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
+      <span v-if="busy" class="busy-word" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        {{ t.start.opening }}
+      </span>
+      <span v-else-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
       <AppIcon name="right" class="small chevron" />
     </button>
+    <div v-if="failure" class="failure" role="alert">
+      <p>{{ t.start.openFailed(failure.text) }}</p>
+      <ErrorDetails :error="failure" />
+      <button type="button" class="button quiet" @click="failure = undefined">
+        {{ t.environment.view.closeNotice }}
+      </button>
+    </div>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
       <div class="label" aria-hidden="true">{{ title('folder-recent') }}</div>
       <button
@@ -216,6 +248,51 @@ const runs: Handlers<FolderMenuCommandId, void> = {
   font-size: var(--text-s);
   font-weight: 400;
   letter-spacing: 0;
+}
+
+.busy-word {
+  display: inline-flex;
+  flex: 0 100 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.busy-word .spinner {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+
+.failure {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: var(--text-m);
+  background: var(--red-bg);
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+  -webkit-app-region: no-drag;
+}
+
+.failure p {
+  margin: 0;
 }
 
 .chevron {

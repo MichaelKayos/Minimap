@@ -112,6 +112,7 @@ export const board = {
       menu: {
         label: (title: string) => `Aktionen für Epic ${title}`,
         open: 'Öffnen',
+        startSession: 'Neue Session in diesem Epic',
         newFeature: 'Neues Feature darin …',
         assign: 'Features zuordnen …',
         edit: 'Epic bearbeiten …',

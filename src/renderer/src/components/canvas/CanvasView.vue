@@ -41,6 +41,7 @@ import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/con
 import { api } from '../../app/api'
 import { canvasSlots } from '../../frame/pane-slots'
 import { useDomEvent } from '../../composables/use-dom-event'
+import { useExternalOpen } from '../../composables/use-external-open'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
@@ -277,6 +278,14 @@ const edit = createTextEdit({
 // Ruhte die Datei, kommt vorgemerkter Text jetzt ins Dokument.
 watch(canvas.canEdit, (can) => can && edit.resume())
 
+const externalOpen = useExternalOpen()
+/** Hinweis über der Fläche, solange eine Datei im Standardprogramm aufgeht oder wenn es nicht ging. */
+const openBanner = computed(() => {
+  if (externalOpen.opening.value) return { role: 'status', busy: true, text: t.value.files.preview.opening }
+  const reason = externalOpen.failure.value
+  return reason ? { role: 'alert', busy: undefined, text: t.value.files.preview.openFailed(reason) } : undefined
+})
+
 provide(canvasContextKey, {
   theme,
   uid,
@@ -284,7 +293,7 @@ provide(canvasContextKey, {
   file: (path) => files.value[path]?.preview,
   resolved: (path) => files.value[path]?.path,
   image: (path) => images.value[path],
-  openFile: (path) => void api.preview.openFile(path).catch(() => undefined),
+  openFile: (path) => void externalOpen.open(path),
   editable: () => editable.value,
   edit,
   resizeStart: (id) => {
@@ -684,6 +693,9 @@ onBeforeUnmount(() => {
         <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">
           {{ action.label }}
         </button>
+      </p>
+      <p v-if="openBanner" class="canvas-banner notice-banner" :role="openBanner.role" :aria-busy="openBanner.busy">
+        {{ openBanner.text }}
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />

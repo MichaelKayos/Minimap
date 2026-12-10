@@ -86,6 +86,10 @@ export const settings = {
         description: 'Neues Feature mit mir klären, Spezifikation und erste Tickets schreiben.'
       },
       'feature-testen': { name: 'Feature testen', description: 'Ich teste das Feature und schicke, was mir auffällt.' },
+      'neue-session-epic': {
+        name: 'Neue Session',
+        description: 'Schlichte Session im Kontext des Epics und seiner Features; wartet auf meinen Auftrag.'
+      },
       'idee-zu-feature': {
         name: 'Idee zu Feature',
         description: 'Idee mit mir ausarbeiten, dann Feature mit Spezifikation und Tickets anlegen.'
@@ -205,6 +209,7 @@ export const settings = {
         'new-bug': 'Neuer Bug',
         'new-feature': 'Neues Feature',
         'feature-session': 'Session im Feature',
+        'epic-session': 'Session im Epic',
         session: 'Session ohne Feature'
       } satisfies Record<TemplateEntry, string>,
       offer: (entry: string) => `An „${entry}“ anbieten`,

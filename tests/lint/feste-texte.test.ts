@@ -130,6 +130,11 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: '**/prompt.ts',
     text: 'Zurück heißt: Setze im Frontmatter',
     why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)'
+  },
+  {
+    file: '**/prompt.ts',
+    text: 'noch keine Features',
+    why: 'Text für claude: Epic ohne Features in der ersten Nachricht (workflow-board/57)'
   }
 ]
 

@@ -31,15 +31,34 @@ describe('insertTarget', () => {
     expect(insertTarget(both, ready)).toBe('b')
   })
 
-  it('wählt nichts, wenn das aktive Feld eine Datei zeigt', () => {
-    const ready = new Set(['a'])
-    const withFile = split(single('p1', terminal('a')), 'p1', 'right', 'p2', file)
-    expect(insertTarget(withFile, ready)).toBeUndefined()
-    expect(insertTarget(activate(withFile, 'p1'), ready)).toBe('a')
+  // Ist das aktive Feld eine Datei oder Leseansicht, bleibt die aktive Session
+  // die, die zuletzt aktiv war (app-rahmen/39, Nacharbeit 2026-12-10).
+  it('wählt bei einer Datei im aktiven Feld die zuletzt aktive Session der Anordnung', () => {
+    const ready = new Set(['a', 'b'])
+    const three = split(
+      split(single('p1', terminal('a')), 'p1', 'right', 'p2', terminal('b')),
+      'p2',
+      'right',
+      'p3',
+      file
+    )
+    expect(insertTarget(three, ready, 'a')).toBe('a')
+    expect(insertTarget(three, ready, 'b')).toBe('b')
+    expect(insertTarget(activate(three, 'p1'), ready, 'b')).toBe('a')
   })
 
-  it('wählt nichts, wenn das aktive ältere Feld eine Datei zeigt, auch wenn das andere ein Terminal hat', () => {
-    const view = activate(split(single('p1', file), 'p1', 'right', 'p2', terminal('b')), 'p1')
-    expect(insertTarget(view, new Set(['b']))).toBeUndefined()
+  it('wählt ohne zuletzt aktive Session nur die einzige bedienbare', () => {
+    const withFile = split(single('p1', terminal('a')), 'p1', 'right', 'p2', file)
+    expect(insertTarget(withFile, new Set(['a']))).toBe('a')
+    expect(insertTarget(withFile, new Set(['a']), 'weg')).toBe('a')
+    expect(insertTarget(withFile, new Set())).toBeUndefined()
+    const two = split(split(single('p1', terminal('a')), 'p1', 'right', 'p2', terminal('b')), 'p2', 'right', 'p3', file)
+    expect(insertTarget(two, new Set(['a', 'b']))).toBeUndefined()
+    expect(insertTarget(two, new Set(['a', 'b']), 'weg')).toBeUndefined()
+  })
+
+  it('wählt nichts, wenn das aktive Terminal nicht bedienbar ist, auch wenn ein anderes es ist', () => {
+    const both = split(single('p1', terminal('a')), 'p1', 'right', 'p2', terminal('b'))
+    expect(insertTarget(both, new Set(['a']), 'a')).toBeUndefined()
   })
 })
