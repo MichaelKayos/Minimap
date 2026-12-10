@@ -399,7 +399,7 @@ async function save(): Promise<void> {
           <small id="workflow-session-target-hint">{{ t.workflow.config.targetHint }}</small>
         </div>
         <div class="toggle-row">
-          <label class="toggle">
+          <label class="toggle check-toggle">
             <input
               type="checkbox"
               :checked="draft.ticketSession"
@@ -408,10 +408,12 @@ async function save(): Promise<void> {
             />
             {{ t.workflow.config.ticketSession }}
           </label>
-          <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
+          <small id="workflow-ticket-session-hint" class="toggle-hint check-hint">{{
+            t.workflow.config.ticketSessionHint
+          }}</small>
         </div>
         <div class="toggle-row">
-          <label class="toggle">
+          <label class="toggle check-toggle">
             <input
               type="checkbox"
               :checked="draft.featureSession"
@@ -420,7 +422,7 @@ async function save(): Promise<void> {
             />
             {{ t.workflow.config.featureSession }}
           </label>
-          <small id="workflow-feature-session-hint" class="toggle-hint">{{
+          <small id="workflow-feature-session-hint" class="toggle-hint check-hint">{{
             t.workflow.config.featureSessionHint
           }}</small>
         </div>
@@ -653,24 +655,5 @@ async function save(): Promise<void> {
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
-}
-
-.workflow-config .toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.workflow-config .toggle input {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-}
-
-.workflow-config small.toggle-hint {
-  padding-left: 24px;
-  line-height: 1.5;
 }
 </style>

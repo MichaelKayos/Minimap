@@ -85,21 +85,7 @@ function filterTitle(status: SessionStatus): string {
   color: var(--text);
 }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-color, var(--muted));
-}
-
 .counts strong {
   font-variant-numeric: tabular-nums;
-}
-
-/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

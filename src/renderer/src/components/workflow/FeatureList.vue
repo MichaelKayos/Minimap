@@ -270,7 +270,7 @@ useWindowKey(onKey)
           <!-- Entscheidung 20: Was dich braucht, ist immer auf dem ersten Bildschirm genannt. -->
           <p v-if="needsYou.length" class="needs-line">
             <span class="chip status-needs-you">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ t.workflow.features.epics.needsLine(needsYou.length) }}</span>
             </span>
             <span class="names">
@@ -486,13 +486,6 @@ useWindowKey(onKey)
   align-items: center;
   gap: 8px;
   white-space: nowrap;
-}
-
-.needs-line .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
 }
 
 .needs-line .names {

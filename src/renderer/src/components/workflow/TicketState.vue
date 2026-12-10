@@ -148,9 +148,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 .state .status-dot {
   width: 8px;
   height: 8px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 .state.none {
@@ -182,11 +179,5 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
   color: var(--muted);
   text-decoration: none;
   cursor: default;
-}
-
-@media (forced-colors: active) {
-  .state .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

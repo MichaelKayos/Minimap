@@ -137,7 +137,7 @@ describe('SessionTree', () => {
       style: '--depth:0;'
     })
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot status-dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
     )
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
@@ -152,7 +152,7 @@ describe('SessionTree', () => {
       style: '--depth:1;'
     })
     expect(rowHtml(html, 'data-key="s:a"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title">Titel a<\/span> <span class="dot" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title">Titel a<\/span> <span class="dot status-dot" aria-hidden="true"> <\/span> <\/li>$/
     )
 
     // Ohne Kinder: kein Pfeil, kein aria-expanded; Subagents im Namen.
@@ -164,7 +164,7 @@ describe('SessionTree', () => {
     })
     expect(child).not.toHaveProperty('aria-expanded')
     expect(rowHtml(html, 'data-key="s:b"')).toContain(
-      '<span class="chevron" aria-hidden="true"> </span> <span class="title">Titel b</span> <span class="dot" aria-hidden="true"> </span> </li>'
+      '<span class="chevron" aria-hidden="true"> </span> <span class="title">Titel b</span> <span class="dot status-dot" aria-hidden="true"> </span> </li>'
     )
 
     // „Ohne Ticket“: Überschrift mit Tooltip, ohne Punkt.
@@ -245,7 +245,7 @@ describe('SessionTree', () => {
       'aria-label': 'Baum, 1 braucht dich'
     })
     expect(rowHtml(html, 'data-key="f:baum"')).toContain(
-      '<span class="title" title="Baum">Baum</span> <span class="dot status-needs-you" aria-hidden="true"> </span> </li>'
+      '<span class="title" title="Baum">Baum</span> <span class="dot status-dot status-needs-you" aria-hidden="true"> </span> </li>'
     )
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toContain(
       '<span class="title" title="01 Eins"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> </li>'

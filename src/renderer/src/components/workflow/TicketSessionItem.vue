@@ -78,7 +78,5 @@ function open(): void {
 .session-state .status-dot {
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 </style>

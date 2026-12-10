@@ -113,24 +113,10 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
   font-variant-numeric: tabular-nums;
 }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
-}
-
 .result-count {
   margin-left: auto;
   color: var(--muted);
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
-}
-
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>
