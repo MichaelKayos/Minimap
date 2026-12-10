@@ -336,7 +336,7 @@ export function featureInfo(
   const description = fieldText(frontmatter, 'description')
   // Das Epic steht nur im Frontmatter (workflow-board/48).
   const epic = fieldText(frontmatter, 'epic').trim()
-  // Sessions am Feature selbst (sessions/51), wie `sessions:` im Ticket.
+  // Sessions am Feature selbst (sessions/54), wie `sessions:` im Ticket.
   const sessions = [...new Set(readList(frontmatterField(frontmatter, 'sessions')))]
   return { title: title || fallback, description, sunset, sunsetReason, epic, sessions }
 }

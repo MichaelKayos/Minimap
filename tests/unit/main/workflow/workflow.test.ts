@@ -20,7 +20,7 @@ import { createWorkflowReader, resolveRoot } from '@src/main/workflow/read'
 import { createSerially, type BoardState, type BoardWrite } from '@src/main/workflow/board'
 import { checkReference } from '@src/main/workflow/entries'
 import { createFeature } from '@src/main/workflow/write-feature'
-import { assignEpic, editFeature, linkFeatureSession } from '@src/main/workflow/write-spec'
+import { assignEpic, editFeature, linkFeatureSession, unlinkFeatureSession } from '@src/main/workflow/write-spec'
 import { setFeatureSunset } from '@src/main/workflow/write-sunset'
 import { createTicket, updateTicket } from '@src/main/workflow/write-ticket'
 
@@ -688,7 +688,7 @@ describe('Feature bearbeiten', () => {
   })
 })
 
-describe('Session ans Feature (sessions/51)', () => {
+describe('Session ans Feature (sessions/54)', () => {
   const specOf = (id: string): Promise<string> => readFile(join(environment, '.scratch', id, 'spec.md'), 'utf8')
 
   it('ergänzt sessions: auf dem Stand beim Schreiben, auch nach einer Änderung von außen', async () => {
@@ -712,6 +712,22 @@ describe('Session ans Feature (sessions/51)', () => {
       reason: 'gone'
     })
     expect(await linkFeatureSession(write(), { feature: '../b', sessionId: 's-1' })).toEqual({
+      kind: 'refused',
+      reason: 'outside'
+    })
+  })
+
+  it('löst eine Session wieder (sessions/55): unter allen IDs, ohne spec.md nichts zu tun', async () => {
+    await put('.scratch/a/spec.md', '---\ntitle: "Alpha"\nsessions: ["s-1","alt","s-2"]\n---\n\n# Alpha\n')
+    await readWorkflow(environmentFiles, environment, '.scratch')
+    expect(await unlinkFeatureSession(write(), { feature: 'a', sessionIds: ['s-9', 'alt', 's-1'] })).toEqual({
+      kind: 'saved'
+    })
+    expect(await specOf('a')).toBe('---\ntitle: "Alpha"\nsessions: ["s-2"]\n---\n\n# Alpha\n')
+    await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
+    await readWorkflow(environmentFiles, environment, '.scratch')
+    expect(await unlinkFeatureSession(write(), { feature: 'b', sessionIds: ['s-1'] })).toEqual({ kind: 'saved' })
+    expect(await unlinkFeatureSession(write(), { feature: '../b', sessionIds: ['s-1'] })).toEqual({
       kind: 'refused',
       reason: 'outside'
     })

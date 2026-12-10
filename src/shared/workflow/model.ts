@@ -185,7 +185,7 @@ export interface Feature {
   epic: string
   /**
    * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
-   * `spec.md`, sessions/51), ohne Doppelte; leer ohne die Zeile.
+   * `spec.md`, sessions/54), ohne Doppelte; leer ohne die Zeile.
    */
   sessions: string[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
@@ -225,6 +225,11 @@ export type TicketChange =
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
   | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+  /**
+   * Löst eine Session vom Ticket (sessions/55), unter allen ihren IDs (heutige
+   * und frühere). Die Spalte bleibt; wird die Liste leer, fällt das Feld weg.
+   */
+  | { kind: 'unlinkSession'; sessionIds: string[] }
   /**
    * Setzt den Status von Hand (workflow-board/43). Ein Kommentar hinter dem
    * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.

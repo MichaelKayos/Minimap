@@ -4,7 +4,7 @@ export interface TicketLink {
   stage?: string | undefined
 }
 
-/** Das Feature, an das eine neue Session selbst kommt (sessions/51): seine ID. */
+/** Das Feature, an das eine neue Session selbst kommt (sessions/54): seine ID. */
 interface FeatureLink {
   feature: string
 }
@@ -35,7 +35,7 @@ export interface DialogPreset {
   /**
    * Ohne Ticket-Block verknüpfen: mit einem Ticket, wie der Start aus „Neues
    * Feature“ (session-templates/11), oder mit einem Feature, wie „Neue Session“
-   * im Board (sessions/51).
+   * im Board (sessions/54).
    */
   link?: SessionLink | undefined
 }

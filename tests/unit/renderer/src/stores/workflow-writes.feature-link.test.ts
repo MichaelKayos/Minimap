@@ -13,10 +13,10 @@ beforeEach(() => {
   workflow.snapshot = snapshot({ features: [feature({ id: 'alpha', title: 'Alpha', path: '.scratch/alpha' })] })
 })
 
-describe('Session ans Feature (sessions/51)', () => {
+describe('Session ans Feature (sessions/54)', () => {
   it('schreibt über den Hauptprozess und zeigt die Session sofort am Feature', async () => {
     fakeApi().workflow.linkFeatureSession.mockResolvedValue({ kind: 'saved' })
-    expect(await useWorkflowWritesStore().linkFeatureSession('alpha', 's-1')).toBe(true)
+    expect(await useWorkflowWritesStore().relinkSession('s-1', { feature: 'alpha' })).toBe(true)
     expect(fakeApi().workflow.linkFeatureSession).toHaveBeenCalledWith({ feature: 'alpha', sessionId: 's-1' })
     expect(workflow.features[0]!.sessions).toEqual(['s-1'])
     expect(useNoticesStore().items.map(({ text }) => text)).toContain('Die Session ist jetzt mit Alpha verknüpft.')
@@ -40,7 +40,7 @@ describe('Session ans Feature (sessions/51)', () => {
 
   it('ein unbekanntes Feature: nichts geschrieben, nichts gemerkt', async () => {
     const writes = useWorkflowWritesStore()
-    expect(await writes.linkFeatureSession('fehlt', 's-3')).toBe(false)
+    expect(await writes.relinkSession('s-3', { feature: 'fehlt' })).toBe(false)
     fakeApi().workflow.linkFeatureSession.mockResolvedValue({ kind: 'refused', reason: 'gone' })
     expect(await writes.writeLink({ feature: 'fehlt', sessionId: 's-3' })).toBe(false)
     expect(writes.failedLinks).toEqual([])

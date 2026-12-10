@@ -9,7 +9,7 @@ import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
-import { editFeatureSpec, featureInfo, ISSUE_FILE, setField, ticketLocation } from './markdown'
+import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField, ticketLocation } from './markdown'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
 import { joinPath, relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
@@ -173,7 +173,7 @@ export function featureShape(
 }
 
 /**
- * Die neue `spec.md`, wenn eine Session ans Feature selbst kommt (sessions/51):
+ * Die neue `spec.md`, wenn eine Session ans Feature selbst kommt (sessions/54):
  * die ID in `sessions:`, sonst bleibt alles. Ohne Datei entsteht eine mit
  * Titel, Beschreibung und der Liste. `undefined`, wenn die Session schon dort steht.
  */
@@ -193,4 +193,17 @@ export function linkedSessionSpec(
   }
   const { sessions } = featureInfo('', current)
   return sessions.includes(sessionId) ? undefined : setField(current, 'sessions', [...sessions, sessionId])
+}
+
+/**
+ * Die neue `spec.md`, wenn eine Session vom Feature selbst gelöst wird
+ * (sessions/55): ohne ihre IDs in `sessions:`; wird die Liste leer, fällt die
+ * Zeile weg. `undefined`, wenn keine der IDs dort steht oder es keine Datei gibt.
+ */
+export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly string[]): string | undefined {
+  if (current === undefined) return undefined
+  const { sessions } = featureInfo('', current)
+  const rest = sessions.filter((id) => !sessionIds.includes(id))
+  if (rest.length === sessions.length) return undefined
+  return rest.length ? setField(current, 'sessions', rest) : removeField(current, 'sessions')
 }

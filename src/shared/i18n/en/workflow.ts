@@ -685,6 +685,7 @@ export const workflow: Messages['workflow'] = {
     addReference: (path) => `link ${path}`,
     removeReference: (path) => `remove the link to ${path}`,
     linkSession: 'link the session',
+    unlinkSession: 'unlink the session',
     status: (word: string) => `set the status to "${word}"`
   },
   pending: {
@@ -870,10 +871,16 @@ export const workflow: Messages['workflow'] = {
   links: {
     linkTo: 'Link to ticket or feature …',
     linked: (id) => `The session is now linked to ${id}.`,
+    unlinked: 'The session is no longer linked.',
+    unlinkFailed: 'The previous link could not be removed.',
     pending: (count) => (count === 1 ? '1 link is still pending.' : `${count} links are still pending.`),
     discard: 'Discard',
     link: 'Link …',
     pickTitle: 'Link to ticket or feature',
+    changeTitle: 'Change link',
+    change: 'Change link …',
+    current: (where) => `Now: ${where}`,
+    unlink: 'Remove link',
     pickHint: 'The session is added to the ticket or feature; a ticket keeps its column.',
     filter: 'Filter tickets and features',
     none: 'No active feature in this folder.',

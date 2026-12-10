@@ -4,8 +4,9 @@
  * suchen“ und darunter die Sessions des Ordners als Baum. Zeilen zeigen nur
  * den Status-Punkt; das Wort steht im `aria-label` und im Tooltip. Ein Klick
  * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü.
- * Eine Session ohne Ticket und Feature lässt sich auf eine Feature- oder
- * Ticket-Zeile ziehen und hängt danach dort (sessions/51).
+ * Eine oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen
+ * und hängt danach dort, auf „Ohne Ticket“ an nichts mehr (sessions/54,
+ * sessions/55); „Verknüpfen …“ im Kontextmenü öffnet die Auswahl.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
@@ -50,6 +51,7 @@ import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
+import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
@@ -88,6 +90,8 @@ const collapsed = ref(new Set<string>())
 const openFolds = ref(new Set<string>())
 /** Die Zeile mit dem wandernden Tabindex. */
 const focusKey = ref<string>()
+/** Die Session, für die „Verknüpfen …“ offen ist (sessions/55). */
+const linking = ref<string>()
 /** Die Session, die sich zuletzt nicht öffnen ließ: Ihre Zeile zeigt den Grund. */
 const failedId = ref<string>()
 /** Zählt die Fehlschläge, damit Vorleser auch einen wiederholten melden. */
@@ -162,7 +166,7 @@ function draggableSession(row: TreeRow): boolean {
   return canOpen(session) || terminals.openIds.includes(session.id)
 }
 
-/** Zum Verknüpfen ziehbar: eine Session ohne Ticket und Feature, die in keinem Feld steht (sessions/51). */
+/** Zum Verknüpfen ziehbar: eine oberste Session, die in keinem Feld steht (sessions/54, sessions/55). */
 const linkableSession = (row: TreeRow): boolean => linkableRow(row) && !inFieldRow(row)
 
 /** Nur Sessions tragen das Attribut; Überschriften nicht. Ziehbar an den Rand eines Feldes oder zum Verknüpfen. */
@@ -524,6 +528,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
     },
     'session-archive': () => void archive(session, title),
     'session-ticket': () => ticket && emit('open-ticket', ticket),
+    'session-link': () => (linking.value = session.id),
     'session-resume': () => resume(session),
     'session-stop': () => void sessionMenu.stop(session)
   })
@@ -706,6 +711,9 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       :label="menuView.label"
       @close="closeMenu"
     />
+    <Teleport v-if="linking" to="body">
+      <LinkTicketDialog :session-id="linking" @close="linking = undefined" />
+    </Teleport>
   </div>
 </template>
 

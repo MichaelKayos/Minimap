@@ -71,6 +71,7 @@ describe('applyTicketChange', () => {
       'revive',
       'stage',
       'status',
+      'unlinkSession',
       'wontfix'
     ])
   })

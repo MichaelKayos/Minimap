@@ -22,7 +22,9 @@ const state: SessionMenuState = {
   startBlocked: undefined,
   stop: {},
   stopping: false,
-  ticket: false
+  ticket: false,
+  linked: false,
+  linkable: false
 }
 const runs = {
   'session-open': vi.fn(),
@@ -30,6 +32,7 @@ const runs = {
   'session-rename': vi.fn(),
   'session-archive': vi.fn(),
   'session-ticket': vi.fn(),
+  'session-link': vi.fn(),
   'session-resume': vi.fn(),
   'session-stop': vi.fn()
 }

@@ -1,16 +1,20 @@
 <script setup lang="ts">
 /**
  * „Mit Ticket oder Feature verknüpfen“: je Feature dieses Ordners das Feature
- * selbst (sessions/51) und seine offenen Tickets. Ein Klick verknüpft; Enter
- * im Filter nimmt den ersten Treffer. Die Spalte des Tickets bleibt
- * (`writes.linkSession`, `writes.linkFeatureSession`).
+ * selbst (sessions/54) und seine offenen Tickets. Ein Klick verknüpft; Enter
+ * im Filter nimmt den ersten Treffer. Hängt die Session schon, heißt der
+ * Dialog „Verknüpfung ändern“, nennt die jetzige und bietet „Verknüpfung
+ * lösen“; ein Klick hängt dann um (sessions/55). Die Spalte eines Tickets
+ * bleibt (`writes.relinkSession`).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { statusLabel, statusTitle } from '../../workflow/ticket-words'
-import { anyLinkable, firstLinkable, linkGroups } from '../../workflow/link-ticket'
+import { anyLinkable, firstLinkable, linkGroups, sessionOwners } from '../../workflow/link-ticket'
+import { featureTitle } from '../../workflow/ticket-view'
+import type { SessionLink } from '../../sessions/dialog-preset'
 import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -27,6 +31,15 @@ const busy = ref(false)
 const groups = computed(() => linkGroups(board.features, board.tickets, props.sessionId, query.value))
 const anyOpen = computed(() => anyLinkable(board.features))
 
+/** Wo die Session jetzt hängt, als „Alpha #02“ oder „Alpha“. */
+const current = computed(() =>
+  sessionOwners([props.sessionId], board.tickets, board.features).map((owner) => {
+    if ('feature' in owner) return featureTitle(board.features, owner.feature)
+    const found = board.tickets.find(({ path }) => path === owner.path)
+    return found ? `${featureTitle(board.features, found.feature)} #${found.number}` : owner.path
+  })
+)
+
 async function linkWith(write: () => Promise<boolean>): Promise<void> {
   if (busy.value) return
   busy.value = true
@@ -38,8 +51,9 @@ async function linkWith(write: () => Promise<boolean>): Promise<void> {
   }
 }
 
-const link = (path: string): Promise<void> => linkWith(() => writes.linkSession(path, props.sessionId))
-const linkFeature = (id: string): Promise<void> => linkWith(() => writes.linkFeatureSession(id, props.sessionId))
+const relink = (target?: SessionLink): Promise<void> => linkWith(() => writes.relinkSession(props.sessionId, target))
+const link = (path: string): Promise<void> => relink({ path })
+const linkFeature = (id: string): Promise<void> => relink({ feature: id })
 
 function linkFirst(): void {
   const first = firstLinkable(groups.value)
@@ -49,7 +63,12 @@ function linkFirst(): void {
 </script>
 
 <template>
-  <WorkflowDialog :title="t.workflow.links.pickTitle" @close="emit('close')" @submit="linkFirst">
+  <WorkflowDialog
+    :title="current.length ? t.workflow.links.changeTitle : t.workflow.links.pickTitle"
+    @close="emit('close')"
+    @submit="linkFirst"
+  >
+    <p v-if="current.length" class="current">{{ t.workflow.links.current(current.join(', ')) }}</p>
     <p class="hint">{{ t.workflow.links.pickHint }}</p>
     <input
       v-if="anyOpen"
@@ -93,6 +112,9 @@ function linkFirst(): void {
       </ul>
     </section>
     <template #actions>
+      <button v-if="current.length" type="button" class="button quiet unlink" :disabled="busy" @click="relink()">
+        {{ t.workflow.links.unlink }}
+      </button>
       <button type="button" class="button quiet" @click="emit('close')">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
@@ -104,6 +126,14 @@ function linkFirst(): void {
 /* Das Feld selbst wie alle (styles/fields.css), hier volle Breite. */
 .filter {
   width: 100%;
+}
+
+.current {
+  margin: 0;
+}
+
+.unlink {
+  margin-right: auto;
 }
 
 .empty {

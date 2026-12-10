@@ -177,7 +177,7 @@ describe('Start nach „Neues Ticket“', () => {
 describe('Start an Features', () => {
   it('„Neue Session“ im Board startet die Standard-Vorlage oder die gewählte', async () => {
     await useWorkflowBoardStore().startBoardSession('alpha')
-    // Danach hängt die Session am Feature selbst (sessions/51).
+    // Danach hängt die Session am Feature selbst (sessions/54).
     expect(started).toHaveBeenLastCalledWith(
       expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' }),
       { feature: 'alpha' }

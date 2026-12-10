@@ -2,7 +2,7 @@
  * Regeln von „Mit Ticket oder Feature verknüpfen“ (`LinkTicketDialog`) ohne
  * Vue: welche Features und offenen Tickets der Dialog nach Feature gruppiert
  * anbietet, was der Filter trifft und was Enter nimmt. Je Feature steht das
- * Feature selbst vor seinen Tickets (sessions/51).
+ * Feature selbst vor seinen Tickets (sessions/54).
  */
 import { isOpenWork } from '../../../shared/workflow/board'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
@@ -67,4 +67,28 @@ export function firstLinkable(groups: readonly LinkGroup[]): LinkChoice | undefi
   if (group.offerFeature) return { kind: 'feature', id: group.feature.id }
   const ticket = group.tickets[0]
   return ticket && { kind: 'ticket', path: ticket.path }
+}
+
+/** Ein Ort, an dem eine Session hängt oder hängen soll: ein Ticket (`path`) oder ein Feature (`feature`). */
+type LinkPlace = { path: string } | { feature: string }
+
+/**
+ * Wo eine Session jetzt hängt (sessions/55): jedes Ticket und Feature, das
+ * eine ihrer IDs führt (heutige und frühere), Tickets zuerst.
+ */
+export function sessionOwners(
+  ids: readonly string[],
+  tickets: readonly Pick<Ticket, 'path' | 'sessions'>[],
+  features: readonly Pick<Feature, 'id' | 'sessions'>[]
+): LinkPlace[] {
+  const holds = (sessions: readonly string[]): boolean => sessions.some((id) => ids.includes(id))
+  return [
+    ...tickets.filter(({ sessions }) => holds(sessions)).map(({ path }) => ({ path })),
+    ...features.filter(({ sessions }) => holds(sessions)).map(({ id }) => ({ feature: id }))
+  ]
+}
+
+/** Derselbe Ort? */
+export function samePlace(a: LinkPlace, b: LinkPlace): boolean {
+  return 'feature' in a ? 'feature' in b && a.feature === b.feature : 'path' in b && a.path === b.path
 }

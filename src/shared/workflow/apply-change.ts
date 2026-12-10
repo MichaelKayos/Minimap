@@ -13,6 +13,7 @@ import {
   archiveTicket,
   changeStatus,
   removeCriterion,
+  removeField,
   reopenTicket,
   resolveTicket,
   restoreTicket,
@@ -69,6 +70,7 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
     case 'archive':
     case 'criterion':
     case 'linkSession':
+    case 'unlinkSession':
     case 'removeCriterion':
     case 'removeReference':
     case 'reopen':
@@ -163,6 +165,12 @@ function linkSession({ config, ticket, text }: ChangeContext, { sessionId, stage
   return { text: move ? setField(next, 'stage', stage) : next }
 }
 
+function unlinkSession({ ticket, text }: ChangeContext, { sessionIds }: ChangeOf<'unlinkSession'>): Applied {
+  const rest = ticket.sessions.filter((id) => !sessionIds.includes(id))
+  if (rest.length === ticket.sessions.length) return { text }
+  return { text: rest.length ? setField(text, 'sessions', rest) : removeField(text, 'sessions') }
+}
+
 function moveToStage({ config, ticket, text }: ChangeContext, stage: string): Applied {
   const refusal = moveRefusal(ticket, stage, config)
   // Geschlossene und archivierte wie bisher als `column`; `triage` mit eigenem Grund.
@@ -195,7 +203,8 @@ const changeHandlers: ChangeHandlers = {
   addReference: (context, { path }) => addReference(context, path),
   removeReference: (context, { path }) => removeReference(context, path),
   status: (context, { status }) => setManualStatus(context, status),
-  linkSession
+  linkSession,
+  unlinkSession
 }
 
 /**
