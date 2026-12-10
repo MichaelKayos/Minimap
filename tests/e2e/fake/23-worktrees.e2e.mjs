@@ -11,7 +11,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, holdKey, releaseKey, test, e2eRoot } from '../support/harness.mjs'
+import { Key, expect, find, holdKey, inPage, keys, releaseKey, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { backToGrid, project } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
@@ -29,6 +29,9 @@ nordlicht(({ openProject }) => {
     let createdMinimap = false
     /** Wie Git Ordner nennt: unter Windows mit `/`. */
     const gitPath = (path) => path.replaceAll('\\', '/')
+    /** Was das Terminal des Starts zeigt, als Text. */
+    const shownInStartTerminal = () =>
+      inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')
     const tileOf = (name) => find(`//article[.//h2[normalize-space(.)="${name}"]]`)
     let agents
 
@@ -173,7 +176,10 @@ nordlicht(({ openProject }) => {
       await find('button*=Session starten', picker).click()
 
       await expect(find('dialog[open]')).not.toBeAttached()
-      await expect(find('.start-steps')).not.toBeAttached()
+      // Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen in den Worktree.
+      await waitUntil(async () => (await shownInStartTerminal()).includes('Vertraust du diesem Ordner?'))
+      await keys('j')
+      await expect(find('.start-terminal')).not.toBeAttached()
       // Die neue Session arbeitet im Worktree: Die Kopfzeile nennt ihn.
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
@@ -345,7 +351,12 @@ nordlicht(({ openProject }) => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true')
       await find('.raster .new-card .new-session').click()
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
-      await expect(find('.start-steps')).not.toBeAttached()
+      // Ein Schnellstart ohne Auftrag: Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen.
+      await expect(find('.start-terminal')).toBeVisible()
+      await waitUntil(async () => (await shownInStartTerminal()).includes('Vertraust du diesem Ordner?'))
+      await keys('j')
+      await expect(find('.start-terminal')).not.toBeAttached()
+      await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })
