@@ -50,7 +50,7 @@ function dismiss(): void {
 
 <template>
   <div v-if="showHint" class="setup-hint">
-    <span class="setup-hint-text">{{ t.setup.hint.text }}</span>
+    <span class="setup-hint-text truncate">{{ t.setup.hint.text }}</span>
     <button type="button" class="button quiet setup-hint-action" @click="open = true">{{ t.setup.hint.action }}</button>
     <button
       type="button"
@@ -75,12 +75,6 @@ function dismiss(): void {
   margin-left: auto;
   color: var(--muted);
   font-size: var(--text-s);
-}
-
-.setup-hint-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .setup-hint-action,

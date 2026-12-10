@@ -31,6 +31,13 @@
   stroke-width: 1.3;
 }
 
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
 .visually-hidden {
   position: absolute;

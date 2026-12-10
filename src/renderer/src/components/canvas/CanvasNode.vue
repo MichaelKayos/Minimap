@@ -71,7 +71,7 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
     />
     <template v-if="isGroup">
       <div v-if="background" class="group-background" :style="backgroundStyle"></div>
-      <div v-if="node.label" class="group-label" :title="node.label">{{ node.label }}</div>
+      <div v-if="node.label" class="group-label truncate" :title="node.label">{{ node.label }}</div>
     </template>
     <template v-else>
       <CanvasShape :shape="look.shape" :width="node.width" :height="node.height" />
@@ -227,10 +227,7 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
   position: relative;
   max-width: 100%;
   padding: 8px 14px;
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Die Anschlüsse sind 1 px groß und messen die Enden der Kanten; der Punkt zum Greifen hängt daran. */

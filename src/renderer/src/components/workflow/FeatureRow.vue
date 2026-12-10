@@ -31,7 +31,7 @@ const attention = computed(() => workflow.attentionOf(props.feature.id))
       </span>
       <span v-if="feature.description" class="description">{{ feature.description }}</span>
       <span v-if="epic" class="in-epic">{{ t.workflow.features.epics.inEpic }} <b>{{ epic }}</b></span>
-      <span class="path">{{ feature.path }}/</span>
+      <span class="path truncate">{{ feature.path }}/</span>
     </span>
     <span class="progress">
       <EpicChips :attention="attention" />
@@ -127,12 +127,9 @@ const attention = computed(() => workflow.attentionOf(props.feature.id))
 }
 
 .path {
-  overflow: hidden;
   color: var(--hidden);
   font-family: var(--mono);
   font-size: var(--text-s);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* Bei der Suche: in welchem Epic das Feature liegt. */

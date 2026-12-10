@@ -204,7 +204,7 @@ onMounted(() => {
         <button type="button" class="button quiet cancel" @click="dismiss">
           {{ nothingToChoose ? t.environment.picker.close : t.environment.picker.cancel }} <kbd>Esc</kbd>
         </button>
-        <span class="selection" aria-live="polite">
+        <span class="selection truncate" aria-live="polite">
           <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
         </span>
         <template v-if="!nothingToChoose">
@@ -358,11 +358,8 @@ onMounted(() => {
 .selection {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Die vier Seiten brechen nur gemeinsam um, nie ein Knopf allein. */

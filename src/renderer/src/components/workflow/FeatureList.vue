@@ -396,7 +396,7 @@ useWindowKey(onKey)
             :attention="sumsOf(epicFeatures, input)"
             @toggle="toggle('epics')"
           >
-            <p class="section-note">{{ t.workflow.features.epics.sectionNote }}</p>
+            <p class="section-note truncate">{{ t.workflow.features.epics.sectionNote }}</p>
             <ul class="card-list">
               <li v-for="card in cards" :key="card.id">
                 <EpicRow :card="card" />
@@ -558,10 +558,7 @@ useWindowKey(onKey)
 
 .section-note {
   margin: 0 0 12px;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-m);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 </style>

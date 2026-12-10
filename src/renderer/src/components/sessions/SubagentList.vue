@@ -32,11 +32,13 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <p v-if="compact && subagents?.length" class="subagents compact" :title="subagentTooltip(subagents)">{{ summary }}</p>
+  <p v-if="compact && subagents?.length" class="subagents compact truncate" :title="subagentTooltip(subagents)">
+    {{ summary }}
+  </p>
   <ul v-else-if="subagents?.length" class="subagents" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->
-      <bdi class="name" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
+      <bdi class="name truncate" :title="subagentName(subagent)">{{ subagentName(subagent) }}</bdi>
       <span class="state" :class="`subagent-${subagent.status}`" :title="t.environment.subagents.status">
         {{ subagentLabel(subagent.status) }}
       </span>
@@ -57,9 +59,6 @@ const summary = computed(() => {
 /* In der Kachel eine Zeile, die sich kürzt: Die Kachel wächst nicht mit der Zahl der Subagents. */
 .subagents.compact {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* In der Kachel: eingerückt, dreieinhalb Zeilen. Die angeschnittene zeigt, dass mehr folgt. */
@@ -78,9 +77,6 @@ li {
 
 .name {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .state {

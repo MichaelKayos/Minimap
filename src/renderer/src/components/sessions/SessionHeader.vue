@@ -98,7 +98,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
             <rect x="2" y="3" width="12" height="10" rx="1.5" />
             <path d="m4.5 6 2 2-2 2m4 0h3" />
           </svg>
-          <bdi>{{ titleText }}</bdi>
+          <bdi class="truncate">{{ titleText }}</bdi>
         </h1>
         <p class="facts">
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
@@ -189,12 +189,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
-}
-
-.title bdi {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .facts {

@@ -37,7 +37,7 @@ const canLink = computed(() => state.value?.kind === 'offer')
     @click.stop="workflow.openTicketOfSession(sessionId)"
   >
     <AppIcon name="board" />
-    <span class="feature">{{ featureTitle(ticket.feature) }}</span>
+    <span class="feature truncate">{{ featureTitle(ticket.feature) }}</span>
     <span class="number">#{{ ticket.number }}</span>
   </button>
   <span
@@ -108,9 +108,6 @@ const canLink = computed(() => state.value?.kind === 'offer')
 .feature {
   min-width: 0;
   max-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .number {

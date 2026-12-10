@@ -33,11 +33,11 @@ const label = computed(() => {
       @click="startup.openTroubleshooting()"
     >
       <AppIcon name="warning" class="small" />
-      <span>{{ t.environment.background.claudeUnavailable }}</span>
+      <span class="truncate">{{ t.environment.background.claudeUnavailable }}</span>
     </button>
     <p v-else class="working" :data-task="startup.running[0]">
       <span class="indicator spinner" aria-hidden="true"></span>
-      <span>{{ label }}</span>
+      <span class="truncate">{{ label }}</span>
     </p>
   </div>
 </template>
@@ -73,13 +73,6 @@ const label = computed(() => {
 .working {
   padding: 0 4px;
   color: var(--muted);
-}
-
-.working span:last-child,
-.claude-warning span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* Rot wie Fehler, nicht Amber: Amber heißt „braucht dich“ (DESIGN.md). */

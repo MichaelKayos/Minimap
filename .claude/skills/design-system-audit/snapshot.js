@@ -13,7 +13,7 @@
     'display', 'width', 'height', 'min-height', 'padding', 'margin', 'gap', 'background-color', 'background-image',
     'border-top', 'border-bottom', 'border-radius', 'font-size', 'font-family', 'font-weight', 'line-height',
     'letter-spacing', 'color', 'opacity', 'cursor', 'outline-offset', 'stroke-width', 'stroke-linecap',
-    'align-items', 'flex-direction', 'overflow-wrap', 'appearance'
+    'align-items', 'flex-direction', 'overflow-wrap', 'appearance', 'overflow', 'white-space', 'text-overflow'
   ]
   const now = {}
   document.querySelectorAll(selectors).forEach((element, index) => {

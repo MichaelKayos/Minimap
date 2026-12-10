@@ -112,7 +112,7 @@ describe('FeatureList mit Epics: Übersicht', () => {
     expect(html).toMatch(
       /id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/
     )
-    expect(html.match(/class="section-note"/g)).toHaveLength(1)
+    expect(html.match(/class="section-note truncate"/g)).toHaveLength(1)
     expect(html).toContain('Thematisch zusammengehörige Features')
     expect(html).not.toContain('Ohne Epic')
   })

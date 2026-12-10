@@ -108,8 +108,8 @@ function showStartPage(): void {
       @keydown="onToggleKey"
     >
       <BrandLogo />
-      <bdi class="name">{{ environment.name }}</bdi>
-      <span v-if="branch" class="branch" :title="texts.branch(branch)">{{ branch }}</span>
+      <bdi class="name truncate">{{ environment.name }}</bdi>
+      <span v-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
       <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
@@ -201,21 +201,15 @@ function showStartPage(): void {
   flex: 0 1 auto;
   min-width: 3ch;
   max-width: 28ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .branch {
   flex: 0 100 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--hidden);
   font-size: var(--text-s);
   font-weight: 400;
   letter-spacing: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .chevron {
