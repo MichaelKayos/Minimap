@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für next() aus src/shared/terminal/terminal-lifecycle.ts (technik/129). Jeder Fall beginnt ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ein Zeitgeber ist eine Wirkung (set-timer, clear-timer), sein Ablauf ein Ereignis (timeout). Fenster sind Zahlen (owner), PTYs die Nummern aus spawn. Start-Terminals (claude --bg im Fenster, terminal/29) haben eigene PTY-Nummern; ihr Fenster und ihre Nummer des Starts heißen owner und requestId.",
+  "about": "Fälle für next() aus src/shared/terminal/terminal-lifecycle.ts (technik/129). Jeder Fall beginnt ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ein Zeitgeber ist eine Wirkung (set-timer, clear-timer), sein Ablauf ein Ereignis (timeout). Fenster sind Zahlen (owner), PTYs die Nummern aus spawn. Start-Terminals (claude --bg im Fenster, terminal/29) haben eigene PTY-Nummern; ihr Fenster und ihre Nummer des Starts heißen owner und requestId. Shells (Terminals ohne Claude, terminal/42) haben eigene PTY-Nummern; ihr Fenster und ihre Nummer heißen owner und shellId, sie lösen nie changed aus.",
   "invariant": "Nie zwei Prozesse, die in eine Session schreiben: Nach jedem Schritt jedes Falls hat jede Session höchstens eine PTY, angehängt oder endend.",
   "cases": [
     {
@@ -2666,6 +2666,584 @@
         "attached": [],
         "ending": [],
         "starts": []
+      }
+    },
+    {
+      "note": "Shell (terminal/42): öffnen ohne Startmarke und ohne changed; nur ihr Fenster tippt und ändert die Größe; ihr Ende geht ans Fenster",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "PS> "
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 1,
+              "data": "PS> "
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "ls\r"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 1,
+              "data": "ls\r"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-resize",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": [
+            {
+              "kind": "resize",
+              "pty": 1,
+              "size": {
+                "cols": 100,
+                "rows": 30
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-resize",
+            "owner": 2,
+            "shellId": "a",
+            "size": {
+              "cols": 100,
+              "rows": 30
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            }
+          },
+          "effects": [
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "shell-exit",
+              "pty": 1,
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": false
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "spät"
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": [],
+        "shells": []
+      }
+    },
+    {
+      "note": "Shell: dieselbe Nummer im selben Fenster öffnet nur einmal; ein anderes Fenster hat eigene Nummern",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 2,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "x"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell endet mit dem Bereich ihres Fensters: hangup, nach 3 s force; Ausgabe und Eingabe gehen nicht mehr; ihr Ende meldet niemandem etwas",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 2,
+            "shellId": "b",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 1,
+            "data": "logout"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 129,
+              "signal": 1,
+              "beforeOutput": false,
+              "killed": true
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 2,
+            "shellId": "b",
+            "data": "y"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell: Nach dem Neuladen öffnet dieselbe Nummer neu, während die alte noch endet",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach-window",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-write",
+            "owner": 1,
+            "shellId": "a",
+            "data": "x"
+          },
+          "effects": [
+            {
+              "kind": "write",
+              "pty": 2,
+              "data": "x"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "output",
+            "pty": 2,
+            "data": "PS> "
+          },
+          "effects": [
+            {
+              "kind": "show",
+              "pty": 2,
+              "data": "PS> "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shell, die das harte Beenden überlebt: erst ab dem Start die Frist, dann force, nach 1 s wartet niemand mehr, nach 5 s verloren",
+      "steps": [
+        {
+          "event": {
+            "type": "shell-open",
+            "owner": 1,
+            "shellId": "a",
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach-all"
+          },
+          "effects": [
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "force"
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "give-up",
+              "ms": 1000
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "lost",
+              "ms": 5000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "force"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "give-up"
+          },
+          "effects": [
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "timeout",
+            "pty": 1,
+            "timer": "lost"
+          },
+          "effects": [
+            {
+              "kind": "lost",
+              "pty": 1
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": false
+            }
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [],
+        "ending": [],
+        "starts": [],
+        "shells": []
       }
     }
   ]

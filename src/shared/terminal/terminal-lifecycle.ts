@@ -4,8 +4,8 @@
  * erscheint und wie die App einen Prozess beendet (bitten, nach 3 s hart
  * beenden, nach 1 s nicht mehr warten, nach 5 s als verloren aufgeben). Keine
  * Zeit und kein Node: Ein Zeitgeber ist eine Wirkung, sein Ablauf ein Ereignis.
- * Das gilt auch fürs Start-Terminal (`claude --bg` im Fenster), mit eigener
- * Nummer. Der Hauptprozess führt nur die Wirkungen aus, an einer Stelle:
+ * Das gilt auch fürs Start-Terminal (`claude --bg` im Fenster) und für die
+ * Shell (ein Terminal ohne Claude, terminal/42), je mit eigener Nummer. Der Hauptprozess führt nur die Wirkungen aus, an einer Stelle:
  * `src/main/terminal/terminals.ts` (technik/129, terminal/29).
  *
  * Invariante: Je Session gibt es höchstens einen Prozess, der in sie schreibt,
@@ -146,16 +146,29 @@ interface Detached {
   readonly ending: Ending
 }
 
+/** Ein Terminal ohne Session, das seinem Fenster gehört: Start-Terminal oder Shell. */
+interface Owned {
+  readonly owner: number
+  readonly started: boolean
+  /** Ab der Bitte zu enden. */
+  readonly ending?: Ending
+}
+
 /**
  * Ein Start-Terminal: `claude --bg` im Fenster, bevor es eine Session gibt.
- * Je Fenster läuft eine Nummer des Starts höchstens einmal.
+ * Je Fenster läuft eine Nummer des Starts höchstens einmal. Endet er, oder gibt
+ * die App ihn verloren, endet der Start mit einem Ergebnis.
  */
-interface Start {
-  readonly owner: number
+interface Start extends Owned {
   readonly requestId: number
-  readonly started: boolean
-  /** Ab der Bitte zu enden. Endet er, oder gibt die App ihn verloren, endet der Start mit einem Ergebnis. */
-  readonly ending?: Ending
+}
+
+/**
+ * Eine Shell (terminal/42): ein Terminal ohne Claude im Fenster. Je Fenster
+ * läuft eine Nummer höchstens einmal; sie endet mit dem Bereich des Fensters.
+ */
+interface Shell extends Owned {
+  readonly shellId: string
 }
 
 export interface Lifecycle {
@@ -169,9 +182,11 @@ export interface Lifecycle {
   readonly ending: Readonly<Record<string, Detached>>
   /** Die Start-Terminals, laufende und endende, nach PTY. */
   readonly starts: Readonly<Record<string, Start>>
+  /** Die Shells, offene und endende, nach PTY. */
+  readonly shells: Readonly<Record<string, Shell>>
 }
 
-export const noTerminals: Lifecycle = { nextId: 1, attaching: {}, attached: {}, ending: {}, starts: {} }
+export const noTerminals: Lifecycle = { nextId: 1, attaching: {}, attached: {}, ending: {}, starts: {}, shells: {} }
 
 export type LifecycleEvent =
   /** Das Fenster beginnt, die Session anzuhängen; die kurze ID fehlt noch. */
@@ -203,9 +218,13 @@ export type LifecycleEvent =
   | { readonly type: 'start-close'; readonly owner: number; readonly requestId: number }
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
   | { readonly type: 'start-stop'; readonly pty: number }
+  /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, geschieht nichts. */
+  | { readonly type: 'shell-open'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
+  | { readonly type: 'shell-write'; readonly owner: number; readonly shellId: string; readonly data: string }
+  | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
 
 export type LifecycleEffect =
-  /** Ohne `sessionId`: ein Start-Terminal. */
+  /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
   | { readonly kind: 'spawn'; readonly sessionId?: string; readonly pty: number; readonly size: TerminalSize }
   | { readonly kind: 'write'; readonly pty: number; readonly data: string }
   | { readonly kind: 'resize'; readonly pty: number; readonly size: TerminalSize }
@@ -233,6 +252,8 @@ export type LifecycleEffect =
   | { readonly kind: 'lost'; readonly pty: number }
   /** Der Start ist zu Ende; ohne `exit`, wenn die App den Prozess verloren gab. */
   | { readonly kind: 'start-ended'; readonly pty: number; readonly exit?: PtyExit }
+  /** Die Shell endete von selbst; ihr Fenster erfährt es. Kein `changed`: Eine Shell ist keine Session. */
+  | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
 
 interface LifecycleStep {
   readonly state: Lifecycle
@@ -337,6 +358,7 @@ function stepDetached(state: Lifecycle, pty: number, event: EndingEvent): Lifecy
 
 function started(state: Lifecycle, { pty }: { pty: number }): LifecycleStep {
   if (pty in state.starts) return stepStart(state, pty, { type: 'started' })
+  if (pty in state.shells) return stepOwned(state, 'shells', pty, { type: 'started' }, finishShell)
   const sessionId = sessionOf(state, pty)
   if (sessionId === undefined) return stepDetached(state, pty, { type: 'started' })
   const open = state.attached[sessionId]!
@@ -347,12 +369,15 @@ function started(state: Lifecycle, { pty }: { pty: number }): LifecycleStep {
 function output(state: Lifecycle, { pty, data }: { pty: number; data: string }): LifecycleStep {
   // Ein Start zeigt alles bis zu seinem Ende: Das Ergebnis liest daraus die ID der Session.
   if (pty in state.starts) return { state, effects: [{ kind: 'show', pty, data }] }
+  // Eine endende Shell hat kein Fenster mehr.
+  if (pty in state.shells) return { state, effects: state.shells[pty]!.ending ? [] : [{ kind: 'show', pty, data }] }
   return { state, effects: sessionOf(state, pty) === undefined ? [] : [{ kind: 'show', pty, data }] }
 }
 
 /** Endet das offene Terminal von selbst, zeigt es noch das Zurückgehaltene: Darin steht, warum. */
 function exit(state: Lifecycle, { pty, exit: how }: { pty: number; exit: PtyExit }): LifecycleStep {
   if (pty in state.starts) return stepStart(state, pty, { type: 'exit' }, how)
+  if (pty in state.shells) return shellExit(state, pty, how)
   const sessionId = sessionOf(state, pty)
   if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' })
   return {
@@ -426,14 +451,15 @@ function detachPane(
   return { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
 }
 
-/** Mit dem Bereich des Fensters enden seine Terminals und seine Starts. */
+/** Mit dem Bereich des Fensters enden seine Terminals, seine Starts und seine Shells. */
 function detachWindow(state: Lifecycle, { owner }: { owner: number }): LifecycleStep {
   const own = Object.keys(state.attached).filter((sessionId) => state.attached[sessionId]!.owner === owner)
   const step = detachAll(state, own)
   const detached: LifecycleStep = own.length
     ? { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
     : step
-  return endStarts(detached, (start) => start.owner === owner)
+  const ofWindow = (entry: Owned): boolean => entry.owner === owner
+  return endAll(endAll(detached, 'starts', ofWindow), 'shells', ofWindow)
 }
 
 function timeout(state: Lifecycle, { pty, timer }: { pty: number; timer: LifecycleTimer }): LifecycleStep {
@@ -441,45 +467,89 @@ function timeout(state: Lifecycle, { pty, timer }: { pty: number; timer: Lifecyc
     if (timer === 'show-all') return { state, effects: [{ kind: 'show-held', pty }] }
     return stepStart(state, pty, { type: 'timeout', timer })
   }
+  if (pty in state.shells) {
+    if (timer === 'show-all') return same(state)
+    return stepOwned(state, 'shells', pty, { type: 'timeout', timer }, finishShell)
+  }
   if (timer !== 'show-all') return stepDetached(state, pty, { type: 'timeout', timer })
   return { state, effects: sessionOf(state, pty) === undefined ? [] : [{ kind: 'show-held', pty }] }
+}
+
+// --- Terminals ohne Session: Start-Terminal und Shell ---
+
+/** Die Einträge der Terminals ohne Session, nach PTY. */
+type OwnedKind = 'starts' | 'shells'
+
+/** Wie die App sie zu enden bittet: Ein Start hört auf `terminate`, eine Shell auf SIGHUP (Entscheidung 15). */
+const ASK: Readonly<Record<OwnedKind, Exclude<KillMode, 'force'>>> = { starts: 'terminate', shells: 'hangup' }
+
+/** Die laufende PTY des Fensters, auf die `match` passt; eine endende zählt nicht mehr. */
+function liveOwned<K extends OwnedKind>(
+  state: Lifecycle,
+  kind: K,
+  owner: number,
+  match: (entry: Lifecycle[K][string]) => boolean
+): number | undefined {
+  const entries = state[kind] as Readonly<Record<string, Lifecycle[K][string]>>
+  return Object.keys(entries)
+    .map(Number)
+    .find((pty) => {
+      const entry = entries[pty]!
+      return entry.owner === owner && !entry.ending && match(entry)
+    })
+}
+
+const withOwned = (state: Lifecycle, kind: OwnedKind, pty: number, entry: Owned): Lifecycle => ({
+  ...state,
+  [kind]: { ...state[kind], [pty]: entry }
+})
+
+/** Bittet das Terminal zu enden. Endet es schon, geschieht nichts. */
+function endOwned(state: Lifecycle, kind: OwnedKind, pty: number | undefined): LifecycleStep {
+  const entry = pty === undefined ? undefined : state[kind][pty]
+  if (pty === undefined || !entry || entry.ending) return same(state)
+  const begun = beginEnding(ASK[kind], entry.started)
+  return { state: withOwned(state, kind, pty, { ...entry, ending: begun.ending }), effects: forPty(pty, begun.effects) }
+}
+
+/** Beendet jedes Terminal der Art, auf das `which` passt, und hängt die Wirkungen an. */
+function endAll(done: LifecycleStep, kind: OwnedKind, which: (entry: Owned) => boolean): LifecycleStep {
+  return Object.keys(done.state[kind])
+    .map(Number)
+    .filter((pty) => which(done.state[kind][pty]!))
+    .reduce<LifecycleStep>((step, pty) => {
+      const ended = endOwned(step.state, kind, pty)
+      return { state: ended.state, effects: [...step.effects, ...ended.effects] }
+    }, done)
+}
+
+/** Was geschieht, wenn das Beenden vorbei ist, ohne dass der Prozess endete (verloren). */
+type Finish = (state: Lifecycle, pty: number, ending: readonly EndingEffect[]) => LifecycleStep
+
+/** Start und Zeitgeber eines Terminals ohne Session; ist sein Beenden vorbei, `finish`. */
+function stepOwned(
+  state: Lifecycle,
+  kind: OwnedKind,
+  pty: number,
+  event: Exclude<EndingEvent, { type: 'exit' }>,
+  finish: Finish
+): LifecycleStep {
+  const entry = state[kind][pty]!
+  const begun = { ...entry, started: entry.started || event.type === 'started' }
+  if (!entry.ending) return { state: withOwned(state, kind, pty, begun), effects: [] }
+  const step = stepEnding(entry.ending, event)
+  if (step.ending.stage === 'over') return finish(state, pty, step.effects)
+  return { state: withOwned(state, kind, pty, { ...begun, ending: step.ending }), effects: forPty(pty, step.effects) }
 }
 
 // --- Das Start-Terminal ---
 
 /** Der laufende Start des Fensters mit dieser Nummer; ein endender zählt nicht mehr. */
-function liveStart(state: Lifecycle, owner: number, requestId: number): number | undefined {
-  return Object.keys(state.starts)
-    .map(Number)
-    .find((pty) => {
-      const start = state.starts[pty]!
-      return start.owner === owner && start.requestId === requestId && !start.ending
-    })
-}
-
-const withStart = (state: Lifecycle, pty: number, start: Start): Lifecycle => ({
-  ...state,
-  starts: { ...state.starts, [pty]: start }
-})
+const liveStart = (state: Lifecycle, owner: number, requestId: number): number | undefined =>
+  liveOwned(state, 'starts', owner, (start) => start.requestId === requestId)
 
 /** Bittet den Start zu enden (`terminate`). Endet er schon, geschieht nichts. */
-function endStart(state: Lifecycle, pty: number | undefined): LifecycleStep {
-  const start = pty === undefined ? undefined : state.starts[pty]
-  if (pty === undefined || !start || start.ending) return same(state)
-  const begun = beginEnding('terminate', start.started)
-  return { state: withStart(state, pty, { ...start, ending: begun.ending }), effects: forPty(pty, begun.effects) }
-}
-
-/** Beendet jeden Start, auf den `which` passt, und hängt die Wirkungen an. */
-function endStarts(done: LifecycleStep, which: (start: Start) => boolean): LifecycleStep {
-  return Object.keys(done.state.starts)
-    .map(Number)
-    .filter((pty) => which(done.state.starts[pty]!))
-    .reduce<LifecycleStep>((step, pty) => {
-      const ended = endStart(step.state, pty)
-      return { state: ended.state, effects: [...step.effects, ...ended.effects] }
-    }, done)
-}
+const endStart = (state: Lifecycle, pty: number | undefined): LifecycleStep => endOwned(state, 'starts', pty)
 
 /** Der Kill eines vorigen Starts steht zuletzt (siehe `beginEnding`). */
 function openStart(
@@ -487,7 +557,8 @@ function openStart(
   { owner, requestId, size }: { owner: number; requestId: number; size: TerminalSize }
 ): LifecycleStep {
   const pty = state.nextId
-  const opened = withStart({ ...state, nextId: pty + 1 }, pty, { owner, requestId, started: false })
+  const start: Start = { owner, requestId, started: false }
+  const opened = withOwned({ ...state, nextId: pty + 1 }, 'starts', pty, start)
   const previous = endStart(opened, liveStart(state, owner, requestId))
   return {
     state: previous.state,
@@ -525,11 +596,7 @@ function stepStart(state: Lifecycle, pty: number, event: EndingEvent, how?: PtyE
   const start = state.starts[pty]!
   if (event.type === 'exit')
     return finishStart(state, pty, start.ending ? stepEnding(start.ending, event).effects : [], how)
-  const begun = { ...start, started: start.started || event.type === 'started' }
-  if (!start.ending) return { state: withStart(state, pty, begun), effects: [] }
-  const step = stepEnding(start.ending, event)
-  if (step.ending.stage === 'over') return finishStart(state, pty, step.effects)
-  return { state: withStart(state, pty, { ...begun, ending: step.ending }), effects: forPty(pty, step.effects) }
+  return stepOwned(state, 'starts', pty, event, finishStart)
 }
 
 /** Das Ende des Starts, mit den letzten Wirkungen seines Beendens. Ohne `how`: verloren. */
@@ -542,6 +609,62 @@ function finishStart(state: Lifecycle, pty: number, ending: readonly EndingEffec
       { kind: 'end-output', pty },
       { kind: 'start-ended', pty, ...(how && { exit: how }) },
       ...forPty(pty, ending)
+    ]
+  }
+}
+
+// --- Die Shell (terminal/42) ---
+
+/** Die offene Shell des Fensters mit dieser Nummer. */
+const liveShell = (state: Lifecycle, owner: number, shellId: string): number | undefined =>
+  liveOwned(state, 'shells', owner, (shell) => shell.shellId === shellId)
+
+/** Ohne Startmarke und ohne `changed`: Eine Shell zeigt alles von Anfang an und ist keine Session. */
+function openShell(
+  state: Lifecycle,
+  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
+): LifecycleStep {
+  if (liveShell(state, owner, shellId) !== undefined) return same(state)
+  const pty = state.nextId
+  const shell: Shell = { owner, shellId, started: false }
+  return {
+    state: withOwned({ ...state, nextId: pty + 1 }, 'shells', pty, shell),
+    effects: [{ kind: 'spawn', pty, size }]
+  }
+}
+
+/** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe; eine endende nimmt nichts mehr an. */
+function shellWrite(
+  state: Lifecycle,
+  { owner, shellId, data }: { owner: number; shellId: string; data: string }
+): LifecycleStep {
+  const pty = liveShell(state, owner, shellId)
+  return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
+}
+
+function shellResize(
+  state: Lifecycle,
+  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
+): LifecycleStep {
+  const pty = liveShell(state, owner, shellId)
+  return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
+}
+
+/** Verloren nach dem harten Beenden: Die Shell fällt heraus, ohne Meldung ans Fenster (das es nicht mehr gibt). */
+const finishShell: Finish = (state, pty, ending) => ({
+  state: { ...state, shells: without(state.shells, pty) },
+  effects: forPty(pty, ending)
+})
+
+/** Endet sie von selbst, erfährt es ihr Fenster; endet sie, weil die App sie beendete, wartet niemand mehr. */
+function shellExit(state: Lifecycle, pty: number, how: PtyExit): LifecycleStep {
+  const shell = state.shells[pty]!
+  if (shell.ending) return finishShell(state, pty, stepEnding(shell.ending, { type: 'exit' }).effects)
+  return {
+    state: { ...state, shells: without(state.shells, pty) },
+    effects: [
+      { kind: 'end-output', pty },
+      { kind: 'shell-exit', pty, exit: how }
     ]
   }
 }
@@ -562,13 +685,21 @@ const handlers: Handlers = {
   detach: detachPane,
   close,
   'detach-window': detachWindow,
-  'detach-all': (state) => endStarts(detachAll(state, Object.keys(state.attached)), () => true),
+  'detach-all': (state) =>
+    endAll(
+      endAll(detachAll(state, Object.keys(state.attached)), 'starts', () => true),
+      'shells',
+      () => true
+    ),
   timeout,
   start: openStart,
   'start-write': startWrite,
   'start-resize': startResize,
   'start-close': (state, { owner, requestId }) => endStart(state, liveStart(state, owner, requestId)),
-  'start-stop': (state, { pty }) => endStart(state, pty)
+  'start-stop': (state, { pty }) => endStart(state, pty),
+  'shell-open': openShell,
+  'shell-write': shellWrite,
+  'shell-resize': shellResize
 }
 
 /** Ein Ereignis, und was daraufhin geschieht. */
