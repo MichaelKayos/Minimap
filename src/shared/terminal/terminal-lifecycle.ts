@@ -488,6 +488,17 @@ function detachPane(
   return { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
 }
 
+/** Merkt die neue ID auch dann, wenn das alte Terminal schon endet. */
+function cleared(state: Lifecycle, event: Of<'cleared'>): LifecycleStep {
+  const { sessionId, movedTo } = event
+  const pending = endingOf(state, sessionId)
+  if (!pending.length) return detachPane(state, event)
+
+  const ending = { ...state.ending }
+  for (const pty of pending) ending[pty] = { ...ending[pty]!, movedTo }
+  return detachPane({ ...state, ending }, event)
+}
+
 /**
  * Mit dem Bereich des Fensters enden seine Terminals, seine Starts und seine
  * Shells; lädt es neu, bleiben die Shells (terminal/48).
@@ -854,7 +865,7 @@ const handlers: Handlers = {
   output,
   exit,
   detach: detachPane,
-  cleared: detachPane,
+  cleared,
   close,
   'detach-window': detachWindow,
   'detach-all': (state) =>
