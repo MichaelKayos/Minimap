@@ -60,6 +60,24 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
     expect(useNoticesStore().notice).toBeUndefined()
   })
 
+  it('zeigt Kreis und „wird archiviert …“ an „n beendet“, solange archiviert wird', async () => {
+    let finish: () => void = () => undefined
+    const { wrapper } = await tree(
+      [session('e1')],
+      () => new Promise((resolve) => (finish = () => resolve({ ok: true })))
+    )
+    await (await openFoldMenu(wrapper))[0]!.trigger('click')
+    await flushPromises()
+    const fold = wrapper.get('[data-key="fold:f:loose"]')
+    expect(fold.attributes('aria-busy')).toBe('true')
+    expect(fold.attributes('aria-label')).toBe('1 beendete Session, wird archiviert …')
+    expect(fold.find('.spinner').exists()).toBe(true)
+    expect(fold.text()).toContain('wird archiviert …')
+    finish()
+    await flushPromises()
+    expect(wrapper.find('[data-key="fold:f:loose"] .spinner').exists()).toBe(false)
+  })
+
   it('meldet Fehlschläge am Ende in einem Hinweis', async () => {
     const { wrapper } = await tree([session('e1'), session('e2'), session('e3')], (id) =>
       Promise.resolve(id === 'e2' ? { ok: false, failure: { message: 'gesperrt' } as Failure } : { ok: true })

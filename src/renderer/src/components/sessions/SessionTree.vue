@@ -202,7 +202,10 @@ function labelOf(row: TreeRow): string {
   const { node } = row
   const words = t.value.sidebar
   if (node.kind === 'session') return sessionLabel(node.session, node.title)
-  if (node.kind === 'fold') return words.endedLabel(node.children.length)
+  if (node.kind === 'fold') {
+    const busy = archivingFolds.value.has(node.key) ? `, ${words.archiving}` : ''
+    return `${words.endedLabel(node.children.length)}${busy}`
+  }
   const waiting = countNeeds(node)
   const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
   if (node.kind === 'ticket') {
@@ -653,6 +656,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :active="row.node.key === activeKey"
             :current="row.node.key === currentKey"
             :in-field="inFieldRow(row)"
+            :busy="archivingFolds.has(row.node.key)"
             :draggable="draggableRow(row)"
             :aria-label="labelOf(row)"
             :aria-describedby="describedBy(row)"

@@ -23,6 +23,8 @@ const props = defineProps<{
    * ein Klick macht ihr Feld aktiv. Nicht ausgegraut und mit Hover wie jede Zeile, denn sie bleibt klickbar.
    */
   inField?: boolean
+  /** „n beendet“, deren Sessions gerade archiviert werden: Kreis und Wort hinter dem Titel. */
+  busy?: boolean
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
@@ -68,6 +70,7 @@ function ticketClicked(event: MouseEvent): void {
     :aria-expanded="row.expanded"
     :aria-current="current ? 'true' : undefined"
     :data-key="node.key"
+    :aria-busy="busy || undefined"
     :style="{ '--depth': row.depth }"
   >
     <span class="chevron" aria-hidden="true">
@@ -88,9 +91,13 @@ function ticketClicked(event: MouseEvent): void {
           ><MarkedText :text="node.ticket.title" :query="query"
         /></span>
       </template>
-      <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
+      <template v-else-if="node.kind === 'fold'"
+        >{{ t.sidebar.ended(node.children.length)
+        }}<span v-if="busy" class="busy-label"> · {{ t.sidebar.archiving }}</span></template
+      >
       <template v-else>{{ node.title }}</template>
     </span>
+    <span v-if="busy" class="spinner" aria-hidden="true"></span>
     <span v-if="node.kind === 'session'" class="dot status-dot" aria-hidden="true"></span>
     <span v-else-if="headingNeedsYou" class="dot status-dot status-needs-you" aria-hidden="true"></span>
   </li>
@@ -171,6 +178,14 @@ function ticketClicked(event: MouseEvent): void {
   font-size: var(--text-s);
 }
 
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.spinner {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+
+.busy-label,
 .in-field-label {
   color: var(--hidden);
   white-space: nowrap;
