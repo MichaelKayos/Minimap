@@ -1,5 +1,7 @@
 /** Welche Einträge vorhandene Dateien der Umgebung sind, für Dateipfade im Terminal (terminal/59). */
-import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import * as v from 'valibot'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import { filledEntry } from '../../shared/contract/values'
 import { entryInside, type PathPlatform } from '../../shared/path-containment'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
@@ -34,7 +36,8 @@ async function existingFile(
   // Wie gefragt, nur mit aufgelöstem `.` und `..`.
   const asked = entryInside(environmentPath, `${environmentPath}/${entry}`, platform)
   if (!asked) return null
-  return entryPath(found !== undefined && samePlace(asked, found, platform) ? found : asked)
+  const parsed = v.safeParse(filledEntry, found !== undefined && samePlace(asked, found, platform) ? found : asked)
+  return parsed.success ? parsed.output : null
 }
 
 /**

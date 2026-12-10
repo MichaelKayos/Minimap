@@ -5,7 +5,9 @@
  * absolut nur, wenn er in der Umgebung liegt. Ob die Datei existiert, fragt
  * der Aufrufer den Hauptprozess.
  */
-import { entryPath, type EntryPath } from '../brands'
+import * as v from 'valibot'
+import type { EntryPath } from '../brands'
+import { filledEntry } from '../contract/values'
 import { containsPath, entryInside, type PathPlatform } from '../path-containment'
 
 /** Wogegen ein Pfad aufgelöst wird. */
@@ -68,7 +70,11 @@ export function entriesOf(path: string, context: PathContext): EntryPath[] {
   const full = absolute ? [slashed] : bases.map((base) => `${base}/${slashed}`)
   const inScope = full.filter((candidate) => containsPath(scope, candidate, context.platform))
   const entries = inScope.flatMap((candidate) => entryInside(context.root, candidate, context.platform) || [])
-  return [...new Set(entries)].map((entry) => entryPath(entry))
+  // Text aus dem Terminal ist fremd: die Marke über das Schema des Vertrags (technik/187).
+  return [...new Set(entries)].flatMap((entry) => {
+    const parsed = v.safeParse(filledEntry, entry)
+    return parsed.success ? [parsed.output] : []
+  })
 }
 
 /**
