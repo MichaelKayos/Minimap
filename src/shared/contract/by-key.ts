@@ -4,6 +4,7 @@
  * offenen Terminals nur das eine das Ereignis, für das es gedacht ist, und je
  * Kanal gibt es nur einen Abonnenten.
  */
+import { isRecord } from '../util/as-object'
 import type { Listen } from './client'
 
 /** Je Wert des Schlüssels gibt es in einem Fenster genau einen Empfänger, etwa ein Terminal je Session. */
@@ -19,7 +20,7 @@ export function byKey(
       listening = true
       listen(channel, (event) => {
         // Der Wert kommt vom Hauptprozess nach dem Vertrag; der Schlüssel ist ein Feld mit Text.
-        if (typeof event === 'object' && event !== null) listeners.get((event as Record<string, unknown>)[key])?.(event)
+        if (isRecord(event)) listeners.get(event[key])?.(event)
       })
     }
     const handler = (event: unknown): void => listener(event)
