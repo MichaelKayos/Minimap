@@ -9,6 +9,7 @@ describe('fakeGitCli: Ersatz für den Port GitCli', () => {
       cli.status('/r'),
       cli.head('/r'),
       cli.currentBranch('/r'),
+      cli.listBranches('/r'),
       cli.addWorktree('/r', { path: '/w', branch: 'b', base: 'main' }),
       cli.listWorktrees('/r'),
       cli.countCommits('/r', 'main', 'b'),

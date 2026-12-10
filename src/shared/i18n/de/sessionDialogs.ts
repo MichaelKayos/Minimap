@@ -8,6 +8,24 @@ export const sessionDialogs = {
   newSession: {
     title: 'Neue Session',
     folder: 'Startordner',
+    /** Wo die Session arbeitet (worktree-management/04): kein, ein neuer oder ein vorhandener Worktree. */
+    worktree: {
+      label: 'Worktree',
+      none: 'Keiner',
+      new: 'Neuer Worktree',
+      existing: 'Vorhanden',
+      base: 'Basis',
+      branch: 'Branch',
+      dirty: 'Ungespeicherte Änderungen bleiben im Hauptordner',
+      /** Warum sich keiner wählen lässt, als Wort. */
+      unavailable: {
+        'no-git': 'Kein Git',
+        'git-too-old': 'Git zu alt',
+        'no-repo': 'Kein Repo',
+        'no-commits': 'Keine Commits',
+        'not-main': 'Kein Hauptordner'
+      }
+    },
     model: 'Modell',
     effort: 'Aufwand (Effort)',
     permissionMode: 'Berechtigungsmodus',

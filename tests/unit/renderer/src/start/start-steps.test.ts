@@ -64,6 +64,19 @@ describe('Aufbau einer neuen Session', () => {
     expect(reach(build, 'found', 400)).toBe(build)
     expect(isComplete(finish(build, 500))).toBe(false)
   })
+
+  it('ein neuer Worktree beginnt mit „Worktree wird angelegt“; scheitert er, steht dieser Schritt gescheitert da', () => {
+    const build = startBuild(0, { worktree: { kind: 'new' } })
+    expect(Object.keys(states(build))).toEqual(['worktree', 'folder', 'started', 'found', 'connecting', 'drawing'])
+    expect(stepLine(build)).toBe('Worktree wird angelegt …')
+    expect(states(reach(build, 'started', 100))).toMatchObject({ worktree: 'done', folder: 'done' })
+    const failed = fail(build, 'Der Worktree wurde nicht angelegt: Zeitlimit überschritten.', 300)
+    expect(stepLine(failed)).toBe('Worktree konnte nicht angelegt werden')
+  })
+
+  it('in einem vorhandenen Worktree kein Schritt dafür', () => {
+    expect(states(startBuild(0, { worktree: { kind: 'existing' } }))).not.toHaveProperty('worktree')
+  })
 })
 
 describe('Start und ein schon laufendes Terminal', () => {

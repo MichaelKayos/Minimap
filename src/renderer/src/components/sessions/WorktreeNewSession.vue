@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * „Neue Session“ vorn im Raster der Ansicht eines Worktrees (worktree-management/09,
- * Q28): startet direkt in diesem Worktree (`startSessionIn` im Store, kommt mit
- * worktree-management/05). Fehlt der Ordner, ist sie gesperrt. Im Hauptordner
+ * Q28): startet direkt in diesem Worktree (`startSessionIn` im Store, über den Start
+ * aus worktree-management/04). Fehlt der Ordner, ist sie gesperrt. Im Hauptordner
  * steht stattdessen die gewohnte Karte (NewSessionCard.vue).
  */
 import { computed } from 'vue'
@@ -23,7 +23,7 @@ const missing = computed(() => store.worktrees.find(({ path }) => path === props
       type="button"
       class="new-session"
       :disabled="missing || !store.offers.startIn"
-      @click="store.startSessionIn(path)"
+      @click="void store.startSessionIn(path)"
     >
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.worktree.view.newSession }}

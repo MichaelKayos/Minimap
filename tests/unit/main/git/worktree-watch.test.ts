@@ -32,7 +32,8 @@ function folders(...paths: string[]): WorktreeFiles & { links: Record<string, st
   return {
     links,
     kind: async (entry) => (paths.includes(entry) || entry in links ? 'directory' : undefined),
-    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined)
+    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined),
+    copyFile: async () => true
   }
 }
 
@@ -201,6 +202,19 @@ describe('watchWorktrees', () => {
     const { first } = await firstShown({ cli, files: counting })
     expect(first).toHaveLength(9)
     expect(most).toBe(4)
+  })
+
+  it('der beim Anlegen gemerkte Besitzer gilt vor dem Branch mit Zusatz (worktree-management/04)', async () => {
+    const { memory } = memoryData({
+      '/repo': { '/repo.worktrees/board-2': { owner: { kind: 'feature', feature: 'board' }, base: 'main' } }
+    })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/board-2', branch: 'minimap/board-2' }])
+    })
+    const { first } = await firstShown({ cli, files: folders('/repo', '/repo.worktrees/board-2'), memory })
+    expect(first[0]?.owner).toEqual({ kind: 'feature', feature: 'board' })
   })
 
   it('merkt sich Commits voraus; danach ohne Commits „zusammengeführt“', async () => {
@@ -444,6 +458,31 @@ describe('createWorktrees', () => {
     scopes.endScopeOf(window)
   })
 
+  it('ein gerade angelegter Worktree gehört sofort zur Umgebung, nicht erst nach dem nächsten Blick (worktree-management/04)', async () => {
+    const rootsChanged = vi.fn()
+    const worktrees = createWorktrees({
+      cli: fakeGitCli({
+        version: VERSION,
+        head: HEAD,
+        listBranches: gitOutput('refs/heads/main\n'),
+        listWorktrees: listing([]),
+        status: CLEAN,
+        addWorktree: gitOutput('')
+      }),
+      files: folders('/repo'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged
+    })
+    expect(await worktrees.create('/repo', { kind: 'new', base: 'main', short: '7f3a' })).toEqual({
+      path: '/repo.worktrees/session-7f3a'
+    })
+    // Kein Fenster hat nachgesehen: Ein zweiter Start findet den Ordner trotzdem.
+    expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/session-7f3a'])
+    expect(rootsChanged).toHaveBeenCalledTimes(1)
+  })
+
   it('gleiche Ordner melden nichts', async () => {
     const { worktrees, rootsChanged, scopes } = world()
     const one = page(4)
@@ -490,5 +529,22 @@ describe('createWorktrees', () => {
     worktrees.sessionsChanged('/repo')
     await vi.waitFor(() => expect(lastList()).toHaveLength(2))
     scopes.endScopeOf(window)
+  })
+
+  it('hält die zuletzt gemeldeten Worktrees je Umgebung für das Board und meldet jede Änderung (worktree-management/12)', async () => {
+    const { worktrees, scopes } = world()
+    const heard: string[] = []
+    const listener = worktrees.onViewsChanged((environmentPath) => heard.push(environmentPath))
+    const window = page(7)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo').map(({ path }) => path)).toEqual(['/repo.worktrees/a']))
+    expect(worktrees.viewsOf('/repo')[0]?.owner).toEqual({ kind: 'feature', feature: 'a' })
+    expect(worktrees.viewsOf('/other')).toEqual([])
+    expect(heard).toEqual(['/repo'])
+    // Ohne Fenster kennt die App keine Worktrees mehr: Das Board liest nur den Hauptordner.
+    scopes.endScopeOf(window)
+    expect(worktrees.viewsOf('/repo')).toEqual([])
+    expect(heard).toEqual(['/repo', '/repo'])
+    listener.dispose()
   })
 })

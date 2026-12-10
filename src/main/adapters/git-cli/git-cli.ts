@@ -40,6 +40,7 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     status: (folder) => platform.runGit(STATUS_ARGS, { cwd: folder, timeoutMs: GIT_TIMEOUT_MS }),
     head: (repo) => inRepo(repo, ['rev-parse', '--verify', '--quiet', 'HEAD']),
     currentBranch: (repo) => inRepo(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+    listBranches: (repo) => inRepo(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads']),
     addWorktree: (repo, { path, branch, base }) =>
       withRefs([branch, base], () =>
         inRepo(

@@ -59,7 +59,7 @@ interface SessionSources {
    * Fenster der Umgebung sie beobachtet. Ändern sie sich, ruft der Zusammenbau `schedulePush`.
    */
   worktreeRootsOf(environmentPath: string): readonly string[]
-  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere (`pushedCwdsOf`). */
+  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere. */
   sessionCwdsChanged?(environmentPath: string): void
   log: Pick<Logger, 'error'>
 }
@@ -232,14 +232,9 @@ export function createSessions({
 
   /**
    * Die Arbeitsordner der Sessions je Umgebung aus der letzten Meldung an ihre
-   * Fenster (worktree-management/08): Die Worktrees fragen danach bei jedem
-   * Blick, ohne dass dafür die Liste neu entsteht.
+   * Fenster (worktree-management/08): Ändern sie sich, sehen die Worktrees gleich nach.
    */
   let pushedCwds = new Map<string, readonly string[]>()
-
-  function pushedCwdsOf(environmentPath: string): readonly string[] {
-    return pushedCwds.get(environmentPath) ?? []
-  }
 
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
   async function environmentList(environmentPath: string): Promise<SessionList> {
@@ -411,7 +406,6 @@ export function createSessions({
     forgetLocation,
     sessionHistory,
     environmentSessions,
-    pushedCwdsOf,
     environmentList,
     sessionInEnvironment,
     openWindowSessions,

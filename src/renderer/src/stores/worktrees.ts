@@ -5,14 +5,15 @@ import type { WorktreeMenuState } from '../../../shared/commands'
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
 import { m } from '../composables/use-i18n'
 import { reportError } from '../shell/report-error'
+import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 
 /**
  * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
  * stehen im Menü ⋯ und in der Ansicht, gesperrt, bis ihr Ticket sie bringt:
  * Shell im Worktree (terminal/29), Zusammenführen (worktree-management/10),
- * Aufräumen und Eintrag entfernen (worktree-management/11), Neue Session im
- * Worktree (worktree-management/05). Jedes Ticket schaltet seinen Schalter ein
+ * Aufräumen und Eintrag entfernen (worktree-management/11). Neue Session im
+ * Worktree geht über den Start aus worktree-management/04. Jedes Ticket schaltet seinen Schalter ein
  * und füllt seine Funktion unten.
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
@@ -20,7 +21,7 @@ const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   merge: false,
   cleanUp: false,
   removeEntry: false,
-  startIn: false
+  startIn: true
 }
 
 /**
@@ -73,8 +74,23 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   /** „Eintrag entfernen …“ bei „fehlt“ (Q30); kommt mit worktree-management/11. */
   function removeEntry(_path: string): void {}
 
-  /** „Neue Session“ in der Ansicht eines Worktrees: startet darin (Q28); kommt mit worktree-management/05. */
-  function startSessionIn(_path: string): void {}
+  /**
+   * „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart mit
+   * der gemerkten Wahl, aber in diesem Worktree (worktree-management/04, `existing`).
+   */
+  async function startSessionIn(path: string): Promise<void> {
+    try {
+      const choices = await api.newSession.choices()
+      await useNewSessionStore().startNewSession({
+        ...choices,
+        name: '',
+        prompt: '',
+        worktree: { kind: 'existing', path }
+      })
+    } catch (error) {
+      reportError('Neue Session in einem Worktree starten', error)
+    }
+  }
 
   return {
     worktrees,

@@ -42,6 +42,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 - **Ein Worktree hat einen Besitzer** (Q2): das Ticket oder Feature, an dem er angelegt wurde, oder keinen (freie Session). Weitere Sessions am selben Ticket oder Feature, etwa Review oder Fortsetzung, laufen standardmäßig im selben Worktree.
 - **Festgehalten im Branch-Namen, nicht im Frontmatter** (Q8): `minimap/<feature>/<nn-slug>`, `minimap/<feature>` oder `minimap/session-<kurz>`. Daraus ergibt sich der Besitzer jederzeit aus `git worktree list`. Was sich nicht ableiten lässt, speichert Minimap lokal im Benutzerdatenordner je Ordner.
+- **Branch eines Feature-Worktrees** (Q33, 2026-12-10): `minimap/<feature>/feature` statt `minimap/<feature>`. Git erlaubt keinen Branch, der zugleich Ordner anderer Branches ist; `minimap/<feature>` und `minimap/<feature>/<nn-slug>` schließen sich aus.
 - **Vorauswahl beim Start** (Q9): der Worktree des Tickets, sonst der des Features, sonst ein neuer. Im Startdialog lässt sich das ändern: anderer vorhandener Worktree, neuer oder keiner.
 
 ### Start

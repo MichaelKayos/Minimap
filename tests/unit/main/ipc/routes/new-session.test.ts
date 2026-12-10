@@ -1,0 +1,25 @@
+import { expect, it, vi } from 'vitest'
+import { newSession } from '../../../../../src/shared/contract/new-session'
+import type { Page } from '../../../../../src/main/ports/page'
+import { routeNewSession, type NewSessionRouteDependencies } from '../../../../../src/main/ipc/routes/new-session'
+import { routeHarness } from '../../../../support/route-harness'
+
+it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticket (worktree-management/04)', async () => {
+  const form = vi.fn(async () => ({
+    base: 'main',
+    bases: ['main'],
+    dirty: true,
+    short: '7f3a',
+    names: { name: 'board-12', branch: 'minimap/board/12-karte', path: '/repo.worktrees/board-12' }
+  }))
+  const dependencies = {
+    registry: { environmentOf: () => ({ path: '/repo' }) },
+    worktrees: { form, rootsOf: () => [], create: vi.fn() }
+  } as unknown as NewSessionRouteDependencies
+  const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
+  const answer = await route.call(newSession.worktreeForm, { ticket: '.scratch/board/issues/12-karte.md' }, {
+    id: 1
+  } as Page)
+  expect(form).toHaveBeenCalledWith('/repo', '.scratch/board/issues/12-karte.md')
+  expect(answer).toMatchObject({ dirty: true, names: { name: 'board-12' } })
+})

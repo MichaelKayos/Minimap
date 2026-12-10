@@ -709,3 +709,31 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
     done()
   })
 })
+
+describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
+  const plain = createTerminals({ platform, pty: fakePtyPort().port, log, scopeOf: scopes.scopeOf })
+
+  it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = plain.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
+    const looked = { up: false }
+    void plain.attachSession(
+      's',
+      { cols: 80, rows: 24 },
+      { id: pageId(), isDestroyed: () => false } as unknown as Page,
+      {
+        environment: '/repo.worktrees/session-7f3a',
+        lookUp: async () => {
+          looked.up = true
+          return undefined
+        },
+        check: async () => false
+      }
+    )
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+})

@@ -1,4 +1,5 @@
 /** Was der Dialog „Neue Session“ zur Wahl stellt und was er zurückgibt. */
+import type { WorktreeUnavailable } from './git/new-worktree'
 
 /**
  * Die einzige Stelle mit festen Modell-Namen: die Aliase von Claude Code, ihr
@@ -37,10 +38,38 @@ export interface NewSessionChoices {
   permissionMode?: PermissionMode | undefined
 }
 
+/**
+ * Wo die Session arbeitet (worktree-management/04): in einem neuen Worktree,
+ * der von `base` abzweigt, mit dem Ticket (Pfad relativ zur Umgebung) als
+ * Besitzer und `short` als `<kurz>` einer freien Session; oder in einem
+ * vorhandenen Worktree der Umgebung. Ohne Angabe im Ordner selbst. Die App
+ * merkt sich die Wahl nicht.
+ */
+export type WorktreeRequest =
+  | { kind: 'new'; base: string; ticket?: string | undefined; short: string }
+  | { kind: 'existing'; path: string }
+
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
 export interface NewSessionRequest extends NewSessionChoices {
   name: string
   prompt: string
+  worktree?: WorktreeRequest | undefined
+}
+
+/**
+ * Was der Dialog zur Wahl eines Worktrees braucht. `unavailable`: warum sich
+ * keiner wählen lässt, als Wort. `base` und `bases`: die Basis, der
+ * ausgecheckte Branch zuerst. `dirty`: Im Hauptordner sind Änderungen nicht
+ * committet (`null`: unbekannt). `names`: Name, Branch und Ort eines neuen
+ * Worktrees, wenn er jetzt angelegt würde.
+ */
+export interface WorktreeForm {
+  unavailable?: WorktreeUnavailable | undefined
+  base?: string | undefined
+  bases: string[]
+  dirty: boolean
+  short: string
+  names?: { name: string; branch: string; path: string } | undefined
 }
 
 /** Womit der Dialog beginnt. */

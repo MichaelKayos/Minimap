@@ -28,6 +28,11 @@ export const start = {
   steps: {
     label: 'Aufbau der Session',
     // Jeder Schritt in drei Formen: laufend, fertig, gescheitert.
+    worktree: {
+      running: 'Worktree wird angelegt',
+      done: 'Worktree angelegt',
+      failed: 'Worktree konnte nicht angelegt werden'
+    },
     folder: {
       running: 'Startordner wird geprüft',
       done: 'Startordner geprüft',

@@ -28,7 +28,7 @@ Entscheidung aus dem Grilling zu [Worktree Management](../../.scratch/worktree-m
 - Zustand `status` wie in ADR 0017, `rev-list --count <basis>..<branch> --`, zusammengeführt `merge-base --is-ancestor -- <branch> <basis>` (nur der Exit-Code zählt);
 - aufräumen `worktree remove -- <pfad>` und `branch -d -- <branch>`; weil Minimap mit `--lock` anlegt, geht dem Entfernen `worktree unlock -- <pfad>` voraus;
 - verwaiste Einträge `worktree unlock -- <pfad>`, dann `worktree prune`;
-- Basis `symbolic-ref --quiet --short HEAD` (der ausgecheckte Branch), dazu `rev-parse --verify --quiet HEAD`: Exit 1 heißt Repo ohne Commit, 128 kein Repo.
+- Basis `symbolic-ref --quiet --short HEAD` (der ausgecheckte Branch), dazu `rev-parse --verify --quiet HEAD`: Exit 1 heißt Repo ohne Commit, 128 kein Repo; zur Wahl einer anderen Basis die lokalen Branches mit `for-each-ref --format=%(refname) refs/heads` (`worktree-management/04`, nur lesend; Namen, die Git als Option läse, bietet Minimap nicht an).
 
 `-c core.longpaths=true` geht an jeden `worktree`-Befehl. Was die Ausgaben bedeuten, liegt in [`src/shared/git/worktree-output.ts`](../../src/shared/git/worktree-output.ts) und [`src/shared/git/git-availability.ts`](../../src/shared/git/git-availability.ts), mit Aufzeichnungen in `fixtures/git/worktree.json`.
 

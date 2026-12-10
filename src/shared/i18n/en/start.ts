@@ -25,6 +25,11 @@ export const start: StartMessages = {
   overviewFailed: 'Could not update the session overview.',
   steps: {
     label: 'Starting the session',
+    worktree: {
+      running: 'Creating worktree',
+      done: 'Worktree created',
+      failed: 'Could not create the worktree'
+    },
     folder: {
       running: 'Checking start folder',
       done: 'Start folder checked',

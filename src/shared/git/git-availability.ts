@@ -15,7 +15,7 @@ export type GitAnswer = { stdout: string; exitCode: number } | { reason: string 
  * `no-repo` der Ordner gehört zu keinem Repo; `no-commits` Repo ohne Commit,
  * von dem ein Worktree abzweigen könnte.
  */
-type GitAvailability = 'present' | 'missing' | 'too-old' | 'no-repo' | 'no-commits'
+export type GitAvailability = 'present' | 'missing' | 'too-old' | 'no-repo' | 'no-commits'
 
 /** Exit-Code von `rev-parse --verify --quiet HEAD`, wenn `HEAD` noch auf keinen Commit zeigt. */
 const NO_COMMIT_EXIT = 1

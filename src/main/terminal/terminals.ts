@@ -369,11 +369,14 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
   /**
    * Ein Start einer neuen Session beginnt. Das Ergebnis beendet ihn; mit
    * `session` ist die neue Session dem Fenster reserviert, bis es sie anhängt.
+   * `also`: Ordner, in denen sie arbeiten wird, die die Worktrees der Umgebung
+   * noch nicht nennen, etwa der Ort eines neuen Worktrees (worktree-management/04).
    */
   function beginStart(
     owner: Page,
     environment: string,
-    pathPlatform: PathPlatform
+    pathPlatform: PathPlatform,
+    also: readonly string[] = []
   ): (session?: { id: string; attachId: AttachId }) => void {
     const start = ++lastId
     dispatch({
@@ -381,7 +384,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
       start,
       owner: owner.id,
       environment,
-      folders: worktreeRootsOf(environment),
+      folders: [...worktreeRootsOf(environment), ...also],
       platform: pathPlatform
     })
     return (session) => {

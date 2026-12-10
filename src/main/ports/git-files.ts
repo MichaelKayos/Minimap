@@ -16,4 +16,10 @@ export type GitFiles = GitFacts
 export interface WorktreeFiles extends Pick<GitFacts, 'kind'> {
   /** Der Pfad ohne Verknüpfungen; nichts, wenn es ihn nicht gibt. */
   realPath(path: string): Promise<string | undefined>
+  /**
+   * Kopiert eine Datei an einen Ort außerhalb der Umgebung, etwa die Datei des
+   * Tickets in einen neuen Worktree (worktree-management/04); legt fehlende
+   * Ordner an und ersetzt eine vorhandene Datei. `false`, wenn es nicht ging.
+   */
+  copyFile(from: string, to: string): Promise<boolean>
 }

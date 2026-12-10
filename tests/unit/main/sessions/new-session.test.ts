@@ -507,3 +507,129 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)
     }))
 })
+
+describe('Start im Worktree (worktree-management/04)', () => {
+  const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
+
+  /** Ein Ordner für den Worktree, wie Git ihn angelegt hätte. */
+  async function worktreeFolder(): Promise<string> {
+    return realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+  }
+
+  function withWorktrees(
+    create: NonNullable<NewSessionDependencies['worktrees']>['create'],
+    roots: string[] = []
+  ): NewSessionDependencies {
+    return { ...dependencies(runClaude, lookup), worktrees: { rootsOf: () => roots, create } }
+  }
+
+  it('legt den Worktree an und startet claude --bg mit ihm als Startordner', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await worktreeFolder()
+    const create = vi.fn(async () => ({ path }))
+    const phases: string[] = []
+    const viaTerminal = vi.fn(started)
+    try {
+      const request = { kind: 'new' as const, base: 'main', short: '7f3a' }
+      const result = await startNewSession(
+        withWorktrees(create),
+        import.meta.dirname,
+        { folder: '', name: 'Im Worktree' },
+        owner,
+        (phase) => phases.push(phase),
+        viaTerminal,
+        request
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(create).toHaveBeenCalledWith(import.meta.dirname, request)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path)
+      expect(phases).toEqual(['worktree', 'launching', 'discovering'])
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+
+  it('scheitert der Start danach, nennt das Ergebnis den Worktree, der bleibt', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await worktreeFolder()
+    try {
+      const result = await startNewSession(
+        withWorktrees(async () => ({ path })),
+        import.meta.dirname,
+        { folder: '' },
+        owner,
+        () => {},
+        async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 }),
+        { kind: 'new', base: 'main', short: '7f3a' }
+      )
+      expect(result).toMatchObject({ ok: false, failure: { kind: 'ended-in-terminal' }, worktree: path })
+    } finally {
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+
+  it('entsteht der Worktree nicht, startet nichts, und der Grund steht als Wort da', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const viaTerminal = vi.fn(started)
+    const result = await startNewSession(
+      withWorktrees(async () => ({ reason: 'exit' as const, detail: '128\nfatal: invalid reference: nope' })),
+      import.meta.dirname,
+      { folder: '' },
+      owner,
+      () => {},
+      viaTerminal,
+      { kind: 'new', base: 'nope', short: '7f3a' }
+    )
+    expect(result).toEqual({
+      ok: false,
+      failure: {
+        kind: 'cli-failed',
+        message: 'Der Worktree wurde nicht angelegt: Git lehnte ab.\n128\nfatal: invalid reference: nope'
+      }
+    })
+    expect(viaTerminal).not.toHaveBeenCalled()
+  })
+
+  it('ein vorhandener Worktree der Umgebung ist der Startordner', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await worktreeFolder()
+    const create = vi.fn()
+    const viaTerminal = vi.fn(started)
+    try {
+      const result = await startNewSession(
+        withWorktrees(create, [path]),
+        import.meta.dirname,
+        { folder: '' },
+        owner,
+        () => {},
+        viaTerminal,
+        { kind: 'existing', path }
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal).toHaveBeenCalledWith(['--bg'], path)
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+
+  it('einen Ordner, der kein Worktree der Umgebung ist, nimmt es nicht', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const viaTerminal = vi.fn(started)
+    const result = await startNewSession(
+      withWorktrees(vi.fn(), ['/repo.worktrees/a']),
+      import.meta.dirname,
+      { folder: '' },
+      owner,
+      () => {},
+      viaTerminal,
+      { kind: 'existing', path: tmpdir() }
+    )
+    expect(result).toMatchObject({ ok: false, failure: { kind: 'gone' } })
+    expect(viaTerminal).not.toHaveBeenCalled()
+  })
+})

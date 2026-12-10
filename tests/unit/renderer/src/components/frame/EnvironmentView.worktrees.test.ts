@@ -145,13 +145,20 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
   })
 
-  it('„Neue Session“ startet im Worktree, nicht im Hauptordner: bis worktree-management/05 gesperrt', async () => {
-    const { wrapper, open } = await view()
+  it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner', async () => {
+    const { wrapper, api, open } = await view()
     await open(board.path)
     expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(false)
     const start = wrapper.get('.raster .new-card .new-session')
     expect(start.text()).toBe('Neue Session')
-    expect(start.attributes('disabled')).toBeDefined()
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    await start.trigger('click')
+    await flushPromises()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: { folder: '', model: 'opus', name: '', prompt: '', worktree: { kind: 'existing', path: board.path } }
+      })
+    )
   })
 
   it('die beendeten Sessions des Worktrees stehen unter dem Raster und öffnen sich per Klick', async () => {

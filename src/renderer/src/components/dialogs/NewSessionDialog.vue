@@ -6,7 +6,8 @@ import {
   type FolderList,
   type Model,
   type NewSessionRequest,
-  type PermissionMode
+  type PermissionMode,
+  type WorktreeForm
 } from '../../../../shared/new-session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -27,6 +28,8 @@ import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../shell/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
+import { NO_WORKTREE, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
 
 /**
@@ -68,6 +71,13 @@ const optionsOpen = ref(!props.preset?.ticket)
 const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
+/**
+ * Worktree (worktree-management/04): ab Werk keiner. Was zur Wahl steht, sagt
+ * der Hauptprozess; die vorhandenen Worktrees kennt das Fenster schon.
+ */
+const worktreeChoice = ref<WorktreeChoice>(NO_WORKTREE)
+const worktreeBase = ref('')
+const worktreeInfo = ref<WorktreeForm>()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -101,6 +111,13 @@ onMounted(() => {
     .folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
+  api.newSession
+    .worktreeForm({ ticket: props.preset?.ticket?.path })
+    .then((form) => {
+      worktreeInfo.value = form
+      worktreeBase.value = form.base ?? ''
+    })
+    .catch((error: unknown) => reportError('Worktrees für den Dialog lesen', error))
 })
 
 /** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
@@ -135,7 +152,17 @@ async function reset(): Promise<void> {
 
 function submit(): void {
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle()) return
-  emit('start', startRequest(input), ticketLinkFor(props.preset, moveTicket.value))
+  const worktree = worktreeRequest(
+    worktreeChoice.value,
+    worktreeInfo.value,
+    worktreeBase.value,
+    props.preset?.ticket?.path
+  )
+  emit(
+    'start',
+    { ...startRequest(input), ...(worktree && { worktree }) },
+    ticketLinkFor(props.preset, moveTicket.value)
+  )
 }
 
 function keydown(event: KeyboardEvent): void {
@@ -266,6 +293,9 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
         <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
+
+      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
     </div>
 
     <div class="actions">

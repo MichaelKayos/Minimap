@@ -1,9 +1,10 @@
 /**
  * Was Minimap über einen Worktree weiß, Git aber nicht (worktree-management/08,
  * Spec „Besitzer“): je Ordner der Umgebung in `userData/worktrees.json`, ein
- * Schlüssel je Umgebung, darin je Worktree der Besitzer, wenn ihn der
- * Branch-Name nicht sagt, die Basis, auf welchem Branch er schon einmal
- * Commits voraus hatte und wann Minimap ihn zuerst sah. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
+ * Schlüssel je Umgebung, darin je Worktree der Besitzer (gemerkt beim Anlegen,
+ * worktree-management/04; er gilt vor dem Branch-Namen), die Basis, auf
+ * welchem Branch er schon einmal Commits voraus hatte und wann Minimap ihn
+ * zuerst sah. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
  * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.
  */
@@ -100,6 +101,22 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
   }
 
   /**
+   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04);
+   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr,
+   * wann Minimap ihn zuerst sah, schon.
+   */
+  function remember(
+    environmentPath: string,
+    worktreePath: string,
+    known: { owner: WorktreeOwner; base: string }
+  ): void {
+    const environment = { ...all()[key(environmentPath)] }
+    const seen = environment[key(worktreePath)]?.seen
+    environment[key(worktreePath)] = { owner: known.owner, base: known.base, ...(seen === undefined ? {} : { seen }) }
+    write(environmentPath, environment)
+  }
+
+  /**
    * Wann Minimap die Worktrees zuerst sah, in ihrer Reihenfolge; wer neu ist,
    * gilt ab `now`. Geschrieben wird nur, wenn einer neu ist.
    */
@@ -124,7 +141,7 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
   }
 
-  return { recall, rememberCommits, seenSince, keepOnly }
+  return { recall, remember, rememberCommits, seenSince, keepOnly }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

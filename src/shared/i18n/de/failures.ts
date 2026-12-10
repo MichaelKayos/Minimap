@@ -62,7 +62,19 @@ export const failures = {
     listFailed: (attachId: string) =>
       `Die Session ${attachId} ist gestartet, aber „claude agents --json“ ist gescheitert.`,
     notListed: (attachId: string) =>
-      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`
+      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`,
+    /** Der Worktree entstand nicht; der Grund als Wort, bei `exit` dazu Exit-Code und Meldung von Git. */
+    worktreeFailed: (reason: string) => `Der Worktree wurde nicht angelegt: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git taugt in diesem Ordner nicht',
+      exists: 'kein freier Name',
+      exit: 'Git lehnte ab',
+      missing: 'Git fehlt',
+      timeout: 'Zeitlimit überschritten',
+      failed: 'Git lief nicht bis zum Ende',
+      refused: 'Name abgelehnt'
+    },
+    notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.'
   },
   resume: {
     noHistory: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.',

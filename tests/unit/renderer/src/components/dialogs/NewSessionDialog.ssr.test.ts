@@ -33,7 +33,8 @@ describe('NewSessionDialog', () => {
     expect(html).not.toContain('options-summary')
     expect(html).toContain('<div id="new-session-options" class="options" style="">')
     expect(html).not.toContain('type="radio"')
-    expect(html.match(/<select/g)).toHaveLength(3)
+    // Modell, Effort, Berechtigungsmodus und Worktree (worktree-management/04).
+    expect(html.match(/<select/g)).toHaveLength(4)
     expect(html).toContain('<option value="bypassPermissions">Alles erlauben</option>')
     expect(html).not.toContain('id="permission-mode-note"')
     expect(html).toContain('<textarea rows="4" autofocus>')
@@ -63,7 +64,8 @@ describe('NewSessionDialog', () => {
         '<span class="summary-item">\n<span class="caption">Rechte</span> <span class="summary-value">Standard</span> </span>\n' +
         '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
-    expect(html.match(/<select/g)).toHaveLength(3)
+    // Modell, Effort, Berechtigungsmodus und Worktree (worktree-management/04).
+    expect(html.match(/<select/g)).toHaveLength(4)
   })
 
   it('lässt ohne Phase, Verknüpfung und Zielspalte die Zeilen dazu weg', async () => {

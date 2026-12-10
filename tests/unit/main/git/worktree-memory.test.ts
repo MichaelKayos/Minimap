@@ -30,6 +30,20 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
     expect(memory.recall('/other', '/repo.worktrees/login', 'minimap/auth/07')).toEqual({ hadCommits: false })
   })
 
+  it('merkt Besitzer und Basis eines neuen Worktrees, frühere Commits gelten nicht mehr', () => {
+    const { memory, setKey } = memoryOf({ '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' }, '/x': {} } })
+    memory.remember('/repo', '/repo.worktrees/a', { owner: { kind: 'feature', feature: 'board' }, base: 'main' })
+    expect(memory.recall('/repo', '/repo.worktrees/a', 'minimap/a')).toEqual({
+      owner: { kind: 'feature', feature: 'board' },
+      base: 'main',
+      hadCommits: false
+    })
+    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { owner: { kind: 'feature', feature: 'board' }, base: 'main' },
+      '/x': {}
+    })
+  })
+
   it('ein anderer Branch im selben Ordner beginnt ohne Commits voraus', () => {
     const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/alt' } } })
     expect(memory.recall('/repo', '/repo.worktrees/a', 'minimap/neu').hadCommits).toBe(false)

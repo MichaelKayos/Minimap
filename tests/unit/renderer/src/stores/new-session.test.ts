@@ -213,3 +213,35 @@ describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
     expect(mainView.panes).toHaveLength(2)
   })
 })
+
+describe('Neuer Worktree und ein zweiter Versuch (worktree-management/04)', () => {
+  const request = {
+    folder: '',
+    name: 'Neu',
+    prompt: '',
+    worktree: { kind: 'new' as const, base: 'main', short: '7f3a' }
+  }
+  const created = '/repo.worktrees/session-7f3a'
+
+  it('„Erneut versuchen“ startet im schon angelegten Worktree, ohne einen zweiten anzulegen', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'cli-failed', message: 'geht nicht' },
+      worktree: created
+    })
+    await newSessions.startNewSession(request)
+    expect(terminals.newSession?.request?.worktree).toEqual({ kind: 'existing', path: created })
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.retryNewSession()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: { ...request, worktree: { kind: 'existing', path: created } } })
+    )
+  })
+
+  it('verlangt Claude Code eine Bestätigung, startet das Terminal im angelegten Worktree', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: trust, worktree: created })
+    await newSessions.startNewSession(request)
+    expect(terminals.newSession?.inTerminal).toBe(true)
+    expect(terminals.newSession?.request?.worktree).toEqual({ kind: 'existing', path: created })
+  })
+})

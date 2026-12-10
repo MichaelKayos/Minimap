@@ -101,7 +101,7 @@ const progress = schemaOf<SessionProgress>()(
     v.object({
       kind: v.literal('start'),
       requestId: v.number(),
-      phase: v.picklist(['preparing', 'launching', 'discovering'])
+      phase: v.picklist(['worktree', 'preparing', 'launching', 'discovering'])
     }),
     v.object({
       kind: v.literal('stop'),

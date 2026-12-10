@@ -48,6 +48,19 @@ export function startRequest(input: NewSessionInput): NewSessionRequest {
   }
 }
 
+/**
+ * Nach einem gescheiterten Start, der seinen Worktree schon angelegt hatte:
+ * Ein neuer Versuch (auch im Terminal zur Bestätigung) startet in diesem
+ * Worktree, statt einen zweiten anzulegen (worktree-management/04).
+ */
+export function retryRequest(
+  request: NewSessionRequest | undefined,
+  result: { ok: boolean; worktree?: string | undefined }
+): NewSessionRequest | undefined {
+  if (result.ok || !request || result.worktree === undefined) return request
+  return { ...request, worktree: { kind: 'existing', path: result.worktree } }
+}
+
 /** Mit welchem Ticket die neue Session verknüpft wird, und ob es dabei die Spalte wechselt. */
 export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): TicketLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }

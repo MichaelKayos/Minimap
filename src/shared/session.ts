@@ -133,6 +133,8 @@ export type StartSessionResult = { ok: true; sessionId: string } | StartSessionF
 interface StartSessionFailure {
   ok: false
   failure: Failure
+  /** Der Worktree, den dieser Start schon angelegt hat: Ein neuer Versuch startet darin, statt noch einen anzulegen. */
+  worktree?: string | undefined
 }
 
 /**

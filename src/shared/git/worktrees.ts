@@ -83,8 +83,9 @@ export function worktreeRootOf(cwd: string, roots: readonly string[], platform: 
 /**
  * Der Besitzer aus dem Branch-Namen (Q8): `minimap/<feature>/<nn-slug>` ein
  * Ticket, `minimap/<feature>` ein Feature, `minimap/session-<kurz>` keiner.
- * `undefined`: nicht abzuleiten (fremder Branch, ohne Branch); dann gilt, was
- * Minimap im Benutzerdatenordner gemerkt hat.
+ * `undefined`: nicht abzuleiten (fremder Branch, ohne Branch). Was Minimap beim
+ * Anlegen im Benutzerdatenordner gemerkt hat, gilt vorher: Ein Branch mit
+ * Zusatz (`minimap/board-2`) nennt sonst ein anderes Feature (worktree-management/04).
  */
 export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined {
   if (!branch?.startsWith(PREFIX)) return undefined
