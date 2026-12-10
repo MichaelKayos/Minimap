@@ -38,7 +38,8 @@ nordlicht(({ openProject }) => {
           cwd: project,
           stdout:
             `worktree ${gitPath(project)}\nHEAD ${mainHead}\nbranch refs/heads/main\n\n` +
-            `worktree ${gitPath(worktree)}\nHEAD ${branchHead}\nbranch refs/heads/${branch}\nlocked\n\n`
+            // Ohne Sperre: Eine fremde löst Minimap nie, und von diesem Worktree weiß es nicht, dass er seiner ist.
+            `worktree ${gitPath(worktree)}\nHEAD ${branchHead}\nbranch refs/heads/${branch}\n\n`
         },
         {
           args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'],
@@ -60,7 +61,6 @@ nordlicht(({ openProject }) => {
           cwd: gitPath(worktree),
           stdout: '.env\0node_modules/\0'
         },
-        { args: [...longPaths, 'unlock', '--', '*'], cwd: project, stdout: '' },
         { args: [...longPaths, 'remove', '--', '*'], cwd: project, stdout: '', removesWorktree: true },
         { args: ['branch', '-d', '--', branch], cwd: project, stdout: '' }
       ]
