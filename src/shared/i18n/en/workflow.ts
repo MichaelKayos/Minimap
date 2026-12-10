@@ -107,6 +107,7 @@ export const workflow: Messages['workflow'] = {
       menu: {
         label: (title) => `Actions for epic ${title}`,
         open: 'Open',
+        startSession: 'New session in this epic',
         newFeature: 'New feature in it …',
         assign: 'Assign features …',
         edit: 'Edit epic …',
@@ -719,6 +720,10 @@ export const workflow: Messages['workflow'] = {
         description: 'Clarify a new feature with me, write the spec and the first tickets.'
       },
       'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' },
+      'neue-session-epic': {
+        name: 'New session',
+        description: 'A plain session in the context of the epic and its features; waits for my instructions.'
+      },
       'idee-zu-feature': {
         name: 'Idea to feature',
         description: 'Work out an idea with me, then create a feature with a spec and tickets.'
@@ -820,6 +825,7 @@ export const workflow: Messages['workflow'] = {
         'new-bug': 'New bug',
         'new-feature': 'New feature',
         'feature-session': 'Session in feature',
+        'epic-session': 'Session in epic',
         session: 'Session without a feature'
       },
       offer: (entry) => `Offer at "${entry}"`,

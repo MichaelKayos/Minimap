@@ -8,6 +8,7 @@ import { fakeApi } from '../../../api-module'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
@@ -201,6 +202,65 @@ describe('Start an Features', () => {
       expect.objectContaining({ prompt: 'F Beta .scratch/beta/issues/01-erstes-konzept.md' }),
       { path: '.scratch/beta/issues/01-erstes-konzept.md', stage: undefined }
     )
+  })
+})
+
+describe('Start im Epic (workflow-board/57)', () => {
+  beforeEach(() => {
+    workflow.config = {
+      ...workflow.config!,
+      epics: [{ id: 'farm', title: 'Farm', description: 'Der Hof.' }]
+    }
+    workflow.snapshot = snapshot({
+      features: [
+        feature({ id: 'staelle', title: 'Ställe', path: '.scratch/staelle', epic: 'farm' }),
+        feature({ id: 'alt', title: 'Alt', path: '.scratch/alt', epic: 'farm', sunset: true }),
+        feature({ id: 'stadt', title: 'Stadt', path: '.scratch/stadt', epic: 'stadt' })
+      ]
+    })
+    const lists = useWorkflowTemplatesStore().templateLists!
+    useWorkflowTemplatesStore().templateLists = {
+      ...lists,
+      repo: [
+        ...lists.repo,
+        file('epic', { entries: ['epic-session'], prompt: 'E {{name}}|{{beschreibung}}{{features}}' })
+      ]
+    }
+  })
+
+  it('startet ohne Dialog mit Epic und seinen nicht eingestellten Features, an nichts gehängt', async () => {
+    await useWorkflowBoardStore().startEpicSession('farm')
+    expect(started).toHaveBeenCalledWith({
+      model: 'opus',
+      folder: '',
+      name: 'Farm',
+      prompt: 'E Farm|Beschreibung: Der Hof.\n\n- Ställe: .scratch/staelle/spec.md'
+    })
+  })
+
+  it('ein nicht eingetragenes Epic heißt wie seine ID und hat keine Beschreibung', async () => {
+    await useWorkflowBoardStore().startEpicSession('stadt')
+    expect(started).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'stadt', prompt: 'E stadt|- Stadt: .scratch/stadt/spec.md' })
+    )
+  })
+
+  it('„Mit Optionen…“ öffnet den Dialog mit Name und Prompt', async () => {
+    const dialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => undefined)
+    await useWorkflowBoardStore().startEpicSession('farm', {
+      template: useWorkflowTemplatesStore().defaultTemplate('epic-session')!,
+      withOptions: true
+    })
+    expect(dialog).toHaveBeenCalledWith({ name: 'Farm', prompt: expect.stringContaining('E Farm') })
+    expect(started).not.toHaveBeenCalled()
+  })
+
+  it('meldet einen gescheiterten Start als Hinweis', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const notice = vi.spyOn(useNoticesStore(), 'showNotice')
+    started.mockRejectedValueOnce(new Error('kaputt'))
+    await useWorkflowBoardStore().startEpicSession('farm')
+    expect(notice).toHaveBeenCalledWith(expect.stringContaining('kaputt'))
   })
 })
 

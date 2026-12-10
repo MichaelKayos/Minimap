@@ -98,7 +98,7 @@ The board's columns, status mapping and base folder are shared with the team in 
 
 ### Session templates: `.minimap/templates/`
 
-A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (a session without a feature). Skills are written into the prompt text (`/grilling …`).
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (a session in an epic), `session` (a session without a feature). Skills are written into the prompt text (`/grilling …`).
 
 ### Setup record: `.minimap/setup.json`
 

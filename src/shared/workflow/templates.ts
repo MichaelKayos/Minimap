@@ -20,7 +20,8 @@ import { isReservedName } from './paths'
  * Die Einstiege, an denen eine Session mit einer Vorlage startet:
  * `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom
  * Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session`
- * (Knopf „Neue Session“ im Board eines Features) und `session` (Session ohne
+ * (Knopf „Neue Session“ im Board eines Features), `epic-session` (Menü einer
+ * Epic-Karte, workflow-board/57) und `session` (Session ohne
  * Feature: „Neue Session“ im Session-Raster und „Neue Session mit Datei…“ im
  * Explorer, session-templates/07 und 08).
  */
@@ -31,6 +32,7 @@ export const templateEntries = [
   'new-bug',
   'new-feature',
   'feature-session',
+  'epic-session',
   'session'
 ] as const
 export type TemplateEntry = (typeof templateEntries)[number]
