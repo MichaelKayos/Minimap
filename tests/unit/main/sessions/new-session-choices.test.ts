@@ -101,6 +101,33 @@ describe('rememberChoices', () => {
   })
 })
 
+describe('rememberedChoices: kaputte Datei', () => {
+  it('gibt für kaputten Inhalt überall „Standard“', () => {
+    for (const content of [
+      '{ kein json',
+      '[1]',
+      '{"%E": 5}'.replace('%E', environment.replace(/\\/g, '\\\\')),
+      'null'
+    ]) {
+      writeFileSync(file, content)
+      expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
+    }
+  })
+
+  it('nimmt von einem Eintrag mit falschen Typen nur die brauchbaren Felder', () => {
+    writeFileSync(
+      file,
+      JSON.stringify({ [environment]: { folder: 4, model: 'opus', effort: ['max'], permissionMode: 'plan' } })
+    )
+    expect(rememberedChoices(data, environment)).toEqual({
+      folder: '',
+      model: 'opus',
+      effort: undefined,
+      permissionMode: 'plan'
+    })
+  })
+})
+
 describe('forgetChoices', () => {
   it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
     rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })

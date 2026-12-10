@@ -272,7 +272,7 @@ export const host = {
    */
   mockDialog: (method) => mockMain('dialog', method),
 
-  /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `reveal`, `trash`), wie `mockDialog`. */
+  /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `openFolder`, `reveal`, `trash`), wie `mockDialog`. */
   mockShell: (method) => mockMain('shell', method),
 
   /** Die Fenster der App. `window` wie bei `which`: Titel, `{ containing }` oder `{ except }`. */

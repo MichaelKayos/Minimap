@@ -90,9 +90,11 @@
   // node-pty, vue …) wo stehen dürfen (Tabelle allowedModules in eslint.config.js, docs/architecture.md).
   // Die erste passende Zone gewinnt; darum stehen die genaueren vorn. Importe innerhalb einer Zone sind frei.
   //
-  // Ausnahme Hauptprozess: Dass Funktionen Adapter nur als Typ importieren (codebase-quality/67) und Board und
-  // Einrichtung nichts aus dem Explorer, prüft ESLint, weil die Ratsche in eslint-suppressions.json pro Datei
-  // zählt, was eine Zonenliste nicht kann. Darum darf "main" hier Adapter importieren: Das ist keine Freigabe.
+  // Ausnahme Hauptprozess: Dass Funktionen Adapter nur als Typ importieren (codebase-quality/67), prüft ESLint,
+  // weil die Ratsche in eslint-suppressions.json pro Datei zählt, was eine Zonenliste nicht kann. Darum darf
+  // "main" hier Adapter importieren: Das ist keine Freigabe.
+  // Die Ordner in "main" (Einstiegsdatei, Ordnung ohne Kreis, Board und Einrichtung ohne Explorer) prüft ein
+  // zweiter Lauf mit .fallowrc.main.jsonc (codebase-quality/77).
   //
   // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92) und erben die Richtungen
   // ihres Ordners: Ein Test unter tests/unit/shared kennt kein main. Dazu dürfen sie Testhilfen (Zone "tests").

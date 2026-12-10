@@ -4,7 +4,7 @@
  */
 import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
-import { PARALLEL_READS } from '../environment/folders'
+import { PARALLEL_READS } from '../environment'
 import { listWithLinks } from './entries'
 
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */
@@ -12,7 +12,7 @@ const CHUNK_MS = 100
 const CHUNK_FILES = 20_000
 
 /** Inzwischen gelöscht oder ersetzt (auch durch einen Verweis). Dann fehlt nichts. */
-const GONE: ReadonlySet<FileReason> = new Set(['missing', 'not-a-file', 'outside'])
+const GONE: readonly FileReason[] = ['missing', 'not-a-file', 'outside']
 
 interface Found {
   files: string[]
@@ -25,7 +25,7 @@ async function contentsOf(files: EnvironmentFiles, environmentPath: string, fold
   const found: Found = { files: [], folders: [] }
   const entries = await listWithLinks(files, environmentPath, folder)
   if (!Array.isArray(entries)) {
-    found.unreadable = !GONE.has(entries.reason)
+    found.unreadable = !GONE.includes(entries.reason)
     return found
   }
   for (const { name, kind, link } of entries) {

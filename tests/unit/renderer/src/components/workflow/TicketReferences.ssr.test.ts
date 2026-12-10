@@ -1,15 +1,10 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
 import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
 import { renderHtml } from '../render.testutil'
 import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
-
-// Die Brücke zum Hauptprozess: Nur die Frage, welche Referenzen es gibt, wird beim Rendern gestellt.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn(() => Promise.resolve({})) }) })
-}))
 
 function ticket(references: string[] = []): Ticket {
   return {

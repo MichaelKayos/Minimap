@@ -31,18 +31,16 @@ describe('broadcast', () => {
   })
 })
 
-describe('publish im Entwicklungs-Build (technik/125)', () => {
-  it('meldet einen Wert, der nicht zum Vertrag passt, in der Konsole und schickt ihn trotzdem', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+describe('publish in Vitest (technik/171)', () => {
+  it('wirft bei einem Wert, der nicht zum Vertrag passt, und schickt ihn nicht', () => {
     const target = page()
 
-    publish(target, app.sidebarWidthChanged, '300' as unknown as number)
+    expect(() => publish(target, app.sidebarWidthChanged, '300' as unknown as number)).toThrow(
+      'Ereignis app.sidebar-width-changed passt nicht zum Vertrag'
+    )
     publish(target, app.sidebarWidthChanged, 300)
 
-    expect(target.send).toHaveBeenCalledTimes(2)
-    expect(error).toHaveBeenCalledTimes(1)
-    expect(String(error.mock.calls[0]?.[0])).toContain('Ereignis app.sidebar-width-changed passt nicht zum Vertrag')
-    error.mockRestore()
+    expect(target.send).toHaveBeenCalledExactlyOnceWith(app.sidebarWidthChanged.channel, 300)
   })
 })
 

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
-import { message, none, request, nothing } from '../../../../src/shared/contract/define'
+import { event, message, none, request, nothing } from '../../../../src/shared/contract/define'
 import { environments } from '../../../../src/shared/contract/environments'
 import { sessions } from '../../../../src/shared/contract/sessions'
 import { terminal } from '../../../../src/shared/contract/terminal'
@@ -50,16 +50,16 @@ describe('Router für Anfragen', () => {
     await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual([1, 2])
   })
 
-  it('protokolliert im Entwicklungs-Build ein Ergebnis, das nicht zum Vertrag passt, und schickt es trotzdem (technik/125)', async () => {
-    expect(import.meta.env.DEV).toBe(true)
+  it('wirft in Vitest bei einem Ergebnis, das nicht zum Vertrag passt, ohne Markierung und ohne Protokoll (technik/171)', async () => {
     const { ipc, handlers } = fakeIpc()
     const log = vi.fn()
     createRouter(ipc, isAppFrame, log).handle(recent, () => ['eins'] as unknown as number[])
 
-    await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual(['eins'])
-    expect(log).toHaveBeenCalledTimes(1)
-    expect(log.mock.calls[0]?.[0]).toBe('Anfrage test.recent')
-    expect(String(log.mock.calls[0]?.[1])).toContain('Ergebnis test.recent passt nicht zum Vertrag: 0: erwartet number')
+    const thrown: unknown = await Promise.resolve(handlers.get('test.recent')?.(fromApp)).catch((error) => error)
+    expect(String(thrown)).toContain('Ergebnis test.recent passt nicht zum Vertrag: 0: erwartet number')
+    // Kein Fehler des Handlers: Er reist nicht als `unexpected` zur Oberfläche.
+    expect(remoteFailure(thrown)).toBeUndefined()
+    expect(log).not.toHaveBeenCalled()
   })
 
   it('lehnt eine falsch geformte Eingabe ab, ohne den Handler zu rufen', async () => {
@@ -247,6 +247,53 @@ describe('Router für Nachrichten', () => {
 
     expect(listener).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Router für einen Bereich (technik/172)', () => {
+  const area = { open, write, later: message('test.later', { in: none }), changed: event('test.changed', v.string()) }
+
+  it('meldet Anfragen und Nachrichten an, Ereignisse nicht, und meldet mit dispose alle ab', async () => {
+    const { ipc, handlers, listeners } = fakeIpc()
+    const written = vi.fn()
+    const registration = createRouter(ipc, isAppFrame, vi.fn()).area(area, {
+      open: (path) => `offen: ${path}`,
+      write: written,
+      later: () => undefined
+    })
+
+    await expect(handlers.get('test.open')?.(fromApp, '/projekt')).resolves.toBe('offen: /projekt')
+    listeners.get('test.write')?.(fromApp, { id: 's1', data: 'ls' })
+    expect(written).toHaveBeenCalledWith({ id: 's1', data: 'ls' }, fromApp.sender)
+    expect([...handlers.keys(), ...listeners.keys()].sort()).toEqual(['test.later', 'test.open', 'test.write'])
+
+    registration.dispose()
+    expect([...handlers.keys(), ...listeners.keys()]).toEqual([])
+  })
+
+  it('gibt eine abgelehnte Nachricht ans Protokoll wie on', async () => {
+    const { ipc, listeners } = fakeIpc()
+    const log = vi.fn()
+    createRouter(ipc, isAppFrame, log).area(area, {
+      open: () => '',
+      write: () => undefined,
+      later: () => Promise.reject(new Error('lehnt ab'))
+    })
+
+    listeners.get('test.later')?.(fromApp)
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(log).toHaveBeenCalledWith('Nachricht test.later', new Error('lehnt ab'))
+  })
+
+  it('verlangt je Anfrage und Nachricht einen Handler, schon beim Übersetzen', () => {
+    const { ipc } = fakeIpc()
+    const router = createRouter(ipc, isAppFrame, vi.fn())
+
+    // @ts-expect-error `later` fehlt: Ein Eintrag ohne Handler ist ein Fehler des Übersetzers.
+    expect(() => router.area(area, { open: () => '', write: () => undefined })).toThrow('test.later')
+    // @ts-expect-error Ein Ereignis hat keinen Handler, ein unbekannter Name auch nicht.
+    router.area(area, { open: () => '', write: () => undefined, later: () => undefined, changed: () => undefined })
   })
 })
 

@@ -25,7 +25,8 @@ const area = {
   open: request('area.open', { in: v.string(), out: v.boolean() }),
   start: request('area.start', { in: v.optional(v.number()), out: nothing }),
   write: message('area.write', { in: v.object({ id: v.string(), data: v.string() }) }),
-  changed: event('area.changed', v.array(v.string()))
+  changed: event('area.changed', v.array(v.string())),
+  output: event('area.output', v.object({ id: v.string(), data: v.string() }), { key: 'id' })
 }
 
 describe('apiOf', () => {
@@ -68,6 +69,34 @@ describe('apiOf', () => {
     expectTypeOf<Api['start']>().toEqualTypeOf<(input?: number) => Promise<void>>()
     expectTypeOf<Api['write']>().toEqualTypeOf<(input: { id: string; data: string }) => void>()
     expectTypeOf<Api['onChanged']>().toEqualTypeOf<(listener: (value: string[]) => void) => () => void>()
+    type Output = { id: string; data: string }
+    expectTypeOf<Api['onOutput']>().toEqualTypeOf<{
+      (key: string, listener: (value: Output) => void): () => void
+      (listener: (value: Output) => void): () => void
+    }>()
+  })
+
+  it('ordnet ein Ereignis mit Schlüssel je Wert zu, ohne Wert bekommt die Anmeldung jedes (technik/172)', () => {
+    const { transport, emit } = fakeTransport()
+    const api = apiOf(area, transport, connect(transport, ['area.output']).listen)
+    const first = vi.fn()
+    const replaced = vi.fn()
+    const all = vi.fn()
+
+    api.onOutput('a', replaced)
+    api.onOutput('a', first)
+    api.onOutput(all)
+    emit('area.output', { id: 'a', data: 'x' })
+    emit('area.output', { id: 'b', data: 'y' })
+
+    expect(replaced).not.toHaveBeenCalled()
+    expect(first.mock.calls).toEqual([[{ id: 'a', data: 'x' }]])
+    expect(all).toHaveBeenCalledTimes(2)
+  })
+
+  it('nimmt als Schlüssel nur ein Feld mit Text', () => {
+    // @ts-expect-error `data` ist eine Zahl: danach lässt sich nicht zuordnen.
+    event('area.bad', v.object({ id: v.string(), data: v.number() }), { key: 'data' })
   })
 })
 
@@ -226,6 +255,13 @@ describe('createApi', () => {
 
     expect(api.host).toEqual({ id: 'linux' })
     expect(api.language).toBe('en')
+  })
+
+  it('baut jeden Bereich des Vertrags aus der Schleife, ohne ready (technik/172)', () => {
+    const api = createApi(fakeTransport().transport)
+
+    expect(Object.keys(api).sort()).toEqual([...Object.keys(contract), 'host', 'language', 'onListenerError'].sort())
+    expect(Object.keys(api.git).sort()).toEqual(['onBranch', 'watchBranch'])
   })
 
   it('hat je Ereigniskanal genau einen Empfänger am Transport, auch je Session', () => {

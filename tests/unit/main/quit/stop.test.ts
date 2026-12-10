@@ -3,18 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { ListedNow } from '../../../../src/main/sessions/activity'
-import { isStopping, runningOf, stopRunning } from '../../../../src/main/quit/stop'
-import { stopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
-import { askStop } from '../../../../src/main/quit/stop-question'
-import { closeTerminal, hasTerminalWork } from '../../../../src/main/terminal/terminals'
+import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
+import { runningOf, stopRunning } from '../../../../src/main/quit/stop'
+import { createStopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
+import type { StopQuestions } from '../../../../src/main/quit/stop-question'
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
-vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
-vi.mock('../../../../src/main/terminal/terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
+/** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
+const askStop = vi.fn<StopQuestions['askStop']>()
+const stopFromWindow = createStopFromWindow({ askStop })
+/** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
+const closeTerminal = vi.fn<(sessionId: string) => Promise<void>>()
+const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()
 
 const id = 'test-session'
 /** Wie auf dem System, auf dem der Test läuft. */
@@ -34,7 +39,17 @@ function dependencies() {
     schedulePush: vi.fn(),
     // Für Meldungen ohne Fenster (`stopFromWindow`).
     dialog: { message: vi.fn(async () => 0) },
-    scopeOf: scopes.scopeOf
+    scopeOf: scopes.scopeOf,
+    terminals: {
+      ...createTerminals({
+        platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+        pty: fakePtyPort().port,
+        log: { info: vi.fn() },
+        scopeOf: scopes.scopeOf
+      }),
+      closeTerminal,
+      hasTerminalWork
+    }
   } satisfies StopFromWindowDependencies
 }
 
@@ -49,7 +64,7 @@ describe('Session stoppen', () => {
     const running = await runningOf(deps, id, true)
     expect(running).toBeDefined()
     const stop = stopRunning(deps, id, progress, running)
-    expect(isStopping(id)).toBe(true)
+    expect(deps.terminals.isStopping(id)).toBe(true)
     await stop
     expect(deps.listedAfresh).toHaveBeenCalledTimes(1)
     expect(deps.listedNow).not.toHaveBeenCalled()
@@ -112,7 +127,7 @@ describe('Session stoppen', () => {
       const progress = vi.fn()
       vi.mocked(askStop).mockResolvedValue(true)
       vi.mocked(closeTerminal).mockImplementation(async () => {
-        expect(isStopping(id)).toBe(true)
+        expect(deps.terminals.isStopping(id)).toBe(true)
       })
       deps.listedAfresh.mockImplementation(async () => {
         expect(closeTerminal).toHaveBeenCalledOnce()

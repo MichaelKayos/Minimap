@@ -1,13 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Session } from '../../../../../../src/shared/session'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import ReadingView from '../../../../../../src/renderer/src/components/explorer/ReadingView.vue'
 import { renderHtml } from '../render.testutil'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: { host: { id: 'win32' }, sessions: { history: () => new Promise(() => {}) } }
-}))
 
 const session = (extra: Partial<Session> = {}): Session =>
   ({ id: 's1', title: 'Entwurf', status: 'idle', location: 'background', ...extra }) as Session

@@ -21,7 +21,7 @@ export const search = {
    * Liest alle Dateien der Umgebung. Sie kommen in Stücken über `files`, darum
    * vorher dort anmelden. Eine frühere Liste dieses Fensters endet.
    */
-  start: message('search.start', { in: requestId }),
-  stop: message('search.stop', { in: none }),
+  start: message('search.start', { in: requestId, reads: true }),
+  stop: message('search.stop', { in: none, reads: true }),
   files: event('search.files', fileSearchChunk)
 }

@@ -23,8 +23,8 @@ import {
 import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
-import { checkRoot, readWorkflow } from './read'
-import { checkReference, namesIn, queueKey, readEntry, serially } from './write-queue'
+import { checkRoot } from './read'
+import { checkReference, namesIn, queueKey, readEntry, writeOutcome, type BoardState } from './write-queue'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
@@ -42,6 +42,7 @@ async function isFeatureSunset(
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
 async function gatherFacts(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -52,7 +53,7 @@ async function gatherFacts(
   const facts: ChangeFacts = {}
   if (needed.reference !== undefined)
     facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
-  if (needed.board) facts.boardTickets = (await readWorkflow(files, environmentPath, config.root)).tickets
+  if (needed.board) facts.boardTickets = (await board.readWorkflow(files, environmentPath, config.root)).tickets
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
 }
@@ -62,6 +63,7 @@ async function gatherFacts(
  * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt.
  */
 export async function updateTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -72,37 +74,60 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const entry = ticketTarget(config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return serially(queueKey(environmentPath, entry), () =>
-    writeTicket(files, environmentPath, config, entry, hash, change, language)
-  )
+  return writeTicket(board, files, environmentPath, config, entry, hash, change, language)
 }
 
-/** `path`: das Ticket, relativ zur Umgebung (`ticketEntry`). `hash`: die Version, gegen die es schreibt. */
+type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
+
+/**
+ * Der Helfer für Tickets: ändert Frontmatter und Text des Tickets `path`
+ * (relativ zur Umgebung, `ticketEntry`) mit `applyTicketChange`, in einem
+ * Aufruf von `update`. `hash`: die Version, gegen die es schreibt; ohne gilt
+ * der jeweils gelesene Stand, und ändert sich die Datei dazwischen, rechnet es
+ * mit dem neuen noch einmal (Einstellen und Wiederbeleben).
+ */
 export async function writeTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
   path: string,
-  hash: string,
+  hash: string | undefined,
   change: Change,
   language: Language
 ): Promise<TicketWriteResult> {
-  const read = await readEntry(files, environmentPath, path)
-  if (!read) return { kind: 'changed' }
-  const ticket = readTicket(path, read.text, read.version)
-  if (!ticket) return { kind: 'refused', reason: 'outside' }
-  if (ticket.hash !== hash) return { kind: 'changed', ticket }
-
-  const facts = await gatherFacts(files, environmentPath, config, ticket, change)
-  const applied = applyTicketChange(ticket, read.text, change, facts, config, language)
-  if ('refused' in applied) return { kind: 'refused', reason: applied.refused }
-  if (applied.text === read.text) return { kind: 'saved', ticket }
-
-  const written = await files.writeText(environmentPath, path, applied.text, { version: hash })
-  if ('version' in written) return { kind: 'saved', ticket: readTicket(path, applied.text, written.version)! }
-  if (written.reason !== 'changed') return { kind: 'failed', ...fileProblem(written.reason, path) }
-  const current = await readEntry(files, environmentPath, path)
-  return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
+  let refused: TicketRefusal | undefined
+  const result = await files.update(
+    environmentPath,
+    path,
+    async (text, version) => {
+      const ticket = readTicket(path, text, version)
+      if (!ticket) {
+        refused = 'outside'
+        return undefined
+      }
+      const facts = await gatherFacts(board, files, environmentPath, config, ticket, change)
+      const applied = applyTicketChange(ticket, text, change, facts, config, language)
+      refused = 'refused' in applied ? applied.refused : undefined
+      return 'text' in applied ? applied.text : undefined
+    },
+    hash === undefined ? {} : { expect: { version: hash } }
+  )
+  if (refused) return { kind: 'refused', reason: refused }
+  const outcome = writeOutcome(result, path)
+  switch (outcome.kind) {
+    case 'saved':
+      return { kind: 'saved', ticket: readTicket(path, outcome.text, outcome.version)! }
+    case 'changed':
+    case 'exists': {
+      const current = await readEntry(files, environmentPath, path)
+      return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
+    }
+    case 'refused':
+      return { kind: 'refused', reason: 'outside' }
+    case 'failed':
+      return outcome
+  }
 }
 
 /**
@@ -116,6 +141,7 @@ export async function writeTicket(
  * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
  */
 export async function createTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -135,7 +161,7 @@ export async function createTicket(
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
-  return serially(queueKey(environmentPath, issues), () =>
+  return board.serially(queueKey(environmentPath, issues), () =>
     writeNewTicket(files, environmentPath, input, issues, created, language)
   )
 }

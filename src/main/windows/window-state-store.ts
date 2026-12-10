@@ -1,12 +1,13 @@
 /**
  * Merkt Größe, Lage und „maximiert“ je Umgebung in `userData/window-state.json`
- * und gibt sie beim nächsten Öffnen zurück (`window-state.ts` entscheidet).
+ * und gibt sie beim nächsten Öffnen zurück (`window-state.ts` entscheidet). Die
+ * Bildschirme kommen von der Hülle (`AppShell.workAreas`).
  */
-import { screen, type Rectangle } from 'electron'
 import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
+import type { AppWindow, Rectangle, WindowState } from '../ports/app-windows'
 import type { Logger } from '../ports/logger'
-import { restoredState, type WindowState } from './window-state'
+import { restoredState } from './window-state'
 
 function readAll(appData: AppData, log: Pick<Logger, 'error'>): Record<string, unknown> {
   try {
@@ -17,18 +18,18 @@ function readAll(appData: AppData, log: Pick<Logger, 'error'>): Record<string, u
   }
 }
 
-/** Was beim Öffnen der Umgebung `path` gilt. */
-export function windowStateOf(appData: AppData, path: string, log: Pick<Logger, 'error'>): WindowState {
-  const workAreas = screen.getAllDisplays().map((display) => display.workArea)
+/** Was beim Öffnen der Umgebung `path` gilt, auf den Bildschirmen `workAreas`. */
+export function windowStateOf(
+  appData: AppData,
+  path: string,
+  workAreas: readonly Rectangle[],
+  log: Pick<Logger, 'error'>
+): WindowState {
   return restoredState(readAll(appData, log)[path], workAreas)
 }
 
-/** Ein Fenster, so weit es hier gebraucht wird; Electrons Fenster passt. */
-interface StatefulWindow {
-  on(event: 'close', listener: () => void): unknown
-  getNormalBounds(): Rectangle
-  isMaximized(): boolean
-}
+/** Ein Fenster, so weit es hier gebraucht wird. */
+type StatefulWindow = Pick<AppWindow, 'on' | 'getNormalBounds' | 'isMaximized'>
 
 /** Merkt sich die Lage, wenn das Fenster zugeht. Maximiert zählt die Lage davor. */
 export function rememberWindowState(

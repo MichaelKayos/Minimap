@@ -22,7 +22,7 @@ Minimap is an open-source desktop app (MIT) for macOS (Apple silicon), Windows x
 
 - Before changing code, read `docs/architecture.md` (layers, what goes where, which tool checks which rule). For a common change follow its recipe in `docs/howto/`.
 - Identifiers in English; comments, test names, docs and tickets in German. UI text only from the catalog `src/shared/i18n/de/` and `src/shared/i18n/en/`.
-- Results, not exceptions (current state, the pattern is settled in Politur 2.12): ports return a closed set of reasons (`Refused<FileReason>` in `src/main/ports/environment-files.ts`); session actions return `{ ok: false, failure }` with a `FailureKind` (`src/shared/failure.ts`); a thrown `Failed` reaches the UI through `ipcError` and `remoteFailure`.
+- Results, not exceptions (pattern settled in Politur 2.12, see `docs/architecture.md`): a result holds the value or a `reason` from a closed set, never a thrown error or a free text; example: `const read = await files.readText(env, entry); if ('reason' in read) return refuse(read.reason)`; ports return a closed set of reasons (`Refused<FileReason>` in `src/main/ports/environment-files.ts`); session actions return `{ ok: false, failure }` with a `FailureKind` (`src/shared/failure.ts`); a thrown `Failed` reaches the UI through `ipcError` and `remoteFailure`. Stored or foreign data is read with Valibot schemas, not casts (`isRecord` in `src/shared/util/as-object.ts` is the one object guard); invalid parts fall back to defaults.
 - Unit tests under `tests/unit/`, mirroring `src/`; lint tests under `tests/lint/`; fakes for ports under `tests/fakes/`; E2E under `tests/e2e/`. Language-neutral fixtures under `fixtures/` (one folder per area), never under `src/`.
 
 ## Commands

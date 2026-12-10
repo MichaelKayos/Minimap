@@ -7,8 +7,8 @@
 
 import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
-import { rateLimit } from '../diagnostics/rate-limit'
-import { disposeAll } from '../lifecycle/dispose-all'
+import { rateLimit } from '../diagnostics'
+import { disposeAll } from '../lifecycle'
 
 export class WindowScope implements Disposable {
   private readonly resources = new Set<Disposable>()

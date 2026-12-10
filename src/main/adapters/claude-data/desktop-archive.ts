@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import type { DesktopArchive } from '../../ports/claude-data'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import { watchFolder } from './watch-folder'
 
@@ -44,9 +45,10 @@ function archivedSessionOf(file: string): string | undefined {
 export async function watchDesktopArchive(
   roots: string[],
   changed: () => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher
 ): Promise<DesktopArchive> {
-  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger)))
+  const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger, watcher)))
   return {
     isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)),
     close: () => {
@@ -55,7 +57,12 @@ export async function watchDesktopArchive(
   }
 }
 
-async function watchArchiveFolder(root: string, changed: () => void, logger: Logger): Promise<DesktopArchive> {
+async function watchArchiveFolder(
+  root: string,
+  changed: () => void,
+  logger: Logger,
+  watcher: FileWatcher
+): Promise<DesktopArchive> {
   /** Je archivierendem Datensatz die ID seiner Session. */
   const archived = new Map<string, string>()
 
@@ -76,7 +83,8 @@ async function watchArchiveFolder(root: string, changed: () => void, logger: Log
       }
     },
     changed,
-    logger
+    logger,
+    watcher
   )
 
   return { isArchived: (sessionId) => [...archived.values()].includes(sessionId), close: () => watching.close() }

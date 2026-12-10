@@ -4,7 +4,6 @@ import type { Session } from '../../../../../../src/shared/session'
 import { renderHtml } from '../render.testutil'
 import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
 
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 vi.stubGlobal(
   'IntersectionObserver',
   class {

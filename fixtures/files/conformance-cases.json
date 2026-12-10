@@ -249,6 +249,59 @@
       ]
     },
     {
+      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (technik/166)",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$alt" } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$alt" } }], "change": { "append": " zwei" }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": true } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$alt" } }], "change": { "append": "!" }, "changeCalls": 0, "result": { "reason": "changed" } },
+        { "call": "update", "args": ["a.md", null, { "expect": { "version": "$neu" } }], "change": { "none": true }, "changeCalls": 1, "result": { "text": "eins zwei", "version": "$neu", "written": false } },
+        { "call": "update", "args": ["fehlt.md", null, { "expect": { "version": "$neu" } }], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "changed" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins zwei" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (technik/166)",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ],
+      "steps": [
+        { "call": "update", "args": ["neu.md", null, { "create": true }], "change": { "append": "neu" }, "changeCalls": 1, "result": { "text": "neu", "version": "$n", "written": true } },
+        { "call": "readText", "args": ["neu.md"], "result": { "text": "neu", "version": "$n" } },
+        { "call": "update", "args": ["a.md", null, { "create": true }], "change": { "append": "!" }, "changeCalls": 1, "result": { "text": "eins!", "version": "$a", "written": true } },
+        { "call": "update", "args": ["leer.md", null, { "create": true }], "change": { "none": true }, "changeCalls": 1, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["wieder.md", null, { "create": true, "expect": { "version": "$n" } }], "change": { "append": "wieder" }, "changeCalls": 1, "result": { "text": "wieder", "version": "$w", "written": true } },
+        { "call": "update", "args": ["fehlt/neu.md", null, { "create": true }], "change": { "append": "x" }, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["../out/neu.md", null, { "create": true }], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins!" },
+        { "path": "env/neu.md", "kind": "file", "text": "neu" },
+        { "path": "env/wieder.md", "kind": "file", "text": "wieder" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
+      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (technik/166)",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "eins" }, "changeCalls": 1, "result": { "text": "eins", "version": "$v", "written": true } },
+        { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "zwei" }, "changeCalls": 0, "result": { "reason": "exists" } },
+        { "call": "update", "args": ["a.md", null, { "expect": "absent" }], "change": { "append": "zwei" }, "changeCalls": 0, "result": { "reason": "exists" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "eins" }
+      ]
+    },
+    {
       "name": "createExclusive legt Text und Bytes an, nie über Vorhandenes",
       "tree": "basic",
       "steps": [

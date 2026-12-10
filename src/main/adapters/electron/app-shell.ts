@@ -1,5 +1,14 @@
-/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme` und `session` von Electron (technik/123). */
-import { app, BrowserWindow, ipcMain, nativeTheme, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `screen` und `session` von Electron (technik/123). */
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  screen,
+  session,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent
+} from 'electron'
 import type { AppShell, AppShellEvents } from '../../ports/app-shell'
 import type { Disposable } from '../../ports/disposable'
 
@@ -60,6 +69,8 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
   useDarkTheme: () => {
     nativeTheme.themeSource = 'dark'
   },
+  preferredLanguages: () => app.getPreferredSystemLanguages(),
+  workAreas: () => screen.getAllDisplays().map(({ workArea }) => workArea),
   // Der einzige Aufrufer ist der Ablauf zum Beenden (`app/quit-flow.ts`).
   quit: () => app.quit(),
   exit: (code) => app.exit(code)

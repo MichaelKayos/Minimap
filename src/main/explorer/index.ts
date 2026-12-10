@@ -1,0 +1,11 @@
+/** Einstieg von src/main/explorer: nur, was andere Ordner brauchen (codebase-quality/77). */
+export { createAutoSave, type AutoSave } from './auto-save'
+export { saveCanvas } from './canvas-file'
+export { showCanvas, watchFilesOf } from './canvas-watch'
+export { showEntryMenu } from './context-menu'
+export { deleteEntries } from './delete'
+export { startFileSearch, stopFileSearch } from './file-search'
+export { openEntry } from './open-entry'
+export { showPreview } from './preview-watch'
+export { saveFile } from './save'
+export { showExplorerFolders } from './watch'

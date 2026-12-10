@@ -4,7 +4,8 @@
  * bemerkt. Bewusst nicht über den Port `FileWatcher`, aus denselben Gründen wie
  * dort (technik/121); dazu lägen die Dateiknoten verstreut im Vault, je einer
  * bräuchte einen eigenen Wächter. Die Zeitgeber laufen nur, solange die Canvas
- * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab.
+ * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab;
+ * solange sich nichts ändert, seltener (`poll`, technik/167).
  */
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Page } from '../ports/page'
@@ -18,8 +19,9 @@ import type { Logger } from '../ports/logger'
 import { readCanvas, vaultRootOf } from './canvas-file'
 import { readPreview } from './preview'
 import { stateOf } from './preview-watch'
+import { poll } from '../../shared/util/follow'
 
-/** So oft sieht die App nach. */
+/** So oft sieht die App nach, solange sich etwas ändert. */
 const CHECK_MS = 500
 
 /**
@@ -34,32 +36,18 @@ export function watchCanvas(
   log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
-  let closed = false
-  let timer: NodeJS.Timeout | undefined
-  let shown: string | undefined
-
-  async function check(): Promise<void> {
-    try {
-      // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
-      const state = await stateOf(files, environmentPath, entry)
-      if (!closed && state !== shown) {
-        const read = await readCanvas(files, environmentPath, entry)
-        if (closed) return
-        shown = state
-        show(read)
-      }
-    } catch (error) {
-      log.error(`Canvas ${entry}`, error)
-    }
-    // Erst danach: So überholt kein Lesen das nächste.
-    if (!closed) timer = setTimeout(() => void check(), checkMs)
-  }
-  void check()
-
-  return () => {
-    closed = true
-    clearTimeout(timer)
-  }
+  const poller = poll<string>({
+    // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
+    look: () => stateOf(files, environmentPath, entry),
+    async apply(_state, live) {
+      const read = await readCanvas(files, environmentPath, entry)
+      if (live()) show(read)
+      return true
+    },
+    ms: checkMs,
+    failed: (error) => log.error(`Canvas ${entry}`, error)
+  })
+  return () => poller.close()
 }
 
 interface FilesWatcher {
@@ -102,53 +90,51 @@ export function watchCanvasFiles(
   log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): FilesWatcher {
-  let closed = false
-  let running = false
-  let timer: NodeJS.Timeout | undefined
   let files: string[] = []
+  /** Je Datei der Stand, den das Fenster zuletzt bekam. */
   const known = new Map<string, string>()
 
-  async function check(): Promise<void> {
-    running = true
-    try {
-      const wanted = files
-      const vault = await access.vaultRoot(environmentPath, canvasEntry)
-      const changed: [string, string, string][] = []
-      for (const file of wanted) {
-        const entry = inVault(vault, file)
-        const state = `${entry}|${await access.state(environmentPath, entry)}`
-        if (known.get(file) !== state) changed.push([file, entry, state])
-      }
-      for (const [file, entry, state] of changed) {
+  /** Je gewünschter Datei: wie im Knoten, im Vault, und ihr Stand. */
+  async function look(): Promise<[string, string, string][]> {
+    const vault = await access.vaultRoot(environmentPath, canvasEntry)
+    const seen: [string, string, string][] = []
+    for (const file of files) {
+      const entry = inVault(vault, file)
+      seen.push([file, entry, `${entry}|${await access.state(environmentPath, entry)}`])
+    }
+    return seen
+  }
+
+  const poller = poll({
+    look,
+    // Gleich, wenn das Fenster jede Datei schon in diesem Stand hat.
+    same: (_previous, next) => next.every(([file, , state]) => known.get(file) === state),
+    async apply(seen, live) {
+      for (const [file, entry, state] of seen) {
+        if (known.get(file) === state) continue
         const preview = await access.preview(environmentPath, entry)
         // Inzwischen ersetzt: Das nächste Mal.
-        if (closed || !files.includes(file)) continue
+        if (!live() || !files.includes(file)) continue
         known.set(file, state)
         // Ein Ereignis je Datei: höchstens eine Vorschau (bis `PREVIEW_IMAGE_BYTES`)
         // im Speicher und in einer Nachricht, nicht bis zu 50 auf einmal.
         show({ [file]: { path: entry, preview } })
       }
-    } catch (error) {
-      log.error(`Dateien der Canvas ${canvasEntry}`, error)
-    }
-    running = false
-    if (!closed) timer = setTimeout(() => void check(), checkMs)
-  }
-  void check()
+      return true
+    },
+    ms: checkMs,
+    failed: (error) => log.error(`Dateien der Canvas ${canvasEntry}`, error)
+  })
 
   return {
     set(next) {
       files = [...new Set(next)].slice(0, MAX_CANVAS_FILES)
       for (const file of known.keys()) if (!files.includes(file)) known.delete(file)
       // Nicht warten, bis der nächste Prüfabstand um ist.
-      if (!closed && !running) {
-        clearTimeout(timer)
-        void check()
-      }
+      poller.now()
     },
     close() {
-      closed = true
-      clearTimeout(timer)
+      poller.close()
     }
   }
 }

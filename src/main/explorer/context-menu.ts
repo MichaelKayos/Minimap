@@ -1,20 +1,20 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
 import { join, relative } from 'node:path'
-import { Menu } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
-import { showNotice } from '../windows/window-notice'
-import type { SystemHost } from '../host/system-host'
+import { showNotice } from '../page/window-notice'
+import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
+import type { MenuHost } from '../ports/menu-host'
 import type { Page } from '../ports/page'
-import { popupMenuOn } from '../windows/windows'
-import type { EntryMenuOffer } from '../../shared/entry-menu-commands'
+import type { EntryMenuCommandId, EntryMenuOffer } from '../../shared/entry-menu-commands'
 import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry, type OpenEntryParts } from './open-entry'
 
 /** Was das Menü braucht: wie beim Öffnen, dazu die Zwischenablage und ob Claude Code bereit ist. */
 interface EntryMenuParts extends OpenEntryParts {
+  menus: Pick<MenuHost, 'popup'>
   system: SystemHost
   claudeReady(): boolean
 }
@@ -43,37 +43,31 @@ export async function showEntryMenu(
     void withEntry(() => publish(contents, channel, entry))
 
   const text = messages().dialogs.entryMenu
-  popupMenuOn(
+  const actions: { [id in EntryMenuCommandId]: () => void } = {
+    'entry-insert': () => answer(explorer.insertChosen),
+    'entry-new-session': () => answer(explorer.newSessionChosen),
+    'entry-beside': () => answer(explorer.besideChosen),
+    'entry-open-default': () =>
+      void withEntry(async () => {
+        const failure = await openEntry(parts, environmentPath, entry, contents)
+        if (failure) showError(text.openFailed(failure))
+      }),
+    'entry-show-in-folder': () => void withEntry(({ path }) => system.shell.reveal(path)),
+    // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
+    'entry-copy-path': () => void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+    // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+    'entry-delete': () => answer(explorer.deleteChosen)
+  }
+  const chosen = await parts.menus.popup(
     contents,
-    Menu.buildFromTemplate(
-      entryMenuItems(
-        messages(),
-        host,
-        {
-          canInsert,
-          canOpenBeside,
-          newSession,
-          newSessionFiles,
-          canStartSession: parts.claudeReady(),
-          canOpenDefault: !!found.target
-        },
-        {
-          'entry-insert': () => answer(explorer.insertChosen),
-          'entry-new-session': () => answer(explorer.newSessionChosen),
-          'entry-beside': () => answer(explorer.besideChosen),
-          'entry-open-default': () =>
-            void withEntry(async () => {
-              const failure = await openEntry(parts, environmentPath, entry, contents)
-              if (failure) showError(text.openFailed(failure))
-            }),
-          'entry-show-in-folder': () => void withEntry(({ path }) => system.shell.reveal(path)),
-          // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-          'entry-copy-path': () =>
-            void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
-          // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
-          'entry-delete': () => answer(explorer.deleteChosen)
-        }
-      )
-    )
+    entryMenuItems(messages(), host, {
+      canInsert,
+      canOpenBeside,
+      newSession,
+      newSessionFiles,
+      canStartSession: parts.claudeReady(),
+      canOpenDefault: !!found.target
+    })
   )
+  if (chosen) actions[chosen]()
 }

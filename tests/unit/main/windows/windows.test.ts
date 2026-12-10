@@ -1,3 +1,7 @@
+/**
+ * Die Fenster der App (`windows/windows.ts`) mit dem Adapter für Electron
+ * (`adapters/electron/windows.ts`) über einem nachgebauten `BrowserWindow`.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../../fake-window'
@@ -13,8 +17,7 @@ const electron = vi.hoisted(() => ({
   focused: undefined as unknown,
   zoomFactor: 1,
   openExternal: vi.fn(),
-  app: { isPackaged: true },
-  menu: { popup: vi.fn() } as { popup: ReturnType<typeof vi.fn> } | null
+  app: { isPackaged: true }
 }))
 
 vi.mock('electron', async () => {
@@ -47,37 +50,40 @@ vi.mock('electron', async () => {
   return {
     app: electron.app,
     BrowserWindow,
-    Menu: { getApplicationMenu: () => electron.menu },
     shell: { openExternal: electron.openExternal },
     // Für den Punkt am Fenster (`attention-window.ts`).
     nativeImage: { createFromBitmap: () => ({}) }
   }
 })
 
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
 vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('../../../../src/main/windows/window-state-store', () => state)
 
-type Windows = typeof import('../../../../src/main/windows/windows') & AppWindows
+type Windows = typeof import('../../../../src/main/adapters/electron/windows') & AppWindows
 let windows: Windows
 /** Hat der Ablauf zum Beenden die Rückfrage hinter sich (`app/quit-flow.ts`)? */
 let quitting = false
 const appData = {} as AppData
 const dialog = { message: vi.fn() }
+/** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
+const leave = { askToLeave: vi.fn() }
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
+/** Die Bildschirme, wie `AppShell.workAreas` sie meldet. */
+const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 
 /** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
 async function load(host: PlatformId = 'win32'): Promise<Windows> {
-  const module = await import('../../../../src/main/windows/windows')
+  const adapter = await import('../../../../src/main/adapters/electron/windows')
+  const { createWindows } = await import('../../../../src/main/windows/windows')
+  const native = adapter.electronWindowHost({ host, packaged: electron.app.isPackaged, log })
   return {
-    ...module,
-    ...module.createWindows({
+    ...adapter,
+    ...createWindows(native, {
       host,
       appFiles: {
         info: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
@@ -87,7 +93,9 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       language: { chosenLanguage: () => 'de' },
       dialog,
       scopeOf: scopes.scopeOf,
+      leave,
       log,
+      workAreas: () => workAreas,
       quitting: () => quitting
     })
   }
@@ -110,7 +118,6 @@ beforeEach(async () => {
   state.windowStateOf.mockReturnValue({ x: 10, y: 20, width: 900, height: 600, maximized: false })
   electron.zoomFactor = 1
   electron.app.isPackaged = true
-  electron.menu = { popup: vi.fn() }
   quitting = false
   windows = await load()
 })
@@ -129,8 +136,13 @@ describe('Umgebungs-Fenster', () => {
       y: 20,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
     })
-    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, log)
-    expect(state.rememberWindowState).toHaveBeenCalledWith(appData, environment.path, window, log)
+    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, workAreas, log)
+    expect(state.rememberWindowState).toHaveBeenCalledWith(
+      appData,
+      environment.path,
+      expect.objectContaining({ page: window.webContents }),
+      log
+    )
   })
 
   it('lässt die Lage weg, wenn keine gemerkt ist, und maximiert, wenn es so gemerkt ist', () => {
@@ -234,24 +246,6 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
     windows = await load('darwin')
     windows.showStartWindow()
     expect(electron.options[1]).not.toHaveProperty('icon')
-  })
-
-  it('öffnet das App-Menü am Fenster der Seite, in Pixeln des Fensters (☰ und Alt allein)', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const window = windowOf(page)
-    electron.zoomFactor = 1.2
-    windows.showAppMenuOn('win32', page, { x: 6, y: 35 })
-    expect(electron.menu!.popup).toHaveBeenCalledExactlyOnceWith({ window, x: 7, y: 42 })
-  })
-
-  it('ohne Fenster der Seite, ohne Menü oder unter macOS öffnet es nichts', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const popup = electron.menu!.popup
-    windows.showAppMenuOn('darwin', page, { x: 0, y: 40 })
-    windows.showAppMenuOn('win32', { id: -1 }, { x: 0, y: 40 })
-    electron.menu = null
-    windows.showAppMenuOn('linux', page, { x: 0, y: 40 })
-    expect(popup).not.toHaveBeenCalled()
   })
 })
 
@@ -420,6 +414,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     const { page } = windows.showEnvironmentWindow(environment)
     const window = asWindow(windowOf(page))
     expect(windows.windowOfPage(page)).toBe(window)
+    expect(windows.browserWindowOf(page)).toBe(window)
     expect(windows.pageOfWindow(window)).toBe(page)
     expect(windows.pageOfWindow(undefined)).toBeNull()
     expect(windows.pageOfWindow(asWindow(createFakeWindow()))).toBeNull()
@@ -470,14 +465,5 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     expect(window.flashFrame).toHaveBeenCalledWith(true)
     registry().showAttention(createFakeWindow().webContents.id, 'fremd', [session({ id: 'b', status: 'needs-you' })])
     expect(window.flashFrame).toHaveBeenCalledOnce()
-  })
-
-  it('popupMenuOn zeigt ein Menü im Fenster der Seite, ohne Fenster nicht', () => {
-    const { page } = windows.showEnvironmentWindow(environment)
-    const menu = { popup: vi.fn() }
-    windows.popupMenuOn(page, menu as never)
-    expect(menu.popup).toHaveBeenCalledExactlyOnceWith({ window: windowOf(page) })
-    windows.popupMenuOn({ id: -1 }, menu as never)
-    expect(menu.popup).toHaveBeenCalledOnce()
   })
 })

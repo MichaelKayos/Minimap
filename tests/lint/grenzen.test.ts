@@ -49,6 +49,22 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.chokidarAdapter, code)).toEqual([])
   })
 
+  it('lässt den chokidar-Adapter nur den Zusammenbau importieren, Typen alle (technik/167)', async () => {
+    const code = "import { fileWatcher } from '../adapters/chokidar/file-watcher'\nexport const x = fileWatcher\n"
+    const adapterCode = "import { fileWatcher } from '../chokidar/file-watcher'\nexport const x = fileWatcher\n"
+    const typeCode =
+      "import type { FileWatcher } from '../adapters/chokidar/file-watcher'\nexport type X = FileWatcher\n"
+
+    expect(await findings(probe.claudeDataAdapter, adapterCode)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*Den Wächter \(Port FileWatcher\) wählt der Zusammenbau/)
+    ])
+    expect(await findings(probe.explorer, code)).toContainEqual(
+      expect.stringMatching(/^no-restricted-imports: .*Den Wächter \(Port FileWatcher\) wählt der Zusammenbau/)
+    )
+    expect(await findings(probe.explorer, typeCode)).toEqual([])
+    expect(await findings(probe.app, code)).toEqual([])
+  })
+
   it('utilityProcess steht nur im Windows-Adapter für PTYs (technik/69)', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -76,9 +92,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(calls.filter((file) => !matchesGlob(file, 'main/{app,adapters/electron}/**'))).toEqual([])
   })
 
-  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur in der Fensterhülle und den Menüs (technik/75, technik/118)', () => {
-    // Die nativen Menüs bleiben vorerst bei Electron; sie bekommen die Seite, nicht das Fenster.
-    const shell = ['main/windows/**', 'main/menu/**', 'main/**/*-menu.ts']
+  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur im Zusammenbau und im Electron-Adapter (technik/75, technik/118, technik/169)', () => {
     const code = (text: string): string =>
       text
         .split('\n')
@@ -87,13 +101,8 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
       .map((file) => `main/${file.split(sep).join('/')}`)
-      // Der Electron-Adapter (technik/84) sucht das Fenster eines Dialogs selbst.
-      .filter(
-        (file) =>
-          !file.startsWith('main/app/') &&
-          !file.startsWith('main/adapters/electron/') &&
-          !shell.some((glob) => matchesGlob(file, glob))
-      )
+      // Fenster und Menüs sind Ports (`app-windows.ts`, `menu-host.ts`); nur ihr Adapter kennt die Objekte von Electron.
+      .filter((file) => !file.startsWith('main/app/') && !file.startsWith('main/adapters/electron/'))
       .filter((file) =>
         /\b(WebContents|BrowserWindow|BaseWindow|WindowRef)\b/.test(code(readFileSync(join('src', file), 'utf8')))
       )
@@ -197,35 +206,6 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   )
 
-  it('verbietet Board und Einrichtung Importe aus dem Explorer (technik/71)', async () => {
-    const imports = [
-      [probe.workflow, "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n"],
-      [probe.workflow, "import { readStart } from '../explorer/preview'\nexport const x = readStart\n"],
-      [probe.setup, "import type { EntryPaths } from '../explorer/entries'\nexport type X = EntryPaths\n"]
-    ] as const
-    for (const [file, code] of imports) {
-      expect(await findings(file, code)).toEqual([
-        expect.stringMatching(/^no-restricted-imports: .*src\/main\/explorer/)
-      ])
-    }
-    const port =
-      "import type { environmentFiles } from '../adapters/node-files/text-files'\nexport type X = typeof environmentFiles\n"
-    expect(await findings(probe.workflow, port)).toEqual([])
-    // Andere Ordner und Tests dürfen.
-    expect(
-      await findings(
-        probe.ipcRoute,
-        "import { resolveEntry } from '../../explorer/entries'\nexport const x = resolveEntry\n"
-      )
-    ).toEqual([])
-    expect(
-      await findings(
-        probe.workflowTest,
-        "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n"
-      )
-    ).toEqual([])
-  })
-
   it('lässt den Hauptprozess Adapter nur als Typ importieren (codebase-quality/67)', async () => {
     const value =
       "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"
@@ -272,7 +252,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       ])
     }
     expect(await findings(probe.app, named)).toEqual([])
-    // Die IPC-Schicht darf ipcMain; electron selbst steht dort nur noch als Ausnahme (technik/65).
+    // Die IPC-Schicht darf ipcMain, electron selbst aber nicht (technik/65, ohne Ausnahme seit technik/169).
     expect(await findings(probe.ipc, named)).toEqual([electronImport])
     // Die Hülle der App reicht ipcMain an den Zusammenbau (technik/123); die übrigen Electron-Adapter nicht.
     expect(await findings(appShellAdapter, named)).toEqual([])

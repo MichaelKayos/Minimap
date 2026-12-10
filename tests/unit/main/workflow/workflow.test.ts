@@ -16,8 +16,8 @@ import { workflowConfig, saveWorkflowConfig, workflowDefaults } from '../../../.
 import { readTicketImage } from '../../../../src/main/workflow/images'
 import { readRepoConfig, workflowConfigState, writeRepoConfig } from '../../../../src/main/workflow/repo-config'
 import { repoConfigText } from '../../../../src/shared/workflow/repo-config'
-import { readWorkflow, resolveRoot } from '../../../../src/main/workflow/read'
-import { checkReference } from '../../../../src/main/workflow/write-queue'
+import { createWorkflowReader, resolveRoot } from '../../../../src/main/workflow/read'
+import { checkReference, createSerially, type BoardState } from '../../../../src/main/workflow/write-queue'
 import { createFeature } from '../../../../src/main/workflow/write-feature'
 import { assignEpic, editFeature } from '../../../../src/main/workflow/write-spec'
 import { setFeatureSunset } from '../../../../src/main/workflow/write-sunset'
@@ -31,6 +31,9 @@ const titles = {
   verify: 'Nachprüfen',
   closed: 'Geschlossen'
 }
+/** Gedächtnis und Warteschlange des Boards, wie sie der Zusammenbau baut; für alle Fälle dieser Datei dieselben. */
+const readWorkflow = createWorkflowReader()
+const board: BoardState = { readWorkflow, serially: createSerially() }
 const config = defaultConfig(titles, 'P', 'F', 'B')
 
 let temp: string
@@ -157,6 +160,7 @@ describe('Schreiben', () => {
     await put(path, `---\nunbekannt: bleibt\n---\n${ticketText('ready-for-agent')}`)
     const ticket = await ticketAt(path)
     const result = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -177,6 +181,7 @@ describe('Schreiben', () => {
     // Dass dabei keine Temp-Datei bleibt, prüft der Test des Adapters.
     vi.spyOn(environmentFiles, 'writeText').mockResolvedValueOnce({ reason: 'failed' })
     const result = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -193,6 +198,7 @@ describe('Schreiben', () => {
     expect(
       (
         await updateTicket(
+          board,
           environmentFiles,
           environment,
           config,
@@ -210,6 +216,7 @@ describe('Schreiben', () => {
     const ticket = await ticketAt(path)
     await put(path, ticketText('needs-info'))
     const result = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -227,10 +234,11 @@ describe('Schreiben', () => {
     await put('.scratch/a/issues/02-zwei.md', ticketText('ready-for-agent'))
     let ticket = await ticketAt(path)
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
     ).toEqual({ kind: 'refused', reason: 'criteria' })
     for (const index of [0, 1]) {
       const result = await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -243,10 +251,11 @@ describe('Schreiben', () => {
       ticket = result.ticket
     }
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
     ).toEqual({ kind: 'refused', reason: 'blocked' })
     await put('.scratch/a/issues/02-zwei.md', ticketText('resolved'))
     const result = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -263,10 +272,20 @@ describe('Schreiben', () => {
     await put(path, ticketText('ready-for-agent'))
     const { hash } = await ticketAt(path)
     expect(
-      await updateTicket(environmentFiles, environment, config, path, hash, { kind: 'stage', stage: 'closed' }, 'de')
+      await updateTicket(
+        board,
+        environmentFiles,
+        environment,
+        config,
+        path,
+        hash,
+        { kind: 'stage', stage: 'closed' },
+        'de'
+      )
     ).toEqual({ kind: 'refused', reason: 'column' })
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -278,6 +297,7 @@ describe('Schreiben', () => {
     ).toEqual({ kind: 'refused', reason: 'outside' })
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -290,6 +310,7 @@ describe('Schreiben', () => {
     await put('.scratch/a/spec.md', '# A')
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -306,6 +327,7 @@ describe('Schreiben', () => {
     let { hash } = await ticketAt(path)
     for (const reference of ['docs/a.md', './docs/a.md', 'b.md']) {
       const result = await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -319,6 +341,7 @@ describe('Schreiben', () => {
     }
     expect((await ticketAt(path)).references).toEqual(['docs/a.md', 'b.md'])
     const removed = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -331,6 +354,7 @@ describe('Schreiben', () => {
     expect(removed.ticket.references).toEqual(['b.md'])
     hash = removed.ticket.hash
     const linked = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -347,6 +371,7 @@ describe('Schreiben', () => {
     const { hash } = await ticketAt(path)
     const [tick, link] = await Promise.all([
       updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -355,7 +380,16 @@ describe('Schreiben', () => {
         { kind: 'criterion', index: 0, label: 'a', checked: true },
         'de'
       ),
-      updateTicket(environmentFiles, environment, config, path, hash, { kind: 'linkSession', sessionId: 's-1' }, 'de')
+      updateTicket(
+        board,
+        environmentFiles,
+        environment,
+        config,
+        path,
+        hash,
+        { kind: 'linkSession', sessionId: 's-1' },
+        'de'
+      )
     ])
     // Welche zuerst drankommt, ist offen (das Auflösen des Pfads davor ist asynchron).
     // Die zweite sieht den neuen Stand und schreibt nicht darüber.
@@ -372,6 +406,7 @@ describe('Schreiben', () => {
     const { hash } = await ticketAt(path)
     // Gemeint war „b“ an Stelle 1; dort steht jetzt „a“.
     const removed = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -384,6 +419,7 @@ describe('Schreiben', () => {
     expect(removed.ticket.criteria.map(({ label }) => label)).toEqual(['neu', 'a'])
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -401,6 +437,7 @@ describe('Schreiben', () => {
     const results = await Promise.all(
       [1, 2, 3].map(() =>
         createTicket(
+          board,
           environmentFiles,
           environment,
           config,
@@ -420,6 +457,7 @@ describe('Schreiben', () => {
     await Promise.all(
       ['Eins', 'Zwei', 'Drei'].map((title) =>
         createTicket(
+          board,
           environmentFiles,
           environment,
           config,
@@ -440,6 +478,7 @@ describe('Schreiben', () => {
     const bug = { actual: 'Stürzt ab.', expected: 'Öffnet die Datei.', steps: '1. Datei öffnen' }
     expect(
       await createTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -456,6 +495,7 @@ describe('Schreiben', () => {
     expect(created.criteria.map(({ label }) => label)).toEqual(bugCriteria.de)
     // Englisch: englische Überschriften.
     await createTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -467,6 +507,7 @@ describe('Schreiben', () => {
     )
     // Erwartet und Schritte sind optional: ohne sie keine Abschnitte und kein Kriterium zu den Schritten.
     await createTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -489,13 +530,21 @@ describe('Schreiben', () => {
 
   it('legt mit Session zum Feature das Ticket „Erstes Konzept“ an, ohne Session nicht', async () => {
     expect(
-      await createFeature(environmentFiles, environment, config, { slug: 'mit', title: 'Mit', description: '' }, 'de')
+      await createFeature(
+        board,
+        environmentFiles,
+        environment,
+        config,
+        { slug: 'mit', title: 'Mit', description: '' },
+        'de'
+      )
     ).toEqual({ kind: 'created', path: '.scratch/mit', ticket: '.scratch/mit/issues/01-erstes-konzept.md' })
     const first = await ticketAt('.scratch/mit/issues/01-erstes-konzept.md')
     expect(first).toMatchObject({ title: 'Erstes Konzept', type: 'grilling', status: 'needs-triage' })
     expect(first.criteria.map(({ checked }) => checked)).toEqual([false, false, false])
     // Beim Ergänzen eines Teilzustands entsteht kein zweites.
     const again = await createFeature(
+      board,
       environmentFiles,
       environment,
       config,
@@ -507,6 +556,7 @@ describe('Schreiben', () => {
 
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         { ...config, featureSession: false },
@@ -521,6 +571,7 @@ describe('Schreiben', () => {
     const other = { ...config, root: 'docs/features', featureSession: false }
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         other,
@@ -537,12 +588,20 @@ describe('Schreiben', () => {
 
     await put('docs/features/alt/notiz.md', 'bleibt')
     expect(
-      await createFeature(environmentFiles, environment, other, { slug: 'alt', title: 'Alt', description: '' }, 'de')
+      await createFeature(
+        board,
+        environmentFiles,
+        environment,
+        other,
+        { slug: 'alt', title: 'Alt', description: '' },
+        'de'
+      )
     ).toEqual({ kind: 'exists', path: 'docs/features/alt' })
     expect(await readdir(join(environment, 'docs/features/alt'))).toEqual(['notiz.md'])
     // Der Weg aus einem Teilzustand ergänzt nur.
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         other,
@@ -554,13 +613,28 @@ describe('Schreiben', () => {
     expect(await readFile(join(environment, 'docs/features/alt/notiz.md'), 'utf8')).toBe('bleibt')
 
     expect(
-      await createFeature(environmentFiles, environment, other, { slug: 'Groß', title: 'x', description: '' }, 'de')
+      await createFeature(
+        board,
+        environmentFiles,
+        environment,
+        other,
+        { slug: 'Groß', title: 'x', description: '' },
+        'de'
+      )
     ).toEqual({ kind: 'invalid', reason: 'name' })
     expect(
-      await createFeature(environmentFiles, environment, other, { slug: 'con', title: 'x', description: '' }, 'de')
+      await createFeature(
+        board,
+        environmentFiles,
+        environment,
+        other,
+        { slug: 'con', title: 'x', description: '' },
+        'de'
+      )
     ).toEqual({ kind: 'invalid', reason: 'reserved' })
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         { ...config, root: '../x' },
@@ -578,6 +652,7 @@ describe('Archiv und eingestellte Features', () => {
     await put(path, original)
     let ticket = await ticketAt(path)
     const archived = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -594,6 +669,7 @@ describe('Archiv und eingestellte Features', () => {
     // Archiviert: weder verschieben noch schließen.
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -604,10 +680,10 @@ describe('Archiv und eingestellte Features', () => {
       )
     ).toEqual({ kind: 'refused', reason: 'column' })
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
     ).toEqual({ kind: 'refused', reason: 'closed' })
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'restore' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'restore' }, 'de')
     ).toMatchObject({ kind: 'saved', ticket: { status: 'needs-info' } })
     expect(await readFile(join(environment, path), 'utf8')).toBe(original)
   })
@@ -618,6 +694,7 @@ describe('Archiv und eingestellte Features', () => {
     await put('.scratch/a/issues/02-zwei.md', ticketText('resolved').replace('01: Eins', '02: Zwei'))
     await put('.scratch/a/issues/03-drei.md', ticketText('archived').replace('01: Eins', '03: Drei'))
     const result = await setFeatureSunset(
+      board,
       environmentFiles,
       environment,
       config,
@@ -641,6 +718,7 @@ describe('Archiv und eingestellte Features', () => {
     // Keine neue Arbeit im eingestellten Feature.
     expect(
       await createTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -650,7 +728,7 @@ describe('Archiv und eingestellte Features', () => {
     ).toEqual({ kind: 'invalid', reason: 'sunset' })
 
     // Wiederbeleben: aktiv, ohne Grund; wontfix bleibt.
-    expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'a' }, 'de')).toEqual({
+    expect(await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a' }, 'de')).toEqual({
       kind: 'saved',
       tickets: 0
     })
@@ -666,7 +744,9 @@ describe('Archiv und eingestellte Features', () => {
 
   it('legt beim Einstellen eine fehlende spec.md an und weist fremde Features ab', async () => {
     await put('.scratch/b/issues/01-eins.md', ticketText('ready-for-agent'))
-    expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'b', reason: '' }, 'en')).toEqual({
+    expect(
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'b', reason: '' }, 'en')
+    ).toEqual({
       kind: 'saved',
       tickets: 1
     })
@@ -677,10 +757,10 @@ describe('Archiv und eingestellte Features', () => {
       'Previous status: ready-for-agent.'
     )
     expect(
-      await setFeatureSunset(environmentFiles, environment, config, { feature: 'fehlt', reason: '' }, 'de')
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'fehlt', reason: '' }, 'de')
     ).toEqual({ kind: 'refused', reason: 'gone' })
     expect(
-      await setFeatureSunset(environmentFiles, environment, config, { feature: '../x', reason: '' }, 'de')
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: '../x', reason: '' }, 'de')
     ).toEqual({ kind: 'refused', reason: 'outside' })
   })
 
@@ -694,7 +774,7 @@ describe('Archiv und eingestellte Features', () => {
       return writeText(at, entry, text, expect)
     })
     expect(
-      await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', reason: 'Alt' }, 'de')
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a', reason: 'Alt' }, 'de')
     ).toEqual({ kind: 'saved', tickets: 0 })
     expect(await readFile(spec, 'utf8')).toBe(
       '# Alpha\n\n**Status:** sunset\n**Sunset reason:** Alt\n\nText.\n\nVon außen.\n'
@@ -710,7 +790,9 @@ describe('Archiv und eingestellte Features', () => {
       await writeFile(spec, `# Alpha\n\nText ${++round}.\n`)
       return writeText(at, entry, text, expect)
     })
-    expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({
+    expect(
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')
+    ).toEqual({
       kind: 'failed',
       reason: 'changed',
       entry: '.scratch/a/spec.md',
@@ -728,23 +810,23 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     await put(path, original)
     let ticket = await ticketAt(path)
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'resolve' }, 'de')
     ).toMatchObject({ kind: 'saved', ticket: { status: 'resolved', resolvedFrom: 'ready-for-agent — mit Kommentar' } })
     ticket = await ticketAt(path)
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
     ).toMatchObject({ kind: 'saved', ticket: { status: 'ready-for-agent', resolvedFrom: '' } })
     expect(await readFile(join(environment, path), 'utf8')).toBe(original)
     // Ohne gemerkten Status: needs-triage. Ein offenes Ticket bleibt, wie es ist.
     await put(path, ticketText('resolved'))
     ticket = await ticketAt(path)
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
     ).toMatchObject({ kind: 'saved', ticket: { status: 'needs-triage' } })
     ticket = await ticketAt(path)
     const before = await readFile(join(environment, path), 'utf8')
     expect(
-      await updateTicket(environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
+      await updateTicket(board, environmentFiles, environment, config, path, ticket.hash, { kind: 'reopen' }, 'de')
     ).toMatchObject({ kind: 'saved' })
     expect(await readFile(join(environment, path), 'utf8')).toBe(before)
   })
@@ -755,6 +837,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     let ticket = await ticketAt(path)
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -766,6 +849,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     ).toEqual({ kind: 'refused', reason: 'triage' })
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -779,6 +863,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     ticket = await ticketAt(path)
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -796,7 +881,9 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     await put('.scratch/a/issues/01-eins.md', one)
     await put('.scratch/a/issues/02-zwei.md', ticketText('ready-for-agent').replace('01: Eins', '02: Zwei'))
     await put('.scratch/a/issues/03-drei.md', ticketText('wontfix').replace('01: Eins', '03: Drei'))
-    expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({
+    expect(
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')
+    ).toEqual({
       kind: 'saved',
       tickets: 2
     })
@@ -806,14 +893,14 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     })
     expect((await ticketAt('.scratch/a/issues/03-drei.md')).sunsetFrom).toBe('')
     // Ohne Zurücksetzen bleiben die Tickets wontfix und behalten sunset_from.
-    expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'a' }, 'de')).toEqual({
+    expect(await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a' }, 'de')).toEqual({
       kind: 'saved',
       tickets: 0
     })
     expect((await ticketAt('.scratch/a/issues/02-zwei.md')).sunsetFrom).toBe('ready-for-agent')
-    await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')
+    await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')
     expect(
-      await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', restoreTickets: true }, 'de')
+      await setFeatureSunset(board, environmentFiles, environment, config, { feature: 'a', restoreTickets: true }, 'de')
     ).toEqual({ kind: 'saved', tickets: 2 })
     const restored = await ticketAt('.scratch/a/issues/01-eins.md')
     expect(restored).toMatchObject({ status: 'needs-info', sunsetFrom: '' })
@@ -829,6 +916,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
   it('legt „Erstes Konzept“ nach dem Haken im Dialog an, nicht nach der Einstellung', async () => {
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         { ...config, featureSession: false },
@@ -838,6 +926,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     ).toEqual({ kind: 'created', path: '.scratch/mit', ticket: '.scratch/mit/issues/01-erstes-konzept.md' })
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         config,
@@ -855,11 +944,11 @@ describe('Feature bearbeiten', () => {
     const input = { feature: 'a', hash: feature.specHash, title: 'Alpha 2', description: 'Neu.' }
     // Inzwischen geändert: bleibt, wie es ist.
     await put('.scratch/a/spec.md', '# Alpha\n\nErstes Feature.\n\nVon außen.\n')
-    expect(await editFeature(environmentFiles, environment, config, input, 'de')).toEqual({ kind: 'changed' })
+    expect(await editFeature(board, environmentFiles, environment, config, input, 'de')).toEqual({ kind: 'changed' })
     expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toContain('Von außen.')
     feature = (await readWorkflow(environmentFiles, environment, '.scratch')).features[0]!
     expect(
-      await editFeature(environmentFiles, environment, config, { ...input, hash: feature.specHash }, 'de')
+      await editFeature(board, environmentFiles, environment, config, { ...input, hash: feature.specHash }, 'de')
     ).toEqual({ kind: 'saved' })
     expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toBe(
       '---\ntitle: "Alpha 2"\ndescription: Neu.\n---\n\n# Alpha 2\n\nErstes Feature.\n\nVon außen.\n'
@@ -868,6 +957,7 @@ describe('Feature bearbeiten', () => {
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
     expect(
       await editFeature(
+        board,
         environmentFiles,
         environment,
         config,
@@ -880,6 +970,7 @@ describe('Feature bearbeiten', () => {
     ).toMatchObject({ title: 'Beta', hasSpec: true })
     expect(
       await editFeature(
+        board,
         environmentFiles,
         environment,
         config,
@@ -903,6 +994,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     await put('.scratch/a/spec.md', original)
     const hashes = await hashesOf()
     const results = await assignEpic(
+      board,
       environmentFiles,
       environment,
       config,
@@ -917,6 +1009,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
 
     // Ein anderes Epic ersetzt die Zeile, „kein Epic“ entfernt sie: danach steht die Datei wieder wie am Anfang.
     await assignEpic(
+      board,
       environmentFiles,
       environment,
       config,
@@ -925,6 +1018,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     )
     expect(await specOf('a')).toContain('epic: "meer"')
     await assignEpic(
+      board,
       environmentFiles,
       environment,
       config,
@@ -937,6 +1031,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
   it('ändert eine spec.md ohne title: nicht (die Überschrift bleibt Quelle des Namens)', async () => {
     await put('.scratch/a/spec.md', '# Nur Überschrift\n\nText.\n')
     await assignEpic(
+      board,
       environmentFiles,
       environment,
       config,
@@ -950,6 +1045,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
     expect(
       await assignEpic(
+        board,
         environmentFiles,
         environment,
         config,
@@ -961,6 +1057,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
 
     expect(
       await assignEpic(
+        board,
         environmentFiles,
         environment,
         config,
@@ -982,6 +1079,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     const hashes = await hashesOf()
     await put('.scratch/b/spec.md', '# Beta\n\nVon außen.\n')
     const results = await assignEpic(
+      board,
       environmentFiles,
       environment,
       config,
@@ -1014,7 +1112,14 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     const hashes = await hashesOf()
     await put('.scratch/b/spec.md', '---\ntitle: "b"\nepic: "welt"\n---\n\n# b\n\nNeu.\n')
     const members = ['a', 'b', 'c'].map((feature) => ({ feature, hash: hashes[feature]! }))
-    const results = await assignEpic(environmentFiles, environment, config, { epic: '', features: members }, 'de')
+    const results = await assignEpic(
+      board,
+      environmentFiles,
+      environment,
+      config,
+      { epic: '', features: members },
+      'de'
+    )
     expect(results.filter(({ result }) => result.kind !== 'saved')).toEqual([
       { feature: 'b', result: { kind: 'changed' } }
     ])
@@ -1027,6 +1132,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     await put('.scratch/teil/spec.md', '---\ntitle:   "Teil  eins"\nepic: "meer"\n---\n\n# Teil eins\n\nText.\n')
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         noSession,
@@ -1038,6 +1144,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     // Ohne epic bleibt die Datei, wie sie ist.
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         noSession,
@@ -1051,6 +1158,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
   it('legt ein neues Feature mit epic: an und ändert Feature bearbeiten die Zeile nur, wenn epic mitkommt', async () => {
     expect(
       await createFeature(
+        board,
         environmentFiles,
         environment,
         noSession,
@@ -1065,6 +1173,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     const edit = (extra: { epic?: string }) =>
       hashesOf().then((hashes) =>
         editFeature(
+          board,
           environmentFiles,
           environment,
           noSession,
@@ -1102,6 +1211,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
     expect(
       await editFeature(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1131,6 +1241,7 @@ describe('Status von Hand (workflow-board/43)', () => {
     const ticket = await ticketAt(path)
     expect(columnOf(ticket, config)).toBe('build')
     const result = await updateTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -1148,6 +1259,7 @@ describe('Status von Hand (workflow-board/43)', () => {
     const again = await ticketAt(path)
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1165,6 +1277,7 @@ describe('Status von Hand (workflow-board/43)', () => {
     await put(path, ticketText('needs-triage', '\nvon außen\n'))
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1183,6 +1296,7 @@ describe('Status von Hand (workflow-board/43)', () => {
       const ticket = await ticketAt(path)
       expect(
         await updateTicket(
+          board,
           environmentFiles,
           environment,
           config,
@@ -1198,6 +1312,7 @@ describe('Status von Hand (workflow-board/43)', () => {
     const ticket = await ticketAt(path)
     expect(
       await updateTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1222,6 +1337,7 @@ describe('Screenshot am Bug (workflow-board/42)', () => {
     ]
     expect(
       await createTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1256,6 +1372,7 @@ describe('Screenshot am Bug (workflow-board/42)', () => {
   it('nimmt keine Nummer, zu der es schon Bilder gibt, und überschreibt nichts', async () => {
     await put('.scratch/a/issues/assets/01-alt-1.png', 'alt')
     const result = await createTicket(
+      board,
       environmentFiles,
       environment,
       config,
@@ -1278,6 +1395,7 @@ describe('Screenshot am Bug (workflow-board/42)', () => {
     const fake = { type: 'image/png' as const, data: new TextEncoder().encode('<svg/>') }
     expect(
       await createTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1287,6 +1405,7 @@ describe('Screenshot am Bug (workflow-board/42)', () => {
     ).toEqual({ kind: 'invalid', reason: 'image' })
     expect(
       await createTicket(
+        board,
         environmentFiles,
         environment,
         config,
@@ -1302,6 +1421,7 @@ describe('Neues Ticket in der Spalte seines Status (workflow-board/44)', () => {
   it('schreibt kein stage, auch wenn die Auffangspalte eine andere ist', async () => {
     await mkdir(join(environment, '.scratch/a/issues'), { recursive: true })
     await createTicket(
+      board,
       environmentFiles,
       environment,
       { ...config, fallback: 'clarify' },

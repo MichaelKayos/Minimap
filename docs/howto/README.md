@@ -4,13 +4,14 @@ Je Rezept die Dateien in der Reihenfolge, in der man sie ändert, mit einem Beis
 
 | Rezept | Dateien ohne Tests (gezählt) |
 |---|---|
-| [Anfrage oder Ereignis hinzufügen](anfrage-oder-ereignis.md) | 4 bis 10 |
-| [Port mit Adapter](port-mit-adapter.md) | 4 bis 10 |
+| [Anfrage oder Ereignis hinzufügen](anfrage-oder-ereignis.md) | Anfrage 3 bis 5, Ereignis 3 (auch je Session) |
+| [Port mit Adapter](port-mit-adapter.md) | 5 bis 8 |
 | [Ansicht im Hauptbereich](ansicht-im-hauptbereich.md) | 5 bis 8, mit „Gehe zu“ 12 bis 15 |
-| [Gespeicherte Einstellung](gespeicherte-einstellung.md) | 8 bis 9 |
-| [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md) | 8, dazu 1 bis 2 Tests mit festen Listen |
+| [Gespeicherte Einstellung](gespeicherte-einstellung.md) | 7 bis 8 |
+| [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md) | 8, dazu 1 Test mit fester Liste |
 | [Dialog](dialog.md) | 4 bis 6, mit Menü und Kürzel 12 |
 | [E2E-Fall](e2e-fall.md) | 1 bis 7 |
 | [Feld am Ticket](feld-am-ticket.md) | 6 bis 10, dazu bis zu 17 mit Testdaten |
+| [Neues beobachtetes Ding](beobachtetes-ding.md) | 3 bis 5, meist 4 |
 
 Vor dem Commit: `npm run format`, `npm run lint`, `npm run typecheck`, gezielte Tests mit `npx vitest run <pfad>`; vor der Prüfspalte `npm run check` und `npm run quality:change` (siehe `CLAUDE.md`).

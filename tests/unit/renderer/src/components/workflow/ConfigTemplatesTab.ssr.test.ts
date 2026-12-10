@@ -1,15 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { SessionTemplate, TemplateLists } from '../../../../../../src/shared/workflow/templates'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import ConfigTemplatesTab from '../../../../../../src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
-
-// Die Brücke zum Hauptprozess: Jede Methode antwortet nie, damit nach dem Rendern nichts mehr geschieht.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => () => new Promise(() => undefined) }) })
-}))
 
 const titles = {
   inbox: 'Eingang',

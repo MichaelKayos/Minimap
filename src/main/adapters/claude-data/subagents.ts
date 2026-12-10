@@ -12,7 +12,8 @@ import { basename } from 'node:path'
 import { cleanSessionName } from '../../../shared/session-name'
 import type { Ending, SubagentMeta } from '../../ports/claude-data'
 import { followLines } from './follow-lines'
-import { isObject, parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
+import { parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
+import { isRecord } from '../../../shared/util/as-object'
 
 export type { SubagentMeta } from '../../ports/claude-data'
 
@@ -95,7 +96,7 @@ function eventOf(entry: Json): { id: string; ended: boolean } | undefined {
   const notified = notificationEnd(entry)
   if (notified) return { id: notified, ended: true }
   const result = entry['type'] === 'user' ? entry['toolUseResult'] : undefined
-  if (!isObject(result)) return undefined
+  if (!isRecord(result)) return undefined
   if (typeof result['resumedAgentId'] === 'string') return { id: result['resumedAgentId'], ended: false }
   if (typeof result['agentId'] !== 'string') return undefined
   if (result['status'] === 'async_launched') return { id: result['agentId'], ended: false }

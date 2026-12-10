@@ -27,6 +27,17 @@ export interface ListedDetails {
   name?: string | undefined
 }
 
+/** Was eine neue Abfrage über eine laufende Session sagt. */
+export interface ListedNow {
+  status?: SessionStatus | undefined
+  location?: SessionLocation | undefined
+  hostApp?: HostApp | undefined
+  /** Nur ein vergebener, wie in `ListedDetails`. */
+  name?: string | undefined
+  /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
+  attachId?: AttachId | undefined
+}
+
 export interface TrackedActivity extends Activity, ListedDetails {
   attachId?: AttachId | undefined
   /** Der Prozess, für den `hostApp` gilt. Fehlt, solange es nicht zu lesen war. */

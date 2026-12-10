@@ -7,32 +7,36 @@ export interface Failure {
   message: string
 }
 
-export type FailureKind =
+/** Jede Art eines Fehlers, einmal; Typ und Schema des Vertrags (`contract/values.ts`) kommen daraus. */
+export const FAILURE_KINDS = [
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  | 'workspace-trust'
+  'workspace-trust',
   /**
    * Claude Code startet mit `bypassPermissions` erst im Hintergrund, wenn der
    * Hinweis dazu einmal interaktiv bestätigt ist.
    */
-  | 'bypass-disclaimer'
+  'bypass-disclaimer',
   /** `claude --bg` im Terminal der App hat ohne neue Session aufgehört, etwa nach einem Nein. */
-  | 'ended-in-terminal'
+  'ended-in-terminal',
   /** `claude` ist gescheitert oder hat etwas anderes getan als erwartet. */
-  | 'cli-failed'
+  'cli-failed',
   /** Die Eingabe passt nicht, etwa ein leerer Name. */
-  | 'invalid-input'
+  'invalid-input',
   /** Gerade nicht: Die Session wird geändert oder ist beschäftigt. */
-  | 'busy'
+  'busy',
   /** Die Session läuft woanders, etwa in einem Terminal oder unter neuer ID. */
-  | 'elsewhere'
+  'elsewhere',
   /** Das Terminal der Session läuft nicht mehr. */
-  | 'not-running'
+  'not-running',
   /** Die Session oder ihr Ordner ist nicht mehr da. */
-  | 'gone'
+  'gone',
   /** Das Terminal zeigt nicht, was die App erwartet. */
-  | 'not-ready'
+  'not-ready',
   /** Alles andere. */
-  | 'unexpected'
+  'unexpected'
+] as const
+
+export type FailureKind = (typeof FAILURE_KINDS)[number]
 
 /** Für einen Fehler ohne bekannte Art, auch eine abgelehnte Anfrage. */
 export function unexpected(error: unknown): Failure {
@@ -68,22 +72,8 @@ export class Failed extends Error {
  */
 const FAILURE_MARK = 'minimap-failure:'
 
-/** Jede Art, damit eine Meldung aus dem Hauptprozess nur eine bekannte trägt. */
-const failureKinds: Record<FailureKind, true> = {
-  'workspace-trust': true,
-  'bypass-disclaimer': true,
-  'ended-in-terminal': true,
-  'cli-failed': true,
-  'invalid-input': true,
-  busy: true,
-  elsewhere: true,
-  'not-running': true,
-  gone: true,
-  'not-ready': true,
-  unexpected: true
-}
-
-const isFailureKind = (kind: string): kind is FailureKind => Object.hasOwn(failureKinds, kind)
+/** Nur eine bekannte Art: Eine Meldung aus dem Hauptprozess trägt keine andere. */
+const isFailureKind = (kind: string): kind is FailureKind => (FAILURE_KINDS as readonly string[]).includes(kind)
 
 /** Der Fehler, mit dem eine Anfrage über IPC ablehnt: immer markiert, ohne Art als `unexpected`. */
 export function ipcError(error: unknown): Error {

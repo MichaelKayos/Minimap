@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalScreen } from '../../../../src/shared/terminal'
-import type { ListedNow } from '../../../../src/main/sessions/activity'
+import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
 import { useLanguage } from '../../../../src/shared/i18n/current'
-import { renameSession, type RenameDependencies } from '../../../../src/main/rename/rename'
+import { renameSession, type RenameDependencies } from '../../../../src/main/rename'
 
 const line = '─'.repeat(60)
 
@@ -42,7 +42,11 @@ interface Setup {
 }
 
 function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}) {
+  /** Wie der Zugang in `terminals.ts`: je Session ein Umbenennen. */
+  const renaming = new Set<string>()
   return {
+    beginRename: (sessionId: string) => !renaming.has(sessionId) && !!renaming.add(sessionId),
+    endRename: (sessionId: string) => void renaming.delete(sessionId),
     sessionsOf: vi.fn(async () => sessions ?? [{ id: 'eins', cwd: '/projekt/unter' }]),
     listedAfresh: vi.fn(async (id: string): Promise<ListedNow | undefined> => listed[id]),
     continuationOf: vi.fn(async (id: string) => continuedIn[id]),

@@ -3,12 +3,13 @@
  * was über Sessions ohne Transkript nur dort steht. Woher eine interaktive
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
-import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
+import type { SessionLocation } from '../../shared/session'
 import {
   track,
   visibleState,
   type Activity,
   type ListedDetails,
+  type ListedNow,
   type TrackedActivity
 } from '../../shared/sessions/listed-activity'
 import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
@@ -26,17 +27,6 @@ export type Whereabouts =
   | { running: true; location?: SessionLocation | undefined }
   /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
   | { running: false; stoppedAttachId?: AttachId | undefined }
-
-/** Was eine neue Abfrage über eine laufende Session sagt. */
-export interface ListedNow {
-  status?: SessionStatus | undefined
-  location?: SessionLocation | undefined
-  hostApp?: HostApp | undefined
-  /** Nur ein vergebener, wie in `ListedDetails`. */
-  name?: string | undefined
-  /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
-  attachId?: AttachId | undefined
-}
 
 export interface ActivityWatch {
   /**
