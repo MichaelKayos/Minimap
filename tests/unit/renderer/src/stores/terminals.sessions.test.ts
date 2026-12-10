@@ -294,9 +294,9 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
     chosen({ sessionId: 't', action: 'session-rename' })
-    expect(dialogs.renameId).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
     chosen({ sessionId: 'f', action: 'session-rename' })
-    expect(dialogs.renameId).toBe('f')
+    expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 'f' })
   })
 })
 

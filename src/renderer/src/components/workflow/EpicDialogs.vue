@@ -12,9 +12,7 @@ import EpicPickerDialog from './EpicPickerDialog.vue'
 
 const workflowDialogs = useWorkflowDialogsStore()
 
-function close(): void {
-  workflowDialogs.epicDialog = undefined
-}
+const close = (): void => workflowDialogs.close()
 </script>
 
 <template>

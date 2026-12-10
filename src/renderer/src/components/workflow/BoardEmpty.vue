@@ -19,7 +19,7 @@ const fallbackTitle = computed(() => (board.config ? board.columnTitle(board.con
     <template v-if="!sunset">
       <p class="empty-title">{{ t.workflow.board.empty }}</p>
       <p class="empty-hint">{{ t.workflow.board.emptyHint(fallbackTitle) }}</p>
-      <button type="button" class="button" @click="workflowDialogs.newTicketOpen = true">
+      <button type="button" class="button" @click="workflowDialogs.show({ kind: 'new-ticket' })">
         <AppIcon name="plus" /> {{ t.workflow.board.firstTicket }}
       </button>
     </template>

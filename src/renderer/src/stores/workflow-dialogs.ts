@@ -1,9 +1,10 @@
 /**
- * Das Workflow-Board, seine Dialoge: welcher offen ist, womit er vorbelegt
- * ist, und die gemerkte Wahl „Danach gleich eine Session starten“.
+ * Das Workflow-Board, seine Dialoge: welcher offen ist (in `dialogs.open`),
+ * und die gemerkte Wahl „Danach gleich eine Session starten“.
  */
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed } from 'vue'
+import { useDialogsStore, type BoardDialog, type EpicDialog } from './dialogs'
 import { useSettingsStore } from './settings'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowStateStore } from './workflow-state'
@@ -15,39 +16,25 @@ export const useWorkflowDialogsStore = defineStore('workflow-dialogs', () => {
   const state = useWorkflowStateStore()
   const navigation = useWorkflowNavigationStore()
   const settings = useSettingsStore()
+  const dialogs = useDialogsStore()
 
-  const configOpen = ref(false)
-  const newFeatureOpen = ref(false)
-  /** Das Epic, in dem „Neues Feature“ anlegt (⋯-Menü der Epic-Karte); sonst gilt das geöffnete Epic. */
-  const newFeatureEpic = ref<string>()
-  watch(newFeatureOpen, (open) => {
-    if (!open) newFeatureEpic.value = undefined
-  })
-  /** „Neues Feature“, mit `epic` vorbelegt. */
-  function openNewFeature(epic?: string): void {
-    newFeatureEpic.value = epic
-    newFeatureOpen.value = true
-  }
-  /**
-   * Der Dialog zu Epics, der gerade offen ist (workflow-board/50): `new`, `register`
-   * (ein nur über `epic:` bekanntes Epic eintragen), `edit`, `delete`, `assign`
-   * (Features in ein Epic) und `pick` („Epic …“ an einem Feature).
-   */
-  const epicDialog = shallowRef<
-    | { kind: 'new' }
-    | { kind: 'register' | 'edit' | 'delete' | 'assign'; id: string }
-    | { kind: 'pick'; feature: string }
-  >()
-  const newTicketOpen = ref(false)
-  /** „Neuer Bug“: derselbe Dialog mit den Feldern eines Bugs. */
-  const newBugOpen = ref(false)
-  const sunsetOpen = ref(false)
-  const editFeatureOpen = ref(false)
+  /** Der offene Dialog des Boards; welcher Dialog offen ist, hält `dialogs.open` (app-rahmen/52). */
+  const current = computed(() => (dialogs.open?.kind === 'board' ? dialogs.open.dialog : undefined))
+  /** Der offene Dialog zu Epics (workflow-board/50). */
+  const epicDialog = computed(() => (current.value?.kind === 'epic' ? current.value.epic : undefined))
+
+  /** Öffnet `dialog`, wenn kein anderer offen ist (`dialogs.show`). */
+  const show = (dialog: BoardDialog): boolean => dialogs.show({ kind: 'board', dialog })
+  /** Schließt den offenen Dialog des Boards. */
+  const close = (): void => dialogs.close('board')
+  const openEpic = (epic: EpicDialog): boolean => show({ kind: 'epic', epic })
+  /** „Neues Feature“, in `epic` oder im geöffneten Epic. */
+  const openNewFeature = (epic?: string): boolean => show({ kind: 'new-feature', epic })
 
   /** „Feature bearbeiten“ aus der Übersicht: wählt das Feature, ohne die Ansicht zu wechseln. */
   function editFeature(id: string): void {
     navigation.selectFeature(id)
-    editFeatureOpen.value = true
+    show({ kind: 'edit-feature' })
   }
 
   /**
@@ -71,15 +58,12 @@ export const useWorkflowDialogsStore = defineStore('workflow-dialogs', () => {
   }
 
   return {
-    configOpen,
-    newFeatureOpen,
-    newFeatureEpic,
-    openNewFeature,
+    current,
     epicDialog,
-    newTicketOpen,
-    newBugOpen,
-    sunsetOpen,
-    editFeatureOpen,
+    show,
+    close,
+    openEpic,
+    openNewFeature,
     editFeature,
     sessionChoice,
     sessionDefault,

@@ -430,13 +430,13 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
       sessionFiles: one('docs/a b.md', '@"docs/a b.md"')
     })
     entryMenu.entryNewSessionChosen('anderes.md')
-    expect(dialogs.fileSession).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
     entryMenu.entryNewSessionChosen('docs/a b.md')
-    expect(dialogs.fileSession).toEqual({ paths: ['docs/a b.md'], mention: '@"docs/a b.md"' })
+    expect(dialogs.open).toEqual({ kind: 'file-session', paths: ['docs/a b.md'], mention: '@"docs/a b.md"' })
     // Einmal gewählt, ist das Menü verbraucht.
-    dialogs.closeFileSession()
+    dialogs.close()
     entryMenu.entryNewSessionChosen('docs/a b.md')
-    expect(dialogs.fileSession).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
   })
 
   it('nennt bei mehreren markierten Dateien deren Zahl und erwähnt alle, ohne die Ziele von „Löschen …“', () => {
@@ -450,7 +450,11 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
       expect.objectContaining({ newSession: true, newSessionFiles: 2 })
     )
     entryMenu.entryNewSessionChosen('a.md')
-    expect(dialogs.fileSession).toEqual({ paths: ['a.md', 'docs/b c.md'], mention: '@a.md @"docs/b c.md"' })
+    expect(dialogs.open).toEqual({
+      kind: 'file-session',
+      paths: ['a.md', 'docs/b c.md'],
+      mention: '@a.md @"docs/b c.md"'
+    })
 
     // „Löschen …“ bekommt weiter die ganze Auswahl, Ordner eingeschlossen.
     entryMenu.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })

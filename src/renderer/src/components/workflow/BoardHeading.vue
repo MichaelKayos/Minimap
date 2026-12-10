@@ -30,7 +30,7 @@ function showIssues(): void {
         class="icon-button square edit"
         :aria-label="t.workflow.board.editFeatureLabel"
         :title="t.workflow.board.editFeatureLabel"
-        @click="workflowDialogs.editFeatureOpen = true"
+        @click="workflowDialogs.show({ kind: 'edit-feature' })"
       >
         <AppIcon name="rename" />
       </button>

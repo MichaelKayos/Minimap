@@ -68,7 +68,7 @@ const reviveLabel = computed(() =>
 function sunset(): void {
   if (!canSunset(dirty.value, false)) return
   emit('close')
-  workflowDialogs.sunsetOpen = true
+  workflowDialogs.show({ kind: 'sunset' })
 }
 
 async function revive(): Promise<void> {

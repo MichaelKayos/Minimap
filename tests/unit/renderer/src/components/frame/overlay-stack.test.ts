@@ -11,7 +11,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import ContextMenu from '@src/renderer/src/components/ui/ContextMenu.vue'
 import FileSearch from '@src/renderer/src/components/search/FileSearch.vue'
 import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
-import StopQuestionDialog from '@src/renderer/src/components/dialogs/StopQuestionDialog.vue'
+import ConfirmDialog from '@src/renderer/src/components/dialogs/ConfirmDialog.vue'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
 vi.mock('@src/renderer/src/preview/renderer', () => ({
@@ -61,8 +61,8 @@ function mountLayer(kind: Kind | 'Leseansicht'): Layer {
     return layer(view.wrapper, () => document.body, 'back')
   }
   if (kind === 'Dialog') {
-    const question = { requestId: 1, message: 'Session beenden?', detail: 'Sie arbeitet noch.' }
-    const { wrapper } = mountWithApp(StopQuestionDialog, { ...options, props: { question } })
+    const question = { title: 'Session beenden?', body: 'Sie arbeitet noch.', action: 'Beenden', destructive: true }
+    const { wrapper } = mountWithApp(ConfirmDialog, { ...options, props: { question } })
     return layer(wrapper, () => wrapper.get('dialog').element, 'answer')
   }
   if (kind === 'Menü') {

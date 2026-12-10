@@ -86,10 +86,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(
-      files.map((file) => file.path),
-      files.map((file) => file.mention).join(' ')
-    )
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */

@@ -80,6 +80,8 @@ const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
+/** Der Dialog „Neue Session“ liegt über dem Raster. */
+const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
 const entryMenu = useEntryMenuStore()
 const sessionMenu = useSessionMenuStore()
 const drag = useDragStore()
@@ -228,7 +230,7 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
-  dialogs.closeSearch()
+  dialogs.close('search')
   // Der Fokus folgt der neuen Vorschau.
   await terminals.showFile(path)
   explorer.reveal(path)
@@ -338,8 +340,7 @@ function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
 /** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
   const plan = planGo(command, {
-    // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
-    covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
+    covered: overlays.has('dialog', 'search'),
     hasLayout: !!mainView.layout,
     multiplePanes: mainView.isSplit,
     sessions: tiles.value.map(({ session }) => session),
@@ -567,7 +568,7 @@ async function backToGrid(): Promise<void> {
   // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
   await terminals.back()
   await nextTick()
-  if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || list.value || workflow.view || newSessionOpen.value || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewTop.value?.focusHeading()
@@ -577,12 +578,9 @@ async function backToGrid(): Promise<void> {
 useViewHistory()
 
 // Der Dialog liegt über dem Raster.
-watch(
-  () => dialogs.dialogOpen,
-  (open) => {
-    if (open) leaveList()
-  }
-)
+watch(newSessionOpen, (open) => {
+  if (open) leaveList()
+})
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.

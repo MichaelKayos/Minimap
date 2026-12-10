@@ -113,7 +113,7 @@ describe('EditFeatureDialog', () => {
     expect(sunset.attributes('disabled')).toBeUndefined()
     await sunset.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(useWorkflowDialogsStore().sunsetOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'sunset').toBe(true)
     wrapper.unmount()
   })
 

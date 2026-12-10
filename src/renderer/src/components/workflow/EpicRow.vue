@@ -12,6 +12,7 @@ import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../s
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
+import { useOverlaysStore } from '../../stores/overlays'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
@@ -24,6 +25,7 @@ const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 
 const menu = ref<{ id: number; x: number; y: number }>()
@@ -36,11 +38,11 @@ const items = computed<MenuItem[]>(() => {
   const state: EpicMenuState = { configured: !!board.config, listed: props.card.listed }
   return toMenuItems(menuEntries(epicMenuCommands, t.value, state, api.host.id), {
     'epic-open': () => navigation.showEpic(id),
-    'epic-register': () => (workflowDialogs.epicDialog = { kind: 'register', id }),
+    'epic-register': () => workflowDialogs.openEpic({ kind: 'register', id }),
     'epic-new-feature': () => workflowDialogs.openNewFeature(id),
-    'epic-assign': () => (workflowDialogs.epicDialog = { kind: 'assign', id }),
-    'epic-edit': () => (workflowDialogs.epicDialog = { kind: 'edit', id }),
-    'epic-delete': () => (workflowDialogs.epicDialog = { kind: 'delete', id })
+    'epic-assign': () => workflowDialogs.openEpic({ kind: 'assign', id }),
+    'epic-edit': () => workflowDialogs.openEpic({ kind: 'edit', id }),
+    'epic-delete': () => workflowDialogs.openEpic({ kind: 'delete', id })
   })
 })
 
@@ -68,7 +70,7 @@ function close(restoreFocus: boolean): void {
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
   if (restoreFocus)
     void nextTick(() => {
-      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
+      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
     })
 }
 </script>

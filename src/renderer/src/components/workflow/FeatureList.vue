@@ -150,21 +150,21 @@ const searchLabel = computed(() => {
 })
 
 function configure(): void {
-  if (board.config) workflowDialogs.configOpen = true
+  if (board.config) workflowDialogs.show({ kind: 'config' })
 }
 
 /* Epics anlegen, eintragen, bearbeiten und Features zuordnen (workflow-board/50): erst, wenn die Konfiguration gelesen ist. */
 function newEpic(): void {
-  if (board.config) workflowDialogs.epicDialog = { kind: 'new' }
+  if (board.config) workflowDialogs.openEpic({ kind: 'new' })
 }
 function registerEpic(id: string): void {
-  if (board.config) workflowDialogs.epicDialog = { kind: 'register', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'register', id })
 }
 function editEpic(id: string): void {
-  if (board.config) workflowDialogs.epicDialog = { kind: 'edit', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'edit', id })
 }
 function assignInto(id: string): void {
-  if (board.config) workflowDialogs.epicDialog = { kind: 'assign', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'assign', id })
 }
 
 /*

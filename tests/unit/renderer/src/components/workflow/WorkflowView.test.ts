@@ -42,7 +42,7 @@ describe('WorkflowView', () => {
 
   it('öffnet „Neues Ticket“ und „Neuer Bug“ als eigene Dialoge', async () => {
     const { wrapper } = mountWithApp(WorkflowView, { stubs })
-    useWorkflowDialogsStore().newBugOpen = true
+    useWorkflowDialogsStore().show({ kind: 'new-bug' })
     await flushPromises()
     expect(wrapper.findAll('.new-ticket-stub').map((one) => one.attributes('data-bug'))).toEqual(['true'])
   })

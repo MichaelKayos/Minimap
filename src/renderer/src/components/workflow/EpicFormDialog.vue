@@ -99,7 +99,9 @@ async function save(): Promise<void> {
 
 function remove(): void {
   if (busy.value || !props.epicId) return
-  workflowDialogs.epicDialog = { kind: 'delete', id: props.epicId }
+  // Wechselt zu „Löschen“: erst dieser Dialog zu, dann der neue auf (`dialogs.show`).
+  workflowDialogs.close()
+  workflowDialogs.openEpic({ kind: 'delete', id: props.epicId })
 }
 </script>
 
