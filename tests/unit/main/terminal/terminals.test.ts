@@ -6,6 +6,7 @@ import { collectTimings, type TimedOperation } from '../../../../src/shared/util
 import { terminal } from '../../../../src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { RECONNECT_WITHIN_MS } from '../../../../src/shared/terminal/terminal-lifecycle'
 import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { HostPlatform } from '../../../../src/main/ports/host-platform'
 
@@ -858,7 +859,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         await vi.advanceTimersByTimeAsync(0)
 
         scopes.endScopeOf(owner, 'reload')
-        await vi.advanceTimersByTimeAsync(59_999)
+        await vi.advanceTimersByTimeAsync(RECONNECT_WITHIN_MS - 1)
         expect(shell.kills).toEqual([])
         await vi.advanceTimersByTimeAsync(1)
         expect(shell.kills).toEqual(['hangup'])
@@ -884,7 +885,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         expect(shell.kills).toEqual(['hangup'])
         shell.exit({ killed: true })
         // Die Frist ist mit dem Ende gelöscht: Später geschieht nichts mehr.
-        await vi.advanceTimersByTimeAsync(60_000)
+        await vi.advanceTimersByTimeAsync(RECONNECT_WITHIN_MS)
         expect(shell.kills).toEqual(['hangup'])
       } finally {
         vi.useRealTimers()

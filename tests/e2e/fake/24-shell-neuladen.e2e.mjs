@@ -3,7 +3,7 @@
 // ohne zweiten Prozess. Die Shell ist `tests/e2e/fixtures/fake-shell.cjs`; Frist, Puffer und
 // Schließen nach dem Neuladen prüfen die Unit-Tests mit Fake-PTY (`terminals.test.ts`).
 import { expect, find, findAll, inPage, innerText, keys, page, test, waitUntil } from '../support/harness.mjs'
-import { backToGrid, environmentReady } from './support/shared.mjs'
+import { environmentReady } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 /** Der Puffer des Terminals der Shell, in Kachel oder Feld, als Text. */
@@ -32,8 +32,8 @@ nordlicht(({ openProject }) => {
     await page().reload()
     await expect(find(environmentReady)).toBeVisible()
 
-    // Kachel wie vorher: eine Shell, offen, in der Anordnung; kein zweiter Prozess.
-    await backToGrid()
+    // Kachel wie vorher: eine Shell, offen, in der Anordnung; kein zweiter Prozess. Die Anordnung
+    // kommt wie die mit Sessions hinter dem Raster zurück.
     await expect(findAll('.raster > article.shell')).toHaveCount(1)
     const tile = find('.raster > article.shell')
     await expect(tile.locator('.state-word')).toHaveText('offen', innerText)
