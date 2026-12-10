@@ -31,7 +31,9 @@ export type WorktreeChoiceKind = 'none' | 'new' | 'existing'
  * Warum sich kein Worktree wählen lässt, als Wort: `not-main`, wenn die
  * Umgebung ein Unterordner des Repos oder selbst ein Worktree ist.
  */
-export type WorktreeUnavailable = 'no-git' | 'git-too-old' | 'no-repo' | 'no-commits' | 'not-main'
+export const WORKTREE_UNAVAILABLE = ['no-git', 'git-too-old', 'no-repo', 'no-commits', 'not-main'] as const
+
+export type WorktreeUnavailable = (typeof WORKTREE_UNAVAILABLE)[number]
 
 const PREFIX = 'minimap/'
 /** So viele Zusätze versucht Minimap, bevor es aufgibt. */

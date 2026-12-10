@@ -30,7 +30,8 @@ function folders(...paths: string[]): WorktreeFiles & { links: Record<string, st
   return {
     links,
     kind: async (entry) => (paths.includes(entry) || entry in links ? 'directory' : undefined),
-    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined)
+    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined),
+    copyFile: async () => true
   }
 }
 
@@ -144,6 +145,19 @@ describe('watchWorktrees', () => {
     expect(cli.calls.filter(({ command }) => command === 'countCommits')).toEqual([
       { command: 'countCommits', args: ['/repo', 'main', 'minimap/board/12-karte'] }
     ])
+  })
+
+  it('der beim Anlegen gemerkte Besitzer gilt vor dem Branch mit Zusatz (worktree-management/04)', async () => {
+    const { memory } = memoryData({
+      '/repo': { '/repo.worktrees/board-2': { owner: { kind: 'feature', feature: 'board' }, base: 'main' } }
+    })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/board-2', branch: 'minimap/board-2' }])
+    })
+    const { first } = await firstShown({ cli, files: folders('/repo', '/repo.worktrees/board-2'), memory })
+    expect(first[0]?.owner).toEqual({ kind: 'feature', feature: 'board' })
   })
 
   it('merkt sich Commits voraus; danach ohne Commits „zusammengeführt“', async () => {

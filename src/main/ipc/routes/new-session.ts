@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Neue Session. */
 import { newSession } from '../../../shared/contract/new-session'
-import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
+import type { NewSessionForm, NewSessionRequest, WorktreeForm } from '../../../shared/new-session'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment'
@@ -70,6 +70,10 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   appData: AppData
   registry: Pick<WindowRegistry, 'environmentOf'>
   log: Logger
+  /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
+  worktrees: NonNullable<NewSessionDependencies['worktrees']> & {
+    form(environmentPath: string, ticket: string | undefined): Promise<WorktreeForm>
+  }
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
@@ -96,7 +100,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           input,
           sender,
           (phase) => reportSessionProgress(sender, { kind: 'start', requestId, phase }),
-          viaTerminal
+          viaTerminal,
+          request?.worktree
         )
       }),
     form: async (_input, sender): Promise<NewSessionForm> => {
@@ -121,6 +126,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       })
       return data.claudeDefaults(startFolder, await shellVariables, model)
     },
+    worktreeForm: ({ ticket }, sender) => dependencies.worktrees.form(environmentPathOf(sender), ticket),
     folders: (_input, sender) => listFolders(files, environmentPathOf(sender)),
     writeTerminal: ({ requestId, data }, sender) => terminals.writeStartTerminal(sender, requestId, data),
     resizeTerminal: ({ requestId, size }, sender) => terminals.resizeStartTerminal(sender, requestId, size),

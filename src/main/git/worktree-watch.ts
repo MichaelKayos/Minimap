@@ -30,6 +30,8 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Page } from '../ports/page'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
+import type { WorktreeRequest } from '../../shared/new-session'
+import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -55,14 +57,17 @@ interface WorktreeSources {
 type AheadCache = Map<string, { key: string; ahead: number }>
 
 /** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
-const NOT_MAIN = 'not-main'
+export const NOT_MAIN = 'not-main'
 
 /**
  * Ein Blick: der Hauptordner und seine verknüpften Worktrees. `undefined`: Git
  * sagte gerade nichts Lesbares. Verglichen werden die echten Pfade beider
  * Seiten, so zählt ein Fenster über eine Verknüpfung als derselbe Ordner.
  */
-async function listOf(environmentPath: string, { cli, files, platform }: WorktreeSources) {
+export async function listOf(
+  environmentPath: string,
+  { cli, files, platform }: Pick<WorktreeSources, 'cli' | 'files' | 'platform'>
+) {
   const run = await cli.listWorktrees(environmentPath)
   if ('reason' in run || run.exitCode !== 0) return undefined
   const entries = parseWorktreeList(run.stdout)
@@ -165,7 +170,9 @@ async function readWorktrees(
   return Promise.all(
     list.linked.map(async (entry): Promise<WorktreeView> => {
       const known = memory.recall(environmentPath, entry.path, entry.branch)
-      const owner = ownerOfBranch(entry.branch) ?? known.owner ?? { kind: 'none' }
+      // Was Minimap beim Anlegen merkte, gilt vor dem Branch: Ein Zusatz wie in `minimap/board-2`
+      // (worktree-management/04) liest sich sonst als Feature `board-2`.
+      const owner = known.owner ?? ownerOfBranch(entry.branch) ?? { kind: 'none' }
       const folder = (await files.kind(entry.path)) === 'directory'
       const base = known.base ?? list.main?.branch ?? null
       const state = folder && !used.has(entry.path) ? null : await stateOf(entry, folder, base, inputs)
@@ -337,7 +344,28 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     for (const [owner, entry] of watched) if (entry.environmentPath === environmentPath) owner.watch?.now()
   }
 
-  return { rootsOf, show, sessionsChanged }
+  /**
+   * Legt einen Worktree für eine neue Session an (worktree-management/04) und
+   * lässt die Beobachter der Umgebung gleich nachsehen: Erst mit seinem Ordner
+   * gehört die Session dort zur Umgebung.
+   */
+  async function create(
+    environmentPath: string,
+    request: Extract<WorktreeRequest, { kind: 'new' }>
+  ): Promise<NewWorktreeResult> {
+    const created = await createWorktree(environmentPath, request, sources, memory)
+    if ('path' in created) sessionsChanged(environmentPath)
+    return created
+  }
+
+  return {
+    rootsOf,
+    show,
+    sessionsChanged,
+    create,
+    /** Was der Dialog zur Wahl eines Worktrees braucht. */
+    form: (environmentPath: string, ticket: string | undefined) => worktreeForm(environmentPath, ticket, sources)
+  }
 }
 
 /** Die Worktrees, wie `createWorktrees` sie anlegt. */

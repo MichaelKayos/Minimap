@@ -8,7 +8,9 @@ import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
-import { pathPlatformFor } from '../../shared/path-containment'
+import { cwdMatches, pathPlatformFor, type PathPlatform } from '../../shared/path-containment'
+import { worktreeLocation } from '../../shared/git/new-worktree'
+import type { WorktreeRequest } from '../../shared/new-session'
 import {
   backgroundedAttachId,
   bypassDisclaimerArguments,
@@ -41,7 +43,22 @@ export interface NewSessionDependencies {
    * frische Session oft noch nicht).
    */
   terminals: Pick<Terminals, 'beginStart'>
+  /**
+   * Die Worktrees der Umgebung (worktree-management/04): `create` legt einen
+   * neuen an, `rootsOf` nennt die vorhandenen. Ohne sie startet jede Session
+   * im Ordner selbst.
+   */
+  worktrees?: {
+    rootsOf(environmentPath: string): readonly string[]
+    create(
+      environmentPath: string,
+      request: Extract<WorktreeRequest, { kind: 'new' }>
+    ): Promise<{ path: string } | { reason: NewWorktreeReason; detail?: string | undefined }>
+  }
 }
+
+/** Warum kein Worktree entstand, wie `createWorktree` in `src/main/git/` es sagt. */
+type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
 /**
  * `claude` in einem Terminal, das das Fenster zeigt (start-terminal.ts). `stop`
@@ -108,15 +125,50 @@ async function runInTerminal(
   return { attachId, output: stripVTControlCharacters(stdout) }
 }
 
+/**
+ * Der Ordner, in dem die Session startet: die Umgebung, ein vorhandener
+ * Worktree oder ein neuer, den Minimap jetzt anlegt. `created` erfährt den
+ * neuen, sobald es ihn gibt; er bleibt, auch wenn der Start danach scheitert.
+ */
+async function placeOf(
+  { worktrees, platform }: Pick<NewSessionDependencies, 'worktrees' | 'platform'>,
+  environmentPath: string,
+  worktree: WorktreeRequest | undefined,
+  progress: (phase: StartPhase) => void,
+  created: (path: string) => void
+): Promise<string> {
+  if (!worktree) return environmentPath
+  const text = messages().failures.newSession
+  if (!worktrees) throw new Failed('gone', text.notAWorktree)
+  if (worktree.kind === 'existing') {
+    const known = worktrees.rootsOf(environmentPath)
+    const pathPlatform = pathPlatformFor(platform.id)
+    const same = (root: string) =>
+      cwdMatches(root, worktree.path, pathPlatform) && cwdMatches(worktree.path, root, pathPlatform)
+    if (!known.some(same)) throw new Failed('gone', text.notAWorktree)
+    return worktree.path
+  }
+  progress('worktree')
+  const result = await timeOperation('sessions:start.worktree', () => worktrees.create(environmentPath, worktree))
+  if ('reason' in result) {
+    const reason = text.worktreeFailed(text.worktreeReasons[result.reason])
+    throw new Failed('cli-failed', result.detail ? `${reason}\n${result.detail}` : reason)
+  }
+  created(result.path)
+  return result.path
+}
+
 async function start(
   dependencies: NewSessionDependencies,
   environmentPath: string,
   input: StartInput,
   progress: (phase: StartPhase) => void,
-  viaTerminal: RunInTerminal | undefined
+  viaTerminal: RunInTerminal | undefined,
+  place: () => Promise<string>
 ): Promise<{ sessionId: string; attachId: AttachId }> {
   const { platform, cli, data, files, sessionIdOf } = dependencies
-  const cwd = await resolveFolder(files, environmentPath, input.folder)
+  const root = await place()
+  const cwd = await resolveFolder(files, root, input.folder)
   if (!cwd) {
     throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
   }
@@ -144,9 +196,26 @@ async function start(
 }
 
 /**
+ * Wo eine Session arbeiten kann, die gerade startet, über die bekannten
+ * Worktrees hinaus: ein vorhandener Worktree, oder der Ort, an dem ein neuer
+ * entsteht (sein genauer Ordner steht erst nach `git` fest).
+ */
+function startFolders(
+  environmentPath: string,
+  worktree: WorktreeRequest | undefined,
+  platform: PathPlatform
+): string[] {
+  if (worktree?.kind === 'existing') return [worktree.path]
+  const location = worktree?.kind === 'new' ? worktreeLocation(environmentPath, 'x', platform) : undefined
+  return location ? [location.folder] : []
+}
+
+/**
  * Ein Fehler ist ein normales Ergebnis: Die Oberfläche zeigt seine Meldung.
  * Mit `viaTerminal` läuft `claude --bg` in einem Terminal, das das Fenster
  * zeigt, damit Claude Code dort selbst nach einer Bestätigung fragen kann.
+ * Mit `worktree` startet sie in einem Worktree (worktree-management/04); ein
+ * neuer bleibt, auch wenn der Start danach scheitert, und das Ergebnis nennt ihn.
  */
 export function startNewSession(
   dependencies: NewSessionDependencies,
@@ -154,17 +223,30 @@ export function startNewSession(
   input: StartInput,
   owner: Page,
   progress: (phase: StartPhase) => void = () => {},
-  viaTerminal?: RunInTerminal
+  viaTerminal?: RunInTerminal,
+  worktree?: WorktreeRequest
 ): Promise<StartSessionResult> {
-  const done = dependencies.terminals.beginStart(owner, environmentPath, pathPlatformFor(dependencies.platform.id))
-  return start(dependencies, environmentPath, input, progress, viaTerminal).then(
+  const pathPlatform = pathPlatformFor(dependencies.platform.id)
+  // Vor dem ersten `await`: Anhängen in der Umgebung und am Ort des Worktrees wartet ab jetzt.
+  const done = dependencies.terminals.beginStart(
+    owner,
+    environmentPath,
+    pathPlatform,
+    startFolders(environmentPath, worktree, pathPlatform)
+  )
+  let created: string | undefined
+  const place = () =>
+    placeOf(dependencies, environmentPath, worktree, progress, (path) => {
+      created = path
+    })
+  return start(dependencies, environmentPath, input, progress, viaTerminal, place).then(
     ({ sessionId, attachId }): StartSessionResult => {
       done({ id: sessionId, attachId })
       return { ok: true, sessionId }
     },
     (error: unknown): StartSessionResult => {
       done()
-      return { ok: false, failure: failureOf(error) }
+      return { ok: false, failure: failureOf(error), ...(created !== undefined && { worktree: created }) }
     }
   )
 }

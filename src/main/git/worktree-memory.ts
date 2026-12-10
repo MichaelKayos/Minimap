@@ -96,6 +96,20 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     write(environmentPath, environment)
   }
 
+  /**
+   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04);
+   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr.
+   */
+  function remember(
+    environmentPath: string,
+    worktreePath: string,
+    known: { owner: WorktreeOwner; base: string }
+  ): void {
+    const environment = { ...all()[key(environmentPath)] }
+    environment[key(worktreePath)] = { owner: known.owner, base: known.base }
+    write(environmentPath, environment)
+  }
+
   /** Vergisst die Worktrees, die Git nicht mehr nennt; geschrieben wird nur, wenn einer wegfiel. */
   function keepOnly(environmentPath: string, worktreePaths: readonly string[]): void {
     const stored = all()[key(environmentPath)]
@@ -105,7 +119,7 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
   }
 
-  return { recall, rememberCommits, keepOnly }
+  return { recall, remember, rememberCommits, keepOnly }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

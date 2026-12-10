@@ -49,7 +49,18 @@ export const failures: FailuresMessages = {
     endedInTerminal: (command, exitCode) => `"${command}" exited without a new session (exit code ${exitCode}).`,
     notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
     listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,
-    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`
+    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`,
+    worktreeFailed: (reason) => `The worktree was not created: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git cannot be used in this folder',
+      exists: 'no free name',
+      exit: 'Git refused',
+      missing: 'Git is missing',
+      timeout: 'timed out',
+      failed: 'Git did not finish',
+      refused: 'name refused'
+    },
+    notAWorktree: 'This worktree does not belong to the open folder.'
   },
   resume: {
     noHistory: 'This session has no history in this folder.',

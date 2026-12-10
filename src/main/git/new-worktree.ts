@@ -1,0 +1,162 @@
+/**
+ * Einen Worktree für eine neue Session anlegen (worktree-management/04, ADR
+ * 0016): was der Dialog zur Wahl braucht, und das Anlegen selbst mit
+ * `git worktree add --lock`, Besitzer und Basis im Gedächtnis und, wenn sie
+ * nicht committet ist, der Datei des Tickets im neuen Worktree. Was daraus
+ * folgt (Namen, Ort, Basis, Warnung, Kopie), entscheidet
+ * `src/shared/git/new-worktree.ts`.
+ */
+import { join } from 'node:path'
+import { parseCheckoutStatus } from '../../shared/git/checkout-status'
+import { gitAvailability } from '../../shared/git/git-availability'
+import {
+  branchesOf,
+  ticketNeedsCopy,
+  uniqueWorktreeNames,
+  worktreeBases,
+  worktreeLocation,
+  worktreeNames,
+  worktreeOwnerOf,
+  worktreePurpose,
+  worktreeUnavailable
+} from '../../shared/git/new-worktree'
+import { currentBranchOf } from '../../shared/git/worktree-output'
+import { worktreeName } from '../../shared/git/worktrees'
+import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
+import type { PathPlatform } from '../../shared/path-containment'
+import type { GitCli } from '../ports/git-cli'
+import type { WorktreeFiles } from '../ports/git-files'
+import type { Logger } from '../ports/logger'
+import type { WorktreeMemory } from './worktree-memory'
+import { listOf, NOT_MAIN } from './worktree-watch'
+
+/** Was Anlegen und Auswahl brauchen. */
+export interface NewWorktreeSources {
+  cli: GitCli
+  files: WorktreeFiles
+  platform: PathPlatform
+  log: Pick<Logger, 'error'>
+  /** `<kurz>` für eine freie Session; im Test fest. */
+  shortId?: () => string
+}
+
+/**
+ * Warum kein Worktree entstand: `unavailable` Git taugt hier nicht (mehr),
+ * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung in
+ * `detail`), sonst der Grund des Ports (`missing`, `timeout`, `failed`, `refused`).
+ */
+type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
+
+export type NewWorktreeResult = { path: string } | { reason: NewWorktreeReason; detail?: string }
+
+/** Vier Zeichen aus `0-9a-f`. */
+const randomShort = (): string =>
+  Math.floor(Math.random() * 0x10000)
+    .toString(16)
+    .padStart(4, '0')
+
+/** Ein Pfad eines Tickets relativ zur Umgebung, ohne Ausbruch nach oben. */
+const isRelativeTicket = (path: string): boolean =>
+  !/^([a-z]:|[\\/])/i.test(path) && !path.split(/[\\/]/).some((part) => part === '..')
+
+/** Taugt Git in diesem Ordner, und ist er der Hauptordner? Mit der Liste seiner Worktrees. */
+async function inspect(environmentPath: string, sources: NewWorktreeSources) {
+  const { cli, files } = sources
+  if ((await files.kind(environmentPath)) !== 'directory') return { unavailable: 'no-repo' as const }
+  const [version, head] = await Promise.all([cli.version(), cli.head(environmentPath)])
+  const unavailable = worktreeUnavailable(gitAvailability(version, head))
+  if (unavailable) return { unavailable }
+  const list = await listOf(environmentPath, sources)
+  if (list === undefined) return { unavailable: 'no-git' as const }
+  if (list === NOT_MAIN) return { unavailable: 'not-main' as const }
+  const headCommit = 'reason' in head ? null : head.stdout.trim() || null
+  return { list, headCommit }
+}
+
+/** Die Branches; ohne Antwort keine. */
+async function branchesIn(environmentPath: string, cli: GitCli): Promise<string[]> {
+  const run = await cli.listBranches(environmentPath)
+  return 'reason' in run || run.exitCode !== 0 ? [] : branchesOf(run.stdout)
+}
+
+/** Name, Branch und Ort, die jetzt frei sind; nichts, wenn keiner frei ist. */
+function freeNames(
+  environmentPath: string,
+  purpose: ReturnType<typeof worktreePurpose>,
+  short: string,
+  taken: { branches: string[]; linked: readonly { path: string }[] },
+  platform: PathPlatform
+) {
+  const folders = taken.linked.map(({ path }) => worktreeName(path))
+  const names = uniqueWorktreeNames(worktreeNames(purpose, short), { branches: taken.branches, folders })
+  const location = names && worktreeLocation(environmentPath, names.name, platform)
+  return names && location ? { ...names, path: location.path } : undefined
+}
+
+/** Was der Dialog zur Wahl eines Worktrees braucht; `ticket` relativ zur Umgebung. */
+export async function worktreeForm(
+  environmentPath: string,
+  ticket: string | undefined,
+  sources: NewWorktreeSources
+): Promise<WorktreeForm> {
+  const short = (sources.shortId ?? randomShort)()
+  const found = await inspect(environmentPath, sources)
+  if ('unavailable' in found) return { unavailable: found.unavailable, bases: [], dirty: false, short }
+  const { cli } = sources
+  const [current, branches, status] = await Promise.all([
+    cli.currentBranch(environmentPath),
+    branchesIn(environmentPath, cli),
+    cli.status(environmentPath)
+  ])
+  const counts = 'reason' in status || status.exitCode !== 0 ? undefined : parseCheckoutStatus(status.stdout)
+  const { base, bases } = worktreeBases(currentBranchOf(current) ?? null, found.headCommit, branches)
+  const purpose = worktreePurpose(ticket !== undefined && isRelativeTicket(ticket) ? ticket : undefined)
+  const names = freeNames(environmentPath, purpose, short, { branches, linked: found.list.linked }, sources.platform)
+  return {
+    ...(base !== undefined && { base }),
+    bases,
+    dirty: counts ? counts.changes + counts.conflicts > 0 : false,
+    short,
+    ...(names && { names })
+  }
+}
+
+/** Die Datei des Tickets in den Worktree, wenn sie im Hauptordner neu oder geändert und nicht committet ist (Q15). */
+async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
+  const status = await sources.cli.status(environmentPath)
+  if ('reason' in status || status.exitCode !== 0 || !ticketNeedsCopy(status.stdout, ticket)) return
+  const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket))
+  // Der Worktree steht trotzdem; der Agent findet das Ticket dann im Stand des letzten Commits.
+  if (!copied) sources.log.error('worktrees.copy-ticket', new Error(ticket))
+}
+
+/**
+ * Legt einen Worktree an, gesperrt und ohne Upstream, merkt Besitzer und Basis
+ * und kopiert die Datei des Tickets, wenn nötig. Nie eine Ausnahme: Ein
+ * Fehler ist ein Grund.
+ */
+export async function createWorktree(
+  environmentPath: string,
+  request: Extract<WorktreeRequest, { kind: 'new' }>,
+  sources: NewWorktreeSources,
+  memory: Pick<WorktreeMemory, 'remember'>
+): Promise<NewWorktreeResult> {
+  const found = await inspect(environmentPath, sources)
+  if ('unavailable' in found) return { reason: 'unavailable' }
+  const ticket = request.ticket !== undefined && isRelativeTicket(request.ticket) ? request.ticket : undefined
+  const purpose = worktreePurpose(ticket)
+  const branches = await branchesIn(environmentPath, sources.cli)
+  const short = /^[0-9a-z]{1,12}$/.test(request.short) ? request.short : randomShort()
+  const names = freeNames(environmentPath, purpose, short, { branches, linked: found.list.linked }, sources.platform)
+  if (!names) return { reason: 'exists' }
+  const run = await sources.cli.addWorktree(environmentPath, {
+    path: names.path,
+    branch: names.branch,
+    base: request.base
+  })
+  if ('reason' in run) return { reason: run.reason }
+  if (run.exitCode !== 0) return { reason: 'exit', detail: `${run.exitCode}\n${run.stderr.trim()}`.trim() }
+  memory.remember(environmentPath, names.path, { owner: worktreeOwnerOf(purpose), base: request.base })
+  if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
+  return { path: names.path }
+}

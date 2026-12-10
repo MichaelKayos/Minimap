@@ -1,5 +1,6 @@
 /** Tatsächliche Schritte der Session-Operationen im Hauptprozess. */
-export type StartPhase = 'preparing' | 'launching' | 'discovering'
+/** `worktree`: Minimap legt den Worktree an (worktree-management/04). */
+export type StartPhase = 'worktree' | 'preparing' | 'launching' | 'discovering'
 export type StopPhase = 'checking' | 'confirming' | 'disconnecting' | 'verifying' | 'stopping'
 
 export type SessionProgress =
