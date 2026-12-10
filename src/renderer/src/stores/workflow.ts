@@ -72,6 +72,8 @@ import type { TicketLink } from '../shell/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
 import { useTerminalsStore } from './terminals'
+import { useWorktreesStore } from './worktrees'
+import { sessionInWorktree } from '../../../shared/git/worktree-preselect'
 import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
 
@@ -1068,8 +1070,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const found = tickets.value.find((one) => one.path === path)
     if (!found) return
     const running = runningSessionOf(found)
-    if (running) startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
-    else startSession(path, withOptions ? optionsChoice(ticketEntry(found)) : undefined)
+    // Geht der Start in einen Worktree, in dem schon eine Session läuft, fragt der Start selbst (worktree-management/05).
+    if (running && !worktreeBusy(found)) {
+      startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
+    } else startSession(path, withOptions ? optionsChoice(ticketEntry(found)) : undefined)
+  }
+
+  /** Die Voreinstellung des Ordners: neue Sessions in einem neuen Worktree (worktree-management/05). */
+  const worktreeDefault = computed(() => config.value?.worktreeDefault ?? false)
+
+  /** Woran eine Session am Ticket hängt, für Schalter und Vorauswahl. */
+  const ticketStartSubject = (found: Ticket) => ({ ticket: found.path, feature: found.feature })
+
+  /** Läuft im Worktree, den ein Start am Ticket nähme, schon eine Session? Dann fragt der Start (Q12). */
+  function worktreeBusy(found: Ticket): boolean {
+    const worktrees = useWorktreesStore()
+    const choice = worktrees.choiceFor(ticketStartSubject(found), worktreeDefault.value)
+    return sessionInWorktree(choice, sessionsStore.sessions ?? []) !== undefined
   }
 
   /**
@@ -1107,6 +1124,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     newSessions.openDialog({
       name: sessionName(found),
       prompt,
+      feature: found.feature,
       ticket: {
         path: found.path,
         label: `#${found.number}`,
@@ -1140,8 +1158,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return
     }
     try {
+      // Den Worktree legt der Schalter fest, nicht die Vorlage (worktree-management/05).
+      const worktrees = useWorktreesStore()
+      const subject = ticketStartSubject(found)
+      const extra = await worktrees.requestFor(worktrees.choiceFor(subject, worktreeDefault.value), subject)
+      if (!extra) return
       const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
+      await worktrees.start(
+        { ...choices, folder: '', name: sessionName(found), prompt, ...extra },
+        { path, stage },
+        subject
+      )
     } catch (error) {
       reportError('Session zum Ticket starten', error)
       notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
@@ -1237,9 +1264,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!owner || owner.sunset || !settings || !template) return
     try {
       const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
-      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt })
+      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, feature: owner.id })
+      // Den Worktree legt der Schalter neben „▶ Neue Session“ fest (worktree-management/05).
+      const worktrees = useWorktreesStore()
+      const subject = { feature: owner.id }
+      const extra = await worktrees.requestFor(worktrees.choiceFor(subject, worktreeDefault.value), subject)
+      if (!extra) return
       const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
+      await worktrees.start({ ...choices, folder: '', name: owner.title, prompt, ...extra }, undefined, subject)
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
@@ -1491,6 +1523,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     sessionState,
     runningSessionOf,
     startQuestion,
+    worktreeDefault,
     requestStart,
     optionsChoice,
     answerStart,

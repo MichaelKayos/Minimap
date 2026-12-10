@@ -4,7 +4,8 @@
 // Die Regeln prüfen tests/unit/shared/git/worktrees.test.ts und tests/unit/main/git/, dass sie ohne Git
 // draußen bleibt tests/unit/main/sessions/sessions.test.ts; hier nur der Weg durch Hauptprozess, Vertrag
 // und Oberfläche. Dazu der Reiter „Worktrees“ der Seitenleiste (worktree-management/09): von dort
-// in die Ansicht des Worktrees und in seine Session.
+// in die Ansicht des Worktrees und in seine Session. Dazu der Schalter an der Karte und die
+// Rückfrage bei einer laufenden Session im Worktree (worktree-management/05).
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
@@ -108,6 +109,22 @@ nordlicht(({ openProject }) => {
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
 
+    test('„Neue Session“ in einem Worktree mit laufender Session fragt erst (worktree-management/05)', async () => {
+      await writeFile(answersFile, JSON.stringify(answers()))
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      await find('//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]').click()
+      await expect(find('.worktree-top h1')).toHaveText('karte-12')
+      await find('.raster .new-card .new-session').click()
+      const question = find('dialog[open].worktree-busy')
+      await expect(find('h1', question)).toHaveText('In karte-12 läuft schon eine Session')
+      await expect(find('.busy-session', question)).toContainText(title)
+      // „Zur Session wechseln“ öffnet die laufende, ohne zu starten.
+      await find('button.busy-open', question).click()
+      await expect(question).not.toBeAttached()
+      await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
+    })
+
     test('startet eine Session in einem neuen Worktree und zeigt ihn auf der Kachel (worktree-management/04)', async () => {
       const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
       // Ein Repo ohne Worktrees; `worktree add` legt den Ordner an und nennt ihn danach in der Liste.
@@ -165,6 +182,55 @@ nordlicht(({ openProject }) => {
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
       // Erst wenn der Start steht, zurück ins Raster: Dort gehört die Session zur
       // Umgebung, und ihre Kachel nennt den Worktree.
+      await expect(find('.start-steps')).not.toBeAttached()
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('der Schalter „Worktree“ an der Karte startet ohne Dialog in einem neuen Worktree (worktree-management/05)', async () => {
+      const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          { args: ['--version'], stdout: 'git version 2.48.1\n' },
+          { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+          { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+          {
+            args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+            cwd: project,
+            stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+          },
+          {
+            args: [
+              '-c',
+              'core.longpaths=true',
+              'worktree',
+              'add',
+              '--no-track',
+              '--lock',
+              '-b',
+              '*',
+              '--',
+              '*',
+              'main'
+            ],
+            cwd: project,
+            stdout: '',
+            addsWorktree: true
+          },
+          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean },
+          { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+        ])
+      )
+      await openProject()
+      const toggle = find('.raster .new-card button.worktree-switch')
+      await expect(toggle).toBeEnabled()
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await find('.raster .new-card .new-session').click()
+      await expect(find('.start-steps')).toContainText('Worktree angelegt')
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)

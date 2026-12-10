@@ -145,7 +145,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
   })
 
-  it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner', async () => {
+  it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner; läuft dort eine, fragt sie erst (worktree-management/05)', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
     expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(false)
@@ -153,6 +153,11 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(start.text()).toBe('Neue Session')
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
     await start.trigger('click')
+    await flushPromises()
+    // In board-12 läuft schon eine Session: Erst die Rückfrage, dann „Trotzdem hier starten“.
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(wrapper.get('.worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
+    await wrapper.get('.worktree-busy .busy-here').trigger('click')
     await flushPromises()
     expect(api.newSession.start).toHaveBeenCalledWith(
       expect.objectContaining({

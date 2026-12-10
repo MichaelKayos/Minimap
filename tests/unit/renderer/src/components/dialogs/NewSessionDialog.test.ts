@@ -1,10 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { FakeApiOverrides } from '../../../../fake-api'
 import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
 import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
 import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 
 const ticketPreset: DialogPreset = {
   name: 'Ticket 02',
@@ -19,9 +21,10 @@ const ticketPreset: DialogPreset = {
   }
 }
 
-async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides = {}) {
+async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides = {}, pinia = createPinia()) {
   const mounted = mountWithApp(NewSessionDialog, {
     props: { preset },
+    pinia,
     attach: true,
     api: {
       ...api,
@@ -350,6 +353,70 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
     expect(choice(wrapper).attributes('disabled')).toBeDefined()
     expect(choice(wrapper).text()).toBe(word)
     expect(wrapper.find('.worktree-dirty').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('NewSessionDialog: Vorauswahl wie am Einstieg (worktree-management/05)', () => {
+  const ownWorktree = {
+    path: '/repo.worktrees/alpha-02',
+    branch: 'minimap/alpha/02-x',
+    base: 'main',
+    owner: { kind: 'ticket' as const, feature: 'alpha', number: '02' },
+    state: { kind: 'clean' as const },
+    since: 1
+  }
+  const form = { base: 'main', bases: ['main'], dirty: false, short: '7f3a' }
+
+  /** Ein Fenster mit Git und diesen Worktrees, bevor der Dialog aufgeht. */
+  function windowWith(worktrees: (typeof ownWorktree)[], worktreeDefault = false) {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useWorktreesStore()
+    store.support = 'git'
+    store.worktrees = worktrees
+    if (worktreeDefault) useWorkflowStore().config = { worktreeDefault } as never
+    return pinia
+  }
+
+  it('am Ticket ist sein Worktree vorausgewählt', async () => {
+    const pinia = windowWith([ownWorktree])
+    const { wrapper } = await mountDialog(
+      ticketPreset,
+      { newSession: { worktreeForm: () => Promise.resolve(form) } },
+      pinia
+    )
+    expect((wrapper.get('select.worktree-choice').element as HTMLSelectElement).value).toBe(ownWorktree.path)
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({ worktree: { kind: 'existing', path: ownWorktree.path } })
+    wrapper.unmount()
+  })
+
+  it('im Feature ohne Worktree mit Voreinstellung ein neuer, das Feature als Besitzer', async () => {
+    const pinia = windowWith([], true)
+    const forms: unknown[] = []
+    const { wrapper } = await mountDialog(
+      { name: 'Alpha', prompt: 'B', feature: 'alpha' },
+      {
+        newSession: {
+          worktreeForm: (input) => {
+            forms.push(input)
+            return Promise.resolve({
+              ...form,
+              names: { name: 'alpha', branch: 'minimap/alpha/feature', path: '/r/alpha' }
+            })
+          }
+        }
+      },
+      pinia
+    )
+    expect(forms).toEqual([{ feature: 'alpha' }])
+    expect((wrapper.get('select.worktree-choice').element as HTMLSelectElement).value).toBe('new')
+    expect((wrapper.get('input.worktree-branch').element as HTMLInputElement).value).toBe('minimap/alpha/feature')
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({
+      worktree: { kind: 'new', base: 'main', short: '7f3a', feature: 'alpha' }
+    })
     wrapper.unmount()
   })
 })

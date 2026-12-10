@@ -28,9 +28,11 @@ import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../shell/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
-import { NO_WORKTREE, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import { worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import { useWorkflowStore } from '../../stores/workflow'
+import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionWorktree from './NewSessionWorktree.vue'
-import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
+import { presetSubject, type DialogPreset, type TicketLink } from '../../shell/dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -72,10 +74,13 @@ const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 /**
- * Worktree (worktree-management/04): ab Werk keiner. Was zur Wahl steht, sagt
- * der Hauptprozess; die vorhandenen Worktrees kennt das Fenster schon.
+ * Worktree (worktree-management/04): Vorausgewählt ist, was der Schalter am
+ * Einstieg zeigt (worktree-management/05): der Worktree des Tickets, sonst des
+ * Features, sonst nach der Voreinstellung ein neuer oder keiner. Was zur Wahl
+ * steht, sagt der Hauptprozess; die vorhandenen Worktrees kennt das Fenster schon.
  */
-const worktreeChoice = ref<WorktreeChoice>(NO_WORKTREE)
+const subject = presetSubject(props.preset)
+const worktreeChoice = ref<WorktreeChoice>(useWorktreesStore().choiceFor(subject, useWorkflowStore().worktreeDefault))
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
@@ -112,7 +117,7 @@ onMounted(() => {
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
   api.newSession
-    .worktreeForm({ ticket: props.preset?.ticket?.path })
+    .worktreeForm(subject)
     .then((form) => {
       worktreeInfo.value = form
       worktreeBase.value = form.base ?? ''
@@ -152,12 +157,7 @@ async function reset(): Promise<void> {
 
 function submit(): void {
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle()) return
-  const worktree = worktreeRequest(
-    worktreeChoice.value,
-    worktreeInfo.value,
-    worktreeBase.value,
-    props.preset?.ticket?.path
-  )
+  const worktree = worktreeRequest(worktreeChoice.value, worktreeInfo.value, worktreeBase.value, subject)
   emit(
     'start',
     { ...startRequest(input), ...(worktree && { worktree }) },

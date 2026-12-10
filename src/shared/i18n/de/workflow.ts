@@ -535,6 +535,12 @@ export const workflow = {
     featureSession: 'Bei „Neues Feature“ gleich eine Session starten',
     featureSessionHint:
       'Legt das Ticket „Erstes Konzept“ an und startet daran eine Session, die dich nach dem Feature fragt. Ohne Haken entstehen nur Ordner und Dateien.',
+    /** Voreinstellung und Ort der Worktrees je Ordner (worktree-management/05). */
+    worktrees: 'Worktrees',
+    worktreeDefault: 'Neue Sessions in einem Worktree starten',
+    worktreeLocation: 'Ort der Worktrees',
+    /** Der Ort ab Werk, als Platzhalter des leeren Felds. */
+    worktreeLocationDefault: (folder: string) => `../${folder}.worktrees`,
     cancel: 'Abbrechen',
     save: 'Speichern',
     saved: 'Workflow-Einstellungen gespeichert.',

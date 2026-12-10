@@ -18,6 +18,10 @@ import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
 import StopQuestionDialog from './StopQuestionDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
+import WorktreeBusyDialog from './WorktreeBusyDialog.vue'
+import { useWorktreesStore } from '../../stores/worktrees'
+import type { NewSessionRequest } from '../../../../shared/new-session'
+import { presetSubject, type TicketLink } from '../../shell/dialog-preset'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
 const FileSearch = defineAsyncComponent(() => import('../explorer/FileSearch.vue'))
@@ -29,6 +33,7 @@ const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
 const edits = useEditingStore()
+const worktrees = useWorktreesStore()
 const t = useMessages()
 
 const sessions = computed(() => store.sessions ?? [])
@@ -43,6 +48,16 @@ function continueWithFile(choice: TemplateChoice): void {
   const file = dialogs.fileSession?.mention
   dialogs.closeFileSession()
   newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
+}
+
+/**
+ * „Starten“ im Dialog: Läuft im gewählten Worktree schon eine Session, fragt
+ * erst die Rückfrage (worktree-management/05, Q12).
+ */
+function startFromDialog(request: NewSessionRequest, ticket?: TicketLink): void {
+  const subject = presetSubject(dialogs.dialogPreset)
+  dialogs.closeDialog()
+  void worktrees.start(request, ticket, subject)
 }
 </script>
 
@@ -63,8 +78,9 @@ function continueWithFile(choice: TemplateChoice): void {
     v-if="dialogs.dialogOpen"
     :preset="dialogs.dialogPreset"
     @cancel="dialogs.closeDialog"
-    @start="newSessions.submitDialog"
+    @start="startFromDialog"
   />
+  <WorktreeBusyDialog v-if="worktrees.busyQuestion" :question="worktrees.busyQuestion" />
   <RenameDialog
     v-if="dialogs.renameId"
     :key="dialogs.renameId"

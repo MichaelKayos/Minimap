@@ -507,6 +507,10 @@ export const workflow: Messages['workflow'] = {
     featureSession: 'Start a session right away on "New feature"',
     featureSessionHint:
       'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
+    worktrees: 'Worktrees',
+    worktreeDefault: 'Start new sessions in a worktree',
+    worktreeLocation: 'Worktree location',
+    worktreeLocationDefault: (folder) => `../${folder}.worktrees`,
     cancel: 'Cancel',
     save: 'Save',
     saved: 'Workflow settings saved.',
