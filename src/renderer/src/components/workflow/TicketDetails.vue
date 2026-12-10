@@ -15,6 +15,7 @@ import { shortcutsFor } from '../../shell/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
+import { openTicketFile } from '../../workflow/open-ticket-file'
 import AppIcon from '../frame/AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
 import { detailsKey, ticketAccess } from './ticket-view'
@@ -164,7 +165,7 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button quiet open-file"
         :title="t.workflow.ticket.openFile(ticket.path)"
-        @click="terminals.showFile(ticket.path)"
+        @click="openTicketFile(ticket, terminals.showFile)"
       >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>

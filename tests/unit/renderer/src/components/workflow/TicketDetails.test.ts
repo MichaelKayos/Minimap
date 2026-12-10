@@ -280,6 +280,33 @@ describe('TicketDetails', () => {
     expect(wrapper.find('aside').exists()).toBe(false)
   })
 
+  it('„Datei öffnen“ bei einer Fassung aus einem Worktree: Der Hauptprozess öffnet diese Datei (worktree-management/12)', async () => {
+    const tickets = standardTickets().map((one) =>
+      one.number === '02' ? { ...one, worktree: '/repo.worktrees/alpha' } : one
+    )
+    const { wrapper, api } = await openDetails('02', { tickets })
+    const terminals = useTerminalsStore()
+    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue()
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'opened' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    // Nur der Pfad im Hauptordner; welcher Ordner gilt, bestimmt der Hauptprozess.
+    expect(api.workflow.openTicketFile).toHaveBeenCalledWith({ path: path('02') })
+    expect(show).not.toHaveBeenCalled()
+    // Gilt inzwischen wieder der Hauptordner, zeigt die Vorschau sie.
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'main' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    expect(show).toHaveBeenCalledWith(path('02'))
+  })
+
+  it('„Datei öffnen“ im Hauptordner fragt den Hauptprozess nicht', async () => {
+    const { wrapper, api } = await openDetails('02')
+    vi.spyOn(useTerminalsStore(), 'showFile').mockResolvedValue()
+    await wrapper.get('button.open-file').trigger('click')
+    expect(api.workflow.openTicketFile).not.toHaveBeenCalled()
+  })
+
   it('ein Pfad außerhalb erscheint als Hinweis, nicht als Fehler', async () => {
     const { wrapper } = await openDetails('02')
     await wrapper

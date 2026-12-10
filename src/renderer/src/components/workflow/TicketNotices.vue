@@ -11,6 +11,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
+import { openTicketFile } from '../../workflow/open-ticket-file'
 import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
 import AppIcon from '../frame/AppIcon.vue'
 import { pendingText as pendingTextOf } from './ticket-view'
@@ -60,7 +61,12 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
         <button type="button" class="button quiet" @click="workflow.discardConflict(ticket.path)">
           {{ t.workflow.pending.discard }}
         </button>
-        <button v-if="showViewFile" type="button" class="text-button" @click="terminals.showFile(ticket.path)">
+        <button
+          v-if="showViewFile"
+          type="button"
+          class="text-button"
+          @click="openTicketFile(ticket, terminals.showFile)"
+        >
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>
