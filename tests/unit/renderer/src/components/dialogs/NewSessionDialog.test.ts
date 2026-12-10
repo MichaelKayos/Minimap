@@ -198,7 +198,11 @@ describe('NewSessionDialog', () => {
       expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Bitte triagieren.')
       const summary = wrapper.get('button.options-summary')
       expect(summary.attributes('aria-expanded')).toBe('false')
-      expect(summary.get('.summary-values').text()).toBe('Standard · Standard · Standard')
+      expect(summary.findAll('.summary-item').map((item) => item.text())).toEqual([
+        'Modell Standard',
+        'Aufwand Standard',
+        'Rechte Standard'
+      ])
       expect(wrapper.get('#new-session-options').isVisible()).toBe(false)
       wrapper.unmount()
     })
@@ -217,8 +221,9 @@ describe('NewSessionDialog', () => {
           form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } })
         } as never
       })
-      expect(wrapper.get('.summary-values').classes()).toContain('danger')
-      expect(wrapper.get('.summary-values').text()).toContain('Alles erlauben')
+      const items = wrapper.findAll('.summary-item')
+      expect(items.map((item) => item.classes().includes('danger'))).toEqual([false, false, true])
+      expect(items[2]?.get('.summary-value').text()).toBe('Alles erlauben')
       wrapper.unmount()
     })
 

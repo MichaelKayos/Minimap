@@ -11,7 +11,13 @@ export interface NewSessionInput {
   prompt: string
 }
 
-/** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
+/** Eine Einstellung der eingeklappten Zeile: welche, und der Name der Wahl. */
+interface OptionSummaryItem {
+  key: 'model' | 'effort' | 'permissionMode'
+  value: string
+}
+
+/** Die eingeklappte Zeile: je Einstellung der Name der Wahl, ohne Wahl „Standard“. */
 export function optionSummary(
   options: {
     models: { value: Model | ''; label: string }[]
@@ -20,14 +26,14 @@ export function optionSummary(
   },
   input: Pick<NewSessionInput, 'model' | 'effort' | 'permissionMode'>,
   standardShort: string
-): string {
+): OptionSummaryItem[] {
   const name = <Value extends string>(list: { value: Value | ''; label: string }[], value: Value | ''): string =>
     value ? (list.find((option) => option.value === value)?.label ?? value) : standardShort
   return [
-    name(options.models, input.model),
-    name(options.efforts, input.effort),
-    name(options.permissionModes, input.permissionMode)
-  ].join(' · ')
+    { key: 'model', value: name(options.models, input.model) },
+    { key: 'effort', value: name(options.efforts, input.effort) },
+    { key: 'permissionMode', value: name(options.permissionModes, input.permissionMode) }
+  ]
 }
 
 /** Der Start: leere Wahl heißt „nicht gesetzt“ (`undefined`). */

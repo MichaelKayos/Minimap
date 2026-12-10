@@ -35,8 +35,8 @@ export const sessionDialogs = {
     name: 'Name',
     prompt: 'Erste Nachricht',
     optional: '(optional)',
-    /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit der Wahl, die sich aufklappen lässt. */
-    options: 'Modell · Aufwand · Rechte',
+    /** Mit Ticket-Vorgabe eingeklappt: eine Zeile mit je Einstellung Name und Wahl, die sich aufklappen lässt. */
+    summaryLabels: { model: 'Modell', effort: 'Aufwand', permissionMode: 'Rechte' },
     standardShort: 'Standard',
     change: 'ändern',
     collapse: 'einklappen',
