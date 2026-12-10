@@ -43,6 +43,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 ## Was wohin gehört
 
 - **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
+- **Zugang zu einer Session** (wer anhängen, fortsetzen, beenden, umbenennen darf, wer worauf wartet): `nextAccess` in `src/shared/sessions/session-access.ts` mit dem Lebenszyklus der Terminals im Zustand, Fälle in `fixtures/session-access/cases.json`; ausgeführt vom Objekt aus `createTerminals` (`src/main/terminal/terminals.ts`), das der Zusammenbau einmal baut (sessions/48). Regeln: `src/main/sessions/CLAUDE.md`.
 - **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
 - **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
 - **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
