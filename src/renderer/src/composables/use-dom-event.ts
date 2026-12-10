@@ -3,9 +3,14 @@ import { getCurrentInstance, onMounted, onScopeDispose, watch } from 'vue'
 /** Tasten am Fenster gehen über `useWindowKey`: Es fragt den Stapel der Overlays. */
 type KeyEvent = 'keydown' | 'keyup' | 'keypress'
 
-/** Meldet an, sofort oder in einer Komponente beim Einhängen (Reihenfolge des Dokuments, wie `useWindowKey`). */
+/**
+ * Meldet an, sofort oder in einer Komponente beim Einhängen (Reihenfolge des Dokuments, wie `useWindowKey`).
+ * Ist die Komponente schon eingehängt (Aufruf aus ihrem `onMounted`, etwa über `useFollowers`), käme ein neues
+ * `onMounted` nie mehr: dann sofort.
+ */
 function whenMounted(add: () => void): void {
-  if (getCurrentInstance()) onMounted(add)
+  const instance = getCurrentInstance()
+  if (instance && !instance.isMounted) onMounted(add)
   else add()
 }
 

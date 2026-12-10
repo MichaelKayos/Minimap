@@ -21,6 +21,5 @@ export declare const domEventFile: string
 export declare const commandKeysFile: string
 export declare const ownWindowKeys: string[]
 export declare const nodeGlobalNames: string[]
-export declare const componentApiTemporary: Record<string, string[]>
 declare const config: unknown
 export default config

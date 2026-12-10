@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, effectScope, h, nextTick, ref } from 'vue'
+import { defineComponent, effectScope, h, nextTick, onMounted, ref } from 'vue'
 import { useDomEvent, useInterval } from '@src/renderer/src/composables/use-dom-event'
 import { useNow } from '@src/renderer/src/composables/use-now'
 
@@ -32,6 +32,23 @@ describe('useDomEvent (technik/179)', () => {
     expect(listener).toHaveBeenCalledOnce()
     wrapper.unmount()
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it('meldet sofort an, wenn die Komponente schon eingehängt ist (Aufruf aus onMounted, wie über useFollowers)', async () => {
+    const listener = vi.fn()
+    const Probe = defineComponent({
+      setup() {
+        onMounted(() => useDomEvent('window', 'resize', listener))
+        return () => h('span')
+      }
+    })
+    const wrapper = mount(Probe, { attachTo: document.body })
+    await nextTick()
+    window.dispatchEvent(new Event('resize'))
+    expect(listener).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    window.dispatchEvent(new Event('resize'))
     expect(listener).toHaveBeenCalledOnce()
   })
 })

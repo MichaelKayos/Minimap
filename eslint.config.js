@@ -318,7 +318,7 @@ const allowedCalls = {
     selectors: ["CallExpression[callee.name='useKeys'] MemberExpression[property.name=/^(key|code|keyCode)$/]"],
     in: ['src/renderer/**'],
     message:
-      'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matches.'
+      'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matchesKeys.'
   },
   // Die einzige Datei, die das System liest; das Preload-Skript braucht es sofort, ohne auf den Hauptprozess zu warten.
   platform: {

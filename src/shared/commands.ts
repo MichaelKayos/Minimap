@@ -23,8 +23,8 @@ export interface Command<S> {
   title(m: Messages, state: S): string
   keys?: KeySpec
   /**
-   * Wo die Taste gilt, wenn sie ein Handler aus dem Register bekommt (`commandForKey`).
-   * Ohne: Die Taste steht nur im Menü (etwa die eines Befehls aus „Gehe zu“ im ⋯-Menü).
+   * Wo die Taste gilt; nur für die Prüfung, dass keine zwei Befehle im selben Bereich eine Taste teilen
+   * (`tests/unit/shared/commands.test.ts`). Ohne: Die Taste steht nur im Menü (etwa die eines Befehls aus „Gehe zu“ im ⋯-Menü).
    */
   scope?: string
   visible?(state: S): boolean
