@@ -474,7 +474,8 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
           cwd,
           env: ptyEnvironment(command.env),
           cols: effect.size.cols,
-          rows: effect.size.rows
+          rows: effect.size.rows,
+          tree: 'session'
         })
         const flow = outputFlow(pty)
         const replay = shellReplay(effect.size.rows)
@@ -509,15 +510,15 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     forgetShell(owner: Page, shellId: string): void {
       dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })
     },
-    /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
     /**
      * Das Fenster schließt seine Shell (terminal/43): Eine offene endet wie beim
-     * Schließen des Fensters, mit ihrem ganzen Prozessbaum (Zusage am PTY-Port,
-     * ADR 0018); ihr Ende meldet niemandem etwas. Eine beendete fällt heraus.
+     * Schließen des Fensters, mit allem, was an ihrem Terminal hängt (Zusage am
+     * PTY-Port, `tree: 'session'`, ADR 0018); ihr Ende meldet niemandem etwas. Eine beendete fällt heraus.
      */
     closeShell(owner: Page, shellId: string): void {
       dispatchTerminal({ type: 'shell-close', owner: owner.id, shellId })
     },
+    /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
     writeShell(owner: Page, shellId: string, data: string): void {
       dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
     },

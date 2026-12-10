@@ -550,6 +550,27 @@ describe('Job-Objekt je Terminal (terminal/25)', () => {
     expect(contained).toEqual([4711])
   })
 
+  it('kommt das Beenden, bevor die PID feststeht, nie mehr danach: Die PID kann schon einem fremden Prozess gehören', () => {
+    const { jobs, contained } = fakeJobs()
+    const { host, ptys, start } = setup(() => 0, jobs)
+    start(1)
+    host.handle({ kind: 'kill', id: 1 })
+    ptys[0]!.pid = 4711
+    ptys[0]!.output('\x1b[?25l')
+    host.handle({ kind: 'force', id: 1 })
+    expect(contained).toEqual([])
+  })
+
+  it('nach einem Fehler an der Leitung nie mehr', () => {
+    const { jobs, contained } = fakeJobs()
+    const { ptys, start } = setup(() => 0, jobs)
+    start(1)
+    ptys[0]!.fail(new Error('read ECONNRESET'))
+    ptys[0]!.pid = 4711
+    ptys[0]!.output('spät')
+    expect(contained).toEqual([])
+  })
+
   it('steht die PID schon beim Start fest, gleich dort', () => {
     const { jobs, contained } = fakeJobs()
     const { start } = setup(() => 200, jobs)
@@ -647,10 +668,10 @@ describe('Prozesse unter dem Terminal aus dem Job-Objekt (terminal/25, für Tick
       { pid: 21, ppid: 200, name: 'git.exe' }
     ]
     expect(descendants(200, found)).toEqual([
-      { pid: 20, ppid: 200, command: 'node.exe' },
-      { pid: 21, ppid: 200, command: 'git.exe' },
-      { pid: 30, ppid: 20, command: 'esbuild.exe' },
-      { pid: 40, ppid: 999, command: 'verwaist.exe' }
+      { command: 'node.exe' },
+      { command: 'git.exe' },
+      { command: 'esbuild.exe' },
+      { command: 'verwaist.exe' }
     ])
   })
 
@@ -665,7 +686,7 @@ describe('Prozesse unter dem Terminal aus dem Job-Objekt (terminal/25, für Tick
     expect(withJob.sent.at(-1)).toEqual({
       kind: 'processes',
       request: 5,
-      processes: [{ pid: 20, ppid: 200, command: 'node.exe' }]
+      processes: [{ command: 'node.exe' }]
     })
     withJob.host.handle({ kind: 'processes', id: 9, request: 6 })
     expect(withJob.sent.at(-1)).toEqual({ kind: 'processes', request: 6 })

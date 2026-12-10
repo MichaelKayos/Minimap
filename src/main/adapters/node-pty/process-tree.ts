@@ -1,94 +1,189 @@
 /**
- * Unter macOS und Linux: die Prozessgruppen der Sitzung eines Terminals
- * (terminal/25, ADR 0018). node-pty startet die Shell als Leiter einer eigenen
- * Sitzung mit dem Terminal als steuerndem Terminal; jeder Job der Shell liegt in
- * einer eigenen Gruppe derselben Sitzung. Zur Sitzung zählt, wer dasselbe
- * steuernde Terminal hat: Die Sitzungs-ID kennt `ps` nach POSIX nicht. Wer die
- * Sitzung verlässt (`setsid`), hat kein steuerndes Terminal mehr und bleibt;
- * dass der Hintergrunddienst von Claude Code das unter Unix tut, ist
- * angenommen, nicht gemessen (`terminal/54`).
+ * Unter macOS und Linux: welche Prozesse zu einem Terminal gehören, aus einer
+ * Momentaufnahme von `ps` (terminal/25, terminal/49, ADR 0018). Dieselbe
+ * Rechnung entscheidet, was das harte Ende trifft und was `processes` nennt,
+ * damit die Rückfrage vor dem Schließen genau das zeigt, was das Schließen beendet.
  *
- * Die Gruppen stehen fest, solange der Leiter lebt: Nach seinem Ende verlieren
- * die übrigen Prozesse unter Linux das steuernde Terminal, und ihre Eltern
- * wechseln. Darum merkt sich der Adapter sie vor dem ersten Signal.
+ * Zwei Arten (`PtyProcessTree` im Port, entschieden 2026-12-10):
+ * - `session` (Shells): die Prozessgruppen der Sitzung. node-pty startet die
+ *   Shell als Leiter einer eigenen Sitzung mit dem Terminal als steuerndem
+ *   Terminal; jeder Job liegt in einer eigenen Gruppe derselben Sitzung. Zur
+ *   Sitzung zählt, wer dasselbe steuernde Terminal hat: Die Sitzungs-ID kennt
+ *   `ps` nach POSIX nicht. Auch wer seinen Elternteil verloren hat
+ *   (`( cmd & )`), zählt, solange er am Terminal hängt.
+ * - `descendants` (Session- und Start-Terminals, `claude attach` und
+ *   `claude --bg`): nur die Nachkommen über die Elternkette, solange sie am
+ *   Terminal hängen. Wer sich gelöst hat (`setsid`, ein eigener Dienst) oder
+ *   seinen Elternteil verloren hat, bleibt, und mit ihm seine Nachkommen: Der
+ *   Hintergrunddienst von Claude Code und seine Sessions sind so nie dabei.
+ *   Beendet wird je PID, nie eine Gruppe: Ein umgehängter Prozess kann in der
+ *   Gruppe der Wurzel liegen.
+ *
+ * Die Momentaufnahme muss vor dem Ende der Wurzel stehen: Danach verlieren die
+ * übrigen Prozesse unter Linux das steuernde Terminal, und ihre Eltern wechseln.
  */
 import { execFile, execFileSync } from 'node:child_process'
+import type { PtyProcess, PtyProcessTree } from '../../ports/pty'
 
-interface ProcessRow {
+/** Eine Zeile von `ps`. */
+export interface ProcessRow {
   pid: number
+  ppid: number
   pgid: number
   /** Das steuernde Terminal, wie `ps` es nennt; ohne eins `?` (Linux) oder `??` (macOS). */
   tty: string
+  /** Die Befehlszeile; leer, wenn `ps` sie nicht lieferte (`snapshot`) oder sie fehlt (Zombie). */
+  command: string
 }
 
-/** Was `unixPty` von den Prozessen des Systems braucht. Wirft nie. */
-export interface SessionProcesses {
-  /** Die Gruppen der Sitzung von `leader`; ohne Prozessliste nur seine eigene. */
-  groups(leader: number): Promise<readonly number[]>
-  /** Dasselbe sofort, beim Beenden der App. */
-  groupsNow(leader: number): readonly number[]
-  /** SIGKILL an jede Gruppe. */
-  kill(groups: readonly number[]): void
-}
+export type ProcessTable = readonly ProcessRow[]
 
-/** Liest `ps -A -o pid= -o pgid= -o tty=`; Zeilen, die nicht passen, fallen weg. */
+/**
+ * Liest `ps -o pid= -o ppid= -o pgid= -o tty= [-o args=]`; Zeilen, die nicht
+ * passen, fallen weg.
+ */
 export function parseProcessTable(text: string): ProcessRow[] {
-  const rows: ProcessRow[] = []
-  for (const line of text.split('\n')) {
-    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s*$/.exec(line)
-    if (match) rows.push({ pid: Number(match[1]), pgid: Number(match[2]), tty: match[3] ?? '' })
-  }
-  return rows
+  return text.split('\n').flatMap((line) => {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)(?:\s(.*))?$/.exec(line)
+    if (!match) return []
+    const [, pid, ppid, pgid, tty, command] = match
+    return [{ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid), tty: tty!, command: (command ?? '').trim() }]
+  })
 }
 
 const NO_TTY = new Set(['?', '??', '-'])
+
+/** Das steuernde Terminal von `pid`; `undefined`, wenn er fehlt oder keins hat. */
+function ttyOf(rows: ProcessTable, pid: number): string | undefined {
+  const tty = rows.find((row) => row.pid === pid)?.tty
+  return tty && !NO_TTY.has(tty) ? tty : undefined
+}
 
 /**
  * Die Gruppen aller Prozesse mit demselben steuernden Terminal wie `leader`,
  * dazu seine eigene. Nie Gruppe 0 oder 1 und nie die Gruppe von `self` (Minimap).
  */
-export function sessionGroups(rows: readonly ProcessRow[], leader: number, self: number): number[] {
+export function sessionGroups(rows: ProcessTable, leader: number, self: number): number[] {
   const own = rows.find((row) => row.pid === self)?.pgid
-  const tty = rows.find((row) => row.pid === leader)?.tty
+  const tty = ttyOf(rows, leader)
   const groups = new Set([leader])
-  if (tty && !NO_TTY.has(tty)) for (const row of rows) if (row.tty === tty) groups.add(row.pgid)
+  if (tty) for (const row of rows) if (row.tty === tty) groups.add(row.pgid)
   return [...groups].filter((group) => group > 1 && group !== own)
 }
 
 /**
- * Je Spalte ein `-o`: Nach POSIX (und unter macOS) gilt nach `=` der ganze Rest
- * des Arguments als Überschrift; `pid=,pgid=` gäbe nur eine Spalte.
+ * Die Nachkommen von `root` über die Elternkette, die flachsten zuerst, in einer
+ * Ebene nach PID, ohne `root`. Nur wer am Terminal von `root` hängt: Ein
+ * gelöster Prozess fehlt samt seinen Nachkommen.
  */
-const PS_ARGS = ['-A', '-o', 'pid=', '-o', 'pgid=', '-o', 'tty=']
-/** So lange darf `ps` brauchen; danach gilt nur die Gruppe der Shell. */
-const PS_LIMIT_MS = 1_000
+export function attachedDescendants(rows: ProcessTable, root: number): ProcessRow[] {
+  const tty = ttyOf(rows, root)
+  if (!tty) return []
+  const children = new Map<number, ProcessRow[]>()
+  for (const row of rows) {
+    if (row.pid === row.ppid || row.tty !== tty) continue
+    children.set(row.ppid, [...(children.get(row.ppid) ?? []), row])
+  }
+  const found: ProcessRow[] = []
+  const seen = new Set([root])
+  let level = [root]
+  while (level.length) {
+    const next = level.flatMap((pid) => children.get(pid) ?? []).sort((a, b) => a.pid - b.pid)
+    level = []
+    for (const row of next) {
+      if (seen.has(row.pid)) continue
+      seen.add(row.pid)
+      found.push(row)
+      level.push(row.pid)
+    }
+  }
+  return found
+}
+
+/** Was das harte Ende trifft: SIGKILL an jede Gruppe und an jede PID. */
+export interface KillTargets {
+  groups: readonly number[]
+  pids: readonly number[]
+}
+
+/** Ohne Momentaufnahme (`ps` scheiterte) nur die Wurzel: ihre Gruppe bei `session`, sie selbst sonst. */
+export function killTargets(
+  rows: ProcessTable | undefined,
+  root: number,
+  tree: PtyProcessTree,
+  self: number
+): KillTargets {
+  if (tree === 'session') return { groups: sessionGroups(rows ?? [], root, self), pids: [] }
+  const below = rows ? attachedDescendants(rows, root).map((row) => row.pid) : []
+  return { groups: [], pids: [root, ...below].filter((pid) => pid > 1 && pid !== self) }
+}
+
+/**
+ * Die Prozesse, die das Beenden träfe, ohne `root` (terminal/49): erst die
+ * Nachkommen, flachste zuerst, dann bei `session` die übrigen Mitglieder der
+ * Gruppen nach PID, etwa ein Job, dessen Elternteil schon geendet hat.
+ */
+export function processesBelow(rows: ProcessTable, root: number, tree: PtyProcessTree, self: number): PtyProcess[] {
+  const below = attachedDescendants(rows, root)
+  if (tree === 'session') {
+    const groups = new Set(sessionGroups(rows, root, self))
+    const seen = new Set([root, ...below.map((row) => row.pid)])
+    below.push(...rows.filter((row) => groups.has(row.pgid) && !seen.has(row.pid)).sort((a, b) => a.pid - b.pid))
+  }
+  return below.map((row) => ({ command: row.command }))
+}
+
+/** Was `unixPty` von den Prozessen des Systems braucht. Wirft nie. */
+export interface UnixProcesses {
+  /** Die PID von Minimap: ihre Gruppe trifft nie ein SIGKILL. */
+  readonly self: number
+  /** Eine Momentaufnahme ohne Befehlszeilen; `undefined`, wenn `ps` scheitert oder zu lange braucht. */
+  snapshot(): Promise<ProcessTable | undefined>
+  /** Dasselbe sofort, beim Beenden der App: eine für alle Terminals. */
+  snapshotNow(): ProcessTable | undefined
+  /** SIGKILL an jede Gruppe und jede PID; was schon weg ist, zählt nicht. */
+  kill(targets: KillTargets): void
+}
+
+/**
+ * Je Spalte ein `-o`: Nach POSIX (und unter macOS) gilt nach `=` der ganze Rest
+ * des Arguments als Überschrift; `pid=,pgid=` gäbe nur eine Spalte. Ohne
+ * Befehlszeile: Die Ausgabe bleibt klein, `ps` schnell.
+ */
+const SNAPSHOT_ARGS = ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'pgid=', '-o', 'tty=']
+/** So lange darf `ps` vor dem Beenden brauchen; danach gilt nur die Wurzel. */
+const SNAPSHOT_LIMIT_MS = 1_000
+
+function signalAll(ids: readonly number[]): void {
+  for (const id of ids) {
+    try {
+      process.kill(id, 'SIGKILL')
+    } catch {
+      // Schon beendet.
+    }
+  }
+}
 
 /** Über `ps` und `process.kill`. */
-export function psSessionProcesses(self = process.pid): SessionProcesses {
-  const fallback = (leader: number) => sessionGroups([], leader, self)
+export function psProcesses(self = process.pid): UnixProcesses {
   return {
-    groups: (leader) =>
+    self,
+    snapshot: () =>
       new Promise((resolve) => {
-        execFile('ps', PS_ARGS, { timeout: PS_LIMIT_MS }, (error, stdout) =>
-          resolve(error ? fallback(leader) : sessionGroups(parseProcessTable(stdout), leader, self))
+        execFile('ps', SNAPSHOT_ARGS, { timeout: SNAPSHOT_LIMIT_MS }, (error, stdout) =>
+          resolve(error ? undefined : parseProcessTable(stdout))
         )
       }),
-    groupsNow(leader) {
+    snapshotNow() {
       try {
-        const stdout = execFileSync('ps', PS_ARGS, { timeout: PS_LIMIT_MS, encoding: 'utf8' })
-        return sessionGroups(parseProcessTable(stdout), leader, self)
+        return parseProcessTable(execFileSync('ps', SNAPSHOT_ARGS, { timeout: SNAPSHOT_LIMIT_MS, encoding: 'utf8' }))
       } catch {
-        return fallback(leader)
+        return undefined
       }
     },
-    kill(groups) {
-      for (const group of groups) {
-        try {
-          process.kill(-group, 'SIGKILL')
-        } catch {
-          // Die Gruppe ist schon leer.
-        }
-      }
+    kill({ groups, pids }) {
+      signalAll(groups.map((group) => -group))
+      signalAll(pids)
     }
   }
 }

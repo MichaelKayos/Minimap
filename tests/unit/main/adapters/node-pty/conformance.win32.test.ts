@@ -119,13 +119,13 @@ const driver: ConformanceDriver = {
     const port = windowsPty(log)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const file = `programm-${launches.size + 1}.exe`
         const kills: string[] = []
         launches.set(file, { program, kills })
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows }), rawKills: kills }
+        return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows, tree }), rawKills: kills }
       },
       shutdown: () => port.shutdown(),
       helper: {

@@ -10,6 +10,16 @@ import type { Disposable } from './disposable'
 /** Steht in `shared`, weil der Text dazu (`terminalNotice`) dort entsteht. */
 export type { PtyExit }
 
+/**
+ * Was das Beenden durch die App trifft (terminal/25, ADR 0018, entschieden
+ * 2026-12-10). `session`: Shells; alles, was am Terminal hängt, auch was seinen
+ * Elternteil verloren hat. `descendants`: Session- und Start-Terminals
+ * (`claude attach`, `claude --bg`); nur die Nachkommen über die Elternkette,
+ * nie, wer sich gelöst hat oder umgehängt wurde, damit der Hintergrunddienst
+ * von Claude Code und seine Sessions nie getroffen werden.
+ */
+export type PtyProcessTree = 'session' | 'descendants'
+
 export interface PtySpawnRequest {
   file: string
   args: readonly string[]
@@ -17,6 +27,7 @@ export interface PtySpawnRequest {
   env: Record<string, string>
   cols: number
   rows: number
+  tree: PtyProcessTree
 }
 
 /** Ein Prozess unter dem Prozess eines Terminals (terminal/49). */
@@ -53,25 +64,35 @@ export interface PtyHandle {
    *
    * Zusage über den Prozessbaum (terminal/25, ADR 0018): Hat die App ein
    * Terminal beendet, lebt spätestens 1 s nach dem ersten `kill` kein Prozess
-   * mehr, den es gestartet hat, auch wenn das Terminal selbst schon geendet hat;
-   * nach `force` sofort. Gilt für Sessions und Shells. Das harte Ende trifft auch
-   * den Prozess des Terminals selbst; die Stufe `force` des Lebenszyklus nach 3 s
-   * kommt darum kaum noch an. Ausgenommen ist, wer sich ausdrücklich löst: unter
-   * Unix mit einer eigenen Sitzung (`setsid`), unter Windows mit
-   * `CREATE_BREAKAWAY_FROM_JOB` oder ein Kind aus den ersten Millisekunden, bevor
-   * die PID feststeht. Der Hintergrunddienst von Claude Code hängt unter Windows
-   * an keinem Terminal (gemessen); unter Unix ist das angenommen (`terminal/54`).
-   * Unter Windows nur mit geladenem Addon; fehlt es, steht das im Protokoll.
+   * mehr, den das Beenden trifft (`PtySpawnRequest.tree`), auch wenn das
+   * Terminal selbst schon geendet hat; nach `force` sofort. Das harte Ende trifft
+   * auch den Prozess des Terminals selbst; die Stufe `force` des Lebenszyklus
+   * nach 3 s kommt darum kaum noch an.
+   *
+   * Unter Unix bei `session` jede Prozessgruppe mit dem Terminal als steuerndem
+   * Terminal; bei `descendants` nur die Nachkommen über die Elternkette, die am
+   * Terminal hängen, je PID. Ausgenommen ist, wer die Sitzung verlässt
+   * (`setsid`), bei `descendants` auch, wer seinen Elternteil verloren hat.
+   * Unter Windows gilt für beide Arten das Job-Objekt (`descendants` ist dort
+   * dasselbe wie `session`): Ausgenommen ist, wer mit
+   * `CREATE_BREAKAWAY_FROM_JOB` startet (`JOB_OBJECT_LIMIT_BREAKAWAY_OK` ist
+   * gesetzt), wer nicht von einem Prozess im Job stammt (der Hintergrunddienst
+   * von Claude Code startet über WMI, gemessen) und ein Kind aus den ersten
+   * Millisekunden, bevor die PID feststeht. Nur mit geladenem Addon; fehlt es,
+   * steht das im Protokoll. Dass `claude --bg` unter macOS den Dienst nicht am
+   * Terminal lässt, prüft `terminal/54` von Hand.
    * Endet ein Terminal von selbst, bleibt, was es gestartet hat.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
   /**
    * Die Prozesse unter dem Prozess des Terminals, nur auf Anfrage, nie laufend
-   * (terminal/49): seine Nachkommen, flachste zuerst. Unter Unix aus `ps` mit
-   * Befehlszeile, viele Aufrufe zugleich teilen sich eine Abfrage; unter Windows
-   * aus seinem Job-Objekt (terminal/25), nur der Dateiname (`node.exe`), ohne
-   * Addon `undefined`. `undefined`: ließ sich nicht feststellen. Nach dem Ende
-   * `[]`. Wirft nie und erfüllt sich binnen 2 s.
+   * (terminal/49): was das Beenden träfe (`PtySpawnRequest.tree`), ohne den
+   * Prozess des Terminals, die Nachkommen flachste zuerst. Unter Unix aus `ps`
+   * mit Befehlszeile, viele Aufrufe zugleich teilen sich eine Abfrage; bei
+   * `session` auch, wer am Terminal hängt, aber seinen Elternteil verloren hat.
+   * Unter Windows aus seinem Job-Objekt (terminal/25), nur der Dateiname
+   * (`node.exe`), ohne Addon `undefined`. `undefined`: ließ sich nicht
+   * feststellen. Nach dem Ende `[]`. Wirft nie und erfüllt sich binnen 2 s.
    */
   processes(): Promise<readonly PtyProcess[] | undefined>
   /**

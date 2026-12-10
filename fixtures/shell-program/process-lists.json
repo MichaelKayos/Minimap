@@ -1,20 +1,20 @@
 {
-  "about": "Prozesslisten je System für die Prozesse unter einer Shell (terminal/49): ps ist die Ausgabe von `ps -A -ww -o pid=,ppid=,args=` (macOS, Linux), shellPid der Prozess der Shell, expected die Befehle ihrer Nachkommen, flachste zuerst, in einer Ebene nach PID (descendantsOf in src/main/adapters/node-pty/process-list.ts). program ist, was shellProgram daraus macht. Unter Windows ist der Weg offen und die Antwort bis dahin nicht feststellbar, siehe cases.json.",
+  "about": "Prozesslisten je System für die Prozesse unter einer Shell (terminal/49): ps ist die Ausgabe von `ps -A -ww -o pid= -o ppid= -o pgid= -o tty= -o args=` (macOS, Linux), shellPid der Prozess der Shell, expected die Befehle dessen, was das Schließen der Shell beendete (processesBelow mit tree 'session' in src/main/adapters/node-pty/process-tree.ts): erst ihre Nachkommen am Terminal, flachste zuerst, in einer Ebene nach PID, dann die übrigen Mitglieder ihrer Prozessgruppen nach PID. program ist, was shellProgram daraus macht. Unter Windows ist der Weg offen und die Antwort bis dahin nicht feststellbar, siehe cases.json.",
   "cases": [
     {
       "note": "macOS: zsh mit powerlevel10k und npm run dev; die anderen Shells der App zählen nicht",
       "system": "darwin",
       "shellPid": 4211,
       "ps": [
-        "    1     0 /sbin/launchd",
-        "  612     1 /Applications/Minimap.app/Contents/MacOS/Minimap",
-        " 4211   612 -zsh",
-        " 4230  4211 /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1 -d -1 -c -1 -m -1 -v FATAL -t 16",
-        " 4302  4211 npm run dev",
-        " 4310  4302 sh -c vite",
-        " 4311  4310 node /Users/ana/nordlicht/node_modules/.bin/vite",
-        " 4400   612 -zsh",
-        " 4401  4400 sleep 600"
+        "    1     0      1 ??       /sbin/launchd",
+        "  612     1    612 ??       /Applications/Minimap.app/Contents/MacOS/Minimap",
+        " 4211   612   4211 ttys003  -zsh",
+        " 4230  4211   4211 ttys003  /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1 -d -1 -c -1 -m -1 -v FATAL -t 16",
+        " 4302  4211   4302 ttys003  npm run dev",
+        " 4310  4302   4302 ttys003  sh -c vite",
+        " 4311  4310   4302 ttys003  node /Users/ana/nordlicht/node_modules/.bin/vite",
+        " 4400   612   4400 ttys004  -zsh",
+        " 4401  4400   4401 ttys004  sleep 600"
       ],
       "expected": [
         "/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1 -d -1 -c -1 -m -1 -v FATAL -t 16",
@@ -22,55 +22,97 @@
         "sh -c vite",
         "node /Users/ana/nordlicht/node_modules/.bin/vite"
       ],
-      "program": { "running": true, "command": "npm run dev" }
+      "program": {
+        "running": true,
+        "command": "npm run dev"
+      }
     },
     {
       "note": "macOS: nur die Eingabezeile, kein Programm",
       "system": "darwin",
       "shellPid": 4400,
       "ps": [
-        "    1     0 /sbin/launchd",
-        " 4400   612 -zsh",
-        " 4430  4400 /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"
+        "    1     0      1 ??       /sbin/launchd",
+        " 4400   612   4400 ttys004  -zsh",
+        " 4430  4400   4400 ttys004  /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"
       ],
-      "expected": ["/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"],
-      "program": { "running": false }
+      "expected": [
+        "/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"
+      ],
+      "program": {
+        "running": false
+      }
     },
     {
       "note": "Linux: bash mit einem Hintergrund-Job und Python im Vordergrund",
       "system": "linux",
       "shellPid": 20512,
       "ps": [
-        "      1       0 /sbin/init splash",
-        "      2       0 [kthreadd]",
-        "  20100    1980 /opt/Minimap/minimap --type=utility",
-        "  20512    1980 /bin/bash -l",
-        "  20600   20512 sleep 600",
-        "  20555   20512 /usr/bin/python3 manage.py runserver",
-        "  20556   20555 /usr/bin/python3 manage.py runserver"
+        "      1       0      1 ?        /sbin/init splash",
+        "      2       0      0 ?        [kthreadd]",
+        "  20100    1980  20100 ?        /opt/Minimap/minimap --type=utility",
+        "  20512    1980  20512 pts/3    /bin/bash -l",
+        "  20600   20512  20600 pts/3    sleep 600",
+        "  20555   20512  20555 pts/3    /usr/bin/python3 manage.py runserver",
+        "  20556   20555  20555 pts/3    /usr/bin/python3 manage.py runserver"
       ],
       "expected": [
         "/usr/bin/python3 manage.py runserver",
         "sleep 600",
         "/usr/bin/python3 manage.py runserver"
       ],
-      "program": { "running": true, "command": "python3 manage.py runserver" }
+      "program": {
+        "running": true,
+        "command": "python3 manage.py runserver"
+      }
     },
     {
       "note": "Linux: eine Shell ohne Kinder",
       "system": "linux",
       "shellPid": 20512,
-      "ps": ["      1       0 /sbin/init splash", "  20512    1980 /bin/bash -l", "  20513    1980 /bin/bash -l"],
+      "ps": [
+        "      1       0      1 ?        /sbin/init splash",
+        "  20512    1980  20512 pts/3    /bin/bash -l",
+        "  20513    1980  20513 pts/4    /bin/bash -l"
+      ],
       "expected": [],
-      "program": { "running": false }
+      "program": {
+        "running": false
+      }
     },
     {
       "note": "Linux: ein Zombie ohne Befehlszeile zählt, ohne Namen",
       "system": "linux",
       "shellPid": 20512,
-      "ps": ["  20512    1980 /bin/bash -l", "  20700   20512 "],
-      "expected": [""],
-      "program": { "running": true }
+      "ps": [
+        "  20512    1980  20512 pts/3    /bin/bash -l",
+        "  20700   20512  20700 pts/3    "
+      ],
+      "expected": [
+        ""
+      ],
+      "program": {
+        "running": true
+      }
+    },
+    {
+      "note": "Linux: ein Prozess ohne Elternteil am Terminal (`( sleep 600 & )`) zählt, das Schließen beendet ihn; ein Dienst in eigener Sitzung ohne Terminal zählt nicht, auch wenn die Shell ihn startete",
+      "system": "linux",
+      "shellPid": 20512,
+      "ps": [
+        "      1       0      1 ?        /sbin/init splash",
+        "  20512    1980  20512 pts/3    /bin/bash -l",
+        "  20650       1  20512 pts/3    sleep 600",
+        "  20660   20512  20660 ?        node dienst.js",
+        "  20661   20660  20660 ?        node arbeiter.js"
+      ],
+      "expected": [
+        "sleep 600"
+      ],
+      "program": {
+        "running": true,
+        "command": "sleep 600"
+      }
     }
   ]
 }

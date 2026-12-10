@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PtyExit, PtyHandle } from '@src/main/ports/pty'
-import { JOB_PROCESSES_LIMIT_MS, jobObjectAddon, type WindowsPtyPort } from '@src/main/adapters/node-pty/win32/pty'
+import type { PtyExit, PtyHandle, PtyPort } from '@src/main/ports/pty'
+import { PROCESSES_LIMIT_MS, jobObjectAddon } from '@src/main/adapters/node-pty/win32/pty'
 
 type Helper = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>
@@ -38,7 +38,7 @@ vi.mock('@src/shared/util/timing', () => ({
 }))
 
 const log = { error: vi.fn(), info: vi.fn() }
-let port: WindowsPtyPort
+let port: PtyPort
 beforeEach(async () => {
   forks.length = 0
   log.error.mockClear()
@@ -54,7 +54,8 @@ const request = {
   cwd: 'C:\\projekt',
   env: { TERM: 'xterm-256color' },
   cols: 80,
-  rows: 24
+  rows: 24,
+  tree: 'descendants' as const
 }
 const spawn = (): PtyHandle => port.spawn(request)
 
@@ -299,9 +300,16 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
 
   it('der Pfad zum Addon beim Entwickeln: der Prebuild im Repository', () => {
     const bundled = (...parts: string[]) => ['/app', ...parts].join('/')
-    expect(jobObjectAddon({ packaged: false, bundled })).toBe(
-      '/app/native/job-object/prebuilds/win32-x64/job_object.node'
-    )
+    const prebuild = '/app/native/job-object/prebuilds/win32-x64/job_object.node'
+    expect(jobObjectAddon({ packaged: false, bundled }, (path) => path === prebuild)).toBe(prebuild)
+    // Fehlt er überall, der erste Pfad, damit das Protokoll ihn nennt.
+    expect(jobObjectAddon({ packaged: false, bundled }, () => false)).toBe(prebuild)
+  })
+
+  it('der Pfad zum Addon in den Builds für E2E: Der Ordner der App ist `out-e2e/main`, das Repository zwei Ebenen darüber', () => {
+    const bundled = (...parts: string[]) => ['/repo/out-e2e/main', ...parts].join('/')
+    const prebuild = '/repo/out-e2e/main/../../native/job-object/prebuilds/win32-x64/job_object.node'
+    expect(jobObjectAddon({ packaged: false, bundled }, (path) => path === prebuild)).toBe(prebuild)
   })
 
   it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {
@@ -433,12 +441,12 @@ describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (termi
       .filter((message) => message.kind === 'processes')
       .at(-1) as { id: number; request: number } | undefined
 
-  it('fragt den Helfer wie `jobProcesses` und gibt die Nachkommen zurück', async () => {
+  it('fragt den Helfer mit der Nummer des Terminals und gibt die Nachkommen zurück', async () => {
     const pty = spawn()
     const asked = pty.processes()
     const question = lastQuestion()
     expect(question?.id).toBe(lastId())
-    const processes = [{ pid: 21, ppid: 20, command: 'node.exe' }]
+    const processes = [{ command: 'node.exe' }]
     helper().emit('message', { kind: 'processes', request: question!.request, processes })
     await expect(asked).resolves.toEqual(processes)
   })
@@ -457,47 +465,19 @@ describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (termi
     expect(await pty.processes()).toEqual([])
     expect(helper().postMessage.mock.calls).toHaveLength(before)
   })
-})
 
-describe('Prozesse eines Terminals aus seinem Job-Objekt (terminal/25, für Ticket 49)', () => {
-  /** Die Nummer der letzten Frage nach Prozessen. */
-  const lastRequest = () =>
-    helper()
-      .postMessage.mock.calls.map(([message]) => message)
-      .filter((message) => message.kind === 'processes')
-      .at(-1) as {
-      id: number
-      request: number
-    }
-
-  it('fragt den Helfer mit der Nummer des Terminals und gibt seine Antwort zurück', async () => {
-    const pty = spawn()
-    const asked = port.jobProcesses(pty)
-    expect(lastRequest().id).toBe(lastId())
-    const processes = [{ pid: 20, ppid: 200, command: 'node.exe' }]
-    helper().emit('message', { kind: 'processes', request: lastRequest().request, processes })
-    await expect(asked).resolves.toEqual(processes)
-  })
-
-  it('ohne Antwort binnen 2 s, nach dem Ende des Helfers, für ein beendetes oder fremdes Terminal: undefined', async () => {
+  it('ohne Antwort binnen 2 s und nach dem Ende des Helfers: nicht feststellbar', async () => {
     vi.useFakeTimers()
     try {
       const pty = spawn()
-      const late = port.jobProcesses(pty)
-      await vi.advanceTimersByTimeAsync(JOB_PROCESSES_LIMIT_MS)
+      const late = pty.processes()
+      await vi.advanceTimersByTimeAsync(PROCESSES_LIMIT_MS)
       await expect(late).resolves.toBeUndefined()
-      const lost = port.jobProcesses(pty)
+      const lost = pty.processes()
       helper().emit('exit', 1)
       await expect(lost).resolves.toBeUndefined()
-      await expect(port.jobProcesses(pty)).resolves.toBeUndefined()
-      await expect(port.jobProcesses(watchless())).resolves.toBeUndefined()
     } finally {
       vi.useRealTimers()
     }
   })
 })
-
-/** Ein Handle, das dieser Port nicht kennt. */
-function watchless(): PtyHandle {
-  return { ...spawn() }
-}
