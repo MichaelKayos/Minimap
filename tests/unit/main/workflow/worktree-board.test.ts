@@ -182,4 +182,50 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
     ])
     expect(await text(environment, KARTE)).toBe(ticketText('12: Karte'))
   })
+
+  it('zählt beim Schließen die Fassung eines Blockers aus seinem Worktree, wie die Karten', async () => {
+    await put(
+      environment,
+      LISTE,
+      '# 13: Liste\n\n**Blocked by:** 12\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] a\n'
+    )
+    await put(worktree.path, KARTE, '# 12: Karte\n\n**Status:** resolved\n')
+    const board: BoardState = {
+      readWorkflow: createWorkflowReader(),
+      serially: createSerially(),
+      worktreesOf: () => [worktree]
+    }
+    const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [worktree], log)
+    const card = shown.tickets.find(({ path }) => path === LISTE)!
+    const close = () =>
+      updateTicket(board, environmentFiles, environment, config, LISTE, card.hash, { kind: 'resolve' }, 'de')
+    expect((await close()).kind).toBe('saved')
+  })
+
+  it('ohne den Worktree bleibt der Blocker offen', async () => {
+    await put(
+      environment,
+      LISTE,
+      '# 13: Liste\n\n**Blocked by:** 12\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] a\n'
+    )
+    await put(worktree.path, KARTE, '# 12: Karte\n\n**Status:** resolved\n')
+    const board: BoardState = {
+      readWorkflow: createWorkflowReader(),
+      serially: createSerially(),
+      worktreesOf: () => []
+    }
+    const shown = await readBoard(board.readWorkflow, environmentFiles, environment, '.scratch', [], log)
+    const card = shown.tickets.find(({ path }) => path === LISTE)!
+    const result = await updateTicket(
+      board,
+      environmentFiles,
+      environment,
+      config,
+      LISTE,
+      card.hash,
+      { kind: 'resolve' },
+      'de'
+    )
+    expect(result).toEqual({ kind: 'refused', reason: 'blocked' })
+  })
 })

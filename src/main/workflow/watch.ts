@@ -218,19 +218,30 @@ class WorkflowOfWindow implements Disposable {
     for (const path of active) {
       if (this.worktreeWatchers.has(path)) continue
       this.worktreeWatchers.set(path, undefined)
-      void resolveRoot(this.files, path, root).then((resolved) => {
-        const wanted = !this.closed && key === this.key && this.worktreeWatchers.has(path)
-        if (!wanted || !('path' in resolved) || this.worktreeWatchers.get(path)) return
-        const target = resolved.path
-        this.worktreeWatchers.set(
-          path,
-          this.fileWatcher.watch(
-            target,
-            { depth: 2 },
-            changedOn(target, () => this.schedule(), this.log)
+      void resolveRoot(this.files, path, root).then(
+        (resolved) => {
+          const wanted = !this.closed && key === this.key && this.worktreeWatchers.has(path)
+          if (!wanted || this.worktreeWatchers.get(path)) return
+          // Ohne Basisordner dort: beim nächsten Angleichen noch einmal versuchen.
+          if (!('path' in resolved)) {
+            this.worktreeWatchers.delete(path)
+            return
+          }
+          const target = resolved.path
+          this.worktreeWatchers.set(
+            path,
+            this.fileWatcher.watch(
+              target,
+              { depth: 2 },
+              changedOn(target, () => this.schedule(), this.log)
+            )
           )
-        )
-      })
+        },
+        (error: unknown) => {
+          if (key === this.key && this.worktreeWatchers.get(path) === undefined) this.worktreeWatchers.delete(path)
+          this.log.error(`Beobachten des Worktrees ${path}`, error)
+        }
+      )
     }
   }
 
