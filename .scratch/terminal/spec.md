@@ -1,6 +1,7 @@
 ---
 title: "Terminal"
 description: "Das eingebettete Terminal: PTY, Tastatur, Zwischenablage, Schrift, Größe und Tempo auf macOS und Windows."
+sessions: ["7a824fda-8788-40a0-90a9-543104c8ff88"]
 ---
 
 # Terminal
