@@ -16,7 +16,7 @@ Bezug: Review 3.7 und 8.3. **Was:** `claude agents --json` läuft seltener, wenn
 
 ## Abnahmekriterien
 
-- [ ] Ein Leistungsvertrag (zählt Aufrufe mit falscher Uhr, misst keine Zeit): Aufrufe je Minute mit Fokus, ohne Fokus, nach einem Ereignis.
+- [x] Ein Leistungsvertrag (zählt Aufrufe mit falscher Uhr, misst keine Zeit): Aufrufe je Minute mit Fokus, ohne Fokus, nach einem Ereignis.
 - [ ] Die Zeit bis zur Anzeige eines Statuswechsels im fokussierten Fenster ist nicht länger als heute (Messung mit dem vorhandenen Zeitmaß `claude.agents`).
 
 ## Comments
@@ -40,3 +40,4 @@ Bezug: Review 3.7 und 8.3. **Was:** `claude agents --json` läuft seltener, wenn
     „Vorher" ist der feste Takt von 2 s (30 je Minute, immer, solange ein Fenster offen war).
   - **Zeit bis zur Anzeige im fokussierten Fenster:** nicht länger als heute. Beleg über die Regel (Intervall mit Fokus ist dieselbe Konstante 2 s, ein Test prüft den Wert) und über den Test „Zeit bis zur Anzeige eines Statuswechsels mit Fokus: höchstens 2 Sekunden", der den Wechsel zu drei Zeitpunkten zwischen zwei Abfragen setzt. Ohne Fokus gilt höchstens 10 s, mit Ereignis höchstens 2 s (ebenfalls getestet). Eine echte Messung mit `claude.agents` ging hier nicht: Das Zeitmaß misst die Dauer eines einzelnen Aufrufs (`timeOperation`), nicht die Zeit von Wechsel bis Anzeige; sie braucht eine laufende Session unter einer echten `claude`-CLI mit angemeldetem Konto, und die Dauer eines Aufrufs ändert die Änderung nicht, nur ihre Zahl.
   - **Offen:** (1) Ob die Job-Datei `state.json` bei jedem Wechsel des Zustands geschrieben wird, ist aus der Windows-CLI abgeleitet (siehe `jobs.ts`) und für andere Systeme und CLI-Versionen nicht belegt; ohne diese Ereignisse gilt ohne Fokus höchstens 10 s. (2) Ein Wächter über `jobs/` kostet bei vielen Jobs Beobachter; Tiefe 1 und nur `state.json` begrenzen das. (3) Mit echtem `claude` unter macOS/Windows einmal prüfen.
+- 2026-12-10, Abschluss Welle 1: `npm run check` grün (488 Testdateien, 5431 Tests), `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen Befund, `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand `82069c59`) grün unter Windows und macOS ([Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478); unter macOS im zweiten Lauf, der erste scheiterte am Wackelfall aus terminal/31). Kriterium 1 abgehakt. Kriterium 2 bleibt offen: Die Messung mit `claude.agents` braucht ein angemeldetes, echtes `claude` mit laufenden Sessions; belegt ist nur, dass die Abfrage im fokussierten Fenster weiter alle 2 s läuft (Test mit falscher Uhr). Darum bleibt das Ticket in seiner Spalte.

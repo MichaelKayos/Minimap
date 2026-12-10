@@ -27,3 +27,4 @@ Vorschlag aus terminal/30: Linux zeichnet Kacheln wie Windows im DOM (`terminalD
 ## Comments
 
 - 2026-12-10, angelegt aus der Messung in terminal/30 (Politur, Abschluss Welle 1).
+- 2026-12-10, wohl auch unter macOS: CI-Lauf 48430841478 (PR 20, Commit `82069c59`, macOS-Runner) scheiterte im E2E-Fall „misst das Raster mit zwanzig Sessions bei 1920 × 1080 und 1200 × 800“ mit `small.shownColumns` 78 statt mindestens 80. Die schmalste Kachel zeigt weniger Spalten. Das passt zu einer Kachel, die nach dem Verlust ihres Kontexts im DOM mit breiteren Zellen zeichnet. Ob der Kontext wirklich verloren ging, zeigt das Protokoll nicht. Davor war derselbe Fall unter macOS mehrfach grün, er wackelt also je nach Zeitpunkt.

@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 165: Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards
 
 **What to build:** Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards.
@@ -16,7 +20,7 @@ Bezug: Review 3.7. **Was:** `publish` prüft selbst, ob die Seite noch lebt; die
 
 ## Abnahmekriterien
 
-- [ ] Je Punkt ein Test; `grep` nach `statSync` in `src/main` außerhalb der Adapter ist leer bis auf begründete Stellen (Protokoll, App-Daten).
+- [x] Je Punkt ein Test; `grep` nach `statSync` in `src/main` außerhalb der Adapter ist leer bis auf begründete Stellen (Protokoll, App-Daten).
 
 ## Comments
 
@@ -27,3 +31,4 @@ Bezug: Review 3.7. **Was:** `publish` prüft selbst, ob die Seite noch lebt; die
   - Zuhörer des Boards: `followWorkflow` (`ipc/routes/workflow.ts`) legt sie an, `compose.ts` übernimmt sie mit `own()`; `onRepoConfigChange` und `onTemplatesChange` geben ein `Disposable` zurück. Die offene Ablehnung beim Lesen der Konfiguration hat ein `catch` mit Protokoll. Tests: `workflow.test.ts` (Zuhörer nicht in den Routen, Freigabe, Protokoll) und `watch.test.ts` (nach `dispose` keine Meldung).
   - Befehl `grep -rn statSync src/main | grep -v "^src/main/adapters/"`; Ergebnis: nur `src/main/diagnostics/logger.ts` (Größe der Protokolldatei beim Anlegen, synchron gewollt: das Protokoll muss vor allem anderen und im Absturz schreiben). Die App-Daten (`adapters/app-data`) liegen unter `adapters/`.
   - Geprüft: `npm run check:fast`, gezielte vitest-Läufe, `npm run quality:change -- --base feature/fundament` (keine neuen Befunde). Kein `npm run check` wegen des Speichers.
+- 2026-12-10, Abschluss Welle 1: `npm run check` grün (488 Testdateien, 5431 Tests), `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen Befund, `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand `82069c59`) grün unter Windows und macOS ([Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478); unter macOS im zweiten Lauf, der erste scheiterte am Wackelfall aus terminal/31). Alle Kriterien abgehakt, in die Prüfspalte.

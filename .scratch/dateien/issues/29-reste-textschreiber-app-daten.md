@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 29: Reste am Textschreiber und an den App-Daten
 
 **What to build:** Reste am Textschreiber und an den App-Daten.
@@ -16,7 +20,7 @@ Bezug: Review 3.7 und 2.2. **Was:** Wiederholen bei „belegt“ nur unter Windo
 
 ## Abnahmekriterien
 
-- [ ] Je Punkt ein Test oder ein Fall in `fixtures/files/`.
+- [x] Je Punkt ein Test oder ein Fall in `fixtures/files/`.
 
 ## Comments
 
@@ -32,3 +36,4 @@ Bezug: Review 3.7 und 2.2. **Was:** Wiederholen bei „belegt“ nur unter Windo
   - **Verweis:** neu angelegt mit `readlink` und `symlink` (scheitert ebenso an allem), dann `unlink`. `link` taugt hier nicht sicher: Ob es dem Verweis folgt, ist je System verschieden (POSIX lässt es offen). Unter Windows bleibt ein Verweis als Probe liegen (Art Datei/Ordner/Junction und Rechte für `symlink`).
   - **Ordner:** `link` geht nicht, ein atomares „Umbenennen ohne Ersetzen“ (`renameat2` mit `RENAME_NOREPLACE`) bietet Node nicht. Darum weiter `rename` nach der Prüfung. Verbleibende Lücke: Unter POSIX ersetzt `rename` eines Ordners nur einen **leeren** Ordner (bei Inhalt `ENOTEMPTY`, auf eine Datei `ENOTDIR`), unter Windows nichts. Verloren gehen kann also nur ein leerer Ordner, der genau zwischen Prüfen und Umbenennen entsteht, kein Inhalt.
   Tests in `tests/unit/main/adapters/node-files/probe.test.ts` (der Wettlauf ist über ein gemocktes `lstat` nachgestellt, das den Eintrag nach der Prüfung anlegt): „überschreibt nicht, was zwischen Prüfen und Zurückbenennen unter dem Namen entsteht“ und „legt einen Verweis als Probe neu an, ohne zu überschreiben …“ (nicht unter Windows) scheiterten beide mit dem alten Code (Gegenprobe mit `git show HEAD:…entries.ts`); dazu „benennt einen alten Ordner als Probe zurück, mit Inhalt“. Geprüft: `check:fast`, `lint`, `quality:change` gegen `feature/fundament` ohne neuen Befund.
+- 2026-12-10, Abschluss Welle 1: `npm run check` grün (488 Testdateien, 5431 Tests), `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen Befund, `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand `82069c59`) grün unter Windows und macOS ([Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478); unter macOS im zweiten Lauf, der erste scheiterte am Wackelfall aus terminal/31). Alle Kriterien abgehakt, in die Prüfspalte.
