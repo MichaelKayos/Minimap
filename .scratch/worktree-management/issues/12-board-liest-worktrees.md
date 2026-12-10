@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 12: Das Board liest Tickets aus den Worktrees
 
 **What to build:** Das Board zeigt für ein Ticket, das in einem aktiven Worktree geändert oder angelegt wurde, dessen Fassung mit dem Hinweis „im Worktree <Name>“, und Änderungen der App an diesem Ticket gehen in die Kopie im Worktree.
@@ -32,3 +36,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Tickets und Board“.
 - Wohin die App schreibt, bestimmt der Hauptprozess bei jedem Schreiben neu nach derselben Regel aus den Dateien, nie aus einem Pfad der Oberfläche; zeigte die Karte eine andere Fassung, passt ihr Kennzeichen nicht, und es kommt „inzwischen geändert“.
 
 Fälle: `fixtures/workflow-worktrees/sources.json`; Regel in `src/shared/workflow/worktree-tickets.ts`.
+
+**2026-12-10:** Gebaut in Welle 1 (Commits `47615bd3`..`83ff50b8`), Prüfung am Ende. Abweichung von Kriterium 2, zur Entscheidung durch den Nutzer: Ein Worktree zählt nur für die Tickets seines Besitzers und für neue Tickets, nicht für jede abweichende Datei (sonst verdrängen alte Kopien die aktuelle Fassung).

@@ -3,7 +3,8 @@
 // neben dem Ordner zur Umgebung; die Kachel zeigt seinen Namen, die Kopfzeile Zustand und Branch.
 // Die Regeln prüfen tests/unit/shared/git/worktrees.test.ts und tests/unit/main/git/, dass sie ohne Git
 // draußen bleibt tests/unit/main/sessions/sessions.test.ts; hier nur der Weg durch Hauptprozess, Vertrag
-// und Oberfläche.
+// und Oberfläche. Dazu der Reiter „Worktrees“ der Seitenleiste (worktree-management/09): von dort
+// in die Ansicht des Worktrees und in seine Session.
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
@@ -115,6 +116,28 @@ nordlicht(({ openProject }) => {
       await expect(find('.worktree-branch', bar)).toHaveText(branch)
     })
 
+    test('öffnet aus dem Reiter „Worktrees“ die Ansicht des Worktrees und seine Session', async () => {
+      await writeFile(answersFile, JSON.stringify(answers()))
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      const panel = find('#sidebar-panel-worktrees')
+      await expect(find('.caption', panel)).toHaveText('1 Worktree')
+      const item = find(
+        '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]',
+        panel
+      )
+      await expect(find('.state', item)).toHaveText('2 Commits voraus')
+
+      // Ein Klick auf den Eintrag: seine Sessions im Raster, der Kopf mit seinem Namen.
+      await item.click()
+      await expect(find('.worktree-top h1')).toHaveText('karte-12')
+      await expect(tileOf(title)).toBeVisible()
+
+      // Die Session-Zeile im Eintrag öffnet die Session.
+      await find(`//button[contains(@class,"session-row")][normalize-space(.)="${title}"]`, item).click()
+      await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
+    })
+
     test('startet eine Session in einem neuen Worktree und zeigt ihn auf der Kachel (worktree-management/04)', async () => {
       const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
       // Ein Repo ohne Worktrees; `worktree add` legt den Ordner an und nennt ihn danach in der Liste.
@@ -175,6 +198,44 @@ nordlicht(({ openProject }) => {
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('hängt mit einem Worktree den Absatz für den Agenten sichtbar an den Auftrag (worktree-management/07)', async () => {
+      const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          { args: ['--version'], stdout: 'git version 2.48.1\n' },
+          { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+          { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+          {
+            args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+            cwd: project,
+            stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+          },
+          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean }
+        ])
+      )
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const prompt = find('textarea', form)
+      await prompt.fill('Baue die Karte.')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await expect(prompt).toHaveValue(
+        /^Baue die Karte\.\n\nDu arbeitest im Worktree session-[0-9a-f]{4} \(Branch minimap\/session-[0-9a-f]{4}, Basis main\)\. Committe auf diesem Branch und merge nicht selbst\.$/
+      )
+      await choice.selectOption({ value: 'none' })
+      await expect(prompt).toHaveValue('Baue die Karte.')
+      await find('button*=Abbrechen', form).click()
     })
 
     test('ein gescheiterter Schritt der Vorbereitung: Ausgabe, „Trotzdem starten“, der Worktree bleibt (worktree-management/06)', async () => {

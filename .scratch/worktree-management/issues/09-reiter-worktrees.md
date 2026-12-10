@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 09: Reiter „Worktrees“ in der Seitenleiste
 
 **What to build:** Ein dritter Reiter neben „Sessions“ und „Explorer“ listet jeden Worktree des Ordners mit Besitzer, Branch, Zustand und Sessions und öffnet ihn im Explorer oder Terminal.
@@ -25,3 +29,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Anzeige und Verwaltung“.
 - [ ] Komponententests; e2e für das Öffnen einer Session aus dem Reiter.
 
 ## Comments
+
+**2026-12-10:** Gebaut in Welle 1 (Commits `5c844d96`..`6a527f12`), Prüfung am Ende. „Im Terminal öffnen“ bleibt gesperrt, bis es eine Shell in der App gibt (terminal/29, needs-triage). „Im Explorer öffnen“ öffnet den Dateimanager des Systems.

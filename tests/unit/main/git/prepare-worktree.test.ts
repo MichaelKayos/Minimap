@@ -177,7 +177,7 @@ describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
 })
 
 describe('createWorktreePreparation', () => {
-  it('gibt den Befehlen die Variablen des Worktrees', async () => {
+  it('gibt den Befehlen die Variablen des Worktrees, samt Port-Block', async () => {
     const setup = fakeSetupShell()
     const preparation = createWorktreePreparation({
       cli: fakeGitCli(),
@@ -187,13 +187,15 @@ describe('createWorktreePreparation', () => {
     })
     await preparation.prepare(
       MAIN,
-      { path: WT, branch: 'minimap/f/01-a', base: 'main' },
+      WT,
+      { name: 'wt', branch: 'minimap/f/01-a', base: 'main', portBase: 41010 },
       { phase: () => {}, output: () => {} }
     )
     expect(setup.calls[0]!.options.env).toEqual({
       MINIMAP_WORKTREE: 'wt',
       MINIMAP_WORKTREE_BRANCH: 'minimap/f/01-a',
-      MINIMAP_WORKTREE_BASE: 'main'
+      MINIMAP_WORKTREE_BASE: 'main',
+      MINIMAP_PORT_BASE: '41010'
     })
   })
 
@@ -225,7 +227,8 @@ describe('createWorktreePreparation', () => {
     })
     const result = preparation.prepare(
       MAIN,
-      { path: WT, branch: 'b', base: 'main' },
+      WT,
+      { name: 'wt', branch: 'b', base: 'main' },
       { phase: () => {}, output: () => {} }
     )
     await running

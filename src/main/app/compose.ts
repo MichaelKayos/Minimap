@@ -261,8 +261,6 @@ function build(
     platform: pathPlatformFor(platform.id),
     appData,
     log,
-    // Aus der letzten Meldung an die Fenster: Ein Blick baut die Liste nicht neu.
-    sessionCwdsOf: (environmentPath) => sessions.pushedCwdsOf(environmentPath),
     rootsChanged: () => sessions.schedulePush()
   })
   // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.

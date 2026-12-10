@@ -20,8 +20,10 @@ describe('Worktree einer Session', () => {
   const view: WorktreeView = {
     path: '/repo.worktrees/a',
     branch: 'minimap/a',
+    base: 'main',
     owner: { kind: 'feature', feature: 'a' },
-    state: { kind: 'dirty' }
+    state: { kind: 'dirty' },
+    since: 0
   }
 
   it('im Hauptordner nichts', () => {

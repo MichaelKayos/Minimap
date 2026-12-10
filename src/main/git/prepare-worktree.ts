@@ -16,7 +16,7 @@ import {
   type SetupPlan,
   type SetupSystem
 } from '../../shared/git/worktree-setup'
-import { worktreeEnvironment, type WorktreeFacts } from '../../shared/git/worktree-environment'
+import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { PreparationFiles, WorktreeFiles } from '../ports/git-files'
@@ -160,16 +160,17 @@ export async function prepareWorktree(
 export function createWorktreePreparation(sources: PrepareSources) {
   const running = new Set<AbortController>()
   return {
-    /** Bereitet einen gerade angelegten Worktree vor, mit seinen Variablen (`worktreeEnvironment`). */
+    /** Bereitet einen gerade angelegten Worktree vor, mit seinen Variablen (`worktreeEnvironment` aus `worktree-agent.ts`, samt `MINIMAP_PORT_BASE`). */
     async prepare(
       environmentPath: string,
-      worktree: WorktreeFacts,
+      worktreePath: string,
+      worktree: AgentWorktree,
       report: Pick<PrepareReport, 'phase' | 'output'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)
       try {
-        return await prepareWorktree(environmentPath, worktree.path, sources, {
+        return await prepareWorktree(environmentPath, worktreePath, sources, {
           ...report,
           env: worktreeEnvironment(worktree),
           signal: controller.signal

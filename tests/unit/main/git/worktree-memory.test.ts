@@ -113,3 +113,70 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
     expect(setKey).not.toHaveBeenCalled()
   })
 })
+
+describe('Port-Block je Worktree (worktree-management/07)', () => {
+  it('vergibt beim ersten Fragen den niedrigsten freien Block über alle Umgebungen und merkt ihn', () => {
+    const { memory, setKey } = memoryOf({
+      '/repo': { '/repo.worktrees/a': { base: 'main', portBase: 41000 } },
+      '/other': { '/other.worktrees/x': { portBase: 41010 } }
+    })
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/b')).toBe(41020)
+    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { base: 'main', portBase: 41000 },
+      '/repo.worktrees/b': { portBase: 41020 }
+    })
+  })
+
+  it('ein vergebener Block bleibt dem Worktree, ohne neu zu schreiben', () => {
+    const { memory, setKey } = memoryOf({ '/repo': { '/repo.worktrees/a': { portBase: 41030 } } })
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41030)
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41030)
+    expect(setKey).not.toHaveBeenCalled()
+  })
+
+  it('zwei neue Worktrees nacheinander bekommen verschiedene Blöcke', () => {
+    const { memory } = memoryOf({})
+    const first = memory.portBaseOf('/repo', '/repo.worktrees/a')
+    const second = memory.portBaseOf('/other', '/other.worktrees/a')
+    expect(first).toBe(41000)
+    expect(second).toBe(41010)
+  })
+
+  it('ein neu angelegter Worktree am selben Ort fragt neu nach einem Block', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { portBase: 41000 } } })
+    memory.remember('/repo', '/repo.worktrees/a', { owner: { kind: 'none' }, base: 'main' })
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
+    expect(memory.recall('/repo', '/repo.worktrees/a', null)).toEqual({
+      owner: { kind: 'none' },
+      base: 'main',
+      hadCommits: false
+    })
+  })
+
+  it('ein ungültiger Block gilt als nicht gesetzt; Besitzer und Basis bleiben', () => {
+    const { memory } = memoryOf({
+      '/repo': { '/repo.worktrees/a': { base: 'main', portBase: 41005 }, '/repo.worktrees/b': { portBase: 'x' } }
+    })
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
+    expect(memory.recall('/repo', '/repo.worktrees/a', null).base).toBe('main')
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/b')).toBe(41010)
+  })
+
+  it('ein vergessener Worktree gibt seinen Block frei', () => {
+    const { memory } = memoryOf({
+      '/repo': { '/repo.worktrees/a': { portBase: 41000 }, '/repo.worktrees/b': { portBase: 41010 } }
+    })
+    memory.keepOnly('/repo', ['/repo.worktrees/b'])
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/c')).toBe(41000)
+  })
+
+  it('kann die Datei nicht geschrieben werden, gilt der Block bis zum Beenden trotzdem', () => {
+    const { memory, setKey, log } = memoryOf({})
+    setKey.mockImplementation(() => {
+      throw new Error('voll')
+    })
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
+    expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
+    expect(log.error).toHaveBeenCalled()
+  })
+})

@@ -5,6 +5,31 @@ export const sidebar: SidebarMessages = {
   label: 'Sidebar',
   explorer: 'Explorer',
   sessions: 'Sessions',
+  worktrees: 'Worktrees',
+  worktreeList: {
+    label: 'Worktrees',
+    count: (count) => (count === 1 ? '1 worktree' : `${count} worktrees`),
+    mainFolder: 'Main folder',
+    mainLabel: (branch, sessions) =>
+      `Main folder${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 session' : `${sessions} sessions`}`,
+    noGit: 'No Git',
+    none: 'No worktrees',
+    merged: (count) => `Merged (${count})`,
+    noOwner: 'no owner',
+    more: (count) => `+${count}`,
+    moreLabel: (count) => (count === 1 ? '1 more session' : `${count} more sessions`),
+    actions: (name) => `Actions for ${name}`,
+    cleanUp: 'Clean up',
+    menu: {
+      openFolder: { darwin: 'Open in Finder', win32: 'Open in Explorer', linux: 'Open in file manager' },
+      openTerminal: 'Open in terminal',
+      copyPath: 'Copy path',
+      merge: 'Merge …',
+      cleanUp: 'Clean up',
+      removeEntry: 'Remove entry …'
+    },
+    openFailed: 'The folder could not be opened.'
+  },
   nav: {
     label: 'Views',
     allSessions: 'All sessions',

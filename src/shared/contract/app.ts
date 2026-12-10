@@ -40,8 +40,8 @@ export interface QuitQuestion {
   cancel: string
 }
 
-/** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer oder Sessions. */
-export const SIDEBAR_TABS = ['explorer', 'sessions'] as const
+/** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer, Sessions oder Worktrees (worktree-management/09). */
+export const SIDEBAR_TABS = ['explorer', 'sessions', 'worktrees'] as const
 export type SidebarTab = (typeof SIDEBAR_TABS)[number]
 
 /** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */

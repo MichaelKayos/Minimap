@@ -6,7 +6,8 @@
  * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
- * Sessions“ und „Features“ (SidebarViews.vue).
+ * Sessions“ und „Features“ (SidebarViews.vue). Der dritte Reiter „Worktrees“
+ * (WorktreeList.vue, worktree-management/09) hat kein Kürzel und nichts zum Zuklappen.
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../../shared/contract/app'
@@ -21,6 +22,7 @@ import { useSidebarStore } from '../../stores/sidebar'
 import AppIcon from './AppIcon.vue'
 import FileExplorer from '../explorer/FileExplorer.vue'
 import SessionTree from '../sessions/SessionTree.vue'
+import WorktreeList from '../sessions/WorktreeList.vue'
 import SidebarResizer from './SidebarResizer.vue'
 import SidebarViews from './SidebarViews.vue'
 
@@ -44,6 +46,8 @@ const emit = defineEmits<{
   features: []
   /** Das Plus neben „Features“: dort den Dialog „Neues Feature“ öffnen. */
   'new-feature': []
+  /** Ein Worktree im Reiter „Worktrees“; `null` der Hauptordner. */
+  'open-worktree': [path: string | null]
 }>()
 
 const t = useMessages()
@@ -51,12 +55,14 @@ const explorer = useExplorerStore()
 const sidebar = useSidebarStore()
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
+const worktreeList = useTemplateRef('worktreeList')
 
 /** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg (Speicher im Store, Hauptprozess). */
 const tab = computed<SidebarTab>(() => sidebar.tabOf(props.environmentPath))
 
 function focusTree(which: SidebarTab): void {
   if (which === 'sessions') return sessionTree.value?.focusTree()
+  if (which === 'worktrees') return worktreeList.value?.focusList()
   document.querySelector<HTMLElement>('#environment-explorer .scroller [role="tree"]')?.focus()
 }
 
@@ -68,7 +74,13 @@ async function show(next: SidebarTab, focus = false): Promise<void> {
   focusTree(next)
 }
 
-const TABS: readonly SidebarTab[] = ['explorer', 'sessions']
+const TABS: readonly SidebarTab[] = ['explorer', 'sessions', 'worktrees']
+
+/** Kürzel haben nur Explorer und Sessions (Strg+Umschalt+E und S). */
+const tabTitle = (one: SidebarTab): string =>
+  one === 'worktrees' ? t.value.sidebar.worktrees : shortcut.titled(t.value.sidebar[one], one)
+const tabKeys = (one: SidebarTab): string | undefined =>
+  one === 'worktrees' ? undefined : ariaKeys(acceleratorOf(api.host.id, one))
 
 /** Pfeiltasten im Umschalter wechseln den Reiter (Pos1/Ende: erster/letzter), wie bei `tablist` üblich. */
 function onTabKey(event: KeyboardEvent): void {
@@ -90,7 +102,7 @@ function onTabKey(event: KeyboardEvent): void {
 
 function collapseAll(): void {
   if (tab.value === 'explorer') explorer.collapseAll()
-  else sessionTree.value?.collapseAll()
+  else if (tab.value === 'sessions') sessionTree.value?.collapseAll()
 }
 
 /** Strg+F (EnvironmentView.vue): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
@@ -127,8 +139,8 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           :aria-selected="tab === one"
           :aria-controls="`sidebar-panel-${one}`"
           :tabindex="tab === one ? 0 : -1"
-          :title="shortcut.titled(t.sidebar[one], one)"
-          :aria-keyshortcuts="ariaKeys(acceleratorOf(api.host.id, one))"
+          :title="tabTitle(one)"
+          :aria-keyshortcuts="tabKeys(one)"
           @click="show(one)"
         >
           {{ t.sidebar[one] }}
@@ -193,6 +205,19 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           />
         </template>
       </SessionTree>
+    </div>
+    <div
+      v-show="tab === 'worktrees'"
+      id="sidebar-panel-worktrees"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="sidebar-tab-worktrees"
+    >
+      <WorktreeList
+        ref="worktreeList"
+        @open-worktree="emit('open-worktree', $event)"
+        @open-session="emit('open', $event)"
+      />
     </div>
     <SidebarResizer
       v-if="!narrow"

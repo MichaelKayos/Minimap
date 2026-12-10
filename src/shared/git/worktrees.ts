@@ -139,13 +139,25 @@ export function inEnvironment(
   return cwdMatches(environmentPath, cwd, platform) || worktreeRootOf(cwd, roots, platform) !== undefined
 }
 
+/**
+ * Wie Worktrees in der Umgebung gehen (worktree-management/09): `git` mit Git;
+ * `none` ohne nutzbares Git, ohne Repo oder wenn die Umgebung nicht der
+ * Hauptordner ihres Repos ist. Später kommt die Kopie ohne Git dazu.
+ */
+export const WORKTREE_SUPPORT = ['git', 'none'] as const
+export type WorktreeSupport = (typeof WORKTREE_SUPPORT)[number]
+
 /** Was ein Fenster über einen Worktree seiner Umgebung erfährt (Ereignis `git.worktrees`). */
 export interface WorktreeView {
   /** Der Ordner, wie Git ihn nennt; derselbe Wert wie `Session.worktree`. */
   path: string
   /** Ohne Branch (detached) `null`. */
   branch: string | null
+  /** Wovon der Branch abzweigte: gemerkt, sonst der Branch des Hauptordners; `null`, wenn keiner bekannt ist. */
+  base: string | null
   owner: WorktreeOwner
-  /** `null`: nicht festgestellt, etwa weil keine Session darin arbeitet oder Git nichts Lesbares sagte. */
+  /** `null`: nicht festgestellt, etwa weil Git nichts Lesbares sagte. */
   state: WorktreeState | null
+  /** Wann Minimap den Worktree zuerst sah (ms seit 1970); ordnet den Reiter „Worktrees“, neueste zuerst. */
+  since: number
 }

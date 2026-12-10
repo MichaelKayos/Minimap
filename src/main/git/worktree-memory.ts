@@ -2,14 +2,16 @@
  * Was Minimap über einen Worktree weiß, Git aber nicht (worktree-management/08,
  * Spec „Besitzer“): je Ordner der Umgebung in `userData/worktrees.json`, ein
  * Schlüssel je Umgebung, darin je Worktree der Besitzer (gemerkt beim Anlegen,
- * worktree-management/04; er gilt vor dem Branch-Namen), die Basis und auf
- * welchem Branch er schon einmal
- * Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
+ * worktree-management/04; er gilt vor dem Branch-Namen), die Basis, auf
+ * welchem Branch er schon einmal Commits voraus hatte, wann Minimap ihn
+ * zuerst sah und sein Port-Block (worktree-management/07). Ungültige Teile
+ * fallen weg, nie die Datei. Pfade gelten
  * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.
  */
 import * as v from 'valibot'
 import { worktreeOwner } from '../../shared/contract/git'
+import { freePortBase, isPortBase } from '../../shared/git/worktree-agent'
 import type { WorktreeOwner } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
 import { asObject } from '../../shared/util/as-object'
@@ -20,7 +22,9 @@ import type { Logger } from '../ports/logger'
 const remembered = v.object({
   owner: orUndefined(worktreeOwner),
   base: orUndefined(v.string()),
-  commitsOn: orUndefined(v.string())
+  commitsOn: orUndefined(v.string()),
+  seen: orUndefined(v.pipe(v.number(), v.minValue(0))),
+  portBase: orUndefined(v.pipe(v.number(), v.check(isPortBase)))
 })
 
 /** Was zu einem Worktree gemerkt ist; jede Angabe kann fehlen. */
@@ -30,6 +34,10 @@ interface Remembered {
   base?: string | undefined
   /** Der Branch, der in diesem Worktree schon einmal Commits voraus hatte. */
   commitsOn?: string | undefined
+  /** Wann Minimap ihn zuerst sah (ms seit 1970): Der Reiter „Worktrees“ ordnet danach (worktree-management/09). */
+  seen?: number | undefined
+  /** Der erste Port seines Blocks von 10, vergeben beim ersten Start darin. */
+  portBase?: number | undefined
 }
 
 /** Was zu einem Worktree und seinem Branch gilt. */
@@ -99,7 +107,8 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
 
   /**
    * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04);
-   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr.
+   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr,
+   * wann Minimap ihn zuerst sah, schon.
    */
   function remember(
     environmentPath: string,
@@ -107,8 +116,25 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     known: { owner: WorktreeOwner; base: string }
   ): void {
     const environment = { ...all()[key(environmentPath)] }
-    environment[key(worktreePath)] = { owner: known.owner, base: known.base }
+    const seen = environment[key(worktreePath)]?.seen
+    environment[key(worktreePath)] = { owner: known.owner, base: known.base, ...(seen === undefined ? {} : { seen }) }
     write(environmentPath, environment)
+  }
+
+  /**
+   * Wann Minimap die Worktrees zuerst sah, in ihrer Reihenfolge; wer neu ist,
+   * gilt ab `now`. Geschrieben wird nur, wenn einer neu ist.
+   */
+  function seenSince(environmentPath: string, worktreePaths: readonly string[], now: number): number[] {
+    const stored = all()[key(environmentPath)] ?? {}
+    const fresh = worktreePaths.filter((path) => stored[key(path)]?.seen === undefined)
+    if (fresh.length > 0) {
+      const environment = { ...stored }
+      for (const path of fresh) environment[key(path)] = { ...environment[key(path)], seen: now }
+      write(environmentPath, environment)
+    }
+    const known = all()[key(environmentPath)] ?? {}
+    return worktreePaths.map((path) => known[key(path)]?.seen ?? now)
   }
 
   /** Vergisst die Worktrees, die Git nicht mehr nennt; geschrieben wird nur, wenn einer wegfiel. */
@@ -120,7 +146,27 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
   }
 
-  return { recall, remember, rememberCommits, keepOnly }
+  /**
+   * Der Port-Block des Worktrees (worktree-management/07): der gemerkte, sonst
+   * der niedrigste, den kein Worktree irgendeiner Umgebung hat, und ab jetzt
+   * gemerkt. Lesen, wählen und merken geschehen ohne `await` dazwischen: Zwei
+   * Starts bekommen nie denselben. `undefined`: Alle sind vergeben.
+   */
+  function portBaseOf(environmentPath: string, worktreePath: string): number | undefined {
+    const known = all()[key(environmentPath)]?.[key(worktreePath)]?.portBase
+    if (known !== undefined) return known
+    const taken = Object.values(all()).flatMap((environment) =>
+      Object.values(environment).flatMap(({ portBase }) => (portBase === undefined ? [] : [portBase]))
+    )
+    const portBase = freePortBase(taken)
+    if (portBase === undefined) return undefined
+    const environment = { ...all()[key(environmentPath)] }
+    environment[key(worktreePath)] = { ...environment[key(worktreePath)], portBase }
+    write(environmentPath, environment)
+    return portBase
+  }
+
+  return { recall, remember, rememberCommits, seenSince, keepOnly, portBaseOf }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

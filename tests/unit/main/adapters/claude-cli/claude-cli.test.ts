@@ -102,3 +102,14 @@ describe('Steuerfolgen wie node:util', () => {
     expect(stripVTControlCharacters(text)).toBe(expected)
   })
 })
+
+describe('Start mit den Variablen des Worktrees (worktree-management/07)', () => {
+  it('reicht sie an runClaude, ohne sie nicht', async () => {
+    const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
+    const cli = claudeCli({ runClaude })
+    await cli.startInBackground({ folder: '' }, '/w', { MINIMAP_WORKTREE: '07-x' })
+    expect(runClaude).toHaveBeenLastCalledWith(['--bg'], { cwd: '/w', timing: 'bg', env: { MINIMAP_WORKTREE: '07-x' } })
+    await cli.startInBackground({ folder: '' }, '/w')
+    expect(runClaude).toHaveBeenLastCalledWith(['--bg'], { cwd: '/w', timing: 'bg' })
+  })
+})

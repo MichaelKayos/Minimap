@@ -34,6 +34,8 @@ const props = defineProps<{
   session: Session
   /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
   provisional?: boolean
+  /** In der Ansicht seines Worktrees steht der Worktree nicht noch einmal auf der Kachel (worktree-management/09, Q28). */
+  withoutWorktree?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -125,7 +127,9 @@ const summary = computed(() => tileSummary(props.session))
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
 /** Nur der Name des Worktrees, direkt nach dem Status (Q27); leer im Hauptordner und ohne Git. */
-const worktree = computed(() => (props.session.worktree ? worktreeName(props.session.worktree) : ''))
+const worktree = computed(() =>
+  props.session.worktree && !props.withoutWorktree ? worktreeName(props.session.worktree) : ''
+)
 
 const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
 const openLabel = computed(() =>

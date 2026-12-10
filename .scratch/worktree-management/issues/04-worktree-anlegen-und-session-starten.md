@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 04: Worktree anlegen und die Session darin starten
 
 **What to build:** Im Dialog „Neue Session“ lässt sich ein neuer Worktree wählen; Minimap legt ihn mit `git worktree add --lock` an und startet `claude` mit ihm als Startordner.
@@ -28,3 +32,5 @@ Plan: [spec.md](../spec.md), Abschnitte „Anlegen und Ort“, „Besitzer“ un
 - `addWorktree` hat 300 s Zeitlimit; ein Abbruch beendet nur den Hauptprozess von `git` und kann einen halb angelegten, gesperrten Worktree hinterlassen.
 - Für die Wahl einer anderen Basis (Q14) fehlt dem Port ein Befehl, der die Branches auflistet; er wäre neu nach ADR 0016.
 - Branch- und Basisnamen, die `isSafeRefName` (`src/shared/git/ref-name.ts`) ablehnt, ergeben `{ reason: 'refused' }`, ohne dass `git` startet.
+
+**2026-12-10:** Gebaut in Welle 1 (Commits `e479bdc3`..`6fc0d7db`), Prüfung am Ende.

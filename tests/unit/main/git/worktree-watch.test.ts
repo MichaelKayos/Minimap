@@ -6,12 +6,14 @@ import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
-import type { WorktreeView } from '../../../../src/shared/git/worktrees'
+import type { WorktreeSupport, WorktreeView } from '../../../../src/shared/git/worktrees'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 
 const VERSION = gitOutput('git version 2.48.1.windows.1\n')
 const HEAD = gitOutput('d7d5b1d2bdd3804e9bdae2c103695137a670671a\n')
 const MAIN_HEAD = 'd7d5b1d2bdd3804e9bdae2c103695137a670671a'
+/** Die Uhr der Tests: So sieht Minimap jeden neuen Worktree zuerst. */
+const SEEN = 1_000
 const CLEAN = gitOutput('# branch.oid abc\0# branch.head x\0')
 const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
 
@@ -48,31 +50,28 @@ afterEach(() => close?.())
 async function firstShown(options: {
   cli: ReturnType<typeof fakeGitCli>
   files: WorktreeFiles
-  cwds?: string[]
   memory?: ReturnType<typeof memoryData>['memory']
   environment?: string
   times?: { checkMs: number; recheckMs: number }
 }) {
   const shown: WorktreeView[][] = []
+  const supports: WorktreeSupport[] = []
   const roots: string[][] = []
   const log = { error: vi.fn() }
   const watch = watchWorktrees(
     options.environment ?? '/repo',
-    (worktrees) => shown.push(worktrees),
-    (paths) => roots.push(paths),
-    {
-      cli: options.cli,
-      files: options.files,
-      platform: 'posix',
-      sessionCwdsOf: () => options.cwds ?? [],
-      log
+    (worktrees, support) => {
+      shown.push(worktrees)
+      supports.push(support)
     },
+    (paths) => roots.push(paths),
+    { cli: options.cli, files: options.files, platform: 'posix', log, now: () => SEEN },
     options.memory ?? memoryData().memory,
     options.times ?? { checkMs: 60_000, recheckMs: 60_000 }
   )
   close = () => watch.close()
   await vi.waitFor(() => expect(shown.length).toBeGreaterThan(0))
-  return { shown, roots, log, first: shown[0]! }
+  return { shown, supports, roots, log, first: shown[0]! }
 }
 
 const commands = (cli: ReturnType<typeof fakeGitCli>, command: string) =>
@@ -83,8 +82,9 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 describe('watchWorktrees', () => {
   it('ohne Git eine leere Liste, ohne Worktree-Befehl', async () => {
     const cli = fakeGitCli()
-    const { first, roots } = await firstShown({ cli, files: folders('/repo') })
+    const { first, roots, supports } = await firstShown({ cli, files: folders('/repo') })
     expect(first).toEqual([])
+    expect(supports).toEqual(['none'])
     expect(roots).toEqual([[]])
     expect(cli.calls.map(({ command }) => command)).toEqual(['head'])
   })
@@ -102,12 +102,13 @@ describe('watchWorktrees', () => {
       head: HEAD,
       listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }], '/elsewhere')
     })
-    const { first, roots } = await firstShown({ cli, files: folders('/repo', '/repo.worktrees/a') })
+    const { first, roots, supports } = await firstShown({ cli, files: folders('/repo', '/repo.worktrees/a') })
     expect(first).toEqual([])
+    expect(supports).toEqual(['none'])
     expect(roots).toEqual([[]])
   })
 
-  it('Zustand nur für Worktrees mit Session, Besitzer aus dem Branch, „fehlt“ aus dem Ordner', async () => {
+  it('Zustand für jeden Worktree, Besitzer aus dem Branch, Basis, „fehlt“ aus dem Ordner (09)', async () => {
     const cli = fakeGitCli({
       version: VERSION,
       head: HEAD,
@@ -117,34 +118,90 @@ describe('watchWorktrees', () => {
         { path: '/repo.worktrees/gone', branch: 'minimap/gone' }
       ]),
       status: (folder) => (folder === '/repo.worktrees/board-12' ? DIRTY : CLEAN),
-      countCommits: gitOutput('2\n')
+      countCommits: (_repo, _base, branch) => gitOutput(branch === 'minimap/board/12-karte' ? '2\n' : '0\n')
     })
-    const { first, roots } = await firstShown({
+    const { first, roots, supports } = await firstShown({
       cli,
-      files: folders('/repo', '/repo.worktrees/board-12', '/repo.worktrees/idle'),
-      cwds: ['/repo/src', '/repo.worktrees/board-12/src']
+      files: folders('/repo', '/repo.worktrees/board-12', '/repo.worktrees/idle')
     })
     expect(roots[0]).toEqual(['/repo.worktrees/board-12', '/repo.worktrees/idle', '/repo.worktrees/gone'])
+    expect(supports).toEqual(['git'])
     expect(first).toEqual([
       {
         path: '/repo.worktrees/board-12',
         branch: 'minimap/board/12-karte',
+        base: 'main',
         owner: { kind: 'ticket', feature: 'board', number: '12' },
-        state: { kind: 'dirty' }
+        state: { kind: 'dirty' },
+        since: SEEN
       },
-      { path: '/repo.worktrees/idle', branch: 'minimap/session-7f3a', owner: { kind: 'none' }, state: null },
+      {
+        path: '/repo.worktrees/idle',
+        branch: 'minimap/session-7f3a',
+        base: 'main',
+        owner: { kind: 'none' },
+        state: { kind: 'clean' },
+        since: SEEN
+      },
       {
         path: '/repo.worktrees/gone',
         branch: 'minimap/gone',
+        base: 'main',
         owner: { kind: 'feature', feature: 'gone' },
-        state: { kind: 'missing' }
+        state: { kind: 'missing' },
+        since: SEEN
       }
     ])
-    // Kein git im fehlenden Ordner und keines für den Worktree ohne Session.
-    expect(cli.statusCalls).toEqual(['/repo.worktrees/board-12'])
+    // Kein git im fehlenden Ordner.
+    expect(cli.statusCalls).toEqual(['/repo.worktrees/board-12', '/repo.worktrees/idle'])
     expect(cli.calls.filter(({ command }) => command === 'countCommits')).toEqual([
-      { command: 'countCommits', args: ['/repo', 'main', 'minimap/board/12-karte'] }
+      { command: 'countCommits', args: ['/repo', 'main', 'minimap/board/12-karte'] },
+      { command: 'countCommits', args: ['/repo', 'main', 'minimap/session-7f3a'] }
     ])
+  })
+
+  it('merkt sich, wann es einen Worktree zuerst sah; ein späterer Blick behält die Zeit', async () => {
+    const { memory, setKey } = memoryData({ '/repo': { '/repo.worktrees/alt': { seen: 5 } } })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([
+        { path: '/repo.worktrees/alt', branch: 'minimap/alt' },
+        { path: '/repo.worktrees/neu', branch: 'minimap/neu' }
+      ])
+    })
+    const { first } = await firstShown({ cli, files: folders('/repo'), memory })
+    expect(first.map(({ since }) => since)).toEqual([5, SEEN])
+    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/alt': { seen: 5 },
+      '/repo.worktrees/neu': { seen: SEEN }
+    })
+  })
+
+  it('sieht höchstens vier Worktrees zugleich an', async () => {
+    let running = 0
+    let most = 0
+    const paths = Array.from({ length: 9 }, (_, at) => `/repo.worktrees/w${at}`)
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing(paths.map((path) => ({ path, branch: `minimap/${path.slice(-2)}` }))),
+      countCommits: gitOutput('0\n')
+    })
+    const files = folders('/repo', ...paths)
+    const counting: WorktreeFiles = {
+      ...files,
+      kind: async (entry) => {
+        if (entry === '/repo') return files.kind(entry)
+        most = Math.max(most, ++running)
+        await settle(1)
+        running -= 1
+        return files.kind(entry)
+      }
+    }
+    const { first } = await firstShown({ cli, files: counting })
+    expect(first).toHaveLength(9)
+    expect(most).toBe(4)
   })
 
   it('der beim Anlegen gemerkte Besitzer gilt vor dem Branch mit Zusatz (worktree-management/04)', async () => {
@@ -171,9 +228,11 @@ describe('watchWorktrees', () => {
       status: CLEAN,
       countCommits: gitOutput('1\n')
     })
-    const before = await firstShown({ cli: ahead, files, cwds: ['/repo.worktrees/a'], memory })
+    const before = await firstShown({ cli: ahead, files, memory })
     expect(before.first[0]?.state).toEqual({ kind: 'ahead', commits: 1 })
-    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', { '/repo.worktrees/a': { commitsOn: 'minimap/a' } })
+    expect(setKey).toHaveBeenLastCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { seen: SEEN, commitsOn: 'minimap/a' }
+    })
     close?.()
 
     const merged = fakeGitCli({
@@ -183,9 +242,10 @@ describe('watchWorktrees', () => {
       status: CLEAN,
       countCommits: gitOutput('0\n')
     })
-    const after = await firstShown({ cli: merged, files, cwds: ['/repo.worktrees/a'], memory })
+    const after = await firstShown({ cli: merged, files, memory })
     expect(after.first[0]?.state).toEqual({ kind: 'merged' })
-    expect(setKey).toHaveBeenCalledTimes(1)
+    // Einmal „zuerst gesehen“, einmal „hatte Commits“; der zweite Blick schreibt nichts.
+    expect(setKey).toHaveBeenCalledTimes(2)
   })
 
   it('ein frischer Branch ohne Commits ist sauber; ein Fehler von git ist kein Zustand', async () => {
@@ -201,8 +261,7 @@ describe('watchWorktrees', () => {
     })
     const { first } = await firstShown({
       cli,
-      files: folders('/repo', '/repo.worktrees/fresh', '/repo.worktrees/broken'),
-      cwds: ['/repo.worktrees/fresh', '/repo.worktrees/broken']
+      files: folders('/repo', '/repo.worktrees/fresh', '/repo.worktrees/broken')
     })
     expect(first.map(({ state }) => state)).toEqual([{ kind: 'clean' }, null])
   })
@@ -219,7 +278,6 @@ describe('watchWorktrees', () => {
     const { first, shown } = await firstShown({
       cli,
       files: folders('/repo', '/repo.worktrees/a'),
-      cwds: ['/repo.worktrees/a'],
       times: { checkMs: 5, recheckMs: 60_000 }
     })
     expect(first[0]?.state).toBeNull()
@@ -239,7 +297,6 @@ describe('watchWorktrees', () => {
     await firstShown({
       cli,
       files: folders('/repo', '/repo.worktrees/a'),
-      cwds: ['/repo.worktrees/a'],
       times: { checkMs: 5, recheckMs: 60_000 }
     })
     await vi.waitFor(() => expect(commands(cli, 'listWorktrees')).toBeGreaterThan(2))
@@ -259,8 +316,7 @@ describe('watchWorktrees', () => {
     })
     const { first } = await firstShown({
       cli,
-      files: folders('/repo', '/repo.worktrees/a'),
-      cwds: ['/repo.worktrees/a']
+      files: folders('/repo', '/repo.worktrees/a')
     })
     expect(first[0]?.state).toEqual({ kind: 'clean' })
     expect(commands(cli, 'countCommits')).toBe(0)
@@ -361,7 +417,6 @@ describe('createWorktrees', () => {
       cli,
       files: folders('/repo', '/other', '/repo.worktrees/a', '/repo.worktrees/b', '/other.worktrees/b'),
       platform: 'posix',
-      sessionCwdsOf: () => [],
       log: { error: vi.fn() },
       appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
       rootsChanged
@@ -416,7 +471,6 @@ describe('createWorktrees', () => {
       }),
       files: folders('/repo'),
       platform: 'posix',
-      sessionCwdsOf: () => [],
       log: { error: vi.fn() },
       appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
       rootsChanged
@@ -444,36 +498,38 @@ describe('createWorktrees', () => {
     scopes.endScopeOf(two)
   })
 
-  it('kommen neue Arbeitsordner der Sessions, sieht er gleich nach, nicht erst im nächsten Abstand', async () => {
-    let cwds: string[] = []
+  it('ändern sich die Sessions, sieht er gleich nach, nicht erst im nächsten Abstand', async () => {
+    let worktreeList = listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
     const scopes = createWindowScopes(vi.fn())
     const window = page(6)
     const worktrees = createWorktrees({
       cli: fakeGitCli({
         version: VERSION,
         head: HEAD,
-        listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+        listWorktrees: () => worktreeList,
         status: CLEAN,
         countCommits: gitOutput('2\n')
       }),
-      files: folders('/repo', '/repo.worktrees/a'),
+      files: folders('/repo', '/repo.worktrees/a', '/repo.worktrees/b'),
       platform: 'posix',
-      // Wie die letzte Meldung an die Fenster: Erst nach den Ordnern stehen die Sessions darin.
-      sessionCwdsOf: () => cwds,
       log: { error: vi.fn() },
       appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
-      // Die Meldung an die Fenster kommt später, wie `schedulePush`.
-      rootsChanged: () =>
-        setTimeout(() => {
-          cwds = ['/repo.worktrees/a/src']
-          worktrees.sessionsChanged('/repo')
-        }, 0)
+      rootsChanged: vi.fn()
     })
     const send = (window as unknown as { send: ReturnType<typeof vi.fn> }).send
+    const lastList = () => send.mock.calls.findLast(([channel]) => channel === 'git.worktrees')?.[1]
     worktrees.show('/repo', window, scopes.scopeOf)
     await vi.waitFor(() =>
-      expect(send.mock.calls.at(-1)?.[1]).toEqual([expect.objectContaining({ state: { kind: 'ahead', commits: 2 } })])
+      expect(lastList()).toEqual([expect.objectContaining({ state: { kind: 'ahead', commits: 2 } })])
     )
+    // Vor der Liste: Worktrees gehen mit Git.
+    expect(send).toHaveBeenCalledWith('git.worktree-support', 'git')
+    worktreeList = listing([
+      { path: '/repo.worktrees/a', branch: 'minimap/a' },
+      { path: '/repo.worktrees/b', branch: 'minimap/b' }
+    ])
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(lastList()).toHaveLength(2))
     scopes.endScopeOf(window)
   })
 
