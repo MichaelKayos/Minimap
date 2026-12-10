@@ -23,6 +23,14 @@ Folgt auf [ADR 0002](0002-valibot-fuer-den-ipc-vertrag.md) und ersetzt dort den 
 
 Die fünf Stellen mit `v.strictObject` (`app.ts`: Fehlerbericht, Stelle des Menüs, Link, Reiter der Seitenleiste; `workflow.ts`: eingeklappte Abschnitte des Backlogs) sind darum `v.object`. Der Test zu app-rahmen/28 prüft jetzt, dass ein weiteres Feld nicht beim Handler ankommt, statt dass die Eingabe abgewiesen wird.
 
+**Nachtrag technik/172 (10. Dezember 2026): Ableiten statt schreiben.** Der Vertrag ist die einzige Liste seiner Einträge. `createApi`, `MinimapApi`, die Fake-API (`tests/unit/fake-api.ts`) und das Manifest entstehen in einer Schleife über `contract`; der Test des Manifests prüft, dass sich jeder Eintrag umwandeln lässt, ohne feste Zahl. Was vorher daneben von Hand stand, steht jetzt am Eintrag:
+
+- *Schlüssel*: `event(kanal, schema, { key: 'sessionId' })` ordnet je Session zu (`onData(sessionId, …)`); ohne Wert gilt die Anmeldung für jedes Ereignis. Der Schlüssel muss ein Feld mit Text sein, sonst scheitert der Übersetzer.
+- *Lesend oder ändernd*: `reads: true` an Anfrage oder Nachricht, ohne Marke ändernd. Die Lint-Regel für Komponenten (`componentApi` in `eslint.config.js`, lädt den Vertrag mit `runnerImport` aus Vite) und ihr Test lesen diese Marke statt einer eigenen Liste.
+- *Handler*: `router.area(contract.git, { … })` verlangt je Anfrage und Nachricht genau einen Handler unter dem Namen des Eintrags; ein fehlender ist ein Fehler des Übersetzers.
+
+`schemaOf` gilt an jeder Stelle, die ein Schema an einen Typ aus `src/shared` bindet; `v.GenericSchema<T>` als Annotation nicht mehr, weil ein zusätzliches Feld der Eingabe dort still wegfiele. Eine Abweichung nennt die Felder (`exit.code`). `FailureKind` steht einmal (`FAILURE_KINDS` in `src/shared/failure.ts`), Typ und Schema kommen daraus. `ready()` gehört nicht mehr zu `MinimapApi`: Anfragen warten ohnehin selbst, bis jede Anmeldung gilt.
+
 **Offen.** `v.instance(Uint8Array)` in der Eingabe von `workflow.createTicket` bleibt bis technik/87. Bytes in Ergebnissen erkennt `bytes` (`values.ts`) am Typ-Kennzeichen statt mit `instanceof`, weil eine Kopie über `contextBridge` oder `structuredClone` aus einem anderen Realm kommen kann.
 
 Entschieden am 9. Dezember 2026.

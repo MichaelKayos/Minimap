@@ -17,6 +17,7 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import oxlint from 'eslint-plugin-oxlint'
 import tseslint from 'typescript-eslint'
+import { runnerImport } from 'vite'
 
 const tests = ['**/*.test.ts', 'tests/**']
 /** Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92). */
@@ -157,23 +158,26 @@ export const allowedModules = {
 
 /**
  * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Verboten ist jeder
- * `api.<Bereich>.<Name>` in einer Komponente außer den Einträgen der Erlaubnisliste; ein neuer Eintrag des Vertrags
- * ist darum zunächst verboten, auch in einem Bereich, aus dem schon etwas erlaubt ist. Immer erlaubt sind Ereignisse
- * (`on…`) und `api.host` (Lesen). Erlaubt je Eintrag: Lesen für sich selbst, Fenster und die eigene Fläche.
+ * `api.<Bereich>.<Name>` in einer Komponente außer den Einträgen, die der Vertrag als lesend markiert
+ * (`reads: true` in `src/shared/contract/`, technik/172), und der vorläufigen Liste darunter; ein neuer Eintrag ohne
+ * Marke ist darum zunächst verboten. Immer erlaubt sind Ereignisse (`on…`) und `api.host` (Lesen). Der Vertrag ist
+ * TypeScript; Vite lädt ihn (`runnerImport`, ohne Konfiguration, etwa 0,2 s).
  */
-export const componentApiAllowed = {
-  app: ['openExternal', 'showMenu', 'showStartPage'],
-  environments: ['recent', 'choose', 'open', 'openBeside', 'chooseBeside'],
-  newSession: ['form', 'choices', 'folders', 'claudeDefaults', 'writeTerminal', 'resizeTerminal', 'closeTerminal'],
-  clipboard: ['readText', 'readPaste', 'writeText'],
-  terminal: ['attach', 'write', 'resize', 'sendScreen'],
-  preview: ['show', 'openFile'],
-  canvas: ['show', 'watchFiles'],
-  search: ['start', 'stop'],
-  setup: ['status', 'plan'],
-  sessions: ['overviews', 'history'],
-  workflow: ['checkRoot', 'existing']
-}
+const { contract } = (
+  await runnerImport(resolve(import.meta.dirname, 'src/shared/contract/index.ts'), {
+    configFile: false,
+    logLevel: 'silent'
+  })
+).module
+/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
+const componentApiReads = Object.fromEntries(
+  Object.entries(contract).map(([area, entries]) => [
+    area,
+    Object.entries(entries)
+      .filter(([, entry]) => entry.kind !== 'event' && entry.reads)
+      .map(([name]) => name)
+  ])
+)
 /** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
 export const componentApiTemporary = {
   preview: ['save'],
@@ -182,7 +186,7 @@ export const componentApiTemporary = {
   environments: ['forget', 'restore'],
   newSession: ['resetChoices']
 }
-const componentApiNames = (area) => [...(componentApiAllowed[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+const componentApiNames = (area) => [...(componentApiReads[area] ?? []), ...(componentApiTemporary[area] ?? [])]
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
 const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 
@@ -220,7 +224,8 @@ const allowedCalls = {
   componentApi: {
     selectors: [
       "MemberExpression[object.type='MemberExpression'][object.object.name='api']:not([property.name=/^on[A-Z]/]):not([object.property.name='host'])" +
-        Object.keys({ ...componentApiAllowed, ...componentApiTemporary })
+        Object.keys(contract)
+          .filter((area) => componentApiNames(area).length > 0)
           .map(
             (area) => `:not([object.property.name='${area}'][property.name=/^(${componentApiNames(area).join('|')})$/])`
           )
@@ -228,7 +233,7 @@ const allowedCalls = {
     ],
     in: ['src/renderer/src/components/**'],
     message:
-      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
+      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
   },
   // Tests der Oberfläche ersetzen `app/api` nicht selbst: Die Vitest-Konfiguration tauscht es gegen die Fake-API, deren
   // Antworten (`answer`) gegen den Vertrag geprüft werden (technik/171).

@@ -13,7 +13,6 @@ import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
-import { disposeAll } from '../../lifecycle/dispose-all'
 import { environmentPathIn } from './window'
 
 /** Was die Routen des Explorers brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -32,30 +31,25 @@ interface ExplorerParts {
 export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposable {
   const { files, registry, system } = parts
   const environmentPathOf = environmentPathIn(registry)
-  return disposeAll(
-    [
-      router.on(explorer.showFolders, (folders, sender) => {
-        const environment = registry.environmentOf(sender)
-        if (environment)
-          showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
-      }),
-      router.on(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
-        showEntryMenu(
-          parts,
-          environmentPathOf(sender),
-          path,
-          { canInsert, canOpenBeside, newSession, newSessionFiles },
-          sender
-        )
+  return router.area(explorer, {
+    showFolders: (folders, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment)
+        showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
+    },
+    showMenu: ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
+      showEntryMenu(
+        parts,
+        environmentPathOf(sender),
+        path,
+        { canInsert, canOpenBeside, newSession, newSessionFiles },
+        sender
       ),
-      router.handle(explorer.delete, ({ paths, permanent }, sender) =>
-        deleteEntries(environmentPathOf(sender), paths, permanent, {
-          trash: (path) => system.shell.trash(path),
-          files,
-          log: parts.log
-        })
-      )
-    ],
-    parts.log
-  )
+    delete: ({ paths, permanent }, sender) =>
+      deleteEntries(environmentPathOf(sender), paths, permanent, {
+        trash: (path) => system.shell.trash(path),
+        files,
+        log: parts.log
+      })
+  })
 }

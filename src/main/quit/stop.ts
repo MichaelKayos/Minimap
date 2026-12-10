@@ -12,7 +12,7 @@ import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../sessions/activity'
-import { closeTerminal, hasTerminalWork } from '../terminal/terminals'
+import type { Terminals } from '../terminal/terminals'
 
 export interface StopDependencies {
   platform: Pick<HostPlatform, 'id'>
@@ -28,40 +28,11 @@ export interface StopDependencies {
   /** Der Ort gilt erst wieder nach einer neuen Abfrage. */
   forgetLocation(sessionId: string): void
   schedulePush(): void
-}
-
-/** Die Sessions, die gerade beendet werden. */
-const stopping = new Map<string, Promise<boolean>>()
-/** Je Session, wie oft ein Beenden begonnen hat. */
-const rounds = new Map<string, number>()
-
-export function isStopping(sessionId: string): boolean {
-  return stopping.has(sessionId)
-}
-
-/** Ob gerade irgendeine Session beendet wird; dann wartet das Beenden der App darauf (app-rahmen/37). */
-export function anyStopping(): boolean {
-  return stopping.size > 0
-}
-
-/** Wartet auf jedes laufende Beenden. `false`: Mindestens eines ist gescheitert. */
-export async function stopsSucceeded(): Promise<boolean> {
-  const results = await Promise.allSettled(stopping.values())
-  return results.every(({ status }) => status === 'fulfilled')
-}
-
-/**
- * Führt `query` so aus, dass kein Beenden der Session dazwischenkommt: Ein
- * Ergebnis von davor könnte sie noch als laufend nennen.
- */
-export async function undisturbedByStop<T>(sessionId: string, query: () => Promise<T>): Promise<T> {
-  for (;;) {
-    // Ob es gelingt, zeigt erst die Abfrage danach.
-    await stopping.get(sessionId)?.catch(() => {})
-    const round = rounds.get(sessionId)
-    const result = await query()
-    if (!stopping.has(sessionId) && rounds.get(sessionId) === round) return result
-  }
+  /**
+   * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Beenden
+   * läuft, hängt die App die Session nicht an; vorher trennt sie ihr `attach`.
+   */
+  terminals: Pick<Terminals, 'stopSession' | 'stopsSucceeded' | 'closeTerminal' | 'hasTerminalWork'>
 }
 
 /**
@@ -96,19 +67,13 @@ export function stopRunning(
   progress: (phase: StopPhase) => void = () => {},
   justChecked?: ListedNow
 ): Promise<boolean> {
-  const current = stopping.get(sessionId)
-  if (current) return current
-  // Der Eintrag entsteht ohne Warten: So kommt kein Anhängen dazwischen.
-  const result = Promise.resolve()
-    .then(() => halt(deps, sessionId, progress, justChecked))
-    .finally(() => {
-      stopping.delete(sessionId)
+  // Läuft schon ein Beenden der Session, gilt dessen Ergebnis.
+  return deps.terminals.stopSession(sessionId, () =>
+    halt(deps, sessionId, progress, justChecked).finally(() => {
       deps.forgetLocation(sessionId)
       deps.schedulePush()
     })
-  stopping.set(sessionId, result)
-  rounds.set(sessionId, (rounds.get(sessionId) ?? 0) + 1)
-  return result
+  )
 }
 
 async function halt(
@@ -120,11 +85,11 @@ async function halt(
   let listed = justChecked
   // Ohne Attach kann `stop` direkt auf die frische Abfrage folgen. Nach einem
   // Trennen wird der Ort erneut abgefragt, damit kein alter Stand gilt.
-  if (listed?.location !== 'background' || !listed.attachId || hasTerminalWork(sessionId)) {
+  if (listed?.location !== 'background' || !listed.attachId || deps.terminals.hasTerminalWork(sessionId)) {
     progress('disconnecting')
     await timeOperation('sessions:stop.detach', async () => {
       await deps.pushNow()
-      await closeTerminal(sessionId)
+      await deps.terminals.closeTerminal(sessionId)
     })
     progress('verifying')
     listed = await timeOperation('sessions:stop.verify', () => deps.listedAfresh(sessionId))

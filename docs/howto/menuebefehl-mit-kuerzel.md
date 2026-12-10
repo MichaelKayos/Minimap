@@ -26,7 +26,7 @@ Tooltips mit Kürzel nehmen es aus `shortcutsFor` in `src/renderer/src/shell/sho
 6. `src/main/ports/menu-host.ts`: Feld in `MenuActions`; `src/main/adapters/electron/menu-template.ts`: `...item('kennung', onPage(actions.name))` im Untermenü.
 7. `src/main/menu/menu.ts`: in `buildMenu` die Aktion `name: (page) => request(page, bereich.requested)`.
 8. Oberfläche: `api.bereich.onRequested(…)` im Store, etwa `follow()` in `src/renderer/src/stores/dialogs.ts`.
-9. Zahl in `tests/unit/main/ipc/contract-manifest.test.ts` erhöhen; Feld im Objekt `actions` in `tests/unit/main/adapters/electron/menu-template.test.ts`.
+9. Feld im Objekt `actions` in `tests/unit/main/adapters/electron/menu-template.test.ts`. (Den Zähler im Manifest-Test gibt es seit technik/172 nicht mehr.)
 
 ## Tests
 
@@ -34,4 +34,4 @@ Tooltips mit Kürzel nehmen es aus `shortcutsFor` in `src/renderer/src/shell/sho
 - „Gehe zu“: `tests/unit/renderer/src/shell/go-commands.test.ts`.
 - E2E: Eintrag über den Treiber klicken, `host.menu.clickId('kennung')` (`tests/e2e/support/driver.mjs`).
 
-Dateien: Weg „Gehe zu“ 8 im Quelltext, dazu 1 Test mit fester Liste. Eigenes Ereignis 9 im Quelltext (Schritte 1 bis 3 und 5 bis 8, Texte zweifach, `MenuActions` und Vorlage getrennt seit technik/169, bis Paket 3.1), dazu 2 Testdateien mit festen Listen (Zähler des Vertrags, Menü).
+Dateien: Weg „Gehe zu“ 8 im Quelltext, dazu 1 Test mit fester Liste. Eigenes Ereignis 9 im Quelltext (Schritte 1 bis 3 und 5 bis 8, Texte zweifach, `MenuActions` und Vorlage getrennt seit technik/169, bis Paket 3.1), dazu 1 Testdatei mit fester Liste (Menü); vor technik/172 kam der Zähler des Vertrags dazu.

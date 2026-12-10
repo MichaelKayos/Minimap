@@ -8,11 +8,13 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16, nach technik/129 29, vor technik/147 27, danach 26, nach technik/156 24:
+ * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16, nach technik/129 29, vor technik/147 27, danach 26, nach technik/156 24,
+ * nach sessions/48 12 (der Zugang zu den Sessions lebt im Objekt aus `createTerminals`), nach technik/169 11 (das Bild des
+ * Punkts am Fenster liegt im Electron-Adapter):
  * Das Protokoll hat keine Senke auf Modulebene mehr, die Bereiche der Fenster keine Tabelle (gezählt wie hier). Fällt die Zahl, sinkt auch diese Grenze;
  * steigen darf sie nicht.
  */
-const MODULE_STATE_LIMIT = 24
+const MODULE_STATE_LIMIT = 11
 
 const MAIN = 'src/main'
 

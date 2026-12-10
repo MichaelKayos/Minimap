@@ -34,7 +34,13 @@ const log = { error: vi.fn(), info: vi.fn() }
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
-  mayQuit({ openSessions, windows, dialog: host.dialog, log } as never)
+  mayQuit({
+    openSessions,
+    windows,
+    dialog: host.dialog,
+    log,
+    terminals: { stopsSucceeded: stop.stopsSucceeded }
+  } as never)
 
 beforeEach(() => {
   vi.clearAllMocks()

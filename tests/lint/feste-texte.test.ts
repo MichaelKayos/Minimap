@@ -30,11 +30,20 @@ const allowed: { file: string; text: string; why: string }[] = [
     text: 'Minimap läuft nur unter macOS, Windows und Linux',
     why: 'Beim Laden des Moduls, bevor es eine Sprache gibt'
   },
-  { file: '**/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
   {
     file: '**/define.ts',
     text: 'passt nicht zum Vertrag',
     why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)'
+  },
+  {
+    file: '**/define.ts',
+    text: 'Schema und Typ unterscheiden sich in',
+    why: 'Typfehler des Übersetzers für Entwickler, kein Laufzeittext (technik/172)'
+  },
+  {
+    file: '**/router.ts',
+    text: 'Kein Handler für',
+    why: 'Programmierfehler beim Start, der Übersetzer schließt ihn aus (technik/172)'
   },
   {
     file: '**/no-follow.ts',

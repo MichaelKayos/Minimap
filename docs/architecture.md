@@ -16,7 +16,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`: Plattform, Dateien, Wächter, CLI, PTY, App-Daten, Fenster, Menüs, Aufzeichnung; importiert keinen Adapter, technik/168; gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts` (`hostParts(platform)`, der E2E-Einstieg ersetzt die Plattform), Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
 | `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …; Fenster `src/main/ports/app-windows.ts`, Menüs `src/main/ports/menu-host.ts`, Aufzeichnung `src/main/ports/diagnostics.ts`, technik/169). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` (einmal definiert in `src/main/ports/disposable.ts`) | shared |
 | `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
-| `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
+| `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/` mit `router.area(bereich, { … })` (ein fehlender Handler scheitert beim Übersetzen), gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
 | `src/main/lifecycle/` | `disposeAll` in `src/main/lifecycle/dispose-all.ts`: gibt viele frei, das Jüngste zuerst; fängt je Eintrag und protokolliert | wie Funktionen |
 | `src/main/page/` | Was der Hauptprozess von einer Seite weiß: `src/main/page/publish.ts` (`publish` an eine Seite, `broadcaster` an alle), `src/main/page/window-scope.ts` (Bereich je Fenster) | wie Funktionen |
 | Funktionen: alle übrigen Ordner, etwa `src/main/sessions/`, `src/main/explorer/`, `src/main/workflow/`, `src/main/sidebar/`, `src/main/menu/`, `src/main/windows/` | Lesen, Schreiben, Beobachten, Starten über Ports; Zustand als Objekt aus einer Funktion `create…`, die der Zusammenbau aufruft | ports, shared; Adapter nur als Typ; nichts aus `src/main/ipc/` |
@@ -26,7 +26,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
 | `src/preload/` | `src/preload/index.ts` legt `window.minimap` an: `createApi(transport)` aus `src/shared/contract/client.ts`. Nichts je Kanal | shared |
-| `src/shared/contract/` | Der Vertrag: je Bereich eine Datei, gesammelt in `src/shared/contract/index.ts`; Bausteine in `src/shared/contract/define.ts` | nur shared |
+| `src/shared/contract/` | Der Vertrag: je Bereich eine Datei, gesammelt in `src/shared/contract/index.ts`; Bausteine in `src/shared/contract/define.ts`. `MinimapApi`, `createApi` und die Fake-API entstehen in einer Schleife daraus (technik/172) | nur shared |
 | `src/shared/` (übrig) | Typen und Entscheidungen als reine Funktionen; Katalog `src/shared/i18n/de/` und `src/shared/i18n/en/`; Befehls-Register `src/shared/commands.ts`, `src/shared/app-menu-commands.ts`, Kürzel `src/shared/menu-keys.ts` | nur shared |
 
 **Oberfläche** (`src/renderer/src/`)
@@ -43,13 +43,14 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 ## Was wohin gehört
 
 - **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
-- **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Electron steht nur in `src/main/adapters/electron/` und `src/main/app/`: Fenster über `WindowHost`, Menüs über `MenuHost`, Bildschirme und Sprachen über `AppShell` (technik/169).
-- **Kontextmenü**: Einträge als Daten (`PopupEntry` in `src/main/ports/menu-host.ts`, etwa `entryMenuItems` in `src/main/explorer/entry-menu.ts`); `MenuHost.popup(page, einträge)` gibt die Kennung der Wahl, was sie tut, entscheidet die Funktion. Den Wächter (`FileWatcher`) gibt es einmal, als `AppParts.watcher` (technik/167).
+- **Zugang zu einer Session** (wer anhängen, fortsetzen, beenden, umbenennen darf, wer worauf wartet): `nextAccess` in `src/shared/sessions/session-access.ts` mit dem Lebenszyklus der Terminals im Zustand, Fälle in `fixtures/session-access/cases.json`; ausgeführt vom Objekt aus `createTerminals` (`src/main/terminal/terminals.ts`), das der Zusammenbau einmal baut (sessions/48). Regeln: `src/main/sessions/CLAUDE.md`.
+- **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Den Wächter (`FileWatcher`) gibt es einmal, als `AppParts.watcher` (technik/167). Electron steht nur in `src/main/adapters/electron/` und `src/main/app/`: Fenster über `WindowHost`, Menüs über `MenuHost`, Bildschirme und Sprachen über `AppShell` (technik/169).
+- **Kontextmenü**: Einträge als Daten (`PopupEntry` in `src/main/ports/menu-host.ts`, etwa `entryMenuItems` in `src/main/explorer/entry-menu.ts`); `MenuHost.popup(page, einträge)` gibt die Kennung der Wahl, was sie tut, entscheidet die Funktion.
 - **Etwas beobachten und den Stand schicken**: `follow` (mit dem Wächter) oder `poll` (mit Nachsehen) aus `src/shared/util/follow.ts`, keine eigene Schleife; Rezept [Neues beobachtetes Ding](howto/beobachtetes-ding.md). Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
 - **Textdatei der Umgebung ändern oder anlegen**: ein Aufruf `files.update(environment, entry, change, { expect?, create? })` (Port `src/main/ports/environment-files.ts`, technik/166): lesen, gegen den Stand der Oberfläche prüfen (`expect`), rechnen, schreiben; bei einer Änderung von außen mit dem neuen Stand von vorn. `writeText` ruft nur der Adapter. Für Tickets ist der Helfer `writeTicket` in `src/main/workflow/write-ticket.ts`; die Schreiber im Board machen aus dem Ergebnis mit `writeOutcome` (`src/main/workflow/write-queue.ts`) ihr Ergebnis im Vertrag. `serially` dort nur für die Vergabe von Nummern.
 - **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
 - **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
-- **Ändern aus der Oberfläche**: im Store. Komponenten rufen `api.*` nur aus `componentApiAllowed` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
+- **Ändern aus der Oberfläche**: im Store. Komponenten rufen nur Einträge, die der Vertrag als lesend markiert (`reads: true`, technik/172), dazu vorläufig `componentApiTemporary` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
 - **Logik einer Komponente**: in ein reines Modul oder eine `.ts` neben der Komponente, nicht in die `.vue`.
 - **Tasten am Fenster**: `useWindowKey` aus `src/renderer/src/composables/use-window-key.ts`. Overlays melden sich im Stapel an (`src/renderer/src/stores/overlays.ts`); `src/renderer/src/components/dialogs/ModalDialog.vue` tut das selbst.
 - **Gemerkter Zustand der Oberfläche**: über `api.*` in die App-Daten, nie `localStorage`.
@@ -75,7 +76,8 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | Reine Module der Oberfläche ohne `vue`, `pinia` | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
 | `ipcMain`, `app.getPath` und Verwandte nur im Zusammenbau (und ipc bzw. der Hülle der App) | ESLint (`allowedCalls`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | `process.platform` nur in der Auswahl der Plattform | ESLint (`no-restricted-properties`) | `tests/lint/grenzen.test.ts` |
-| Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
+| Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`, liest `reads` aus dem Vertrag) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
+| Jede Anfrage und Nachricht hat einen Handler | Typprüfung (`router.area`) | `tests/unit/main/ipc/routes/coverage.test.ts` (jeder Bereich in `routeAll`) |
 | Oberfläche ohne Host-APIs, `localStorage`, eigenes `keydown` am Fenster, `target="_blank"` | ESLint | `tests/lint/grenzen.test.ts`, `tests/lint/speicher-der-oberflaeche.test.ts`, `tests/lint/fenster-tasten.test.ts` |
 | E2E-Fälle greifen nur über den Treiber in den Hauptprozess | ESLint | – |
 | Tests der Oberfläche ersetzen `app/api` nicht mit `vi.mock` | ESLint (`allowedCalls.fakeApiMock`) | `tests/lint/fake-api-ohne-mock.test.ts` |

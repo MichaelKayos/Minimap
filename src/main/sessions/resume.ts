@@ -16,9 +16,7 @@ import { isFolder } from '../environment/folders'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Whereabouts } from './activity'
-import { isAttached } from '../terminal/terminals'
-import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import type { Terminals } from '../terminal/terminals'
 import type { Page } from '../ports/page'
 
 export interface ResumeDependencies {
@@ -31,112 +29,37 @@ export interface ResumeDependencies {
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: string): Promise<string | undefined>
-  /** Der Bereich des Fensters, dem das Fortsetzen gehört (`page/window-scope.ts`). */
-  scopeOf: ScopeOf
+  /**
+   * Der Zugang zu den Sessions (`terminal/terminals.ts`): je Session ein
+   * Fortsetzen; danach bleibt sie dem Fenster reserviert, bis es sie anhängt.
+   */
+  terminals: Pick<Terminals, 'beginResume'>
 }
 
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
-export interface ResumeClaim {
+interface ResumeClaim {
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
   attachId?: AttachId | undefined
 }
 
-interface Claim extends ResumeClaim {
-  owner: Page
-  result: Promise<ResumeSessionResult>
-  /** Das Ergebnis steht noch aus. */
-  pending: boolean
-  /** Die Seite, die fortsetzen wollte, ist weg. Danach bleibt nichts reserviert. */
-  abandoned?: boolean
-}
-
 /**
- * Sessions, die gerade fortgesetzt werden oder deren Fenster sie noch nicht
- * angehängt hat, nach der ID. Je Session gibt es nur ein Fortsetzen.
+ * Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. Ein
+ * Doppelklick bekommt das Ergebnis des laufenden; ist die Session in der App
+ * offen, gilt sie als fortgesetzt.
  */
-const claims = new Map<string, Claim>()
-/** Was ein Fenster fortsetzt, endet mit seinem Bereich. */
-const claimsOfWindow = new WindowPart<Disposable>()
-
-/** Der Eintrag entsteht ohne Warten: So kommt kein zweiter Start dazwischen. */
 export function resumeSession(
   deps: ResumeDependencies,
   environmentPath: string,
   sessionId: string,
   owner: Page
 ): Promise<ResumeSessionResult> {
-  const current = claims.get(sessionId)
-  if (current && current.owner.id !== owner.id) return Promise.resolve({ outcome: 'elsewhere' })
-  // Ein Doppelklick bekommt das Ergebnis des laufenden Starts.
-  if (current?.pending) return current.result
-  const result = resume(deps, environmentPath, sessionId).then(
-    ({ attachId }): ResumeSessionResult => {
-      claim.pending = false
-      claim.attachId = attachId
-      // Hat ihr Fenster sie inzwischen angehängt, ist nichts mehr zu reservieren.
-      if (claim.abandoned || owner.isDestroyed() || isAttached(sessionId)) {
-        remove(sessionId, claim)
-      }
-      return { outcome: 'resumed' }
-    },
-    (error: unknown): ResumeSessionResult => {
-      claim.pending = false
-      remove(sessionId, claim)
-      return { outcome: 'failed', failure: failureOf(error) }
-    }
+  const begun = deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
+  if (begun === 'elsewhere') return Promise.resolve({ outcome: 'elsewhere' })
+  if (begun === 'attached') return Promise.resolve({ outcome: 'resumed' })
+  return begun.then(
+    (): ResumeSessionResult => ({ outcome: 'resumed' }),
+    (error: unknown): ResumeSessionResult => ({ outcome: 'failed', failure: failureOf(error) })
   )
-  const claim: Claim = { owner, result, pending: true }
-  claims.set(sessionId, claim)
-  claimsOfWindow.of(deps.scopeOf(owner), () => ({ dispose: () => releaseResumesOf(owner) }))
-  return result
-}
-
-function remove(sessionId: string, claim: Claim): void {
-  if (claims.get(sessionId) === claim) claims.delete(sessionId)
-}
-
-/** Die Session wird gerade fortgesetzt, oder ihr Fenster hängt sie gleich an. */
-export function isResuming(sessionId: string): boolean {
-  return claims.has(sessionId)
-}
-
-/** Das Fenster, das die Session fortsetzt und noch nicht angehängt hat. */
-export function resumingWindow(sessionId: string): Page | undefined {
-  const owner = claims.get(sessionId)?.owner
-  return owner?.isDestroyed() ? undefined : owner
-}
-
-/**
- * Darf `asking` die Session anhängen? `false`: Ein anderes Fenster hat sie
- * fortgesetzt. Wartet auf jedes laufende Fortsetzen, auch anderer Sessions:
- * Erst danach ist eine ungewollte Kopie wieder weg.
- */
-export async function resumeClaimFor(sessionId: string, asking: Page): Promise<ResumeClaim | false> {
-  await Promise.all([...claims.values()].map(({ result }) => result))
-  const claim = claims.get(sessionId)
-  if (!claim) return {}
-  return claim.owner.id === asking.id ? { attachId: claim.attachId } : false
-}
-
-/**
- * Nach dem Anhängen, gelungen oder nicht, ist die Session nicht mehr
- * reserviert. Bis dahin kommt kein anderes Fenster dazwischen.
- */
-export function releaseResume(sessionId: string, owner: Page): void {
-  const claim = claims.get(sessionId)
-  if (claim && claim.owner.id === owner.id && !claim.pending) claims.delete(sessionId)
-}
-
-/**
- * Gibt frei, was ein Fenster noch nicht angehängt hat. Ein laufendes
- * Fortsetzen bleibt reserviert, bis es fertig ist: Sonst begänne ein zweites.
- */
-function releaseResumesOf(owner: Page): void {
-  for (const [sessionId, claim] of claims) {
-    if (claim.owner.id !== owner.id) continue
-    if (claim.pending) claim.abandoned = true
-    else claims.delete(sessionId)
-  }
 }
 
 /** Prüft den Ort direkt vor dem Start und startet, was nötig ist. */

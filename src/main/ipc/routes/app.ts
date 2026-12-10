@@ -16,7 +16,6 @@ import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../windo
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { WindowScopes } from '../../page/window-scope'
-import { disposeAll } from '../../lifecycle/dispose-all'
 
 /**
  * Was nur die Fenster von Electron können: die Startseite öffnen und das
@@ -53,33 +52,29 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
   const reportUiError = uiErrorReporter(dependencies.log)
 
-  return disposeAll(
-    [
-      router.handle(app.claudeStatus, () => claude.status()),
-      router.handle(app.recheckClaude, () => claude.recheck()),
-      router.handle(app.environment, (_input, sender) => registry.environmentOf(sender)),
-      router.handle(app.showStartPage, () => windows.showStartPage()),
-      router.handle(app.language, () => language.chosenLanguage()),
-      router.handle(app.sidebarWidth, () => sidebarWidth.sidebarWidth() ?? null),
-      router.on(app.setSidebarWidth, (width) => sidebarWidth.setSidebarWidth(width)),
-      router.handle(app.sidebarCollapsed, () => sidebarCollapsed.sidebarCollapsed()),
-      router.on(app.setSidebarCollapsed, (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed)),
-      router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
-      router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
-      router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
-      router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
-      router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
-      router.on(app.openExternal, ({ url }, sender) =>
-        openOutside(
-          url,
-          (address) => void shell.openUrl(address),
-          () => linksOf(sender).take(Date.now()).allowed
-        )
+  return router.area(app, {
+    claudeStatus: () => claude.status(),
+    recheckClaude: () => claude.recheck(),
+    environment: (_input, sender) => registry.environmentOf(sender),
+    showStartPage: () => windows.showStartPage(),
+    language: () => language.chosenLanguage(),
+    sidebarWidth: () => sidebarWidth.sidebarWidth() ?? null,
+    setSidebarWidth: (width) => sidebarWidth.setSidebarWidth(width),
+    sidebarCollapsed: () => sidebarCollapsed.sidebarCollapsed(),
+    setSidebarCollapsed: (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed),
+    sidebarTabs: () => sidebarTabs.sidebarTabs(),
+    setSidebarTab: ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab),
+    reportError: (report, sender) => reportUiError(errorsOf(sender), report),
+    reportStart: (report, sender) => dependencies.startReport.rendered(sender.id, report),
+    answerLeave: ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender),
+    openExternal: ({ url }, sender) =>
+      openOutside(
+        url,
+        (address) => void shell.openUrl(address),
+        () => linksOf(sender).take(Date.now()).allowed
       ),
-      router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
-      router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),
-      router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
-    ],
-    dependencies.log
-  )
+    focusWindow: (_input, sender) => registry.focusPage(sender.id),
+    showMenu: (point, sender) => windows.showMenu(sender, point),
+    answerQuit: ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender)
+  })
 }

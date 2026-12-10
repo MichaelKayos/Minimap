@@ -8,7 +8,6 @@ import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
-import { disposeAll } from '../../lifecycle/dispose-all'
 import { environmentPathIn } from './window'
 
 export function routeCanvas(
@@ -19,20 +18,16 @@ export function routeCanvas(
   log: Pick<Logger, 'error'>
 ): Disposable {
   const environmentPathOf = environmentPathIn(registry)
-  return disposeAll(
-    [
-      router.on(canvas.show, ({ slot, path }, sender) => {
-        const environment = registry.environmentOf(sender)
-        if (environment) showCanvas(files, environment.path, slot, path, sender, scopeOf, log)
-      }),
-      router.on(canvas.watchFiles, ({ slot, canvasPath, files: paths }, sender) => {
-        const environment = registry.environmentOf(sender)
-        if (environment) watchFilesOf(files, environment.path, slot, canvasPath, paths, sender, scopeOf, log)
-      }),
-      router.handle(canvas.save, ({ path, baseHash, text, create }, sender) =>
-        saveCanvas(files, environmentPathOf(sender), path, baseHash, text, create ?? false)
-      )
-    ],
-    log
-  )
+  return router.area(canvas, {
+    show: ({ slot, path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) showCanvas(files, environment.path, slot, path, sender, scopeOf, log)
+    },
+    watchFiles: ({ slot, canvasPath, files: paths }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) watchFilesOf(files, environment.path, slot, canvasPath, paths, sender, scopeOf, log)
+    },
+    save: ({ path, baseHash, text, create }, sender) =>
+      saveCanvas(files, environmentPathOf(sender), path, baseHash, text, create ?? false)
+  })
 }

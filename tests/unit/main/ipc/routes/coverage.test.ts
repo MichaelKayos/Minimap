@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { contract } from '../../../../../src/shared/contract'
+import { contractEntries } from '../../../../../src/shared/contract'
 import { app } from '../../../../../src/shared/contract/app'
 import type { Page } from '../../../../../src/main/ports/page'
 import { routeHarness } from '../../../../support/route-harness'
@@ -9,8 +9,7 @@ import { routeAll, type RouteDependencies } from '../../../../../src/main/ipc/ro
 // Die Route des Workflows legt beim Anmelden Beobachter an: hier nicht.
 vi.mock('../../../../../src/main/workflow/watch', () => ({ onRepoConfigChange: vi.fn(), onTemplatesChange: vi.fn() }))
 
-const entries = Object.values(contract).flatMap((section) => Object.values(section))
-const handled = entries
+const handled = contractEntries
   .filter((entry) => entry.kind === 'request' || entry.kind === 'message')
   .map((entry) => entry.channel)
 

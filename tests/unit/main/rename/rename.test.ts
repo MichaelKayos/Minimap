@@ -42,7 +42,11 @@ interface Setup {
 }
 
 function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}) {
+  /** Wie der Zugang in `terminals.ts`: je Session ein Umbenennen. */
+  const renaming = new Set<string>()
   return {
+    beginRename: (sessionId: string) => !renaming.has(sessionId) && !!renaming.add(sessionId),
+    endRename: (sessionId: string) => void renaming.delete(sessionId),
     sessionsOf: vi.fn(async () => sessions ?? [{ id: 'eins', cwd: '/projekt/unter' }]),
     listedAfresh: vi.fn(async (id: string): Promise<ListedNow | undefined> => listed[id]),
     continuationOf: vi.fn(async (id: string) => continuedIn[id]),
