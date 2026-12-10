@@ -1,7 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { settingDefaults } from '@src/shared/settings'
 import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
 
@@ -13,7 +16,7 @@ afterEach(() => {
 
 async function panel() {
   const { wrapper } = mountWithApp(SidePanel, {
-    props: { environmentName: 'demo', environmentPath: '/projekte/demo', narrow: false, place: 'grid' },
+    props: { environmentName: 'demo', environmentPath: '/projekte/demo' },
     api: {
       settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarTabs: { '/projekte/demo': 'sessions' } }) },
       newSession: { choices: () => Promise.resolve({ folder: '' }) }
@@ -27,24 +30,31 @@ async function panel() {
   return wrapper
 }
 
+const current = (wrapper: Awaited<ReturnType<typeof panel>>) =>
+  wrapper.findAll('#sidebar-panel-sessions nav.views .view-row[aria-current="page"]').map((row) => row.text())
+
 describe('SidePanel: Plus am Ende von „Alle Sessions“', () => {
-  it('meldet „Neue Session mit Optionen“, nicht „Alle Sessions“', async () => {
+  it('öffnet „Neue Session mit Optionen“ über dem Raster, nicht nur das Raster', async () => {
     const wrapper = await panel()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
     const add = wrapper.get('#sidebar-panel-sessions nav.views .view-line .add-session')
     expect(add.attributes('aria-label')).toBe('Neue Session mit Optionen …')
     await add.trigger('click')
-    expect(wrapper.emitted('new-session-dialog')).toHaveLength(1)
-    expect(wrapper.emitted('all-sessions')).toBeUndefined()
+    await flushPromises()
+    expect(openDialog).toHaveBeenCalledOnce()
   })
 })
 
 describe('SidePanel: Plus neben „Features“', () => {
-  it('meldet „Neues Feature“, nicht „Features“', async () => {
+  it('zeigt die Features mit „Neues Feature“; die Zeile darüber nennt die gezeigte Übersicht', async () => {
     const wrapper = await panel()
+    expect(current(wrapper)).toEqual(['Alle Sessions'])
     const add = wrapper.get('#sidebar-panel-sessions nav.views .view-line .add-feature')
     expect(add.attributes('aria-label')).toBe('Neues Feature …')
     await add.trigger('click')
-    expect(wrapper.emitted('new-feature')).toHaveLength(1)
-    expect(wrapper.emitted('features')).toBeUndefined()
+    await flushPromises()
+    expect(useViewStore().workflowView).toBe('features')
+    expect(useWorkflowDialogsStore().current?.kind).toBe('new-feature')
+    expect(current(wrapper)).toEqual([expect.stringContaining('Feature Backlog')])
   })
 })

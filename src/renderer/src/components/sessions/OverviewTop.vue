@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Der Kopf über dem Raster (EnvironmentView.vue): Überschrift, die Knöpfe zu
+ * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
  * „Beendet“ und „Archiv“, davor „Anordnung öffnen“, solange es eine gemerkte
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
- * Sessions im Terminal. Abstände und Breite des Kopfs setzt EnvironmentView (`.top`).
+ * Sessions im Terminal. Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
 import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
@@ -90,6 +90,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </template>
 
 <style scoped>
+.top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
 .overview-title {
   display: flex;
   align-items: center;

@@ -45,7 +45,7 @@ export const ownWindowKeys = [
   'src/renderer/src/components/sessions/SessionPicker.vue',
   'src/renderer/src/components/preview/FilePreview.vue',
   'src/renderer/src/components/sessions/ReadingView.vue',
-  'src/renderer/src/components/frame/EnvironmentView.vue',
+  'src/renderer/src/composables/use-sidebar-drawer.ts',
   'src/renderer/src/components/frame/TitleBar.vue'
 ]
 const board = ['src/main/workflow/**', 'src/main/setup/**']

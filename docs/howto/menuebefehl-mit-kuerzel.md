@@ -14,7 +14,7 @@ Eine Schreibweise: Accelerator von Electron, `Mod` ist Cmd unter macOS und Strg 
 2. Titel: `src/shared/i18n/de/menu.ts` und `src/shared/i18n/en/menu.ts`.
 3. Handler: wo der Befehl ausgeführt wird, `followCommands({ 'kennung': () => … })` aus `src/renderer/src/menus/window-commands.ts`, im Store in `follow()` (Vorbild `src/renderer/src/stores/dialogs.ts`) oder in der Komponente mit Abmelden (Vorbild `src/renderer/src/components/setup/ProjectSetup.vue`).
 
-Für „Gehe zu“ (`menu: 'go'`) statt 1 und 3: `go('name', abschnitt, tasten)` im Register (Titel unter `menu.go`); `planGo` in `src/renderer/src/frame/go-commands.ts` meldet beim Übersetzen, was fehlt. Nur eine neue Art von Plan braucht dazu `goTo` in `src/renderer/src/components/frame/EnvironmentView.vue`.
+Für „Gehe zu“ (`menu: 'go'`) statt 1 und 3: `go('name', abschnitt, tasten)` im Register (Titel unter `menu.go`); `planGo` in `src/renderer/src/frame/go-commands.ts` meldet beim Übersetzen, was fehlt. Nur eine neue Art von Plan braucht dazu `goTo` in `src/renderer/src/composables/use-go-commands.ts`.
 
 ## Weg im Hauptprozess (ohne `window`)
 
