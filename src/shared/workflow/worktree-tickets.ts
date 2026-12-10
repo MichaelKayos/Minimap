@@ -35,7 +35,7 @@ export interface BoardWorktree {
 type TicketKey = Pick<Ticket, 'path' | 'feature' | 'number'>
 
 /** Die Fassung eines Tickets in einem Worktree: `differs`, ob ihr Text von dem im Hauptordner abweicht. */
-export interface HeldCopy {
+interface HeldCopy {
   worktree: BoardWorktree
   differs: boolean
 }
@@ -56,7 +56,7 @@ export function boardWorktrees(views: readonly ViewWithChanges[]): BoardWorktree
 }
 
 /** Nennt `git status` den Pfad, selbst oder als Teil eines ganz neuen Ordners (`name/`)? */
-export function listedAsChanged(changed: readonly string[], path: string): boolean {
+function listedAsChanged(changed: readonly string[], path: string): boolean {
   return changed.some((listed) => listed === path || (listed.endsWith('/') && path.startsWith(listed)))
 }
 
