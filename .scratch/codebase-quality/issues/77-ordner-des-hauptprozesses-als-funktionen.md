@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 77: Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei
 
 **What to build:** Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei.
@@ -16,8 +19,8 @@ Bezug: Review 5.2. **Was:** Jeder Ordner unter `src/main` (außer `app`, `ports`
 
 ## Abnahmekriterien
 
-- [ ] Die Zahl tiefer Importe über Ordnergrenzen (heute etwa 80) ist null oder steht als fallende Liste fest.
-- [ ] Kein Zyklus zwischen Ordnern; ein Test mit erfundener Datei zeigt, dass die Regel greift.
+- [x] Die Zahl tiefer Importe über Ordnergrenzen (heute etwa 80) ist null oder steht als fallende Liste fest.
+- [x] Kein Zyklus zwischen Ordnern; ein Test mit erfundener Datei zeigt, dass die Regel greift.
 
 ## Comments
 
@@ -30,3 +33,4 @@ Bezug: Review 5.2. **Was:** Jeder Ordner unter `src/main` (außer `app`, `ports`
   - **Abweichung vom Plan:** nicht „eine Zone je Ordner“ in `.fallowrc.jsonc`, sondern eine zweite Datei. Grund: `publicFiles` gilt für jede andere Zone, auch für die Spiegelzonen der Unit-Tests (`test-main`); ein Test unter `tests/unit/main/sessions` dürfte dann nicht mehr ins Innere von `sessions`. Ohne Zone (zweite Datei) dürfen Tests alles; ihre Richtungen prüft weiter `.fallowrc.jsonc`. Folge: Ein Import Funktion → app/ipc meldet fallow in beiden Läufen.
   - **ESLint:** `allowedModules.explorer` (Board und Einrichtung ohne Explorer) entfernt, weil die Ordnung in `.fallowrc.main.jsonc` es jetzt prüft; der Fall steht im neuen Lint-Test. Sonst nichts an ESLint (Paket 2.11 nicht vorgezogen).
   - **Grün:** `npm run typecheck`, `npm run lint`, `npx vitest run --project node tests/unit/main tests/unit/shared tests/unit/scripts`, Lint-Tests `ordner-des-hauptprozesses`, `richtungen`, `grenzen`, `unterdrueckungen`, `zustand-auf-modulebene`, `luecken-der-regeln`, `typbasiert`, fallow `dead-code` / `--cycles` / `--boundaries` (beide Konfigurationen), `npm run quality:change -- --base feature/fundament` (keine neuen Befunde), `npm run build`, `npm run budget`. Nicht gelaufen: `npm run check`, E2E.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Die Zonen je Ordner stehen in `.fallowrc.main.jsonc` (zweite Konfiguration); ein Import Funktion → app/ipc wird darum zweimal gemeldet. Frage: genaue Liste je Ordner oder gröbere Schichtung?

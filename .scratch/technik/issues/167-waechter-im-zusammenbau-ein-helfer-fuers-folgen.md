@@ -16,9 +16,9 @@ Bezug: Review 5.3. **Was:** `FileWatcher` ist Teil von `AppParts`. Ein Helfer `f
 
 ## Abnahmekriterien
 
-- [ ] Keine Datei außerhalb von `app/` importiert den chokidar-Adapter.
+- [x] Keine Datei außerhalb von `app/` importiert den chokidar-Adapter.
 - [ ] Die Schleife steht einmal; ein neues beobachtetes Ding braucht kein eigenes (Rezept in `docs/howto/`).
-- [ ] Ein Leistungsvertrag: Abfragen je Minute einer unveränderten Vorschau.
+- [x] Ein Leistungsvertrag: Abfragen je Minute einer unveränderten Vorschau.
 
 ## Comments
 
@@ -32,3 +32,4 @@ Bezug: Review 5.3. **Was:** `FileWatcher` ist Teil von `AppParts`. Ein Helfer `f
   - **Abweichungen:** Die dritte Kopie der Schleife (das Schieben der Session-Liste in `src/main/sessions/index.ts`, `push`/`pushNow`) bleibt: andere Form (mehrere Fenster, kein Vergleich, `pushNow` wartet) und Paket 2.6 arbeitet parallel an `sessions`. Die Status-Abfrage der Sessions (`sessions/activity.ts`, sessions/47) bleibt unverändert mit ihrer Regel. Der Fake hält sich an den Vertrag „nach `close()` nichts mehr“; der Fall in `watch-folder.test.ts`, der danach noch meldete, prüft das Verwerfen in `watchFolder` darum nicht mehr selbst.
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run check:fast`, `npx vitest run --project node tests/unit/main tests/unit/shared` (205 Dateien grün), Lint-Tests `grenzen`, `luecken-der-regeln`, `unterdrueckungen`, `npm run build`, `npm run quality:change -- --base feature/fundament` (keine neue Blockade; zwei Warnungen zur Komplexität in unveränderten Funktionen von `workflow/templates.ts` und `ipc/routes/workflow.ts`).
   - **Nicht geprüft:** `npm run check` (Abdeckung, Budget), E2E, die App von Hand (Vorschau, Canvas, Branch, Board und Explorer im echten Fenster), Windows und macOS.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 2 nur teilweise: Die Schleife der Sessionliste (`push`/`pushNow` in `sessions`) folgt noch nicht `follow`/`poll`. Darum nicht in der Prüfspalte.

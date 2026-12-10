@@ -17,8 +17,8 @@ Bezug: Review 5.4, 6. **Was:** Ereignisse je Session tragen ihren Schlüssel im 
 ## Abnahmekriterien
 
 - [ ] Eine neue Anfrage braucht drei bis fünf Dateien; ein neues Ereignis je Session eine Änderung im Vertrag und eine beim Verbraucher (im Rezept nachgezählt).
-- [ ] Probe: Ein Eintrag ohne Handler lässt `npm run typecheck` scheitern.
-- [ ] Keine Liste von Vertragseinträgen steht zweimal im Repo.
+- [x] Probe: Ein Eintrag ohne Handler lässt `npm run typecheck` scheitern.
+- [x] Keine Liste von Vertragseinträgen steht zweimal im Repo.
 
 ## Comments
 
@@ -32,3 +32,4 @@ Bezug: Review 5.4, 6. **Was:** Ereignisse je Session tragen ihren Schlüssel im 
   - **Nicht geprüft:** `npm run check` (Coverage, ganzer Lauf aller Lint-Tests), E2E. `quality:change` nennt zwei CRAP-Werte als neu, beide mit geschätzter Abdeckung: `saveConfig` in `routes/workflow.ts` (vorher ein namenloser Handler, jetzt ein benannter) und `attachNow` in `routes/terminal.ts` (unverändert; die statische Schätzung der Erreichbarkeit sieht die Handler im Objekt anders). Mit gemessener Abdeckung in `check` nachsehen.
   - **Zusatz aus technik/168 (Port-Rezept):** fällt mit `router.area` nicht von selbst mit. Die Routen bekommen ihre Teile weiter über `routeAll` aus `RouteDependencies`, die `compose.ts` füllt; ein neuer Port für eine Route braucht weiter `AppParts`, `compose.ts`, `RouteDependencies` und die Route. Nicht erzwungen, `docs/howto/port-mit-adapter.md` unverändert.
   - **Abweichung vom Entwurf:** Die Marke heißt `reads: true` (ohne Marke ändernd) und deckt neben Lesen auch Fensterdinge und die eigene Fläche ab (`terminal.write`, `environments.open`, Menüs), wie die bisherige Erlaubnisliste; dadurch dürfen Komponenten jetzt auch reine Lesezugriffe rufen, die vorher nicht einzeln erlaubt waren (etwa `sessions.list`). 3.9 macht daraus die Fassade.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 1 nur teilweise: Eine neue Anfrage braucht 3 bis 5 Dateien (erfüllt), ein neues Ereignis je Session aber 3 statt 2 (Vertrag, Sender, Verbraucher). Darum nicht in der Prüfspalte. Zu prüfen: `reads: true` an 55 Einträgen; Komponenten dürfen damit jede lesende Anfrage rufen.

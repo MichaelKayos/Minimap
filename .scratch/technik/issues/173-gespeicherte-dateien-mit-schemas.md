@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 173: Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse
 
 **What to build:** Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse.
@@ -16,8 +19,8 @@ Bezug: Review 7. **Was:** `shared/workflow/config.ts`, Fensterzustand, zuletzt g
 
 ## Abnahmekriterien
 
-- [ ] `as` in `src/shared/workflow/config.ts`: von 11 auf 0.
-- [ ] Die Regel steht in CLAUDE.md unter „Konventionen“ mit einem Beispiel.
+- [x] `as` in `src/shared/workflow/config.ts`: von 11 auf 0.
+- [x] Die Regel steht in CLAUDE.md unter „Konventionen“ mit einem Beispiel.
 
 ## Comments
 
@@ -31,3 +34,4 @@ Bezug: Review 7. **Was:** `shared/workflow/config.ts`, Fensterzustand, zuletzt g
   - Tests mit kaputtem Inhalt neu: Config (Nicht-Objekte, falsche Feldtypen in Spalten und Epics), Fensterzustand (kaputte Datei, falsche Typen), Auswahl für neue Sessions (kaputte Datei, falsche Typen), `isRecord`. Zuletzt geöffnete Umgebungen hatte schon einen.
   - Abweichung: Einträge in `environments.json` verlieren beim nächsten Schreiben Schlüssel außer `path` und `openedAt` (das Schema entfernt sie); die App schreibt keine anderen.
   - Nicht geprüft: `npm run check`, E2E, Fallow-Audit der Gesamtänderung außerhalb von `quality:change`.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Nach dem Review: `isObject` in `transcript-lines.ts` entfernt, `isRecord` ist jetzt wirklich der eine Objekt-Wächter (0732c107). `environments.json` verliert unbekannte Schlüssel beim nächsten Schreiben.

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 171: Der Vertrag wird in Tests und E2E wirklich geprüft
 
 **What to build:** Der Vertrag wird in Tests und E2E wirklich geprüft.
@@ -16,9 +19,9 @@ Bezug: Review 5.4. **Was:** Ein `routeHarness` unter `tests/support/` auf dem ec
 
 ## Abnahmekriterien
 
-- [ ] Probe: Eine Route gibt absichtlich ein falsches Feld zurück; Unit-Test und E2E scheitern. Probe verworfen, Ergebnis im Ticket.
-- [ ] `vi.mock` für `app/api`: von 38 auf 0.
-- [ ] Der Test, der „trotzdem senden“ festhält, beschreibt nur noch den ausgelieferten Build.
+- [x] Probe: Eine Route gibt absichtlich ein falsches Feld zurück; Unit-Test und E2E scheitern. Probe verworfen, Ergebnis im Ticket.
+- [x] `vi.mock` für `app/api`: von 38 auf 0.
+- [x] Der Test, der „trotzdem senden“ festhält, beschreibt nur noch den ausgelieferten Build.
 
 ## Comments
 
@@ -30,3 +33,4 @@ Bezug: Review 5.4. **Was:** Ein `routeHarness` unter `tests/support/` auf dem ec
   - **Probe:** `statusOf` in `src/main/ipc/routes/setup.ts` gab `angeboten` statt `offered` zurück. Unit: `tests/unit/main/ipc/routes/setup.test.ts` 7 von 7 Fällen gescheitert („Ergebnis setup.status passt nicht zum Vertrag: offered: erwartet "offered"“, auch für das Ereignis `setup.status-changed`). E2E: `MINIMAP_E2E_GREP='startet nach dem Einrichten die Einrichtungs-Session' npm run test:e2e -- --stage=fake` — der Fall selbst bestand, die Stufe scheiterte mit Exit 1 und beiden Abweichungen. Probe verworfen; derselbe Lauf danach: bestanden, Exit 0.
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run check:fast` (287 Dateien, 2945 Tests), `npx vitest run --project node tests/unit/main` (vor der Umstellung der Routentests), `--project lint` für `fake-api-ohne-mock`, `luecken-der-regeln`, `zustand-auf-modulebene`, `npm run quality:change -- --base feature/fundament` ohne Befund.
   - **Nicht geprüft:** `npm run check`, die volle E2E-Suite und die Stufe `real` (dort könnten weitere Abweichungen auftauchen, die jetzt die Stufe scheitern lassen); der Entwicklungs-Build von Hand. Die Erkennung im E2E hängt am Text „passt nicht zum Vertrag“ aus `outgoingProblem` in der Konsole des Hauptprozesses. Rund 200 Stellen mit `mockResolvedValue` an der Fake-API umgehen die Prüfung weiter; umgestellt sind nur die Dateien mit `vi.mock`.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Offen: Rund 200 `mockResolvedValue` umgehen die Schema-Prüfung weiter; die E2E-Erkennung hängt am deutschen Text der Protokollzeile.

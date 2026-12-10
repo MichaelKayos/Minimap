@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 169: Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port
 
 **What to build:** Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port.
@@ -16,9 +19,9 @@ Bezug: Review 5.2. **Was:** `windows.ts`, `attention-window.ts`, `menu.ts`, `win
 
 ## Abnahmekriterien
 
-- [ ] Keine Datei außerhalb von `adapters/`, `app/` und `ipc/` importiert `electron`, auch nicht als Typ.
-- [ ] `eslint-suppressions.json` hat höchstens sechs Einträge; jeder ist im Ticket begründet.
-- [ ] Session-Menü und Eintrags-Menü sind Daten; ein Unit-Test prüft sie ohne Electron.
+- [x] Keine Datei außerhalb von `adapters/`, `app/` und `ipc/` importiert `electron`, auch nicht als Typ.
+- [x] `eslint-suppressions.json` hat höchstens sechs Einträge; jeder ist im Ticket begründet.
+- [x] Session-Menü und Eintrags-Menü sind Daten; ein Unit-Test prüft sie ohne Electron.
 
 ## Comments
 
@@ -31,4 +34,4 @@ Bezug: Review 5.2. **Was:** `windows.ts`, `attention-window.ts`, `menu.ts`, `win
   - **Geprüft.** `npm run typecheck`, `npm run lint` (mit `--prune-suppressions`), `npm run check:fast`, `npx vitest run --project node tests/unit/main tests/unit/shared/claude` (147 Dateien grün), Lint-Tests `grenzen`, `unterdrueckungen`, `luecken-der-regeln`, `zustand-auf-modulebene`, `pfade-im-buendel`, `npm run build`, `npm run budget`, `npm run quality:change -- --base feature/fundament` (keine neuen Befunde). Neue Tests ohne Electron: `tests/unit/main/menu/session-menu.test.ts`, `tests/unit/main/explorer/entry-menu.test.ts` (Daten), `tests/unit/main/menu/menu.test.ts` (Fake `MenuHost`); mit nachgebautem Electron `tests/unit/main/adapters/electron/menus.test.ts`. Der Test `grenzen.test.ts` erlaubt `WebContents`, `BrowserWindow`, `BaseWindow` nur noch in `app/` und `adapters/electron/`.
   - **Nicht geprüft.** Kontextmenüs, App-Menü, ☰-Menü, Zoom, Blinken, Plakette und Fensterlage von Hand in der laufenden App; kein `npm run check`, keine E2E (Regel der Welle). Nicht unter Windows und nicht unter macOS (Dock, Punkt in der Taskleiste, `utilityProcess`). Offen ist auch, ob Electron bei einem Kontextmenü ohne Wahl je etwas meldet: `popup` lässt das Versprechen dann offen (siehe `ports/menu-host.ts`).
 - 2026-12-10, `feature/fundament` (bfd76a79, mit 2.3, 2.6, 2.10) hereingeholt. Konflikte gelöst: In `ipc/routes/sessions.ts` und `all.ts` stehen `menus` und die neuen `terminals` nebeneinander, `showMenu` in der Form `router.area`; in `sessions/new-session.ts` die Importe aus `shared/claude/claude-cli.ts` mit `pathPlatformFor` von 2.6; Docs aus beiden Seiten zusammengeführt (Zugang zu einer Session und Electron nur im Adapter; im Rezept kein Manifest-Zähler mehr). Die drei Unterdrückungen in `terminal/terminals.ts`, `sessions/index.ts` und `sessions/session-list.ts` bleiben: 2.6 hat Modulzustände entfernt, die Adapter-Importe (`attachCommand`, `pathPlatform`) stehen noch. Deckel für Zustand auf Modulebene von 12 auf 11 gesenkt (der Punkt am Fenster liegt im Adapter). Geprüft: typecheck, lint, `vitest --project node tests/unit/main` (145 Dateien grün), Lint-Tests grenzen, unterdrueckungen, zustand-auf-modulebene, feste-texte, `quality:change` gegen `feature/fundament` ohne neue Befunde.
-
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 2 gezählt als Dateien in `eslint-suppressions.json`: 6 Dateien mit 7 Unterdrückungen. Ungeprüft: Menüs, Zoom, Dock, Taskleiste und Fensterlage von Hand unter Windows und macOS; ob ein ohne Wahl geschlossenes Kontextmenü das Versprechen von `popup` auflöst.

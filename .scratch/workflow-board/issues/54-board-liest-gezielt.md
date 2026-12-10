@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 54: Das Board liest gezielt; Schreiber bekommen den Stand
 
 **What to build:** Das Board liest gezielt; Schreiber bekommen den Stand.
@@ -16,8 +19,8 @@ Bezug: Review 5.1. **Was:** Geparste Tickets werden nach dem Stempel aus `stat` 
 
 ## Abnahmekriterien
 
-- [ ] Ein Leistungsvertrag zählt Aufrufe am Port: erstes Lesen von 400 Tickets, erneutes Lesen nach einer Änderung an einem Ticket (Ziel: Aufrufe proportional zur Änderung), ein Schreiben.
-- [ ] Die Zahlen vorher und nachher stehen im Ticket.
+- [x] Ein Leistungsvertrag zählt Aufrufe am Port: erstes Lesen von 400 Tickets, erneutes Lesen nach einer Änderung an einem Ticket (Ziel: Aufrufe proportional zur Änderung), ein Schreiben.
+- [x] Die Zahlen vorher und nachher stehen im Ticket.
 
 ## Comments
 
@@ -37,3 +40,4 @@ Bezug: Review 5.1. **Was:** Geparste Tickets werden nach dem Stempel aus `stat` 
   - **Verhalten.** Änderungen von außen werden erkannt (neuer Test in `read-memory.test.ts`: geändert, neu, Spezifikation; Adapter-Test für den Stempel mit zurückgesetztem `mtime`). Einen Test für „Änderung ohne neuen Stempel“ gab es vorher nicht; der Fall ist durch `ctime`, `ino` und die 3 s abgedeckt.
   - **Abweichung vom Plan.** Schreiber bekommen nicht den Stand des Wächters übergeben, sondern lesen über denselben Gedächtnis-Pfad: Sie lösen noch die Ordner auf (17 `list`), lesen aber keine Ticket-Datei mehr und parsen nichts. Den Stand des Wächters bis in die IPC-Routen zu reichen hätte alle Schreiber und Routen berührt (Konflikt mit 2.3, 2.6) und einen veralteten Stand für Prüfungen wie die Blocker beim Schließen riskiert.
   - **Nicht geprüft.** Kein `npm run check`, keine E2E, keine Messung auf Windows oder macOS (die Angaben zur Zeitgenauigkeit stammen aus der Dokumentation der Dateisysteme, nicht aus einem Lauf); keine Zeitmessung mit echten 400 Dateien auf der Platte (der Vertrag zählt nur Aufrufe).
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Abweichung: Schreiber lesen über das Gedächtnis statt den Stand des Wächters zu bekommen. Ohne Änderung bleiben 18 Aufrufe (einer je Ordner).

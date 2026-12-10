@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 48: `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion
 
 **What to build:** `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion.
@@ -16,9 +19,9 @@ Bezug: Review 5.5. **Was:** Eine reine Funktion in `src/shared` für den Zugang 
 
 ## Abnahmekriterien
 
-- [ ] Die Tabelle deckt: zwei Fenster wollen dieselbe Session; Anhängen während Stoppen, Fortsetzen und Umbenennen; Neuladen mitten im Anhängen; `/clear`; Start in einem anderen Fenster.
-- [ ] Die Tests der Route kommen ohne Mock der Geschwister aus.
-- [ ] Das Verhalten in E2E (`07-terminal-anhaengen`, `06-rueckfragen`) ist unverändert.
+- [x] Die Tabelle deckt: zwei Fenster wollen dieselbe Session; Anhängen während Stoppen, Fortsetzen und Umbenennen; Neuladen mitten im Anhängen; `/clear`; Start in einem anderen Fenster.
+- [x] Die Tests der Route kommen ohne Mock der Geschwister aus.
+- [x] Das Verhalten in E2E (`07-terminal-anhaengen`, `06-rueckfragen`) ist unverändert.
 
 ## Comments
 
@@ -31,3 +34,4 @@ Bezug: Review 5.5. **Was:** Eine reine Funktion in `src/shared` für den Zugang 
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npx vitest run --project node tests/unit/main tests/unit/shared/sessions tests/unit/shared/terminal` (148 Dateien grün), `tests/lint/zustand-auf-modulebene.test.ts`, `npm run quality:change -- --base c929f423` (keine neuen Befunde). E2E `--stage=fake` unter xvfb: `07-terminal-anhaengen` 6 bestanden, 1 übersprungen (nur Windows); `06-rueckfragen` 3 bestanden, 1 übersprungen (nur Windows).
   - **Abweichungen im Verhalten** (nur in Wettläufen, zugunsten der Regel): Ein Fortsetzen läuft erst, wenn kein `attach` der Session mehr endet. Beginnt ein Fortsetzen der Session, während ein Anhängen schon prüft, wartet das Anhängen kurz vor dem Start darauf; gehört es einem anderen Fenster, hängt es nicht an (vorher hängte es an). Zwei Anhängen derselben Session entscheidet weiter der Lebenszyklus (`refused elsewhere`).
   - **Nicht geprüft:** `npm run check` (Coverage, Budget, ESLint-Regeltests als Ganzes), Windows (Rückfrage mit Terminal, Absturz des Helfers), echte App von Hand (Neuladen, `/clear`), die ganze E2E-Suite.
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 3: volle E2E-Suite grün (07 und 06 eingeschlossen). Bekannte Lücke als `knownGap` in der Tabelle: terminal/32.

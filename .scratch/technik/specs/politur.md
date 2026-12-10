@@ -61,19 +61,19 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
 Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält nur, was die Wellen 0 bis 2 bewegen; die Maße für die Oberfläche stehen im Ausblick.
 
-| Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 |
-|---|---|---|---|---|
-| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) |
-| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) | nicht bewegt |
-| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) | nicht bewegt |
-| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt | nicht bewegt |
-| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) | nicht bewegt |
-| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt | 8 Dateien (nicht bewegt) |
-| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt | nicht bewegt; ein Halter weniger (`followWorkflow` im Zusammenbau, technik/165) |
-| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) | 26 in 23 Dateien |
-| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` | 135, davon 39 Dateien mit `vi.mock` auf `app/api` |
-| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) | 444 Zeilen |
-| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) | nicht geprüft |
+| Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 | Nach Welle 2 |
+|---|---|---|---|---|---|
+| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) | läuft durch (501 Testdateien, 5553 Tests) |
+| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) | nicht bewegt | nicht gemessen |
+| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) | nicht bewegt | 3 bis 5 laut Rezept (technik/172) |
+| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt | nicht bewegt | 4, mit vorhandenem Ereignis 3 (technik/167) |
+| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) | nicht bewegt | 5 ohne Fake, 6 mit Fake (technik/168) |
+| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt | 8 Dateien (nicht bewegt) | 0 Dateien (technik/169) |
+| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt | nicht bewegt; ein Halter weniger (`followWorkflow` im Zusammenbau, technik/165) | 0, als ESLint-Regel; `new WindowPart()` auf Modulebene (5 Dateien) nicht erfasst (technik/170) |
+| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) | 26 in 23 Dateien | 7 in 6 Dateien, jede begründet (technik/169) |
+| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` | 135, davon 39 Dateien mit `vi.mock` auf `app/api` | 73 in 40 Dateien, für `app/api` 0 (technik/171) |
+| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) | 444 Zeilen | 494 Zeilen (über dem Ziel: neue Regeln aus 2.7, 2.9, 2.10) |
+| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) | nicht geprüft | nicht geprüft |
 
 ## Welle 0: Prüfschleife und billigere Leitplanken
 
@@ -747,3 +747,31 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - dateien/29: Ein leerer Ordner, der genau zwischen Prüfung und Umbenennen einer Probe entsteht, wird ersetzt (Node kennt kein Umbenennen ohne Ersetzen); Verweise als Probe bleiben unter Windows liegen.
 - Smells aus dem Review, nicht behoben: Ordnername `lifecycle/` neben `app/lifecycle.ts`, `followWorkflow` in der IPC-Schicht, `movedTo` wird nie gelöscht, doppelte Schemas für gescheiterte Antworten. Gehören zu 2.4, 2.6 und 2.10.
 - `docs/architecture.md` nennt den Ablauf beim Beenden noch nicht.
+
+## Stand nach Welle 2 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** technik/166, technik/169, technik/170, technik/171, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“).
+
+**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`), technik/168 (neuer Port: 6 Dateien mit Fake statt 5), technik/172 (neues Ereignis je Session: 3 Dateien statt 2).
+
+**Was sich am Verhalten geändert hat:**
+- Überschreiben im Editor scheitert, wenn die Datei inzwischen über 1 MB groß oder kein UTF-8 ist; ein Pfad außerhalb der Umgebung wird mit `outside` abgelehnt (technik/166).
+- Das Board liest nur geänderte Tickets neu; Dateien jünger als 3 s liest es immer (workflow-board/54).
+- Die Vorschau fragt in der ersten Minute nach einer Änderung 50-mal, danach 30-mal je Minute statt 120-mal; eine Änderung nach langer Ruhe erscheint nach höchstens 2 s statt 0,5 s (technik/167).
+- Ein Anhängen aus einem anderen Fenster während eines Fortsetzens hängt nicht mehr an (sessions/48).
+- Kontextmenüs laufen über einen Port; ein Menü, das ohne Wahl schließt, ist nicht von Hand geprüft (technik/169).
+- Eine Antwort außerhalb des Schemas wirft in Vitest und lässt den E2E-Lauf scheitern (technik/171).
+- `terminal.onSessionExit` heißt `onExit(sessionId)`; Komponenten dürfen jede lesende Anfrage rufen (`reads: true` an 55 Einträgen, technik/172).
+- `environments.json` verliert unbekannte Schlüssel beim nächsten Schreiben (technik/173).
+
+**Offene Fragen für den Zuschnitt der Wellen 3 bis 5:**
+- Soll `update` schreibgeschützte Dateien selbst ablehnen (technik/166)?
+- Ist `reads: true` für alle lesenden Einträge gewollt, oder braucht es eine engere Liste für Komponenten (technik/172)?
+- Reicht die zweite Konfiguration `.fallowrc.main.jsonc`, und bleibt es bei einer genauen Liste je Ordner statt einer Schichtung (codebase-quality/77)?
+- `new WindowPart()` auf Modulebene in fünf Dateien: eigenes Paket (technik/170)?
+- Ist die Verzögerung von bis zu 2 s nach Ruhe in der Vorschau annehmbar (technik/167)?
+
+**Smells aus dem Standards-Review, nicht behoben:** `attachId` als `string` statt `AttachId` in `session-access.ts` (zwei Casts in `terminals.ts`); `terminals.ts` mit 594 Zeilen und mehreren Gründen zur Änderung; `Failed('busy')` geworfen statt als Ergebnis in `terminals.ts`, `rename/index.ts`, `setup/setup.ts`; `followWorkflow` liegt noch in `ipc/routes/workflow.ts`; `write-queue.ts` ist keine Warteschlange mehr; das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache reist durch `write-sunset.ts` und `write-spec.ts`; `UpdateChange<T>` koppelt Version und Text an einen Typparameter.
+
+**Für die Release-Notes:** `environments.json` verliert unbekannte Schlüssel beim Schreiben; Überschreiben im Editor über 1 MB scheitert jetzt mit einer Meldung.
+

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 166: `update` als der eine Schreibweg
 
 **What to build:** `update` als der eine Schreibweg.
@@ -16,10 +19,10 @@ Bezug: Review 5.1, 8.2. **Was:** `update(environment, entry, fn, { expect?, crea
 
 ## Abnahmekriterien
 
-- [ ] `writeText` hat außerhalb der Adapter keinen Aufrufer mehr, oder jeder verbliebene ist im Ticket begründet.
-- [ ] Die Zahl der Ergebnis-Typen und Übersetzer aus `FileReason` vorher und nachher steht im Ticket (heute 8 und 5).
-- [ ] Die Konformität (`fixtures/files/`) deckt `update` mit `expect` und `create`; `memoryFiles` besteht dieselbe Suite für die Methoden, die es anbietet.
-- [ ] Die vorhandenen Wettlauf-Tests laufen unverändert grün.
+- [x] `writeText` hat außerhalb der Adapter keinen Aufrufer mehr, oder jeder verbliebene ist im Ticket begründet.
+- [x] Die Zahl der Ergebnis-Typen und Übersetzer aus `FileReason` vorher und nachher steht im Ticket (heute 8 und 5).
+- [x] Die Konformität (`fixtures/files/`) deckt `update` mit `expect` und `create`; `memoryFiles` besteht dieselbe Suite für die Methoden, die es anbietet.
+- [x] Die vorhandenen Wettlauf-Tests laufen unverändert grün.
 
 ## Comments
 
@@ -34,3 +37,4 @@ Bezug: Review 5.1, 8.2. **Was:** `update(environment, entry, fn, { expect?, crea
   - **Editor:** ein Aufruf `update` statt `resolve`, `readBytes`, `kind`, `stat`, `writeText`; davor bleibt `stat` (schreibgeschützte Datei, `update` ersetzt sonst per Umbenennen). Form (`encodeLike`) und Vergleich mit dem SHA-1 des Editors wie bisher.
   - **Abweichungen im Verhalten:** (1) „Überschreiben“ im Editor einer Datei, die inzwischen über 1 MB oder kein UTF-8 ist, meldet „Die Datei ließ sich nicht speichern.“ statt sie zu ersetzen. (2) Ein Ticket oder eine `spec.md`, die beim Schreiben nach draußen zeigt, ist `refused: outside` statt `failed: outside`; ein Ticket, das sich nicht mehr als Text lesen lässt, `failed` statt `changed`. (3) Epic beim Ergänzen eines Teilzustands rechnet bei einer Änderung von außen mit dem neuen Stand neu, statt sofort `changed` zu melden. (4) Einstellen/Wiederbeleben: Ein Ticket, das zwischen Lesen des Boards und Schreiben unlesbar wird, ist `failed` statt übersprungen.
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npx vitest run --project node tests/unit/main` (139 Dateien, 1599 Tests grün, darunter die Wettlauf-Tests ohne Änderung), Konformität für `node:fs` und `memoryFiles`, `npm run quality:change -- --base feature/fundament` ohne neuen Befund. **Nicht geprüft:** `npm run check` (Regel der Runde), E2E, Windows und macOS (Sperren, `EPERM` beim Ersetzen, Schreibschutz).
+- 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Alle Kriterien erfüllt. Offen für die Prüfung: Der Editor ruft weiter `stat` vor `update` (zwei Aufrufe statt einem); `Resolved.target` ist nicht umbenannt; die Zahl der Ergebnis-Typen blieb bei 9 (Übersetzer 5 → 3). Frage: Soll `update` schreibgeschützte Dateien selbst ablehnen?
