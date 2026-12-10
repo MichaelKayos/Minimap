@@ -48,6 +48,7 @@ import FileGlyph from '../explorer/FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 import { api } from '../../app/api'
+import { useExternalOpen } from '../../composables/use-external-open'
 import { useWindowKey } from '../../composables/use-window-key'
 import { followCommands } from '../../menus/window-commands'
 
@@ -89,8 +90,8 @@ const isCanvas = name.toLowerCase().endsWith('.canvas')
 const preview = shallowRef<FilePreview>()
 /** Bei Markdown: der Quelltext statt der Darstellung. */
 const showSource = ref(false)
-/** Warum sich die Datei nicht im Standardprogramm öffnen ließ. */
-const openFailure = ref('')
+/** Das Öffnen im Standardprogramm: läuft es noch, und warum es nicht ging. */
+const { opening, failure: openFailure, label: openLabel, open: openExternally } = useExternalOpen()
 
 /** Der Text im Editor und was beim Speichern und bei Änderungen von außen gilt. */
 const session = createEditorSession({
@@ -185,10 +186,8 @@ watch(
 
 const truncated = computed(() => isTruncated(preview.value))
 
-async function openFile(): Promise<void> {
-  openFailure.value = ''
-  const failure = await api.preview.openFile(props.path).catch(String)
-  if (failure) openFailure.value = failure
+function openFile(): void {
+  void openExternally(props.path)
 }
 
 /** Zurück zur Übersicht oder, in der geteilten Ansicht, dieses Feld schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
@@ -311,7 +310,9 @@ onBeforeUnmount(() => {
     </header>
     <p v-if="truncated" class="banner notice-banner">
       {{ t.files.preview.truncated(megabytes(PREVIEW_TEXT_BYTES)) }}
-      <button type="button" class="button" @click="openFile">{{ t.files.preview.openExternally }}</button>
+      <button type="button" class="button" :disabled="opening" :aria-busy="opening" @click="openFile">
+        {{ openLabel }}
+      </button>
     </p>
     <p v-if="openFailure" class="banner notice-banner" role="alert">{{ t.files.preview.openFailed(openFailure) }}</p>
     <p v-if="model.notice.value" class="banner notice-banner" role="alert">
@@ -344,6 +345,7 @@ onBeforeUnmount(() => {
         :as-markdown="asMarkdown"
         :html="html"
         :pending="pending"
+        :opening="opening"
         @open="openFile"
         @input="session.input"
       />

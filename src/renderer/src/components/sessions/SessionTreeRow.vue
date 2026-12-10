@@ -23,6 +23,11 @@ const props = defineProps<{
    * ein Klick macht ihr Feld aktiv. Nicht ausgegraut und mit Hover wie jede Zeile, denn sie bleibt klickbar.
    */
   inField?: boolean
+  /**
+   * Was an der Zeile gerade läuft, als Wort („wird archiviert …“, „wird fortgesetzt …“):
+   * steht hinter dem Titel, dazu ein Kreis. Leer, solange nichts läuft.
+   */
+  busy?: string | undefined
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
@@ -32,7 +37,7 @@ const node = computed(() => props.row.node)
 const kindClass = computed(() => [
   `kind-${node.value.kind}`,
   node.value.kind === 'session' && statusClass(node.value.session.status),
-  { current: props.current, 'in-field': props.inField }
+  { current: props.current, 'in-field': props.inField, busy: !!props.busy }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
@@ -68,6 +73,7 @@ function ticketClicked(event: MouseEvent): void {
     :aria-expanded="row.expanded"
     :aria-current="current ? 'true' : undefined"
     :data-key="node.key"
+    :aria-busy="busy ? 'true' : undefined"
     :style="{ '--depth': row.depth }"
   >
     <span class="chevron" aria-hidden="true">
@@ -91,6 +97,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
+    <span v-if="busy" class="busy-label"><span class="spinner" aria-hidden="true"></span>{{ busy }}</span>
     <span v-if="node.kind === 'session'" class="dot status-dot" aria-hidden="true"></span>
     <span v-else-if="headingNeedsYou" class="dot status-dot status-needs-you" aria-hidden="true"></span>
   </li>
@@ -169,6 +176,30 @@ function ticketClicked(event: MouseEvent): void {
 .kind-fold {
   color: var(--hidden);
   font-size: var(--text-s);
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.spinner {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+}
+
+/* Solange etwas läuft, steht das Wort gleich hinter dem Titel; der Punkt bleibt rechts. */
+.row.busy .title {
+  flex: 0 1 auto;
+}
+
+.busy-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding-left: 6px;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  white-space: nowrap;
 }
 
 .in-field-label {

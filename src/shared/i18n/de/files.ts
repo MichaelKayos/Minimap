@@ -13,6 +13,7 @@ export const files = {
     linkBroken: 'Verweis ohne Ziel',
     /** Hinter dem Namen einer Datei, die schon in einem Feld steht (app-rahmen/39). */
     inField: 'im Feld',
+    deleting: 'wird gelöscht …',
     inFieldHint: 'Steht schon in einem Feld. Klick macht dieses Feld aktiv.',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
@@ -62,6 +63,7 @@ export const files = {
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
     openExternally: 'Im Standardprogramm öffnen',
+    opening: 'Wird geöffnet …',
     openFailed: (error: string) => `Ließ sich nicht öffnen: ${error}`,
     content: 'Inhalt der Datei',
     reading: 'Datei wird gelesen …',
