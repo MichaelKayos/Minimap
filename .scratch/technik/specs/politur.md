@@ -476,7 +476,7 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 5“ zäh
 | Oberfläche geladen über | `file://` | `app://` | 5.1 | – | – | `app://` (gebauter Stand; beim Entwickeln Vite) |
 | `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – | – | 255 in 67 Dateien (offen; neue Stellen aus PR 20; `EntryPath`/`AbsolutePath` und `AttachId` umgestellt) |
 | Dateien über der Zeilengrenze (`max-lines`: 400 in `src/`, 450 in `tests/`) | – | 0, dann Fehler | codebase-quality/85 | – | 32 (15 `src/`, 17 `tests/`) | 32 (15 `src/`, 17 `tests/`) |
-| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 40 (Deckel; CI Windows 37, macOS 40) | 39 lokal, Deckel 40 (Senkung nach der CI) |
+| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 40 (Deckel; CI Windows 37, macOS 40) | 39 (Deckel gesenkt; CI Windows 36, macOS 39) |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
