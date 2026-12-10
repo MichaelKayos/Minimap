@@ -1,12 +1,18 @@
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, test, waitUntil, e2eRoot } from '../support/harness.mjs'
+import { expect, find, inPage, innerText, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { isWindows, assetShot } from './support/shared.mjs'
 
 // Der erste Fall des Laufs: Das Testprofil beginnt ohne `claude` (fixtures.mjs).
 // Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
 test.describe('Erster Start ohne claude', () => {
+  test('das Fenster misst wie in der CI 1024 × 684 (technik/191)', async () => {
+    // Fenster und Inhalt: Der Rahmen hat keine Titelleiste des Systems, beide Maße fallen zusammen.
+    expect(await host.window.size({ containing: '' })).toEqual([1024, 684])
+    expect(await inPage(() => [window.innerWidth, window.innerHeight])).toEqual([1024, 684])
+  })
+
   test('zeigt gleich die Startseite, unten rechts eine Warnung; die Fehlerbehebung nennt den Befehl und prüft erneut (app-rahmen/32)', async () => {
     const flag = join(e2eRoot, 'claude-fehlt')
     const dialog = find('dialog.claude-troubleshoot')
