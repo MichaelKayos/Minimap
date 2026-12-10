@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createLifecycle } from '@src/main/app/lifecycle'
+import { createWindowScopes, WindowScope } from '@src/main/page/window-scope'
 
 /** Eine Ressource, die ins gemeinsame Protokoll schreibt, wann sie endet. */
 function resource(name: string, order: string[]) {
@@ -60,5 +61,28 @@ describe('createLifecycle', () => {
 
     expect(order).toEqual(['drei.dispose', 'eins.dispose'])
     expect(log.error).toHaveBeenCalledExactlyOnceWith('Abbau', expect.objectContaining({ message: 'kaputt' }))
+  })
+})
+
+describe('Bereiche der Fenster als Kinder der Liste (technik/177)', () => {
+  it('endet mit der Liste, vor dem, was die Liste vorher bekam', () => {
+    const order: string[] = []
+    const lifecycle = createLifecycle({ error: vi.fn() })
+    lifecycle.own({ dispose: () => void order.push('pty') })
+    const { scopeOf } = createWindowScopes(vi.fn(), lifecycle)
+    scopeOf({ id: 1, isDestroyed: () => false }).own({ dispose: () => void order.push('terminal') })
+
+    lifecycle.dispose()
+
+    expect(order).toEqual(['terminal', 'pty'])
+  })
+
+  it('die Liste hält auch ein Shutdown, ein Fensterbereich nicht', () => {
+    const lifecycle = createLifecycle({ error: vi.fn() })
+    lifecycle.own({ name: 'aufzeichnung', shutdown: vi.fn() })
+
+    expect(lifecycle.quitSteps().map((step) => step.name)).toEqual(['aufzeichnung', 'dispose'])
+    // @ts-expect-error Ein Fensterbereich hält nur Disposable.
+    new WindowScope(vi.fn()).own({ name: 'aufzeichnung', shutdown: vi.fn() })
   })
 })
