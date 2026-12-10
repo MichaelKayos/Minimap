@@ -72,16 +72,16 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 <template>
   <span class="ticket-state">
     <span v-if="word === 'archived'" class="state archived" :title="statusTitle('archived')">
-      <AppIcon name="archive" /> {{ statusLabel('archived') }}
+      <AppIcon name="archive" class="small" /> {{ statusLabel('archived') }}
     </span>
     <span v-else-if="word === 'closed'" class="state closed" :title="statusTitle('resolved')">
-      <AppIcon name="check" /> {{ statusLabel('resolved') }}
+      <AppIcon name="check" class="small" /> {{ statusLabel('resolved') }}
     </span>
     <span v-else-if="sessionWord" class="state session" :class="sessionWord.className" :title="sessionWord.hint">
       <span class="status-dot" aria-hidden="true"></span> {{ sessionWord.text }}
     </span>
     <span v-else-if="word === 'blocked'" class="state blocked">
-      <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
+      <AppIcon name="lock" class="small" /> {{ t.workflow.board.blockedWord }} ·
       <template v-for="blocker in blockerItems" :key="blocker.id">
         <TicketBlocker :label="blocker.label" :ticket="blocker.ticket" />
         <template v-if="!blocker.last">, </template>
@@ -123,8 +123,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 }
 
 .state .ui-icon {
-  width: 14px;
-  height: 14px;
   flex-shrink: 0;
 }
 
@@ -149,9 +147,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 .state .status-dot {
   width: 8px;
   height: 8px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 .state.none {
@@ -183,11 +178,5 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
   color: var(--muted);
   text-decoration: none;
   cursor: default;
-}
-
-@media (forced-colors: active) {
-  .state .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

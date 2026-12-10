@@ -36,7 +36,7 @@ describe('SessionHeader', () => {
 
   it('zeigt eine neue Session als startend mit ausgegrauten Knöpfen', async () => {
     const html = await renderHtml(SessionHeader, { sessions: [] })
-    expect(html).toContain('<bdi>Neue Session</bdi>')
+    expect(html).toContain('<bdi class="truncate">Neue Session</bdi>')
     expect(html).toMatch(/<span class="status-word" title="Status">startet<\/span>/)
     expect(html).toMatch(/class="button quiet square pane-more" disabled/)
     expect(html).toMatch(/class="button split-session"[^>]* disabled/)

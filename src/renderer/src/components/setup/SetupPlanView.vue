@@ -22,7 +22,7 @@ const unchangedRows = computed(() => props.groups.unchanged.map((item) => ({ kin
     <SetupPlanGroup v-for="group in groups.changing" :key="group.id" :group="group" />
     <details v-if="groups.unchanged.length" class="unchanged">
       <summary>
-        <AppIcon name="right" class="disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}
+        <AppIcon name="right" class="small disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}
       </summary>
       <SetupPlanList :rows="unchangedRows" />
     </details>
@@ -66,8 +66,6 @@ const unchangedRows = computed(() => props.groups.unchanged.map((item) => ({ kin
 }
 
 .unchanged .disclosure {
-  width: 14px;
-  height: 14px;
   transition: transform 120ms ease-out;
 }
 

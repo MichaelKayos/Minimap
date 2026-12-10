@@ -50,7 +50,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         :aria-current="place === 'grid' ? 'page' : undefined"
         @click="actions.allSessions()"
       >
-        <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+        <span class="name truncate">{{ t.sidebar.nav.allSessions }}</span>
         <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
       </button>
       <button
@@ -72,7 +72,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
         @click="actions.features()"
       >
-        <span class="name">{{ t.sidebar.nav.features }}</span>
+        <span class="name truncate">{{ t.sidebar.nav.features }}</span>
         <span v-if="needsYou" class="count status-needs-you status-word">{{
           t.workflow.needsYou.count(needsYou)
         }}</span>
@@ -167,9 +167,6 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
 .view-row .name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .view-row .count {

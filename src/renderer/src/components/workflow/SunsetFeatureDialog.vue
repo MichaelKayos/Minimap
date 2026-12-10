@@ -66,7 +66,7 @@ function back(): void {
       <p>{{ t.workflow.sunset.openTickets(affected.length) }}</p>
       <ul v-if="affected.length" class="affected">
         <li v-for="ticket in shown" :key="ticket.path">
-          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title">{{ ticket.title }}</span>
+          <span class="number">#{{ ticket.number }}</span> <span class="ticket-title truncate">{{ ticket.title }}</span>
         </li>
         <li v-if="more > 0" class="more">{{ t.workflow.sunset.more(more) }}</li>
       </ul>
@@ -135,12 +135,6 @@ function back(): void {
   color: var(--muted);
   font: var(--text-s) / 1.6 var(--mono);
   font-variant-numeric: tabular-nums;
-}
-
-.ticket-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .more {

@@ -89,8 +89,8 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="node.kind === 'session'" class="dot" aria-hidden="true"></span>
-    <span v-else-if="headingNeedsYou" class="dot status-needs-you" aria-hidden="true"></span>
+    <span v-if="node.kind === 'session'" class="dot status-dot" aria-hidden="true"></span>
+    <span v-else-if="headingNeedsYou" class="dot status-dot status-needs-you" aria-hidden="true"></span>
   </li>
 </template>
 
@@ -195,14 +195,6 @@ function ticketClicked(event: MouseEvent): void {
   color: var(--hidden);
 }
 
-.dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--status-color, var(--muted));
-  border-radius: var(--radius-round);
-}
-
 .status-ended .dot {
   background: var(--hidden);
 }
@@ -211,7 +203,6 @@ function ticketClicked(event: MouseEvent): void {
   /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
   .dot {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
   }
 
   .row.current {

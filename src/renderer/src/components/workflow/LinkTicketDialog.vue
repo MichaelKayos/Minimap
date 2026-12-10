@@ -68,7 +68,7 @@ function linkFirst(): void {
         <li v-for="ticket in group.tickets" :key="ticket.path">
           <button type="button" class="pick" :disabled="busy" @click="link(ticket.path)">
             <span class="number">#{{ ticket.number }}</span>
-            <span class="title">{{ ticket.title }}</span>
+            <span class="title truncate">{{ ticket.title }}</span>
             <span class="status" :title="statusTitle(ticket.status)">{{ statusLabel(ticket.status) }}</span>
           </button>
         </li>
@@ -142,12 +142,6 @@ ul {
 .number {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .status {

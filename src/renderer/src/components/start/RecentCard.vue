@@ -80,7 +80,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
         :disabled="opening !== undefined"
         @click="$emit('forget')"
       >
-        <AppIcon name="close" />
+        <AppIcon name="close" class="small" />
       </button>
     </template>
   </li>
@@ -159,11 +159,6 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 .cards li:hover .forget,
 .forget:focus-visible {
   opacity: 1;
-}
-
-.forget .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Name und Pfad: StartCardLabel.vue. */

@@ -168,7 +168,7 @@ function retry(): void {
     </div>
     <p class="facts">
       <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-      <span class="model" :title="session.model">{{ modelText }}</span>
+      <span class="model truncate" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
@@ -383,10 +383,7 @@ function retry(): void {
 
 .facts .model {
   max-width: 100%;
-  overflow: hidden;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .summary {

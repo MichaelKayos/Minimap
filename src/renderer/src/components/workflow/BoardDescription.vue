@@ -8,7 +8,7 @@ const plain = computed(() => plainDescription(props.text))
 </script>
 
 <template>
-  <p class="card-description">{{ plain }}</p>
+  <p class="card-description truncate">{{ plain }}</p>
 </template>
 
 <style scoped>
@@ -18,8 +18,5 @@ const plain = computed(() => plainDescription(props.text))
   color: var(--muted);
   font-size: var(--text-s);
   line-height: 1.45;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 </style>

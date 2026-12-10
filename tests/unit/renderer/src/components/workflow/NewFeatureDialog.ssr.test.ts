@@ -68,7 +68,7 @@ describe('NewFeatureDialog', () => {
     expect(html).toMatch(tag('input', 'type="checkbox"', 'aria-describedby="feature-session-hint"'))
     expect(html).not.toMatch(tag('input', 'type="checkbox"', 'checked'))
     expect(html).toMatch(
-      /<small id="feature-session-hint" class="toggle-hint">Legt den Ordner mit spec\.md \(Name und Beschreibung\) und issues\/ an\.[^<]*<\/small>/
+      /<small id="feature-session-hint" class="toggle-hint check-hint">Legt den Ordner mit spec\.md \(Name und Beschreibung\) und issues\/ an\.[^<]*<\/small>/
     )
     const footer = actions(html)
     expect(footer).not.toContain('side-action')
@@ -81,7 +81,7 @@ describe('NewFeatureDialog', () => {
     const html = await render(true)
     expect(html).toMatch(tag('input', 'type="checkbox"', 'checked'))
     expect(html).toMatch(
-      /<small id="feature-session-hint" class="toggle-hint">Legt das Ticket „Erstes Konzept“ an[^<]*<\/small>/
+      /<small id="feature-session-hint" class="toggle-hint check-hint">Legt das Ticket „Erstes Konzept“ an[^<]*<\/small>/
     )
     const footer = actions(html)
     expect(footer).toMatch(tag('button', 'type="submit"', 'class="button primary main"', 'disabled'))

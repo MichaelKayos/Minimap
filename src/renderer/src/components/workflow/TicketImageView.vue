@@ -69,7 +69,7 @@ function open(): void {
       <img :src="loaded.url" :alt="label" />
     </button>
     <div v-else class="placeholder" role="status">
-      <AppIcon v-if="loaded" name="file" />
+      <AppIcon v-if="loaded" name="file" class="small" />
       <span>{{ loaded && 'text' in loaded ? loaded.text : t.workflow.images.loading }}</span>
     </div>
   </div>
@@ -131,7 +131,5 @@ function open(): void {
 
 .placeholder .ui-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
 }
 </style>

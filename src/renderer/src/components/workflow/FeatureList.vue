@@ -181,7 +181,7 @@ useKeys({
 </script>
 
 <template>
-  <section class="page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
+  <section class="page features" :class="{ 'epic-page has-back': openCard }" aria-labelledby="features-title">
     <header v-if="openCard">
       <button
         type="button"
@@ -275,7 +275,7 @@ useKeys({
           <!-- Entscheidung 20: Was dich braucht, ist immer auf dem ersten Bildschirm genannt. -->
           <p v-if="needsYou.length" class="needs-line">
             <span class="chip status-needs-you">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ t.workflow.features.epics.needsLine(needsYou.length) }}</span>
             </span>
             <span class="names">
@@ -401,7 +401,7 @@ useKeys({
             :attention="sumsOf(epicFeatures, input)"
             @toggle="toggle('epics')"
           >
-            <p class="section-note">{{ t.workflow.features.epics.sectionNote }}</p>
+            <p class="section-note truncate">{{ t.workflow.features.epics.sectionNote }}</p>
             <ul class="card-list">
               <li v-for="card in cards" :key="card.id">
                 <EpicRow :card="card" />
@@ -493,13 +493,6 @@ useKeys({
   white-space: nowrap;
 }
 
-.needs-line .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
-}
-
 .needs-line .names {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -510,12 +503,6 @@ useKeys({
 }
 
 /* Die Seite eines Epics: derselbe Kopf wie im Board eines Features, mit dem Weg zurück darüber. */
-.epic-page > header {
-  gap: 4px;
-  padding-top: var(--page-top-back);
-  padding-bottom: 10px;
-}
-
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;
@@ -576,10 +563,7 @@ useKeys({
 
 .section-note {
   margin: 0 0 12px;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-m);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 </style>

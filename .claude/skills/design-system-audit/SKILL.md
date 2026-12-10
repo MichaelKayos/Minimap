@@ -11,7 +11,7 @@ Reference pass: commits "Design-System: allgemeine Stile aus den Komponenten geh
 
 ## 1. Audit
 
-Run `node .claude/skills/design-system-audit/audit.mjs` (modes `report`, `global`, `bodies`, `classes`, `grep <regex>`). Then read every hit against the yardstick:
+Run `node .claude/skills/design-system-audit/audit.mjs` (modes `report`, `global`, `bodies`, `classes`, `grep <regex>`; `grep 'width: (30|14)px'` finds hand-sized buttons and icons) and read the **Styling** block of `npm run quality:change -- --base <ref>` (fallow: duplicate blocks, dead scoped classes). Then read every hit against the yardstick:
 
 - **Unscoped block in a `.vue`**: always a finding. Either general vocabulary (to `styles/`) or a view's parts sharing rules (to a `.css` beside them, imported by the parent).
 - **Same declaration block in 2+ files**: a pattern if it means the same thing (a 30 px square icon button, a 14 px line icon). Coincidence if only the values match (`overflow: hidden; text-overflow: ellipsis` on unrelated text).

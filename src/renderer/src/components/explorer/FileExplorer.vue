@@ -385,7 +385,7 @@ function showMenu(row: EntryRow): void {
           <circle cx="8.5" cy="8.5" r="4.7" />
           <path d="m12 12 4 4" />
         </svg>
-        <span>{{ t.files.explorer.searchFile }}</span>
+        <span class="truncate">{{ t.files.explorer.searchFile }}</span>
         <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
       </button>
       <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
@@ -498,9 +498,6 @@ header {
 .search-trigger span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .scroller {

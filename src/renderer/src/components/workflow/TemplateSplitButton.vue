@@ -76,7 +76,7 @@ function start(choice: TemplateChoice): void {
       @click.stop="show"
     >
       <template v-if="label">{{ label }}</template>
-      <AppIcon v-else name="right" class="chevron" />
+      <AppIcon v-else name="right" class="small chevron" />
     </button>
     <Teleport v-if="open" to="body">
       <TemplatePicker
@@ -134,8 +134,6 @@ function start(choice: TemplateChoice): void {
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 </style>

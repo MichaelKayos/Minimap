@@ -57,10 +57,10 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(
       /<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/
     )
-    expect(html.match(/<button class="collapse" type="button"/g)).toHaveLength(2)
+    expect(html.match(/<button class="collapse icon-button square" type="button"/g)).toHaveLength(2)
     // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
     expect(html).toMatch(
-      /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
+      /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name truncate">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name truncate">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
     )
     expect(html).toMatch(
       /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/

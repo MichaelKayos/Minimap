@@ -400,16 +400,6 @@ h2 {
   font-size: var(--text-s);
 }
 
-/* Auch der Punkt in den Karten (RecentCard.vue). */
-.status-dot,
-.cards :deep(.status-dot) {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
-}
-
 /* Leer, Fehler: ein ruhiger Kasten statt einer losen Zeile. */
 .state {
   display: grid;

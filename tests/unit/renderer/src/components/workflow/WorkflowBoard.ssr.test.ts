@@ -127,7 +127,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
     expect(ready).toContain('aria-label="1 von 2 Abnahmekriterien geprüft"')
     expect(ready).toMatch(/class="hint"[^>]*>[\s\S]*?1\/2/)
     expect(ready).toMatch(/<span class="(kind bug|bug kind)">/)
-    expect(ready).toContain('<p class="card-description" title="Kaputt">Kaputt</p>')
+    expect(ready).toContain('<p class="card-description truncate" title="Kaputt">Kaputt</p>')
     expect(ready).toMatch(
       /<article class="(card selected|selected card)" draggable="true">[\s\S]*?data-path="\.scratch\/alpha\/issues\/02-t\.md" aria-current="true"/
     )
@@ -197,7 +197,7 @@ describe('WorkflowBoard: Liste', () => {
     expect(html.match(/<th scope="col"/g)).toHaveLength(5)
     expect(html.match(/<tbody>[\s\S]*<\/tbody>/)?.[0].match(/<tr[ >]/g)).toHaveLength(3)
     expect(html).toContain('<span class="bug-mark">')
-    expect(html).toContain('<p class="card-description">Kaputt</p>')
+    expect(html).toContain('<p class="card-description truncate">Kaputt</p>')
     expect(html).toMatch(/<tr class="done">/)
     expect(html).toMatch(/<button type="button" aria-pressed="true">[\s\S]*?Liste/)
   })

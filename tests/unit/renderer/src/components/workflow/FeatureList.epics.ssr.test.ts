@@ -113,7 +113,7 @@ describe('FeatureList mit Epics: Übersicht', () => {
     expect(html).toMatch(
       /id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/
     )
-    expect(html.match(/class="section-note"/g)).toHaveLength(1)
+    expect(html.match(/class="section-note truncate"/g)).toHaveLength(1)
     expect(html).toContain('Thematisch zusammengehörige Features')
     expect(html).not.toContain('Ohne Epic')
   })
@@ -243,7 +243,7 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
   it('zeigt den Kopf wie im Board: Weg zurück, Titel, „Epic · id · n Features“, Beschreibung, Stand', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions, epicId: 'welt' })
-    expect(html).toContain('class="page features epic-page"')
+    expect(html).toContain('class="page features epic-page has-back"')
     expect(html).toMatch(/<button[^>]*class="button quiet back back-link"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
     expect(html).toMatch(

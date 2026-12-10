@@ -40,7 +40,7 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
         <span v-if="hasLine" class="epic-attention">
           <span v-if="line.needsYou" class="grp">
             <span class="chip status-needs-you">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ words.needsYou }}</span>
             </span>
             <span class="names">{{ line.needsYou.names.join(', ') }}</span>
@@ -48,7 +48,7 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
           </span>
           <span v-if="line.running" class="grp">
             <span class="chip status-running">
-              <span class="dot" aria-hidden="true"></span>
+              <span class="dot status-dot" aria-hidden="true"></span>
               <span class="status-word">{{ words.running }}</span>
             </span>
             <span class="names">{{ line.running.names.join(', ') }}</span>
@@ -204,13 +204,6 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   white-space: nowrap;
 }
 
-.chip .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
-}
-
 .names {
   color: var(--text);
   overflow-wrap: anywhere;
@@ -278,12 +271,6 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   .epic-card:hover .go,
   .epic-card:focus-visible .go {
     transform: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .chip .dot {
-    border: 1px solid CanvasText;
   }
 }
 </style>

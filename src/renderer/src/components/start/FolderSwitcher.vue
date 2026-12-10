@@ -123,9 +123,9 @@ const runs: Handlers<FolderMenuCommandId, void> = {
       @keydown="onToggleKey"
     >
       <BrandLogo />
-      <bdi class="name">{{ environment.name }}</bdi>
-      <span v-if="branch" class="branch" :title="texts.branch(branch)">{{ branch }}</span>
-      <AppIcon name="right" class="chevron" />
+      <bdi class="name truncate">{{ environment.name }}</bdi>
+      <span v-if="branch" class="branch truncate" :title="texts.branch(branch)">{{ branch }}</span>
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
       <div class="label" aria-hidden="true">{{ title('folder-recent') }}</div>
@@ -141,7 +141,7 @@ const runs: Handlers<FolderMenuCommandId, void> = {
         :title="entry.path"
         @click="openRecent(entry)"
       >
-        <AppIcon name="check" class="check" :class="{ shown: entry.path === environment.path }" />
+        <AppIcon name="check" class="small check" :class="{ shown: entry.path === environment.path }" />
         <span class="text">
           <bdi class="entry-name">{{ entry.name }}</bdi>
           <span class="path">{{ entry.path }}</span>
@@ -158,7 +158,7 @@ const runs: Handlers<FolderMenuCommandId, void> = {
         :data-command="entry.id"
         @click="execute(runs, entry.id, undefined)"
       >
-        <AppIcon :name="icons[entry.id]" class="icon" />
+        <AppIcon :name="icons[entry.id]" class="small icon" />
         <span class="text">{{ entry.label }}</span>
         <kbd v-if="entry.id === 'folder-choose'" class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
@@ -207,27 +207,18 @@ const runs: Handlers<FolderMenuCommandId, void> = {
   flex: 0 1 auto;
   min-width: 3ch;
   max-width: 28ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .branch {
   flex: 0 100 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--hidden);
   font-size: var(--text-s);
   font-weight: 400;
   letter-spacing: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
   transform: rotate(90deg);
 }
@@ -313,9 +304,6 @@ const runs: Handlers<FolderMenuCommandId, void> = {
 
 .item .icon,
 .item .check {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 

@@ -127,7 +127,7 @@ describe('FeatureList: Zeilen', () => {
     const alpha = row(html, 'ALPHA')
     expect(alpha).toContain('class="feature-row"')
     expect(alpha).toContain('<span class="description">Erste Stufe</span>')
-    expect(alpha).toContain('<span class="path">.scratch/alpha/</span>')
+    expect(alpha).toContain('<span class="path truncate">.scratch/alpha/</span>')
     expect(alpha).toContain('<span class="done" style="width:50%;">')
     expect(alpha).toContain('<span class="stuck" style="width:25%;">')
     expect(alpha).toContain('<strong>2</strong> offen')

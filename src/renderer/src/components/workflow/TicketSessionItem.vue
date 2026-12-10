@@ -42,12 +42,6 @@ function open(): void {
 </template>
 
 <style scoped>
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
 .session {
   display: inline-flex;
   flex: 1;
@@ -78,7 +72,5 @@ function open(): void {
 .session-state .status-dot {
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 </style>

@@ -52,13 +52,13 @@ const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnl
       </li>
       <li><strong>{{ counts.open }}</strong> {{ t.workflow.counts.open }}</li>
       <li v-if="counts.blocked">
-        <AppIcon name="lock" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
+        <AppIcon name="lock" class="small" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
       </li>
       <li v-if="counts.closed">
-        <AppIcon name="check" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
+        <AppIcon name="check" class="small" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
       </li>
       <li v-if="counts.archived">
-        <AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
+        <AppIcon name="archive" class="small" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
       </li>
     </ul>
     <span class="result-count" role="status">
@@ -102,32 +102,9 @@ const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnl
   font-variant-numeric: tabular-nums;
 }
 
-.summary .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
-/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster. */
-.count-filter:hover {
-  background: var(--hover);
-}
-
-.count-filter[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--status-color, var(--line));
-}
-
+/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster (styles/components.css). */
 .count-filter .status-word {
   font-variant-numeric: tabular-nums;
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 .result-count {
@@ -135,11 +112,5 @@ const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnl
   color: var(--muted);
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
-}
-
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

@@ -32,7 +32,7 @@ describe('SessionTile', () => {
     expect(html).toContain('<button type="button" class="open-session" aria-label="')
     expect(html).toContain('<div class="heading-actions">')
     expect(html).toMatch(/<span class="status-word" title="[^"]+">braucht dich<\/span>/)
-    expect(html).toContain('<span class="model" title="claude-sonnet-5-5-20261201">sonnet-5-5</span>')
+    expect(html).toContain('<span class="model truncate" title="claude-sonnet-5-5-20261201">sonnet-5-5</span>')
     expect(html).toContain('<time datetime="1970-01-01T00:00:00.000Z"')
     expect(html).toContain('<p class="message" title="Fertig?">Fertig?</p>')
     expect(html).toContain('<div class="summary">\n</div>')

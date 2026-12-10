@@ -66,7 +66,7 @@ function archive(): void {
   <footer>
     <div class="actions">
       <button v-if="archived" type="button" class="button" :disabled="busy" @click="writes.restoreTicket(ticket.path)">
-        <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
+        <AppIcon name="history" class="small" /> {{ t.workflow.ticket.restore }}
       </button>
       <button
         v-else
@@ -76,7 +76,7 @@ function archive(): void {
         :title="t.workflow.ticket.archive"
         @click="archive"
       >
-        <AppIcon name="archive" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
+        <AppIcon name="archive" class="small" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
       </button>
       <button
         v-if="reopenable"
@@ -86,7 +86,7 @@ function archive(): void {
         :disabled="busy"
         @click="writes.reopenTicket(ticket.path)"
       >
-        <AppIcon name="history" /> {{ t.workflow.reopen.action }}
+        <AppIcon name="history" class="small" /> {{ t.workflow.reopen.action }}
       </button>
       <template v-if="!closed">
         <!-- Gesperrt bleibt der Knopf erreichbar (`aria-disabled`): Tastatur und Vorleser erfahren den Grund. -->
@@ -109,7 +109,7 @@ function archive(): void {
         :title="`${t.workflow.ticketDetails.openSession} (${shortcut.label('Enter')})`"
         @click="primary()"
       >
-        <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
+        <AppIcon name="terminal" class="small" /> {{ t.workflow.ticketDetails.openSession }}
       </button>
       <TemplateSplitButton
         v-else-if="start"
@@ -127,7 +127,7 @@ function archive(): void {
           :title="startTitle"
           @click="(event: MouseEvent) => primary(event.altKey)"
         >
-          <AppIcon name="play" /> {{ start.template.name }}
+          <AppIcon name="play" class="small" /> {{ start.template.name }}
         </button>
       </TemplateSplitButton>
     </div>
@@ -155,11 +155,6 @@ footer {
   margin-inline-start: -8px;
   margin-inline-end: auto;
   padding-inline: 8px;
-}
-
-.actions .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Schließen geht noch nicht: sichtbar zurückgenommen, aber fokussierbar, der Grund im Tooltip. */

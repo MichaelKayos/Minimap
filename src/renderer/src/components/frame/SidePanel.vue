@@ -133,7 +133,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       <FileExplorer :environment-name="environmentName" @open-file="actions.openedFile">
         <template #beside-search>
           <button
-            class="collapse"
+            class="icon-button square collapse"
             type="button"
             :aria-label="t.sidebar.collapseAll"
             :title="t.sidebar.collapseAll"
@@ -162,7 +162,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       >
         <template #beside-search>
           <button
-            class="collapse"
+            class="icon-button square collapse"
             type="button"
             :aria-label="t.sidebar.collapseAll"
             :title="t.sidebar.collapseAll"
@@ -239,22 +239,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
 }
 
 .collapse {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  padding: 0;
-  color: var(--muted);
-  background: none;
-  border: 0;
   border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.collapse:hover {
-  color: var(--text);
-  background: var(--hover);
 }
 
 .collapse:focus-visible {

@@ -71,7 +71,7 @@ function move(id: string, by: -1 | 1): void {
         @input="setTitle(column.id, ($event.target as HTMLInputElement).value)"
       />
       <span class="column-meta">
-        <code class="column-id" :title="column.id">{{ column.id }}</code>
+        <code class="column-id truncate" :title="column.id">{{ column.id }}</code>
         <span v-if="reasonText(column.id)" class="keep-reason">
           <AppIcon name="lock" /> {{ reasonText(column.id) }}
         </span>
@@ -186,11 +186,8 @@ function move(id: string, by: -1 | 1): void {
 
 .workflow-config .column-id {
   min-width: 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Warum die Spalte bleibt: sichtbar an der Zeile, nicht nur im Tooltip. */

@@ -66,40 +66,12 @@ function filterTitle(status: SessionStatus): string {
   font-size: var(--text-s);
 }
 
-.count-filter:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.count-filter[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--status-color, var(--line));
-}
-
-.count-filter:disabled {
-  cursor: default;
-}
-
 /* „Alle zeigen“: hinter den Zählern, ohne Punkt, im Ton des Texts. */
 .show-all .count-filter {
   color: var(--text);
 }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-color, var(--muted));
-}
-
 .counts strong {
   font-variant-numeric: tabular-nums;
-}
-
-/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

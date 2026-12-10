@@ -78,7 +78,7 @@ onBeforeUnmount(() => stopChoices?.())
         t.environment.background.claudeUnavailable
       }}</small>
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
-      <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
+      <small v-else-if="quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
@@ -171,11 +171,8 @@ onBeforeUnmount(() => stopChoices?.())
 
 .quick-choices {
   max-width: 100%;
-  overflow: hidden;
   color: var(--muted);
   font: 400 var(--text-s) var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .new-actions {

@@ -79,7 +79,7 @@ describe('WorkflowConfigDialog', () => {
     const list = rows(html)
     expect(list).toHaveLength(6)
     expect(list[0]).toContain('<span class="position" aria-hidden="true">1</span>')
-    expect(list[0]).toContain('<code class="column-id" title="inbox">inbox</code>')
+    expect(list[0]).toContain('<code class="column-id truncate" title="inbox">inbox</code>')
     expect(list[0]).toContain('value="Eingang"')
     expect(list[0]).not.toContain('keep-reason')
     expect(list[0]).toMatch(/<button type="button" class="icon-button" disabled aria-label="Eingang nach links"/)

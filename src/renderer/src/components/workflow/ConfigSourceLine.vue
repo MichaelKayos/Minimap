@@ -81,7 +81,7 @@ async function store(): Promise<void> {
       </button>
     </div>
     <p v-if="result" class="source-result" :class="{ error: !result.ok }" :role="resultRole">
-      <AppIcon v-if="result.ok" name="check" />
+      <AppIcon v-if="result.ok" name="check" class="small" />
       <span
         ><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span
       >
@@ -193,8 +193,6 @@ code {
 
 .source-result .ui-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--text);
 }
 

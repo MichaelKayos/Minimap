@@ -45,8 +45,8 @@ function chooseFile(): void {
   <div class="empty-pane">
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
-        <h1 class="title">{{ t.environment.pane.empty }}</h1>
-        <p class="facts">{{ t.environment.pane.emptyFacts }}</p>
+        <h1 class="title truncate">{{ t.environment.pane.empty }}</h1>
+        <p class="facts truncate">{{ t.environment.pane.emptyFacts }}</p>
       </div>
       <div class="actions">
         <MaximizeButton :pane="pane" />
@@ -119,21 +119,15 @@ function chooseFile(): void {
 
 .title {
   margin: 0;
-  overflow: hidden;
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .facts {
   margin: 3px 0 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .actions {

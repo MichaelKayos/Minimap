@@ -25,7 +25,7 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
       <details>
         <summary>
           <code
-            ><AppIcon name="right" class="disclosure" /><span class="dir">.minimap/</span
+            ><AppIcon name="right" class="small disclosure" /><span class="dir">.minimap/</span
             ><span class="name">templates/</span></code
           >
           <span class="action">{{ t.setup.dialog.templates(templates.length) }}</span>
@@ -130,8 +130,6 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
   position: absolute;
   top: 50%;
   left: -16px;
-  width: 14px;
-  height: 14px;
   margin-top: -7px;
   color: var(--muted);
   transition: transform 120ms ease-out;

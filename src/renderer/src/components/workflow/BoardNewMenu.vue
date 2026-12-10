@@ -83,7 +83,7 @@ watch(
       @click="open ? hide(false) : show(false)"
       @keydown="onToggleKey"
     >
-      <AppIcon name="right" class="chevron" />
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
       <button
@@ -96,7 +96,7 @@ watch(
         :data-command="entry.id"
         @click="execute(runs, entry.id, undefined)"
       >
-        <AppIcon name="bug" /> {{ entry.label }}
+        <AppIcon name="bug" class="small" /> {{ entry.label }}
       </button>
     </div>
   </div>
@@ -134,8 +134,6 @@ watch(
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 
@@ -162,8 +160,6 @@ watch(
 }
 
 .menu-item .ui-icon {
-  width: 14px;
-  height: 14px;
   color: var(--red);
 }
 </style>
