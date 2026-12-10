@@ -7,7 +7,7 @@ import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
 import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
 import { saveWorkflowConfig, workflowDefaults } from '../../../../../src/main/workflow/config-store'
-import { readTicketImage } from '../../../../../src/main/workflow/images'
+import { readTicketImage, ticketImageToOpen } from '../../../../../src/main/workflow/images'
 import { resolveRoot } from '../../../../../src/main/workflow/read'
 import { checkReference } from '../../../../../src/main/workflow/write-queue'
 import type { AppData } from '../../../../../src/main/ports/app-data'
@@ -52,7 +52,7 @@ vi.mock('../../../../../src/main/workflow/config-store', () => ({
   storedWorkflowEntry: vi.fn(),
   workflowDefaults: vi.fn()
 }))
-vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn(), ticketImageToOpen: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/worktree-board', () => ({ copyOfTicket: mocks.copyOfTicket }))
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({
@@ -202,6 +202,30 @@ describe('Bilder und „Datei öffnen“ eines Tickets aus einem Worktree (workt
     mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
     mocks.openPath.mockResolvedValueOnce('kein Programm')
     expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'failed' })
+  })
+
+  it('öffnet ein Bild der Fassung im Worktree mit dem System, aufgelöst im Hauptprozess', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'main' })
+    expect(ticketImageToOpen).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce('/echt/a.png')
+    mocks.openPath.mockResolvedValueOnce(null)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'opened' })
+    expect(mocks.copyOfTicket).toHaveBeenLastCalledWith(board.state, files, '/ost', TICKET)
+    expect(ticketImageToOpen).toHaveBeenCalledWith(files, '/ost.worktrees/board', TICKET, 'assets/a.png')
+    expect(mocks.openPath).toHaveBeenCalledWith('/echt/a.png')
+  })
+
+  it('öffnet nichts, wenn das Bild nicht im Ordner der Fassung liegt, und meldet es', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: '../../x.png' })).toEqual({ kind: 'failed' })
+    expect(mocks.openPath).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce('/echt/a.png')
+    mocks.openPath.mockResolvedValueOnce('kein Programm')
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'failed' })
   })
 })
 

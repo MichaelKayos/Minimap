@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import TicketImageView from '../../../../../../src/renderer/src/components/workflow/TicketImageView.vue'
 
@@ -15,13 +16,17 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-async function mountImage(props: { src?: string; alt?: string; index?: number } = {}, reply: unknown = image) {
+async function mountImage(
+  props: { src?: string; alt?: string; index?: number; worktree?: string } = {},
+  reply: unknown = image
+) {
   const mounted = mountWithApp(TicketImageView, {
     props: {
       ticketPath,
       src: props.src ?? 'assets/04-bildfehler-1.png',
       alt: props.alt ?? 'Screenshot 1',
-      index: props.index ?? 1
+      index: props.index ?? 1,
+      worktree: props.worktree
     },
     api: { workflow: { ticketImage: () => Promise.resolve(reply as never) } }
   })
@@ -58,6 +63,41 @@ describe('TicketImageView', () => {
     const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.image-button').trigger('click')
     expect(show).toHaveBeenCalledWith('.scratch/alpha/issues/assets/04-bildfehler-1.png')
+  })
+
+  it('ein Klick auf ein Bild der Fassung im Worktree öffnet es über den Hauptprozess (worktree-management/12)', async () => {
+    const { wrapper, api } = await mountImage({ worktree: '/repo.worktrees/alpha' })
+    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
+    api.workflow.openTicketImage.mockResolvedValue({ kind: 'opened' })
+    const button = wrapper.get('button.image-button')
+    expect(button.attributes('aria-label')).toBe('Screenshot 1 mit dem Programm des Systems öffnen')
+    await button.trigger('click')
+    await flushPromises()
+    // Nur Ticket und `src`; welcher Ordner gilt, bestimmt der Hauptprozess.
+    expect(api.workflow.openTicketImage).toHaveBeenCalledWith({ ticket: ticketPath, src: 'assets/04-bildfehler-1.png' })
+    expect(show).not.toHaveBeenCalled()
+  })
+
+  it('öffnet das System das Bild nicht, sagt es ein Hinweis; gilt wieder der Hauptordner, zeigt es die Vorschau', async () => {
+    const { wrapper, api } = await mountImage({ worktree: '/repo.worktrees/alpha' })
+    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
+    const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
+    api.workflow.openTicketImage.mockResolvedValue({ kind: 'failed' })
+    await wrapper.get('button.image-button').trigger('click')
+    await flushPromises()
+    expect(notice).toHaveBeenCalledWith('Das Bild ließ sich nicht öffnen.')
+    expect(show).not.toHaveBeenCalled()
+    api.workflow.openTicketImage.mockResolvedValue({ kind: 'main' })
+    await wrapper.get('button.image-button').trigger('click')
+    await flushPromises()
+    expect(show).toHaveBeenCalledWith('.scratch/alpha/issues/assets/04-bildfehler-1.png')
+  })
+
+  it('ein Bild im Hauptordner fragt den Hauptprozess nicht', async () => {
+    const { wrapper, api } = await mountImage()
+    vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
+    await wrapper.get('button.image-button').trigger('click')
+    expect(api.workflow.openTicketImage).not.toHaveBeenCalled()
   })
 
   it('zeigt erst „wird geladen“, dann den Grund, wenn es fehlt', async () => {

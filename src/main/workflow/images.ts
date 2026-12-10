@@ -42,3 +42,23 @@ export async function readTicketImage(
   const mimeType = sniffImageType(read.data)
   return mimeType ? { kind: 'image', mimeType, data: read.data } : { kind: 'refused' }
 }
+
+/**
+ * Der Pfad zum Öffnen eines Bildes aus einem Ticket mit dem Programm des
+ * Systems (worktree-management/12): nur, wenn `readTicketImage` es im Ordner
+ * `environmentPath` als Bild liest, also drinnen, mit erlaubter Endung und
+ * passendem Inhalt; dann sein aufgelöstes Ziel. Sonst `undefined`.
+ */
+export async function ticketImageToOpen(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  ticketPath: string,
+  src: string
+): Promise<string | undefined> {
+  if ((await readTicketImage(files, environmentPath, ticketPath, src)).kind !== 'image') return undefined
+  const ticket = relativePath(ticketPath)
+  const asset = ticket ? ticketAssetPath(ticket, src) : undefined
+  if (!asset) return undefined
+  const resolved = await files.resolve(environmentPath, asset)
+  return resolved.kind === 'entry' ? resolved.target : undefined
+}

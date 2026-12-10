@@ -2,13 +2,14 @@
 /**
  * Ein Bild aus einem Ticket in den Details (workflow-board/42): geladen über eine
  * `blob:`-Adresse, die beim Wechsel und beim Ausblenden wieder frei wird. Ein
- * Klick öffnet es groß in der Vorschau. Fehlt es oder darf es nicht angezeigt
+ * Klick öffnet es groß in der Vorschau, das Bild einer Fassung aus einem
+ * Worktree mit dem Programm des Systems (worktree-management/12). Fehlt es oder darf es nicht angezeigt
  * werden, steht an seiner Stelle der Grund.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ticketAssetPath } from '../../../../shared/workflow/markdown'
 import { useMessages } from '../../composables/use-i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useWorkflowStore } from '../../stores/workflow'
 import { loadTicketImage, type LoadedTicketImage } from '../../workflow/workflow-images'
 import AppIcon from '../frame/AppIcon.vue'
 
@@ -20,12 +21,15 @@ const props = defineProps<{
   alt: string
   index: number
 }>()
-const terminals = useTerminalsStore()
+const workflow = useWorkflowStore()
 const t = useMessages()
 
 const loaded = ref<LoadedTicketImage>()
 /** Der Name des Bildes: sein Alt-Text, sonst „Bild 1“. */
 const label = computed(() => props.alt || t.value.workflow.images.preview(props.index))
+const openLabel = computed(() =>
+  props.worktree ? t.value.workflow.images.openWithSystem(label.value) : t.value.workflow.images.open(label.value)
+)
 const assetPath = computed(() => ticketAssetPath(props.ticketPath, props.src))
 
 let shown: string | undefined
@@ -59,7 +63,8 @@ onBeforeUnmount(() => {
 })
 
 function open(): void {
-  if (assetPath.value) void terminals.showFile(assetPath.value)
+  if (assetPath.value)
+    void workflow.openTicketImage({ path: props.ticketPath, worktree: props.worktree }, props.src, assetPath.value)
 }
 </script>
 
@@ -69,8 +74,8 @@ function open(): void {
       v-if="loaded && 'url' in loaded"
       type="button"
       class="image-button"
-      :title="t.workflow.images.open(label)"
-      :aria-label="t.workflow.images.open(label)"
+      :title="openLabel"
+      :aria-label="openLabel"
       :disabled="!assetPath"
       @click="open"
     >

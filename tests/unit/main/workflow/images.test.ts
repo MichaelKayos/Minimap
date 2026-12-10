@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import { MAX_TICKET_IMAGE_BYTES } from '../../../../src/shared/workflow/model'
-import { readTicketImage } from '../../../../src/main/workflow/images'
+import { readTicketImage, ticketImageToOpen } from '../../../../src/main/workflow/images'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
@@ -91,5 +91,39 @@ describe('Bilder am Ticket lesen (workflow-board/42)', () => {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
     expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/raus.png')).toEqual({ kind: 'refused' })
+  })
+})
+
+describe('Bild einer Worktree-Fassung öffnen (worktree-management/12)', () => {
+  it('nennt den Pfad eines Bildes, das im Ordner liegt', async () => {
+    expect(await ticketImageToOpen(environmentFiles, environment, ticket, 'assets/ok.png')).toBe(
+      join(environment, '.scratch', 'a', 'issues', 'assets', 'ok.png')
+    )
+  })
+
+  it('nennt keinen Pfad für Fehlendes, Ordner, Nicht-Bilder und Ziele außerhalb', async () => {
+    for (const src of [
+      'assets/fehlt.png',
+      'assets/ordner.png',
+      'assets/svg.png',
+      'assets/notiz.txt',
+      '../../../../draussen/geheim.png',
+      'https://example.com/a.png'
+    ]) {
+      expect(await ticketImageToOpen(environmentFiles, environment, ticket, src)).toBeUndefined()
+    }
+    expect(
+      await ticketImageToOpen(environmentFiles, environment, '../x/issues/01-a.md', 'assets/ok.png')
+    ).toBeUndefined()
+  })
+
+  it('öffnet kein Bild über einen Verweis nach außen', async ({ skip }) => {
+    const assets = join(environment, '.scratch/a/issues/assets')
+    await symlink(outside, join(assets, 'raus2'), process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await ticketImageToOpen(environmentFiles, environment, ticket, 'assets/raus2/geheim.png')).toBeUndefined()
+    if (!(await tryFileSymlink(join(outside, 'geheim.png'), join(assets, 'raus2.png')))) {
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    }
+    expect(await ticketImageToOpen(environmentFiles, environment, ticket, 'assets/raus2.png')).toBeUndefined()
   })
 })
