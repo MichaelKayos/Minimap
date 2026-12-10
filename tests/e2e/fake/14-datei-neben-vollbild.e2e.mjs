@@ -1112,7 +1112,7 @@ nordlicht(({ openProject }) => {
       await expect(fileRow(third)).toHaveAttribute('aria-disabled', 'true')
     })
 
-    test('Session-Baum: Eine Session im Feld ist ausgegraut; freie Sessions lassen sich an den Rand ziehen', async () => {
+    test('Session-Baum: Eine Session im Feld trägt „im Feld“ und bleibt klickbar; freie Sessions lassen sich an den Rand ziehen', async () => {
       await runInBackground()
       await openProject()
       await tileOf(sessionTitles.finished).click()
@@ -1121,13 +1121,12 @@ nordlicht(({ openProject }) => {
       await sidebarTab('sessions').click()
       try {
         const inField = treeRow(sessionTitles.finished)
-        await expect(inField).toHaveAttribute('aria-disabled', 'true')
+        await expect(inField).not.toHaveAttribute('aria-disabled', 'true')
         await expect(inField).toHaveAttribute('draggable', 'false')
         await expect(inField).toContainText('· im Feld', innerText)
         // Das Statuswort bleibt im Namen der Zeile.
         await expect(inField).toHaveAttribute('aria-label', /^Startseite entwerfen, .+, im Feld$/)
         const free = treeRow(sessionTitles.review)
-        await expect(free).not.toHaveAttribute('aria-disabled', 'true')
         await expect(free).toHaveAttribute('draggable', 'true')
 
         // Eine freie Session an den Rand des Feldes ziehen: Vorschau erst darüber, geteilt wird beim Loslassen.
@@ -1138,12 +1137,12 @@ nordlicht(({ openProject }) => {
         await releaseInput()
         await expect(fields()).toHaveCount(2)
         await attachStarted('popup01')
-        await expect(free).toHaveAttribute('aria-disabled', 'true')
+        await expect(free).toHaveAttribute('draggable', 'false')
         await expect(free).toContainText('· im Feld', innerText)
 
         // Ein Klick auf die Session im Feld macht ihr Feld aktiv, statt sie zu ersetzen oder zu verdoppeln.
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-        await inField.click({ force: true })
+        await inField.click()
         await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
 
