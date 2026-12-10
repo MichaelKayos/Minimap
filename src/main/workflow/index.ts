@@ -13,7 +13,7 @@ export {
 } from './follow'
 export { createBoardPreferences, type BoardPreferencesStore } from './preferences'
 export { checkRoot, resolveRoot } from './read'
-export { readRepoConfig, workflowConfigState, writeRepoConfig } from './repo-config'
+export { readRepoConfig, writeRepoConfig } from './repo-config'
 export {
   deleteTemplate,
   planBuiltinTemplates,
