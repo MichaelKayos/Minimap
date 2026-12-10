@@ -1,14 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { PublishedWorkflowSnapshot, Ticket } from '../../../../../src/shared/workflow/model'
-import type { SessionTemplate } from '../../../../../src/shared/workflow/templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { PublishedWorkflowSnapshot, Ticket } from '@src/shared/workflow/model'
+import type { SessionTemplate } from '@src/shared/workflow/templates'
 import { feature, session, snapshot, ticket as buildTicket } from '../../../builders'
 import { fakeApi } from '../../../api-module'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 
 const titles = {
   inbox: 'Eingang',

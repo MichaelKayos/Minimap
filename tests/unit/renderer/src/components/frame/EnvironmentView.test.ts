@@ -2,20 +2,20 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, type PropType } from 'vue'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import type { Session } from '../../../../../../src/shared/session'
-import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
-import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
-import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import type { Session } from '@src/shared/session'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 

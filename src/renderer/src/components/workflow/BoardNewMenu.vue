@@ -9,7 +9,7 @@ import { commandKeys } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()

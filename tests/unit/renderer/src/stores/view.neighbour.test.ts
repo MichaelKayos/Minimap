@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activate, single, split } from '../../../../../src/renderer/src/shell/layout'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { activate, single, split } from '@src/renderer/src/frame/layout'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 /** Vier Felder als Raster: p1 links oben, p2 rechts oben, p3 links unten, p4 rechts unten. */
 function openGrid(active: string) {

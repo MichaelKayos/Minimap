@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import RenameButton from '../../../../../../src/renderer/src/components/sessions/RenameButton.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import RenameButton from '@src/renderer/src/components/sessions/RenameButton.vue'
 
 function mountButton(fields: Parameters<typeof session>[0]) {
   const mounted = mountWithApp(RenameButton, { props: { session: session({ id: 's1', ...fields }) } })

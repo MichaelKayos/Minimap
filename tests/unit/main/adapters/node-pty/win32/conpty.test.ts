@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bundledConpty } from '../../../../../../src/main/adapters/node-pty/win32/conpty'
+import { bundledConpty } from '@src/main/adapters/node-pty/win32/conpty'
 
 describe('mitgeliefertes ConPTY', () => {
   it('liegt in den prebuilds neben conpty.node', () => {

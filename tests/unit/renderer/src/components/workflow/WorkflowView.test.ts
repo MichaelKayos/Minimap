@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import WorkflowView from '../../../../../../src/renderer/src/components/workflow/WorkflowView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import WorkflowView from '@src/renderer/src/components/workflow/WorkflowView.vue'
 
 const stubs = {
   FeatureList: { emits: ['back'], template: '<section class="feature-list-stub" @click="$emit(\'back\')" />' },

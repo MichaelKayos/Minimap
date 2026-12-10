@@ -1,3 +1,5 @@
+import type { Failure } from './failure'
+
 /** Größe eines Terminals in Zeichen. */
 export interface TerminalSize {
   cols: number
@@ -12,6 +14,13 @@ export interface StartTerminalData {
   requestId: number
   data: string
 }
+
+/**
+ * Ergebnis von `terminal.attach`. `attached: false`: ohne Fehler nicht
+ * angehängt, weil ein anderes Fenster die Session offen, reserviert oder
+ * fortgesetzt hat, oder die Seite beim Warten neu lud.
+ */
+export type AttachSessionResult = { ok: true; attached: boolean } | { ok: false; failure: Failure }
 
 /** Ausgabe aus dem Terminal einer Session. */
 export interface TerminalData {

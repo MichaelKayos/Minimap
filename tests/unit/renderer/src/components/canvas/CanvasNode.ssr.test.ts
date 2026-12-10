@@ -1,10 +1,10 @@
 import { defineComponent, h, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import type { CanvasNode } from '../../../../../../src/shared/canvas/model'
-import type { FilePreview } from '../../../../../../src/shared/explorer'
-import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/composables/use-canvas-context'
+import type { CanvasNode } from '@src/shared/canvas/model'
+import type { FilePreview } from '@src/shared/explorer'
+import { canvasContextKey, type CanvasContext } from '@src/renderer/src/composables/use-canvas-context'
 import { renderHtml } from '../render.testutil'
-import CanvasNodeView from '../../../../../../src/renderer/src/components/canvas/CanvasNode.vue'
+import CanvasNodeView from '@src/renderer/src/components/canvas/CanvasNode.vue'
 
 // Griffe und Anschlüsse brauchen eine laufende Vue Flow; hier zeigen sie nur, was sie bekommen.
 vi.mock('@xyflow/vue', () => {

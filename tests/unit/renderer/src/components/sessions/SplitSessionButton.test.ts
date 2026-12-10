@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SplitSessionButton from '../../../../../../src/renderer/src/components/sessions/SplitSessionButton.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { View } from '@src/renderer/src/frame/view-history'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SplitSessionButton from '@src/renderer/src/components/sessions/SplitSessionButton.vue'
 
 const base: View = openView({ kind: 'session', id: 'a', reading: false })
 

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { liveJobAttachId } from '../../../../../src/main/adapters/claude-data/jobs'
+import { liveJobAttachId } from '@src/main/adapters/claude-data/jobs'
 
 describe('liveJobAttachId', () => {
   const sessionId = '7be53172-d72c-4dd8-82d2-b5d0a6ad760c'

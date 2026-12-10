@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkNamesTarget, textInRange } from '../../../../../src/renderer/src/terminal/terminal-links'
+import { linkNamesTarget, textInRange } from '@src/renderer/src/terminal/terminal-links'
 
 describe('Links im Terminal (A2)', () => {
   it('öffnet direkt, wenn der Text das Ziel ist', () => {

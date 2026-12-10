@@ -1,3 +1,9 @@
+/**
+ * Die Messpunkte eines Terminals für die Aufzeichnung (Diagnose): erste Ausgabe
+ * und Ruhe des Bildschirms ab dem Start, Größenänderungen je Sekunde und die Zeit
+ * vom Beenden bis zum Ende des Prozesses. `terminal-runtime.ts` meldet ihr seine
+ * Ereignisse; ohne laufende Aufzeichnung kostet es nichts.
+ */
 import { timingSink } from '../../shared/util/timing'
 import { settleDetector } from '../../shared/screen-settle'
 

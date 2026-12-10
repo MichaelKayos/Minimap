@@ -9,7 +9,7 @@ import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { isEpicId } from '../../../../shared/workflow/config'
-import { epicOptions, NEW_EPIC, type EpicChoice } from './epic-field'
+import { epicOptions, NEW_EPIC, type EpicChoice } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 
 const choice = defineModel<EpicChoice>({ required: true })

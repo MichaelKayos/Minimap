@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { writeJsonFile } from '../../../../../src/main/adapters/app-data/json-file'
+import { writeJsonFile } from '@src/main/adapters/app-data/json-file'
 
 // `rename` lässt sich so scheitern lassen, wie es nur Windows tut (Datei gehalten).
 vi.mock('node:fs', async (original) => {

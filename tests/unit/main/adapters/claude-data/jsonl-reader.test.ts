@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import summaryCases from '../../../../../fixtures/claude-data/expected/summary.json'
-import lines from '../../../../../fixtures/claude-data/lines.json'
-import { readTranscriptSummary, summarizeTranscript } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
+import summaryCases from '@fixtures/claude-data/expected/summary.json'
+import lines from '@fixtures/claude-data/lines.json'
+import { readTranscriptSummary, summarizeTranscript } from '@src/main/adapters/claude-data/jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
 

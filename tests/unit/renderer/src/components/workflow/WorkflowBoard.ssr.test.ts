@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(

@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useExplorerStore } from '../../stores/explorer'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const workflow = useWorkflowStore()
 const explorer = useExplorerStore()

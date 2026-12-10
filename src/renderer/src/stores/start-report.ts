@@ -13,7 +13,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../app/api'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 
 /** Jetzt in Millisekunden seit 1970, so genau wie die Zeitachse der Seite. */
 const epochNow = (): number => performance.timeOrigin + performance.now()

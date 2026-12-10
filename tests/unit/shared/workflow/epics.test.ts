@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  featureEpic,
-  featureSpecMarkdown,
-  newEpicId,
-  setSpecEpic,
-  unlistedEpicIds
-} from '../../../../src/shared/workflow/epics'
-import { featureInfo } from '../../../../src/shared/workflow/markdown'
+import { featureEpic, featureSpecMarkdown, newEpicId, setSpecEpic, unlistedEpicIds } from '@src/shared/workflow/epics'
+import { featureInfo } from '@src/shared/workflow/markdown'
 import { feature } from '../../builders'
 
 const epics = [

@@ -6,10 +6,10 @@
  */
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from '../app/api'
-import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../shell/history-keys'
-import { layoutOf, terminalOf } from '../shell/main-view'
-import { leavingPanes, paneById, type Content } from '../shell/layout'
-import { refresh, resolveWith, type Resolve } from '../shell/layout-memory'
+import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../frame/history-keys'
+import { layoutOf, terminalOf } from '../frame/main-view'
+import { leavingPanes, paneById, type Content } from '../frame/layout'
+import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
 import { useDragStore } from '../stores/drag'
 import { useLeaveGuardsStore } from '../stores/leave-guards'
 import { useSessionsStore } from '../stores/sessions'
@@ -17,7 +17,7 @@ import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStore } from '../stores/workflow'
-import { contentsOf, historyView, viewKey, type View } from '../shell/view-history'
+import { contentsOf, historyView, viewKey, type View } from '../frame/view-history'
 import { useWindowKey } from './use-window-key'
 
 export function useViewHistory(): void {

@@ -1,0 +1,40 @@
+# 42: Shell öffnen: „Neues Terminal“ startet eine Shell als Kachel
+
+**What to build:** Der Knopf „Neues Terminal“ in der Karte „Neue Session“ öffnet eine Shell im Wurzelordner der Umgebung als Kachel im Raster, mit Fokus in der Shell und dem Zustand *offen* als Wort.
+
+**Type:** task
+
+**Blocked by:** 41, 35, app-rahmen/39
+
+**Status:** needs-triage
+
+Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
+
+## Entwurf
+
+- Karte: `src/renderer/src/components/sessions/NewSessionCard.vue`, dritter Knopf in `.new-actions`, ohne `:disabled="!!startup.sessionBlock"`.
+- Die Shell läuft wie die Terminals der Sessions über den PTY-Port (unter Windows im PTY-Helfer) und gehört dem Fenster-Bereich (`WindowScope`).
+- Shell: Windows `pwsh`, wenn auf dem `PATH`, sonst `powershell`; Unix `$SHELL` als Login-Shell (`-l`). Umgebung bereinigt wie für `claude` (`terminal/06`), ohne Claude-Zusätze.
+- Eine Shell ist keine `Session`: eigener Typ im Renderer-Store, damit Status-Zähler, Filter, Benachrichtigungen, Kosten und der Canvas sie nicht sehen.
+
+## Abnahmekriterien
+
+- [ ] „Neues Terminal“ steht als ruhiger Knopf in der Karte und ist auch an, solange Claude Code nicht bereit oder nicht installiert ist.
+- [ ] Ein Klick öffnet eine Shell-Kachel im Raster (nach Reihenfolge der Erstellung), so wie eine neue Session sich öffnet; die Schreibmarke steht sofort in der Shell, ohne Start-Schritte.
+- [ ] Die Shell startet im Wurzelordner der Umgebung mit der festen Shell je System als absolutem Pfad, mit den Rückfällen aus Entscheidung 5 (Test für die Wahl der Shell, auch `$SHELL` leer oder `/bin/false`).
+- [ ] Die Umgebung ist auf allen Systemen bereinigt wie in Entscheidung 13: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE`, fremde Terminal-Kennungen; mit `TERM`, `COLORTERM` und Locale-Rückfall (Test je System).
+- [ ] Die Ausgabe einer Shell unter Last (`yes`, große Datei ausgeben) lässt Fenster und andere Kacheln bedienbar; gemessen und im Ticket vermerkt, bei Bedarf mit Bestätigung der Ausgabe (100 000 / 5 000 Zeichen, siehe Research Nr. 5 und `terminal/21`).
+- [ ] Mit 20 Kacheln, darunter Shells, bleibt macOS unter der Grenze der WebGL-Kontexte (E2E, ADR 0003).
+- [ ] Die Kachel zeigt den Zustand *offen* als Wort und keinen Ort; sie ist sichtbar als Terminal gekennzeichnet, nicht als Session.
+- [ ] Shells erscheinen in keinem Status-Zähler, Filter, keiner Benachrichtigung, keinen Kosten und nicht auf dem Canvas (Test).
+- [ ] Die Shell öffnet wie in Entscheidung 22: in einem neuen Feld neben dem aktiven, ein leeres aktives Feld füllt sie, ohne Anordnung im Vollbild. Sie steht in höchstens einem Feld.
+- [ ] Die Kopfzeile des Feldes zeigt Terminal-Zeichen, Titel, *offen* als Wort, Shell und Startordner (Entscheidung 21).
+- [ ] Das leere Feld bietet „Neues Terminal“.
+- [ ] Steht die Shell in einem Feld, trägt ihre Kachel „in der Anordnung“.
+- [ ] Texte auf Deutsch und Englisch („Neues Terminal“ / „New terminal“, „offen“ / „open“).
+- [ ] `npm run check` und `npm run quality:change` grün.
+
+## Comments
+
+- 2026-12-09, angelegt aus dem Grilling zur Shell. `terminal/25` ist Voraussetzung, weil eine Shell mit Dev-Server sonst beim Schließen Waisen hinterlässt.
+- 2026-12-10: `terminal/25` blockiert dieses Ticket nicht mehr, nur noch 43: Erst das Schließen braucht das Beenden des ganzen Baums.

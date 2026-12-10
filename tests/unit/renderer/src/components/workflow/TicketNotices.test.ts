@@ -1,11 +1,11 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { PendingChange } from '../../../../../../src/renderer/src/components/workflow/ticket-view'
-import TicketNotices from '../../../../../../src/renderer/src/components/workflow/TicketNotices.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { PendingChange } from '@src/renderer/src/workflow/ticket-view'
+import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 
 const two = standardTickets()[1]!
 let pinia: Pinia

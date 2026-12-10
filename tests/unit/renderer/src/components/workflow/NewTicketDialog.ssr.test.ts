@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
+import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 
 const titles = {
   inbox: 'Eingang',

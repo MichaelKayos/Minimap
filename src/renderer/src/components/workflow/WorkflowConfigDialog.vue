@@ -26,12 +26,12 @@ import {
 } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { latest } from '../../shell/latest'
-import { errorText } from '../../shell/readable-error'
+import { latest } from '../../util/latest'
+import { errorText } from '../../errors/readable-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import ConfigColumnList from './ConfigColumnList.vue'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
@@ -55,8 +55,8 @@ import {
   setMappingOf,
   tabAfterKey,
   type ConfigTab
-} from './config-dialog'
-import { footerNote, isDirty } from './config-form'
+} from '../../workflow/config-dialog'
+import { footerNote, isDirty } from '../../workflow/config-form'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTextEdit, TEXT_COMMIT_MS } from '../../../../../src/renderer/src/composables/use-text-edit'
+import { createTextEdit, TEXT_COMMIT_MS } from '@src/renderer/src/composables/use-text-edit'
 
 /** Ein Textfeld mit Uhr zum Weiterdrehen; `texts` ist, was im Dokument steht. */
 function setup(texts: Record<string, string>) {

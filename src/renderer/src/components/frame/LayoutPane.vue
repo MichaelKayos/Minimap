@@ -10,17 +10,17 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, w
 import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
-import type { Pane } from '../../shell/layout'
-import { fileOf, readingOf, terminalOf } from '../../shell/main-view'
+import type { Pane } from '../../frame/layout'
+import { fileOf, readingOf, terminalOf } from '../../frame/main-view'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import { unfinishedBuild } from '../../shell/workspace-view'
-import FilePreview from '../explorer/FilePreview.vue'
+import { unfinishedBuild } from '../../frame/workspace-view'
+import FilePreview from '../preview/FilePreview.vue'
 import PaneDropZones from './PaneDropZones.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
-import ReadingView from '../explorer/ReadingView.vue'
+import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))

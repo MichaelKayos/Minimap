@@ -2,16 +2,16 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reportError } from '../../../../../src/renderer/src/shell/report-error'
-import type { Layout } from '../../../../../src/renderer/src/shell/layout'
-import { useLayoutMemoryStore } from '../../../../../src/renderer/src/stores/layout-memory'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { MAX_STORED_PANES, type StoredLayout } from '../../../../../src/shared/contract/stored-layout'
+import { reportError } from '@src/renderer/src/errors/report-error'
+import type { Layout } from '@src/renderer/src/frame/layout'
+import { useLayoutMemoryStore } from '@src/renderer/src/stores/layout-memory'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { MAX_STORED_PANES, type StoredLayout } from '@src/shared/contract/stored-layout'
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
 
-vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
 const remembered: StoredLayout = {
   root: {

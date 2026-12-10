@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { isFolder, resolveFolder } from '../../../../src/main/environment/folders'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { isFolder, resolveFolder } from '@src/main/environment/folders'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 // Unter Windows brauchen Ordner-Verweise Junctions; die Fälle mit Verweisen laufen dort als Junction.
 const linkType = process.platform === 'win32' ? 'junction' : 'dir'

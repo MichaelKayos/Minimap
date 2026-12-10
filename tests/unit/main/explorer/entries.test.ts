@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { listFolders, resolveFolder } from '../../../../src/main/environment/folders'
-import { readEntries, resolveEntry } from '../../../../src/main/explorer/entries'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { listFolders, resolveFolder } from '@src/main/environment/folders'
+import { readEntries, resolveEntry } from '@src/main/explorer/entries'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const windows = process.platform === 'win32'
 

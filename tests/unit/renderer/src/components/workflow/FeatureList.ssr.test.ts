@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket, WorkflowSnapshot } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket, WorkflowSnapshot } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 
 const titles = {
   inbox: 'Eingang',

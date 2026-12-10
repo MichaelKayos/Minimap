@@ -1,7 +1,7 @@
 // Die Bildschirme stammen aus `claude attach` (2.1.326), gekürzt auf unten.
 import { describe, expect, it } from 'vitest'
-import type { ScreenRow, TerminalScreen } from '../../../../src/shared/terminal'
-import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from '../../../../src/shared/rename/prompt-screen'
+import type { ScreenRow, TerminalScreen } from '@src/shared/terminal'
+import { holdsCommand, showsEmptyInput, showsEmptyPrompt } from '@src/shared/rename/prompt-screen'
 
 /** `dim` ist eine Zeile, deren Teil ab `from` schwach gedruckt ist. */
 const dim = (text: string, from = 0): ScreenRow => ({

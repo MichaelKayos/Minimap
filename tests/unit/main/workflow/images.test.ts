@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { MAX_TICKET_IMAGE_BYTES } from '../../../../src/shared/workflow/model'
-import { readTicketImage } from '../../../../src/main/workflow/images'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { MAX_TICKET_IMAGE_BYTES } from '@src/shared/workflow/model'
+import { readTicketImage } from '@src/main/workflow/images'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
 const ticket = '.scratch/a/issues/01-bug.md'

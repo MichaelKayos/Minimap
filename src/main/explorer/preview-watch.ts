@@ -85,37 +85,44 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-const previews = new WindowPart<PreviewsOfWindow>()
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createPreviewWatch() {
+  const previews = new WindowPart<PreviewsOfWindow>()
 
-/**
- * Ab jetzt zeigt dieses Feld des Fensters die Vorschau der Datei, ohne `entry`
- * keine: Dann endet sein Wächter, etwa weil das Feld schließt. Ihr Inhalt kommt
- * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
- */
-export function showPreview(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  slot: PaneId,
-  entry: string | undefined,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
-): void {
-  const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
-  slots.get(slot)?.()
-  slots.delete(slot)
-  if (entry === undefined) return
-  slots.set(
-    slot,
-    watchPreview(
-      files,
-      environmentPath,
-      entry,
-      (preview) => {
-        const update: PreviewUpdate = { slot, path: entry, preview }
-        publish(contents, contract.update, update)
-      },
-      log
+  /**
+   * Ab jetzt zeigt dieses Feld des Fensters die Vorschau der Datei, ohne `entry`
+   * keine: Dann endet sein Wächter, etwa weil das Feld schließt. Ihr Inhalt kommt
+   * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
+   */
+  function showPreview(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    slot: PaneId,
+    entry: string | undefined,
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
+    slots.get(slot)?.()
+    slots.delete(slot)
+    if (entry === undefined) return
+    slots.set(
+      slot,
+      watchPreview(
+        files,
+        environmentPath,
+        entry,
+        (preview) => {
+          const update: PreviewUpdate = { slot, path: entry, preview }
+          publish(contents, contract.update, update)
+        },
+        log
+      )
     )
-  )
+  }
+
+  return { showPreview }
 }
+
+export type PreviewWatch = ReturnType<typeof createPreviewWatch>

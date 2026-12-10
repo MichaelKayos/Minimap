@@ -8,7 +8,7 @@ import {
   searchFoldersOf,
   shimTargetOf,
   type ClaudeLaunch
-} from '../../../../../src/main/adapters/platform/win32-launch'
+} from '@src/main/adapters/platform/win32-launch'
 
 /** Die Regeln als Daten, auch für eine zweite Implementierung (technik/93). Pfade sind Windows-Text. */
 interface Rules {

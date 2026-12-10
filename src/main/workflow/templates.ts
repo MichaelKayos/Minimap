@@ -28,7 +28,7 @@ import {
 } from '../../shared/workflow/templates'
 import type { EnvironmentFiles, TextVersion, UpdateOptions } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import { checkReference, writeOutcome, type WriteOutcome } from './write-queue'
+import { checkReference, writeOutcome, type WriteOutcome } from './entries'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore = { origin: 'repo'; environmentPath: string } | { origin: 'local'; folder: string }

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { timeOperation } from '../../../../../src/shared/util/timing'
+import { timeOperation } from '@src/shared/util/timing'
 
 const electron = { userData: '' }
 vi.mock('electron', () => ({
@@ -20,7 +20,7 @@ vi.mock('electron', () => ({
 const log = { error: vi.fn(), info: vi.fn() }
 
 import { contentTracing } from 'electron'
-import { electronDiagnostics } from '../../../../../src/main/adapters/electron/diagnostics'
+import { electronDiagnostics } from '@src/main/adapters/electron/diagnostics'
 
 const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } =
   electronDiagnostics(

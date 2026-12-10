@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import { startFileDrag, startSessionDrag } from '../../../../../../src/renderer/src/explorer/file-drag'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import EdgeDropZones from '../../../../../../src/renderer/src/components/frame/EdgeDropZones.vue'
-import PaneDropZones from '../../../../../../src/renderer/src/components/frame/PaneDropZones.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
+import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
 
 function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   const pinia = createPinia()

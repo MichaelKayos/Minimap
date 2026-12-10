@@ -3,8 +3,8 @@
  * brauchbaren Vorgaben, die der Test nur an der Stelle überschreibt, auf die es
  * ankommt.
  */
-import { activate, single, split, type Content } from '../../src/renderer/src/shell/layout'
-import type { View } from '../../src/renderer/src/shell/view-history'
+import { activate, single, split, type Content } from '../../src/renderer/src/frame/layout'
+import type { View } from '../../src/renderer/src/frame/view-history'
 import type { Session } from '../../src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflow/model'
 

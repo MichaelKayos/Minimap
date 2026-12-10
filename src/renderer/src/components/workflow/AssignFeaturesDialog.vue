@@ -10,10 +10,10 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from './assign-features'
+import AppIcon from '../ui/AppIcon.vue'
+import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from '../../workflow/assign-features'
 import './choice-list.css'
-import { visibleFeatures } from './feature-list'
+import { visibleFeatures } from '../../workflow/feature-list'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ epicId: string }>()

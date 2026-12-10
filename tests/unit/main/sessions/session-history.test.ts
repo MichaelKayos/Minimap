@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { historyInEnvironment } from '../../../../src/main/sessions/session-history'
+import { historyInEnvironment } from '@src/main/sessions/session-history'
 
 describe('Verlauf nur aus der eigenen Umgebung (A17)', () => {
   const history = [{ kind: 'message' as const, role: 'user' as const, text: 'Hallo' }]

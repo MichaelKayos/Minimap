@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
 
 let store: ReturnType<typeof useEditingStore>
 beforeEach(() => {

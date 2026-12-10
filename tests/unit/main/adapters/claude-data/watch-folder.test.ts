@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileWatch, WatchEvent, WatchRule } from '../../../../../src/main/ports/file-watcher'
-import { fakeFileWatcher, type FakeFileWatcher } from '../../../../fakes/file-watcher'
-import { watchFolder } from '../../../../../src/main/adapters/claude-data/watch-folder'
+import type { FileWatch, WatchEvent, WatchRule } from '@src/main/ports/file-watcher'
+import { fakeFileWatcher, type FakeFileWatcher } from '@tests/fakes/file-watcher'
+import { watchFolder } from '@src/main/adapters/claude-data/watch-folder'
 
 let root: string
 /** Der Wächter, von Hand bedient: `ready` meldet der Test selbst. */

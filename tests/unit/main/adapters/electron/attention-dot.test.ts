@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ nativeImage: { createFromBitmap: vi.fn(() => ({})) } }))
 
-const { dotBitmap } = await import('../../../../../src/main/adapters/electron/attention-dot')
+const { dotBitmap } = await import('@src/main/adapters/electron/attention-dot')
 
 describe('Punkt für das Symbol', () => {
   it('malt einen Kreis in der Farbe, außen durchsichtig, als BGRA', () => {

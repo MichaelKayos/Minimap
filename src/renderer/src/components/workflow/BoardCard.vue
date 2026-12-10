@@ -14,7 +14,7 @@ import BoardHint from './BoardHint.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, showKind as showKindOf } from './board-view'
+import { canWorkOn, hintsOf, showKind as showKindOf } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()

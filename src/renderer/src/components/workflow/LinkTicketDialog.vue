@@ -7,7 +7,7 @@
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
-import { anyOpenTicket, firstLinkable, linkGroups } from './link-ticket'
+import { anyOpenTicket, firstLinkable, linkGroups } from '../../workflow/link-ticket'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ sessionId: string }>()

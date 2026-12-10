@@ -3,7 +3,8 @@
  * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
  */
 import type { AppFiles, SystemHost } from '../../host'
-import type { AutoSave } from '../../explorer'
+import type { AutoSave, CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
+import type { BranchWatch, GitCheckoutWatch } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
@@ -69,6 +70,13 @@ export interface RouteDependencies {
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
+  /** Was ein Fenster höchstens einmal hat, je Zusammenbau eigens gebaut (technik/177). */
+  explorers: ExplorerWatch
+  previews: PreviewWatch
+  canvases: CanvasWatch
+  searches: FileSearch
+  branches: BranchWatch
+  checkouts: GitCheckoutWatch
   system: SystemHost
   /** Kontextmenüs (Port `MenuHost`, technik/169). */
   menus: MenuHost
@@ -132,12 +140,22 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         menus: parts.menus,
         claudeReady: parts.claudeReady.ready,
         scopeOf,
+        explorers: parts.explorers,
         log
       }),
-      routeGit(router, gitFiles, gitCli, registry, scopeOf),
-      routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
-      routeCanvas(router, files, registry, scopeOf, log),
-      routeSearch(router, files, registry, scopeOf, log),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts),
+      routePreview(router, {
+        host,
+        files,
+        registry,
+        system,
+        autoSave: parts.autoSave,
+        scopeOf,
+        previews: parts.previews,
+        log
+      }),
+      routeCanvas(router, files, registry, scopeOf, log, parts.canvases),
+      routeSearch(router, files, registry, scopeOf, log, parts.searches),
       routeWorkflow(router, {
         files,
         board: parts.board,

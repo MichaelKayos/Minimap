@@ -12,7 +12,7 @@ import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
 import { m } from '../../composables/use-i18n'
-import { errorText } from '../../shell/readable-error'
+import { errorText } from '../../errors/readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
@@ -29,12 +29,12 @@ import {
   terminalKeysFor,
   type TerminalAction
 } from '../../terminal/terminal-keys'
-import { isComplete } from '../../start/start-steps'
+import { isComplete } from '../../sessions/start-steps'
 import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und
@@ -412,18 +412,24 @@ async function attach(): Promise<void> {
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
     resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
-    const attached = await api.terminal.attach({ sessionId, size })
-    await settleAttach(sessionId, attached)
+    const result = await api.terminal.attach({ sessionId, size })
+    if (result.ok) await settleAttach(sessionId, result.attached)
+    else attachFailed(sessionId, result.failure.message)
   } catch (error) {
-    store.attachDone(turn)
-    if (attachFollowUp('failed', unmounted) === 'nothing') return
-    setAttachState('ended')
-    screen.dispose()
-    const message = m().environment.terminal.openFailed(errorText(error))
-    failBeforeShown(message)
-    terminal.write(`${toBottomLine}${message}`)
-    store.fail(sessionId)
+    attachFailed(sessionId, errorText(error))
   }
+}
+
+/** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
+function attachFailed(sessionId: string, reason: string): void {
+  store.attachDone(turn)
+  if (attachFollowUp('failed', unmounted) === 'nothing') return
+  setAttachState('ended')
+  screen.dispose()
+  const message = m().environment.terminal.openFailed(reason)
+  failBeforeShown(message)
+  terminal.write(`${toBottomLine}${message}`)
+  store.fail(sessionId)
 }
 
 /** Tastatur nur im Vollbild. */

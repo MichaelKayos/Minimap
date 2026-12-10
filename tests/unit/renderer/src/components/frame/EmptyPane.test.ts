@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import EmptyPane from '../../../../../../src/renderer/src/components/frame/EmptyPane.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import EmptyPane from '@src/renderer/src/components/frame/EmptyPane.vue'
 
 /** Eine Datei in `p1`, rechts daneben das leere Feld `p2`, aktiv ist `p1`. */
 function mountEmpty() {

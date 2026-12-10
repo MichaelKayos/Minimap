@@ -5,7 +5,7 @@
  * alles, wie es ist; der Knopf zum Bestätigen hat den Fokus.
  */
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 defineProps<{ title: string; text: string; confirm: string; icon: 'check' | 'archive' }>()

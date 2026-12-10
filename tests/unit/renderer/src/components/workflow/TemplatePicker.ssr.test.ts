@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
-import type { SessionTemplate } from '../../../../../../src/shared/workflow/templates'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import type { PromptSubject } from '@src/shared/workflow/prompt'
+import type { SessionTemplate } from '@src/shared/workflow/templates'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import TemplatePicker from '../../../../../../src/renderer/src/components/workflow/TemplatePicker.vue'
+import TemplatePicker from '@src/renderer/src/components/workflow/TemplatePicker.vue'
 
 const titles = {
   inbox: 'Eingang',

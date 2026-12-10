@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { rateLimit } from '../../../../src/main/diagnostics/rate-limit'
-import { errorLine, folderLog, logUncaught, uiErrorReporter } from '../../../../src/main/diagnostics/logger'
+import { rateLimit } from '@src/main/diagnostics/rate-limit'
+import { errorLine, folderLog, logUncaught, uiErrorReporter } from '@src/main/diagnostics/logger'
 
 let folder: string
 

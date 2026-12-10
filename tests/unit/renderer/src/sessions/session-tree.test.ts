@@ -17,7 +17,7 @@ import {
   type TreeInput,
   type TreeNode,
   type TreeSession
-} from '../../../../../src/renderer/src/sessions/session-tree'
+} from '@src/renderer/src/sessions/session-tree'
 
 const NOW = 1_000_000_000_000
 

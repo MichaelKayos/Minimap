@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
-import SidePanel from '../../../../../../src/renderer/src/components/frame/SidePanel.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {

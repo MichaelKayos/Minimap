@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import { setShare, split, type Layout } from '../../../../../../src/renderer/src/shell/layout'
-import { arrange, type DividerBox } from '../../../../../../src/renderer/src/sessions/split-view'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SplitDivider from '../../../../../../src/renderer/src/components/frame/SplitDivider.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import { setShare, split, type Layout } from '@src/renderer/src/frame/layout'
+import { arrange, type DividerBox } from '@src/renderer/src/sessions/split-view'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SplitDivider from '@src/renderer/src/components/frame/SplitDivider.vue'
 
 const sharesOf = (layout: Layout | undefined): number[] | undefined =>
   layout?.root.kind === 'split' ? layout.root.shares : undefined

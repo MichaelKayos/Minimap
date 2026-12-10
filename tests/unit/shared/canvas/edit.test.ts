@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasEdge, CanvasNode } from '../../../../src/shared/canvas/model'
+import type { CanvasDoc, CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
 import {
   addEdge,
   addNode,
@@ -13,7 +13,7 @@ import {
   setEdgeStyle,
   setNodeFields,
   setNodeStyle
-} from '../../../../src/shared/canvas/edit'
+} from '@src/shared/canvas/edit'
 
 function node(id: string, extra: Record<string, unknown> = {}): CanvasNode {
   return { id, type: 'text', x: 0, y: 0, width: 100, height: 50, text: id, ...extra }

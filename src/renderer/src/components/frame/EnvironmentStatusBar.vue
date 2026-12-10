@@ -6,10 +6,10 @@
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { checkoutParts } from '../../shell/checkout-parts'
+import { checkoutParts } from '../../frame/checkout-parts'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
-import AppIcon from './AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ path: string }>()
 

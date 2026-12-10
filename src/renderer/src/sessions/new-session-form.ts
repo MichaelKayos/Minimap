@@ -1,5 +1,5 @@
 import type { Effort, Model, NewSessionRequest, PermissionMode } from '../../../shared/new-session'
-import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
+import type { DialogPreset, TicketLink } from './dialog-preset'
 
 /** Die Eingaben des Dialogs; `''` steht in jeder Auswahl für „Standard“. */
 export interface NewSessionInput {

@@ -2,14 +2,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { Session } from '../../../../../src/shared/session'
-import type { EditGuard } from '../../../../../src/renderer/src/explorer/edit-guard'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
+import type { Session } from '@src/shared/session'
+import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -85,30 +85,21 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
     await store.showFile('a.txt')
   })
 
-  it('ohne Änderungen wechselt die Datei, ohne zu fragen', async () => {
+  it('ohne Änderungen öffnet die Datei, ohne zu fragen', async () => {
     editing.register('p1', dirty('a.txt', false))
     await store.showFile('b.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
   })
 
-  it('mit Änderungen fragt es, und „Abbrechen“ lässt die Datei stehen', async () => {
+  it('mit Änderungen fragt es nicht: Die andere Datei bekommt ein neues Feld, die geänderte bleibt in ihrem (terminal/35)', async () => {
     const guard = dirty('a.txt')
     editing.register('p1', guard)
-    const shown = store.showFile('b.txt')
-    await answer('cancel')
-    await shown
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(guard.save).not.toHaveBeenCalled()
-  })
-
-  it('mit „Verwerfen“ wechselt die Datei, ohne zu schreiben', async () => {
-    const guard = dirty('a.txt')
-    editing.register('p1', guard)
-    const shown = store.showFile('b.txt')
-    await answer('discard')
-    await shown
+    await store.showFile('b.txt')
+    await settle()
+    expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
     expect(guard.save).not.toHaveBeenCalled()
   })
 
@@ -126,39 +117,38 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
     editing.register('p1', dirty('a.txt'))
   })
 
-  it('Strg+P: Eine Session zu öffnen fragt, „Abbrechen“ bleibt bei der Datei', async () => {
-    const opened = store.open('s')
-    await answer('cancel')
-    await opened
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(mainView.activeTerminal).toBeUndefined()
-  })
-
-  it('Strg+P: „Verwerfen“ öffnet die Session', async () => {
-    const opened = store.open('s')
-    await answer('discard')
-    await opened
+  it('eine Session zu öffnen fragt nicht: Sie bekommt ein neues Feld, die Datei bleibt (terminal/35)', async () => {
+    await store.open('s')
+    await settle()
+    expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
-    expect(mainView.activeFile).toBeUndefined()
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
   })
 
-  it('der Wechsel in der Leiste fragt ebenso, für ein Terminal wie für die Leseansicht', async () => {
-    const terminal = store.switchSession(running('s'))
-    await answer('cancel')
-    await terminal
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(mainView.activeTerminal).toBeUndefined()
+  /** Es fragte nichts, und die geänderte Datei steht noch in ihrem Feld. */
+  async function fileStays(): Promise<void> {
+    await settle()
+    expect(asked()).toBe(false)
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
+  }
 
-    const reading = store.openSession(ended('h'))
-    await answer('cancel')
-    await reading
-    expect(mainView.activeReading).toBeUndefined()
-    expect(mainView.activeFile).toBe('a.txt')
+  it('der Wechsel in der Leiste zu einem Terminal fragt nicht (terminal/35)', async () => {
+    await store.switchSession(running('s'))
+    expect(mainView.activeTerminal).toBe('s')
+    await fileStays()
+  })
 
-    const switched = store.switchSession(ended('h'))
-    await answer('discard')
-    await switched
+  it('die Leseansicht fragt nicht (terminal/35)', async () => {
+    await store.openSession(ended('h'))
     expect(mainView.activeReading).toBe('h')
+    await fileStays()
+  })
+
+  it('der Wechsel in der Leiste zu einer Leseansicht fragt nicht (terminal/35)', async () => {
+    await store.switchSession(ended('g'))
+    expect(mainView.activeReading).toBe('g')
+    expect(mainView.panes).toHaveLength(2)
+    await fileStays()
   })
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
@@ -205,32 +195,35 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(asked()).toBe(false)
   })
 
-  it('„Neue Session“ verlässt beide Hälften: „Abbrechen“ startet nichts', async () => {
-    const started = newSessions.startNewSession()
-    await answer('cancel')
-    await settle()
-    expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(besidePath()).toBe('d.txt')
-    void started
-  })
-
-  it('„Neue Session“ nach „Verwerfen“ startet', async () => {
-    const started = newSessions.startNewSession()
-    await answer('discard')
-    await started
+  it('„Neue Session“ verlässt kein Feld: Sie startet ohne Rückfrage im neuen Feld, die Datei bleibt (terminal/35)', async () => {
+    await newSessions.startNewSession()
+    expect(asked()).toBe(false)
     expect(api.newSession.start).toHaveBeenCalledOnce()
+    expect(besidePath()).toBe('d.txt')
+    expect(mainView.activeTerminal).toBe('neu')
   })
 
-  it('der Dialog „Neue Session“ lässt die Anordnung stehen; erst der Start fragt (app-rahmen/39)', async () => {
+  it('der Dialog „Neue Session“ lässt die Anordnung stehen, auch der Start fragt nicht (terminal/35)', async () => {
     newSessions.openDialog()
     expect(dialogs.dialogOpen).toBe(true)
-    expect(asked()).toBe(false)
-    expect(besidePath()).toBe('d.txt')
     newSessions.submitDialog({ prompt: 'los' } as never)
-    await answer('cancel')
     await settle()
-    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(asked()).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledOnce()
     expect(besidePath()).toBe('d.txt')
+  })
+
+  it('will Claude Code eine Bestätigung, geht der Start ins Vollbild, ohne zu fragen: Die Anordnung mit der geänderten Datei bleibt hinter dem Raster', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'workspace-trust', message: 'vertrauen?' } })
+    await newSessions.startNewSession()
+    await settle()
+    expect(asked()).toBe(false)
+    expect(mainView.view.kind).toBe('starting')
+    // Das neue, leere Feld für den Start geht wieder; die Datei bleibt mit ihren Änderungen.
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'c.txt' },
+      { kind: 'file', path: 'd.txt' }
+    ])
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import StopQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/StopQuestionDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import StopQuestionDialog from '@src/renderer/src/components/dialogs/StopQuestionDialog.vue'
 
 const question = { requestId: 1, message: 'Session „Alpha“ beenden?', detail: 'Die Unterhaltung bleibt erhalten.' }
 

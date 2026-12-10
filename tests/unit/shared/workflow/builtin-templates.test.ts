@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Language } from '../../../../src/shared/i18n'
-import { builtinTemplateIds, builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import {
-  defaultBoardPrompts,
-  defaultFeaturePrompts,
-  defaultPrompts,
-  fillPrompt
-} from '../../../../src/shared/workflow/prompt'
+import type { Language } from '@src/shared/i18n'
+import { builtinTemplateIds, builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, fillPrompt } from '@src/shared/workflow/prompt'
 import {
   defaultFor,
   parseTemplate,
@@ -15,7 +10,7 @@ import {
   templateEntries,
   templatesFor,
   type SessionTemplate
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
 
 const titles = {
   inbox: 'Eingang',

@@ -10,7 +10,7 @@ import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
-import MarkedText from '../explorer/MarkedText.vue'
+import MarkedText from './MarkedText.vue'
 
 const props = defineProps<{
   row: TreeRow<Session>

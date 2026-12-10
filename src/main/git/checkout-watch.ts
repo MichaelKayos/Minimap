@@ -117,25 +117,27 @@ class CheckoutOfWindow implements Disposable {
   }
 }
 
-const checkouts = new WindowPart<CheckoutOfWindow>()
+/** Der Zustand des Checkouts je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createCheckoutWatch() {
+  const checkouts = new WindowPart<CheckoutOfWindow>()
 
-/** Ab jetzt zeigt das Fenster den Zustand des Checkouts der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitCheckout(
-  environmentPath: string,
-  contents: Page,
-  scopeOf: ScopeOf,
-  sources: CheckoutSources
-): void {
-  const scope = scopeOf(contents)
-  const watcher = checkouts.of(scope, () => new CheckoutOfWindow())
-  watcher.dispose()
-  // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
-  if (!scope.alive) return
-  watcher.watch = watchCheckout(environmentPath, (checkout) => publish(contents, git.checkout, checkout), sources)
+  /** Ab jetzt zeigt das Fenster den Zustand des Checkouts der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
+  function showGitCheckout(environmentPath: string, contents: Page, scopeOf: ScopeOf, sources: CheckoutSources): void {
+    const scope = scopeOf(contents)
+    const watcher = checkouts.of(scope, () => new CheckoutOfWindow())
+    watcher.dispose()
+    // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
+    if (!scope.alive) return
+    watcher.watch = watchCheckout(environmentPath, (checkout) => publish(contents, git.checkout, checkout), sources)
+  }
+
+  /** Der Branch des Fensters wechselte: Der Zustand gilt nicht mehr, gleich nachsehen. */
+  function refreshGitCheckout(contents: Page, scopeOf: ScopeOf): void {
+    const scope = scopeOf(contents)
+    checkouts.find(scope)?.watch?.now()
+  }
+
+  return { showGitCheckout, refreshGitCheckout }
 }
 
-/** Der Branch des Fensters wechselte: Der Zustand gilt nicht mehr, gleich nachsehen. */
-export function refreshGitCheckout(contents: Page, scopeOf: ScopeOf): void {
-  const scope = scopeOf(contents)
-  checkouts.find(scope)?.watch?.now()
-}
+export type GitCheckoutWatch = ReturnType<typeof createCheckoutWatch>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { gitCliOn } from '../../../../../src/main/adapters/git-cli/git-cli'
+import { gitCliOn } from '@src/main/adapters/git-cli/git-cli'
 
 describe('gitCliOn', () => {
   const ok = { stdout: '', stderr: '', exitCode: 0 }

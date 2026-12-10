@@ -19,7 +19,7 @@ import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
-import { refreshGitCheckout } from './checkout-watch'
+import type { GitCheckoutWatch } from './checkout-watch'
 import { poll } from '../../shared/util/follow'
 
 /** So oft sieht die App nach dem Branch, solange sich etwas ändert. */
@@ -56,22 +56,29 @@ class BranchOfWindow implements Disposable {
   }
 }
 
-const branches = new WindowPart<BranchOfWindow>()
+/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createBranchWatch(checkouts: Pick<GitCheckoutWatch, 'refreshGitCheckout'>) {
+  const branches = new WindowPart<BranchOfWindow>()
 
-/** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
-  const scope = scopeOf(contents)
-  const watcher = branches.of(scope, () => new BranchOfWindow())
-  watcher.dispose()
-  // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
-  if (!scope.alive) return
-  watcher.close = watchGitBranch(
-    environmentPath,
-    (branch) => {
-      publish(contents, git.branch, branch ?? null)
-      // Neuer Branch, neuer Zustand: nicht auf den nächsten Abstand warten.
-      refreshGitCheckout(contents, scopeOf)
-    },
-    files
-  )
+  /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
+  function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
+    const scope = scopeOf(contents)
+    const watcher = branches.of(scope, () => new BranchOfWindow())
+    watcher.dispose()
+    // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
+    if (!scope.alive) return
+    watcher.close = watchGitBranch(
+      environmentPath,
+      (branch) => {
+        publish(contents, git.branch, branch ?? null)
+        // Neuer Branch, neuer Zustand: nicht auf den nächsten Abstand warten.
+        checkouts.refreshGitCheckout(contents, scopeOf)
+      },
+      files
+    )
+  }
+
+  return { showGitBranch }
 }
+
+export type BranchWatch = ReturnType<typeof createBranchWatch>

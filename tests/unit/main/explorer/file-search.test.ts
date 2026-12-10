@@ -3,14 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileSearchChunk } from '../../../../src/shared/explorer'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { startFileSearch, stopFileSearch } from '../../../../src/main/explorer/file-search'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import type { FileSearchChunk } from '@src/shared/explorer'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { createFileSearch } from '@src/main/explorer/file-search'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { startFileSearch, stopFileSearch } = createFileSearch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 let environment: string

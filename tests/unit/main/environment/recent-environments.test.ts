@@ -10,9 +10,9 @@ import {
   rememberEnvironment,
   restoreEnvironment,
   toEnvironment
-} from '../../../../src/main/environment/recent-environments'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { AppData } from '../../../../src/main/ports/app-data'
+} from '@src/main/environment/recent-environments'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { AppData } from '@src/main/ports/app-data'
 
 let folder: string
 let file: string

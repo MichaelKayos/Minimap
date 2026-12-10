@@ -1,12 +1,12 @@
 import { EventEmitter } from 'node:events'
-import type { Page } from '../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
-import { newSession } from '../../../../src/shared/contract/new-session'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { COLLECTED_LIMIT, runInStartTerminal } from '../../../../src/main/terminal/start-terminal'
-import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { newSession } from '@src/shared/contract/new-session'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { COLLECTED_LIMIT, runInStartTerminal } from '@src/main/terminal/start-terminal'
+import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { SHOW_ALL_AFTER_MS } from '../../../../src/shared/terminal/terminal-lifecycle'
+import { SHOW_ALL_AFTER_MS } from '@src/shared/terminal/terminal-lifecycle'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())

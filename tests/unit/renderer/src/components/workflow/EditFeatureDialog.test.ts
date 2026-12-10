@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Feature, FeatureEditResult } from '../../../../../../src/shared/workflow/model'
-import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import { feature, ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Feature, FeatureEditResult } from '@src/shared/workflow/model'
+import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
 function mountDialog(

@@ -68,12 +68,6 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
       })
     }
   }
-  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
-    return async (...args) => {
-      if (leaveGuards.size > 0 && !(await mayLeave('all'))) return
-      await fn(...args)
-    }
-  }
 
   /**
    * Die Felder `panes` gehen, etwa bei Zurück und Vor (app-rahmen/44): erst jede
@@ -83,5 +77,5 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     return (await mayLeave(panes)) && (await editing.confirmLeave(panes))
   }
 
-  return { leaving, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
+  return { leaving, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded }
 })

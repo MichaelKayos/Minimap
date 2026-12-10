@@ -1,16 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { renderHtml } from '../render.testutil'
-import { fakeApi } from '../../../../api-module'
-import SessionTree from '../../../../../../src/renderer/src/components/sessions/SessionTree.vue'
+import { fakeApi } from '@tests/unit/api-module'
+import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
-vi.mock('../../../../../../src/renderer/src/stores/workflow', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../../../../../src/renderer/src/stores/workflow')>()
+vi.mock('@src/renderer/src/stores/workflow', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@src/renderer/src/stores/workflow')>()
   return { ...original, useWorkflowStore: () => board }
 })
 

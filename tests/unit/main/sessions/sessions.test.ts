@@ -2,14 +2,14 @@
  * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
-import { afterEach, expect, it, vi } from 'vitest'
-import { createSessions } from '../../../../src/main/sessions/sessions'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
-import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
-import type { Page } from '../../../../src/main/ports/page'
-import type { SessionList } from '../../../../src/shared/session'
-import { sessions as contract } from '../../../../src/shared/contract/sessions'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createSessions } from '@src/main/sessions/sessions'
+import type { AppData } from '@src/main/ports/app-data'
+import type { ClaudeData, TranscriptChange, TranscriptIndex } from '@src/main/ports/claude-data'
+import type { WindowRegistry } from '@src/main/ports/window-registry'
+import type { Page } from '@src/main/ports/page'
+import type { SessionList } from '@src/shared/session'
+import { sessions as contract } from '@src/shared/contract/sessions'
 
 type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
 
@@ -17,7 +17,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
+function sessionsWithFakes(
+  environmentPages: () => EnvironmentPage[] = () => [],
+  listSessions: () => Promise<never[]> = async () => []
+) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
   const transcripts = {
     summaryOf: async () => ({}),
@@ -29,7 +32,7 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
   /** Wer gerade auf die Terminals hört (`onAttachmentsChanged` in `terminals.ts`). */
   const attachments = new Set<(exitedId?: string) => void>()
   const data = {
-    listSessions: async () => [],
+    listSessions,
     watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {
       transcriptChanged = changed
       return transcripts
@@ -143,4 +146,94 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
 
   sessions.dispose()
   expect(attachments.size).toBe(0)
+})
+
+/**
+ * Leistungsvertrag (sessions/49): Wie oft geht die Sessionliste an ein Fenster,
+ * je Änderung? Gezählt mit falscher Uhr; die Sammelzeit ist 250 ms.
+ */
+describe('Leistungsvertrag: Sendungen der Sessionliste je Änderung', () => {
+  /**
+   * Ein Fenster, das die Sendungen zählt; das Lesen der Liste dauert `readMs`.
+   * Gezählt wird erst nach dem ersten Stand: Die Abfrage des Status, die er
+   * startet, meldet selbst eine Änderung.
+   */
+  async function counted(readMs = 0) {
+    vi.useFakeTimers()
+    const sent: SessionList[] = []
+    const page = {
+      id: 1,
+      send: (channel: string, value: SessionList) => {
+        if (channel === contract.changed.channel) sent.push(value)
+      },
+      isDestroyed: () => false
+    } as unknown as Page
+    const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
+    const slowList = async () =>
+      readMs ? new Promise<never[]>((resolve) => setTimeout(() => resolve([]), readMs)) : []
+    const fakes = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage], slowList)
+    fakes.sessions.schedulePush()
+    await vi.advanceTimersByTimeAsync(10_000)
+    sent.length = 0
+    return { ...fakes, sent }
+  }
+
+  it('zehn Änderungen innerhalb von 100 ms ergeben eine Sendung', async () => {
+    const { sessions, sent } = await counted()
+    for (let i = 0; i < 10; i++) {
+      sessions.schedulePush()
+      await vi.advanceTimersByTimeAsync(10)
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    sessions.dispose()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('eine Session, die zwei Sekunden lang alle 50 ms schreibt, ergibt acht Sendungen', async () => {
+    const { sessions, sent } = await counted()
+    for (let elapsed = 0; elapsed < 2_000; elapsed += 50) {
+      sessions.schedulePush()
+      await vi.advanceTimersByTimeAsync(50)
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    sessions.dispose()
+    expect(sent).toHaveLength(8)
+  })
+
+  it('Änderungen während eines langen Lesens ergeben genau eine Sendung danach', async () => {
+    const { sessions, sent } = await counted(1_000)
+    sessions.invalidateSessionMetadata()
+    await vi.advanceTimersByTimeAsync(300)
+    for (let i = 0; i < 5; i++) sessions.invalidateSessionMetadata()
+    await vi.advanceTimersByTimeAsync(5_000)
+    sessions.dispose()
+    expect(sent).toHaveLength(2)
+  })
+
+  it('pushNow nach einer gesammelten Änderung sendet einmal, nicht zweimal', async () => {
+    const { sessions, sent } = await counted()
+    sessions.schedulePush()
+    await sessions.pushNow()
+    expect(sent).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    sessions.dispose()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('pushNow während eines Lesens wartet es ab und endet erst mit der eigenen Sendung', async () => {
+    const { sessions, sent } = await counted(1_000)
+    sessions.invalidateSessionMetadata()
+    await vi.advanceTimersByTimeAsync(300)
+    let done = false
+    const now = sessions.pushNow().then(() => (done = true))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent).toHaveLength(1)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await now
+    expect(sent).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    sessions.dispose()
+    expect(sent).toHaveLength(2)
+  })
 })

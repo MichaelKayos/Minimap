@@ -14,15 +14,15 @@ import type { PaneId } from '../../../../shared/pane'
 import { renameBlock, type Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems } from '../../shell/menu-items'
+import { toMenuItems } from '../../menus/menu-items'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import AppIcon from './AppIcon.vue'
-import ContextMenu from './ContextMenu.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 
 const props = withDefaults(
   defineProps<{

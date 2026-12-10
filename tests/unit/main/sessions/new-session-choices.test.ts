@@ -8,10 +8,10 @@ import {
   rememberedChoices,
   startChoices,
   toChoices
-} from '../../../../src/main/sessions/new-session-choices'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import type { AppData } from '../../../../src/main/ports/app-data'
+} from '@src/main/sessions/new-session-choices'
+import { createAppData } from '@src/main/adapters/app-data'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import type { AppData } from '@src/main/ports/app-data'
 
 let folder: string
 let file: string

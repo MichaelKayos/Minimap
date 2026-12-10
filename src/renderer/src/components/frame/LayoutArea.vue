@@ -17,8 +17,8 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import type { Session } from '../../../../shared/session'
 import { announce } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
-import type { Pane } from '../../shell/layout'
-import { paneAnnouncement, paneFacts, type PaneFacts } from '../../shell/pane-announcement'
+import type { Pane } from '../../frame/layout'
+import { paneAnnouncement, paneFacts, type PaneFacts } from '../../frame/pane-announcement'
 import { startTitle } from '../../sessions/session-facts'
 import { sessionStatusWord } from '../../sessions/status'
 import { arrange, type Box } from '../../sessions/split-view'
@@ -71,7 +71,10 @@ function boxOf(id: string): Box {
 
 function measure(): void {
   const box = scroller.value
-  if (box) viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  if (!box) return
+  viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  // Wohin ein neues Feld kommt, hängt an der Größe (terminal/35).
+  mainView.measured(viewport.value)
 }
 
 let observer: ResizeObserver | undefined

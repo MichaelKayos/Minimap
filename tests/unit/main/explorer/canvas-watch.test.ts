@@ -3,23 +3,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CanvasState } from '../../../../src/shared/canvas/model'
-import type { CanvasFilePreview } from '../../../../src/shared/contract/canvas'
-import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../src/shared/explorer'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import type { CanvasState } from '@src/shared/canvas/model'
+import type { CanvasFilePreview } from '@src/shared/contract/canvas'
+import { PREVIEW_IMAGE_BYTES, type FilePreview } from '@src/shared/explorer'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import {
   canvasFilesOf,
-  showCanvas,
+  createCanvasWatch,
   watchCanvas,
   watchCanvasFiles,
-  watchFilesOf,
   type CanvasFiles
-} from '../../../../src/main/explorer/canvas-watch'
+} from '@src/main/explorer/canvas-watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showCanvas, watchFilesOf } = createCanvasWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 let environment: string

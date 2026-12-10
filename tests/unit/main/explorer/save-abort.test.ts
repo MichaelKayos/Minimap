@@ -2,9 +2,9 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { readPreview } from '../../../../src/main/explorer/preview'
-import { saveFile } from '../../../../src/main/explorer/save'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { readPreview } from '@src/main/explorer/preview'
+import { saveFile } from '@src/main/explorer/save'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 /** Solange `on`, scheitert jedes Schreiben von Bytes mit `code`, wie bei einem Absturz mitten im Speichern. */
 const abort = vi.hoisted(() => ({ on: false, code: 'EIO' }))
@@ -52,7 +52,7 @@ describe('saveFile bei einem Abbruch (dateien/25)', () => {
   // Aus den Gründen des Datei-Ports (technik/111): voll, nur lesbar, ohne Rechte, sonst eine Meldung aus dem Katalog.
   it.each([
     ['ENOSPC', 'Es ist kein Speicherplatz mehr frei.'],
-    ['EROFS', 'Das Laufwerk ist nur lesbar.'],
+    ['EROFS', 'Die Datei oder das Laufwerk ist schreibgeschützt.'],
     ['EACCES', 'Dafür fehlen die Rechte.'],
     ['EIO', 'Die Datei ließ sich nicht speichern.']
   ])('meldet %s mit eigenem Text und lässt die Datei, wie sie war', async (code, message) => {

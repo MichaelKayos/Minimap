@@ -9,8 +9,8 @@ import { computed, ref } from 'vue'
 import type { ClaudeProblem } from '../../../../shared/claude-check'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = defineProps<{ problem: ClaudeProblem; checking: boolean }>()
 const emit = defineEmits<{ retry: []; close: [] }>()

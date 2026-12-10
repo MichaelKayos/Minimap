@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseProperties, splitFrontmatter } from '../../../../../src/renderer/src/preview/frontmatter'
-import { renderMarkdown } from '../../../../../src/renderer/src/preview/markdown'
+import { parseProperties, splitFrontmatter } from '@src/renderer/src/preview/frontmatter'
+import { renderMarkdown } from '@src/renderer/src/preview/markdown'
 
 describe('splitFrontmatter', () => {
   it('trennt den Kopf ab, auch mit CRLF und BOM', () => {

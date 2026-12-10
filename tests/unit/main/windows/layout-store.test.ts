@@ -2,15 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFile
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import {
-  createLayoutStore,
-  LAYOUT_WRITE_DELAY_MS,
-  missingFiles,
-  missingPaths
-} from '../../../../src/main/windows/layout-store'
-import type { StoredLayout } from '../../../../src/shared/contract/stored-layout'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { AppData } from '@src/main/ports/app-data'
+import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles, missingPaths } from '@src/main/windows/layout-store'
+import type { StoredLayout } from '@src/shared/contract/stored-layout'
 
 let folder: string
 let file: string

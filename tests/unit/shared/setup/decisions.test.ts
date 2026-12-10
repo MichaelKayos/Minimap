@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../../../src/shared/setup/decisions'
-import { SECTION_START } from '../../../../src/shared/setup/model'
-import { firstFeature } from '../../../../src/shared/setup/templates'
+import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '@src/shared/setup/decisions'
+import { SECTION_START } from '@src/shared/setup/model'
+import { firstFeature } from '@src/shared/setup/templates'
 
 const BOM = String.fromCharCode(0xfeff)
 

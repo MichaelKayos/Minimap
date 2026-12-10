@@ -9,7 +9,7 @@ import { isEpicId, MAX_EPICS } from '../../../shared/workflow/config'
 import { newEpicId, unlistedEpicIds } from '../../../shared/workflow/epics'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import { errorText } from '../shell/readable-error'
+import { errorText } from '../errors/readable-error'
 
 type ConfigOutcome = { kind: 'saved' } | { kind: 'invalid' } | { kind: 'changed' | 'failed'; message: string }
 

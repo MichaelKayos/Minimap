@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Build } from '../../../../../src/renderer/src/start/start-steps'
+import type { Build } from '@src/renderer/src/sessions/start-steps'
 import {
   availableSessions,
   badgeFor,
@@ -11,7 +11,7 @@ import {
   rowAfterKey,
   shortcutLabel,
   startsFresh
-} from '../../../../../src/renderer/src/sessions/session-switcher'
+} from '@src/renderer/src/sessions/session-switcher'
 
 const build = (fields: Partial<Build> = {}): Build =>
   ({

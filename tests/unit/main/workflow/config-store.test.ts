@@ -2,10 +2,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { WorkflowConfig } from '../../../../src/shared/workflow/model'
-import { saveWorkflowConfig, workflowConfig, workflowDefaults } from '../../../../src/main/workflow/config-store'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { AppData } from '../../../../src/main/ports/app-data'
+import type { WorkflowConfig } from '@src/shared/workflow/model'
+import { saveWorkflowConfig, workflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { AppData } from '@src/main/ports/app-data'
 
 let folder: string
 let file: string

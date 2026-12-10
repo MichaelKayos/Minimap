@@ -9,9 +9,9 @@
  * nutzt, endet vor ihm. Darum meldet `compose.ts` den PTY-Port vor den Bereichen
  * der Fenster an; die Terminals darin enden so vor dem Port.
  */
-import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import { disposeAll } from '../lifecycle'
+import { Scope } from '../lifecycle'
+import type { Disposable } from '../ports/disposable'
 import type { QuitStep } from './quit-flow'
 
 /**
@@ -26,48 +26,20 @@ export interface Shutdown {
   dispose?(): void
 }
 
-type Resource = Disposable | Shutdown
+const hasShutdown = (resource: object): resource is Shutdown => 'shutdown' in resource
 
-interface Lifecycle extends Disposable {
-  /** Nimmt die Ressource in die Liste. Ist der Abbau schon gelaufen, endet sie sofort. */
-  own<R extends Resource>(resource: R): R
-  /** Ob `dispose` schon lief. */
-  readonly disposed: boolean
+/** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (technik/177). */
+class Lifecycle extends Scope<Disposable | Shutdown> {
   /** Die Schritte beim Beenden, so wie die Liste jetzt ist: jedes `shutdown`, zuletzt `dispose`. */
-  quitSteps(): QuitStep[]
+  quitSteps = (): QuitStep[] => {
+    const shutdowns = [...this.owned]
+      .reverse()
+      .filter(hasShutdown)
+      .map((resource): QuitStep => ({ name: resource.name, run: () => resource.shutdown() }))
+    return [...shutdowns, { name: 'dispose', run: this.dispose }]
+  }
 }
 
-const hasShutdown = (resource: Resource): resource is Shutdown => 'shutdown' in resource
-const releasable = (resource: Resource): resource is Disposable => typeof resource.dispose === 'function'
-
 export function createLifecycle(log: Pick<Logger, 'error'>): Lifecycle {
-  const owned: Resource[] = []
-  let disposed = false
-
-  function dispose(): void {
-    if (disposed) return
-    disposed = true
-    const all = owned.filter(releasable)
-    owned.length = 0
-    disposeAll(all, log).dispose()
-  }
-
-  return {
-    own(resource) {
-      if (!disposed) owned.push(resource)
-      else disposeAll(([resource] as Resource[]).filter(releasable), log).dispose()
-      return resource
-    },
-    get disposed() {
-      return disposed
-    },
-    quitSteps() {
-      const shutdowns = [...owned]
-        .reverse()
-        .filter(hasShutdown)
-        .map((resource): QuitStep => ({ name: resource.name, run: () => resource.shutdown() }))
-      return [...shutdowns, { name: 'dispose', run: dispose }]
-    },
-    dispose
-  }
+  return new Lifecycle(log)
 }

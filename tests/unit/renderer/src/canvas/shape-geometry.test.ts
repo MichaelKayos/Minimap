@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SHAPES } from '../../../../../src/shared/canvas/model'
-import { shapeGeometry } from '../../../../../src/renderer/src/canvas/shape-geometry'
+import { SHAPES } from '@src/shared/canvas/model'
+import { shapeGeometry } from '@src/renderer/src/canvas/shape-geometry'
 
 describe('shapeGeometry', () => {
   it('zeichnet das Rechteck mit Rundung 8, die Pille mit halber Höhe', () => {

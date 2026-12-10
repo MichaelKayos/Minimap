@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import type { FilePreview } from '../../../../src/shared/explorer'
+import type { FilePreview } from '@src/shared/explorer'
 import type { WebContents } from 'electron'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { createPreviewWatch, watchPreview } from '@src/main/explorer/preview-watch'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 
 let environment: string
 let seen: FilePreview[]
@@ -28,6 +28,7 @@ afterEach(async () => {
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showPreview } = createPreviewWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 function watch(path: string): void {

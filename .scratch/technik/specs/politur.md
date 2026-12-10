@@ -7,7 +7,7 @@ description: "Was der zweite Review vom 9. Dezember 2026 fand: die Prüfschleife
 
 Der Plan setzt den [zweiten Review](../../../docs/review/foundation-review-2.md) vom 9. Dezember 2026 (gegen `90dec8f0`) um. Der Review prüfte, was [Fundament](fundament.md) gebaut hat, und ergänzt Recherchen zu Electron, TypeScript, Vue, den Entwickler-Dokumenten von Obsidian und zu Orca. Ziel bleibt ein Stand, auf dem sich leicht weiterbauen lässt. [ADR 0001](../../../docs/adr/0001-electron-statt-tauri.md) und [ADR 0015](../../../docs/adr/0015-hauptprozess-als-duenne-schicht.md) gelten weiter.
 
-Der Plan ist für einen Orchestrator in einer frischen Session geschrieben. Er enthält Arbeitspakete, noch keine Tickets: Der Orchestrator legt die Tickets je Welle an, wenn die Welle beginnt (siehe „Für den Orchestrator“). Verbindlich sind die Wellen 0 bis 2. Die Wellen 3 bis 5 stehen als Ausblick am Ende; sie werden nach Welle 2 neu geschnitten. Jedes Paket nennt unter „Bezug“ den Abschnitt des Reviews; dort stehen die Belege mit Datei und Zeile.
+Der Plan ist für einen Orchestrator in einer frischen Session geschrieben. Er enthält Arbeitspakete, noch keine Tickets: Der Orchestrator legt die Tickets je Welle an, wenn die Welle beginnt (siehe „Für den Orchestrator“). Verbindlich sind die Wellen 0 bis 5. Die Wellen 3 bis 5 wurden nach Welle 2 neu geschnitten (Abschnitt „Wellen 3 bis 5: Zuschnitt vom 10. Dezember 2026“). Jedes Paket nennt unter „Bezug“ den Abschnitt des Reviews; dort stehen die Belege mit Datei und Zeile.
 
 Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
@@ -22,7 +22,7 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 - **Branches (entschieden am 9. Dezember 2026):** Gearbeitet wird direkt auf `feature/fundament`, ohne eigenen Branch für Politur. Der Integrationsbranch ist der von [PR 20](https://github.com/MichaelKayos/Minimap/pull/20), `feature/new-areas-codebase-quality-session-templates` (im Folgenden „PR-20-Branch“); auf ihm baut alles auf. `main` bleibt in dieser Runde außen vor, PR 20 wird erst am Ende von Politur zusammengeführt.
 - Vor dem Start: `git fetch origin` und `feature/fundament` auf den Stand des PR-20-Branchs bringen (am 9. Dezember stehen beide auf `90dec8f0`). Laufen die beiden auseinander, führt der Orchestrator sie selbstständig zusammen (`git merge origin/feature/new-areas-codebase-quality-session-templates`), löst Konflikte selbst und prüft danach. Dasselbe gilt vor jedem Push.
 - `quality:change` läuft gegen den PR-20-Branch: `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates`. Vor dem Push einer Welle zeigt das genau die Befunde dieser Welle.
-- Lege die Tickets **je Welle** an, wenn die Welle beginnt, nicht alle vorab: im genannten Bereich, mit der nächsten freien Nummer (Stand 9. Dezember: `technik` ab 159, `codebase-quality` ab 71, `terminal` ab 28, `app-rahmen` ab 37, `dateien` ab 28, `sessions` ab 46, `workflow-board` ab 54), im Format aus `issue-tracker.md`, auf Deutsch. Übernimm „Was“, „Abnahme“ und „Blockiert von“; ergänze „Bezug“ mit dem Abschnitt des Reviews. Trage danach in den Tabellen dieses Plans die Ticketnummern ein und ergänze die Liste in [`technik/spec.md`](../spec.md) nicht noch einmal (der Plan steht dort schon). Für den Ausblick (Wellen 3 bis 5) werden keine Tickets angelegt.
+- Lege die Tickets **je Welle** an, wenn die Welle beginnt, nicht alle vorab: im genannten Bereich, mit der nächsten freien Nummer (Stand 9. Dezember: `technik` ab 159, `codebase-quality` ab 71, `terminal` ab 28, `app-rahmen` ab 37, `dateien` ab 28, `sessions` ab 46, `workflow-board` ab 54), im Format aus `issue-tracker.md`, auf Deutsch. Übernimm „Was“, „Abnahme“ und „Blockiert von“; ergänze „Bezug“ mit dem Abschnitt des Reviews. Trage danach in den Tabellen dieses Plans die Ticketnummern ein und ergänze die Liste in [`technik/spec.md`](../spec.md) nicht noch einmal (der Plan steht dort schon). Für die Wellen 3 bis 5 gilt dasselbe, mit den Nummern aus deren Zuschnitt.
 - Pakete der Art `bug` folgen den Regeln für Fehler in `issue-tracker.md`: erst nachstellen, erst ein Test, der scheitert.
 
 **Beim Arbeiten**
@@ -59,7 +59,7 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
 ## Messlatte
 
-Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält nur, was die Wellen 0 bis 2 bewegen; die Maße für die Oberfläche stehen im Ausblick.
+Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält, was die Wellen 0 bis 2 bewegen; die Maße der Wellen 3 bis 5 (darunter die Oberfläche) stehen in der Messlatte ihres Zuschnitts und bekommen dort die Spalten „Nach Welle N“.
 
 | Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 | Nach Welle 2 |
 |---|---|---|---|---|---|
@@ -429,250 +429,401 @@ Bezug: Review 7. **Was:** `shared/workflow/config.ts`, Fensterzustand, zuletzt g
 - [ ] `as` in `src/shared/workflow/config.ts`: von 11 auf 0.
 - [ ] Die Regel steht in CLAUDE.md unter „Konventionen“ mit einem Beispiel.
 
-## Ausblick: Wellen 3 bis 5
+## Wellen 3 bis 5: Zuschnitt vom 10. Dezember 2026
 
-Nicht verbindlich, keine Tickets. Nach Welle 2 prüft eine frische Session den Stand gegen diesen Ausblick und schreibt die Pakete neu: Viele hängen davon ab, wie 2.4, 2.5 und 2.10 ausgehen, und ihre Zahlen sind heute geschätzt. Die Nummern bleiben als Verweis stehen.
+Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt „Stand nach Welle 2“ (dort die 15 Entscheidungen vom 10. Dezember 2026). Der frühere Ausblick hatte drei Wellen nach Thema: Oberfläche, Electron, Terminal und Sessions. Der Zuschnitt verschiebt das, weil die Entscheidungen sieben neue Pakete im Hauptprozess bringen:
 
-**Messlatte für den Ausblick** (gezählt im Review, Abschnitt 4):
+- **Welle 3** schließt den Hauptprozess ab (die neuen Pakete aus den Entscheidungen und zwei Ideen aus [Effect](../research/effect-bewertung.md)) und legt den Vorlauf der Oberfläche (Ordnerregel, Alias in Tests). Die beiden Stränge berühren getrennte Dateien.
+- **Welle 4** ist die frühere Welle 3: die Oberfläche mit einer Liste statt vieler.
+- **Welle 5** fasst die früheren Wellen 4 und 5 zusammen, dazu die Marken für IDs und Pfade (früher 2.11).
 
-| Maß | Heute | Ziel |
-|---|---|---|
-| Neuer Menübefehl, der ans Fenster geht | 8 Dateien | 4 (Register, zwei Kataloge, Handler) |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 | 6 |
-| Neue gespeicherte Einstellung | 6 bis 7 | 2 bis 3 |
-| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 | 3 bis 5 |
-| Größte Store-Datei / größte Komponente | 1.391 / 1.027 Zeilen | keine über 500 |
+„Ausblick N.M“ unter „Bezug“ nennt die frühere Nummer. Was sich gegenüber dem Ausblick geändert hat, steht beim Paket unter „Geprüft“. Tickets entstehen je Welle, wenn sie beginnt (nächste freie Nummer am 10. Dezember: `technik` 174, `codebase-quality` 78, `terminal` 41, `app-rahmen` 39, `dateien` 31, `sessions` 49, `workflow-board` 55; unter `terminal` sind 30 bis 32 doppelt vergeben).
 
-**Verschoben aus Welle 2** (entschieden am 9. Dezember 2026: berührt jeden Bereich, Nutzen hängt am Ausgang von 2.10):
+**Für die Wellen 3 bis 5 gelten die Regeln aus „Für den Orchestrator“**, mit diesen Ergänzungen:
 
-#### 2.11 Marken für IDs und Pfade
+- Unteragenten führen nie `npm run check`, nie den vollen `npm test` und nie die volle E2E-Suite aus. Erlaubt sind `typecheck`, `lint`, `check:fast`, gezielte Läufe mit `npx vitest run --project …`, einzelne Lint-Tests, `build`, `budget` und `quality:change -- --base feature/fundament`.
+- Vor jedem Push `git fetch origin`. Neue Commits auf PR 20 kommen per Merge nach `feature/fundament`, danach `npm run check`, dann der Push.
+- Eine Funktion, die `quality:change` wegen fehlender Abdeckung mit CRAP meldet, bekommt Tests, oder ein reiner Helfer wird herausgezogen. Nie `fallow-ignore`.
+- Nach Welle 5 hält der Orchestrator an und klärt die offenen Punkte im Interview.
 
-Bezug: Review 7. **Was:** `SessionId`, `AttachId`, `EntryPath` (relativ zur Umgebung) und `AbsolutePath` als Marken, erzeugt in den Schemas des Vertrags (`v.brand`) und an den Rändern der Ports. Umstellung je Bereich: Dateien, Sessions, Terminal, Board.
+### Messlatte für die Wellen 3 bis 5
+
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+
+| Maß | Heute | Ziel | Paket |
+|---|---|---|---|
+| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 |
+| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 |
+| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 |
+| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 |
+| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 |
+| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 |
+| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 |
+| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 |
+| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 |
+| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 |
+| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 |
+| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 |
+| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 |
+| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 |
+| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 |
+| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 |
+| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 |
+| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 |
+| `.ssr.test.ts` | 31 | fällt nur | 4.10 |
+| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 |
+| Oberfläche geladen über | `file://` | `app://` | 5.1 |
+| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 |
+
+## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
+
+Zwei Stränge, die sich nicht berühren: der Hauptprozess (3.1 bis 3.7) und der Vorlauf der Oberfläche (3.8, 3.9). Die Pakete streichen mehr, als sie einführen.
+
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 3.1 (`dateien/31`) | `update` lehnt schreibgeschützte Dateien ab; der Editor speichert mit einem Aufruf | `dateien` | task | S | – | `sonnet` |
+| 3.2 (`technik/177`) | Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau | `technik` | task | M | – | `opus` |
+| 3.3 (`sessions/49`) | Die Sessionliste folgt über `follow`/`poll` | `sessions` | task | M | – | `opus` |
+| 3.4 (`technik/175`) | `terminals.ts` teilen; `followWorkflow` nach `workflow/`; `write-queue.ts` umbenennen; Bündel der Schreiber als Objekt | `technik` | task | M | – | `opus` |
+| 3.5 (`sessions/50`) | `Failed('busy')` wird ein Ergebnis | `sessions` | task | S | 3.4 | `sonnet` |
+| 3.6 (`codebase-quality/82`) | Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot | `codebase-quality` | task | S | – | `sonnet` |
+| 3.7 (`codebase-quality/83`) | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
+| 3.8 (`codebase-quality/80`) | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | – | `opus` |
+| 3.9 (`codebase-quality/81`) | Ein Alias für `src` in Tests | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
+| 3.10 (`technik/176`) | `BoardWrite` für alle Schreiber des Boards und die Route | `technik` | task | S | 3.4 | `sonnet` |
+
+Reihenfolge: zuerst 3.2, 3.4 und 3.8 (je `opus`, getrennte Dateien bis auf `compose.ts`, siehe unten). Danach 3.3, 3.5, 3.1, 3.6 und 3.10, zuletzt 3.7. Paket 3.9 läuft allein und als letztes: Es ändert Importe in fast jeder Testdatei, und jedes andere Paket würde damit in Konflikt geraten. 3.2 und 3.4 berühren beide `src/main/app/compose.ts`. Wer zweiter zusammenführt, holt den anderen nach.
+
+Ohne Agent erledigt der Koordinator: `terminal/23` und `terminal/26` prüfen und in die Prüfspalte schieben (stehen seit Welle 0 umgesetzt auf `ready-for-agent`).
+
+### 3.1 `update` lehnt schreibgeschützte Dateien ab
+
+Bezug: Entscheidung vom 10. Dezember 2026; technik/166; Review 5.1. **Was:** `files.update` gibt `read-only` zurück, wenn die Datei selbst schreibgeschützt ist, nicht erst das Laufwerk. Heute fragt `saveFile` (`src/main/explorer/save.ts`) vorher `mayChange`; die Frage entfällt, das Speichern im Editor ist genau ein Aufruf von `update`. Die Bedeutung von `read-only` am Port (`src/main/ports/environment-files.ts`) nennt beide Fälle. Text und Verhalten in der Oberfläche bleiben.
 
 **Abnahme:**
-- [ ] Der Datei-Port nimmt nur `EntryPath`; ein absoluter Pfad dort ist ein Fehler des Übersetzers (Probe).
-- [ ] `sessionId: string` kommt in `src` nicht mehr vor, außer an den Stellen, die eine Marke erzeugen.
-- [ ] Kein neues `as` für Marken außerhalb der erzeugenden Funktionen.
+- [ ] `saveFile` ruft außer `update` keine Methode des Ports, die den Zustand der Datei liest (Suche).
+- [ ] Die Konformität (`fixtures/files/`) hat einen Fall „Datei schreibgeschützt“ mit `read-only`; der echte Adapter und `memoryFiles` bestehen ihn.
+- [ ] Der vorhandene Test „schreibgeschützt“ für das Speichern läuft ohne inhaltliche Änderung grün.
 
-**Geprüft am 10. Dezember 2026: Effect** ([Bewertung](../research/effect-bewertung.md)). Keine Bibliothek; drei Ideen ohne Abhängigkeit als Kandidaten für den Neuzuschnitt: (A) Ratsche für die alten Ergebnisformen, `remoteFailure` mit Valibot; (B) ein Besitz-Primitiv `createScope` für Lebenszyklus und Fensterbereich, nur wenn ein Paket die Dateien ohnehin berührt; (C) 3.8 auf Vues `effectScope`/`onScopeDispose`.
+### 3.2 Ein Besitz-Primitiv; `WindowPart` im Zusammenbau
 
-## Welle 3 (Ausblick): Oberfläche: eine Liste statt vieler
-
-Vorlauf, allein und zuerst: 3.10 (Umzüge) und der Alias aus 3.11, weil sie fast jede Datei berühren. Danach nebeneinander, soweit die Tabelle es erlaubt.
-
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 3.1 | Befehle ausführen und Tasten aus dem Register | `app-rahmen` | task | L | 2.5 |
-| 3.2 | Ein Schema für Einstellungen | `app-rahmen` | task | M | 2.10 |
-| 3.3 | Navigation an einer Stelle; Ansichten aus einem Register | `technik` | task | L | 3.10 |
-| 3.4 | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | 3.10 |
-| 3.5 | `EnvironmentView.vue` entlasten | `app-rahmen` | task | M | 3.3 |
-| 3.6 | `useXterm`: ein Aufbau für Kachel und Start-Terminal | `terminal` | task | M | 1.7 |
-| 3.7 | Overlays: ein Zustand für den offenen Dialog; eine Rückfrage | `app-rahmen` | task | M | 3.1 |
-| 3.8 | Besitz in der Oberfläche: Ereignisse, Zeitgeber, folgende Stores | `technik` | task | S | – |
-| 3.9 | Schreibregel dicht: Komponenten sehen nur Lesendes | `technik` | task | M | 2.10 |
-| 3.10 | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | 0.3, 0.4 |
-| 3.11 | Tests der Oberfläche: ein Stil, ein Alias, gemeinsame Bausteine | `codebase-quality` | task | M | 3.10 |
-| 3.12 | Einstieg: Ansichten und zweite Sprache nachladen | `technik` | task | M | 0.3 |
-
-### 3.1 Befehle ausführen und Tasten aus dem Register
-
-Bezug: Review 6, 8.2, 4. **Was:** `execute(id, context)` und eine Tabelle von Handlern je Gruppe; Menüs, Kürzel und später eine Palette rufen dasselbe. `enabled(state)` bleibt von `run` getrennt. `matches(event, keys, host)` in `shared`, eine Schreibweise mit `Mod`; `menu-keys.ts` geht im Register auf; `useKeys(owner, { … })` löst über das Register auf. Ein Befehl nennt seinen Abschnitt (`section`) statt `separated`. Für Befehle des App-Menüs nennt das Register das Ereignis, das ans Fenster geht; `menu-template.ts` und `menu.ts` ordnen nichts mehr einzeln zu. Im Kopf des Registers: IDs sind stabil und werden nie umbenannt. Einträge, die niemand liest (`board-new-bug`), entfallen oder werden genutzt; die drei Popup-Menüs mit handgeschriebenen Einträgen rendern aus dem Register.
+Bezug: Entscheidung vom 10. Dezember 2026; technik/170; Effect-Bewertung, Vorschlag B. **Was:** `createScope(log, operation)` in `src/main/lifecycle/` trägt die Regeln von `own`/`dispose` einmal: rückwärts freigeben, `own` nach dem Ende gibt sofort frei, Fehler je Eintrag über `disposeAll`. `createLifecycle` (`src/main/app/lifecycle.ts`) und der Fensterbereich (`src/main/page/window-scope.ts`) nutzen es; der Fensterbereich ist ein Kind-Scope des App-Scopes, statt `own(scopes)` von Hand in `compose.ts`. `quitSteps` bleibt eine Sicht auf den App-Scope. Die fünf `new WindowPart()` auf Modulebene (`explorer/canvas-watch.ts`, `explorer/file-search.ts`, `explorer/watch.ts`, `explorer/preview-watch.ts`, `git/branch-watch.ts`) entstehen in der Funktion `create…`, die der Zusammenbau aufruft. Die Regel `allowedCalls.moduleState` fasst `new WindowPart()` auf Modulebene mit.
 
 **Abnahme:**
-- [ ] Ein Test über alle Befehle mit Tasten: Die Taste aus dem Register löst den Handler aus; kein Handler prüft `event.key` selbst (Lint oder Suche).
+- [ ] Eine Implementierung von `own`/`dispose`; die vorhandenen Tests von Lebenszyklus und Fensterbereich laufen unverändert, und eine gemeinsame Suite prüft „`own` nach dem Ende gibt sofort frei“ an beiden.
+- [ ] `lifecycle.ts`, `window-scope.ts` und `lifecycle/index.ts` haben zusammen nicht mehr Zeilen als heute (234).
+- [ ] Kein `new WindowPart` auf Modulebene; eine Probe mit einem neuen scheitert an der Regel (`tests/lint/kein-zustand-auf-modulebene.test.ts`).
+- [ ] `tests/unit/main/app/compose.test.ts`: Zwei Aufrufe von `compose` teilen keinen `WindowPart`.
+
+### 3.3 Die Sessionliste folgt über `follow`/`poll`
+
+Bezug: Entscheidung vom 10. Dezember 2026; technik/167, Kriterium 2. **Was:** Das Schicken der Sessionliste (`push`/`pushNow` mit `pushTimer` in `src/main/sessions/sessions.ts`) läuft über `follow` aus `src/shared/util/follow.ts`. Was die Liste anders macht: mehrere Fenster, kein Vergleich, `pushNow` wartet auf das Senden. Der Helfer bekommt dafür höchstens eine Ergänzung (etwa „jetzt senden und warten“), mit Test. Passt die Form nicht ohne neue Abstraktion, hält der Agent an und meldet es. Die Abfrage des Status (`sessions/activity.ts`, sessions/47) bleibt, wie sie ist.
+
+**Abnahme:**
+- [ ] In `src/main/sessions/` kein eigener Zeitgeber für das Schicken der Liste (Suche nach `setTimeout` für `push`).
+- [ ] Ein Leistungsvertrag mit falscher Uhr zählt die Sendungen je Änderung, vorher und nachher im Ticket.
+- [ ] Die vorhandenen Tests der Sessionliste und E2E `05-raster-und-terminal` laufen unverändert grün.
+- [ ] technik/167 Kriterium 2 ist erfüllt; das Ticket geht mit dieser Welle in die Prüfspalte.
+
+### 3.4 `terminals.ts` teilen; `followWorkflow` und `write-queue.ts`
+
+Bezug: Smells aus dem Standards-Review nach Welle 2. **Was:** Drei Umzüge und ein Parameterobjekt in einem Paket, ein Commit je Schritt.
+- `src/main/terminal/terminals.ts` (594 Zeilen) nach Gründen zur Änderung teilen, etwa Zugang und Lebenszyklus, Anhängen und Lösen, Bild und Größe. Das Objekt aus `createTerminals` bleibt die eine Stelle, die `nextAccess` ausführt.
+- `followWorkflow` aus `src/main/ipc/routes/workflow.ts` nach `src/main/workflow/`, exportiert über die Einstiegsdatei; die Route reicht nur weiter.
+- `src/main/workflow/write-queue.ts` ist keine Warteschlange mehr: Die Datei bekommt einen Namen nach ihrer Aufgabe (Ausgang des Schreibens, `serially` für die Vergabe von Nummern, `readEntry`). Teilt sie sich dabei natürlich, entstehen zwei Dateien.
+- Das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache, das einzeln durch `write-sunset.ts` und `write-spec.ts` reist, wird ein Parameterobjekt (entschieden am 10. Dezember 2026). `UpdateChange<T>` bleibt, wie es ist.
+
+**Abnahme:**
+- [ ] Keine Datei unter `src/main/terminal/` über 400 Zeilen; jede nennt ihre Aufgabe im Kopfkommentar.
+- [ ] `ipc/routes/workflow.ts` enthält keine Schleife und keinen Zustand mehr.
+- [ ] Keine Datei `write-queue.ts`; die Tests ziehen gespiegelt mit und ändern sich nur in den Importen.
+- [ ] `write-sunset.ts` und `write-spec.ts` reichen das Bündel als ein Objekt weiter; Zahl der Parameter vorher und nachher im Ticket.
+- [ ] `tests/unit/main/terminal/` und die Fälle aus `fixtures/session-access/` laufen ohne inhaltliche Änderung grün.
+
+### 3.5 `Failed('busy')` wird ein Ergebnis
+
+Bezug: Smell aus dem Standards-Review nach Welle 2; Muster aus 2.12 (technik/173). **Was:** Die sechs `throw new Failed('busy', …)` (`terminals.ts` 2, `rename/index.ts` 4; in `setup/setup.ts` steht heute keine mehr) werden `{ ok: false, failure }` mit `FailureKind` `busy`. Die Aufrufer und Routen reichen das Ergebnis durch; die Oberfläche zeigt denselben Satz wie heute.
+
+**Abnahme:**
+- [ ] Kein `Failed('busy'` in `src` (Suche).
+- [ ] Je Stelle ein Test, der das Ergebnis prüft statt einer Ausnahme; die Oberfläche zeigt denselben Text (ein Test der Oberfläche für das Umbenennen).
+- [ ] E2E `19-umbenennen` und `07-terminal-anhaengen` unverändert grün.
+
+### 3.6 Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot
+
+Bezug: Effect-Bewertung, Vorschlag A; `docs/architecture.md`, „Fehler und Ergebnisse“. **Was:** Ein Lint-Test listet die exportierten `*Result`-Typen, die nicht dem Muster folgen (Wert oder `{ reason }`, Aktionen `{ ok, … }` oder `{ ok: false, failure }`), mit Namen. Die Liste darf nur schrumpfen: Ein neuer Abweichler lässt den Test scheitern, ein umgebauter muss aus der Liste. `remoteFailure` (`src/shared/failure.ts`) liest die Fehlermeldung mit einem Valibot-Schema (`v.picklist(failureKinds)`) statt mit `typeof`-Prüfungen.
+
+**Abnahme:**
+- [ ] Der Test nennt die heutigen Abweichler mit Namen (Zahl im Ticket) und scheitert bei einem neuen (Probe).
+- [ ] `remoteFailure` ohne Typprüfung von Hand; die vorhandenen Tests von `failure.ts` laufen unverändert grün.
+
+### 3.7 `eslint.config.js` aus einer Tabelle
+
+Bezug: Entscheidung vom 10. Dezember 2026; codebase-quality/75. **Was:** Die Blöcke nach `export default tseslint.config(` entstehen aus einer Tabelle (Ort, Regeln, Ausnahmen für Tests), so wie heute schon `placeBlocks` aus `allowedModules` und `allowedCalls`. Danach unter 450 Zeilen, ohne eine Regel zu verlieren. Erst nach 3.2 (neue Regel für `WindowPart`) und 3.6 (neuer Lint-Test).
+
+**Abnahme:**
+- [ ] `eslint.config.js` unter 450 Zeilen.
+- [ ] Für mindestens zehn Dateien aus allen Zonen ist `npx eslint --print-config <datei>` vorher und nachher gleich, bis auf die Reihenfolge (Liste und Vergleich im Ticket).
+- [ ] Alle Lint-Tests (`npx vitest run --project lint`) laufen ohne inhaltliche Änderung grün.
+
+### 3.8 Ordnerregel der Oberfläche
+
+Bezug: Ausblick 3.10; Review 6, 7; „Stand nach Welle 0“ (reine Module importieren Composables). **Was:** Die Regel in `docs/architecture.md`: was in `components/<bereich>/`, `stores/`, `composables/` und den Ordnern für reine Module liegt. Anwenden: die 22 reinen `.ts`-Dateien aus `components/workflow/` nach `workflow/`, die eine aus `components/setup/` ebenso; `components/ui/` für Bausteine (`AppIcon`, `LoadingNotice`, `ErrorDetails`, `ContextMenu`, `ModalDialog`); `start/` teilen; `ReadingView` und Vorschau dorthin, wo ihre Logik liegt; `shell/` nach Aufgabe. Reine Module importieren keine Composables mehr, oder die Regel sagt, warum sie es dürfen. Tests ziehen gespiegelt mit.
+
+**Abnahme:**
+- [ ] Ein Unteragent ohne Vorwissen ordnet zehn genannte Dateien nur nach der Regel dem richtigen Ordner zu.
+- [ ] Reine Module unter `components/`: null; fallow und ESLint prüfen die Schichten nach demselben Modell.
+- [ ] Reine Umzüge: kein Verhalten geändert, ein Commit je Schritt; `npm run budget` unverändert.
+
+### 3.9 Ein Alias für `src` in Tests
+
+Bezug: Ausblick 3.11 (der Teil, der fast jede Datei berührt). **Was:** Ein Alias für `src` in Tests (Vitest und `tsconfig` der Tests), statt bis zu sechs `../`. Eine Regel verbietet neue Importe mit vier oder mehr `../` unter `tests/`. Mechanisch, ein Commit.
+
+**Abnahme:**
+- [ ] Kein Import in `tests/` mit vier oder mehr `../`; eine Probe mit einem neuen scheitert an der Regel.
+- [ ] Die Zahl der Testdateien und Tests ist vorher und nachher gleich (im Ticket).
+
+### 3.10 `BoardWrite` für alle Schreiber
+
+Bezug: technik/175, Abweichung 1; entschieden am 10. Dezember 2026. **Was:** Paket 3.4 hat das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache als `BoardWrite` (`src/main/workflow/board.ts`) nur für `write-spec.ts` und `write-sunset.ts` eingeführt; `setFeatureSunset`, `editFeature` und `assignEpic` bauen es beim Eintritt, `createTicket`, `updateTicket` und `createFeature` nehmen die Teile weiter einzeln. Alle sechs Einstiege nehmen `BoardWrite`; die Route (`src/main/ipc/routes/workflow.ts`) baut es einmal je Anfrage. Verhalten unverändert.
+
+**Abnahme:**
+- [ ] Kein Einstieg des Boards nimmt Board, Dateien, Pfad, Konfiguration oder Sprache als einzelne Parameter; Zahl der Parameter vorher und nachher im Ticket.
+- [ ] Die Tests ändern sich nur in den Aufrufen (Objekt statt Parameter), nicht in den Erwartungen.
+
+## Welle 4: Oberfläche: eine Liste statt vieler
+
+Der frühere Ausblick „Welle 3“. Die Ordnerregel und der Alias kommen aus Welle 3. Die Pakete führen Register ein und streichen dafür einzelne Zuordnungen.
+
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 4.1 | Befehle ausführen und Tasten aus dem Register | `app-rahmen` | task | L | – | `opus` |
+| 4.2 | Ein Schema für Einstellungen | `app-rahmen` | task | M | – | `opus` |
+| 4.3 | Navigation an einer Stelle; Ansichten aus einem Register | `technik` | task | L | – | `opus` |
+| 4.4 | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | – | `opus` |
+| 4.5 | `EnvironmentView.vue` entlasten | `app-rahmen` | task | M | 4.1, 4.3, 4.8 | `opus` |
+| 4.6 | `useXterm`: ein Aufbau für Kachel und Start-Terminal | `terminal` | task | M | – | `opus` |
+| 4.7 | Overlays: ein Zustand für den offenen Dialog; eine Rückfrage | `app-rahmen` | task | M | 4.1 | `opus` |
+| 4.8 | Besitz in der Oberfläche über Vues Scope | `technik` | task | M | – | `opus` |
+| 4.9 | Schreibregel dicht: `componentApiTemporary` leer | `technik` | task | S | 4.4 | `sonnet` |
+| 4.10 | Tests der Oberfläche: ein Stil, gemeinsame Bausteine | `codebase-quality` | task | M | 4.3, 4.7 | `sonnet` |
+| 4.11 | Einstieg: Ansichten und zweite Sprache nachladen | `technik` | task | M | 4.3 | `opus` |
+| 4.12 | Komplexität und CRAP gegen eine Baseline blockieren (`codebase-quality/62`) | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
+
+Reihenfolge: zuerst 4.1, 4.3 und 4.4. Danach 4.2, 4.6 und 4.8. Dann 4.7, 4.9 und 4.11. Dann 4.5 und 4.10. Zuletzt 4.12.
+
+### 4.1 Befehle ausführen und Tasten aus dem Register
+
+Bezug: Ausblick 3.1; Review 6, 8.2, 4. **Was:** `execute(id, context)` und eine Tabelle von Handlern je Gruppe; Menüs und Kürzel rufen dasselbe. `enabled(state)` bleibt von `run` getrennt. `matches(event, keys, host)` in `shared`, eine Schreibweise mit `Mod`. `src/shared/menu-keys.ts` geht im Register auf (`src/shared/commands.ts`, `src/shared/app-menu-commands.ts`). `useKeys(owner, { … })` löst über das Register auf. Ein Befehl nennt seinen Abschnitt (`section`) statt `separated`. Für Befehle des App-Menüs nennt das Register das Ereignis ans Fenster; `src/main/menu/menu.ts` ordnet nichts mehr einzeln zu. Im Kopf des Registers steht: IDs sind stabil. Einträge, die niemand liest (`board-new-bug`), entfallen oder werden genutzt. Die drei Popup-Menüs mit handgeschriebenen Einträgen rendern aus dem Register. **Geprüft:** Die Zahl 8 für einen Menübefehl stammt aus dem Review; das Ticket zählt sie zuerst im Rezept nach.
+
+**Abnahme:**
+- [ ] Ein Test über alle Befehle mit Tasten: Die Taste aus dem Register löst den Handler aus. Kein Handler eines Befehls prüft `event.key` selbst (Lint). Eingabefelder, die eigene Tasten behandeln, sind ausgenommen und in der Regel benannt.
 - [ ] Ein Test: Keine zwei Befehle im selben Bereich teilen eine Taste.
 - [ ] Ein neuer Menübefehl braucht vier Dateien (im Rezept nachgezählt).
 - [ ] E2E `15-tastatur` und `09-diagnose-und-menue` unverändert grün.
 
-### 3.2 Ein Schema für Einstellungen
+### 4.2 Ein Schema für Einstellungen
 
-Bezug: Review 6, 8.2, 4. **Was:** Eine Liste in `src/shared`: Schlüssel, Typ, Vorgabe, Prüfung. Ein getyptes `get`/`set` im Hauptprozess, ein Ereignis „geändert“, ein Store in der Oberfläche. Ersetzt die acht Module mit `setKey(APP_FILES.settings, …)` und die Tripel im Vertrag. Geprüft wird beim Lesen. Schlüssel sind stabil. Dazu eine kurze Liste `docs/breaking-changes.md` für Befehls-IDs, Schlüssel und Formate auf der Platte. Kein Dialog für Einstellungen in diesem Paket.
+Bezug: Ausblick 3.2; Review 6, 8.2, 4. **Was:** Eine Liste in `src/shared`: Schlüssel, Typ, Vorgabe, Valibot-Schema. Ein getyptes `get`/`set` im Hauptprozess, ein Ereignis „geändert“, ein Store in der Oberfläche. Ersetzt die acht Module mit `APP_FILES.settings` (`ipc/routes/setup.ts`, `explorer/auto-save.ts`, `workflow/preferences.ts`, `workflow/backlog-sections.ts`, drei unter `sidebar/`, `i18n/index.ts`) und die Tripel im Vertrag. Geprüft wird beim Lesen nach dem Muster aus 2.12. Schlüssel sind stabil. Dazu eine kurze Liste `docs/breaking-changes.md` für Befehls-IDs, Schlüssel und Formate auf der Platte. Kein Dialog für Einstellungen.
 
 **Abnahme:**
 - [ ] Eine neue Einstellung braucht zwei bis drei Dateien (im Rezept nachgezählt).
 - [ ] Vorhandene `settings.json` werden unverändert gelesen (Test mit einer Datei des heutigen Stands).
-- [ ] Ein Wert außerhalb der Prüfung fällt auf die Vorgabe und steht im Protokoll.
+- [ ] Ein Wert außerhalb des Schemas fällt auf die Vorgabe und steht im Protokoll.
 
-### 3.3 Navigation an einer Stelle
+### 4.3 Navigation an einer Stelle
 
-Bezug: Review 6, 8.2. **Was:** `navigate(event)` in `stores/view.ts`: erst die Wächter (ungespeicherte Änderungen), dann der Reducer, dann Eintritt und Austritt je Art. Ein Register `Art → { Komponente (nachgeladen), Titel, Symbol, resolves }`; `EnvironmentView.vue` rendert aus `view.kind`. Die vier Watcher mit `flush: 'sync'`, das `setTimeout(0)` im Verlauf und das Abfolgen von Aufrufen beim Wiederherstellen entfallen. Dateinavigation (`showFile`, `showFileBeside`, `closeDeletedFiles`, `closeHalf`) verlässt den Store der Terminals. In `docs/architecture.md`: Was zum Verlauf gehört (dauerhaft) und was nicht (Scrollen, Schreibmarke, Teiler).
+Bezug: Ausblick 3.3; Review 6, 8.2. **Was:** `navigate(event)` in `stores/view.ts`: erst die Wächter (ungespeicherte Änderungen), dann der Reducer, dann Eintritt und Austritt je Art. Ein Register `Art → { Komponente (nachgeladen), Titel, Symbol, resolves }`; `EnvironmentView.vue` rendert aus `view.kind`. Die vier Watcher mit `flush: 'sync'` (heute 4), das `setTimeout(0)` im Verlauf und das Abfolgen von Aufrufen beim Wiederherstellen entfallen. Dateinavigation (`showFile`, `showFileBeside`, `closeDeletedFiles`, `closeHalf`) verlässt den Store der Terminals. In `docs/architecture.md`: was zum Verlauf gehört (dauerhaft) und was nicht (Scrollen, Schreibmarke, Teiler).
 
 **Abnahme:**
 - [ ] Kein Aufrufer ändert die Ansicht an `navigate` vorbei (Lint oder Suche); jeder Weg läuft durch die Wächter (Test je Wächter).
 - [ ] Eine neue Ansicht braucht drei bis fünf Dateien (im Rezept nachgezählt).
 - [ ] Die Tests des Verlaufs laufen ohne echte Zeitgeber.
 
-### 3.4 `stores/workflow.ts` teilen
+### 4.4 `stores/workflow.ts` teilen
 
-Bezug: Review 6. **Was:** Nach Aufgabe: Stand und Konfiguration, Schreiben von Tickets, Vorlagen, Dialoge, Navigation. Kein Store gibt mehr als etwa 30 Mitglieder zurück. Verhalten unverändert.
+Bezug: Ausblick 3.4; Review 6. **Was:** `stores/workflow.ts` (heute 1.543 Zeilen) nach Aufgabe teilen: Stand und Konfiguration, Schreiben von Tickets, Vorlagen, Dialoge, Navigation. Kein Store gibt mehr als etwa 30 Mitglieder zurück. Verhalten unverändert. **Geprüft:** seit dem Review um 150 Zeilen gewachsen; Modell `opus`, weil der Schnitt entschieden werden muss.
 
 **Abnahme:**
 - [ ] Keine Store-Datei über 500 Zeilen; die Tests laufen ohne inhaltliche Änderung (nur Importe).
 - [ ] fallow führt `stores/workflow.ts` nicht mehr als Ziel.
 
-### 3.5 `EnvironmentView.vue` entlasten
+### 4.5 `EnvironmentView.vue` entlasten
 
-Bezug: Review 6. **Was:** „Gehe zu“-Befehle, Schublade und Fokus im Raster in Composables; die zehn Aufrufe von `follow()` über die Liste aus 3.8; die zehn weitergereichten Ereignisse der Seitenleiste über Store oder Befehle (3.1).
-
-**Abnahme:**
-- [ ] Unter 500 Zeilen; höchstens acht Stores.
-
-### 3.6 `useXterm`
-
-Bezug: Review 5.5, 6. **Was:** Ein Composable für Aufbau, Größe, Addons, Kontextverlust und Abbau von xterm, genutzt von `TerminalPane.vue` und `StartTerminal.vue`. Was nur für Claude Code gilt (Bild beruhigt, Schritte, Vortippen), bleibt außerhalb.
+Bezug: Ausblick 3.5; Review 6. **Was:** „Gehe zu“-Befehle, Schublade und Fokus im Raster in Composables. Die zehn Aufrufe von `follow()` (heute 10) laufen über die Liste aus 4.8. Die zehn weitergereichten Ereignisse der Seitenleiste gehen über Store oder Befehle (4.1).
 
 **Abnahme:**
-- [ ] Der Aufbau von xterm steht einmal; ein Test deckt Anhängen, Ende und Kontextverlust am Composable.
+- [ ] Unter 500 Zeilen (heute 1.098); höchstens acht Stores (heute 16).
 
-### 3.7 Overlays und eine Rückfrage
+### 4.6 `useXterm`
 
-Bezug: Review 6, 8.2. **Was:** Welcher Dialog offen ist, ist ein Zustand (eine Vereinigung) statt 13 Marken mit handgeschriebenem Ausschluss; das Overlay ist angemeldet, sobald der Zustand gesetzt ist, auch während der Dialog nachlädt. Die drei Abfragen `document.querySelector('dialog[open]')` fragen den Stapel. Eine Rückfrage `confirm({ title, body, action, destructive })` als Baustein für die vier Dialoge, die nur fragen.
+Bezug: Ausblick 3.6; Review 5.5, 6. **Was:** Ein Composable für Aufbau, Größe, Addons, Kontextverlust und Abbau von xterm, genutzt von `TerminalPane.vue` und `StartTerminal.vue`. Was nur für Claude Code gilt (Bild beruhigt, Schritte, Vortippen), bleibt außerhalb. Bezug zu terminal/31 (WebGL-Kontexte ab 17 Sessions): Der Kontextverlust wird einmal behandelt; die Messung und Entscheidung von terminal/31 bleibt in jenem Ticket.
+
+**Abnahme:**
+- [ ] Der Aufbau von xterm steht einmal (`new Terminal(` nur im Composable); ein Test deckt Anhängen, Ende und Kontextverlust am Composable.
+
+### 4.7 Overlays und eine Rückfrage
+
+Bezug: Ausblick 3.7; Review 6, 8.2. **Was:** Welcher Dialog offen ist, ist ein Zustand (eine Vereinigung) statt Marken mit handgeschriebenem Ausschluss; das Overlay ist angemeldet, sobald der Zustand gesetzt ist, auch während der Dialog nachlädt. Die fünf Abfragen `dialog[open]` (Ausblick: drei) fragen den Stapel. Eine Rückfrage `confirm({ title, body, action, destructive })` als Baustein für die Dialoge, die nur fragen.
 
 **Abnahme:**
 - [ ] Ein neuer Dialog braucht keine Zeile Ausschluss gegen andere.
 - [ ] Keine Abfrage des DOM nach offenen Dialogen (Lint).
 - [ ] E2E `06-rueckfragen` unverändert grün.
 
-### 3.8 Besitz in der Oberfläche
+### 4.8 Besitz in der Oberfläche über Vues Scope
 
-Bezug: Review 6, 8.2. **Was:** `useDomEvent(target, type, fn)` und `useInterval`, die mit ihrem Besitzer enden; die Lint-Regel für Tasten am Fenster gilt für jeden Zuhörer an `window` und `document`. Stores, die dem Hauptprozess folgen, melden sich in einer Liste an; `EnvironmentView` und `App` rufen sie über die Liste. `stores/sidebar.ts` gibt seinen Zuhörer frei; `stores/drawer.ts` hält kein Element.
-
-**Abnahme:**
-- [ ] Kein `addEventListener` an `window` oder `document` außerhalb der Helfer.
-- [ ] Jede Anmeldung an ein Ereignis des Hauptprozesses hat einen Besitzer, der sie abmeldet.
-
-### 3.9 Schreibregel dicht
-
-Bezug: Review 6. **Was:** Komponenten importieren `api` nicht; sie bekommen eine Fassade nur mit lesenden Einträgen (Marke aus 2.10). Die acht Ausnahmen aus `technik/146` gehen hinter Stores; `technik/146` schließt damit.
+Bezug: Ausblick 3.8; Review 6, 8.2; Effect-Bewertung, Vorschlag C. **Was:** `useDomEvent(target, type, fn)` und `useInterval` melden sich über `onScopeDispose` ab, wie heute `use-window-key.ts` und `use-overlay.ts`. Die Lint-Regel für Tasten am Fenster gilt für jeden Zuhörer an `window` und `document` (heute 18 Stellen). Stores, die dem Hauptprozess folgen, melden sich in einer Liste an und laufen in einem `effectScope`, den `App` bzw. `EnvironmentView` beim Abbau stoppen. Keine eigene Besitzklasse in der Oberfläche. `stores/sidebar.ts` gibt seinen Zuhörer frei, `stores/drawer.ts` hält kein Element.
 
 **Abnahme:**
-- [ ] Probe: Ein ändernder Aufruf in einer Komponente, auch zerlegt oder über ein Composable, scheitert an Typprüfung oder Lint.
+- [ ] Kein `addEventListener` an `window` oder `document` und kein `setInterval` in Stores und Composables außerhalb der Helfer (Lint).
+- [ ] Jede Anmeldung an ein Ereignis des Hauptprozesses liegt in einem Vue-Scope; ein Test stoppt den Scope und prüft, dass kein Zuhörer übrig ist.
+
+### 4.9 Schreibregel dicht
+
+Bezug: Ausblick 3.9; Review 6; technik/146; Entscheidung vom 10. Dezember 2026 (`reads: true` bleibt, keine zweite Liste). **Was:** Die acht Einträge in `componentApiTemporary` (`preview.save`, `canvas.save`, `setup.run`, `setup.markOffered`, `setup.dismissHint`, `environments.forget`, `environments.restore`, `newSession.resetChoices`) gehen hinter Stores; danach wird die Liste gelöscht. Komponenten rufen nur Einträge mit `reads: true`. Die Fassade aus dem Ausblick entfällt: Die Regel liest `reads` schon aus dem Vertrag. technik/146 schließt damit.
+
+**Abnahme:**
 - [ ] `componentApiTemporary` ist leer und gelöscht.
+- [ ] Probe: Ein ändernder Aufruf in einer Komponente, auch über ein Composable, scheitert am Lint (`tests/lint/komponenten-ohne-schreiben.test.ts`).
 
-### 3.10 Ordnerregel der Oberfläche
+### 4.10 Tests der Oberfläche
 
-Bezug: Review 6, 7. **Was:** Die Regel in `docs/architecture.md`: was in `components/<bereich>/`, `stores/`, `composables/` und den Ordnern für reine Module liegt. Anwenden: die 22 reinen `.ts`-Dateien aus `components/workflow/` nach `workflow/`; `components/ui/` für Bausteine (`AppIcon`, `LoadingNotice`, `ErrorDetails`, `ContextMenu`, `ModalDialog`); `start/` teilen; `ReadingView` und Vorschau dorthin, wo ihre Logik liegt; `shell/` nach Aufgabe. Tests ziehen gespiegelt mit.
-
-**Abnahme:**
-- [ ] Ein Unteragent ohne Vorwissen ordnet zehn genannte Dateien nur nach der Regel dem richtigen Ordner zu.
-- [ ] Reine Module unter `components/`: null; fallow und ESLint prüfen die Schichten nach demselben Modell.
-- [ ] Reine Umzüge: kein Verhalten geändert, ein Commit je Schritt.
-
-### 3.11 Tests der Oberfläche
-
-Bezug: Review 6, 7. **Was:** Ein Alias für `src` in Tests (statt sechs `../`). Keine neue `.ssr.test.ts` (Lint); eine vorhandene wird auf `mountWithApp` umgestellt, wenn ein Paket ihre Komponente ändert. Bausteine für Session und Ticket in `tests/unit/builders.ts` statt 48 lokaler; `squeeze`/`sortClasses` einmal. Eigene Tests für `stores/dialogs`, `leave-guards`, `use-overlay`, `use-popup-menu`, `use-view-history`, soweit sie die Pakete 3.3 und 3.7 nicht ohnehin liefern.
+Bezug: Ausblick 3.11 (ohne den Alias, der in 3.9 kommt); Review 6, 7. **Was:** Keine neue `.ssr.test.ts` (Lint); eine vorhandene wird auf `mountWithApp` umgestellt, wenn ein Paket ihre Komponente ändert. Bausteine für Session und Ticket in `tests/unit/builders.ts` statt der lokalen; `squeeze`/`sortClasses` einmal. Eigene Tests für `stores/dialogs`, `leave-guards`, `use-overlay`, `use-popup-menu`, `use-view-history`, soweit 4.3 und 4.7 sie nicht schon liefern.
 
 **Abnahme:**
-- [ ] Kein Import in `tests/` mit vier oder mehr `../`.
-- [ ] Die Zahl der `.ssr.test.ts` steht mit Datum im Ticket und kann nur fallen.
+- [ ] Die Zahl der `.ssr.test.ts` steht mit Datum im Ticket (heute 31) und kann nur fallen (Lint).
+- [ ] Lokale Bausteine für Session und Ticket: Zahl vorher und nachher im Ticket.
 
-### 3.12 Einstieg
+### 4.11 Einstieg
 
-Bezug: Review 6. **Was:** `StartPage` und `EnvironmentView` laden je nach Fenster; die nicht gewählte Sprache lädt beim Umschalten; prüfen, ob die Startseite ohne xterm malen kann.
+Bezug: Ausblick 3.12; Review 6. **Was:** `StartPage` und `EnvironmentView` laden je nach Fenster; die nicht gewählte Sprache lädt beim Umschalten; prüfen, ob die Startseite ohne xterm malen kann. Baut auf dem Register der Ansichten aus 4.3 auf.
 
 **Abnahme:**
-- [ ] Größe des gebauten Einstiegs vorher (1,74 MB) und nachher im Ticket; das Budget aus 0.3 ist darauf gesenkt.
+- [ ] Größe des gebauten Einstiegs vorher (Budget heute 1.739.793 Bytes) und nachher im Ticket; das Budget ist gesenkt.
 - [ ] Die Startzeit aus dem Startbericht ist nicht schlechter (drei Messungen).
 
-## Welle 4 (Ausblick): Electron härten
+### 4.12 Komplexität und CRAP blockieren
 
-Kann neben Welle 3 laufen: Die Pakete berühren `src/main/adapters/electron`, den Build und die Paketprüfung.
+Bezug: `codebase-quality/62`, `codebase-quality/06`; Entscheidung vom 10. Dezember 2026. **Was:** Nach den Teilungen der Welle 4 blockiert `npm run quality` auch bei Komplexität und CRAP, gegen eine Baseline mit dem Deckel als Zahl (Review: 44; nachzählen). Die Zahl darf nur fallen. `codebase-quality/62` wird in diesem Paket umgesetzt, statt ein neues Ticket anzulegen.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 4.1 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | 2.5 |
-| 4.2 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 2.5 |
-| 4.3 | Absturzberichte, nur lokal | `technik` | task | S | – |
-| 4.4 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | – |
+**Abnahme:**
+- [ ] Der Deckel steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe).
+- [ ] `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.
 
-### 4.1 `app://` statt `file://`
+## Welle 5: Electron, Terminal und Sessions, Marken
 
-Bezug: Review 8.1. **Was:** `protocol.handle` für ein eigenes, als sicher und standard registriertes Schema; ein Pfad außerhalb des Ordners der Oberfläche wird abgewiesen (mit `containsPath`). CSP als Kopfzeile der Antwort, mit `object-src 'none'` und `frame-src 'none'`. Danach die Fuse `grantFileProtocolExtraPrivileges: false`. Die Prüfung des Absenders (`ipc/sender.ts`) kennt die neue Herkunft.
+Die früheren Wellen 4 und 5, dazu die Marken für IDs und Pfade. Die Pakete aus Electron berühren `src/main/adapters/electron`, den Build und die Paketprüfung. Die aus Terminal und Sessions berühren Adapter und reine Tabellen. Paket 5.11 berührt jeden Bereich und läuft zuletzt.
+
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 5.1 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | – | `opus` |
+| 5.2 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 5.1 | `opus` |
+| 5.3 | Absturzberichte, nur lokal | `technik` | task | S | – | `sonnet` |
+| 5.4 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
+| 5.5 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
+| 5.6 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
+| 5.7 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
+| 5.8 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
+| 5.9 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
+| 5.10 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
+| 5.11 | Marken für IDs und Pfade | `technik` | task | L | alle übrigen der Welle | `opus` |
+| 5.12 (`terminal/32`) | Zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist | `terminal` | bug | S | – | `opus` |
+
+Reihenfolge: zuerst 5.1, 5.5 und 5.6. Danach 5.2, 5.3 und 5.12. Dann 5.4, 5.7, 5.8, 5.9 und 5.10. Paket 5.11 zuletzt und allein.
+
+### 5.1 `app://` statt `file://`
+
+Bezug: Ausblick 4.1; Review 8.1. **Was:** `protocol.handle` für ein eigenes Schema, registriert als sicher und standard. Heute lädt `src/main/adapters/electron/windows.ts` mit `loadFile`. Ein Pfad außerhalb des Ordners der Oberfläche wird mit `containsPath` abgewiesen. CSP als Kopfzeile der Antwort, mit `object-src 'none'` und `frame-src 'none'`. Danach die Fuse `grantFileProtocolExtraPrivileges: false`. Die Prüfung des Absenders (`ipc/sender.ts`) kennt die neue Herkunft. technik/87 (Bilder über ein eigenes Schema) baut darauf auf.
 
 **Abnahme:**
 - [ ] E2E aller Stufen grün; ein Fall prüft, dass `app://…/../` nichts ausliefert.
-- [ ] Die Paketprüfung liest die neue Fuse.
+- [ ] Die Paketprüfung (`scripts/package/check-package.mjs`) liest die neue Fuse.
 - [ ] Bilder und Vorschauen laden weiter (`08-vorschau-und-canvas`).
 
-### 4.2 Schutz an einer Stelle
+### 5.2 Schutz an einer Stelle
 
-Bezug: Review 8.1. **Was:** Navigation, neue Fenster und `webview` werden in `web-contents-created` für jede Seite verboten. `did-fail-load` zeigt eine Meldung statt eines leeren Fensters; bei `unresponsive` bietet die App Neuladen an (über die vorhandene Rückfrage). Rechtschreibprüfung im Fenster aus. Entwicklerwerkzeuge im Paket: siehe Entscheidungen.
+Bezug: Ausblick 4.2; Review 8.1. **Was:** Navigation, neue Fenster und `webview` werden in `web-contents-created` für jede Seite verboten. **Geprüft:** Heute stehen `will-navigate` und `setWindowOpenHandler` je Fenster in `adapters/electron/windows.ts`. Sie ziehen an die eine Stelle; `web-contents-created` hört schon der Fensterbereich (`page/window-scope.ts`). `did-fail-load` zeigt eine Meldung statt eines leeren Fensters. Bei `unresponsive` (heute nur protokolliert, `page/page-health.ts`) bietet die App Neuladen an, über die vorhandene Rückfrage. Rechtschreibprüfung im Fenster aus. Entwicklerwerkzeuge sind im ausgelieferten Paket aus; das Menü „Diagnose“ hat einen Weg, sie zu öffnen (entschieden am 10. Dezember 2026).
 
 **Abnahme:**
 - [ ] Ein Test mit falscher Hülle: Eine Seite, die nicht über `createWindows` entstand, ist geschützt.
 - [ ] Ein Test: Scheitert das Laden, sieht der Nutzer eine Meldung mit dem Ordner der Protokolle.
+- [ ] Im ausgelieferten Paket öffnen sich die Entwicklerwerkzeuge nur über das Menü „Diagnose“ (Test an der Hülle).
 
-### 4.3 Absturzberichte lokal
+### 5.3 Absturzberichte lokal
 
-Bezug: Review 8.1, 8.3. **Was:** `crashReporter.start({ uploadToServer: false })` vor `ready`; der Ordner ist aus dem Menü „Diagnose“ erreichbar; alte Berichte werden wie Diagnosen aufgeräumt. Hinweise der Versionsnotizen von Electron 45 zum Paket unter Windows beachten.
+Bezug: Ausblick 4.3; Review 8.1, 8.3. **Was:** `crashReporter.start({ uploadToServer: false })` vor `ready` (heute gibt es keinen); der Ordner ist aus dem Menü „Diagnose“ erreichbar; alte Berichte werden wie Diagnosen aufgeräumt. Hinweise der Versionsnotizen von Electron 45 zum Paket unter Windows beachten.
 
 **Abnahme:**
 - [ ] Ein absichtlicher Absturz des Hauptprozesses im entwickelten Build hinterlässt einen Bericht; nichts verlässt den Rechner (kein Ziel konfiguriert, im Ticket belegt).
 
-### 4.4 Upgrades und Fuses unter macOS
+### 5.4 Upgrades und Fuses unter macOS
 
-Bezug: Review 8.1. **Was:** In `docs/abhaengigkeiten-aktualisieren.md`: Sicherheitsmeldungen von Electron lesen, Patches zeitnah nehmen, nie aus den drei unterstützten Hauptversionen fallen. Auf die aktuelle 45.x gehen. `scripts/package/` prüft die Fuses auch im macOS-Paket.
+Bezug: Ausblick 4.4; Review 8.1; technik/45. **Was:** In `docs/abhaengigkeiten-aktualisieren.md`: Sicherheitsmeldungen von Electron lesen, Patches zeitnah nehmen, nie aus den drei unterstützten Hauptversionen fallen. Auf die aktuelle 45.x gehen (heute 45.5.0). `scripts/package/` prüft die Fuses auch im macOS-Paket.
 
 **Abnahme:**
 - [ ] Die Regel steht; Electron ist auf der aktuellen 45.x, `check:full` unter Linux grün.
 - [ ] Das Skript für macOS ist geschrieben; sein Lauf bleibt offen für einen Mac.
 
-## Welle 5 (Ausblick): Terminal und Sessions
+### 5.5 Dauerlast messen
 
-Nach den Entscheidungen `terminal/20`, `/21` und `/25`; die Forschung kann früher laufen.
-
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 5.1 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – |
-| 5.2 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | `terminal/25` für die Zusage |
-| 5.3 | Status aus dem Datenstrom des Terminals: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – |
-| 5.4 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – |
-| 5.5 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – |
-| 5.6 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | – |
-
-### 5.1 Dauerlast messen
-
-Bezug: Review 5.5, 8.1. **Was:** Mit `scripts/measure/` ein Programm, das dauernd ausgibt: Speicher des Hauptprozesses und der Oberfläche, Verzögerung der Eingabe, verworfene Daten. Ergebnis für `terminal/21`. Baut nichts.
+Bezug: Ausblick 5.1; Review 5.5, 8.1; terminal/21. **Was:** Mit `scripts/measure/` ein Programm, das dauernd ausgibt: Speicher des Hauptprozesses und der Oberfläche, Verzögerung der Eingabe, verworfene Daten. Ergebnis für `terminal/21` und `terminal/20`. Baut nichts.
 
 **Abnahme:**
 - [ ] Messwerte für eine und für zehn Sessions im Ticket, mit dem Vorschlag: keine Bremse (und der Satz dazu im Port), oder Bestätigung je Stoß mit Obergrenze je PTY.
 
-### 5.2 `exec` und Prozessbaum
+### 5.6 `exec` und Prozessbaum
 
-Bezug: Review 5.5. **Was:** Die Zeile für die Login-Shell in `adapters/platform/unix.ts` startet `claude` mit `exec`; damit trifft das harte Beenden `claude`. Nach der Entscheidung `terminal/25` steht die Zusage (oder ihr Fehlen) im Port, mit Fall in der Konformität; unter Unix wartet das Beenden auf die Enden.
+Bezug: Ausblick 5.2; Review 5.5; terminal/25. **Entschieden am 10. Dezember 2026:** 5.6 liefert `exec` und die Messung mit `test:pty`; die Zusage im Port legt der Mensch danach fest, ohne dass die Welle dafür anhält. **Was:** Die Zeile für die Login-Shell in `adapters/platform/unix.ts` (heute `claudeCommand` ohne `exec`) startet `claude` mit `exec`; damit trifft das harte Beenden `claude`. Die Zusage zum Prozessbaum (oder ihr Fehlen) steht im Port, mit Fall in der Konformität; unter Unix wartet das Beenden auf die Enden. Hängt für die Zusage an der Entscheidung zu `terminal/25` (Frage im Zuschnitt).
 
 **Abnahme:**
 - [ ] Ein Fall in `fixtures/platform/`; `test:pty` zeigt, dass nach `force` kein Kindprozess bleibt.
+- [ ] Die Zusage zum Prozessbaum steht im Port (bleibt offen bis zur Entscheidung zu `terminal/25`).
 
-### 5.3 Status aus dem Datenstrom
+### 5.7 Status aus dem Datenstrom
 
-Bezug: Review 8.3. **Was:** Orca liest ein Statusprotokoll über OSC-Sequenzen aus dem Terminal und nennt Claude Code als Quelle. Prüfen in der Doku von Claude Code und am echten CLI, ob und ab welcher Version es das gibt, was es meldet und ob es ohne Hooks und ohne Änderung der Konfiguration auskommt. Baut nichts.
+Bezug: Ausblick 5.3; Review 8.3. **Was:** Orca liest ein Statusprotokoll über OSC-Sequenzen aus dem Terminal und nennt Claude Code als Quelle. Prüfen in der Doku von Claude Code und am echten CLI, ob und ab welcher Version es das gibt, was es meldet und ob es ohne Hooks und ohne Änderung der Konfiguration auskommt. Baut nichts.
 
 **Abnahme:**
 - [ ] Im Ticket: Quelle, beobachtete Sequenzen, Vorschlag (zweite, schnellere Quelle neben der Abfrage, oder nichts).
 
-### 5.4 Abweichungen sichtbar
+### 5.8 Abweichungen sichtbar
 
-Bezug: Review 5.5. **Was:** Die Version von Claude Code steht einmal je Start im Protokoll; unbekannte Arten, Status und Zeilen werden gezählt und protokolliert, ohne Inhalt. Ein Skript zeichnet die Fixtures für eine neue Version neu auf (`fixtures/claude-cli/<version>/`).
+Bezug: Ausblick 5.4; Review 5.5. **Was:** Die Version von Claude Code steht einmal je Start im Protokoll; unbekannte Arten, Status und Zeilen werden gezählt und protokolliert, ohne Inhalt. Ein Skript zeichnet die Fixtures für eine neue Version neu auf. **Geprüft:** `fixtures/claude-cli/2.1.336/` und `2.1.337/` gibt es, ein Skript dafür nicht.
 
 **Abnahme:**
 - [ ] Eine erfundene unbekannte Zeile führt zu genau einem Eintrag im Protokoll und ändert die Anzeige nicht.
 - [ ] Das Skript ist in `docs/howto/` beschrieben.
 
-### 5.5 Rangfolge der Status
+### 5.9 Rangfolge der Status
 
-Bezug: Review 8.3. **Was:** Eine Tabelle `Record<Status, Rang>` in `src/shared`, vollständig durch den Typ; Sortierung und Filter lesen sie.
+Bezug: Ausblick 5.5; Review 8.3. **Was:** Eine Tabelle `Record<Status, Rang>` in `src/shared`, vollständig durch den Typ; Sortierung und Filter lesen sie.
 
 **Abnahme:**
 - [ ] Probe: Ein neuer Status ohne Rang lässt die Typprüfung scheitern.
 
-### 5.6 Leistungsvertrag für Ausgabe
+### 5.10 Leistungsvertrag für Ausgabe
 
-Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an die Oberfläche für einen Stoß von 1 MB. Legt die Konvention fest: Dateien `*.performance.test.ts` zählen Vorgänge und messen nie Zeit.
+Bezug: Ausblick 5.6; Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an die Oberfläche für einen Stoß von 1 MB. Legt die Konvention fest: Dateien `*.performance.test.ts` zählen Vorgänge und messen nie Zeit. **Geprüft:** Den ersten Leistungsvertrag gibt es seit technik/167 (`tests/unit/main/explorer/preview-watch.test.ts`); er zieht in die Konvention um, ebenso der aus 3.3.
 
 **Abnahme:**
 - [ ] Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`.
+
+### 5.11 Marken für IDs und Pfade
+
+Bezug: früher 2.11 (verschoben am 9. Dezember 2026); Review 7; Smell aus dem Standards-Review nach Welle 2 (`attachId` als `string` in `session-access.ts`, zwei Casts in `terminals.ts`). **Was:** `SessionId`, `AttachId`, `EntryPath` (relativ zur Umgebung) und `AbsolutePath` als Marken, erzeugt in den Schemas des Vertrags (`v.brand`) und an den Rändern der Ports. `AttachId` gibt es schon (`src/shared/claude/claude-cli.ts`, mit `attachIdFrom`); `session-access.ts` und die Terminals nutzen sie. Umstellung je Bereich, ein Commit je Bereich: Dateien, Sessions, Terminal, Board.
+
+**Abnahme:**
+- [ ] Der Datei-Port nimmt nur `EntryPath`; ein absoluter Pfad dort ist ein Fehler des Übersetzers (Probe).
+- [ ] `sessionId: string` kommt in `src` nicht mehr vor (heute 232 Stellen in 57 Dateien), außer an den Stellen, die eine Marke erzeugen.
+- [ ] Kein neues `as` für Marken außerhalb der erzeugenden Funktionen; die zwei Casts für `attachId` in den Terminals sind weg.
+
+### 5.12 Zwei `claude attach` nach `/clear`
+
+Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse in einer Session“. **Was:** wie im Ticket. Ist die neue ID nach `/clear` schon offen, entsteht kein zweites `claude attach`; die Reihenfolge von `detach` und `attach` hat einen Test. Nach den Regeln für Fehler: erst nachstellen, erst ein Test, der scheitert. Kein neues Ticket; `terminal/32` wird in die Tabelle eingetragen.
+
+**Abnahme:** die des Tickets.
 
 ## Entscheidungen für einen Menschen
 
@@ -682,29 +833,41 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 |---|---|---|
 | `technik/06` | CI läuft seit dem 29. November 2026 nicht. | Überholt: CI läuft wieder. Die roten Fälle unter Windows behebt 0.0a; `technik/06` wird dort nachgeprüft. `technik/39` und `technik/88` bleiben offen. |
 | neu | `feature/fundament` liegt 650 Commits vor `main`. Vor dieser Runde zusammenführen? | Nein. `main` bleibt außen vor; der PR-20-Branch ist der Integrationsbranch. Gearbeitet wird auf `feature/fundament`, gepusht je Welle, PR 20 wird am Ende von Politur zusammengeführt. |
-| `technik/135` | Umzug nach `features/` im Hauptprozess und in der Oberfläche? | Kein Umzug. Die vorhandenen Ordner werden Funktionen mit Einstiegsdatei (2.8); die Oberfläche bekommt eine geschriebene Regel (3.10, Ausblick). |
+| `technik/135` | Umzug nach `features/` im Hauptprozess und in der Oberfläche? | Kein Umzug. Die vorhandenen Ordner werden Funktionen mit Einstiegsdatei (2.8); die Oberfläche bekommt eine geschriebene Regel (3.8). |
 | neu | Ein Formatierer für das ganze Repo? | Ja, als Paket 0.0b vor den übrigen Paketen der Welle 0. |
 | neu | Linux: versprochen oder experimentell? | Experimentell. 0.8 und 1.12 bleiben; ein Linux-Job in CI und eine Prüfung der Integrität im Paket sind keine Pflicht. |
 | neu | Umfang dieser Runde? | Wellen 0 bis 2 verbindlich, 3 bis 5 als Ausblick; 2.11 in den Ausblick. |
+
+**Entschieden am 10. Dezember 2026 (Zuschnitt der Wellen 3 bis 5):**
+
+| Ticket | Frage | Entscheidung |
+|---|---|---|
+| neu | Wellen umstellen? | Ja: Welle 3 Hauptprozess und Vorlauf der Oberfläche, Welle 4 Oberfläche, Welle 5 Electron, Terminal, Sessions und Marken. |
+| neu | `createScope` und `WindowPart` zusammen? | Ja, Paket 3.2. |
+| neu | Wann die Marken für IDs und Pfade? | Welle 5, zuletzt und allein (5.11). |
+| technik/167 | Darf `follow` für die Sessionliste wachsen? | Höchstens eine Ergänzung (etwa „jetzt senden und warten“); sonst hält der Agent an. |
+| neu | Bündel der Schreiber, `UpdateChange<T>`? | Bündel als Parameterobjekt in 3.4; `UpdateChange<T>` bleibt. |
+| `codebase-quality/62` | Wann Komplexität und CRAP blockieren? | Am Ende von Welle 4, Paket 4.12. |
+| `terminal/25` | Zusage zum Prozessbaum? | 5.6 liefert `exec` und Messung; die Zusage legt der Mensch danach fest, ohne Halt der Welle. |
+| neu | Entwicklerwerkzeuge im ausgelieferten Paket? | Aus, mit einem Weg über das Menü „Diagnose“ (5.2). |
+| `terminal/32`, `terminal/31` | In Welle 5? | `terminal/32` ja (5.12); `terminal/31` nein, braucht einen Mac. |
 
 **Offen** (die meisten hängen am Ausblick und kommen beim Schneiden nach Welle 2 wieder auf):
 
 | Ticket | Frage | Empfehlung des Reviews |
 |---|---|---|
-| `codebase-quality/62` | Komplexität und CRAP gegen eine Baseline blockieren? | Ja, mit Deckel als Zahl (44), nach Welle 3 (Ausblick). |
-| `terminal/25` | Beendet Minimap den ganzen Prozessbaum? | `exec` (5.2) sofort; die Zusage danach. |
-| `terminal/21`, `terminal/20` | Bremse für die PTY; Speicher bei vielen Sessions. | Erst 5.1 messen. |
+| `terminal/25` | Beendet Minimap den ganzen Prozessbaum? | `exec` mit Messung in 5.6; die Zusage danach. |
+| `terminal/21`, `terminal/20` | Bremse für die PTY; Speicher bei vielen Sessions. | Erst 5.5 messen. |
 | `technik/107` | Signieren und Notarisieren. | Vor einer öffentlichen Version; Aktualisierungen erst danach. |
-| neu | Entwicklerwerkzeuge im ausgelieferten Paket abschalten? | Ja, mit einem Weg über das Menü „Diagnose“. |
 | neu | WebGL unter macOS bei über 16 Terminals (1.12). | Braucht einen Mac. |
 | `technik/91`, `technik/45`, `technik/89`, `technik/90` | wie bisher | |
 
 ## Vorhandene Tickets, die dazugehören
 
-- `technik/146` (schreibende Aufrufe hinter Stores): schließt mit 3.9.
-- `technik/87` (Bilder über ein eigenes Schema): baut auf 4.1 auf, das Schema ist dann da.
+- `technik/146` (schreibende Aufrufe hinter Stores): schließt mit 4.9.
+- `technik/87` (Bilder über ein eigenes Schema): baut auf 5.1 auf, das Schema ist dann da.
 - `codebase-quality/56` (E2E auf den Smoke-Satz): triagieren. Dazu gehört: ein Profil je Datei, damit CI teilen kann, und `waitUntil` statt der 39 festen Pausen.
-- `codebase-quality/06` und `18` bis `31` (Tests gegen CRAP-Befunde): Die Pakete 2.4 bis 2.6 und 3.3 bis 3.6 ziehen Logik heraus und erledigen einen Teil; dort abhaken, was entsteht.
+- `codebase-quality/06` und `18` bis `31` (Tests gegen CRAP-Befunde): Die Pakete 2.4 bis 2.6, 3.4 und 4.3 bis 4.6 ziehen Logik heraus und erledigen einen Teil; dort abhaken, was entsteht.
 - `terminal/23`, `terminal/26`: umgesetzt, stehen aber noch auf `ready-for-agent`; prüfen und in die Prüfspalte.
 
 ## Bewusst nicht Teil
@@ -713,7 +876,7 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - Ein Daemon für Terminals, Hooks in der Konfiguration von Claude Code, vorab geschriebenes Vertrauen in Ordner: widerspricht den Grundsätzen des Produkts.
 - Ein zweites Agenten-CLI: Das Modell der Sessions ist das von Claude Code; das ist gewollt und steht nach Paket 0.5 so im Überblick.
 - MessagePorts für die Ausgabe, Vitest im Browser, Vapor, `using`, oxlint als Ersatz für ESLint, TypeScript 7: erst mit einem Messwert oder wenn die Werkzeuge so weit sind.
-- Eine Befehlspalette, ein Dialog für Einstellungen, eine CLI, Suche im Terminal, eigene Kürzel, die Ansicht je Umgebung wiederherstellen: Produktfunktionen. Die Pakete 3.1 bis 3.3 machen sie billig; ob sie kommen, entscheidet der Plan des jeweiligen Bereichs.
+- Eine Befehlspalette, ein Dialog für Einstellungen, eine CLI, Suche im Terminal, eigene Kürzel, die Ansicht je Umgebung wiederherstellen: Produktfunktionen. Die Pakete 4.1 bis 4.3 machen sie billig; ob sie kommen, entscheidet der Plan des jeweiligen Bereichs.
 - Listen virtualisieren: weiter erst messen.
 - Automatische Aktualisierung: nach dem Signieren.
 

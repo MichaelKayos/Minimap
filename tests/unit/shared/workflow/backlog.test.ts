@@ -13,9 +13,9 @@ import {
   sumsOf,
   type BacklogInput,
   type Figures
-} from '../../../../src/shared/workflow/backlog'
-import { countTickets } from '../../../../src/shared/workflow/board'
-import type { Feature } from '../../../../src/shared/workflow/model'
+} from '@src/shared/workflow/backlog'
+import { countTickets } from '@src/shared/workflow/board'
+import type { Feature } from '@src/shared/workflow/model'
 import { feature, ticket } from '../../builders'
 import { attentionOf, gameEpics, gameFeatures, gameTickets } from '../../game-repo.testutil'
 

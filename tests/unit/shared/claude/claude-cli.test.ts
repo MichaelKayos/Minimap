@@ -8,8 +8,8 @@ import {
   isAttachHelp,
   newSessionArguments,
   parseAgents
-} from '../../../../src/shared/claude/claude-cli'
-import { messagesFor } from '../../../../src/shared/i18n'
+} from '@src/shared/claude/claude-cli'
+import { messagesFor } from '@src/shared/i18n'
 
 const german = messagesFor('de')
 

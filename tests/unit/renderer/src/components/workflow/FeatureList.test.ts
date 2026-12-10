@@ -1,9 +1,9 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { feature, snapshot } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import { feature, snapshot } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })

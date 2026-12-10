@@ -165,62 +165,69 @@ class CanvasesOfWindow implements Disposable {
   }
 }
 
-const canvases = new WindowPart<CanvasesOfWindow>()
+/** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createCanvasWatch() {
+  const canvases = new WindowPart<CanvasesOfWindow>()
 
-/**
- * Ab jetzt zeigt dieses Feld des Fensters die Canvas, ohne `entry` keine: Dann
- * enden Canvas und Dateiknoten des Feldes, etwa weil es schließt. Ihr Inhalt
- * kommt sofort, danach bei jeder Änderung.
- */
-export function showCanvas(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  slot: PaneId,
-  entry: string | undefined,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
-): void {
-  const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
-  part.stop(slot)
-  if (entry === undefined) return
-  part.slots.set(slot, {
-    path: entry,
-    closeCanvas: watchCanvas(
-      files,
+  /**
+   * Ab jetzt zeigt dieses Feld des Fensters die Canvas, ohne `entry` keine: Dann
+   * enden Canvas und Dateiknoten des Feldes, etwa weil es schließt. Ihr Inhalt
+   * kommt sofort, danach bei jeder Änderung.
+   */
+  function showCanvas(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    slot: PaneId,
+    entry: string | undefined,
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
+    part.stop(slot)
+    if (entry === undefined) return
+    part.slots.set(slot, {
+      path: entry,
+      closeCanvas: watchCanvas(
+        files,
+        environmentPath,
+        entry,
+        (state) => {
+          const update: CanvasUpdate = { slot, path: entry, state }
+          publish(contents, contract.update, update)
+        },
+        log
+      )
+    })
+  }
+
+  /**
+   * Ab jetzt hält dieses Feld die Dateiknoten aktuell, und zwar nur die der
+   * gezeigten Canvas `canvasPath`. Ihr Stand kommt sofort, danach bei jeder Änderung.
+   */
+  function watchFilesOf(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    slot: PaneId,
+    canvasPath: string,
+    paths: readonly string[],
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
+    if (shown?.path !== canvasPath) return
+    shown.files ??= watchCanvasFiles(
       environmentPath,
-      entry,
-      (state) => {
-        const update: CanvasUpdate = { slot, path: entry, state }
-        publish(contents, contract.update, update)
-      },
+      canvasPath,
+      (previews) => publish(contents, contract.files, { slot, files: previews }),
+      canvasFilesOf(files),
       log
     )
-  })
+    shown.files.set(paths)
+  }
+
+  return { showCanvas, watchFilesOf }
 }
 
-/**
- * Ab jetzt hält dieses Feld die Dateiknoten aktuell, und zwar nur die der
- * gezeigten Canvas `canvasPath`. Ihr Stand kommt sofort, danach bei jeder Änderung.
- */
-export function watchFilesOf(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  slot: PaneId,
-  canvasPath: string,
-  paths: readonly string[],
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
-): void {
-  const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
-  if (shown?.path !== canvasPath) return
-  shown.files ??= watchCanvasFiles(
-    environmentPath,
-    canvasPath,
-    (previews) => publish(contents, contract.files, { slot, files: previews }),
-    canvasFilesOf(files),
-    log
-  )
-  shown.files.set(paths)
-}
+export type CanvasWatch = ReturnType<typeof createCanvasWatch>

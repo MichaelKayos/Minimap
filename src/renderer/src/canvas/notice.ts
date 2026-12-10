@@ -1,6 +1,16 @@
-/** Der Hinweis über der Canvas: welcher Text, welche Art; rein, ohne Oberfläche. */
-import type { CanvasNotice } from '../composables/use-canvas-document'
+/** Der Hinweis über der Canvas (welcher Text, welche Art) und in welchem Stand sie ist (`CanvasMode`); rein, ohne Oberfläche. */
+import type { MergeConflict } from '../../../shared/canvas/merge'
+import type { CanvasDoc } from '../../../shared/canvas/model'
 import { conflictLabel } from './interaction'
+
+export type CanvasNotice =
+  /** `mine` ist der eigene Stand von vor dem Zusammenführen, für `restoreOverwritten`. */
+  | { kind: 'overwritten'; conflicts: MergeConflict[]; mine: CanvasDoc }
+  | { kind: 'invalid' }
+  | { kind: 'deleted' }
+  | { kind: 'saveFailed'; message: string }
+
+export type CanvasMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
 
 export interface NoticeTexts {
   overwritten(what: string, more: number): string

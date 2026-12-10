@@ -13,7 +13,14 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createAutoSave } from '../explorer'
+import {
+  createAutoSave,
+  createCanvasWatch,
+  createExplorerWatch,
+  createFileSearch,
+  createPreviewWatch
+} from '../explorer'
+import { createBranchWatch, createCheckoutWatch } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
@@ -46,12 +53,11 @@ import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
 import { routeAll } from '../ipc/routes/all'
-import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences } from '../workflow'
+import { createBacklogSections, createBoard, createBoardPreferences, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -182,9 +188,9 @@ function build(
   // unter Windows den Helfer).
   const pty = parts.pty(log)
   own({ dispose: () => pty.shutdown() })
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
-  const scopes = createWindowScopes(log.error)
-  own(scopes)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
+  const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({ platform, pty, log, scopeOf })
@@ -257,6 +263,7 @@ function build(
   )
 
   function handleRequests(): void {
+    const checkouts = createCheckoutWatch()
     own(
       routeAll(router, {
         platform,
@@ -280,6 +287,12 @@ function build(
         quit,
         registry,
         scopes,
+        explorers: createExplorerWatch(),
+        previews: createPreviewWatch(),
+        canvases: createCanvasWatch(),
+        searches: createFileSearch(),
+        branches: createBranchWatch(checkouts),
+        checkouts,
         system,
         menus: parts.menus,
         appData,
@@ -303,7 +316,7 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, board, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, board, appData, appFiles, log }))
   }
 
   shell.useDarkTheme()
@@ -343,7 +356,7 @@ function build(
     .whenReady()
     .then(() => {
       // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-      if (lifecycle.disposed) return
+      if (!lifecycle.alive) return
       startReport.ready()
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.

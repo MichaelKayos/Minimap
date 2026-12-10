@@ -25,7 +25,7 @@ import {
   statusColumn,
   ticketSessionState,
   triageLimit
-} from '../../../../src/shared/workflow/board'
+} from '@src/shared/workflow/board'
 import {
   changeResolvedColumn,
   defaultConfig,
@@ -36,10 +36,10 @@ import {
   newColumnId,
   normalizeConfig,
   removeColumn
-} from '../../../../src/shared/workflow/config'
-import type { Language } from '../../../../src/shared/i18n'
-import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '../../../../src/shared/workflow/model'
-import { relativePath } from '../../../../src/shared/workflow/paths'
+} from '@src/shared/workflow/config'
+import type { Language } from '@src/shared/i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '@src/shared/workflow/model'
+import { relativePath } from '@src/shared/workflow/paths'
 import {
   boardSessionPrompt as fillBoard,
   defaultBoardPrompts,
@@ -49,7 +49,7 @@ import {
   sessionPhase,
   sessionPrompt as fillTicket,
   type PromptFeature
-} from '../../../../src/shared/workflow/prompt'
+} from '@src/shared/workflow/prompt'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (

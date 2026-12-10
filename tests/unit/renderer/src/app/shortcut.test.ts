@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { messagesFor } from '../../../../../src/shared/i18n'
+import { messagesFor } from '@src/shared/i18n'
 import { createFakeApi } from '../../../fake-api'
 
 /**
@@ -11,7 +11,7 @@ async function shortcutOn(host: 'win32' | 'darwin' | 'linux') {
   vi.resetModules()
   const { useFakeApi } = await import('../../../api-module')
   useFakeApi(createFakeApi({ host: { id: host } }))
-  return (await import('../../../../../src/renderer/src/app/shortcut')).appShortcut
+  return (await import('@src/renderer/src/app/shortcut')).appShortcut
 }
 
 describe.each([

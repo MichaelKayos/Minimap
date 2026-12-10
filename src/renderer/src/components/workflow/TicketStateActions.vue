@@ -15,7 +15,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{

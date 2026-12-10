@@ -25,7 +25,7 @@ import {
   sunsetTicket,
   ticketAssetPath,
   ticketMarkdown
-} from '../../../../src/shared/workflow/markdown'
+} from '@src/shared/workflow/markdown'
 
 const legacy = `# 03: Feature-Übersicht anzeigen
 

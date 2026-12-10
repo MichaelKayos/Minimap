@@ -11,7 +11,7 @@ import BoardStageDot from './BoardStageDot.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, type BoardColumn, type Hint } from './board-view'
+import { canWorkOn, hintsOf, type BoardColumn, type Hint } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 defineProps<{ rows: { ticket: Ticket; column: BoardColumn }[] }>()

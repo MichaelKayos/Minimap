@@ -1,10 +1,10 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { startFileDrag } from '../../../../../../src/renderer/src/explorer/file-drag'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket } from '@src/shared/workflow/model'
+import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
 import { openBoard, ticket } from './workflow-fixture'
 
 const FileSearch = { name: 'FileSearch', emits: ['open', 'close'], template: '<dialog class="file-search" />' }

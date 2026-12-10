@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionLocation } from '../../../../src/shared/session'
-import { continuationsAmong, continuedInFrom } from '../../../../src/shared/sessions/continuations'
+import type { SessionLocation } from '@src/shared/session'
+import { continuationsAmong, continuedInFrom } from '@src/shared/sessions/continuations'
 
 const nowhere = (): SessionLocation | undefined => undefined
 

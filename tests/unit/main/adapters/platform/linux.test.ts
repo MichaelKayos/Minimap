@@ -3,13 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import {
-  BASH_RESOLVE_SCRIPT,
-  parseClaudeRuntime,
-  RESOLVE_SCRIPT
-} from '../../../../../src/main/adapters/platform/darwin-runtime'
-import { createLinuxPlatform, linuxFlavor, linuxShellFor } from '../../../../../src/main/adapters/platform/linux'
-import type { DirectRun, LoginShell } from '../../../../../src/main/adapters/platform/unix'
+import { BASH_RESOLVE_SCRIPT, parseClaudeRuntime, RESOLVE_SCRIPT } from '@src/main/adapters/platform/darwin-runtime'
+import { createLinuxPlatform, linuxFlavor, linuxShellFor } from '@src/main/adapters/platform/linux'
+import type { DirectRun, LoginShell } from '@src/main/adapters/platform/unix'
 
 const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 })
 

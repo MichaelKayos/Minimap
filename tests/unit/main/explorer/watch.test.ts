@@ -3,20 +3,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExplorerListing } from '../../../../src/shared/explorer'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
+import type { ExplorerListing } from '@src/shared/explorer'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
 
 /** Der Wächter, von Hand bedient; je Test neu. */
 let fake: FakeFileWatcher
 
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { createExplorerWatch } from '@src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showExplorerFolders: show } = createExplorerWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>

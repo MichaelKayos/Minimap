@@ -9,7 +9,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import './choice-list.css'
-import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from './epic-field'
+import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 

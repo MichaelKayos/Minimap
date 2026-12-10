@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { CanvasEdge, CanvasNode } from '../../../../../../src/shared/canvas/model'
-import CanvasStyleBar from '../../../../../../src/renderer/src/components/canvas/CanvasStyleBar.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
+import CanvasStyleBar from '@src/renderer/src/components/canvas/CanvasStyleBar.vue'
 
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,

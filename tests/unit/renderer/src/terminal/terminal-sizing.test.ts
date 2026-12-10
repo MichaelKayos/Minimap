@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  fitScheduler,
-  resizeThrottle,
-  terminalSizingFor
-} from '../../../../../src/renderer/src/terminal/terminal-sizing'
+import { fitScheduler, resizeThrottle, terminalSizingFor } from '@src/renderer/src/terminal/terminal-sizing'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())

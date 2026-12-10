@@ -12,7 +12,7 @@ import {
 import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import { fileOf } from '../shell/main-view'
+import { fileOf } from '../frame/main-view'
 import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'

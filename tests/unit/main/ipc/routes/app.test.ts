@@ -1,10 +1,10 @@
 import type { WebContents } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { app } from '../../../../../src/shared/contract/app'
+import { app } from '@src/shared/contract/app'
 import { fakeSystemHost } from '../../../fake-system-host'
-import { routeHarness } from '../../../../support/route-harness'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc/routes/app'
+import { routeHarness } from '@tests/support/route-harness'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { routeApp, type AppRouteDependencies } from '@src/main/ipc/routes/app'
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl

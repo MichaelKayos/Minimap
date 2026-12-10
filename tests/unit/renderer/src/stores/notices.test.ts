@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NOTICE_TTL, useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
+import { NOTICE_TTL, useNoticesStore } from '@src/renderer/src/stores/notices'
 
 let notices: ReturnType<typeof useNoticesStore>
 beforeEach(() => {

@@ -2,15 +2,10 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import endingCases from '../../../../../fixtures/claude-data/expected/subagent-endings.json'
-import metaCases from '../../../../../fixtures/claude-data/expected/subagent-meta.json'
-import lines from '../../../../../fixtures/claude-data/subagents.json'
-import {
-  collectEndings,
-  followEndings,
-  readSubagentMeta,
-  type Endings
-} from '../../../../../src/main/adapters/claude-data/subagents'
+import endingCases from '@fixtures/claude-data/expected/subagent-endings.json'
+import metaCases from '@fixtures/claude-data/expected/subagent-meta.json'
+import lines from '@fixtures/claude-data/subagents.json'
+import { collectEndings, followEndings, readSubagentMeta, type Endings } from '@src/main/adapters/claude-data/subagents'
 
 const meta = (line: string) => readSubagentMeta(line)!
 const ID = 'a0000000000000001'

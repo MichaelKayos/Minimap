@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { siblingPlaces, treeMove, type TreeRow } from '../../../../../src/renderer/src/explorer/explorer-keys'
-import { isMoveKey } from '../../../../../src/renderer/src/explorer/explorer-navigation'
+import { siblingPlaces, treeMove, type TreeRow } from '@src/renderer/src/explorer/explorer-keys'
+import { isMoveKey } from '@src/renderer/src/explorer/explorer-navigation'
 
 /** a/ (offen) mit a/b.md und einem Hinweis, c/ (zu), d.md */
 const rows: TreeRow[] = [

@@ -1,18 +1,18 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { feature, snapshot } from '../../../../builders'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useViewHistoryStore } from '../../../../../../src/renderer/src/stores/view-history'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { feature, snapshot } from '@tests/unit/builders'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 

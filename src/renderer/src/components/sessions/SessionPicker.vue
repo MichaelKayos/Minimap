@@ -10,7 +10,7 @@ import { cardTitle as titleFor, isUnavailable, openHereIds } from '../../session
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
-import type { Edge } from '../../shell/layout'
+import type { Edge } from '../../frame/layout'
 
 /**
  * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an die Randzone

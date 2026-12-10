@@ -2,17 +2,17 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
-import type { TerminalExit } from '../../../../../src/shared/terminal'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
-import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
-import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
+import type { ResumeSessionResult, Session, StopSessionResult } from '@src/shared/session'
+import type { TerminalExit } from '@src/shared/terminal'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
@@ -190,8 +190,8 @@ describe('Rang beim Anhängen', () => {
 
 describe('Beenden und Fortsetzen', () => {
   it('nimmt einer beendeten Session im Vollbild das Terminal und zeigt die Leseansicht', async () => {
-    let answer: (stopped: boolean) => void = () => {}
-    api.sessions.stop.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    let answer: (result: StopSessionResult) => void = () => {}
+    api.sessions.stop.mockReturnValue(new Promise<StopSessionResult>((resolve) => (answer = resolve)))
     await store.open('a')
     expect(mainView.activeTerminal).toBe('a')
 
@@ -202,7 +202,7 @@ describe('Beenden und Fortsetzen', () => {
     expect(api.sessions.stop).toHaveBeenCalledOnce()
     expect(api.sessions.stop).toHaveBeenCalledWith({ sessionId: 'a', title: 'Titel a', requestId: expect.any(Number) })
 
-    answer(true)
+    answer({ ok: true, stopped: true })
     await stopping
     expect(notices.pendingStops.has('a')).toBe(false)
     expect(mainView.activeTerminal).toBeUndefined()
@@ -212,7 +212,18 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('abgebrochen bleibt alles, wie es war, ohne Hinweis', async () => {
-    api.sessions.stop.mockResolvedValue(false)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: false })
+    await store.open('a')
+    await sessionMenu.stop(session('a'))
+    expect(mainView.activeTerminal).toBe('a')
+    expect(store.openIds).toEqual(['a'])
+    expect(notices.stopNotice).toBeUndefined()
+    expect(notices.pendingStops.size).toBe(0)
+  })
+
+  it('gescheitert mit Grund im Ergebnis bleibt das Terminal; die Meldung zeigt der Hauptprozess', async () => {
+    const failure = { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' } as const
+    api.sessions.stop.mockResolvedValue({ ok: false, failure })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     expect(mainView.activeTerminal).toBe('a')
@@ -233,7 +244,7 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('„Fortsetzen“ im Hinweis bringt die beendete Session wieder ins Vollbild', async () => {
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))
@@ -322,38 +333,45 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     expect(mainView.activeFile).toBeUndefined()
   })
 
-  it('Zurück fragt den Wächter nicht, die Anordnung bleibt; der Dateiwechsel wartet, bis er zustimmt (app-rahmen/43)', async () => {
+  it('Zurück fragt den Wächter nicht, die Anordnung bleibt (app-rahmen/43); eine andere Datei auch nicht, sie kommt daneben (terminal/35)', async () => {
     await store.showFile('a.canvas')
-    let answer = false
-    const guard = vi.fn(() => Promise.resolve(answer))
+    const guard = vi.fn(() => Promise.resolve(false))
     guards.registerLeaveGuard('p1', guard)
     await store.back()
     expect(guard).not.toHaveBeenCalled()
     expect(mainView.activeFile).toBeUndefined()
     expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
-    // Der Wechsel bringt die Anordnung zurück und fragt erst dann.
+    // Der Wechsel bringt die Anordnung zurück; die Canvas verlässt ihr Feld nicht.
     await store.showFile('b.md')
+    await store.openSession({ id: 'h', cwd: '/umgebung', lastActivity: 0, archived: false, location: 'nowhere' })
+    expect(guard).not.toHaveBeenCalled()
+    expect(mainView.activeReading).toBe('h')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.canvas' },
+      { kind: 'file', path: 'b.md' },
+      { kind: 'session', id: 'h', reading: true }
+    ])
+  })
+
+  it('mit Wächter lässt sich auf das Schließen warten; stimmt er zu, geht das Feld', async () => {
+    await store.showFile('a.canvas')
+    await store.showFile('b.md')
+    const guard = vi.fn(() => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', guard)
+    await store.closePane('p1')
     expect(guard).toHaveBeenCalled()
-    expect(mainView.activeFile).toBe('a.canvas')
-    answer = true
-    await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('b.md')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'b.md' }])
   })
 
-  it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
+  it('lehnt der Wächter ab, endet das Warten, und die Canvas bleibt in ihrem Feld', async () => {
     await store.showFile('a.canvas')
-    guards.registerLeaveGuard('p1', () => Promise.resolve(true))
-    await store.back()
-    expect(mainView.activeFile).toBeUndefined()
     await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('b.md')
-  })
-
-  it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
-    await store.showFile('a.canvas')
     guards.registerLeaveGuard('p1', () => Promise.resolve(false))
-    await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('a.canvas')
+    await store.closePane('p1')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.canvas' },
+      { kind: 'file', path: 'b.md' }
+    ])
   })
 
   it('ein abgemeldeter Wächter hält nichts mehr auf', async () => {

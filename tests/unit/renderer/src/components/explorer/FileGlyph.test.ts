@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { fileIcon, folderIcon } from '../../../../../../src/renderer/src/explorer/file-icon'
-import FileGlyph from '../../../../../../src/renderer/src/components/explorer/FileGlyph.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { fileIcon, folderIcon } from '@src/renderer/src/explorer/file-icon'
+import FileGlyph from '@src/renderer/src/components/explorer/FileGlyph.vue'
 
 describe('FileGlyph', () => {
   it('zeichnet das Symbol der Datei nach ihrer Endung, versteckt vor Hilfsprogrammen', () => {

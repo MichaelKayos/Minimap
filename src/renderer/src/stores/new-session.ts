@@ -7,15 +7,14 @@ import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { confirmsInTerminal } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
-import { readableFailure } from '../shell/readable-error'
-import * as steps from '../start/start-steps'
-import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
+import { readableFailure } from '../errors/readable-error'
+import * as steps from '../sessions/start-steps'
+import type { DialogPreset, TicketLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
-import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
-import { sameContent } from '../shell/layout'
+import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore } from './view'
 
 /** Ergebnis von `startInBackground`. */
@@ -36,7 +35,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
   const view = useViewStore()
   const dialogs = useDialogsStore()
-  const guards = useLeaveGuardsStore()
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
   const startup = useStartupStore()
   const notices = useNoticesStore()
@@ -50,9 +48,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * Die neue Session im Vollbild. Eine gezeigte Anordnung bleibt behalten wie
-   * bei Zurück zum Raster (app-rahmen/43): Ihre Felder samt ungespeicherten
-   * Änderungen gehen nicht verloren, auch nicht in `layouts.json`.
+   * Der Start im Vollbild. Eine offene Anordnung kommt hinter das Raster
+   * (app-rahmen/43), statt zu gehen: Dateien und Canvas behalten ihre
+   * Änderungen, und die Session bekommt danach ein Feld darin (`launch`).
    */
   function showNewSession(state: NewSessionState): void {
     if (view.layout) view.park()
@@ -66,14 +64,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * Startet eine neue Session und zeigt sie im Vollbild, mit `request` aus dem
-   * Dialog, ohne als Schnellstart. Läuft schon ein Start, kommt nur er wieder
-   * nach vorn.
+   * Startet eine neue Session, mit `request` aus dem Dialog, ohne als
+   * Schnellstart. Mit offener Anordnung bekommt sie ein Feld neben dem aktiven
+   * (terminal/35), sonst zeigt sie sich im Vollbild. Läuft schon ein Start im
+   * Vollbild, kommt nur er wieder nach vorn.
    */
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()
-    // Eine offene Anordnung bleibt: Die neue Session ersetzt das aktive Feld (app-rahmen/39).
-    if (view.layout && view.activePane !== undefined) return startInActivePane(view.activePane, request, ticket)
+    // Eine offene Anordnung bleibt: Die neue Session bekommt ein neues Feld neben dem aktiven (terminal/35).
+    if (view.layout) return startBeside(request, ticket)
     // Ohne gezeigte Anordnung verlässt keine Datei ihr Feld: Eine behaltene bleibt, wie sie ist (app-rahmen/43).
     return startNewSessionNow(request, ticket)
   }
@@ -127,7 +126,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     terminals.newSession = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     terminals.add(result.sessionId)
-    // Mit behaltener Anordnung ersetzt die Session dort das aktive Feld, wie ein Klick auf ihre Kachel (app-rahmen/43).
+    // Mit behaltener Anordnung bekommt die Session dort ein neues Feld, wie beim Klick auf ihre Kachel (app-rahmen/43, terminal/35).
     if (wanted && view.parked) terminals.show(result.sessionId)
     else if (wanted) terminals.activate(result.sessionId)
     // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
@@ -201,20 +200,31 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * Eine neue Session (Schnellstart oder Dialog) ersetzt das aktive Feld,
-   * ohne die Anordnung aufzulösen (app-rahmen/39). Hat das Feld ungespeicherte
-   * Änderungen, fragt es zuerst; „Abbrechen“ startet nichts.
+   * Eine neue Session (Schnellstart oder Dialog) in der offenen Anordnung
+   * (terminal/35): Ein leeres aktives Feld nimmt sie auf, sonst entsteht neben
+   * dem aktiven ein neues, leeres Feld, das den Start zeigt. Nichts verlässt
+   * ein Feld, also fragt nichts. Kommt die Session nicht, geht das neue Feld
+   * wieder, solange es leer ist.
    */
-  function startInActivePane(pane: PaneId, request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
-    if (dialogs.busy() || startingPanes.has(pane)) return Promise.resolve()
+  async function startBeside(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
+    const active = view.activePane
+    if (dialogs.busy() || active === undefined || startingPanes.has(active)) return
     dialogs.closeSearch()
-    if (isStarting()) return Promise.resolve(showNewSession(terminals.newSession!))
-    return new Promise((resolve) => guards.leaving([pane], () => resolve(startInto(pane, request, ticket))))
+    if (isStarting()) return showNewSession(terminals.newSession!)
+    const fresh = view.active?.content !== undefined
+    if (fresh) view.dispatch({ type: 'split', edge: view.side() })
+    const pane = view.activePane!
+    await startInto(pane, request, ticket)
+    // Auch hinter dem Raster: Die Anordnung kann inzwischen behalten sein.
+    const left = view.arrangementPanes.find(({ id }) => id === pane)
+    if (fresh && left && left.content === undefined && view.arrangementPanes.length > 1)
+      view.dispatch({ type: 'close', pane })
   }
 
   /** Startet im Hintergrund; das Feld zeigt die Session, sobald sie ihre ID hat. */
   async function startInto(pane: PaneId, request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
-    const before = view.contentOf(pane)
+    const shownIn = (): Pane | undefined => view.arrangementPanes.find(({ id }) => id === pane)
+    const before = shownIn()?.content
     startingPanes.add(pane)
     const started = await startInBackground(request, ticket)
     startingPanes.delete(pane)
@@ -222,8 +232,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (started.kind !== 'started') return
     // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
     if (ticket) linkTicket?.(ticket, started.sessionId)
-    // Nur wenn das Feld noch da ist und zeigt, was es beim Start zeigte; sonst läuft die Session weiter, ohne ein Feld zu nehmen.
-    if (view.panes.some(({ id }) => id === pane) && sameContent(view.contentOf(pane), before)) {
+    // Nur wenn das Feld noch da ist, auch hinter dem Raster, und zeigt, was es beim Start zeigte; sonst läuft die Session weiter, ohne ein Feld zu nehmen.
+    const now = shownIn()
+    if (now && sameContent(now.content, before)) {
       terminals.replaceWithSession(pane, started.sessionId)
     }
   }
@@ -244,7 +255,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function openDialog(preset?: DialogPreset): void {
     if (dialogs.busy() || dialogs.stopQuestion || !startup.requireClaude()) return
-    // Mit offener Anordnung bleibt sie stehen; erst der Start ersetzt das aktive Feld und fragt dort.
+    // Mit offener Anordnung bleibt sie stehen; erst der Start bekommt ein Feld daneben (terminal/35).
     // Ohne gezeigte verlässt nichts ein Feld; eine behaltene bleibt (app-rahmen/43).
     openDialogNow(preset)
   }

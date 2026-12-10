@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { platformFor } from '../../../../../src/main/adapters/platform/index'
-import { windowsPlatform } from '../../../../../src/main/adapters/platform/win32'
+import { platformFor } from '@src/main/adapters/platform/index'
+import { windowsPlatform } from '@src/main/adapters/platform/win32'
 
 describe('platformFor', () => {
   it('wählt die Variante für Windows, macOS und Linux', () => {

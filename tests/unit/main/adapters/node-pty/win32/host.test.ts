@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/da1'
-import {
-  fatalExit,
-  ptyHost,
-  type FakeablePty,
-  type PtyMessage
-} from '../../../../../../src/main/adapters/node-pty/win32/host'
+import { DA1_ANSWER } from '@src/main/adapters/node-pty/win32/da1'
+import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from '@src/main/adapters/node-pty/win32/host'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {

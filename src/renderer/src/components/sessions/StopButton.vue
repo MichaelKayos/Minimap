@@ -6,7 +6,7 @@ import { stopOption } from '../../stores/terminals'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 /**
  * ■ auf der Kachel, dasselbe Zeichen wie in der Kopfzeile (U9): beendet die Session wie „Beenden“ in der Kopfzeile, mit

@@ -7,7 +7,7 @@ import {
   resolution,
   SHOWN_FOLDER_HITS,
   steppedHighlight
-} from '../../../../../src/renderer/src/search/folder-search-logic'
+} from '@src/renderer/src/search/folder-search-logic'
 
 describe('Ordnersuche', () => {
   it('wandert rundum und bleibt ohne Treffer stehen', () => {

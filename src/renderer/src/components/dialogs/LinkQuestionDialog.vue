@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 /**
  * Die Rückfrage vor einem Link aus dem Terminal, dessen Text ein anderes Ziel

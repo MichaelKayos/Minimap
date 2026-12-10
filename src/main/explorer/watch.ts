@@ -191,40 +191,47 @@ class ExplorerOfWindow implements Disposable {
   }
 }
 
-const explorers = new WindowPart<ExplorerOfWindow>()
+/** Die Ordner des Explorers je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+export function createExplorerWatch() {
+  const explorers = new WindowPart<ExplorerOfWindow>()
 
-/**
- * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
- * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
- */
-export function showExplorerFolders(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  folders: readonly string[],
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>,
-  watcher: FileWatcher
-): void {
-  const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
-  // Auch die Ordner darunter können damit andere sein.
-  const entryTouched = (folder: string, name: string): void => {
-    const touched = childPath(folder, name)
-    for (const [shown, view] of views) {
-      if (shown === touched || shown.startsWith(`${touched}/`)) view.reattach()
+  /**
+   * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
+   * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
+   */
+  function showExplorerFolders(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    folders: readonly string[],
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>,
+    watcher: FileWatcher
+  ): void {
+    const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
+    // Auch die Ordner darunter können damit andere sein.
+    const entryTouched = (folder: string, name: string): void => {
+      const touched = childPath(folder, name)
+      for (const [shown, view] of views) {
+        if (shown === touched || shown.startsWith(`${touched}/`)) view.reattach()
+      }
+    }
+    const wanted = new Set(folders)
+    for (const [folder, view] of views) {
+      if (wanted.has(folder)) continue
+      view.close()
+      views.delete(folder)
+    }
+    for (const folder of wanted) {
+      if (views.has(folder)) continue
+      views.set(
+        folder,
+        new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log)
+      )
     }
   }
-  const wanted = new Set(folders)
-  for (const [folder, view] of views) {
-    if (wanted.has(folder)) continue
-    view.close()
-    views.delete(folder)
-  }
-  for (const folder of wanted) {
-    if (views.has(folder)) continue
-    views.set(
-      folder,
-      new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log)
-    )
-  }
+
+  return { showExplorerFolders }
 }
+
+export type ExplorerWatch = ReturnType<typeof createExplorerWatch>

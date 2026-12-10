@@ -1,11 +1,11 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { feature } from '../../../../builders'
-import type { FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+import { feature } from '@tests/unit/builders'
+import type { FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket, TicketChange } from '@src/shared/workflow/model'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }

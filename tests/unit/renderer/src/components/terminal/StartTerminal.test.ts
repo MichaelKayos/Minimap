@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { PtyExit } from '../../../../../../src/shared/terminal'
-import StartTerminal from '../../../../../../src/renderer/src/components/terminal/StartTerminal.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { PtyExit } from '@src/shared/terminal'
+import StartTerminal from '@src/renderer/src/components/terminal/StartTerminal.vue'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was geschieht. */
 const xterm = vi.hoisted(() => ({
@@ -65,7 +65,7 @@ vi.mock('@xterm/addon-fit', () => ({
   }
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({
+vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
   loadTerminalFont: () => Promise.resolve()
 }))
 

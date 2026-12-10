@@ -6,18 +6,18 @@ import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { collectTimings, type TimedOperation } from '../../../../../src/shared/util/timing'
-import { startFilter } from '../../../../../src/shared/terminal/terminal-output'
-import type { GitRun } from '../../../../../src/main/ports/git-cli'
-import { parseCheckoutStatus } from '../../../../../src/shared/git/checkout-status'
-import { gitVersionSuffices } from '../../../../../src/shared/git/git-version'
+import { collectTimings, type TimedOperation } from '@src/shared/util/timing'
+import { startFilter } from '@src/shared/terminal/terminal-output'
+import type { GitRun } from '@src/main/ports/git-cli'
+import { parseCheckoutStatus } from '@src/shared/git/checkout-status'
+import { gitVersionSuffices } from '@src/shared/git/git-version'
 import {
   ClaudeNotStarted,
   createWindowsPlatform,
   readableWorkerFailure,
   windowsPlatform
-} from '../../../../../src/main/adapters/platform/win32'
-import { claudeEnvironment } from '../../../../../src/main/adapters/platform/win32-launch'
+} from '@src/main/adapters/platform/win32'
+import { claudeEnvironment } from '@src/main/adapters/platform/win32-launch'
 
 /** Umgebung hinein, Umgebung für claude heraus, auch für eine zweite Implementierung (technik/62). */
 interface EnvironmentCase {

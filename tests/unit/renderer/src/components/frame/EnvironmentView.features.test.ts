@@ -1,17 +1,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import type { Environment } from '../../../../../../src/shared/environment'
-import type { EditGuard } from '../../../../../../src/renderer/src/explorer/edit-guard'
-import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { Environment } from '@src/shared/environment'
+import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import type { TreeNode, TreeRow } from '../../../../../../src/renderer/src/sessions/session-tree'
-import MarkedText from '../../../../../../src/renderer/src/components/explorer/MarkedText.vue'
+import type { Session } from '@src/shared/session'
+import type { TreeNode, TreeRow } from '@src/renderer/src/sessions/session-tree'
+import MarkedText from '@src/renderer/src/components/sessions/MarkedText.vue'
 import { renderHtml } from '../render.testutil'
-import SessionTreeRow from '../../../../../../src/renderer/src/components/sessions/SessionTreeRow.vue'
-import SessionTreeTip from '../../../../../../src/renderer/src/components/sessions/SessionTreeTip.vue'
+import SessionTreeRow from '@src/renderer/src/components/sessions/SessionTreeRow.vue'
+import SessionTreeTip from '@src/renderer/src/components/sessions/SessionTreeTip.vue'
 
 /** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
 const squeeze = (html: string): string => html.replace(/\s+/g, ' ')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
-import { matchStarts, withStartedFrom } from '../../../../src/shared/sessions/started-from'
+import type { Session } from '@src/shared/session'
+import { matchStarts, withStartedFrom } from '@src/shared/sessions/started-from'
 
 const parentId = 'aaaaaaaa-0000-4000-8000-000000000001'
 const childId = 'b2818665-0000-4000-8000-000000000002'

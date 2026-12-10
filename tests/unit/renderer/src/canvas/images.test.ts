@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { CanvasFilePreview } from '../../../../../src/shared/contract/canvas'
-import { createImageUrls } from '../../../../../src/renderer/src/canvas/images'
+import type { CanvasFilePreview } from '@src/shared/contract/canvas'
+import { createImageUrls } from '@src/renderer/src/canvas/images'
 
 const image = (data: Uint8Array): CanvasFilePreview =>
   ({ path: 'p', preview: { kind: 'image', mimeType: 'image/png', data } }) as CanvasFilePreview

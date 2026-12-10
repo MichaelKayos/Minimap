@@ -3,7 +3,7 @@
  * Ordner. Die Fälle stehen in `fixtures/files/` und der Läufer in
  * `tests/files/conformance.ts` (technik/112).
  */
-import { environmentFiles } from '../../../../../src/main/adapters/node-files/text-files'
-import { environmentFilesConformance } from '../../../../files/conformance'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { environmentFilesConformance } from '@tests/files/conformance'
 
 environmentFilesConformance('node:fs', () => environmentFiles)

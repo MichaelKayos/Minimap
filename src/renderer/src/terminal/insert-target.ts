@@ -1,8 +1,8 @@
 /**
  * In welche Session „In Session einfügen“ einfügt. Reine Logik ohne Vue.
  */
-import { paneById, type Layout } from '../shell/layout'
-import { terminalOf } from '../shell/main-view'
+import { paneById, type Layout } from '../frame/layout'
+import { terminalOf } from '../frame/main-view'
 
 /**
  * Die Session des aktiven Feldes, wenn ihr Terminal Eingaben annimmt, sonst

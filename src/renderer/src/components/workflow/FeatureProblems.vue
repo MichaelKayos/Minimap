@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { rootNotices } from './feature-list'
+import type { rootNotices } from '../../workflow/feature-list'
 
 /** `notices`: die Hinweise aus `rootNotices`; `count`: alle unlesbaren Dateien, nicht nur die genannten. */
 const props = defineProps<{ root: string; notices: ReturnType<typeof rootNotices>; unreadableCount: number }>()

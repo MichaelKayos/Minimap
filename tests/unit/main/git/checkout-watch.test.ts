@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gitUsable, readCheckout, watchCheckout } from '../../../../src/main/git/checkout-watch'
-import type { GitFiles } from '../../../../src/main/ports/git-files'
-import type { CheckoutStatus } from '../../../../src/shared/git/checkout-status'
+import { gitUsable, readCheckout, watchCheckout } from '@src/main/git/checkout-watch'
+import type { GitFiles } from '@src/main/ports/git-files'
+import type { CheckoutStatus } from '@src/shared/git/checkout-status'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 
 const VERSION = gitOutput('git version 2.48.1.windows.1\n')

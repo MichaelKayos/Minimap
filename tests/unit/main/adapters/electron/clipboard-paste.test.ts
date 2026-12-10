@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { readPaste, type PasteBoard } from '../../../../../src/main/adapters/electron/clipboard-paste'
+import { readPaste, type PasteBoard } from '@src/main/adapters/electron/clipboard-paste'
 
 /** Eine Zwischenablage wie unter Windows gemessen (Ticket terminal/16). */
 function board(text: string, items: Record<string, string>): PasteBoard {

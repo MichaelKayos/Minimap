@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
-import TemplateSplitButton from '../../../../../../src/renderer/src/components/workflow/TemplateSplitButton.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { PromptSubject } from '@src/shared/workflow/prompt'
+import TemplateSplitButton from '@src/renderer/src/components/workflow/TemplateSplitButton.vue'
 import { seedWorkflow, templateFile } from './test-support'
 
 const subject: PromptSubject = {

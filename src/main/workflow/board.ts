@@ -1,14 +1,65 @@
 /**
- * Das Board als ein Objekt: Gedächtnis des Lesens, Warteschlange der Nummern und die Wächter der Fenster. Der
- * Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (technik/170).
+ * Das Board als ein Objekt: Gedächtnis des Lesens, Warteschlange der Nummern (`serially`) und die Wächter der
+ * Fenster. Der Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (technik/170).
  */
+import { join } from 'node:path'
+import type { Language } from '../../shared/i18n'
+import type { WorkflowConfig } from '../../shared/workflow/model'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
 import type { ScopeOf } from '../page/window-scope'
-import { createWorkflowReader } from './read'
+import { createWorkflowReader, type ReadWorkflow } from './read'
 import { createBoardWatch } from './watch'
-import { createSerially, type BoardState } from './write-queue'
+
+/** Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist (`createSerially`). */
+type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
+
+/**
+ * Was das Board zwischen zwei Aufrufen hält: das Gedächtnis des Lesens und die Warteschlange der Nummern. Der
+ * Zusammenbau baut es einmal (`createBoard`, technik/170); die Schreiber bekommen es als `state` in `BoardWrite`.
+ */
+export interface BoardState {
+  readWorkflow: ReadWorkflow
+  serially: Serially
+}
+
+/**
+ * Was ein Schreiber im Board über seine Umgebung weiß: den Zustand des Boards, den Datei-Port, den Ordner der
+ * Umgebung, ihre Konfiguration und die Sprache. Jeder Schreiber (`write-*.ts`) bekommt es als erstes Argument;
+ * die Route baut es je Aufruf (`boardWriteOf` in `ipc/routes/workflow.ts`, technik/176).
+ */
+export interface BoardWrite {
+  state: BoardState
+  files: EnvironmentFiles
+  environmentPath: string
+  config: WorkflowConfig
+  language: Language
+}
+
+/**
+ * Die Warteschlange: Sie führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
+ * für die Vergabe von Nummern: Alle Fenster legen über diesen Prozess an, und
+ * zwei gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
+ */
+export function createSerially(): Serially {
+  const queues = new Map<string, Promise<unknown>>()
+  return function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    )
+    queues.set(key, tail)
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key)
+    })
+    return result
+  }
+}
+
+/** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */
+export const queueKey = (environmentPath: string, entry: string): string => join(environmentPath, ...entry.split('/'))
 
 interface BoardParts {
   files: EnvironmentFiles

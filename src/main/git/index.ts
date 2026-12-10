@@ -1,3 +1,3 @@
 /** Einstieg von src/main/git: nur, was andere Ordner brauchen (codebase-quality/77). */
-export { showGitBranch } from './branch-watch'
-export { showGitCheckout } from './checkout-watch'
+export { createBranchWatch, type BranchWatch } from './branch-watch'
+export { createCheckoutWatch, type GitCheckoutWatch } from './checkout-watch'

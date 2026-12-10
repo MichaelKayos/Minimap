@@ -1,10 +1,10 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { openView, session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SessionPicker from '../../../../../../src/renderer/src/components/sessions/SessionPicker.vue'
+import { openView, session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.vue'
 
 const sessions = [
   session({ id: 'here', title: 'Hier offen', location: 'app', status: 'free' }),

@@ -2,7 +2,7 @@
 /** Unter dem Basisordner in „Workflow konfigurieren“: was die Prüfung ergab, oder der Hinweis, solange sie läuft. */
 import type { RootProblem } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{
   root: string
