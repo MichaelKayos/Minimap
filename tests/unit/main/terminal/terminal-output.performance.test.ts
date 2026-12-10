@@ -1,0 +1,95 @@
+/**
+ * Leistungsvertrag der Ausgabe (terminal/53, Konvention: `*.performance.test.ts`
+ * zählt Vorgänge und misst nie Zeit). Gezählt wird, wie oft `webContents.send` die
+ * Ausgabe eines Terminals an die Oberfläche schickt: der Weg von node-pty über
+ * `unixPty` (mit `outputBatcher`) und die Terminals bis zur Seite (codebase-quality/92).
+ * Die Zahlen sind der Stand von heute (Takt `OUTPUT_BATCH_MS`), nicht eine Grenze,
+ * die jemand gewählt hat.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { Page } from '@src/main/ports/page'
+import { createTerminals } from '@src/main/terminal/terminals'
+import { terminal } from '@src/shared/contract/terminal'
+import { aid, sid } from '@tests/fakes/session-id'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const MEGABYTE = 1024 * 1024
+/** So viel liefert node-pty je Lesen höchstens (Größenordnung). */
+const READ_BYTES = 64 * 1024
+
+/** node-pty, wie der Adapter es sieht: Der Test liefert die Ausgabe; alles andere tut nichts. */
+function fakeNodePty() {
+  const listeners: ((data: string) => void)[] = []
+  const spawn: NodePtySpawn = () => ({
+    pid: 4242,
+    write: () => {},
+    resize: () => {},
+    kill: () => {},
+    onData(listener: (data: string) => void) {
+      listeners.push(listener)
+      return { dispose: () => {} }
+    },
+    onExit: () => ({ dispose: () => {} })
+  })
+  return { spawn, read: (data: string) => listeners.forEach((listener) => listener(data)) }
+}
+
+/** Ein Terminal an einer Seite; `sent` sind die Sendungen mit Ausgabe, die bei der Oberfläche ankommen. */
+function counting() {
+  vi.useFakeTimers()
+  const log = { error: vi.fn(), info: vi.fn() }
+  const node = fakeNodePty()
+  const scopes = createWindowScopes(vi.fn())
+  const terminals = createTerminals({
+    platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+    pty: unixPty(log, node.spawn),
+    log,
+    scopeOf: scopes.scopeOf
+  })
+  const send = vi.fn()
+  const page = { id: 1, isDestroyed: () => false, send } as unknown as Page
+  terminals.attachTerminal({ id: sid('leistung'), attachId: aid('abc'), cwd: '' }, { cols: 80, rows: 24 }, page)
+  const sent = (): string[] =>
+    send.mock.calls
+      .filter(([channel]) => channel === terminal.data.channel)
+      .map(([, value]) => (value as { data: string }).data)
+  return { sent, push: node.read }
+}
+
+describe('Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß von 1 MB', () => {
+  it('ein Stoß, der auf einmal eintrifft, ergibt zwei Sendungen: das erste Stück sofort, der Rest gebündelt', async () => {
+    const { sent, push } = counting()
+    for (let read = 0; read < MEGABYTE / READ_BYTES; read++) push('x'.repeat(READ_BYTES))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent()).toHaveLength(2)
+    expect(sent().join('')).toHaveLength(MEGABYTE)
+  })
+
+  it('ein Stoß, der sich über 160 ms verteilt (alle 10 ms ein Lesen), ergibt eine Sendung je Lesen', async () => {
+    const { sent, push } = counting()
+    for (let read = 0; read < MEGABYTE / READ_BYTES; read++) {
+      push('x'.repeat(READ_BYTES))
+      await vi.advanceTimersByTimeAsync(10)
+    }
+    expect(sent()).toHaveLength(MEGABYTE / READ_BYTES)
+    expect(sent().join('')).toHaveLength(MEGABYTE)
+  })
+
+  it('1 MB in Zeilen zu 100 Byte, alle 1 ms eine Zeile (10,5 s), ergibt 2098 Sendungen, eine je 5-ms-Takt', async () => {
+    const { sent, push } = counting()
+    const line = 'y'.repeat(99) + '\n'
+    const lines = Math.floor(MEGABYTE / line.length)
+    for (let i = 0; i < lines; i++) {
+      push(line)
+      await vi.advanceTimersByTimeAsync(1)
+    }
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sent().join('')).toHaveLength(lines * line.length)
+    expect(sent().length).toBe(2098)
+  })
+})
