@@ -1,3 +1,4 @@
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import {
   LOOSE_KEY,
@@ -17,7 +18,7 @@ const session = (id: string, extra: Partial<TestSession> = {}): TestSession =>
   ({ id, status: 'free', archived: false, lastActivity: NOW, ...extra }) as TestSession
 
 const ticket = (number: string, feature: string, sessions: string[]) => ({
-  path: `tickets/${feature}/${number}.md`,
+  path: entryPath(`tickets/${feature}/${number}.md`),
   feature,
   number,
   title: `Titel ${number}`,

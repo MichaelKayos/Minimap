@@ -1,6 +1,7 @@
 // Start einer Session mit einer Vorlage (session-templates/05): Einstieg einer
 // Karte, Standard-Vorlage je Einstieg, Füllen aus dem Text der Vorlage und
 // Zielspalte beim Start.
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import { sessionMove } from '@src/shared/workflow/board'
 import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
@@ -28,7 +29,13 @@ const config = defaultConfig(titles, 'ALT {{file}}', 'ALT-F {{name}}', 'ALT-B {{
 const builtin = builtinTemplates('de', config, false)
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return buildTicket({ path: '.scratch/f/issues/04-t.md', feature: 'f', number: '04', title: 'T', ...fields })
+  return buildTicket({
+    path: entryPath('.scratch/f/issues/04-t.md'),
+    feature: 'f',
+    number: '04',
+    title: 'T',
+    ...fields
+  })
 }
 
 function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
@@ -75,7 +82,7 @@ describe('Standard-Vorlage beim Klick', () => {
 })
 
 describe('Prompt aus dem Text der Vorlage', () => {
-  const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
+  const feature = { title: 'Alpha', path: entryPath('.scratch/alpha'), hasSpec: true }
 
   it('füllt den Text der Vorlage, nicht die Prompts der Konfiguration', () => {
     const subject: PromptSubject = { kind: 'ticket', ticket: ticket(), feature }
@@ -89,7 +96,7 @@ describe('Prompt aus dem Text der Vorlage', () => {
     const fresh: PromptSubject = {
       kind: 'ticket',
       ticket: {
-        path: '.scratch/alpha/issues/05-neu.md',
+        path: entryPath('.scratch/alpha/issues/05-neu.md'),
         type: 'bug',
         status: 'needs-triage',
         stage: '',
@@ -106,7 +113,7 @@ describe('Prompt aus dem Text der Vorlage', () => {
       kind: 'feature',
       feature: {
         title: 'Beta',
-        path: '.scratch/beta',
+        path: entryPath('.scratch/beta'),
         description: 'Kurz.',
         ticket: '.scratch/beta/issues/01-erstes-konzept.md'
       }

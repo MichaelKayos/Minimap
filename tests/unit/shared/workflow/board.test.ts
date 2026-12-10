@@ -50,7 +50,8 @@ import {
   sessionPrompt as fillTicket,
   type PromptFeature
 } from '@src/shared/workflow/prompt'
-import { ticket as buildTicket } from '@tests/unit/builders'
+import { feature as buildFeature, ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (
@@ -82,7 +83,7 @@ const config = defaultConfig(
   'B {{name}} {{folder}} {{spezifikation}} {{y}}'
 )
 
-function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
+function ticket(number: string, fields: Parameters<typeof buildTicket>[0] = {}): Ticket {
   return buildTicket({
     path: `.scratch/f/issues/${number}-t.md`,
     feature: 'f',
@@ -165,20 +166,12 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = {
+  const feature = buildFeature({
     id: 'ai-workflow',
     path: '.scratch/workflow-board',
     title: 'Workflow-Board',
-    description: 'Tickets neben dem Raster.',
-    hasSpec: true,
-    hasMap: false,
-    hasIssues: true,
-    sunset: false,
-    sunsetReason: '',
-    epic: '',
-    sessions: [],
-    specHash: ''
-  }
+    description: 'Tickets neben dem Raster.'
+  })
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -291,7 +284,7 @@ describe('Pfade und erste Nachricht', () => {
   it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -312,7 +305,7 @@ describe('Pfade und erste Nachricht', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -335,7 +328,7 @@ describe('Pfade und erste Nachricht', () => {
   it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -378,7 +371,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('gibt „Neue Session“ im Board den Rahmen des Features, ohne Ticket und ohne Auftrag', () => {
-    const feature = { title: 'Alpha', path: '.scratch/alpha', hasSpec: true }
+    const feature = { title: 'Alpha', path: entryPath('.scratch/alpha'), hasSpec: true }
     // Die eigene Vorlage mit deutschen und englischen Platzhaltern; Unbekanntes bleibt stehen.
     expect(boardSessionPrompt(feature, config, 'de')).toBe('B Alpha .scratch/alpha .scratch/alpha/spec.md {{y}}')
     const de = boardSessionPrompt(feature, { ...config, boardPrompt: defaultBoardPrompts.de }, 'de')
@@ -392,7 +385,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('füllt die Vorlage für ein neues Feature', () => {
-    const feature = { title: 'Beta', path: '.scratch/beta', description: 'Kurz.' }
+    const feature = { title: 'Beta', path: entryPath('.scratch/beta'), description: 'Kurz.' }
     expect(featureSessionPrompt(feature, config, 'de')).toBe(
       'F Beta .scratch/beta .scratch/beta/spec.md Bisherige Beschreibung: Kurz.\n\n{{x}}'
     )
@@ -515,7 +508,7 @@ describe('Triage-Regel', () => {
   it('gibt „Nachprüfen“ den Prüf-Auftrag', () => {
     const feature = {
       id: 'f',
-      path: '.scratch/f',
+      path: entryPath('.scratch/f'),
       title: 'F',
       description: '',
       hasSpec: true,
@@ -653,7 +646,7 @@ describe('Status vor stage (workflow-board/44)', () => {
 describe('Nachprüfen schließt (workflow-board/40)', () => {
   const feature = {
     id: 'f',
-    path: '.scratch/f',
+    path: entryPath('.scratch/f'),
     title: 'F',
     description: '',
     hasSpec: true,

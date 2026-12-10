@@ -35,7 +35,7 @@ import {
   setFeatureSunset,
   createTicket,
   updateTicket,
-  localTemplatesFolder,
+  localTemplates,
   publishConfig,
   publishLinks,
   publishTemplates,
@@ -64,7 +64,7 @@ const templateStore = (
   parts: WorkflowParts,
   origin: TemplateFileOrigin,
   environmentPath: AbsolutePath
-): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) })
+): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : localTemplates(parts))
 
 /**
  * Der Satz, der als Dateien angelegt wird: der eingebaute in der Sprache der
@@ -84,7 +84,7 @@ async function seedSet(
  * `.minimap/workflow.json` (session-templates/04).
  */
 async function hasFileTemplates(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
-  const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
+  const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
   return lists.repo.length + lists.local.length > 0
 }
 
@@ -239,7 +239,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
-    templates: (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplatesFolder(parts)),
+    templates: (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplates(parts)),
     saveTemplate: async ({ origin, id, template, hash }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await writeTemplate(files, templateStore(parts, origin, environmentPath), id, template, hash)

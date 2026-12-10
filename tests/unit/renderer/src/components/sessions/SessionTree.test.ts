@@ -7,6 +7,7 @@ import { renderHtml, sortClasses, squeeze } from '../render.testutil'
 import { fakeApi } from '@tests/unit/api-module'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 import { session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
@@ -102,7 +103,9 @@ describe('SessionTree', () => {
 
   it('zeigt Ticket, Sessions, „Ohne Ticket“ und „n beendet“ als Baum', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
-    board.tickets = [{ path: 'issues/01.md', feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: ['a'] }]
+    board.tickets = [
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Ansicht prüfen', sessions: ['a'] }
+    ]
     useSessionsStore().sessions = [
       session('a', { status: 'needs-you', waitingFor: 'permission prompt' }),
       session('b', { startedFrom: 'a', subagents: [{}, {}] as never }),
@@ -225,8 +228,8 @@ describe('SessionTree', () => {
   it('zeigt mehrere Tickets eines Features unter der Überschrift des Features', async () => {
     board.features = [{ id: 'baum', title: 'Baum' }]
     board.tickets = [
-      { path: 'issues/02.md', feature: 'baum', number: '02', title: 'Zwei', sessions: ['b'] },
-      { path: 'issues/01.md', feature: 'baum', number: '01', title: 'Eins', sessions: ['a'] }
+      { path: entryPath('issues/02.md'), feature: 'baum', number: '02', title: 'Zwei', sessions: ['b'] },
+      { path: entryPath('issues/01.md'), feature: 'baum', number: '01', title: 'Eins', sessions: ['a'] }
     ]
     useSessionsStore().sessions = [session('a'), session('b', { status: 'needs-you' })]
     const html = await render()

@@ -5,6 +5,7 @@
  * wird nur der Titel, über das SDK.
  */
 import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
+import { absolutePath } from '../../../shared/brands'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { FileWatcher } from '../../ports/file-watcher'
@@ -58,7 +59,7 @@ async function located(all: ListedSession[], cwdOf: (sessionId: string) => Promi
   const found = await Promise.all(
     all.map(async (info) => {
       const cwd = info.cwd || (await cwdOf(info.sessionId))
-      return cwd ? [{ ...info, cwd }] : []
+      return cwd ? [{ ...info, cwd: absolutePath(cwd) }] : []
     })
   )
   return found.flat()

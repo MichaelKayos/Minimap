@@ -1,3 +1,4 @@
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import {
   canOpenBeside,
@@ -27,7 +28,7 @@ const session = (id: string, extra: Partial<TestSession> = {}): TestSession =>
   ({ id, status: 'free', archived: false, lastActivity: NOW, ...extra }) as TestSession
 
 const ticket = (number: string, feature: string, sessions: string[], title = `Titel ${number}`) => ({
-  path: `tickets/${feature}/${number}.md`,
+  path: entryPath(`tickets/${feature}/${number}.md`),
   feature,
   number,
   title,
@@ -39,10 +40,7 @@ const titleOf = (s: TestSession): string => s.title ?? `Session ${s.id}`
 const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] =>
   sessionTree<TestSession>(
     { sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input },
-    {
-      loose: 'Ohne Ticket',
-      hosted: 'In anderer App'
-    }
+    { loose: 'Ohne Ticket', hosted: 'In anderer App' }
   )
 
 /** Eine kompakte Darstellung: Art und Schlüssel, eingerückt nach Ebene. */

@@ -44,7 +44,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import { bytes, entry, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -152,7 +152,7 @@ const templateContent = schemaOf<TemplateContent>()(
 const rootProblem = schemaOf<RootProblem>()(v.picklist(['invalid', 'outside', 'missing', 'not-folder', 'unreadable']))
 
 const ticket = v.object({
-  path: v.string(),
+  path: entry,
   feature: v.string(),
   number: v.string(),
   title: v.string(),
@@ -182,7 +182,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
     features: v.array(
       v.object({
         id: v.string(),
-        path: v.string(),
+        path: entry,
         title: v.string(),
         description: v.string(),
         hasSpec: v.boolean(),

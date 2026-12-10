@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ListedAgent, SessionId } from '@src/shared/claude/claude-cli'
 import { track, visibleState, type TrackedActivity } from '@src/shared/sessions/listed-activity'
+import { absolutePath } from '@src/shared/brands'
 
 const listed = (fields: Partial<ListedAgent>): ListedAgent => ({ sessionId: 's1' as SessionId, ...fields })
 
@@ -41,7 +42,7 @@ describe('track', () => {
 
 describe('visibleState', () => {
   it('vergleicht nur, was die Oberfläche sieht, unabhängig von der Reihenfolge', () => {
-    const a: TrackedActivity = { status: 'running', location: 'terminal', cwd: '/a', idleSince: 1 }
+    const a: TrackedActivity = { status: 'running', location: 'terminal', cwd: absolutePath('/a'), idleSince: 1 }
     const b: TrackedActivity = { status: 'free', location: 'background', name: 'B' }
     expect(visibleState(undefined)).toBe('')
     expect(
@@ -55,7 +56,7 @@ describe('visibleState', () => {
       visibleState(
         new Map([
           ['b', b],
-          ['a', { ...a, cwd: '/x', idleSince: 9 }]
+          ['a', { ...a, cwd: absolutePath('/x'), idleSince: 9 }]
         ])
       )
     )

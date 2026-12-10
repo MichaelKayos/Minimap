@@ -285,7 +285,7 @@ function sectionsOf(body: string): { sections: TicketSection[]; comments: string
 }
 
 /** Liest ein Ticket. `path` relativ zur Umgebung, `hash` vom Leser. */
-export function readTicket(path: string, text: string, hash: string): Ticket | undefined {
+export function readTicket(path: Ticket['path'], text: string, hash: string): Ticket | undefined {
   const location = ticketLocation(path)
   if (!location) return undefined
   const markdown = normalize(text)

@@ -13,6 +13,7 @@ import { statusLabel, statusTitle } from '@src/renderer/src/workflow/ticket-word
 import { renderHtml } from '../render.testutil'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 const titles = {
   inbox: 'Eingang',
@@ -24,7 +25,7 @@ const titles = {
 }
 const feature: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,

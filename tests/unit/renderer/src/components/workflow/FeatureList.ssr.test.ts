@@ -9,6 +9,7 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { renderHtml } from '../render.testutil'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 const titles = {
   inbox: 'Eingang',
@@ -22,7 +23,7 @@ const titles = {
 function feature(id: string, fields: Partial<Feature> = {}): Feature {
   return {
     id,
-    path: `.scratch/${id}`,
+    path: entryPath(`.scratch/${id}`),
     title: id.toUpperCase(),
     description: '',
     hasSpec: true,

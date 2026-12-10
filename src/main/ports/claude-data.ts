@@ -4,6 +4,7 @@
  * (`sessions/<PID>.json`), die Jobs von `claude --bg` und die Einstellungen
  * sind nur hierüber erreichbar. Umgesetzt in `adapters/claude-data/`.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { ClaudeDefaults, Model } from '../../shared/new-session'
 import type { HistoryEntry, HostApp, Origin } from '../../shared/session'
 import type { AttachId } from './claude-cli'
@@ -11,7 +12,8 @@ import type { AttachId } from './claude-cli'
 /** Eine Session aus dem Agent SDK, deren Arbeitsordner bekannt ist. */
 export interface LocatedSession {
   sessionId: string
-  cwd: string
+  /** Der Arbeitsordner, wie Claude Code ihn schreibt: ein voller Pfad, markiert im Adapter (technik/187). */
+  cwd: AbsolutePath
   /** Titel oder Anfang der ersten Nachricht; leer, wenn nichts bekannt ist. */
   summary: string
   /** Millisekunden seit 1970. */

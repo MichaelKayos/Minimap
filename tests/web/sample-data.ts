@@ -17,6 +17,7 @@ import { defaultConfig } from '../../src/shared/workflow/config'
 import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../../src/shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../src/shared/workflow/prompt'
 import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
+import { entryPath } from '@src/shared/brands'
 
 /** Welche Ansicht das Fenster zeigt: die Umgebung oder die Startseite ohne Umgebung. */
 export type WebView = 'environment' | 'start'
@@ -109,7 +110,7 @@ const configState: WorkflowConfigState = { config, source: 'local' }
 
 const feature: Feature = {
   id: 'anmeldung',
-  path: '.scratch/anmeldung',
+  path: entryPath('.scratch/anmeldung'),
   title: 'Anmeldung',
   description: 'Wie sich Nutzer anmelden.',
   hasSpec: true,
@@ -124,7 +125,7 @@ const feature: Feature = {
 
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {
   return {
-    path: `.scratch/anmeldung/issues/${number}.md`,
+    path: entryPath(`.scratch/anmeldung/issues/${number}.md`),
     feature: feature.id,
     number,
     title,

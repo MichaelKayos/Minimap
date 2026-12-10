@@ -7,6 +7,7 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(
@@ -28,7 +29,7 @@ const titles = {
 }
 const alpha: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,

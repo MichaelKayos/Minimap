@@ -1,3 +1,5 @@
+import { absolutePath } from '@src/shared/brands'
+import type { ListedDetails } from '@src/shared/sessions/listed-activity'
 import { describe, expect, it } from 'vitest'
 import {
   isArchived,
@@ -12,7 +14,7 @@ const listed = (
   sessionId: string,
   cwd: string,
   extra: { createdAt?: number; lastModified?: number; archived?: boolean } = {}
-) => ({ sessionId, cwd, summary: sessionId, lastModified: 0, ...extra })
+) => ({ sessionId, cwd: absolutePath(cwd), summary: sessionId, lastModified: 0, ...extra })
 
 describe('sessionsInside', () => {
   const all = [listed('a', '/p'), listed('b', '/p/sub'), listed('c', '/anders'), listed('d', 'C:\\Projekt')]
@@ -24,12 +26,13 @@ describe('sessionsInside', () => {
   })
 
   it('nimmt laufende im Hintergrund ohne Transkript dazu, mit Startzeit und vergebenem Namen', () => {
-    const background: [string, { cwd?: string; runningSince?: number; name?: string }][] = [
-      ['a', { cwd: '/p', runningSince: 5 }],
-      ['neu', { cwd: '/p', runningSince: 7, name: 'Bauen' }],
-      ['ohne-zeit', { cwd: '/p' }],
+    const p = absolutePath('/p')
+    const background: [string, ListedDetails][] = [
+      ['a', { cwd: p, runningSince: 5 }],
+      ['neu', { cwd: p, runningSince: 7, name: 'Bauen' }],
+      ['ohne-zeit', { cwd: p }],
       ['ohne-ordner', { runningSince: 3 }],
-      ['fremd', { cwd: '/anders', runningSince: 9 }]
+      ['fremd', { cwd: absolutePath('/anders'), runningSince: 9 }]
     ]
     expect(sessionsInside('/p', all, background, 'posix')).toEqual([
       all[0],

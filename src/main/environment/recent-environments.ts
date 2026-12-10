@@ -2,18 +2,23 @@
 import { basename } from 'node:path'
 import * as v from 'valibot'
 import { asObject } from '../../shared/util/as-object'
+import type { AbsolutePath } from '../../shared/brands'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { APP_FILES, type AppData } from '../ports/app-data'
 
 /** In der Datei steht je Eintrag nur das, was sich nicht ableiten lässt. */
-type StoredEntry = Pick<RecentEnvironment, 'path' | 'openedAt'>
+export type StoredEntry = v.InferOutput<typeof storedEntrySchema>
+
+/** Ein Eintrag der Liste mit seinem Pfad als Marke (`AbsolutePath`, gesetzt beim Lesen). */
+export type RecentEntry = RecentEnvironment & { path: AbsolutePath }
 
 export function toEnvironment<P extends string>(path: P): Environment & { path: P } {
   // Die Wurzel „/“ hat keinen Ordnernamen.
   return { path, name: basename(path) || path }
 }
 
-const storedEntrySchema = v.object({ path: v.string(), openedAt: v.number() })
+/** Gespeichert, wie das Öffnen ihn aufgelöst hat (`realpath` in `open-environment.ts`): ein voller Pfad. */
+const storedEntrySchema = v.object({ path: v.pipe(v.string(), v.brand('AbsolutePath')), openedAt: v.number() })
 
 function entriesOf(stored: unknown): StoredEntry[] {
   const entries = asObject(stored)['entries']
@@ -29,7 +34,7 @@ function readEntries(data: AppData): StoredEntry[] {
 }
 
 /** Neueste zuerst. */
-export function listRecentEnvironments(data: AppData): RecentEnvironment[] {
+export function listRecentEnvironments(data: AppData): RecentEntry[] {
   return readEntries(data)
     .sort((a, b) => b.openedAt - a.openedAt)
     .map(({ path, openedAt }) => ({ ...toEnvironment(path), openedAt }))
@@ -69,6 +74,6 @@ export function restoreEnvironment(data: AppData, entry: StoredEntry): void {
 }
 
 /** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */
-export function markMissing(list: RecentEnvironment[], isFolder: (path: string) => boolean): RecentEnvironment[] {
+export function markMissing<E extends RecentEnvironment>(list: E[], isFolder: (path: string) => boolean): E[] {
   return list.map((environment) => (isFolder(environment.path) ? environment : { ...environment, missing: true }))
 }

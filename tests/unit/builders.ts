@@ -5,6 +5,7 @@
  */
 import { activate, single, split, type Content } from '../../src/renderer/src/frame/layout'
 import type { View } from '../../src/renderer/src/frame/view-history'
+import { entryPath } from '../../src/shared/brands'
 import type { Session } from '../../src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflow/model'
 
@@ -28,9 +29,12 @@ export function session(fields: Partial<Session> = {}): Session {
   return { id: 'session-1', cwd: '/umgebung', lastActivity: 0, archived: false, ...fields }
 }
 
-export function ticket(fields: Partial<Ticket> = {}): Ticket {
+/** Felder zum Überschreiben; `path` als Text, die Marke setzt der Baustein. */
+type Fields<T extends { path: string }> = Partial<Omit<T, 'path'>> & { path?: string }
+
+export function ticket({ path = '.scratch/alpha/issues/01-ticket.md', ...fields }: Fields<Ticket> = {}): Ticket {
   return {
-    path: '.scratch/alpha/issues/01-ticket.md',
+    path: entryPath(path),
     feature: 'alpha',
     number: '01',
     title: 'Ticket',
@@ -54,10 +58,10 @@ export function ticket(fields: Partial<Ticket> = {}): Ticket {
   }
 }
 
-export function feature(fields: Partial<Feature> = {}): Feature {
+export function feature({ path = '.scratch/alpha', ...fields }: Fields<Feature> = {}): Feature {
   return {
     id: 'alpha',
-    path: '.scratch/alpha',
+    path: entryPath(path),
     title: 'Alpha',
     description: '',
     hasSpec: true,

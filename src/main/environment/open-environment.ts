@@ -17,7 +17,9 @@ import {
   markMissing,
   rememberEnvironment,
   restoreEnvironment,
-  toEnvironment
+  toEnvironment,
+  type RecentEntry,
+  type StoredEntry
 } from './recent-environments'
 import type { Page } from '../ports/page'
 import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
@@ -64,7 +66,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
   const missing = new Set<string>()
 
   /** Mit Hinweis an jedem Eintrag, dessen Ordner beim letzten Prüfen fehlte (U19). */
-  function recentEnvironments(): RecentEnvironment[] {
+  function recentEnvironments(): RecentEntry[] {
     return markMissing(listRecentEnvironments(appData), (path) => !missing.has(path))
   }
 
@@ -82,14 +84,14 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     windows.showRecent(recentEnvironments())
   }
 
-  /** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
-  const forgotten = new Map<string, number>()
+  /** Eben entfernte Einträge mit ihrer Zeit, nach Pfad. Nur sie lassen sich zurückholen. */
+  const forgotten = new Map<string, StoredEntry>()
 
   /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
   function forgetRecentEnvironment(path: string): void {
     const removed = forgetEnvironment(appData, path)
     missing.delete(path)
-    if (removed) forgotten.set(removed.path, removed.openedAt)
+    if (removed) forgotten.set(removed.path, removed)
     windows.showRecent(recentEnvironments())
   }
 
@@ -99,10 +101,10 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
    * Liste schreiben, den die App danach bei jedem Start prüft.
    */
   function restoreRecentEnvironment(entry: { path: string }): void {
-    const openedAt = forgotten.get(entry.path)
-    if (openedAt === undefined) return
+    const removed = forgotten.get(entry.path)
+    if (removed === undefined) return
     forgotten.delete(entry.path)
-    restoreEnvironment(appData, { path: entry.path, openedAt })
+    restoreEnvironment(appData, removed)
     windows.showRecent(recentEnvironments())
   }
 

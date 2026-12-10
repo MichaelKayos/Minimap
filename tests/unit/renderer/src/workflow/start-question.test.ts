@@ -1,11 +1,12 @@
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
 import { questionId, questionSession } from '@src/renderer/src/workflow/start-question'
 
 describe('questionId', () => {
   const tickets = [
-    { path: 'a/01.md', number: '01' },
-    { path: 'a/02.md', number: '02' }
+    { path: entryPath('a/01.md'), number: '01' },
+    { path: entryPath('a/02.md'), number: '02' }
   ]
 
   it('nennt das Ticket mit seiner Nummer', () => {

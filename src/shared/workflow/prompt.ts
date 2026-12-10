@@ -252,7 +252,8 @@ const fill = (text: string, values: Record<string, string>): string =>
   text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
 
 /** Was ein Ticket zum Füllen beiträgt; ein eben angelegtes gibt es so schon vor seiner Datei (Vorschau). */
-type PromptTicket = Pick<Ticket, 'path' | 'type' | 'status' | 'stage' | 'references'>
+/** `path` als Text: Die Vorschau im Dialog „Neues Ticket“ kennt nur den Pfad, den es bekommen wird. */
+type PromptTicket = Pick<Ticket, 'type' | 'status' | 'stage' | 'references'> & { path: string }
 
 /**
  * Füllt den Text einer Vorlage für ein Ticket. `{{auftrag}}` folgt erst der Phase aus Status und
