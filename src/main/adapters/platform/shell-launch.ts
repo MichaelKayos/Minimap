@@ -6,6 +6,23 @@
  * `fixtures/platform/shell-environment.json`.
  */
 import type { PlatformId } from '../../ports/host-platform'
+
+/**
+ * Was eine Plattform zum Start einer Shell vom System liest: die Umgebung, die
+ * Shell des Kontos und ob eine Datei da ist. Die Tests geben es vor.
+ */
+export interface ShellHost {
+  env(): NodeJS.ProcessEnv
+  isFile(path: string): boolean
+  /**
+   * Ob es den Eintrag gibt, ohne ihm zu folgen: Ein App-Alias aus dem Microsoft
+   * Store (`…\Microsoft\WindowsApps\pwsh.exe`) ist ein Verweis, den `stat` nicht
+   * lesen kann, der sich aber starten lässt.
+   */
+  exists(path: string): boolean
+  /** Die Shell des Kontos aus der Passwortdatei, unter Windows ohne Bedeutung. */
+  userShell(): string | undefined
+}
 import { searchFoldersOf, withoutForeignTerminal } from './win32-launch'
 
 /** Die gewählte Shell: immer ein absoluter Pfad; `name` steht in der Kopfzeile. */
@@ -25,29 +42,56 @@ function nameOf(file: string): string {
 
 const windowsJoin = (folder: string, name: string): string => folder.replace(/[\\/]+$/, '') + '\\' + name
 
+/** Der Ordner der App-Aliase aus dem Microsoft Store, etwa `…\AppData\Local\Microsoft\WindowsApps`. */
+const isAliasFolder = (folder: string): boolean => /[\\/]Microsoft[\\/]WindowsApps[\\/]*$/i.test(folder)
+
 /**
  * Windows: `pwsh` aus dem PATH (nur absolute Ordner), sonst aus `Program Files`,
- * sonst Windows PowerShell unter `SystemRoot`. Ohne Argumente, wie VS Code.
+ * sonst als App-Alias aus dem Microsoft Store unter `LOCALAPPDATA`, sonst
+ * Windows PowerShell unter `SystemRoot`. Ohne Argumente, wie VS Code. Ein
+ * App-Alias zählt, wenn es ihn gibt (`exists`), denn `isFile` kann ihn nicht lesen.
  */
 export function chooseWindowsShell({
   pathValue,
   programFiles,
+  localAppData,
   systemRoot,
-  isFile
+  isFile,
+  exists
 }: {
   pathValue: string
   programFiles: readonly string[]
+  localAppData: string | undefined
   systemRoot: string | undefined
   isFile(path: string): boolean
+  exists(path: string): boolean
 }): ShellChoice {
+  const inFolder = (folder: string) => ({ file: windowsJoin(folder, 'pwsh.exe'), alias: isAliasFolder(folder) })
   const candidates = [
-    ...searchFoldersOf(pathValue, '').map((folder) => windowsJoin(folder, 'pwsh.exe')),
-    ...programFiles.filter(Boolean).map((root) => windowsJoin(root, 'PowerShell\\7\\pwsh.exe'))
+    ...searchFoldersOf(pathValue, '').map(inFolder),
+    ...programFiles
+      .filter(Boolean)
+      .map((root) => ({ file: windowsJoin(root, 'PowerShell\\7\\pwsh.exe'), alias: false })),
+    ...(localAppData ? [inFolder(windowsJoin(localAppData, 'Microsoft\\WindowsApps'))] : [])
   ]
+  const found = candidates.find(({ file, alias }) => (alias ? exists(file) : isFile(file)))
   const file =
-    candidates.find(isFile) ??
-    windowsJoin(systemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    found?.file ?? windowsJoin(systemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
   return { file, args: [], name: nameOf(file) }
+}
+
+/** Was `shellTerminal()` unter Windows startet: die Shell aus Entscheidung 5 mit der Umgebung aus 13. */
+export function windowsShellCommand(host: ShellHost): ShellChoice & { env: Record<string, string | undefined> } {
+  const env = host.env()
+  const shell = chooseWindowsShell({
+    pathValue: env['PATH'] ?? env['Path'] ?? '',
+    programFiles: [env['ProgramW6432'] ?? '', env['ProgramFiles'] ?? ''],
+    localAppData: env['LOCALAPPDATA'],
+    systemRoot: env['SystemRoot'],
+    isFile: host.isFile,
+    exists: host.exists
+  })
+  return { ...shell, env: shellEnvironment(env, undefined) }
 }
 
 /** `/bin/false` und `nologin` stehen für Konten ohne Shell. */
@@ -73,6 +117,25 @@ export function chooseUnixShell({
     !!path && path.startsWith('/') && !NO_SHELL.test(path) && isFile(path)
   const file = [shell, userShell].find(usable) ?? (system === 'darwin' ? '/bin/zsh' : '/bin/bash')
   return { file, args: ['-l'], name: nameOf(file) }
+}
+
+/**
+ * Was `shellTerminal()` unter macOS und Linux startet. Die Umgebung kommt aus
+ * `env`, nicht aus der Auflösung von `claude`: Die Login-Shell liest ihre
+ * Startdateien selbst.
+ */
+export function unixShellCommand(
+  flavor: { id: Exclude<PlatformId, 'win32'>; fallbackLocale: string },
+  host: ShellHost
+): ShellChoice & { env: Record<string, string | undefined> } {
+  const env = host.env()
+  const shell = chooseUnixShell({
+    system: flavor.id,
+    shell: env['SHELL'],
+    userShell: host.userShell(),
+    isFile: host.isFile
+  })
+  return { ...shell, env: shellEnvironment(env, flavor.fallbackLocale) }
 }
 
 /**

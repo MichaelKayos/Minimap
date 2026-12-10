@@ -7,13 +7,14 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { messages } from '../../../shared/i18n/current'
 import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
-import { homedir, userInfo } from 'node:os'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
-import { chooseUnixShell, shellEnvironment } from './shell-launch'
+import { systemShellHost } from './shell-host'
+import { unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -75,15 +76,6 @@ function terminalEnvironment(
   return env
 }
 
-/** Die Shell des Kontos aus der Passwortdatei; ohne Konto keine. */
-function accountShell(): string | undefined {
-  try {
-    return userInfo().shell ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
 /** Was eine POSIX-Plattform von der anderen unterscheidet. */
 export interface UnixFlavor {
   id: Exclude<PlatformId, 'win32'>
@@ -108,7 +100,8 @@ export interface UnixFlavor {
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
-  direct: DirectRun = runDirect
+  direct: DirectRun = runDirect,
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
@@ -192,16 +185,7 @@ export function createUnixPlatform(
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
     claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
-    shellTerminal() {
-      const shell = chooseUnixShell({
-        system: flavor.id,
-        shell: process.env['SHELL'],
-        userShell: accountShell(),
-        isFile
-      })
-      // Aus `process.env`, nicht aus der Auflösung: Die Login-Shell liest ihre Startdateien selbst.
-      return { ...shell, env: shellEnvironment(process.env, flavor.fallbackLocale) }
-    }
+    shellTerminal: () => unixShellCommand(flavor, shellHost)
   }
 }
 

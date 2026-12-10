@@ -1,45 +1,78 @@
 {
-  "about": "Welche Shell „Neues Terminal“ startet (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 5): immer ein absoluter Pfad. `files` sind die Dateien, die es gibt; alles andere fehlt.",
+  "about": "Welche Shell „Neues Terminal“ startet (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 5): immer ein absoluter Pfad. `files` sind die Dateien, die es gibt; alles andere fehlt. Windows: `files` sind lesbare Dateien, `aliases` nur vorhandene Einträge wie die App-Aliase aus dem Microsoft Store (`…\\Microsoft\\WindowsApps\\pwsh.exe`); ein App-Alias zählt nur in einem Ordner WindowsApps.",
   "windows": [
     {
       "name": "nimmt pwsh aus dem PATH, in dessen Reihenfolge",
       "path": "C:\\Windows\\system32;D:\\tools\\pwsh;C:\\Program Files\\PowerShell\\7",
-      "programFiles": ["C:\\Program Files"],
+      "programFiles": [
+        "C:\\Program Files"
+      ],
       "systemRoot": "C:\\Windows",
-      "files": ["D:\\tools\\pwsh\\pwsh.exe", "C:\\Program Files\\PowerShell\\7\\pwsh.exe"],
-      "expected": { "file": "D:\\tools\\pwsh\\pwsh.exe", "args": [], "name": "pwsh" }
+      "files": [
+        "D:\\tools\\pwsh\\pwsh.exe",
+        "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "D:\\tools\\pwsh\\pwsh.exe",
+        "args": [],
+        "name": "pwsh"
+      },
+      "localAppData": null,
+      "aliases": []
     },
     {
       "name": "überspringt relative Ordner im PATH: Der Arbeitsordner kann zu einem fremden Projekt gehören",
       "path": "tools;.;C:\\Windows\\system32",
-      "programFiles": ["C:\\Program Files"],
+      "programFiles": [
+        "C:\\Program Files"
+      ],
       "systemRoot": "C:\\Windows",
-      "files": ["tools\\pwsh.exe", ".\\pwsh.exe"],
+      "files": [
+        "tools\\pwsh.exe",
+        ".\\pwsh.exe"
+      ],
       "expected": {
         "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [],
         "name": "powershell"
-      }
+      },
+      "localAppData": null,
+      "aliases": []
     },
     {
       "name": "nimmt pwsh aus Program Files, wenn es nicht im PATH steht",
       "path": "C:\\Windows\\system32",
-      "programFiles": ["C:\\Program Files", "C:\\Program Files"],
+      "programFiles": [
+        "C:\\Program Files",
+        "C:\\Program Files"
+      ],
       "systemRoot": "C:\\Windows",
-      "files": ["C:\\Program Files\\PowerShell\\7\\pwsh.exe"],
-      "expected": { "file": "C:\\Program Files\\PowerShell\\7\\pwsh.exe", "args": [], "name": "pwsh" }
+      "files": [
+        "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+        "args": [],
+        "name": "pwsh"
+      },
+      "localAppData": null,
+      "aliases": []
     },
     {
       "name": "fällt ohne pwsh auf Windows PowerShell unter SystemRoot zurück",
       "path": "C:\\Windows\\system32;\"C:\\Program Files\\Git\\cmd\"",
-      "programFiles": ["C:\\Program Files"],
+      "programFiles": [
+        "C:\\Program Files"
+      ],
       "systemRoot": "D:\\WINDOWS",
       "files": [],
       "expected": {
         "file": "D:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [],
         "name": "powershell"
-      }
+      },
+      "localAppData": null,
+      "aliases": []
     },
     {
       "name": "nimmt ohne SystemRoot C:\\Windows",
@@ -47,6 +80,96 @@
       "programFiles": [],
       "systemRoot": null,
       "files": [],
+      "expected": {
+        "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [],
+        "name": "powershell"
+      },
+      "localAppData": null,
+      "aliases": []
+    },
+    {
+      "name": "nimmt pwsh aus dem Microsoft Store über den Ordner WindowsApps im PATH; der App-Alias ist keine lesbare Datei, nur ein Eintrag",
+      "path": "C:\\Windows\\system32;C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps",
+      "programFiles": [
+        "C:\\Program Files"
+      ],
+      "localAppData": "C:\\Users\\luis\\AppData\\Local",
+      "systemRoot": "C:\\Windows",
+      "files": [],
+      "aliases": [
+        "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "args": [],
+        "name": "pwsh"
+      }
+    },
+    {
+      "name": "findet den App-Alias unter LOCALAPPDATA auch ohne den Ordner im PATH, aber erst nach Program Files",
+      "path": "C:\\Windows\\system32",
+      "programFiles": [
+        "C:\\Program Files"
+      ],
+      "localAppData": "C:\\Users\\luis\\AppData\\Local",
+      "systemRoot": "C:\\Windows",
+      "files": [],
+      "aliases": [
+        "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe",
+        "args": [],
+        "name": "pwsh"
+      }
+    },
+    {
+      "name": "Program Files geht dem App-Alias außerhalb des PATH vor",
+      "path": "C:\\Windows\\system32",
+      "programFiles": [
+        "C:\\Program Files"
+      ],
+      "localAppData": "C:\\Users\\luis\\AppData\\Local",
+      "systemRoot": "C:\\Windows",
+      "files": [
+        "C:\\Program Files\\PowerShell\\7\\pwsh.exe"
+      ],
+      "aliases": [
+        "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+        "args": [],
+        "name": "pwsh"
+      }
+    },
+    {
+      "name": "ein Eintrag, den nur ein App-Alias hätte, zählt außerhalb von WindowsApps nicht",
+      "path": "D:\\tools",
+      "programFiles": [],
+      "localAppData": null,
+      "systemRoot": "C:\\Windows",
+      "files": [],
+      "aliases": [
+        "D:\\tools\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [],
+        "name": "powershell"
+      }
+    },
+    {
+      "name": "ohne pwsh im Ordner WindowsApps: Windows PowerShell",
+      "path": "C:\\Users\\luis\\AppData\\Local\\Microsoft\\WindowsApps",
+      "programFiles": [
+        "C:\\Program Files"
+      ],
+      "localAppData": "C:\\Users\\luis\\AppData\\Local",
+      "systemRoot": "C:\\Windows",
+      "files": [],
+      "aliases": [],
       "expected": {
         "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [],
@@ -60,16 +183,34 @@
       "system": "darwin",
       "shell": "/opt/homebrew/bin/fish",
       "userShell": "/bin/zsh",
-      "files": ["/opt/homebrew/bin/fish", "/bin/zsh"],
-      "expected": { "file": "/opt/homebrew/bin/fish", "args": ["-l"], "name": "fish" }
+      "files": [
+        "/opt/homebrew/bin/fish",
+        "/bin/zsh"
+      ],
+      "expected": {
+        "file": "/opt/homebrew/bin/fish",
+        "args": [
+          "-l"
+        ],
+        "name": "fish"
+      }
     },
     {
       "name": "macOS: $SHELL leer, dann die Shell aus der Passwortdatei",
       "system": "darwin",
       "shell": "",
       "userShell": "/bin/bash",
-      "files": ["/bin/bash", "/bin/zsh"],
-      "expected": { "file": "/bin/bash", "args": ["-l"], "name": "bash" }
+      "files": [
+        "/bin/bash",
+        "/bin/zsh"
+      ],
+      "expected": {
+        "file": "/bin/bash",
+        "args": [
+          "-l"
+        ],
+        "name": "bash"
+      }
     },
     {
       "name": "macOS: ohne beides /bin/zsh",
@@ -77,31 +218,64 @@
       "shell": null,
       "userShell": null,
       "files": [],
-      "expected": { "file": "/bin/zsh", "args": ["-l"], "name": "zsh" }
+      "expected": {
+        "file": "/bin/zsh",
+        "args": [
+          "-l"
+        ],
+        "name": "zsh"
+      }
     },
     {
       "name": "Linux: /bin/false gilt als fehlend",
       "system": "linux",
       "shell": "/bin/false",
       "userShell": "/usr/bin/zsh",
-      "files": ["/bin/false", "/usr/bin/zsh"],
-      "expected": { "file": "/usr/bin/zsh", "args": ["-l"], "name": "zsh" }
+      "files": [
+        "/bin/false",
+        "/usr/bin/zsh"
+      ],
+      "expected": {
+        "file": "/usr/bin/zsh",
+        "args": [
+          "-l"
+        ],
+        "name": "zsh"
+      }
     },
     {
       "name": "Linux: /usr/bin/false und nologin gelten als fehlend, dann /bin/bash",
       "system": "linux",
       "shell": "/usr/bin/false",
       "userShell": "/usr/sbin/nologin",
-      "files": ["/usr/bin/false", "/usr/sbin/nologin"],
-      "expected": { "file": "/bin/bash", "args": ["-l"], "name": "bash" }
+      "files": [
+        "/usr/bin/false",
+        "/usr/sbin/nologin"
+      ],
+      "expected": {
+        "file": "/bin/bash",
+        "args": [
+          "-l"
+        ],
+        "name": "bash"
+      }
     },
     {
       "name": "Linux: ein relativer Pfad in $SHELL gilt als fehlend",
       "system": "linux",
       "shell": "zsh",
       "userShell": "/bin/sh",
-      "files": ["zsh", "/bin/sh"],
-      "expected": { "file": "/bin/sh", "args": ["-l"], "name": "sh" }
+      "files": [
+        "zsh",
+        "/bin/sh"
+      ],
+      "expected": {
+        "file": "/bin/sh",
+        "args": [
+          "-l"
+        ],
+        "name": "sh"
+      }
     },
     {
       "name": "Linux: eine Shell, die es nicht gibt, gilt als fehlend",
@@ -109,7 +283,13 @@
       "shell": "/usr/local/bin/nushell",
       "userShell": null,
       "files": [],
-      "expected": { "file": "/bin/bash", "args": ["-l"], "name": "bash" }
+      "expected": {
+        "file": "/bin/bash",
+        "args": [
+          "-l"
+        ],
+        "name": "bash"
+      }
     }
   ]
 }

@@ -1,10 +1,9 @@
 {
-  "about": "Die Umgebung einer Shell (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 13): die normale Umgebung, ohne ELECTRON_*, VSCODE_*, CLAUDECODE und fremde Terminal-Kennungen, mit TERM und COLORTERM, ohne Zusätze für Claude. `locale`: der Rückfall des Systems, wie bei den Terminals der Sessions (unter Windows keiner).",
+  "about": "Die Umgebung einer Shell (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 13): die normale Umgebung, ohne ELECTRON_*, VSCODE_*, CLAUDECODE und fremde Terminal-Kennungen, mit TERM und COLORTERM, ohne Zusätze für Claude. `system` wählt die Plattform, deren `shellTerminal()` die Umgebung baut; den Locale-Rückfall bringt sie mit wie bei den Terminals der Sessions (macOS `LC_CTYPE=UTF-8`, Linux `C.UTF-8`, Windows keiner).",
   "cases": [
     {
       "name": "Windows: nimmt Electron, VS Code, Claude Code und fremde Terminals heraus, ohne Locale",
       "system": "win32",
-      "locale": null,
       "input": {
         "Path": "C:\\bin",
         "ELECTRON_RUN_AS_NODE": "1",
@@ -32,8 +31,12 @@
     {
       "name": "Windows: ohne Zusätze für Claude; NO_COLOR und FORCE_HYPERLINK des Nutzers bleiben",
       "system": "win32",
-      "locale": null,
-      "input": { "Path": "C:\\bin", "NO_COLOR": "1", "FORCE_HYPERLINK": "0", "LANG": "de_DE.UTF-8" },
+      "input": {
+        "Path": "C:\\bin",
+        "NO_COLOR": "1",
+        "FORCE_HYPERLINK": "0",
+        "LANG": "de_DE.UTF-8"
+      },
       "expected": {
         "Path": "C:\\bin",
         "NO_COLOR": "1",
@@ -46,15 +49,27 @@
     {
       "name": "Windows: GIT_ASKPASS aus VS Code fällt weg, ein eigenes bleibt",
       "system": "win32",
-      "locale": null,
-      "input": { "Path": "C:\\bin", "GIT_ASKPASS": "C:\\code\\askpass.sh", "VSCODE_GIT_IPC_HANDLE": "x" },
-      "expected": { "Path": "C:\\bin", "TERM": "xterm-256color", "COLORTERM": "truecolor" }
+      "input": {
+        "Path": "C:\\bin",
+        "GIT_ASKPASS": "C:\\code\\askpass.sh",
+        "VSCODE_GIT_IPC_HANDLE": "x"
+      },
+      "expected": {
+        "Path": "C:\\bin",
+        "TERM": "xterm-256color",
+        "COLORTERM": "truecolor"
+      }
     },
     {
       "name": "macOS: aus dem Finder ohne Locale bekommt die Shell LC_CTYPE=UTF-8",
       "system": "darwin",
-      "locale": "UTF-8",
-      "input": { "PATH": "/usr/bin:/bin", "HOME": "/Users/ana", "SHELL": "/bin/zsh", "TERM_PROGRAM": "Apple_Terminal", "ELECTRON_RUN_AS_NODE": "1" },
+      "input": {
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/Users/ana",
+        "SHELL": "/bin/zsh",
+        "TERM_PROGRAM": "Apple_Terminal",
+        "ELECTRON_RUN_AS_NODE": "1"
+      },
       "expected": {
         "PATH": "/usr/bin:/bin",
         "HOME": "/Users/ana",
@@ -67,15 +82,30 @@
     {
       "name": "macOS: eine gesetzte Locale bleibt, ohne Rückfall",
       "system": "darwin",
-      "locale": "UTF-8",
-      "input": { "PATH": "/usr/bin", "LANG": "de_DE.UTF-8", "TERM": "dumb", "COLORTERM": "24bit", "CLAUDECODE": "1" },
-      "expected": { "PATH": "/usr/bin", "LANG": "de_DE.UTF-8", "TERM": "xterm-256color", "COLORTERM": "truecolor" }
+      "input": {
+        "PATH": "/usr/bin",
+        "LANG": "de_DE.UTF-8",
+        "TERM": "dumb",
+        "COLORTERM": "24bit",
+        "CLAUDECODE": "1"
+      },
+      "expected": {
+        "PATH": "/usr/bin",
+        "LANG": "de_DE.UTF-8",
+        "TERM": "xterm-256color",
+        "COLORTERM": "truecolor"
+      }
     },
     {
       "name": "Linux: ohne Locale C.UTF-8; VS Code und Claude Code fallen weg",
       "system": "linux",
-      "locale": "C.UTF-8",
-      "input": { "PATH": "/usr/bin", "VSCODE_IPC_HOOK_CLI": "/tmp/x", "CLAUDE_CODE_ENTRYPOINT": "cli", "ELECTRON_ENABLE_LOGGING": "1", "XDG_SESSION_TYPE": "wayland" },
+      "input": {
+        "PATH": "/usr/bin",
+        "VSCODE_IPC_HOOK_CLI": "/tmp/x",
+        "CLAUDE_CODE_ENTRYPOINT": "cli",
+        "ELECTRON_ENABLE_LOGGING": "1",
+        "XDG_SESSION_TYPE": "wayland"
+      },
       "expected": {
         "PATH": "/usr/bin",
         "XDG_SESSION_TYPE": "wayland",
@@ -87,9 +117,16 @@
     {
       "name": "Linux: LC_ALL allein genügt",
       "system": "linux",
-      "locale": "C.UTF-8",
-      "input": { "PATH": "/usr/bin", "LC_ALL": "de_DE.UTF-8" },
-      "expected": { "PATH": "/usr/bin", "LC_ALL": "de_DE.UTF-8", "TERM": "xterm-256color", "COLORTERM": "truecolor" }
+      "input": {
+        "PATH": "/usr/bin",
+        "LC_ALL": "de_DE.UTF-8"
+      },
+      "expected": {
+        "PATH": "/usr/bin",
+        "LC_ALL": "de_DE.UTF-8",
+        "TERM": "xterm-256color",
+        "COLORTERM": "truecolor"
+      }
     }
   ]
 }

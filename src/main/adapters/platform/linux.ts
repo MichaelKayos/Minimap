@@ -8,6 +8,7 @@ import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import type { HostPlatform } from '../../ports/host-platform'
 import { BASH_RESOLVE_SCRIPT, RESOLVE_SCRIPT } from './darwin-runtime'
+import type { ShellHost } from './shell-launch'
 import { createUnixPlatform, type DirectRun, type LoginShell, type UnixFlavor } from './unix'
 
 /** Die Login-Shell aus `SHELL`, sonst aus der Passwortdatei. */
@@ -42,8 +43,13 @@ export function linuxFlavor(shellPath = loginShellPath()): UnixFlavor {
   }
 }
 
-export function createLinuxPlatform(shell?: LoginShell, direct?: DirectRun, shellPath?: string): HostPlatform {
-  return createUnixPlatform(linuxFlavor(shellPath), shell, direct)
+export function createLinuxPlatform(
+  shell?: LoginShell,
+  direct?: DirectRun,
+  shellPath?: string,
+  shellHost?: ShellHost
+): HostPlatform {
+  return createUnixPlatform(linuxFlavor(shellPath), shell, direct, shellHost)
 }
 
 export const linuxPlatform: HostPlatform = createLinuxPlatform()
