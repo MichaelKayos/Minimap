@@ -83,36 +83,7 @@ describe('Shells des Fensters (terminal/42)', () => {
   })
 })
 
-describe('Wohin Shells reichen (terminal/42, Entscheidung 12)', () => {
-  /** Jede Quelle der Oberfläche als Text, nach Pfad unter `src/renderer/src/`. */
-  const files = import.meta.glob<string>(
-    // Ohne den Einstieg der Oberfläche: Tests importieren ihn nicht (Grenze der Zonen).
-    ['../../../../../src/renderer/src/**/*.{ts,vue}', '!../../../../../src/renderer/src/main.ts'],
-    {
-      query: '?raw',
-      import: 'default',
-      eager: true
-    }
-  )
-  const readers = Object.entries(files)
-    .filter(([, text]) => /from '(\.\.?\/)+(stores\/)?shells'/.test(text))
-    .map(([path]) => path.replace(/^.*src\/renderer\/src\//, ''))
-    .sort()
-
-  it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells: keine Zähler, Filter, Benachrichtigung, Kosten, kein Canvas und kein Session-Baum', () => {
-    expect(readers).toEqual([
-      'components/frame/EmptyPane.vue',
-      'components/frame/EnvironmentView.vue',
-      'components/frame/LayoutArea.vue',
-      'components/sessions/NewSessionCard.vue',
-      'components/terminal/ShellPane.vue',
-      'components/terminal/ShellTerminal.vue',
-      'components/terminal/ShellTile.vue',
-      'composables/use-view-history.ts',
-      'stores/terminals.ts'
-    ])
-  })
-
+describe('Wohin Shells reichen (terminal/42, Entscheidung 12; welche Dateien sie lesen: tests/lint/reichweite-der-shells.test.ts)', () => {
   it('der Store der Sessions kennt keine Shells: Eine Shell wird nie eine Session', () => {
     shells.openNew()
     const sessions = useSessionsStore()
