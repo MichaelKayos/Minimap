@@ -13,7 +13,6 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { disposeAll } from '../../lifecycle/dispose-all'
 
 /**
  * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
@@ -102,23 +101,13 @@ export interface TerminalDependencies {
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
   const { terminals } = dependencies
-  return disposeAll(
-    [
-      router.handle(terminal.showElsewhere, (sessionId, sender) =>
-        showTerminalElsewhere(sessionId, sender, dependencies)
-      ),
-      router.handle(terminal.attach, ({ sessionId, size }, sender) =>
-        timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
-      ),
-      router.on(terminal.write, ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender)),
-      router.on(terminal.resize, ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender)),
-      router.on(terminal.detach, ({ sessionId, movedTo }, sender) =>
-        terminals.detachTerminal(sessionId, sender, movedTo)
-      ),
-      router.on(terminal.sendScreen, ({ requestId, screen }, sender) =>
-        terminals.terminalScreenReceived(requestId, screen, sender)
-      )
-    ],
-    dependencies.log
-  )
+  return router.area(terminal, {
+    showElsewhere: (sessionId, sender) => showTerminalElsewhere(sessionId, sender, dependencies),
+    attach: ({ sessionId, size }, sender) =>
+      timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies)),
+    write: ({ sessionId, data }, sender) => terminals.writeTerminal(sessionId, data, sender),
+    resize: ({ sessionId, size }, sender) => terminals.resizeTerminal(sessionId, size, sender),
+    detach: ({ sessionId, movedTo }, sender) => terminals.detachTerminal(sessionId, sender, movedTo),
+    sendScreen: ({ requestId, screen }, sender) => terminals.terminalScreenReceived(requestId, screen, sender)
+  })
 }

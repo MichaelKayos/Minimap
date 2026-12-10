@@ -43,7 +43,7 @@ export const canvas = {
    * Inhalt kommt über `update`, danach bei jeder Änderung. Ohne `path` endet
    * auch die Beobachtung ihrer Dateiknoten.
    */
-  show: message('canvas.show', { in: v.object({ slot, path: v.optional(path) }) }),
+  show: message('canvas.show', { in: v.object({ slot, path: v.optional(path) }), reads: true }),
   update: event('canvas.update', canvasUpdate),
   /**
    * Schreibt die Canvas, wenn die Datei noch den Stand `baseHash` hat. `create`
@@ -60,7 +60,8 @@ export const canvas = {
   }),
   /** Die Dateiknoten der gezeigten Canvas, Pfade wie im Knoten. Ersetzt die bisherigen. */
   watchFiles: message('canvas.watch-files', {
-    in: v.object({ slot, canvasPath: path, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) })
+    in: v.object({ slot, canvasPath: path, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) }),
+    reads: true
   }),
   /**
    * Der neue Stand von Dateiknoten, je Pfad wie im Knoten. Zuerst alle, danach

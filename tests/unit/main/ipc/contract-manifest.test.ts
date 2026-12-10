@@ -1,14 +1,15 @@
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contractEntries, contractManifest } from '../../../support/contract-manifest'
+import { contractEntries } from '../../../../src/shared/contract'
+import { contractManifest } from '../../../support/contract-manifest'
 
 describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
-  // 131 zur Zeit des Reviews; seitdem kamen fünf Anfragen (Epics, workflow-board/50; technik/144), ein Ereignis (technik/128) und eine Nachricht (technik/151) dazu.
-  it('entsteht für alle 139 Einträge, jeder Kanal einmal', () => {
+  // Ohne feste Zahl (technik/172): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
+  it('entsteht für jeden Eintrag des Vertrags, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
-    expect(contractEntries()).toHaveLength(139)
-    expect(Object.keys(manifest)).toHaveLength(139)
+    expect(contractEntries.length).toBeGreaterThan(100)
+    expect(Object.keys(manifest).sort()).toEqual(contractEntries.map((entry) => entry.channel).sort())
     for (const [channel, entry] of Object.entries(manifest)) {
       expect
         .soft(entry.kind === 'event' ? entry.input : entry.input?.$schema, channel)

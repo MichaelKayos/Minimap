@@ -348,7 +348,7 @@ function listen(sessionId: string): void {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
       terminal.write('', () => api.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    api.terminal.onSessionExit(sessionId, (exit) => {
+    api.terminal.onExit(sessionId, (exit) => {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)

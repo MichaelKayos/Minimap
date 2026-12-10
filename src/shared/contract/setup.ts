@@ -67,9 +67,9 @@ const setupResult = schemaOf<SetupResult>()(
 
 export const setup = {
   /** Ist der Ordner eingerichtet, und ist der Hinweis für ihn ausgeblendet? */
-  status: request('setup.status', { in: none, out: setupStatus }),
+  status: request('setup.status', { in: none, out: setupStatus, reads: true }),
   /** Was die Einrichtung täte, ohne zu schreiben. */
-  plan: request('setup.plan', { in: choice, out: setupPlan }),
+  plan: request('setup.plan', { in: choice, out: setupPlan, reads: true }),
   /** Richtet den Ordner ein. Schreibt nur Fehlendes; zuletzt `.minimap/setup.json`. */
   run: request('setup.run', { in: choice, out: setupResult }),
   /** Blendet den Hinweis für diesen Ordner aus, auf diesem Rechner. */

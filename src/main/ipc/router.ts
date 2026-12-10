@@ -6,12 +6,28 @@
  * Entwicklungs- und E2E-Build kommt sie ins Protokoll.
  */
 import * as v from 'valibot'
-import type { MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
+import type { Entry, MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
 import { failureOf, ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import { checkOutgoing } from '../page/outgoing'
 import type { Disposable } from '../ports/disposable'
+import { disposeAll } from '../lifecycle/dispose-all'
+
+/**
+ * Die Handler eines Bereichs: je Anfrage und je Nachricht des Vertrags genau
+ * einer, unter dem Namen des Eintrags; Ereignisse haben keinen. Fehlt einer,
+ * scheitert der Übersetzer, ebenso bei einem Namen, den der Bereich nicht kennt.
+ */
+type AreaHandlers<C, Sender> = {
+  [
+    K in keyof C as C[K] extends RequestEntry<v.GenericSchema, unknown> | MessageEntry<v.GenericSchema> ? K : never
+  ]: C[K] extends RequestEntry<infer In, infer Out>
+    ? (input: v.InferOutput<In>, sender: Sender) => Out | Promise<Out>
+    : C[K] extends MessageEntry<infer In>
+      ? (input: v.InferOutput<In>, sender: Sender) => void | Promise<void>
+      : never
+}
 
 export interface Router<Event extends IpcEventLike> {
   handle<E extends RequestEntry<v.GenericSchema, unknown>>(
@@ -22,6 +38,11 @@ export interface Router<Event extends IpcEventLike> {
     entry: E,
     listener: (input: v.InferOutput<E['input']>, sender: Event['sender']) => void | Promise<void>
   ): Disposable
+  /**
+   * Meldet einen ganzen Bereich des Vertrags an: `router.area(contract.git, { watchBranch: … })`.
+   * Anfragen gehen an `handle`, Nachrichten an `on`; der Abbau meldet alle ab.
+   */
+  area<C extends Readonly<Record<string, Entry>>>(contract: C, handlers: AreaHandlers<C, Event['sender']>): Disposable
 }
 
 /** Die Eingabe steht im einzigen Argument. Ohne Argument ist sie `undefined`. */
@@ -59,7 +80,22 @@ export function createRouter<Event extends IpcEventLike>(
     return checked(channel, schema, args)
   }
 
-  return {
+  const router: Router<Event> = {
+    area(contract, handlers) {
+      // Die Handler hat der Übersetzer gegen den Bereich geprüft; hier nur noch nachschlagen.
+      const byName = handlers as Record<string, (input: unknown, sender: Event['sender']) => void | Promise<void>>
+      const routed = Object.entries(contract).flatMap(([name, entry]) => {
+        if (entry.kind === 'event') return []
+        const handler = byName[name]
+        if (!handler) throw new Error(`Kein Handler für ${entry.channel}.`)
+        return [{ entry, handler }]
+      })
+      // Eine Nachricht behält ihr `Promise`: Lehnt es ab, meldet `on` das wie sonst.
+      const registered = routed.map(({ entry, handler }) =>
+        entry.kind === 'request' ? router.handle(entry, handler) : router.on(entry, handler)
+      )
+      return disposeAll(registered, { error: log })
+    },
     handle(entry, handler) {
       const { channel } = entry
       ipc.handle(channel, async (event, ...args) => {
@@ -121,4 +157,5 @@ export function createRouter<Event extends IpcEventLike>(
       return { dispose: () => ipc.removeListener(channel, receive) }
     }
   }
+  return router
 }

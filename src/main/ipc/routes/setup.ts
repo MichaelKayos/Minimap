@@ -15,7 +15,6 @@ import { publish } from '../../page/publish'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { disposeAll } from '../../lifecycle/dispose-all'
 import { environmentPathIn } from './window'
 
 /**
@@ -97,30 +96,25 @@ async function publishStatus(parts: SetupParts, environmentPath: string): Promis
 export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const { files } = parts
   const environmentPathOf = environmentPathIn(parts.registry)
-  return disposeAll(
-    [
-      router.handle(setup.status, (_input, sender) => statusOf(parts, environmentPathOf(sender))),
-      router.handle(setup.plan, ({ root, language }, sender) =>
-        planSetup(files, environmentPathOf(sender), root, context(parts, language))
-      ),
-      router.handle(setup.run, async ({ root, language }, sender) => {
-        const environmentPath = environmentPathOf(sender)
-        const result = await runSetup(files, environmentPath, root, context(parts, language))
-        if (result.kind === 'failed')
-          parts.log.error(
-            'setup.run',
-            new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
-          )
-        await publishStatus(parts, environmentPath)
-        return result
-      }),
-      router.on(setup.dismissHint, (_input, sender) => {
-        const environmentPath = environmentPathOf(sender)
-        addFolder(parts, DISMISSED_KEY, environmentPath)
-        void publishStatus(parts, environmentPath)
-      }),
-      router.on(setup.markOffered, (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender)))
-    ],
-    parts.log
-  )
+  return router.area(setup, {
+    status: (_input, sender) => statusOf(parts, environmentPathOf(sender)),
+    plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
+    run: async ({ root, language }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await runSetup(files, environmentPath, root, context(parts, language))
+      if (result.kind === 'failed')
+        parts.log.error(
+          'setup.run',
+          new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
+        )
+      await publishStatus(parts, environmentPath)
+      return result
+    },
+    dismissHint: (_input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      addFolder(parts, DISMISSED_KEY, environmentPath)
+      void publishStatus(parts, environmentPath)
+    },
+    markOffered: (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender))
+  })
 }

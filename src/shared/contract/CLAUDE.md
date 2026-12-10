@@ -9,11 +9,14 @@ Die Regel steht im Kopf von `src/shared/contract/define.ts`; nicht abweichen, ni
 ## Regeln für Änderungen
 
 - `src/shared/contract/` importiert nur aus `src/shared`. Kein Node, kein Electron (siehe Tabelle in `docs/architecture.md`).
-- Jede Eingabe hat Grenzen (`v.maxLength`, `v.maxItems` …), jedes Ergebnis und Ereignis einen Aufbau. Eingaben prüft der Router immer, auch im ausgelieferten Build (ADR 0002).
+- Jede Eingabe hat Grenzen (`v.maxLength`, `v.maxItems` …), jedes Ergebnis und Ereignis einen Aufbau. Eingaben prüft der Router immer, auch im ausgelieferten Build (ADR 0002). Steht der Typ in `src/shared`, bindet `schemaOf<T>()` das Schema daran, nie `v.GenericSchema<T>` (das ließe ein Feld still fallen).
 - `v.object`, nie `v.strictObject`: Der Router gibt dem Handler nur die Felder des Schemas; ein Feld zu viel darf nicht scheitern. Quelle: ADR 0014, Ticket `.scratch/technik/issues/125-ausgaben-und-ereignisse-als-schemas.md` (eine Stelle blieb zunächst `strictObject`, das Review holte sie zurück).
 - Kanalname `bereich.eintrag`, beide in kebab-case und einmalig; `tests/unit/shared/contract/channels.test.ts` prüft das.
-- Neuer Eintrag: Zahl in `tests/unit/main/ipc/contract-manifest.test.ts` erhöhen. Ein Eintrag ohne Handler fällt in `tests/unit/main/ipc/routes/coverage.test.ts` auf.
-- In `src/preload/` und `src/renderer/src/app/api.ts` nichts je Kanal ergänzen: `createApi` in `src/shared/contract/client.ts` leitet alles aus dem Vertrag ab. Was der Transport zusagt (sofortiges Anmelden, geordnete Leitung, Fehlerform): Kommentar an `Transport`, Quelle `.scratch/technik/issues/116-transport-zusagen-fehlerform-konformitaet.md`.
+- Nichts je Eintrag außerhalb des Vertrags: `createApi` (`client.ts`), `MinimapApi` (`index.ts`), die Fake-API und das Manifest entstehen in einer Schleife über `contract` (technik/172). Keine Liste von Einträgen an zweiter Stelle; wer alle braucht, nimmt `contractEntries` aus `index.ts`.
+- Route je Bereich mit `router.area(bereich, { name: handler })`: Ein Eintrag ohne Handler scheitert beim Übersetzen (Probe in technik/172).
+- Ändert ein Eintrag nichts im Backend (liest, oder bedient nur das Fenster und seine Fläche), bekommt er `reads: true`. Nur diese darf eine Komponente rufen; `eslint.config.js` (`componentApi`) und `tests/lint/komponenten-ohne-schreiben.test.ts` lesen die Marke. Ohne Marke gilt er als ändernd.
+- Ereignis je Session: `event(kanal, schema, { key: 'sessionId' })`; der Client ordnet nach dem Feld zu (`by-key.ts`), je Wert gilt die letzte Anmeldung.
+- Was der Transport zusagt (sofortiges Anmelden, geordnete Leitung, Fehlerform): Kommentar an `Transport`, Quelle `.scratch/technik/issues/116-transport-zusagen-fehlerform-konformitaet.md`.
 
 ## Bekannte Fallen
 
