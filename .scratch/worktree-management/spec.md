@@ -51,6 +51,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 - **Ausgangspunkt** (Q14): Der neue Branch zweigt vom aktuellen `HEAD` des Hauptordners ab, also vom Branch, der in der Statusleiste steht. In „Mit Optionen…“ ist ein anderer Branch wählbar.
 - **Ungespeicherte Änderungen im Hauptordner** (Q15): Der Startdialog warnt, dass sie im Hauptordner bleiben, und startet trotzdem. Ausnahme: Ist die Datei des Tickets selbst neu oder geändert und noch nicht committet, kopiert Minimap genau diese Datei in den Worktree. Sonst kopiert Minimap nichts.
 - **Zweite Session im selben Worktree** (Q12): Läuft dort schon eine, fragt Minimap wie bei laufenden Ticket-Sessions: „Zur Session wechseln“, „Trotzdem hier starten“ oder „Neuen Worktree“.
+- **Vorbereitung nur nach Zustimmung** (Q34, 2026-12-10): Befehle aus dem Repo (`.minimap/worktree.json` oder die Installation nach der Lockdatei) laufen erst, wenn der Nutzer sie für diesen Ordner zugelassen hat. Vor der ersten Vorbereitung zeigt der Aufbau die Befehle mit „Ausführen“ und „Ohne Vorbereitung starten“. Die Zustimmung gilt je Ordner und Befehlsliste und liegt lokal, nicht im Repo; ändern sich die Befehle, fragt Minimap neu. Grund: Sonst führt ein fremdes Repo beim ersten Worktree-Start eigenen Code aus, noch vor der Vertrauensabfrage von Claude Code.
 
 ### Tickets und Board
 

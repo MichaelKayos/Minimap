@@ -27,3 +27,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Vorbereitung“; Hintergrund in der [R
 ## Comments
 
 **2026-12-10:** Gebaut in Welle 2 (Commits `0081be42`..`31fcf711`), Prüfung am Ende. Offen zur Entscheidung: Die Befehle aus `.minimap/worktree.json` (oder die Installation nach der Lockdatei) laufen ohne Rückfrage.
+
+**2026-12-10:** Entscheidung Q34 (Nutzer): Vorbereitungsbefehle laufen erst nach Zustimmung je Ordner und Befehlsliste, lokal gespeichert; der Aufbau zeigt die Befehle mit „Ausführen“ / „Ohne Vorbereitung starten“. Wird in der Fix-Runde nach dem Review gebaut.
