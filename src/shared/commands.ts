@@ -343,6 +343,20 @@ export const paneMenuCommands = {
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
 
+/** Was das Menü einer Shell im Baum weiß (terminal/45). */
+interface ShellMenuState {
+  /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
+  ended: boolean
+}
+
+/** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
+export const shellMenuCommands = {
+  'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
+  'shell-close': { title: (m) => m.environment.shellClose.close }
+} as const satisfies Group<string, ShellMenuState>
+
+type ShellMenuCommandId = keyof typeof shellMenuCommands
+
 /** „Ordner ▾“ in der Titelzeile, unter den zuletzt geöffneten Ordnern (app-rahmen/29). */
 export const folderMenuCommands = {
   'folder-choose': { title: (m) => m.environment.titleBar.folder.openFolder },
@@ -395,6 +409,7 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
+  | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
   | UiCommandId

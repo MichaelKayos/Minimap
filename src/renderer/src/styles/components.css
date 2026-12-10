@@ -136,3 +136,89 @@
   transform: scale(0.64);
   transform-origin: left bottom;
 }
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}

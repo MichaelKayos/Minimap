@@ -20,7 +20,7 @@ import {
   titleKey,
   type TitleNumber
 } from '../terminal/shell-title'
-import { folderName, shellEndOf, type ShellEnd } from '../terminal/shell-facts'
+import { folderName, shellEndOf, shellIdPrefix, type ShellEnd } from '../terminal/shell-facts'
 import { useEditingStore } from './editing'
 import { useEnvironmentStore } from './environment'
 
@@ -30,7 +30,7 @@ import { useEnvironmentStore } from './environment'
  * Filter, keiner Benachrichtigung und keinen Kosten.
  */
 export interface ShellEntry {
-  /** Die Nummer, die dieses Fenster vergab (`shell.open`). */
+  /** Die Nummer, die dieses Fenster vergab (`shell.open`, `shellIdPrefix`). */
   id: string
   /** `ended`: Die Shell endete nicht mit Code 0 oder startete nicht; die Kachel bleibt (terminal/43). */
   state: 'open' | 'ended'
@@ -46,6 +46,8 @@ export interface ShellEntry {
   startIn?: string
   /** Der Titel aus der Titel-Sequenz, bereinigt (terminal/47); ohne: „Terminal · Ordner“. */
   title?: string | undefined
+  /** Sie überstand das Neuladen: Ihr Terminal bekommt zuerst ihren Puffer (terminal/48). */
+  fromReload?: true
 }
 
 /**
@@ -58,11 +60,12 @@ export interface ShellEntry {
 export const useShellsStore = defineStore('shells', () => {
   const view = useViewStore()
   const shells = ref<ShellEntry[]>([])
-  /** Wie viele Nummern dieses Fenster schon vergab, auch vor dem Neuladen: Keine kommt zweimal. */
+  /** Vor den Nummern dieser Seite: Keine kommt zweimal, solange das Fenster lebt, auch über das Neuladen. */
+  const prefix = shellIdPrefix(performance.getEntriesByType('navigation'), performance.timeOrigin)
+  /** Wie viele Nummern diese Seite schon vergab. */
   let count = 0
-  /** Die Shells, die das Neuladen überstanden; bis sie da sind, vergibt das Fenster keine Nummer. */
+  /** Die Shells, die das Neuladen überstanden (einmal je Seite). */
   let restoring: Promise<ReadonlySet<string>> | undefined
-  let restored = false
 
   /** Die Nummern der Shells des Fensters, für Zurück und Vor (`resolveWith`). */
   const ids = computed(() => new Set(shells.value.map(({ id }) => id)))
@@ -77,17 +80,24 @@ export const useShellsStore = defineStore('shells', () => {
     shells.value = shells.value.map((shell) => (shell.id === id ? { ...shell, ...update } : shell))
   }
 
+  /** Eine neue Shell, noch ohne Terminal: im neuen Eintrag die nächste Nummer. */
+  function fresh(startIn: string | undefined): ShellEntry {
+    return { id: `${prefix}${++count}`, state: 'open', connected: false, ...(startIn ? { startIn } : {}) }
+  }
+
   function create(startIn?: string): string {
-    const id = String(++count)
-    shells.value = [...shells.value, { id, state: 'open', connected: false, ...(startIn ? { startIn } : {}) }]
-    return id
+    const entry = fresh(startIn)
+    shells.value = [...shells.value, entry]
+    return entry.id
   }
 
   /**
    * Holt einmal je Seite die Shells, die das Neuladen des Fensters überstanden
    * (terminal/48), mit Zustand, Shell und Ordner; ihre Terminals öffnen sie
-   * wieder. Neue Nummern zählen danach weiter. Das Ergebnis sind ihre Nummern,
-   * für die gemerkte Anordnung. Scheitert es, beginnt das Fenster ohne.
+   * wieder. Sie stehen vor den Shells, die diese Seite schon öffnete; deren
+   * Nummern tragen den Vorsatz der Seite und treffen keine alte. Das Ergebnis
+   * sind ihre Nummern, für die gemerkte Anordnung. Scheitert es, beginnt das
+   * Fenster ohne.
    */
   function restore(): Promise<ReadonlySet<string>> {
     restoring ??= api.shell
@@ -99,34 +109,29 @@ export const useShellsStore = defineStore('shells', () => {
       // Ohne Antwort gilt: keine.
       .then((answer: readonly ShellKept[] | undefined) => {
         const kept = answer ?? []
+        // Was diese Seite vor der Antwort schon öffnete, kennt der Hauptprozess auch: nicht doppelt.
         const known = new Set(shells.value.map(({ id }) => id))
-        const back = kept.filter(({ shellId }) => !known.has(shellId))
         shells.value = [
-          ...back.map(({ shellId, shell, folder, ended }): ShellEntry => {
-            // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
-            const startIn = startInOf(folder, environment.environment?.path)
-            return {
-              id: shellId,
-              state: ended ? 'ended' : 'open',
-              connected: false,
-              shell,
-              folder,
-              ...(startIn ? { startIn } : {})
-            }
-          }),
+          ...kept
+            .filter(({ shellId }) => !known.has(shellId))
+            .map(({ shellId, shell, folder, ended }): ShellEntry => {
+              // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
+              const startIn = startInOf(folder, environment.environment?.path)
+              return {
+                id: shellId,
+                state: ended ? 'ended' : 'open',
+                connected: false,
+                shell,
+                folder,
+                fromReload: true,
+                ...(startIn ? { startIn } : {})
+              }
+            }),
           ...shells.value
         ]
-        count = Math.max(count, ...kept.map(({ shellId }) => Number(shellId)).filter(Number.isSafeInteger))
-        restored = true
         return new Set(kept.map(({ shellId }) => shellId))
       })
     return restoring
-  }
-
-  /** Holt das Fenster gerade die Shells vom Neuladen, erst danach: Sonst bekäme eine neue die Nummer einer alten. */
-  function afterRestore(act: () => void): void {
-    if (!restoring || restored) return act()
-    void restoring.then(act)
   }
 
   /**
@@ -136,7 +141,7 @@ export const useShellsStore = defineStore('shells', () => {
    * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
    */
   function openNew(startIn?: string): void {
-    afterRestore(() => void view.open({ kind: 'shell', shell: create(startIn) }))
+    void view.open({ kind: 'shell', shell: create(startIn) })
   }
 
   /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
@@ -151,18 +156,14 @@ export const useShellsStore = defineStore('shells', () => {
    * Ohne offene Anordnung oder ohne dieses Feld entsteht keine Shell.
    */
   function openAt(target: DropTarget): void {
-    afterRestore(() => {
-      if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
-      view.splitAt(target, { kind: 'shell', shell: create() })
-    })
+    if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
+    view.splitAt(target, { kind: 'shell', shell: create() })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    afterRestore(() => {
-      void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
-      view.activate(pane)
-    })
+    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
+    view.activate(pane)
   }
 
   /** Ein Klick auf die Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
@@ -263,21 +264,18 @@ export const useShellsStore = defineStore('shells', () => {
    * Raster). Sie bekommt eine neue Nummer; die alte vergisst der Hauptprozess.
    */
   function reopen(id: string): void {
-    afterRestore(() => {
-      const old = byId(id)
-      if (old?.state !== 'ended') return
-      api.shell.forget({ shellId: id })
-      const fresh: ShellEntry = { id: String(++count), state: 'open', connected: false }
-      if (old.startIn) fresh.startIn = old.startIn
-      shells.value = shells.value.map((shell) => (shell.id === id ? fresh : shell))
-      const content = { kind: 'shell' as const, shell: fresh.id }
-      const pane = paneOf(id)
-      if (pane !== undefined) {
-        void view.navigate({ type: 'replace', pane, content })
-        view.activate(pane)
-      }
-      view.refreshParked((kept) => (shellOf(kept) === id ? content : kept))
-    })
+    const old = byId(id)
+    if (old?.state !== 'ended') return
+    api.shell.forget({ shellId: id })
+    const entry = fresh(old.startIn)
+    shells.value = shells.value.map((shell) => (shell.id === id ? entry : shell))
+    const content = { kind: 'shell' as const, shell: entry.id }
+    const pane = paneOf(id)
+    if (pane !== undefined) {
+      void view.navigate({ type: 'replace', pane, content })
+      view.activate(pane)
+    }
+    view.refreshParked((kept) => (shellOf(kept) === id ? content : kept))
   }
 
   /**
@@ -298,8 +296,7 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
   function titleOf(id: string): string {
-    const texts = { title: m().environment.shell.title, numbered: m().environment.shellTitle.numbered }
-    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, texts)
+    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, m().environment.shell)
   }
 
   /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */

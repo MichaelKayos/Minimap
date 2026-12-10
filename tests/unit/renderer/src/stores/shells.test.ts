@@ -211,40 +211,44 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     fakeApi().answer(shellContract.kept, () => kept)
     expect(await shells.restore()).toEqual(new Set(['1', '3']))
     expect(shells.shells).toEqual([
-      { id: '1', state: 'open', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht' },
-      { id: '3', state: 'ended', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht\\src' }
+      { id: '1', state: 'open', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht', fromReload: true },
+      { id: '3', state: 'ended', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht\\src', fromReload: true }
     ])
   })
 
-  it('eine neue Shell bekommt keine Nummer einer alten, auch wenn sie vor der Antwort bestellt wurde', async () => {
-    let answer!: (value: typeof kept) => void
-    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
-    const restoring = shells.restore()
-    shells.openNew()
-    expect(shells.shells).toEqual([])
-    answer(kept)
-    await restoring
-    await Promise.resolve()
-    expect(shells.shells.map(({ id }) => id)).toEqual(['1', '3', '4'])
-    expect(contents()).toEqual([shell('4')])
-  })
-
-  it('„Terminal hier öffnen“ und „Daneben“ warten ebenso auf die alten Nummern (terminal/46, 50)', async () => {
+  it('neue Shells einer neu geladenen Seite tragen ihren Vorsatz: keine Nummer kommt zweimal, auch ohne auf die alten zu warten', async () => {
+    // Vor dem Neuladen gab es auch eine Shell „2“, die schon geschlossen ist.
+    const navigation = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'reload' } as never])
+    setActivePinia(createPinia())
+    view = useViewStore()
+    shells = useShellsStore()
+    navigation.mockRestore()
     let answer!: (value: typeof kept) => void
     fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
     void view.navigate({ type: 'show', content: file('a.md') })
     const restoring = shells.restore()
     shells.openNew('src')
     shells.openAt({ pane: view.activePane!, edge: 'left' })
-    expect(shells.shells).toEqual([])
     answer(kept)
     await restoring
-    await Promise.resolve()
-    expect(shells.shells.map(({ id, startIn }) => ({ id, startIn }))).toEqual([
-      { id: '1', startIn: undefined },
-      { id: '3', startIn: undefined },
-      { id: '4', startIn: 'src' },
-      { id: '5', startIn: undefined }
+    const ids = shells.shells.map(({ id }) => id)
+    expect(ids.slice(0, 2)).toEqual(['1', '3'])
+    expect(ids.slice(2)).toEqual([expect.stringMatching(/^[0-9a-z]+-1$/), expect.stringMatching(/^[0-9a-z]+-2$/)])
+    expect(new Set(ids).size).toBe(4)
+    expect(shells.byId(ids[2]!)?.startIn).toBe('src')
+  })
+
+  it('eine Shell, die diese Seite vor der Antwort schon öffnete, steht nur einmal da', async () => {
+    let answer!: (value: typeof kept) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    const restoring = shells.restore()
+    shells.openNew()
+    // „1“ öffnete diese Seite eben selbst; der Hauptprozess nennt sie schon mit.
+    answer(kept)
+    await restoring
+    expect(shells.shells.map(({ id, fromReload }) => ({ id, fromReload }))).toEqual([
+      { id: '3', fromReload: true },
+      { id: '1', fromReload: undefined }
     ])
   })
 

@@ -114,7 +114,7 @@ describe('ShellTile: Ende und Schließen (terminal/43)', () => {
     expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
   })
 
-  it('beendet: das Ende als Wort, „Schließen“ und „Neu öffnen“; ein Klick darauf öffnet die Kachel nicht', async () => {
+  it('beendet: das Ende als Wort, ✕ und „Neu öffnen“; ein Klick darauf öffnet die Kachel nicht', async () => {
     const ended: ShellEntry = { ...entry, state: 'ended', end: { kind: 'signal', signal: 9 } }
     const { wrapper, api } = mountWithApp(ShellTile, { props: { shell: ended } })
     const shells = useShellsStore()
@@ -124,20 +124,21 @@ describe('ShellTile: Ende und Schließen (terminal/43)', () => {
     void view.navigate({ type: 'leave' })
     shells.exited('1', { kind: 'exited', code: 0, signal: 9, beforeOutput: false, killed: false })
     expect(wrapper.get('.state-word').text()).toBe('beendet (Signal 9)')
-    expect(wrapper.findAll('.ended-actions button').map((one) => one.text())).toEqual(['Schließen', 'Neu öffnen'])
+    expect(wrapper.findAll('.tile-meta button').map((one) => one.text())).toEqual(['Neu öffnen'])
+    expect(wrapper.find('.close-shell').exists()).toBe(true)
     await wrapper.get('.reopen').trigger('click')
     expect(api.shell.forget).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
     expect(shells.shells.map(({ id, state }) => ({ id, state }))).toEqual([{ id: '2', state: 'open' }])
     expect(view.layout).toBeUndefined()
   })
 
-  it('„Schließen“ einer beendeten Kachel fragt nicht und vergisst sie', async () => {
+  it('✕ einer beendeten Kachel fragt nicht und vergisst sie', async () => {
     const ended: ShellEntry = { ...entry, state: 'ended', end: { kind: 'lost' } }
     const { wrapper, api } = mountWithApp(ShellTile, { props: { shell: ended } })
     const shells = useShellsStore()
     shells.shells = [ended]
     expect(wrapper.get('.state-word').text()).toBe('Verbindung verloren')
-    await wrapper.get('.close-ended').trigger('click')
+    await wrapper.get('.close-shell').trigger('click')
     await vi.waitFor(() => expect(shells.shells).toEqual([]))
     expect(api.shell.program).not.toHaveBeenCalled()
     expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })

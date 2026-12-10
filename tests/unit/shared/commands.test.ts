@@ -15,6 +15,7 @@ import {
   menuEntries,
   paneMenuCommands,
   sessionMenuCommands,
+  shellMenuCommands,
   treeHeadingCommands,
   uiCommands,
   type Group,
@@ -53,6 +54,7 @@ describe('Befehls-Register (technik/140)', () => {
       featureMenuCommands,
       epicMenuCommands,
       paneMenuCommands,
+      shellMenuCommands,
       folderMenuCommands,
       boardNewMenuCommands,
       entryMenuCommands,
@@ -196,6 +198,16 @@ describe('Befehls-Register (technik/140)', () => {
       'tree-toggle'
     ])
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
+  })
+
+  it('das Menü einer Shell im Baum: „Terminal schließen“, beendet vorn „Neu öffnen“ (terminal/45)', () => {
+    expect(menuEntries(shellMenuCommands, de, { ended: false }, 'win32')).toMatchObject([
+      { id: 'shell-close', label: 'Terminal schließen', enabled: true }
+    ])
+    expect(menuEntries(shellMenuCommands, en, { ended: true }, 'win32').map(({ label }) => label)).toEqual([
+      'Reopen',
+      'Close terminal'
+    ])
   })
 
   it('Features und Epics', () => {

@@ -1,6 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
+import { useFakeApi } from '@tests/unit/api-module'
+import { createFakeApi } from '@tests/unit/fake-api'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import ShellTerminal from '@src/renderer/src/components/terminal/ShellTerminal.vue'
@@ -286,6 +289,79 @@ describe('ShellTerminal (terminal/42)', () => {
     await flushPromises()
     expect(useShellsStore().byId('1')).toMatchObject({ state: 'ended', end: { kind: 'start-failed' } })
     wrapper.unmount()
+  })
+
+  describe('nach dem Neuladen des Fensters (terminal/48)', () => {
+    /** Eine Shell, die das Neuladen überstand; `open` schickt vor der Antwort ihren Puffer, wie der Hauptprozess. */
+    async function mountKept(replay: string) {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const api = useFakeApi(
+        createFakeApi({
+          shell: {
+            kept: () => Promise.resolve([{ shellId: '1', shell: 'pwsh', folder: 'C:\\arbeit\\projekt', ended: false }]),
+            open: () => {
+              if (replay) api.emitFor('shell.data', '1', { shellId: '1', data: replay })
+              return Promise.resolve(opened)
+            }
+          }
+        })
+      )
+      await useShellsStore().restore()
+      void useViewStore().open({ kind: 'shell', shell: '1' })
+      const mounted = mountWithApp(ShellTerminal, {
+        props: { shellId: '1', fullscreen: true },
+        api,
+        pinia,
+        attach: true
+      })
+      await flushPromises()
+      return mounted
+    }
+
+    it('was xterm.js auf Anfragen im Puffer antwortet, geht nicht an die Shell; nach dem Puffer wieder alles', async () => {
+      const { wrapper, api } = await mountKept('PS C:\\arbeit> \x1b[c\x1b]11;?\x07')
+      const terminal = xterm.instances[0]!
+      expect(terminal.written).toEqual(['PS C:\\arbeit> \x1b[c\x1b]11;?\x07'])
+      terminal.type('\x1b[?1;2c')
+      expect(api.shell.write).not.toHaveBeenCalled()
+      terminal.drawn()
+      terminal.type('dir\r')
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      wrapper.unmount()
+    })
+
+    it('ebenso, wenn eine Shell dieser Seite ein neues Terminal bekommt (neu eingehängt)', async () => {
+      const first = mountShell()
+      await flushPromises()
+      first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> ' })
+      first.wrapper.unmount()
+      first.api.shell.open.mockImplementation(() => {
+        first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> \x1b[6n' })
+        return Promise.resolve(opened)
+      })
+      const again = mountWithApp(ShellTerminal, {
+        props: { shellId: '1', fullscreen: true },
+        api: first.api,
+        pinia: first.pinia,
+        attach: true
+      })
+      await flushPromises()
+      const terminal = xterm.instances[1]!
+      terminal.type('\x1b[1;1R')
+      expect(first.api.shell.write).not.toHaveBeenCalled()
+      terminal.drawn()
+      terminal.type('dir\r')
+      expect(first.api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      again.wrapper.unmount()
+    })
+
+    it('ohne Puffer antwortet es ab der Antwort auf `shell.open`', async () => {
+      const { wrapper, api } = await mountKept('')
+      xterm.instances[0]!.type('dir\r')
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      wrapper.unmount()
+    })
   })
 
   describe('Tasten unter Windows und Linux wie im Terminal einer Session', () => {

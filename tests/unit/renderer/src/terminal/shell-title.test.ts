@@ -13,10 +13,7 @@ import {
   type TitleNumber
 } from '@src/renderer/src/terminal/shell-title'
 
-const texts = (language: typeof de) => ({
-  title: language.environment.shell.title,
-  numbered: language.environment.shellTitle.numbered
-})
+const texts = (language: typeof de) => language.environment.shell
 
 describe('Titel aus der Sequenz (terminal/47)', () => {
   it('übernimmt einen gesetzten Titel, ohne Leerraum am Rand und ohne Steuerzeichen', () => {

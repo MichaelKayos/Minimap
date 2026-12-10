@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 import type { PtyExit } from '@src/shared/terminal'
-import { folderName, shellEndOf, shellStateWord, type ShellEnd } from '@src/renderer/src/terminal/shell-facts'
+import {
+  folderName,
+  shellEndOf,
+  shellIdPrefix,
+  shellStateWord,
+  type ShellEnd
+} from '@src/renderer/src/terminal/shell-facts'
 
 describe('Was eine Shell von sich sagt (terminal/42)', () => {
   it('nennt den Ordner ohne Pfad, unter Windows wie unter Unix', () => {
@@ -63,5 +69,19 @@ describe('Wie eine Shell endete (terminal/43, Entscheidung 8 und 10)', () => {
     expect(english({ kind: 'stopped' })).toBe('ended by Minimap')
     expect(english({ kind: 'lost' })).toBe('connection lost')
     expect(english({ kind: 'start-failed' })).toBe('failed to start')
+  })
+})
+
+describe('Vorsatz der Nummern einer Seite (terminal/48)', () => {
+  it('die erste Seite des Fensters zählt ohne, auch ohne Eintrag der Navigation', () => {
+    expect(shellIdPrefix([{ type: 'navigate' }], 1_700_000_000_000)).toBe('')
+    expect(shellIdPrefix([], 1_700_000_000_000)).toBe('')
+  })
+
+  it('eine neu geladene Seite setzt ihren Startzeitpunkt davor, jede einen anderen', () => {
+    const first = shellIdPrefix([{ type: 'reload' }], 1_700_000_000_000)
+    const second = shellIdPrefix([{ type: 'reload' }], 1_700_000_005_000)
+    expect(first).toMatch(/^[0-9a-z]+-$/)
+    expect(second).not.toBe(first)
   })
 })

@@ -24,6 +24,12 @@ const screenOf = () =>
       .join('\n')
   )
 
+/**
+ * Die Nummern der Shells des Fensters, in der Reihenfolge ihrer Erstellung. Eine neu geladene
+ * Seite setzt ihren Vorsatz davor (terminal/48), darum nie „1“ und „2“ fest.
+ */
+const shellIds = async () => (await inPage(() => window.minimap.shell.kept())).map(({ shellId }) => shellId)
+
 /** Ob die Tastatur in einem Terminal im aktiven Feld einer Shell steht. */
 const keysInShell = () => inPage(() => !!document.activeElement?.closest('.shell-pane .stage .xterm'))
 
@@ -101,7 +107,9 @@ nordlicht(({ openProject }) => {
     await find('.new-actions button.new-terminal').click()
     await expect(findAll('.shell-pane')).toHaveCount(2)
     await waitUntil(() => inPage(() => document.querySelectorAll('.shell-pane .stage .host').length === 2))
-    await inPage(() => {
+    await waitUntil(async () => (await shellIds()).length === 2)
+    const [first, second] = await shellIds()
+    await inPage((id) => {
       window.m42 = { tasks: [], echoes: [] }
       new PerformanceObserver((list) => window.m42.tasks.push(...list.getEntries().map((e) => e.duration))).observe(
         /** @type {*} */ ({ type: 'longtask' })
@@ -111,24 +119,24 @@ nordlicht(({ openProject }) => {
           const mark = String.fromCharCode(97 + (i % 26))
           const start = performance.now()
           await new Promise((done) => {
-            const stop = window.minimap.shell.onData('2', ({ data }) => {
+            const stop = window.minimap.shell.onData(id, ({ data }) => {
               if (!data.includes(mark)) return
               stop()
               done(undefined)
             })
-            window.minimap.shell.write({ shellId: '2', data: mark })
+            window.minimap.shell.write({ shellId: id, data: mark })
           })
           window.m42.echoes.push(performance.now() - start)
           await new Promise((done) => setTimeout(done, 20))
         }
       }
-    })
+    }, second)
     await host.measure.terminalTraffic.start(projectName)
     const started = Date.now()
-    await inPage(() => {
-      window.minimap.shell.write({ shellId: '1', data: 'flut\r' })
+    await inPage((id) => {
+      window.minimap.shell.write({ shellId: id, data: 'flut\r' })
       window.m42.echoRun = window.m42.echo()
-    })
+    }, first)
     // Aus dem Puffer gelesen: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
     await waitUntil(
       () =>
@@ -181,7 +189,8 @@ nordlicht(({ openProject }) => {
     const projectWindow = await openProject()
     await find('.new-actions button.new-terminal').click()
     await waitUntil(async () => (await screenOf()).includes('fake$'))
-    await inPage(() => window.minimap.shell.write({ shellId: '1', data: 'endlos\r' }))
+    const [flooding] = await shellIds()
+    await inPage((id) => window.minimap.shell.write({ shellId: id, data: 'endlos\r' }), flooding)
     await waitUntil(async () => (await screenOf()).includes('y'))
     // 2 s ohne Zeichnen und ohne Bestätigung: Der Hauptprozess hält die PTY an, die Leitung läuft voll.
     // Gleich danach, ohne dass das Fenster noch etwas bestätigt, das Neuladen. Seit terminal/48 endet die
@@ -200,13 +209,10 @@ nordlicht(({ openProject }) => {
     await projectWindow.waitForLoadState('domcontentloaded')
     const reloaded = Date.now()
     // Neu geladen: Die Shell mit der Flut ist noch da (terminal/48).
-    await waitUntil(
-      async () => (await inPage(() => window.minimap.shell.kept())).some(({ shellId }) => shellId === '1'),
-      {
-        timeout: 15_000,
-        timeoutMsg: 'Die Shell hat das Neuladen nicht überstanden.'
-      }
-    )
+    await waitUntil(async () => (await shellIds()).includes(flooding ?? ''), {
+      timeout: 15_000,
+      timeoutMsg: 'Die Shell hat das Neuladen nicht überstanden.'
+    })
     const button = find('.new-actions button.new-terminal')
     await expect(button).toBeEnabled({ timeout: 15_000 })
     await button.click()
@@ -225,15 +231,16 @@ nordlicht(({ openProject }) => {
     await find('.new-actions button.new-terminal').click()
     await waitUntil(() => inPage(() => document.querySelectorAll('.shell-pane .stage .host').length === 2))
     await waitUntil(async () => (await screenOf()).split('fake$').length > 2)
+    const [busy, echoing] = await shellIds()
     // Länger messen: MINIMAP_E2E_SHELL_SECONDS, etwa 60.
     const seconds = Number(process.env['MINIMAP_E2E_SHELL_SECONDS'] ?? 15)
     test.setTimeout((seconds + 90) * 1000)
-    await inPage(() => {
+    await inPage((id) => {
       window.m42y = { tasks: [], echoes: [], heap: [] }
       new PerformanceObserver((list) => window.m42y.tasks.push(...list.getEntries().map((e) => e.duration))).observe(
         /** @type {*} */ ({ type: 'longtask' })
       )
-      /** Ein Zeichen an Shell 2 und die Zeit bis zum Echo; ohne Echo binnen 5 s zählt es als 5 s. */
+      /** Ein Zeichen an die zweite Shell und die Zeit bis zum Echo; ohne Echo binnen 5 s zählt es als 5 s. */
       window.m42y.echoOnce = (mark) =>
         new Promise((done) => {
           const start = performance.now()
@@ -243,15 +250,15 @@ nordlicht(({ openProject }) => {
             stop()
             done(ms)
           }
-          const stop = window.minimap.shell.onData('2', ({ data }) => {
+          const stop = window.minimap.shell.onData(id, ({ data }) => {
             if (data.includes(mark)) finish(performance.now() - start)
           })
-          window.minimap.shell.write({ shellId: '2', data: mark })
+          window.minimap.shell.write({ shellId: id, data: mark })
         })
-    })
+    }, echoing)
     const before = await host.measure.memory()
     await host.measure.terminalTraffic.start(projectName)
-    await inPage(() => window.minimap.shell.write({ shellId: '1', data: 'endlos\r' }))
+    await inPage((id) => window.minimap.shell.write({ shellId: id, data: 'endlos\r' }), busy)
     const samples = []
     const started = Date.now()
     let index = 0
@@ -269,7 +276,7 @@ nordlicht(({ openProject }) => {
     const during = await host.measure.memory()
     // ^C mitten in der Flut: Wie lange, bis die Shell es zeigt (alles, was noch unterwegs war, kommt davor).
     const stopped = Date.now()
-    await inPage(() => window.minimap.shell.write({ shellId: '1', data: '\x03' }))
+    await inPage((id) => window.minimap.shell.write({ shellId: id, data: '\x03' }), busy)
     await waitUntil(async () => (await screenOf()).includes('ENDLOS ENDE'), {
       timeout: 60_000,
       interval: 100,
