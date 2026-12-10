@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Vorschau. */
 import { preview } from '../../../shared/contract/preview'
-import { type AutoSave, type PreviewWatch, openEntry, saveFile } from '../../explorer'
+import { type PreviewWatch, openEntry, saveFile } from '../../explorer'
 import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -17,7 +17,6 @@ interface PreviewParts {
   files: EnvironmentFiles
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: Pick<SystemHost, 'dialog' | 'shell'>
-  autoSave: Pick<AutoSave, 'autoSaveOn'>
   scopeOf: ScopeOf
   /** Die Vorschau je Fenster, einmal im Zusammenbau gebaut (technik/177). */
   previews: PreviewWatch
@@ -25,7 +24,7 @@ interface PreviewParts {
 }
 
 export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
-  const { files, registry, autoSave } = parts
+  const { files, registry } = parts
   const environmentPathOf = environmentPathIn(registry)
   return router.area(preview, {
     show: ({ slot, path }, sender) => {
@@ -34,7 +33,6 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
     },
     openFile: async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null,
     save: ({ path, text, expectedHash, overwrite }, sender) =>
-      saveFile(files, environmentPathOf(sender), path, text, expectedHash, overwrite),
-    autoSave: () => autoSave.autoSaveOn()
+      saveFile(files, environmentPathOf(sender), path, text, expectedHash, overwrite)
   })
 }

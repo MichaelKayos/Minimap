@@ -1,28 +1,24 @@
 # Gespeicherte Einstellung
 
-Einstellungen der App liegen im Hauptprozess in der Datei settings.json im Ordner userData, ein Schlüssel je Einstellung, über den Port `AppData` (`src/main/ports/app-data.ts`, Datei `APP_FILES.settings`). Jede Datei der App ist ein JSON-Objekt mit `version`: Der Adapter setzt sie beim Schreiben und nimmt sie beim Lesen weg, du siehst nur deine Schlüssel. Valides JSON in anderer Form wird wie eine kaputte Datei beiseitegelegt. Die Oberfläche merkt sich nichts selbst (kein `localStorage`, `tests/lint/speicher-der-oberflaeche.test.ts`).
+Einstellungen der App liegen in `userData/settings.json`, ein Schlüssel je Einstellung. Welche es gibt, mit Schema und Vorgabe, sagt eine Liste: `SETTINGS` in `src/shared/settings.ts` (app-rahmen/50). Daraus entstehen der Typ, das Lesen mit Vorgaben, der Vertrag (`src/shared/contract/settings.ts`: `all`, `set`, `changed`) und die Vorgaben der Fake-API. Der einzige Schreiber der Datei ist `createSettings` in `src/main/settings/settings.ts`; die Oberfläche hält einen Spiegel im Store `src/renderer/src/stores/settings.ts`. Die Oberfläche merkt sich nichts selbst (kein `localStorage`, `tests/lint/speicher-der-oberflaeche.test.ts`).
 
-Beispiele: Reiter der Seitenleiste je Ordner, `sidebarTabs` (Commit c6efd996, technik/144; heute in `src/main/sidebar/sidebar-tabs.ts`); Breite der Seitenleiste mit Meldung an alle Fenster, `sidebarWidth` (Commit 917e68ed, sessions/42; heute `src/main/sidebar/sidebar-width.ts`).
+Gelesen wird nach dem Muster aus 2.12: Ein Wert, der nicht zum Schema passt, gilt als Vorgabe und steht im Protokoll (`settings.invalid` mit dem Schlüssel); aus Listen und Objekten je Ordner fallen nur die fremden Einträge. Schlüssel sind stabil: Wer einen umbenennt, bricht gespeicherte Dateien ([breaking-changes.md](../breaking-changes.md)).
+
+Beispiele: `workflowLayout` (Board oder Liste, nur die Oberfläche), `sidebarCollapsed` (Oberfläche und Häkchen im Menü), `language` (nur Hauptprozess).
 
 ## Dateien in dieser Reihenfolge
 
-1. Vertrag `src/shared/contract/app.ts`: eine Anfrage zum Lesen (`sidebarTabs`), eine Nachricht zum Setzen (`setSidebarTab`). Gilt die Einstellung für alle Fenster und soll ein anderes Fenster sie sofort sehen: dazu ein Ereignis (`sidebarWidthChanged`).
-2. Grenzen oder Normalform, die auch die Oberfläche braucht: reine Funktion in `src/shared`, etwa `src/shared/sidebar-width.ts`.
-3. Modul im Hauptprozess, etwa `src/main/sidebar/sidebar-tabs.ts`: `createSidebarTabs(appData, log)` gibt Lesen und Setzen zurück. Lesen erst bei der ersten Frage; ungültige Werte verwerfen (`valibot`); Fehler beim Lesen und Schreiben ins Protokoll, nicht werfen. Mit Ereignis: `broadcast` aus `src/main/page/publish.ts` nach dem Setzen (Vorbild `src/main/sidebar/sidebar-width.ts`).
-4. Zusammenbau: anlegen in `src/main/app/compose.ts` (Vorbild `sidebarTabs: createSidebarTabs(appData, log)`), importiert aus der Einstiegsdatei des Ordners (`src/main/sidebar/index.ts`; dort die Funktion und ihren Typ eintragen, codebase-quality/77).
-5. Feld in `RouteDependencies` in `src/main/ipc/routes/all.ts`.
-6. Route: Feld in den Abhängigkeiten von `routeApp` und je Eintrag ein Handler in `router.area(app, { … })` in `src/main/ipc/routes/app.ts`.
-7. Store `src/renderer/src/stores/sidebar.ts`: in `follow()` lesen, beim Setzen die Nachricht schicken. Mit Ereignis: `followValue` (Vorbild `width` im selben Store).
-8. Komponente, die den Store nutzt, etwa `src/renderer/src/components/frame/SidePanel.vue`.
+1. Eintrag in `SETTINGS` (`src/shared/settings.ts`): Schlüssel, Schema mit Grenzen und Vorgabe, `v.optional(schema, vorgabe)`; eine Liste oder ein Objekt als Vorgabe als Funktion (`() => ({})`). Kein `v.transform`: Das Schema prüft auch die Eingabe über den Vertrag und geht ins Manifest.
+2. Wer sie nutzt:
+   - in der Oberfläche: `useSettingsStore()` lesen (`settings.values.<schlüssel>`) und setzen (`settings.set('<schlüssel>', wert)`), im Store des Bereichs oder in der Komponente; `settings.follow()` einmal beim Start des Bereichs (Vorbild `src/renderer/src/stores/sidebar.ts`). Ein anderes Fenster sieht die Änderung über `settings.changed` von selbst.
+   - im Hauptprozess: `settings.get('<schlüssel>')` und `settings.set(…)` über das Objekt aus dem Zusammenbau (`Settings` aus `src/main/settings/index.ts`); `onSet` hört jedes Setzen (Vorbild das Häkchen „Ansicht → Seitenleiste“ in `src/main/menu/menu.ts`).
 
-Kein Zähler mehr im Test des Manifests (technik/172); die Anfrage zum Lesen bekommt `reads: true`.
+Dateien ohne Tests: 2 (Liste und ein Nutzer), 3, wenn Oberfläche und Hauptprozess sie brauchen oder der Store des Bereichs sie für eine Komponente aufbereitet. Kein Vertrag, keine Route, kein Zusammenbau, keine Einstiegsdatei. Vor app-rahmen/50 waren es 8 (Vertrag, Modul im Hauptprozess, dessen Einstiegsdatei, Zusammenbau, `RouteDependencies`, Route, Store, Komponente), 9 mit Normalform in `src/shared`.
 
-Ein Wert, der zum Repo gehört, steht nicht hier, sondern im Ordner `.minimap` der Umgebung (Vorbild `src/main/workflow/repo-config.ts`). Daneben gibt es heute weitere Muster für Werte in settings.json, etwa `src/main/workflow/preferences.ts` und `src/main/workflow/config-store.ts`.
+Ein Wert, der zum Repo gehört, steht nicht hier, sondern im Ordner `.minimap` der Umgebung (Vorbild `src/main/workflow/repo-config.ts`). Werte je Umgebung, die mehr als eine Wahl sind (Konfiguration des Boards, Anordnung der Felder, Auswahl für neue Sessions), haben eigene Dateien der App (`APP_FILES` in `src/main/ports/app-data.ts`).
 
 ## Tests
 
-- Modul: `tests/unit/main/sidebar/sidebar-tabs.test.ts` (mit `createAppData` aus einem Ordner im Testverzeichnis oder einem Ersatz).
-- Route: Abhängigkeit im Objekt der Route in `tests/unit/main/ipc/routes/app.test.ts` ergänzen.
-- Store: `tests/unit/renderer/src/stores/sidebar.test.ts` mit der Fake-API.
-
-Dateien ohne Tests: 7 (Schritte 1, 3 bis 8), mit Normalform in `src/shared` 8. Vor technik/172: 8 bzw. 9 (Zähler im Manifest-Test).
+- Liste: `tests/unit/shared/settings.test.ts` (Vorgaben); die Vorgabe jedes Schlüssels besteht den Vertrag von selbst (`tests/unit/shared/contract/settings.test.ts`).
+- Lesen einer Datei des heutigen Stands: `fixtures/app-settings/settings-2026-12.json` in `tests/unit/main/settings/settings.test.ts`. Ein neuer Schlüssel kommt nicht in diese Datei; sie zeigt, was eine alte Datei enthält.
+- Nutzer: Store des Bereichs mit der Fake-API (`api.settings.all` antwortet ohne Vorgabe des Tests mit den Vorgaben; `api.emit('settings.changed', { key, value })`; `api.settings.set` zählen).

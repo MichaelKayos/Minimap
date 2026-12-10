@@ -1,0 +1,152 @@
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createSettings } from '@src/main/settings'
+import type { AppData } from '@src/main/ports/app-data'
+import { settings as settingsContract } from '@src/shared/contract/settings'
+import { settingDefaults } from '@src/shared/settings'
+
+/** Eine settings.json, wie die App sie vor app-rahmen/50 schrieb (Stand 1d08ee9e), mit jedem damaligen Schlüssel. */
+const fixture = join(import.meta.dirname, '../../../../fixtures/app-settings/settings-2026-12.json')
+
+let folder = ''
+const file = () => join(folder, 'settings.json')
+const onDisk = (): Record<string, unknown> => JSON.parse(readFileSync(file(), 'utf8'))
+const log = { error: vi.fn(), info: vi.fn() }
+const broadcast = vi.fn()
+
+/** Ein frisches Objekt: wie ein neuer Start der App. */
+const fresh = (appData: AppData = createAppData((name) => join(folder, name))) =>
+  createSettings({ appData, broadcast, log })
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'minimap-einstellungen-'))
+  vi.clearAllMocks()
+})
+afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
+  it('liest eine settings.json des heutigen Stands unverändert, ohne Eintrag im Protokoll', () => {
+    copyFileSync(fixture, file())
+    const { version: _version, ...stored } = JSON.parse(readFileSync(fixture, 'utf8')) as Record<string, unknown>
+    expect(fresh().all()).toEqual(stored)
+    expect(log.info).not.toHaveBeenCalled()
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('schreibt nur den geänderten Schlüssel; alle anderen, auch fremde, bleiben', () => {
+    copyFileSync(fixture, file())
+    writeFileSync(file(), JSON.stringify({ ...onDisk(), fremd: 1 }))
+    const before = onDisk()
+    fresh().set('workflowLayout', 'board')
+    expect(onDisk()).toEqual({ ...before, workflowLayout: 'board' })
+  })
+
+  it('ohne Datei gelten die Vorgaben', () => {
+    expect(fresh().all()).toEqual(settingDefaults())
+  })
+
+  it('ein Wert außerhalb des Schemas fällt auf die Vorgabe und steht im Protokoll, mit dem Schlüssel', () => {
+    writeFileSync(
+      file(),
+      JSON.stringify({ autoSave: 'ja', sidebarWidth: 9000, language: 'fr', sidebarCollapsed: true })
+    )
+    const settings = fresh()
+    expect(settings.get('autoSave')).toBe(false)
+    expect(settings.get('sidebarWidth')).toBeNull()
+    expect(settings.get('language')).toBe('system')
+    expect(settings.get('sidebarCollapsed')).toBe(true)
+    expect(log.info).toHaveBeenCalledExactlyOnceWith('settings.invalid', {
+      keys: ['autoSave', 'language', 'sidebarWidth']
+    })
+  })
+
+  it('aus Listen und Objekten je Ordner fallen nur die fremden Einträge', () => {
+    writeFileSync(
+      file(),
+      JSON.stringify({
+        sidebarTabs: { '/a': 'sessions', '/b': 'unbekannt', '': 'explorer' },
+        backlogCollapsed: { '/a': ['epics', 'fremd'], '/b': 'kaputt' },
+        setupOffered: ['/a', 3, null]
+      })
+    )
+    const settings = fresh()
+    expect(settings.get('sidebarTabs')).toEqual({ '/a': 'sessions' })
+    expect(settings.get('backlogCollapsed')).toEqual({ '/a': ['epics'] })
+    expect(settings.get('setupOffered')).toEqual(['/a'])
+    expect(log.info).not.toHaveBeenCalled()
+  })
+
+  it('eine kaputte Datei gilt als leer', () => {
+    writeFileSync(file(), '{ kaputt')
+    expect(fresh().all()).toEqual(settingDefaults())
+  })
+
+  it('liest die Datei einmal, erst bei der ersten Frage', () => {
+    const appData = { read: vi.fn(() => ({ autoSave: true })), setKey: vi.fn(), update: vi.fn() }
+    const settings = fresh(appData)
+    expect(appData.read).not.toHaveBeenCalled()
+    expect(settings.get('autoSave')).toBe(true)
+    expect(settings.get('language')).toBe('system')
+    expect(appData.read).toHaveBeenCalledOnce()
+  })
+
+  it('ist die Datei nicht lesbar, gelten die Vorgaben und der Fehler steht im Protokoll', () => {
+    const appData = {
+      read: vi.fn(() => {
+        throw new Error('EACCES')
+      }),
+      setKey: vi.fn(),
+      update: vi.fn()
+    }
+    expect(fresh(appData).all()).toEqual(settingDefaults())
+    expect(log.error).toHaveBeenCalledWith('settings.read', expect.any(Error))
+  })
+
+  it('meldet eine Änderung allen Fenstern; ohne Änderung schreibt und meldet es nichts', () => {
+    const settings = fresh()
+    settings.set('sidebarWidth', 300)
+    expect(broadcast).toHaveBeenCalledExactlyOnceWith(settingsContract.changed, { key: 'sidebarWidth', value: 300 })
+    expect(onDisk()).toEqual({ version: 1, sidebarWidth: 300 })
+    settings.set('sidebarWidth', 300)
+    settings.set('sidebarTabs', {})
+    expect(broadcast).toHaveBeenCalledOnce()
+    expect(onDisk()).toEqual({ version: 1, sidebarWidth: 300 })
+  })
+
+  it('nach dem Neustart gilt, was gesetzt wurde; ohne Wahl entfällt der Schlüssel', () => {
+    fresh().set('workflowTicketSession', true)
+    const restarted = fresh()
+    expect(restarted.get('workflowTicketSession')).toBe(true)
+    restarted.set('workflowTicketSession', undefined)
+    expect(onDisk()).toEqual({ version: 1 })
+  })
+
+  it('hört jedes Setzen mit dem Schlüssel, auch ohne Änderung, bis zum Abmelden', () => {
+    const settings = fresh()
+    const heard: string[] = []
+    const stop = settings.onSet((key) => heard.push(key))
+    settings.set('sidebarCollapsed', false)
+    settings.change({ key: 'sidebarCollapsed', value: true })
+    stop()
+    settings.set('autoSave', true)
+    expect(heard).toEqual(['sidebarCollapsed', 'sidebarCollapsed'])
+  })
+
+  it('scheitert das Schreiben, gilt die Wahl bis zum Beenden und der Fehler steht im Protokoll', () => {
+    const appData = {
+      read: vi.fn(() => undefined),
+      setKey: vi.fn(() => {
+        throw new Error('voll')
+      }),
+      update: vi.fn()
+    }
+    const settings = fresh(appData)
+    settings.set('autoSave', true)
+    expect(settings.get('autoSave')).toBe(true)
+    expect(log.error).toHaveBeenCalledWith('settings.write', expect.any(Error))
+    expect(broadcast).toHaveBeenCalledOnce()
+  })
+})

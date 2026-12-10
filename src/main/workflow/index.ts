@@ -1,6 +1,5 @@
 /** Einstieg von src/main/workflow: nur, was andere Ordner brauchen (codebase-quality/77). */
 export { createBoard, type Board, type BoardWrite } from './board'
-export { createBacklogSections, type BacklogSections } from './backlog-sections'
 export { saveWorkflowConfig, storedWorkflowEntry, workflowDefaults } from './config-store'
 export { readTicketImage } from './images'
 export {
@@ -11,7 +10,6 @@ export {
   publishTemplates,
   workflowState
 } from './follow'
-export { createBoardPreferences, type BoardPreferencesStore } from './preferences'
 export { checkRoot, resolveRoot } from './read'
 export { readRepoConfig, writeRepoConfig } from './repo-config'
 export {

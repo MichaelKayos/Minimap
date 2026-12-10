@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { PendingLink, SaveConfigResult } from '../../../shared/contract/workflow'
 import type { Session } from '../../../shared/session'
+import type { SettingValues } from '../../../shared/settings'
 import {
   attentionCounts,
   columnOf,
@@ -28,7 +29,6 @@ import {
   type TicketSessionState
 } from '../../../shared/workflow/board'
 import type {
-  BoardPreferences,
   ConfigSource,
   ManualStatus,
   Ticket,
@@ -73,6 +73,7 @@ import { viaOf } from '../frame/main-view'
 import type { TicketLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
+import { useSettingsStore } from './settings'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
@@ -186,6 +187,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const notices = useNoticesStore()
   const mainView = useViewStore()
   const sessionsStore = useSessionsStore()
+  const settings = useSettingsStore()
 
   const snapshot = shallowRef<WorkflowSnapshot>()
   const config = shallowRef<WorkflowConfig>()
@@ -209,15 +211,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
   const featureQuery = ref('')
-  /** „Nur offene“: für alle Boards gleich, der Hauptprozess merkt es sich. */
-  const openOnly = ref(false)
+  /** „Nur offene“: für alle Boards gleich, gemerkt in den Einstellungen. */
+  const openOnly = computed(() => settings.values.workflowOpenOnly)
   /** Board oder Liste: ebenso für alle Boards gleich. */
-  const layout = ref<BoardPreferences['layout']>('board')
+  const layout = computed(() => settings.values.workflowLayout)
   /**
    * Die letzte Wahl „Danach gleich eine Session starten“ je Dialog, für alle
    * Fenster gemerkt (workflow-board/39). `undefined`: noch keine Wahl.
    */
-  const sessionChoice = ref<Record<SessionChoiceKind, boolean | undefined>>({ ticket: undefined, bug: undefined })
+  const sessionChoice = computed<Record<SessionChoiceKind, boolean | undefined>>(() => ({
+    ticket: settings.values.workflowTicketSession,
+    bug: settings.values.workflowBugSession
+  }))
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
   /** Eingestellte Features in der Übersicht zeigen. */
@@ -512,14 +517,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         showBoard(wanted.feature)
       }
     }
-    const usePreferences = (next: BoardPreferences): void => {
-      openOnly.value = next.openOnly
-      layout.value = next.layout
-      sessionChoice.value = { ticket: next.ticketSession, bug: next.bugSession }
-    }
-    followValue(api.workflow.onPreferencesChanged, api.workflow.preferences, usePreferences, {
-      onError: (error) => reportError('Workflow-Ansicht lesen', error)
-    })
+    settings.follow()
     followValue(api.workflow.onConfigChanged, api.workflow.config, useConfigState, {
       onError: (error) => reportError('Workflow-Einstellungen lesen', error)
     })
@@ -658,8 +656,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Merkt sich die Wahl des Dialogs, für alle Fenster. */
   function rememberSessionChoice(kind: SessionChoiceKind, value: boolean): void {
     if (sessionChoice.value[kind] === value) return
-    sessionChoice.value = { ...sessionChoice.value, [kind]: value }
-    api.workflow.setPreferences(kind === 'ticket' ? { ticketSession: value } : { bugSession: value })
+    settings.set(kind === 'ticket' ? 'workflowTicketSession' : 'workflowBugSession', value)
   }
 
   /** Wer woanders hingeht, will das eben Angelegte nicht mehr sehen; ein dafür gemerkter Start entfällt mit. */
@@ -701,13 +698,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function setOpenOnly(value: boolean): void {
-    openOnly.value = value
-    api.workflow.setPreferences({ openOnly: value })
+    settings.set('workflowOpenOnly', value)
   }
 
-  function setLayout(value: BoardPreferences['layout']): void {
-    layout.value = value
-    api.workflow.setPreferences({ layout: value })
+  function setLayout(value: SettingValues['workflowLayout']): void {
+    settings.set('workflowLayout', value)
   }
 
   /** Wählt ein Feature; ein anderes beginnt ohne Suche, Hinweis und offenes Ticket. */

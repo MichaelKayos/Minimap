@@ -11,10 +11,10 @@ describe('broadcast', () => {
     const two = page()
     const broadcast = broadcaster(() => [one, gone, two])
 
-    broadcast(app.sidebarWidthChanged, 300)
+    broadcast(app.languageChanged, 'de')
 
-    expect(one.send).toHaveBeenCalledExactlyOnceWith(app.sidebarWidthChanged.channel, 300)
-    expect(two.send).toHaveBeenCalledExactlyOnceWith(app.sidebarWidthChanged.channel, 300)
+    expect(one.send).toHaveBeenCalledExactlyOnceWith(app.languageChanged.channel, 'de')
+    expect(two.send).toHaveBeenCalledExactlyOnceWith(app.languageChanged.channel, 'de')
     expect(gone.send).not.toHaveBeenCalled()
   })
 
@@ -23,11 +23,11 @@ describe('broadcast', () => {
     const pages = [] as ReturnType<typeof page>[]
     const broadcast = broadcaster(() => pages)
 
-    broadcast(app.sidebarWidthChanged, 1)
+    broadcast(app.languageChanged, 'de')
     pages.push(later)
-    broadcast(app.sidebarWidthChanged, 2)
+    broadcast(app.languageChanged, 'en')
 
-    expect(later.send).toHaveBeenCalledExactlyOnceWith(app.sidebarWidthChanged.channel, 2)
+    expect(later.send).toHaveBeenCalledExactlyOnceWith(app.languageChanged.channel, 'en')
   })
 })
 
@@ -35,19 +35,19 @@ describe('publish in Vitest (technik/171)', () => {
   it('wirft bei einem Wert, der nicht zum Vertrag passt, und schickt ihn nicht', () => {
     const target = page()
 
-    expect(() => publish(target, app.sidebarWidthChanged, '300' as unknown as number)).toThrow(
-      'Ereignis app.sidebar-width-changed passt nicht zum Vertrag'
+    expect(() => publish(target, app.languageChanged, 'fr' as unknown as 'de')).toThrow(
+      'Ereignis app.language-changed passt nicht zum Vertrag'
     )
-    publish(target, app.sidebarWidthChanged, 300)
+    publish(target, app.languageChanged, 'de')
 
-    expect(target.send).toHaveBeenCalledExactlyOnceWith(app.sidebarWidthChanged.channel, 300)
+    expect(target.send).toHaveBeenCalledExactlyOnceWith(app.languageChanged.channel, 'de')
   })
 })
 
 describe('publish und zerstörte Seiten (technik/165)', () => {
   it('schickt einer zerstörten Seite nichts, auch wenn der Aufrufer nicht prüft', () => {
     const gone = page(true)
-    publish(gone, app.sidebarWidthChanged, 300)
+    publish(gone, app.languageChanged, 'de')
     expect(gone.send).not.toHaveBeenCalled()
   })
 
@@ -56,7 +56,7 @@ describe('publish und zerstörte Seiten (technik/165)', () => {
     const target = { isDestroyed: () => destroyed, send: vi.fn() }
     await Promise.resolve()
     destroyed = true
-    publish(target, app.sidebarWidthChanged, 300)
+    publish(target, app.languageChanged, 'de')
     expect(target.send).not.toHaveBeenCalled()
   })
 })

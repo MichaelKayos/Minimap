@@ -166,7 +166,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
       ticket('05', { status: 'archived', archivedFrom: 'needs-info' }),
       ticket('06', { blockedBy: ['02'] })
     ])
-    workflow.openOnly = true
+    workflow.setOpenOnly(true)
     const html = await render()
     expect(html).toContain('<div class="summary-row">')
     expect(html).toMatch(/<strong>4<\/strong> offen/)
@@ -209,7 +209,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 describe('WorkflowBoard: Liste', () => {
   it('zeigt dieselben Tickets als Zeilen mit Typ und Spalte', async () => {
     setup([ticket('01'), ticket('02', { type: 'bug', description: 'Kaputt' }), ticket('03', { status: 'resolved' })])
-    workflow.layout = 'list'
+    workflow.setLayout('list')
     const html = await render()
     expect(html).not.toContain('class="columns')
     expect(html).toContain('<div class="list-wrap">')
