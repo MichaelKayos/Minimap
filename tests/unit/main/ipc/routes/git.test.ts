@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routeGit } from '../../../../../src/main/ipc/routes/git'
 import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import type { GitFiles } from '../../../../../src/main/ports/git-files'
@@ -15,7 +15,8 @@ const files: GitFiles = {
 }
 const registry = { environmentOf: () => ({ name: 'repo', path: '/repo' }) }
 let page: Page
-const worktrees = { show: vi.fn() }
+const worktrees = { show: vi.fn(), rootsOf: () => ['/repo.worktrees/a'] }
+const shell = { openPath: vi.fn(async (): Promise<string | null> => null) }
 
 afterEach(() => scopes.endScopeOf(page))
 
@@ -38,7 +39,7 @@ it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)',
   })
   const sender = pageWith(1)
   page = sender
-  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees)).send(
+  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell)).send(
     git.watchCheckout,
     undefined,
     sender
@@ -56,7 +57,7 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
   const cli = fakeGitCli()
   const sender = pageWith(2)
   page = sender
-  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees)).send(
+  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell)).send(
     git.watchCheckout,
     undefined,
     sender
@@ -68,10 +69,34 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
 it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
   const sender = pageWith(3)
   page = sender
-  routeHarness<Page>((router) => routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees)).send(
-    git.watchWorktrees,
-    undefined,
-    sender
-  )
+  routeHarness<Page>((router) =>
+    routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell)
+  ).send(git.watchWorktrees, undefined, sender)
   expect(worktrees.show).toHaveBeenCalledWith('/repo', sender, scopes.scopeOf)
+})
+
+describe('openFolder (worktree-management/09)', () => {
+  const route = () =>
+    routeHarness<Page>((router) => routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell))
+
+  it('öffnet einen Worktree und den Hauptordner der Umgebung im Dateimanager', async () => {
+    page = pageWith(10)
+    shell.openPath.mockClear()
+    expect(await route().call(git.openFolder, { path: '/repo.worktrees/a' }, page)).toEqual({ ok: true })
+    expect(await route().call(git.openFolder, { path: '/repo' }, page)).toEqual({ ok: true })
+    expect(shell.openPath.mock.calls).toEqual([['/repo.worktrees/a'], ['/repo']])
+  })
+
+  it('öffnet keinen fremden Pfad', async () => {
+    page = pageWith(11)
+    shell.openPath.mockClear()
+    expect(await route().call(git.openFolder, { path: '/etc' }, page)).toEqual({ ok: false, reason: 'unknown' })
+    expect(shell.openPath).not.toHaveBeenCalled()
+  })
+
+  it('scheitert das System, sagt es das', async () => {
+    page = pageWith(12)
+    shell.openPath.mockResolvedValueOnce('kaputt')
+    expect(await route().call(git.openFolder, { path: '/repo' }, page)).toEqual({ ok: false, reason: 'failed' })
+  })
 })

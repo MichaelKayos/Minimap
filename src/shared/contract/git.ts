@@ -2,7 +2,7 @@
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
-import { event, message, none, schemaOf } from './define'
+import { event, message, none, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
 
@@ -70,5 +70,18 @@ export const git = {
    * Wie Worktrees in der Umgebung gehen (worktree-management/09), vor jeder
    * Liste von `worktrees`: `none` heißt „Kein Git“ statt einer leeren Liste.
    */
-  worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT))
+  worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT)),
+  /**
+   * „Im Explorer öffnen“ (worktree-management/09): öffnet den Hauptordner oder
+   * einen Worktree der Umgebung dieses Fensters im Dateimanager des Systems.
+   * `unknown`: weder der Hauptordner noch ein Worktree, den das Fenster gerade
+   * beobachtet; `failed`: Das System öffnete ihn nicht.
+   */
+  openFolder: request('git.open-folder', {
+    in: v.object({ path: v.pipe(v.string(), v.minLength(1)) }),
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
+    ])
+  })
 }

@@ -266,6 +266,7 @@ describe('createApi', () => {
       'onCheckout',
       'onWorktreeSupport',
       'onWorktrees',
+      'openFolder',
       'watchBranch',
       'watchCheckout',
       'watchWorktrees'
