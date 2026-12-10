@@ -20,7 +20,7 @@ export const CODE_PADDING_TOP = 12
 export const CODE_PADDING_LEFT = 16
 
 /** Wo die Schreibmarke landet: der Abstand im Text, die Zeile (ab 1) und die Spalte (ab 1). */
-export interface Placement {
+interface Placement {
   offset: number
   line: number
   column: number
@@ -49,7 +49,7 @@ export const lineTop = (line: number): number => CODE_PADDING_TOP + (line - 1) *
 export const caretLeft = (column: number, charWidth: number): number => CODE_PADDING_LEFT + (column - 1) * charWidth
 
 /** Der sichtbare Ausschnitt, der rollt. `covered`: links davon verdeckt etwas (die Zeilennummern). */
-export interface Viewport {
+interface Viewport {
   width: number
   height: number
   scrollLeft: number

@@ -46,7 +46,7 @@ export interface DropTarget {
 
 /** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
 /** Ein Sprung zur Zeile (terminal/56), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
-export interface Jump extends LineTarget {
+interface Jump extends LineTarget {
   path: string
 }
 
