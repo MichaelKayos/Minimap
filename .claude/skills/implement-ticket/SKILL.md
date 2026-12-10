@@ -62,7 +62,7 @@ Done when: the writer reports, with commit hashes.
 In parallel:
 
 - A fresh reviewer subagent (`model: opus`, read-only) gets the ticket, the plan and the commit range, not your conclusion. It reports findings ranked P0–P2, each with file:line and a failure scenario.
-- You run `npm run check`, `npm run quality:change` and the full fake E2E stage yourself (`npm run build:e2e`, then `node tests/e2e/run.mjs --stage=fake`). When the branch carries unmerged work of another session, also run `quality:change -- --base <branch start>` so its findings are told apart from inherited ones. Rerun each E2E failure alone (`MINIMAP_E2E_GREP`) before calling it flaky.
+- You run `npm run check`, `npm run quality:change` and the full fake E2E stage yourself (`npm run build:e2e`, then `node tests/e2e/run.mjs --stage=fake`). When the branch carries unmerged work of another session, also run `quality:change -- --base <branch start>` so its findings are told apart from inherited ones. An E2E failure belongs to the change unless it also fails in a full run on the branch start (a detached worktree at that commit) or the full stage passes on rerun; passing alone (`MINIMAP_E2E_GREP`) does not clear it.
 
 Send P0/P1 findings back to the same writer (`SendMessage`), then verify again.
 

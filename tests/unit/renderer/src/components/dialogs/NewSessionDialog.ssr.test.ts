@@ -58,7 +58,9 @@ describe('NewSessionDialog', () => {
     )
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
-        '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +
+        '<span class="summary-item">\n<span class="caption">Modell</span> <span class="summary-value">Standard</span> </span>\n' +
+        '<span class="summary-item">\n<span class="caption">Aufwand</span> <span class="summary-value">Standard</span> </span>\n' +
+        '<span class="summary-item">\n<span class="caption">Rechte</span> <span class="summary-value">Standard</span> </span>\n' +
         '<span class="summary-toggle">ändern</span>\n</button>\n<div id="new-session-options" class="options" style="display:none;">'
     )
     expect(html.match(/<select/g)).toHaveLength(3)
