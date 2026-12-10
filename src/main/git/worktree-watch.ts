@@ -16,7 +16,7 @@ import {
   type WorktreeSupport,
   type WorktreeView
 } from '../../shared/git/worktrees'
-import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
+import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { git } from '../../shared/contract/git'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
@@ -334,15 +334,13 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     return [...new Set([...paths, ...(fresh.get(environmentPath) ?? [])])]
   }
 
-  const samePath = (a: string, b: string) => cwdMatches(a, b, sources.platform) && cwdMatches(b, a, sources.platform)
-
   function setRoots(owner: WorktreesOfWindow, environmentPath: string, paths: string[] | undefined): void {
     const before = rootsOf(environmentPath)
     if (paths) watched.set(owner, { environmentPath, paths })
     else watched.delete(owner)
     // Hat ein Beobachter den neuen Worktree gelistet, gilt seine Liste.
     const waiting = (fresh.get(environmentPath) ?? []).filter(
-      (path) => !paths?.some((listed) => samePath(listed, path))
+      (path) => !paths?.some((listed) => sameFolder(listed, path, sources.platform))
     )
     if (waiting.length) fresh.set(environmentPath, waiting)
     else fresh.delete(environmentPath)

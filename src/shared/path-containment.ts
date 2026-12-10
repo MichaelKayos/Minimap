@@ -119,3 +119,12 @@ export function cwdMatches(environment: string, cwd: string, platform: PathPlatf
   }
   return containsPath(lenient(environment), lenient(cwd), platform)
 }
+
+/**
+ * Derselbe Ordner nach den Regeln von `cwdMatches`, in beide Richtungen: für
+ * Ordner, die Git, das Gedächtnis oder die Seite verschieden schreiben (Worktrees,
+ * worktree-management/08). Keine Sicherheitsprüfung, dafür `containsPath`.
+ */
+export function sameFolder(a: string, b: string, platform: PathPlatform): boolean {
+  return cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
+}

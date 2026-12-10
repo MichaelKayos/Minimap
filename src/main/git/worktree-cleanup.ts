@@ -19,7 +19,7 @@ import {
   type RemoveEntriesReason
 } from '../../shared/git/worktree-cleanup'
 import { worktreeState, type WorktreeState } from '../../shared/git/worktrees'
-import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
+import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -50,9 +50,6 @@ type RemoveEntriesResult = { ok: true } | { ok: false; reason: RemoveEntriesReas
 /** Ist der Lauf gelungen? Nur der Exit-Code zählt, nie der Text einer Meldung (ADR 0016). */
 const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
 
-const samePath = (a: string, b: string, platform: PathPlatform): boolean =>
-  cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
-
 /** Der Hauptordner und der verknüpfte Worktree `path`, frisch von Git; sonst der Grund. */
 async function findWorktree(
   environmentPath: string,
@@ -62,7 +59,7 @@ async function findWorktree(
   const list = await listOf(environmentPath, sources)
   if (list === undefined) return { reason: 'git' }
   if (list === NOT_MAIN) return { reason: 'unknown' }
-  const entry = list.linked.find((linked) => samePath(linked.path, path, sources.platform))
+  const entry = list.linked.find((linked) => sameFolder(linked.path, path, sources.platform))
   return entry ? { main: list.main, entry } : { reason: 'unknown' }
 }
 
@@ -221,7 +218,7 @@ export async function removeEntries(
   if (!succeeded(await cli.pruneWorktrees(environmentPath))) return { ok: false, reason: 'git' }
   const after = await listOf(environmentPath, sources)
   const still = typeof after === 'object' ? after.linked : []
-  const gone = candidates.filter(({ path }) => !still.some((entry) => samePath(entry.path, path, sources.platform)))
+  const gone = candidates.filter(({ path }) => !still.some((entry) => sameFolder(entry.path, path, sources.platform)))
   memory.markRemoved(
     environmentPath,
     gone.map(({ path }) => path)
