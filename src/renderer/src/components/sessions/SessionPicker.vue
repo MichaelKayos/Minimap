@@ -201,12 +201,12 @@ onMounted(() => {
       </div>
       <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
       <div class="placement actions">
-        <span class="selection" aria-live="polite">
-          <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
-        </span>
         <button type="button" class="button quiet cancel" @click="dismiss">
           {{ nothingToChoose ? t.environment.picker.close : t.environment.picker.cancel }} <kbd>Esc</kbd>
         </button>
+        <span class="selection" aria-live="polite">
+          <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
+        </span>
         <template v-if="!nothingToChoose">
           <button v-if="into" type="button" class="button primary" :disabled="cannotChoose" @click="chooseInto">
             {{ t.environment.picker.openInto }}
