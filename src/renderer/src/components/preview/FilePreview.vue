@@ -118,6 +118,9 @@ const text = computed(() => shownText(editable.value, model.draft.value, preview
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
 /** Bei HTML: Rahmen, „zu groß“ oder Quelltext; sonst `undefined`. */
 const htmlMode = computed(() => (isHtml ? htmlModeOf(preview.value, showSource.value) : undefined))
+/** Die Adresse des Rahmens, solange er zu sehen ist. */
+const frameUrl = computed(() => (htmlMode.value?.show === 'frame' ? htmlMode.value.url : undefined))
+const htmlTooLarge = computed(() => htmlMode.value?.show === 'too-large')
 /** Der Text ist zu sehen (als Code oder Markdown), nicht der Rahmen oder „zu groß“. */
 const showsText = computed(() => htmlMode.value === undefined || htmlMode.value.show === 'source')
 
@@ -302,7 +305,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <SplitSessionButton :pane="pane" />
-        <MaximizeButton v-if="pane !== undefined" :pane="pane" />
+        <MaximizeButton :pane="pane" />
         <button
           type="button"
           class="button more"
@@ -342,7 +345,7 @@ onBeforeUnmount(() => {
     <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
     <div
       class="body"
-      :class="{ 'has-canvas': showCanvas, 'has-frame': htmlMode?.show === 'frame' }"
+      :class="{ 'has-canvas': showCanvas, 'has-frame': frameUrl }"
       tabindex="0"
       :aria-label="t.files.preview.content"
     >
@@ -356,13 +359,7 @@ onBeforeUnmount(() => {
         @mode="canvasMode = $event"
         @close="leave()"
       />
-      <HtmlView
-        v-if="htmlMode?.show === 'frame'"
-        :url="htmlMode.url"
-        :title="t.files.preview.frameTitle(label)"
-        :pane="pane"
-        :path="path"
-      />
+      <HtmlView v-if="frameUrl" :url="frameUrl" :title="t.files.preview.frameTitle(label)" :pane="pane" :path="path" />
       <FilePreviewContent
         v-else-if="!showCanvas"
         ref="content"
@@ -373,7 +370,7 @@ onBeforeUnmount(() => {
         :as-markdown="asMarkdown"
         :html="renderedHtml"
         :pending="pending"
-        :html-too-large="htmlMode?.show === 'too-large'"
+        :html-too-large="htmlTooLarge"
         @open="openFile"
         @input="session.input"
       />
