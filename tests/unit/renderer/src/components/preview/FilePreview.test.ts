@@ -1,67 +1,16 @@
 import { flushPromises } from '@vue/test-utils'
-import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
-import type { FilePreview as Preview } from '@src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
-import { lineTop } from '@src/renderer/src/preview/line-target'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
-import { useViewStore } from '@src/renderer/src/stores/view'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
+import { worker } from './file-preview-worker.testutil'
+import { open, text } from './file-preview.testutil'
 
-// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
-// Ein Test kann ihm ein Ergebnis vorgeben, dann antwortet er sofort.
-const worker = vi.hoisted(() => ({ html: undefined as ((job: { kind: string }) => string) | undefined }))
-vi.mock('@src/renderer/src/preview/renderer', () => ({
-  createRenderer: (done: (job: { kind: string }, result: { html?: string }) => void) => ({
-    render: (job: { kind: string }) => {
-      if (worker.html) done(job, { html: worker.html(job) })
-    },
-    close: vi.fn()
-  })
-}))
-
-// Eine offene Ansicht hört auf Tasten des Fensters: Jeder Test räumt seine weg.
-const views: { unmount(): void }[] = []
-afterEach(() => {
-  for (const view of views.splice(0)) view.unmount()
-  worker.html = undefined
-  vi.useRealTimers()
-})
-
-const text = (value: string, hash = 'h1', truncated = false): Preview => ({
-  kind: 'text',
-  text: value,
-  truncated,
-  hash
-})
-
-interface Options {
-  path?: string
-  props?: Record<string, unknown>
-  attach?: boolean
-  pinia?: Pinia
-}
-
-async function open(preview: Preview, { path = 'docs/notiz.txt', props = {}, attach = false, pinia }: Options = {}) {
-  const mounted = mountWithApp(FilePreview, {
-    props: { path, pane: 'p1', ...props },
-    stubs: { CanvasView: true, MarkdownView: true },
-    attach,
-    ...(pinia ? { pinia } : {})
-  })
-  views.push(mounted.wrapper)
-  const slot = (props['pane'] as string | undefined) ?? 'p1'
-  const send = async (next: Preview) => {
-    mounted.api.emit('preview.update', { slot, path, preview: next })
-    await flushPromises()
-  }
-  await send(preview)
-  const area = () => mounted.wrapper.get('textarea').element as HTMLTextAreaElement
-  return { ...mounted, send, area }
-}
+// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt (`file-preview-worker.testutil.ts`).
+vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
 
@@ -471,100 +420,5 @@ describe('FilePreview', () => {
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DELAY_MS * 2)
       expect(api.preview.save).not.toHaveBeenCalled()
     })
-  })
-})
-
-describe('FilePreview: zur Zeile springen (terminal/56)', () => {
-  const lines = Array.from({ length: 100 }, (_, index) => `zeile ${index + 1}`).join('\n') + '\n'
-  const startOf = (value: string, line: number): number =>
-    value
-      .split('\n')
-      .slice(0, line - 1)
-      .join('\n').length + 1
-  /** Der sichtbare Ausschnitt der Vorschau ist 400 Pixel hoch. */
-  const viewportOf400 = () => vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
-  afterEach(() => vi.restoreAllMocks())
-
-  /** Die Datei steht im Feld `p1`, wie nach `showFile` aus dem Raster. */
-  async function withJump(path: string, target: { line: number; column?: number }) {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    const view = useViewStore(pinia)
-    await view.showFile(path, target)
-    expect(view.paneOfFile(path)).toBe('p1')
-    return { pinia, view }
-  }
-
-  it('öffnet an der Zeile: Schreibmarke am Zeilenanfang, Zeile im oberen Drittel', async () => {
-    viewportOf400()
-    const { pinia, view } = await withJump('docs/notiz.txt', { line: 42 })
-    const { wrapper, area } = await open(text(lines), { pinia, attach: true })
-    expect(area().selectionStart).toBe(startOf(lines, 42))
-    const body = wrapper.get('.body').element
-    expect(body.scrollTop).toBe(lineTop(42) - 100)
-    expect(lineTop(42) - body.scrollTop).toBeLessThan(400 / 3)
-    expect(view.jumpOf('p1')).toBeUndefined()
-  })
-
-  it('setzt die Schreibmarke bei Zeile und Spalte an die Spalte', async () => {
-    const { pinia } = await withJump('docs/notiz.txt', { line: 42, column: 7 })
-    const { area } = await open(text(lines), { pinia, attach: true })
-    expect(area().selectionStart).toBe(startOf(lines, 42) + 6)
-  })
-
-  it('geht bei einer Zeile hinter dem Ende zur letzten Zeile', async () => {
-    const { pinia } = await withJump('docs/notiz.txt', { line: 4000 })
-    const { area } = await open(text(lines), { pinia, attach: true })
-    expect(area().selectionStart).toBe(startOf(lines, 100))
-  })
-
-  it('springt im schon offenen Feld bei jedem Klick zur neuen Zeile; Ungespeichertes bleibt', async () => {
-    const { wrapper, area, pinia } = await open(text(lines), { attach: true })
-    await wrapper.get('textarea').setValue('neu\n' + lines)
-    const view = useViewStore(pinia)
-
-    await view.showFile('docs/notiz.txt', { line: 3 })
-    await flushPromises()
-    expect(area().selectionStart).toBe(startOf('neu\n' + lines, 3))
-    await view.showFile('docs/notiz.txt', { line: 10, column: 2 })
-    await flushPromises()
-    expect(area().selectionStart).toBe(startOf('neu\n' + lines, 10) + 1)
-    expect(area().value).toBe('neu\n' + lines)
-    expect(wrapper.find('.dirty').exists()).toBe(true)
-  })
-
-  it('gilt nur einmal: Ein Neuladen springt nicht zurück', async () => {
-    const { pinia } = await withJump('docs/notiz.txt', { line: 42 })
-    const { area, send } = await open(text(lines), { pinia, attach: true })
-    area().setSelectionRange(3, 3)
-    await send(text('anders\n' + lines, 'h2'))
-    expect(area().value).toBe('anders\n' + lines)
-    expect(area().selectionStart).toBe(3)
-  })
-
-  it('übergeht die Zeile in der Leseansicht von Markdown, ohne Meldung', async () => {
-    worker.html = () => '<h1>Titel</h1>'
-    const { pinia, view } = await withJump('docs/notiz.md', { line: 3 })
-    const { wrapper } = await open(text('# Titel\n\nText\n'), { path: 'docs/notiz.md', pinia })
-    expect(wrapper.findComponent({ name: 'MarkdownView' }).exists()).toBe(true)
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(view.jumpOf('p1')).toBeUndefined()
-
-    // Auch der Quelltext springt danach nicht mehr.
-    await wrapper.findAll('.modes button')[1]!.trigger('click')
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).selectionStart).not.toBe('# Titel\n\n'.length)
-  })
-
-  it('übergeht die Zeile bei einem Bild, ohne Meldung', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:bild')
-    URL.revokeObjectURL = vi.fn()
-    const { pinia, view } = await withJump('a.png', { line: 3 })
-    const { wrapper } = await open(
-      { kind: 'image', mimeType: 'image/png', data: new Uint8Array([1]) },
-      { path: 'a.png', pinia }
-    )
-    expect(wrapper.find('.image img').exists()).toBe(true)
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(view.jumpOf('p1')).toBeUndefined()
   })
 })
