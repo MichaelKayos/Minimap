@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '@src/shared/session'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { renderHtml } from '../render.testutil'
+import { renderHtml, sortClasses, squeeze } from '../render.testutil'
 import { fakeApi } from '@tests/unit/api-module'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
@@ -16,24 +17,15 @@ vi.mock('@src/renderer/src/stores/workflow-state', async (importOriginal) => {
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({
+  buildSession({
     id,
     title: `Titel ${id}`,
     status: 'running',
     location: 'background',
     lastActivity: NOW,
-    archived: false,
     ...extra
-  }) as Session
+  })
 
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
-/** Die Klassen eines Elements sortiert: Ihre Reihenfolge hängt davon ab, ob sie aus dem Template oder vom Aufrufer kommen. */
-const sortClasses = (html: string): string =>
-  html.replace(
-    /class="([^"]*)"/g,
-    (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`
-  )
 const render = async (props: Record<string, unknown> = {}): Promise<string> =>
   sortClasses(squeeze(await renderHtml(SessionTree, props)))
 

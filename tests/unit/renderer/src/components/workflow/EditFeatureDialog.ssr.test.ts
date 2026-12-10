@@ -4,6 +4,7 @@ import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
@@ -23,29 +24,7 @@ function feature(fields: Partial<Feature> = {}): Feature {
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 function render(own: Feature, tickets: Ticket[] = []): Promise<string> {

@@ -19,3 +19,13 @@ export async function renderHtml(
     .replace(/ data-v-[0-9a-f]+(="")?/g, '')
     .replace(/></g, '>\n<')
 }
+
+/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
+export const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
+
+/** Die Klassen eines Elements sortiert: Ihre Reihenfolge hängt davon ab, ob sie aus dem Template oder vom Aufrufer kommen. */
+export const sortClasses = (html: string): string =>
+  html.replace(
+    /class="([^"]*)"/g,
+    (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`
+  )

@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '@src/shared/session'
-import { renderHtml } from '../render.testutil'
+import { renderHtml, squeeze } from '../render.testutil'
 import SessionTile from '@src/renderer/src/components/sessions/SessionTile.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 vi.stubGlobal(
   'IntersectionObserver',
@@ -13,10 +14,7 @@ vi.stubGlobal(
 )
 
 const session = (extra: Partial<Session> = {}): Session =>
-  ({ id: 's1', title: 'Entwurf', status: 'idle', location: 'background', lastActivity: 0, ...extra }) as Session
-
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
+  buildSession({ id: 's1', title: 'Entwurf', status: 'free', location: 'background', ...extra })
 
 describe('SessionTile', () => {
   beforeEach(() => setActivePinia(createPinia()))

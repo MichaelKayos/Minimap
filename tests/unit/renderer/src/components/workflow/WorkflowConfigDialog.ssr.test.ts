@@ -5,6 +5,7 @@ import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import WorkflowConfigDialog from '@src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -15,29 +16,8 @@ const titles = {
   closed: 'Geschlossen'
 }
 
-const ticket = (stage: string, status = 'ready-for-agent'): Ticket =>
-  ({
-    path: `.scratch/alpha/issues/0${stage.length}-t.md`,
-    feature: 'alpha',
-    number: '01',
-    title: 'T',
-    description: '',
-    type: 'task',
-    status,
-    statusText: '',
-    stage,
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: ''
-  }) as Ticket
+const ticket = (stage: string, status: Ticket['status'] = 'ready-for-agent'): Ticket =>
+  buildTicket({ path: `.scratch/alpha/issues/0${stage.length}-t.md`, title: 'T', status, stage })
 
 function render(patch: Partial<WorkflowConfig> = {}, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()

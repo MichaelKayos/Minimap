@@ -7,7 +7,7 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
-import { feature, ticket } from '@tests/unit/builders'
+import { feature, ticket, session as buildSession } from '@tests/unit/builders'
 import { gameAttention, gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
 import { renderHtml } from '../render.testutil'
 
@@ -21,7 +21,7 @@ const titles = {
 }
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' }) as Session
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 /** Je Feature mit Sessions ein Ticket je Session, damit „braucht dich“ und „läuft“ gezählt werden. */
 function withSessions(): { tickets: Ticket[]; sessions: Session[] } {

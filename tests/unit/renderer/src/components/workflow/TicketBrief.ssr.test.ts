@@ -3,31 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { Ticket } from '@src/shared/workflow/model'
 import { renderHtml } from '../render.testutil'
 import TicketBrief from '@src/renderer/src/components/workflow/TicketBrief.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: '.scratch/alpha/issues/01-t.md',
-    feature: 'alpha',
-    number: '01',
-    title: 'T',
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: '.scratch/alpha/issues/01-t.md', title: 'T', ...fields })
 }
 
 const render = (fields: Partial<Ticket>): Promise<string> =>

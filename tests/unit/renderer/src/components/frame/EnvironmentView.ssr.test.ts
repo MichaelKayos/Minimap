@@ -1,5 +1,5 @@
 import type { Content } from '@src/renderer/src/frame/layout'
-import { openView } from '@tests/unit/builders'
+import { openView, session as buildSession } from '@tests/unit/builders'
 import type { View } from '@src/renderer/src/frame/view-history'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
-import { renderHtml } from '../render.testutil'
+import { renderHtml, sortClasses, squeeze } from '../render.testutil'
 import { fakeApi } from '@tests/unit/api-module'
 
 vi.stubGlobal('window', { innerWidth: 1200, addEventListener() {}, removeEventListener() {} })
@@ -26,16 +26,8 @@ vi.stubGlobal(
 
 const environment = { name: 'projekt', path: 'C:/arbeit/projekt' }
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({ id, title: `Titel ${id}`, status: 'running', location: 'background', lastActivity: 0, ...extra }) as Session
+  buildSession({ id, title: `Titel ${id}`, status: 'running', location: 'background', ...extra })
 
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
-/** Die Klassen eines Elements sortiert: Ihre Reihenfolge hängt davon ab, ob sie aus dem Template oder vom Aufrufer kommen. */
-const sortClasses = (html: string): string =>
-  html.replace(
-    /class="([^"]*)"/g,
-    (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`
-  )
 const render = async (): Promise<string> => sortClasses(squeeze(await renderHtml(EnvironmentView, { environment })))
 
 /** Session, Leseansicht oder Datei im Vollbild. */

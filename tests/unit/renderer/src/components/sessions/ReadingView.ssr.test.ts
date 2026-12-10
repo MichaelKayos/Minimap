@@ -4,9 +4,10 @@ import type { Session } from '@src/shared/session'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
 import { renderHtml } from '../render.testutil'
+import { session as buildSession } from '@tests/unit/builders'
 
 const session = (extra: Partial<Session> = {}): Session =>
-  ({ id: 's1', title: 'Entwurf', status: 'idle', location: 'background', ...extra }) as Session
+  buildSession({ id: 's1', title: 'Entwurf', status: 'free', location: 'background', ...extra })
 
 /** Der Verlauf kommt erst nach dem Rendern; ohne DOM bleibt die Ansicht beim Laden. */
 describe('ReadingView', () => {

@@ -50,6 +50,7 @@ import {
   sessionPrompt as fillTicket,
   type PromptFeature
 } from '@src/shared/workflow/prompt'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (
@@ -82,29 +83,13 @@ const config = defaultConfig(
 )
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
+  return buildTicket({
     path: `.scratch/f/issues/${number}-t.md`,
     feature: 'f',
     number,
     title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
     ...fields
-  }
+  })
 }
 
 describe('Spalte eines Tickets', () => {

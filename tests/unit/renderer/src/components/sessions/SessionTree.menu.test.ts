@@ -6,18 +6,18 @@ import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({
+  buildSession({
     id,
     title: `Titel ${id}`,
     status: 'ended',
     location: 'nowhere',
     lastActivity: NOW,
-    archived: false,
     ...extra
-  }) as Session
+  })
 
 let mounted: VueWrapper | undefined
 afterEach(() => {
