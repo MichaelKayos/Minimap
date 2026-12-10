@@ -394,7 +394,8 @@ const allowedCalls = {
   // Markdown aus `preview/markdown.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
   vHtml: {
     rules: { 'vue/no-v-html': 'error' },
-    // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src.
+    // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src. Die Ausnahme gilt je Datei;
+    // wie viele Stellen je Datei, zählt tests/lint/v-html-abgesichert.test.ts.
     in: ['src/renderer/**'],
     allowed: [
       'src/renderer/src/components/preview/FilePreviewCode.vue',
