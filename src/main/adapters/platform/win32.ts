@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs'
 import type { GitRun } from '../../ports/git-cli'
 import { findInFolders, gitEnvironment, gitRunner, isFile } from './git-launch'
 import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
+import { chooseWindowsShell, shellEnvironment } from './shell-launch'
 
 function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
@@ -194,7 +195,16 @@ export function createWindowsPlatform(
       const packaged = join(local, 'Packages', 'Claude_pzs8sxrjxfjjc', 'LocalCache', 'Roaming')
       return [roaming, packaged].map((root) => join(root, 'Claude', 'claude-code-sessions'))
     },
-    claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex'
+    claudeInstallCommand: 'irm https://claude.ai/install.ps1 | iex',
+    shellTerminal() {
+      const shell = chooseWindowsShell({
+        pathValue: process.env['PATH'] ?? '',
+        programFiles: [process.env['ProgramW6432'] ?? '', process.env['ProgramFiles'] ?? ''],
+        systemRoot: process.env['SystemRoot'],
+        isFile
+      })
+      return { ...shell, env: shellEnvironment(process.env, undefined) }
+    }
   }
 }
 
