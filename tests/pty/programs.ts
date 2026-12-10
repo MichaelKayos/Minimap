@@ -13,33 +13,24 @@ export type ConformanceProgram =
   | { kind: 'split-utf8'; text: string }
   | { kind: 'cut'; text: string; at: number }
   | { kind: 'show-launch'; args: string[]; probe: string }
+  /**
+   * Ein Prozessbaum (terminal/25): Die Shell startet einen Prozess, der hangup
+   * und terminate ignoriert, und meldet `survivor <PID>`: in eigener Gruppe (wie
+   * ein Job), in ihrer (wie `claude` hinter der Login-Shell), `orphan` am
+   * Terminal, aber ohne Elternteil (`( cmd & )`), oder `detached` in eigener
+   * Sitzung ohne Terminal, gestartet von einem Kind, das weiterläuft (wie der
+   * Hintergrunddienst von Claude Code, solange `claude --bg` läuft).
+   * `stubborn`: Die Shell selbst ignoriert hangup und terminate.
+   */
+  | {
+      kind: 'tree'
+      root: 'cooperative' | 'stubborn'
+      survivor: 'own-group' | 'same-group' | 'orphan' | 'detached'
+    }
 
 /** Was `show-launch` ausgibt: jedes Argument, dann Arbeitsordner und `MINIMAP_PROBE`, je in eckigen Klammern. */
 export function launchReport(args: readonly string[], cwd: string, probe: string): string {
   return [...args, cwd, probe].map((part) => `[${part}]`).join('')
-}
-
-/** Der Text, den das Programm ausgibt, wenn es ungestört läuft; `undefined`, wenn das nicht feststeht. */
-export function printed(program: ConformanceProgram, cwd: string): string | undefined {
-  switch (program.kind) {
-    case 'print':
-    case 'split-utf8':
-    case 'cut':
-      return program.text
-    case 'repeat':
-      return program.text.repeat(program.times)
-    case 'show-launch':
-      return launchReport(program.args, cwd, program.probe)
-    case 'echo-input':
-    case 'exit':
-    case 'missing':
-    case 'never-starts':
-    case 'size-report':
-    case 'sleep':
-    case 'stubborn':
-    case 'unopenable':
-      return undefined
-  }
 }
 
 /** Je Art eines Programms eine Funktion; so bildet ein Treiber die Programme ohne lange Verzweigung ab. */
@@ -55,4 +46,30 @@ export function byKind<A extends unknown[], R>(
 ): R {
   const handle = handlers[program.kind] as (program: ConformanceProgram, ...rest: A) => R
   return handle(program, ...rest)
+}
+
+/** Kein feststehender Text. */
+const unknownText = (): undefined => undefined
+
+/** Je Art, was sie ungestört ausgibt (Tabelle statt Verzweigung). */
+const printedBy: ProgramHandlers<[cwd: string], string | undefined> = {
+  print: ({ text }) => text,
+  'split-utf8': ({ text }) => text,
+  cut: ({ text }) => text,
+  repeat: ({ text, times }) => text.repeat(times),
+  'show-launch': ({ args, probe }, cwd) => launchReport(args, cwd, probe),
+  'echo-input': unknownText,
+  exit: unknownText,
+  missing: unknownText,
+  'never-starts': unknownText,
+  'size-report': unknownText,
+  sleep: unknownText,
+  stubborn: unknownText,
+  tree: unknownText,
+  unopenable: unknownText
+}
+
+/** Der Text, den das Programm ausgibt, wenn es ungestört läuft; `undefined`, wenn das nicht feststeht. */
+export function printed(program: ConformanceProgram, cwd: string): string | undefined {
+  return byKind(printedBy, program, cwd)
 }

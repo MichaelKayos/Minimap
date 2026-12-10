@@ -11,6 +11,7 @@ import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { session as buildSession } from '@tests/unit/builders'
+import { sid } from '@tests/fakes/session-id'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -41,7 +42,7 @@ function showFileBeside(path: string): void {
 beforeEach(() => {
   vi.clearAllMocks()
   api.terminal.showElsewhere.mockResolvedValue(false)
-  api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+  api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
   setActivePinia(createPinia())
   store = useTerminalsStore()
   dialogs = useDialogsStore()
@@ -112,7 +113,7 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   })
 
   it('eine Session zu öffnen fragt nicht: Sie bekommt ein neues Feld, die Datei bleibt (terminal/35)', async () => {
-    await store.open('s')
+    await store.open(sid('s'))
     await settle()
     expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
@@ -147,7 +148,7 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
     editing.register('p1', dirty('a.txt', false))
-    await store.open('s')
+    await store.open(sid('s'))
     expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
   })

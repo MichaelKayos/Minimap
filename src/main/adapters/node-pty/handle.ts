@@ -4,7 +4,7 @@
  */
 import type { Disposable } from '../../ports/disposable'
 import type { Logger } from '../../ports/logger'
-import type { PtyExit, PtyHandle } from '../../ports/pty'
+import type { PtyExit, PtyHandle, PtyProcess } from '../../ports/pty'
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -15,6 +15,8 @@ export type KillMode = Parameters<PtyHandle['kill']>[0]
 interface RawPty<E> {
   write(data: string): void
   resize(cols: number, rows: number): void
+  pause(): void
+  resume(): void
   onData(listener: (data: string) => void): unknown
   onExit(listener: (exit: E) => void): unknown
 }
@@ -25,6 +27,8 @@ interface HandleOptions<E> {
   kill(mode: KillMode): void
   /** Macht aus dem gemeldeten Ende die Fakten des Ports. */
   exitOf(raw: E, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
+  /** Die Prozesse unter dem Prozess, solange er läuft (terminal/49); `undefined`: nicht feststellbar. */
+  processes(): Promise<readonly PtyProcess[] | undefined>
   log: Logger
 }
 
@@ -67,6 +71,22 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
   let ending: PtyExit | undefined
   let hadOutput = false
   let killed = false
+  let paused = false
+
+  /**
+   * Pause und Weiterlesen; ein Fehler steht im Protokoll, weil der Prozess
+   * gerade enden kann. Nach dem ersten `kill` hält nichts mehr an: Das Ende käme nie an.
+   */
+  const flow = (pause: boolean): void => {
+    if (ending || paused === pause || (pause && killed)) return
+    paused = pause
+    try {
+      if (pause) raw.pause()
+      else raw.resume()
+    } catch (error) {
+      log.error('Ausgabe des Terminals anhalten', error)
+    }
+  }
 
   const send = (mode: KillMode): void => {
     if (ending) return
@@ -106,12 +126,25 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
         log.error('Größe des Terminals ändern', error)
       }
     },
+    pause: () => flow(true),
+    resume: () => flow(false),
     kill(mode) {
       if (ending || sent.has(mode)) return
       sent.add(mode)
       killed = true
+      // Ein angehaltenes Terminal läse sein Ende nicht.
+      flow(false)
       if (mode === 'force') void started.then((running) => running && send(mode))
       else send(mode)
+    },
+    async processes() {
+      if (ending) return []
+      try {
+        return await options.processes()
+      } catch (error) {
+        log.error('Prozesse unter dem Terminal', error)
+        return undefined
+      }
     },
     onData: (listener) => data.add(listener),
     onExit(listener) {
@@ -131,8 +164,8 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
 /** Ein Handle für eine PTY, die sich nicht anlegen ließ: `started` ist false, das Ende `open-failed`. */
 export function openFailedPty(error: unknown, log: Logger): PtyHandle {
   const { handle, end } = ptyHandle<never>(
-    { write() {}, resize() {}, onData() {}, onExit() {} },
-    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, log }
+    { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
+    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, processes: async () => [], log }
   )
   log.error('Terminal öffnen', error)
   end({ kind: 'open-failed', error: String(error) })

@@ -28,9 +28,10 @@ import {
   type Content,
   type Layout
 } from '@src/renderer/src/frame/layout'
+import { sid } from '@tests/fakes/session-id'
 
-const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
-const reading = (id: string): Content => ({ kind: 'session', id, reading: true })
+const terminal = (id: string): Content => ({ kind: 'session', id: sid(id), reading: false })
+const reading = (id: string): Content => ({ kind: 'session', id: sid(id), reading: true })
 const file = (path: string): Content => ({ kind: 'file', path })
 
 const ids = (layout: Layout): string[] => panes(layout).map(({ id }) => id)
@@ -180,27 +181,27 @@ describe('replace und activate', () => {
 describe('followSession: nach /clear folgt das Feld der neuen ID', () => {
   it('das Feld bleibt mit seiner ID und zeigt die Session unter der neuen ID', () => {
     const layout = grid()
-    const after = followSession(layout, 'a', 'a2')
+    const after = followSession(layout, sid('a'), sid('a2'))
     expect(paneById(after, 'p1')).toEqual({ kind: 'pane', id: 'p1', content: terminal('a2') })
     expect(ids(after)).toEqual(ids(layout))
     expect(after.active).toBe(layout.active)
   })
 
   it('eine Leseansicht bleibt Leseansicht', () => {
-    expect(paneById(followSession(grid(), 'd', 'd2'), 'p4')?.content).toEqual(reading('d2'))
+    expect(paneById(followSession(grid(), sid('d'), sid('d2')), 'p4')?.content).toEqual(reading('d2'))
   })
 
   it('ohne die Session bleibt alles', () => {
     const layout = grid()
-    expect(followSession(layout, 'x', 'y')).toBe(layout)
+    expect(followSession(layout, sid('x'), sid('y'))).toBe(layout)
   })
 })
 
 describe('Feld nach Inhalt', () => {
   it('findet Session und Datei, leere Felder zählen nicht', () => {
     const layout = split(grid(), 'p4', 'right', 'p5')
-    expect(paneOfSession(layout, 'a')?.id).toBe('p1')
-    expect(paneOfSession(layout, 'd')?.id).toBe('p4')
+    expect(paneOfSession(layout, sid('a'))?.id).toBe('p1')
+    expect(paneOfSession(layout, sid('d'))?.id).toBe('p4')
     expect(paneOfFile(layout, 'c.md')?.id).toBe('p3')
     expect(paneOfFile(layout, 'a')).toBeUndefined()
     expect(findPane(layout, () => true)?.id).toBe('p1')
@@ -443,7 +444,7 @@ describe('move: ein Feld verschieben (app-rahmen/40)', () => {
 
 describe('Anordnungen aus dem Verlauf (app-rahmen/44)', () => {
   const f = (path: string): Content => ({ kind: 'file', path })
-  const s = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
+  const s = (id: string, reading = false): Content => ({ kind: 'session', id: sid(id), reading })
   const now = split(single('p4', f('a.md')), 'p4', 'right', 'p5', s('x'))
   const entry = split(single('p1', s('x', true)), 'p1', 'bottom', 'p2', f('b.md'))
 

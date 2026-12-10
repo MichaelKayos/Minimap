@@ -9,7 +9,7 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
@@ -24,12 +24,17 @@ export interface ResumeDependencies {
   cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
   /** Prüft den Arbeitsordner der Session. */
   files: Pick<EnvironmentFiles, 'folderAt'>
-  whereabouts(sessionId: string): Promise<Whereabouts>
+  whereabouts(sessionId: SessionId): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  cwdInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<AbsolutePath | undefined>
+  cwdInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<AbsolutePath | undefined>
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
-  continuationOf(sessionId: string): Promise<string | undefined>
+  continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
+  /**
+   * Ihr Prozess startet erst noch und steht so lange unter einer vorläufigen
+   * Session-ID in `claude agents`: Die zählt nicht als eigene Session (`activity.ts`).
+   */
+  holdStarting(attachId: AttachId, sessionId: SessionId): void
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): je Session ein
    * Fortsetzen; danach bleibt sie dem Fenster reserviert, bis es sie anhängt.
@@ -51,7 +56,7 @@ interface ResumeClaim {
 export function resumeSession(
   deps: ResumeDependencies,
   environmentPath: AbsolutePath,
-  sessionId: string,
+  sessionId: SessionId,
   owner: Page
 ): Promise<ResumeSessionResult> {
   const begun = deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
@@ -67,7 +72,7 @@ export function resumeSession(
 async function resume(
   deps: ResumeDependencies,
   environmentPath: AbsolutePath,
-  sessionId: string
+  sessionId: SessionId
 ): Promise<ResumeClaim> {
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
@@ -91,14 +96,18 @@ async function resume(
   if (await runsUnderNewId(deps, sessionId)) {
     throw new Failed('elsewhere', messages().failures.resume.newId)
   }
-  if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
+  if (found.stoppedAttachId) {
+    // `claude attach` weckt sie gleich; ihr Prozess startet erst dann.
+    deps.holdStarting(found.stoppedAttachId, sessionId)
+    return { attachId: found.stoppedAttachId }
+  }
   await resumeInBackground(deps, sessionId, cwd)
   return {}
 }
 
 async function runsUnderNewId(
   { continuationOf, whereabouts }: ResumeDependencies,
-  sessionId: string
+  sessionId: SessionId
 ): Promise<boolean> {
   const seen = new Set([sessionId])
   let next = await continuationOf(sessionId)
@@ -111,8 +120,8 @@ async function runsUnderNewId(
 }
 
 async function resumeInBackground(
-  { cli, sessionIdOf }: ResumeDependencies,
-  sessionId: string,
+  { cli, sessionIdOf, holdStarting }: ResumeDependencies,
+  sessionId: SessionId,
   cwd: string
 ): Promise<void> {
   const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
@@ -125,6 +134,8 @@ async function resumeInBackground(
   })
   if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
   if (startedId !== sessionId) await rejectCopy(cli, attachId, output)
+  // Erst nach der Prüfung auf eine Kopie: Die hat auch eine andere ID.
+  holdStarting(attachId, sessionId)
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */

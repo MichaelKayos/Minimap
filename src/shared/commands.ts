@@ -247,12 +247,20 @@ export interface EpicMenuState {
   configured: boolean
   /** Im Verzeichnis eingetragen. */
   listed: boolean
+  /** Claude Code fehlt (workflow-board/57). */
+  startBlocked: string | undefined
 }
 
 const listed = (s: EpicMenuState): boolean => s.listed
 
 export const epicMenuCommands = {
   'epic-open': { title: (m) => m.workflow.features.epics.menu.open },
+  // Auch für ein nicht eingetragenes Epic: Seine Features gibt es trotzdem (workflow-board/57).
+  'epic-start-session': {
+    title: (m) => m.workflow.features.epics.menu.startSession,
+    enabled: (s) => !s.startBlocked && s.configured,
+    reason: (_m, s) => s.startBlocked
+  },
   'epic-register': {
     title: (m) => m.workflow.features.epics.menu.register,
     visible: (s) => !s.listed,
@@ -352,6 +360,20 @@ export const paneMenuCommands = {
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
 
+/** Was das Menü einer Shell im Baum weiß (terminal/45). */
+interface ShellMenuState {
+  /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
+  ended: boolean
+}
+
+/** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
+export const shellMenuCommands = {
+  'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
+  'shell-close': { title: (m) => m.environment.shellClose.close }
+} as const satisfies Group<string, ShellMenuState>
+
+type ShellMenuCommandId = keyof typeof shellMenuCommands
+
 /** „Ordner ▾“ in der Titelzeile, unter den zuletzt geöffneten Ordnern (app-rahmen/29). */
 export const folderMenuCommands = {
   'folder-choose': { title: (m) => m.environment.titleBar.folder.openFolder },
@@ -404,6 +426,7 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
+  | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
   | UiCommandId

@@ -116,7 +116,7 @@ describe('ConfigTemplatesTab', () => {
       repo: [template('a', { name: 'Alpha', entries: ['ticket', 'new-ticket'], defaults: ['ticket'] })]
     })
     const rows = entryRows(html)
-    expect(rows).toHaveLength(7)
+    expect(rows).toHaveLength(8)
     expect(rows[0]).toMatch(/class="[^"]*\bon\b/)
     expect(rows[0]).toContain('<span class="chip standard">Standard</span>')
     expect(rows[0]).toContain('<input type="checkbox" checked aria-label=')

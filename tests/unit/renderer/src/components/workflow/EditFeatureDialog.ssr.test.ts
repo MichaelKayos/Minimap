@@ -5,11 +5,12 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
     id: 'alpha',
-    path: '.scratch/alpha',
+    path: entryPath('.scratch/alpha'),
     title: 'Alpha',
     description: 'Erste Stufe',
     hasSpec: true,

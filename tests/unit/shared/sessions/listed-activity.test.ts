@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedAgent, SessionId } from '@src/shared/claude/claude-cli'
+import type { ListedAgent } from '@src/shared/claude/claude-cli'
 import { track, visibleState, type TrackedActivity } from '@src/shared/sessions/listed-activity'
+import { absolutePath } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
-const listed = (fields: Partial<ListedAgent>): ListedAgent => ({ sessionId: 's1' as SessionId, ...fields })
+const listed = (fields: Partial<ListedAgent>): ListedAgent => ({ sessionId: sid('s1'), ...fields })
 
 // Die Abfrage alle 2 Sekunden prüft `tests/unit/main/sessions/activity.test.ts`; hier nur der reine Teil.
 describe('track', () => {
@@ -41,24 +43,26 @@ describe('track', () => {
 
 describe('visibleState', () => {
   it('vergleicht nur, was die Oberfläche sieht, unabhängig von der Reihenfolge', () => {
-    const a: TrackedActivity = { status: 'running', location: 'terminal', cwd: '/a', idleSince: 1 }
+    const a: TrackedActivity = { status: 'running', location: 'terminal', cwd: absolutePath('/a'), idleSince: 1 }
     const b: TrackedActivity = { status: 'free', location: 'background', name: 'B' }
     expect(visibleState(undefined)).toBe('')
     expect(
       visibleState(
         new Map([
-          ['a', a],
-          ['b', b]
+          [sid('a'), a],
+          [sid('b'), b]
         ])
       )
     ).toBe(
       visibleState(
         new Map([
-          ['b', b],
-          ['a', { ...a, cwd: '/x', idleSince: 9 }]
+          [sid('b'), b],
+          [sid('a'), { ...a, cwd: absolutePath('/x'), idleSince: 9 }]
         ])
       )
     )
-    expect(visibleState(new Map([['a', a]]))).not.toBe(visibleState(new Map([['a', { ...a, waitingFor: 'x' }]])))
+    expect(visibleState(new Map([[sid('a'), a]]))).not.toBe(
+      visibleState(new Map([[sid('a'), { ...a, waitingFor: 'x' }]]))
+    )
   })
 })

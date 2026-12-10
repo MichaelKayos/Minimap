@@ -36,6 +36,11 @@ export interface WindowParts {
   scopeOf: ScopeOf
   /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
   leave: Pick<Leave, 'askToLeave'>
+  /**
+   * Nach der Frage nach ungespeicherten Änderungen: `true`, wenn das Fenster schließen darf,
+   * obwohl in seinen Shells Programme laufen; ohne solche ohne Frage (terminal/44).
+   */
+  mayCloseShells(page: Page): Promise<boolean>
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -49,7 +54,7 @@ export interface WindowParts {
 
 export function createWindows(
   native: WindowHost,
-  { host, appFiles, appData, language, dialog, scopeOf, leave, log, workAreas, quitting }: WindowParts
+  { host, appFiles, appData, language, dialog, scopeOf, leave, mayCloseShells, log, workAreas, quitting }: WindowParts
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
@@ -58,10 +63,15 @@ export function createWindows(
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
 
+  /** Seiten, deren Shells schon gefragt sind, nach ihrer `id`: Das nächste Schließen fragt nicht noch einmal danach. */
+  const shellsAsked = new Set<number>()
+
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
-   * Änderungen nach. Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt
-   * es offen.
+   * Änderungen nach, danach bei Shells, in denen ein Programm läuft (terminal/44).
+   * Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt es offen.
+   * Ein Wechsel der Umgebung fragt nach den Shells schon vor dem Öffnen
+   * (Entscheidung 18) und schließt dann mit `shellsAsked` (`closePage`).
    */
   function askBeforeClosing(window: AppWindow): void {
     let confirmed = false
@@ -69,14 +79,19 @@ export function createWindows(
     window.on('close', (event) => {
       if (quitting() || confirmed) return
       event.preventDefault()
+      // Gilt nur für dieses eine Schließen, auch wenn schon eine Frage aussteht; ein abgelehntes fragt beim nächsten Mal wieder.
+      const skipShells = shellsAsked.delete(window.page.id)
       if (asking) return
       asking = true
       void leave
         .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
-          confirmed = true
-          window.close()
+          return (skipShells ? Promise.resolve(true) : mayCloseShells(window.page)).then((shellsAllowed) => {
+            if (!shellsAllowed || window.isDestroyed()) return
+            confirmed = true
+            window.close()
+          })
         })
         .catch((error: unknown) => log.error('Fenster schließen', error))
         .finally(() => (asking = false))
@@ -222,8 +237,11 @@ export function createWindows(
       return startWindow?.page ?? null
     },
 
-    closePage(pageId) {
-      native.ofPage({ id: pageId })?.close()
+    closePage(pageId, { shellsAsked: asked = false } = {}) {
+      const window = native.ofPage({ id: pageId })
+      if (!window) return
+      if (asked) shellsAsked.add(pageId)
+      window.close()
     },
 
     setProgress(pageId, text) {

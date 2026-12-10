@@ -29,6 +29,12 @@ describe('showsEmptyPrompt', () => {
     expect(showsEmptyPrompt(box(top('Login-Fehler'), ['❯']), 'Login-Fehler')).toBe(true)
   })
 
+  // Während eines Turns steht über dem Rahmen die Zeile mit dem Spinner.
+  it('erkennt die leere Eingabe auch während eines Turns', () => {
+    const working = screen(['⏺ ok', '✻ Working… (esc to interrupt)', '', top('A'), '❯\u00a0', line, footer], 4)
+    expect(showsEmptyPrompt(working, 'A')).toBe(true)
+  })
+
   it('hält einen schwach gedruckten Vorschlag nicht für Text', () => {
     const suggestion = box(line, [dim('❯ Try "create a util logging.py that…"', 2)])
     expect(showsEmptyPrompt(suggestion, undefined)).toBe(true)

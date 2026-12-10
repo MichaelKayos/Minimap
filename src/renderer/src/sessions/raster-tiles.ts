@@ -2,28 +2,42 @@
  * Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz
  * (T16). Reine Funktion.
  */
-import { sessionRank, type Session, type SessionStatus } from '../../../shared/session'
+import { sessionRank, unknownRank, type Session, type SessionStatus } from '../../../shared/session'
 import type { Build } from './start-steps'
+import type { SessionId } from '../../../shared/brands'
+
+/** Die Session einer Kachel. Die startende hat noch keine ID: `''` (technik/186). */
+export type TileSession = Omit<Session, 'id'> & { id: SessionId | '' }
+
+/** Die Kachel gehört zu einer Session mit ID, nicht zur startenden. */
+export function hasId(session: TileSession): session is Session {
+  return session.id !== ''
+}
+
+/** Eine fertige Kachel: nicht vorläufig, mit ID. Nur sie bietet Menü, Umbenennen, Beenden und Ticket an. */
+export function isSettled(session: TileSession, provisional: boolean | undefined): session is Session {
+  return !provisional && hasId(session)
+}
 
 export interface RasterTile {
   /** Bleibt für eine neue Session vom Klick an gleich, auch wenn die ID kommt. */
   key: string
-  session: Session
+  session: TileSession
   /** Noch nicht in der Liste: Daten aus dem Start. */
   provisional: boolean
 }
 
-/** Kleiner steht weiter vorn. Ohne bekannten Status direkt vor den beendeten. */
+/** Kleiner steht weiter vorn. Ohne bekannten Status gilt `unknownRank`: vor den beendeten. */
 export function rasterRank(status: SessionStatus | undefined): number {
-  return status ? sessionRank[status] : sessionRank.ended - 0.5
+  return status ? sessionRank[status] : unknownRank
 }
 
 /** Der Schlüssel einer neuen Session hängt am Klick, nicht an der ID. */
-function keyOf(id: string, build: Build | undefined): string {
+function keyOf(id: SessionId | '', build: Build | undefined): string {
   return build?.fresh ? `start-${build.startedAt}` : id
 }
 
-function provisional(id: string, build: Build): Session {
+function provisional(id: SessionId | '', build: Build): TileSession {
   return { id, cwd: '', lastActivity: build.startedAt, archived: false, status: build.expected, title: build.name }
 }
 
@@ -39,7 +53,7 @@ export function rasterTiles(input: {
   sessions: readonly Session[]
   all: readonly Pick<Session, 'id'>[]
   newSession?: { build: Build } | undefined
-  builds: ReadonlyMap<string, Build>
+  builds: ReadonlyMap<SessionId, Build>
 }): RasterTile[] {
   const listed = new Set(input.all.map(({ id }) => id))
   const tiles: (RasterTile & { status: SessionStatus | undefined })[] = input.sessions.map((session) => {

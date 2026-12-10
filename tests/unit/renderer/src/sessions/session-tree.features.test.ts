@@ -1,3 +1,4 @@
+import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import {
   LOOSE_KEY,
@@ -8,26 +9,27 @@ import {
   type TreeSession
 } from '@src/renderer/src/sessions/session-tree'
 import { linkableRow, linkTargetOf } from '@src/renderer/src/sessions/session-tree-link'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const NOW = 1_000_000_000_000
 
 type TestSession = TreeSession & { title?: string }
 
 const session = (id: string, extra: Partial<TestSession> = {}): TestSession =>
-  ({ id, status: 'free', archived: false, lastActivity: NOW, ...extra }) as TestSession
+  ({ id: sid(id), status: 'free', archived: false, lastActivity: NOW, ...extra }) as TestSession
 
 const ticket = (number: string, feature: string, sessions: string[]) => ({
-  path: `tickets/${feature}/${number}.md`,
+  path: entryPath(`tickets/${feature}/${number}.md`),
   feature,
   number,
   title: `Titel ${number}`,
-  sessions
+  sessions: sids(...sessions)
 })
 
 const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] =>
   sessionTree<TestSession>(
     { sessions: [], tickets: [], features: [], titleOf: (s) => s.title ?? `Session ${s.id}`, now: NOW, ...input },
-    { loose: 'Ohne Ticket', hosted: 'In anderer App' }
+    { loose: 'Ohne Ticket', hosted: 'In anderer App', terminals: 'Terminals' }
   )
 
 const outline = (nodes: readonly TreeNode<TestSession>[], depth = 0): string[] =>
@@ -37,7 +39,7 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
   it('stehen direkt unter der Überschrift des Features, vor seinen Tickets', () => {
     const nodes = build({
       sessions: [session('a'), session('b'), session('c'), session('d')],
-      features: [{ id: 'alpha', title: 'Alpha', sessions: ['c', 'a'] }],
+      features: [{ id: 'alpha', title: 'Alpha', sessions: sids('c', 'a') }],
       tickets: [ticket('02', 'alpha', ['b']), ticket('01', 'alpha', ['d'])]
     })
     expect(outline(nodes)).toEqual([
@@ -53,16 +55,16 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
   })
 
   it('ein Feature nur mit eigenen Sessions wird eine Überschrift', () => {
-    const nodes = build({ sessions: [session('a')], features: [{ id: 'alpha', title: 'Alpha', sessions: ['a'] }] })
+    const nodes = build({ sessions: [session('a')], features: [{ id: 'alpha', title: 'Alpha', sessions: sids('a') }] })
     expect(outline(nodes)).toEqual(['feature:f:alpha', '  session:s:a'])
   })
 
   it('mit eigenen Sessions zeigt auch ein Feature mit einem Ticket seine Überschrift; ohne bleibt es beim Ticket', () => {
     const tickets = [ticket('01', 'alpha', ['b'])]
     const sessions = [session('a'), session('b')]
-    expect(outline(build({ sessions, tickets, features: [{ id: 'alpha', title: 'Alpha', sessions: ['a'] }] }))).toEqual(
-      ['feature:f:alpha', '  session:s:a', '  ticket:t:tickets/alpha/01.md', '    session:s:b']
-    )
+    expect(
+      outline(build({ sessions, tickets, features: [{ id: 'alpha', title: 'Alpha', sessions: sids('a') }] }))
+    ).toEqual(['feature:f:alpha', '  session:s:a', '  ticket:t:tickets/alpha/01.md', '    session:s:b'])
     const alone = build({ sessions, tickets, features: [{ id: 'alpha', title: 'Alpha', sessions: [] }] })
     expect(alone[0]).toMatchObject({ kind: 'ticket', featureTitle: 'Alpha' })
   })
@@ -71,8 +73,8 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
     const nodes = build({
       sessions: [session('a')],
       features: [
-        { id: 'alpha', title: 'Alpha', sessions: ['a'] },
-        { id: 'beta', title: 'Beta', sessions: ['a'] }
+        { id: 'alpha', title: 'Alpha', sessions: sids('a') },
+        { id: 'beta', title: 'Beta', sessions: sids('a') }
       ],
       tickets: [ticket('01', 'alpha', ['a']), ticket('02', 'alpha', [])]
     })
@@ -83,8 +85,8 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
     const nodes = build({
       sessions: [session('a')],
       features: [
-        { id: 'alpha', title: 'Alpha', sessions: ['a'] },
-        { id: 'beta', title: 'Beta', sessions: ['a'] }
+        { id: 'alpha', title: 'Alpha', sessions: sids('a') },
+        { id: 'beta', title: 'Beta', sessions: sids('a') }
       ]
     })
     expect(outline(nodes)).toEqual(['feature:f:alpha', '  session:s:a'])
@@ -92,8 +94,8 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
 
   it('findet ihr Feature über eine frühere ID (replaces)', () => {
     const nodes = build({
-      sessions: [session('neu', { replaces: ['alt'] })],
-      features: [{ id: 'alpha', title: 'Alpha', sessions: ['alt'] }]
+      sessions: [session('neu', { replaces: sids('alt') })],
+      features: [{ id: 'alpha', title: 'Alpha', sessions: sids('alt') }]
     })
     expect(outline(nodes)).toEqual(['feature:f:alpha', '  session:s:neu'])
   })
@@ -102,9 +104,9 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
     const nodes = build({
       sessions: [session('a'), session('b'), session('c')],
       features: [
-        { id: 'alpha', title: 'Alpha', sessions: ['a'] },
+        { id: 'alpha', title: 'Alpha', sessions: sids('a') },
         { id: 'beta', title: 'Beta' },
-        { id: 'gamma', title: 'Gamma', sessions: ['c'] }
+        { id: 'gamma', title: 'Gamma', sessions: sids('c') }
       ],
       tickets: [ticket('01', 'beta', ['b']), ticket('02', 'beta', [])]
     })
@@ -114,7 +116,7 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
   it('Beendete am Feature falten sich vor den Tickets; „braucht dich“ zählt sie mit', () => {
     const nodes = build({
       sessions: [session('a', { status: 'ended' }), session('b', { status: 'needs-you' }), session('c')],
-      features: [{ id: 'alpha', title: 'Alpha', sessions: ['a', 'b'] }],
+      features: [{ id: 'alpha', title: 'Alpha', sessions: sids('a', 'b') }],
       tickets: [ticket('01', 'alpha', ['c'])]
     })
     expect(outline(nodes)).toEqual([
@@ -131,7 +133,7 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
   it('die Suche nach dem Feature zeigt alle seine Sessions, die nach einer Session nur sie', () => {
     const input = {
       sessions: [session('a', { title: 'Erste' }), session('b', { title: 'Zweite' })],
-      features: [{ id: 'alpha', title: 'Alpha', sessions: ['a', 'b'] }]
+      features: [{ id: sid('alpha'), title: 'Alpha', sessions: sids('a', 'b') }]
     }
     expect(outline(build({ ...input, query: 'alpha' }))).toEqual(['feature:f:alpha', '  session:s:a', '  session:s:b'])
     expect(outline(build({ ...input, query: 'zweite' }))).toEqual(['feature:f:alpha', '  session:s:b'])
@@ -140,8 +142,8 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
 
   it('Nachkommen bleiben unter ihrer startenden Session, auch wenn sie am Feature hängen', () => {
     const nodes = build({
-      sessions: [session('a'), session('kind', { startedFrom: 'a' })],
-      features: [{ id: 'alpha', title: 'Alpha', sessions: ['kind'] }]
+      sessions: [session('a'), session('kind', { startedFrom: sid('a') })],
+      features: [{ id: 'alpha', title: 'Alpha', sessions: sids('kind') }]
     })
     expect(outline(nodes)).toEqual([`loose:${LOOSE_KEY}`, '  session:s:a', '    session:s:kind'])
   })
@@ -152,7 +154,7 @@ describe('Verknüpfen durch Ziehen (sessions/54, sessions/55)', () => {
     sessions: [
       session('frei'),
       session('fertig', { status: 'ended' }),
-      session('kind', { startedFrom: 'frei' }),
+      session('kind', { startedFrom: sid('frei') }),
       session('am-ticket'),
       session('app', { hostApp: 'desktop' }),
       session('auch-am-ticket')

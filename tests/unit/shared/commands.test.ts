@@ -15,6 +15,7 @@ import {
   menuEntries,
   paneMenuCommands,
   sessionMenuCommands,
+  shellMenuCommands,
   treeHeadingCommands,
   uiCommands,
   type Group,
@@ -55,6 +56,7 @@ describe('Befehls-Register (technik/140)', () => {
       featureMenuCommands,
       epicMenuCommands,
       paneMenuCommands,
+      shellMenuCommands,
       folderMenuCommands,
       boardNewMenuCommands,
       entryMenuCommands,
@@ -206,6 +208,16 @@ describe('Befehls-Register (technik/140)', () => {
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
+  it('das Menü einer Shell im Baum: „Terminal schließen“, beendet vorn „Neu öffnen“ (terminal/45)', () => {
+    expect(menuEntries(shellMenuCommands, de, { ended: false }, 'win32')).toMatchObject([
+      { id: 'shell-close', label: 'Terminal schließen', enabled: true }
+    ])
+    expect(menuEntries(shellMenuCommands, en, { ended: true }, 'win32').map(({ label }) => label)).toEqual([
+      'Reopen',
+      'Close terminal'
+    ])
+  })
+
   it('Features und Epics', () => {
     expect(
       ids(
@@ -220,17 +232,23 @@ describe('Befehls-Register (technik/140)', () => {
         'win32'
       ).map(({ enabled }) => enabled)
     ).toEqual([true, false, true, false])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual([
+    const epic = { configured: true, startBlocked: undefined }
+    expect(ids(menuEntries(epicMenuCommands, en, { ...epic, listed: false }, 'win32'))).toEqual([
       'epic-open',
+      'epic-start-session',
       'epic-register'
     ])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32'))).toEqual([
+    expect(ids(menuEntries(epicMenuCommands, en, { ...epic, listed: true }, 'win32'))).toEqual([
       'epic-open',
+      'epic-start-session',
       'epic-new-feature',
       'epic-assign',
       'epic-edit',
       'epic-delete'
     ])
+    // Fehlt Claude Code, steht der Eintrag da, aber gesperrt (workflow-board/57).
+    const blocked = menuEntries(epicMenuCommands, en, { ...epic, startBlocked: 'fehlt', listed: true }, 'win32')
+    expect(blocked.find(({ id }) => id === 'epic-start-session')?.enabled).toBe(false)
   })
 
   it('Kürzel je System, für Tooltip und `aria-keyshortcuts`', () => {
@@ -255,6 +273,13 @@ describe('Befehls-Register (technik/140)', () => {
     expect(appMenuKeys('darwin', 'go-paneDown')).toBe('Command+Alt+Down')
     expect(appMenuKeys('win32', 'project-setup')).toBe('')
     expect(acceleratorOf({ darwin: 'Command+[', other: 'Alt+Left' }, 'linux')).toBe('Alt+Left')
+  })
+
+  it('„Neues Terminal“ ist überall Strg+Umschalt+`, auch unter macOS (terminal/46, Entscheidung 17)', () => {
+    expect(appMenuKeys('win32', 'new-terminal')).toBe('Control+Shift+`')
+    expect(appMenuKeys('linux', 'new-terminal')).toBe('Control+Shift+`')
+    expect(appMenuKeys('darwin', 'new-terminal')).toBe('Control+Shift+`')
+    expect(keyLabel(appMenuKeys('darwin', 'new-terminal'))).toBe('Ctrl+Shift+`')
   })
 
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {

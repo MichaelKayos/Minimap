@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 179: Besitz in der Oberfläche über Vues Scope
 
 **What to build:** Besitz in der Oberfläche über Vues Scope.
@@ -17,7 +20,7 @@ Bezug: Ausblick 3.8; Review 6, 8.2; Effect-Bewertung, Vorschlag C. **Was:** `use
 ## Abnahmekriterien
 
 - [x] Kein `addEventListener` an `window` oder `document` und kein `setInterval` in Stores und Composables außerhalb der Helfer (Lint).
-- [ ] Jede Anmeldung an ein Ereignis des Hauptprozesses liegt in einem Vue-Scope; ein Test stoppt den Scope und prüft, dass kein Zuhörer übrig ist.
+- [x] Jede Anmeldung an ein Ereignis des Hauptprozesses liegt in einem Vue-Scope; ein Test stoppt den Scope und prüft, dass kein Zuhörer übrig ist.
 
 ## Comments
 
@@ -47,3 +50,13 @@ Bezug: Ausblick 3.8; Review 6, 8.2; Effect-Bewertung, Vorschlag C. **Was:** `use
 - 2026-12-10, Review Welle 4: `useDomEvent` meldete sich nie an, wenn der Aufruf aus einem `onMounted` kam (so startet `useFollowers` die Stores, etwa den Zuhörer für `resize` in `stores/sidebar.ts`): Ein neues `onMounted` einer schon eingehängten Komponente läuft nicht mehr. Behoben (`instance.isMounted` → sofort), Test in `use-dom-event.test.ts` (ohne den Fix rot). Heute 2 Zuhörer an window/document, beide in `use-window-key.ts`; `FeatureRows.vue` wartet seit app-rahmen/52 über den Stapel.
 - 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). Kriterium 2 nicht ganz: `App.vue` (`app.onNotice`, `onQuitQuestion`) und `use-i18n.ts` (`onLanguageChanged`) melden sich ohne Scope an (Entscheidung Koordinator: leben so lange wie das Fenster). Bleibt in der Spalte; offen für das Gespräch nach Welle 5.
 - 2026-12-10, Entscheidung im Gespräch nach Welle 5: `App.vue` (`app.onNotice`, `app.onQuitQuestion`) und `use-i18n.ts` (`app.onLanguageChanged`) melden sich über `useFollowers` an, wie die Stores. Das Ticket bleibt in seiner Spalte; Kriterium 2 bleibt unverändert. Im Plan Politur als Paket 6.17 (Welle 6).
+- 2026-12-10, Paket 6.17 umgesetzt auf `pol/technik-179`. Nicht abgehakt, Prüfung durch Review.
+
+  **Änderung:** `App.vue` meldet `app.onNotice` und `app.onQuitQuestion` als ein Eintrag (`followOnce`) in der Liste von `useFollowers` an (neben `startup` und `settings`); sie enden mit dem Scope von `App`. `followLanguage` in `use-i18n.ts` meldet `app.onLanguageChanged` ebenso über `useFollowers` an, in einem eigenen `effectScope(true)`, den das Fenster besitzt (der Aufruf in `main.ts` liegt außerhalb jeder Komponente); die Funktion gibt den Scope zurück (`stop()`). Keine Abmeldung von Hand mehr, Verhalten gleich (Sprache sofort beim Start, Nachfrage nach „Neu laden“ unverändert).
+
+  **Abweichung:** `followLanguage` zog dafür aus `use-i18n.ts` in `composables/use-follow-language.ts` (Test gespiegelt in `use-follow-language.test.ts`); `use-i18n.ts` bleibt in der Zone `renderer-language` (nur `shared`), `.fallowrc.jsonc` unverändert. `main.ts` importiert von dort.
+
+  **Kriterium 2:** erfüllt. Belege: `tests/unit/renderer/src/App.test.ts` („gibt beim Abbau die Zuhörer für Hinweise und die Rückfrage beim Beenden frei“: je 1 → 0 nach `unmount`), `tests/unit/renderer/src/composables/use-follow-language.test.ts` („meldet den Zuhörer ab, wenn sein Scope endet“: 1 → 0).
+
+  **Geprüft:** `npx vitest run --project dom` für `App.test.ts`, `use-i18n.test.ts`, `use-follow-language.test.ts`, `use-followers.test.ts` grün; `npm run lint` (0 Fehler, Warnungen unverändert, keine berührte Datei über der Grenze), `npm run quality:change -- --base feature/fundament` ohne Befund, `tests/lint/richtungen.test.ts` grün. `npm run typecheck` zeigt nur bestehende Fehler in `tests/unit/scripts/health-ceiling.test.ts` und `max-lines-ceiling.test.ts`, keinen in den berührten Dateien. **Nicht geprüft:** `npm run check`, E2E.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 2 belegt durch Paket 6.17 (`App.vue` und `followLanguage` über `useFollowers`, Tests in `App.test.ts` und `use-follow-language.test.ts`). Alle Kriterien abgehakt, in die Prüfspalte.

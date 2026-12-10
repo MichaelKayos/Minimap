@@ -13,6 +13,7 @@ import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 import { renderHtml, sortClasses, squeeze } from '../render.testutil'
 import { fakeApi } from '@tests/unit/api-module'
+import { sid, sids } from '@tests/fakes/session-id'
 
 vi.stubGlobal('window', { innerWidth: 1200, addEventListener() {}, removeEventListener() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -112,7 +113,7 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(/<button type="button" class="button"> <svg[^>]*>.*?<\/svg> Archiv \(1\)/)
     expect(html.match(/<article class="[^"]*\btile\b/g)).toHaveLength(2)
     expect(html.slice(html.indexOf('<main'))).not.toContain('loading-notice')
-    expect(html).toContain('<div class="parking" inert> <div class="pane preview" inert>')
+    expect(html).toContain('<div class="parking" inert> <div class="pane preview terminal-surface" inert>')
     expect(html).not.toContain('empty-raster')
   })
 
@@ -131,8 +132,8 @@ describe('EnvironmentView', () => {
   it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
-    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: false }) })
-    terminals.openIds = ['a']
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: sid('a'), reading: false }) })
+    terminals.openIds = sids('a')
     const html = await render()
     expect(html).toMatch(
       /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/
@@ -141,7 +142,7 @@ describe('EnvironmentView', () => {
     // Keine Übersicht zu sehen: Kein Eintrag über dem Baum ist der aktuelle.
     expect(html).not.toContain('class="view-row" aria-current')
     expect(html).toMatch(
-      /<div class="layout-area"> <div class="arrangement" role="group" aria-label="Anordnung der Felder"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane">/
+      /<div class="layout-area"> <div class="arrangement" role="group" aria-label="Anordnung der Felder"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane terminal-surface">/
     )
     // Ein Feld allein: kein ✕, kein Teiler, nicht hervorgehoben.
     expect(html).not.toContain('close-pane')
@@ -153,9 +154,9 @@ describe('EnvironmentView', () => {
     useSessionsStore().sessions = [session('a'), session('b', { location: 'terminal' })]
     const terminals = useTerminalsStore()
     const mainView = useViewStore()
-    const a = { kind: 'session', id: 'a', reading: false } as const
+    const a = { kind: 'session', id: sid('a'), reading: false } as const
     void mainView.navigate({ type: 'restore', view: open(a) })
-    terminals.openIds = ['a', 'b']
+    terminals.openIds = sids('a', 'b')
     const running = {
       steps: [{ key: 'connecting' as const, state: 'running' as const }],
       startedAt: 0,
@@ -163,7 +164,7 @@ describe('EnvironmentView', () => {
       waking: false,
       typed: ''
     }
-    terminals.builds.set('a', running)
+    terminals.builds.set(sid('a'), running)
     let html = await render()
     expect(html).toMatch(
       /<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
@@ -171,9 +172,9 @@ describe('EnvironmentView', () => {
 
     void mainView.navigate({
       type: 'restore',
-      view: openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } })
+      view: openView(a, { side: 'right', content: { kind: 'session', id: sid('b'), reading: false } })
     })
-    terminals.builds.set('b', running)
+    terminals.builds.set(sid('b'), running)
     html = await render()
     // Ohne gemessenen Platz (SSR) bekommt jedes Feld seine Mindestgröße von 240 × 160 px.
     expect(html).toMatch(
@@ -188,7 +189,7 @@ describe('EnvironmentView', () => {
 
     void mainView.navigate({
       type: 'restore',
-      view: openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' })
+      view: openView(a, { side: 'bottom', content: { kind: 'session', id: sid('b'), reading: true }, active: 'base' })
     })
     html = await render()
     expect(html).toContain(
@@ -204,8 +205,8 @@ describe('EnvironmentView', () => {
 
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
     useSessionsStore().sessions = [session('a', { location: 'terminal' })]
-    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: true }) })
-    useDialogsStore().open = { kind: 'rename', sessionId: 'a' }
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: sid('a'), reading: true }) })
+    useDialogsStore().show({ kind: 'rename', sessionId: sid('a') })
     let html = await render()
     expect(html).not.toContain('class="fullscreen')
     expect(html).toContain('data-pane="p1"> <div class="reading">')
@@ -223,7 +224,7 @@ describe('EnvironmentView', () => {
   it('stapelt Hinweise unten rechts', async () => {
     const notices = useNoticesStore()
     notices.showNotice('Erledigt', 'a\nb')
-    notices.showStopped('a', 'Titel a', true)
+    notices.showStopped(sid('a'), 'Titel a', true)
     notices.pendingStops.set('b', { requestId: 1, title: 'Titel b', phase: 'stopping' })
     const html = await render()
     expect(html).toMatch(

@@ -63,6 +63,7 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       whereabouts: sessions.whereabouts,
       cwdInEnvironment: sessions.cwdInEnvironment,
       sessionIdOf: sessions.sessionIdOfAttachId,
+      holdStarting: sessions.holdStarting,
       continuationOf,
       terminals
     },

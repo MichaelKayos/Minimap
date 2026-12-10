@@ -22,10 +22,14 @@ const SEQUENCES =
 /**
  * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
  * Kaltstart, der Hintergrund-Dienst (aufgezeichnet in
- * `fixtures/screen-settle/cold-start-2.1.336.json`).
+ * `fixtures/screen-settle/cold-start-2.1.336.json`). Weckt `attach` eine
+ * gestoppte Session, sind es drei Zeilen untereinander, ohne Farben (2.1.341,
+ * `fixtures/screen-settle/wake-2.1.341.json`): „Waking session <ID>…“,
+ * „Attaching…“, „Waiting for session to redraw… · ctrl+z to detach“.
  */
-const PLACEHOLDERS = /Attaching|Session is starting|Starting background service/gi
-const WAKING = /Session is starting/i
+const PLACEHOLDERS =
+  /Attaching|Session is starting|Starting background service|Waking session(?: [0-9a-f]+)?|Waiting for session to redraw|· ctrl\+z to detach/gi
+const WAKING = /Session is starting|Waking session/i
 const SERVICE = /Starting background service/i
 
 /** Der sichtbare Text, ohne Steuerfolgen. */
@@ -34,7 +38,14 @@ function visibleText(output: string): string {
 }
 
 /** Die Platzhalter ohne Leerraum, für einen am Ende abgeschnittenen. */
-const PLACEHOLDER_WORDS = ['attaching', 'sessionisstarting', 'startingbackgroundservice']
+const PLACEHOLDER_WORDS = [
+  'attaching',
+  'sessionisstarting',
+  'startingbackgroundservice',
+  'wakingsession',
+  'waitingforsessiontoredraw',
+  '·ctrl+ztodetach'
+]
 
 /** Länger ist eine Zeile kein Zwischentext mehr. */
 const SHORT_LINE = 60

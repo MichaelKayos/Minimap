@@ -93,3 +93,132 @@
   color: var(--muted);
   font: var(--text-s) var(--sans);
 }
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}

@@ -51,7 +51,16 @@ describe('claude --bg im Terminal des Fensters', () => {
     const ptys = fakePorts()
     const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 7, ptys.port, log, terminals)
     const pty = ptys.last()
-    expect(pty.request).toEqual({ file: 'claude', args: ['--bg'], cwd: 'C:\\projekt', env: {}, cols: 100, rows: 30 })
+    // Nur die Nachkommen enden mit ihm, nie der Hintergrunddienst, den `claude --bg` startet (entschieden 2026-12-10).
+    expect(pty.request).toEqual({
+      file: 'claude',
+      args: ['--bg'],
+      cwd: 'C:\\projekt',
+      env: {},
+      cols: 100,
+      rows: 30,
+      tree: 'descendants'
+    })
 
     pty.output('Trust this folder?')
     writeStartTerminal(other.owner, 7, '\r')

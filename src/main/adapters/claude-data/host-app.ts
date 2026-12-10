@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { HostApp } from '../../../shared/session'
+import type { SessionId } from '../../../shared/brands'
 
 /** Die Werte von `entrypoint`, bei denen kein Terminal dahintersteht. */
 const hostApps = new Map<unknown, HostApp>([
@@ -22,7 +23,7 @@ const hostApps = new Map<unknown, HostApp>([
 export async function readHostApp(
   claudeDir: string,
   pid: number,
-  sessionId: string
+  sessionId: SessionId
 ): Promise<HostApp | null | undefined> {
   try {
     const file = join(claudeDir, 'sessions', `${pid}.json`)

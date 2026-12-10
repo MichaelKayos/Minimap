@@ -2,7 +2,7 @@
  * Alle Dateien einer Umgebung für die Suche nach Dateinamen, ohne Ausnahmen,
  * also auch in `.git` und `node_modules`. Gelesen werden nur Namen.
  */
-import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 import { PARALLEL_READS } from '../environment'
@@ -30,12 +30,14 @@ async function contentsOf(files: EnvironmentFiles, environmentPath: AbsolutePath
     return found
   }
   for (const { name, kind, link } of entries) {
+    const entry = childEntry(folder, name)
+    if (entry === undefined) continue
     // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
     // Was in ihr liegt, findet sie an seiner eigenen Stelle.
-    if (kind === 'folder') found.folders.push(entryPath(folder, name))
+    if (kind === 'folder') found.folders.push(entry)
     // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
     // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
-    else if (typeof link !== 'object' || link.kind !== 'folder') found.files.push(entryPath(folder, name))
+    else if (typeof link !== 'object' || link.kind !== 'folder') found.files.push(entry)
   }
   return found
 }
@@ -51,7 +53,7 @@ export async function listFiles(
   report: (chunk: FileListChunk) => void,
   { limit = MAX_SEARCH_FILES, signal }: { limit?: number | undefined; signal?: AbortSignal | undefined } = {}
 ): Promise<void> {
-  const folders = [entryPath()]
+  const folders = [ROOT_ENTRY]
   const tally: Tally = { chunk: [], count: 0, truncated: false, unreadable: 0 }
   let reportedAt = performance.now()
   const due = (): boolean => tally.chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS

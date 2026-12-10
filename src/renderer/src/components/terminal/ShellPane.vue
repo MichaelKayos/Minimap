@@ -1,0 +1,175 @@
+<script setup lang="ts">
+/**
+ * Eine Shell in einem Feld (terminal/42, Plan `.scratch/terminal/specs/shell.md`,
+ * Entscheidung 21): Kopfzeile mit Terminal-Zeichen, Titel, Zustand als Wort,
+ * Shell und Startordner; rechts „Daneben“, Vergrößern, ⋯ und ✕. Darunter
+ * die Stelle, an die EnvironmentView das Terminal der Shell hängt (`stage`).
+ * ✕ schließt die Shell und damit ihr Feld, auch ohne Teilung (terminal/43);
+ * bei einer beendeten steht davor „Neu öffnen“.
+ */
+import { computed, useTemplateRef } from 'vue'
+import type { PaneId } from '../../../../shared/pane'
+import { useMessages } from '../../composables/use-i18n'
+import { usePaneHandle } from '../../composables/use-pane-handle'
+import { useShellsStore, type ShellEntry } from '../../stores/shells'
+import { shellStateWord } from '../../terminal/shell-facts'
+import AppIcon from '../ui/AppIcon.vue'
+import PaneActions from '../frame/PaneActions.vue'
+
+const props = defineProps<{ shellId: string; pane: PaneId; current: boolean }>()
+
+const shells = useShellsStore()
+const t = useMessages()
+const handle = usePaneHandle(() => props.pane)
+const stage = useTemplateRef<HTMLElement>('stage')
+
+const shell = computed<Omit<ShellEntry, 'id' | 'connected'>>(() => shells.byId(props.shellId) ?? { state: 'ended' })
+const title = computed(() => shells.titleOf(props.shellId))
+/** Der Startordner relativ zur Umgebung (terminal/47); der volle Pfad im Tooltip. */
+const folder = computed(() => shells.folderOf(props.shellId))
+const stateWord = computed(() => shellStateWord(shell.value, t.value.environment.shell))
+/** ✕ schließt die Shell, mit Rückfrage, solange in ihr ein Programm läuft (Entscheidung 21). */
+const close = computed(() => ({
+  label: t.value.environment.shellClose.close,
+  run: () => void shells.close(props.shellId)
+}))
+
+/** Die Stelle für das Terminal, an die EnvironmentView es hängt. */
+defineExpose({ stage })
+</script>
+
+<template>
+  <div class="shell-pane" :class="{ current }">
+    <header class="bar" :class="{ 'active-pane': current }" v-bind="handle">
+      <div class="identity">
+        <h1 class="title" :title="title">
+          <AppIcon name="terminal" />
+          <bdi>{{ title }}</bdi>
+        </h1>
+        <p class="facts">
+          <span class="state-word" :class="shell.state">{{ stateWord }}</span>
+          <span v-if="shell.shell" class="fact">{{ shell.shell }}</span>
+          <span v-if="folder" class="fact folder" :title="shell.folder">{{ folder }}</span>
+        </p>
+      </div>
+      <div class="end">
+        <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
+          {{ t.environment.shellClose.reopen }}
+        </button>
+        <PaneActions :pane="pane" beside :close="close" />
+      </div>
+    </header>
+    <div class="frame">
+      <div ref="stage" class="stage"></div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.shell-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* So hoch wie die Kopfzeile einer Session: Die Kachel rechnet mit derselben Höhe (--header-height). */
+.bar {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 var(--header-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+.end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.identity,
+.title bdi {
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  line-height: 1.3;
+}
+
+.title bdi,
+.folder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title :deep(svg) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.facts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.state-word {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.state-word.ended {
+  color: var(--red);
+}
+
+.fact::before {
+  margin-inline-end: 6px;
+  content: '·';
+}
+
+.folder {
+  font-family: var(--mono);
+}
+
+/* Wie der Rahmen des Terminals einer Session (PaneTerminal.vue). */
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  margin: 8px;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+</style>

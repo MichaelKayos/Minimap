@@ -48,10 +48,18 @@ export function startRequest(input: NewSessionInput): NewSessionRequest {
   }
 }
 
-/** Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein Ticket dabei die Spalte wechselt. */
-export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): SessionLink | undefined {
+/**
+ * Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein
+ * Ticket dabei die Spalte wechselt. Ohne Ticket-Vorgabe gilt die Wahl im Feld
+ * „Verknüpfen mit“ (`picked`, sessions/60), die mit `preset.link` beginnt.
+ */
+export function ticketLinkFor(
+  preset: DialogPreset | undefined,
+  moveTicket: boolean,
+  picked: SessionLink | undefined
+): SessionLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }
-  return preset?.link
+  return picked
 }
 
 /** Strg+Enter (auf dem Mac Cmd+Enter) startet, einmal je Druck und nicht mitten in einer Texteingabe per IME. */

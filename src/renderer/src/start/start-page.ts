@@ -3,11 +3,18 @@
  * viele Ordner dich brauchen und wohin die Pfeiltasten den Fokus tragen.
  * `StartPage.vue` stellt nur dar.
  */
+import type { ReadableError } from '../errors/readable-error'
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverview, SessionOverviews } from '../../../shared/session'
 
 /** So lange gilt „Rückgängig“ nach dem Entfernen eines Eintrags (U19). */
 export const UNDO_MS = 8000
+
+/** Öffnen, Entfernen oder Rückgängig scheiterte: ein Hinweis über der Liste, die Karten bleiben. */
+export interface ActionFailure {
+  action: 'openFailed' | 'forgetFailed' | 'restoreFailed'
+  error: ReadableError
+}
 
 interface StartCard {
   environment: RecentEnvironment

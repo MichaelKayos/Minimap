@@ -2,12 +2,12 @@
  * Schreibt neue Features des Boards: den Ordner mit `spec.md` und `issues/`
  * und das erste Ticket.
  */
-import { type AbsolutePath, entryPath, type EntryPath } from '../../shared/brands'
+import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { featureSpecMarkdown, setSpecEpic } from '../../shared/workflow/epics'
 import { type CreateResult } from '../../shared/workflow/model'
-import { FEATURE_SLUG, isReservedName } from '../../shared/workflow/paths'
+import { FEATURE_SLUG, isReservedName, relativePath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { featureFolderTaken, firstTicketInput } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -24,7 +24,9 @@ import type { BoardWrite } from './board'
  */
 async function firstTicket(write: BoardWrite, feature: string, startSession: boolean): Promise<string | undefined> {
   const { files, environmentPath, config, language } = write
-  const names = await namesIn(files, environmentPath, entryPath(config.root, feature, 'issues'))
+  const root = relativePath(config.root)
+  const issues = root && childEntry(root, feature, 'issues')
+  const names = issues && (await namesIn(files, environmentPath, issues))
   const input = firstTicketInput(feature, Array.isArray(names) ? names : undefined, startSession, language)
   if (!input) return undefined
   const result = await createTicket(write, input)
@@ -42,8 +44,10 @@ export async function createFeature(write: BoardWrite, input: NewFeature): Promi
   const { files, environmentPath, config, language } = write
   if (!FEATURE_SLUG.test(input.slug) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (isReservedName(input.slug)) return { kind: 'invalid', reason: 'reserved' }
-  const rootPath = entryPath(config.root)
-  const folder = entryPath(config.root, input.slug)
+  const rootPath = relativePath(config.root)
+  if (rootPath === undefined) return { kind: 'invalid', reason: 'root' }
+  const folder = childEntry(rootPath, input.slug)
+  if (folder === undefined) return { kind: 'invalid', reason: 'name' }
   const created: string[] = []
   const root = await ensureRoot(files, environmentPath, rootPath, created)
   if (root) return root
@@ -131,7 +135,7 @@ async function writeFeatureFiles(
   created: string[],
   language: Language
 ): Promise<FileProblem | undefined> {
-  const spec = entryPath(folder, 'spec.md')
+  const spec = childEntry(folder, 'spec.md')
   const text = featureSpecMarkdown({
     title: input.title.trim(),
     description: input.description.trim(),
@@ -145,7 +149,7 @@ async function writeFeatureFiles(
     const problem = await setExistingSpecEpic(files, environmentPath, spec, input.epic)
     if (problem) return problem
   }
-  const issues = entryPath(folder, 'issues')
+  const issues = childEntry(folder, 'issues')
   const folderMade = await files.makeFolder(environmentPath, issues)
   if (typeof folderMade === 'object') return fileProblem(folderMade.reason, issues)
   if (folderMade === 'created') created.push(issues)

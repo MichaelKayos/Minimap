@@ -42,6 +42,7 @@ import { routeSearch } from './search'
 import { routeSessions, type SessionsDependencies } from './sessions'
 import { routeSettings } from './settings'
 import { routeSetup } from './setup'
+import { routeShell } from './shell'
 import { routeTerminal } from './terminal'
 import { routeWorkflow } from './workflow'
 
@@ -164,6 +165,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
+      routeShell(router, { platform, terminals, registry, files, scopeOf }),
       routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
     ],
     log

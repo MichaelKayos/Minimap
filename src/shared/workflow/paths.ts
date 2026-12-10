@@ -1,5 +1,5 @@
 /** Pfade im Workflow: relativ zur Umgebung, mit `/`, ohne Ausweg nach oben. */
-import { entryPath, type EntryPath } from '../brands'
+import { childEntry, ROOT_ENTRY, type EntryPath } from '../brands'
 import type { PathPlatform } from '../path-containment'
 
 /** Zeichen, die Windows in Namen verbietet, und ein Leerzeichen oder Punkt am Ende. */
@@ -39,10 +39,10 @@ export function relativePath(value: string, allowEmpty = false): EntryPath | und
     .replace(/\\/g, '/')
     .replace(/^(\.\/)+/, '')
     .replace(/\/+$/, '')
-  if (!path) return allowEmpty ? entryPath() : undefined
+  if (!path) return allowEmpty ? ROOT_ENTRY : undefined
   if (path.startsWith('/') || /^[a-z]:/i.test(path)) return undefined
-  const valid = path.split('/').every((part) => part && part !== '.' && part !== '..' && isWindowsName(part))
-  return valid ? entryPath(path) : undefined
+  const parts = path.split('/')
+  return parts.every(isWindowsName) ? childEntry(ROOT_ENTRY, ...parts) : undefined
 }
 
 /**

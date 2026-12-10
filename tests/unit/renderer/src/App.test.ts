@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { mountWithApp, type MountOptions } from '../../mount'
 import type { ClaudeStatus } from '@src/shared/claude-check'
 import type { Environment } from '@src/shared/environment'
+import { fakeApi } from '@tests/unit/api-module'
 import { de } from '@src/shared/i18n/de'
 import { announce } from '@src/renderer/src/composables/use-announcer'
 import App from '@src/renderer/src/App.vue'
@@ -165,6 +166,15 @@ describe('App', () => {
   it('hört auf Hinweise des Hauptprozesses von Anfang an', async () => {
     const { api } = await mountApp(null, ok)
     expect(api.app.onNotice).toHaveBeenCalledTimes(1)
+  })
+
+  it('gibt beim Abbau die Zuhörer für Hinweise und die Rückfrage beim Beenden frei (technik/179)', async () => {
+    const { wrapper } = await mountApp(null, ok)
+    expect(fakeApi().listeners('app.notice')).toBe(1)
+    expect(fakeApi().listeners('app.quitQuestion')).toBe(1)
+    wrapper.unmount()
+    expect(fakeApi().listeners('app.notice')).toBe(0)
+    expect(fakeApi().listeners('app.quitQuestion')).toBe(0)
   })
 
   it('zeigt im festen Live-Bereich, was angesagt wird', async () => {

@@ -25,6 +25,8 @@ const props = defineProps<{
   html: string | undefined
   /** Die Darstellung steht noch aus. */
   pending: boolean
+  /** Die Datei wird gerade im Standardprogramm geöffnet. */
+  opening?: boolean
 }>()
 const emit = defineEmits<{ open: []; input: [text: string] }>()
 
@@ -72,6 +74,7 @@ const nothing = computed(() =>
   })
 )
 const canOpen = computed(() => canOpenExternally(props.preview))
+const openLabel = computed(() => (props.opening ? t.value.files.preview.opening : t.value.files.preview.openExternally))
 const isImage = computed(() => isImageShown(props.preview, props.editable))
 </script>
 
@@ -80,8 +83,15 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
   <div v-else-if="nothing" class="nothing">
     <h2>{{ t.files.preview.nothing }}</h2>
     <p v-if="nothing.reason" class="notice">{{ nothing.reason }}</p>
-    <button v-if="canOpen" type="button" class="button" @click="emit('open')">
-      {{ t.files.preview.openExternally }}
+    <button
+      v-if="canOpen"
+      type="button"
+      class="button"
+      :disabled="opening"
+      :aria-busy="opening || undefined"
+      @click="emit('open')"
+    >
+      {{ openLabel }}
     </button>
   </div>
   <div v-else-if="isImage" class="image">

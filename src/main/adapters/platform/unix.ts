@@ -13,6 +13,8 @@ import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
+import { systemShellHost } from './shell-host'
+import { unixShellCommand, type ShellHost } from './shell-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -111,7 +113,8 @@ export interface UnixFlavor {
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
-  direct: DirectRun = runDirect
+  direct: DirectRun = runDirect,
+  shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
@@ -194,7 +197,8 @@ export function createUnixPlatform(
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
-    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash'
+    claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
+    shellTerminal: () => unixShellCommand(flavor, shellHost)
   }
 }
 

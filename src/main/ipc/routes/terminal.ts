@@ -13,13 +13,14 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
  * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
  */
 export async function showTerminalElsewhere(
-  sessionId: string,
+  sessionId: SessionId,
   asking: Page,
   {
     sessions,
@@ -52,7 +53,7 @@ const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages()
  * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
  */
 function attach(
-  sessionId: string,
+  sessionId: SessionId,
   size: TerminalSize,
   asking: Page,
   dependencies: TerminalDependencies

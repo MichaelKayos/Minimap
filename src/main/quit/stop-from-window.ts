@@ -10,6 +10,7 @@ import type { StopQuestions } from './stop-question'
 import { showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import type { ScopeOf } from '../page/window-scope'
+import type { SessionId } from '../../shared/brands'
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
 function confirmed(
@@ -32,7 +33,7 @@ export type StopFromWindowDependencies = StopDependencies & { dialog: Pick<Dialo
 interface StopRequest {
   deps: StopFromWindowDependencies
   question: Pick<StopQuestions, 'askStop'>
-  sessionId: string
+  sessionId: SessionId
   title: string
   contents: Page
   progress: (phase: StopPhase) => void
@@ -42,7 +43,7 @@ interface StopRequest {
 const notStopped: StopSessionResult = { ok: true, stopped: false }
 const stopped: StopSessionResult = { ok: true, stopped: true }
 
-const lookup = (deps: StopDependencies, sessionId: string, fresh: boolean) =>
+const lookup = (deps: StopDependencies, sessionId: SessionId, fresh: boolean) =>
   timeOperation('sessions:stop.lookup', () => runningOf(deps, sessionId, fresh))
 
 /**
@@ -106,7 +107,7 @@ export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
   /** `stopped: true`: Die Session läuft nicht mehr. Ein Fehler steht im Ergebnis, die Meldung zeigt das Fenster. */
   return async function stopFromWindow(
     deps: StopFromWindowDependencies,
-    sessionId: string,
+    sessionId: SessionId,
     title: string,
     contents: Page,
     progress: (phase: StopPhase) => void

@@ -20,6 +20,8 @@ export const sidebar = {
   loose: 'Ohne Ticket',
   /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
   hosted: 'In anderer App',
+  /** Die Gruppe der Shells (terminal/45); `kind` steht im Namen ihrer Zeilen für Vorleser. */
+  shells: { group: 'Terminals', kind: 'Terminal' },
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
@@ -28,6 +30,9 @@ export const sidebar = {
   subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
   /** Hinter dem Titel einer Session, die schon in einem Feld der Anordnung steht (app-rahmen/39). */
   inField: 'im Feld',
+  /** Hinter Session oder „n beendet“, solange sie archiviert bzw. fortgesetzt wird. */
+  archiving: 'wird archiviert …',
+  resuming: 'wird fortgesetzt …',
   tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',

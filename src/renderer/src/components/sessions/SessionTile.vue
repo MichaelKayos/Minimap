@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
-import type { Session } from '../../../../shared/session'
+import { hasId, isSettled, type TileSession } from '../../sessions/raster-tiles'
 import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
 import {
+  canOpen,
   hasFailed,
   isStarting,
   pulseDelay,
@@ -15,9 +16,9 @@ import {
   tileSummary,
   tileSurface
 } from '../../sessions/session-facts'
+import { runsElsewhere } from '../../../../shared/session'
 import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../sessions/session-facts'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useViewStore } from '../../stores/view'
@@ -29,14 +30,14 @@ import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
 
 const props = defineProps<{
-  session: Session
+  session: TileSession
   /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
   provisional?: boolean
 }>()
 const emit = defineEmits<{
   open: []
   /** Die Stelle auf der Kachel für das Terminal der Session, oder `undefined`: keine mehr. */
-  slot: [sessionId: string, element: HTMLElement | undefined]
+  slot: [sessionId: Exclude<TileSession['id'], ''>, element: HTMLElement | undefined]
 }>()
 
 const terminals = useTerminalsStore()
@@ -92,7 +93,7 @@ onUnmounted(() => {
   if (props.session.id) terminals.setTileVisible(props.session.id, false)
 })
 /** Das Terminal wartet, bis es anhängen darf. */
-const queued = computed(() => terminals.waitsForTurn(props.session.id))
+const queued = computed(() => hasId(props.session) && terminals.waitsForTurn(props.session.id))
 
 /** Die neue Session heißt „startet“, bis das Terminal steht, oder „gescheitert“. */
 const starting = computed(() => isStarting(build.value))
@@ -131,7 +132,7 @@ const openLabel = computed(() =>
 const statusTitle = computed(() => sessionStatusTitle(props.session) ?? t.value.environment.tile.status)
 
 function showMenu(): void {
-  if (!props.provisional) sessionMenu.showMenu(props.session)
+  if (isSettled(props.session, props.provisional)) sessionMenu.showMenu(props.session)
 }
 
 function open(): void {
@@ -161,7 +162,8 @@ function retry(): void {
         </button>
         <span v-else>{{ titleText }}</span>
       </h2>
-      <div v-if="!provisional" class="heading-actions">
+      <!-- Läuft sie außerhalb der App, bedient man sie dort: kein ✎, kein ■. -->
+      <div v-if="isSettled(session, provisional) && !runsElsewhere(session.location)" class="heading-actions">
         <RenameButton :session="session" />
         <StopButton :session="session" />
       </div>
@@ -197,38 +199,13 @@ function retry(): void {
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
-      <TicketLink v-if="!provisional" :session-id="session.id" />
+      <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" />
     </footer>
   </article>
 </template>
 
 <style scoped>
-.session {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 14px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--frame, var(--line));
-  border-radius: var(--radius-l);
-}
-
-.session.openable {
-  cursor: pointer;
-}
-
-.session.openable:hover {
-  border-color: var(--status-color, var(--line-hover));
-}
-
-.session:has(.open-session:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
+/* Rahmen, Kopf, Fläche und Fußzeile wie jede Kachel: `.tile` in styles/components.css. */
 .session.status-needs-you {
   --frame: var(--amber-line-strong);
   background: var(--amber-bg);
@@ -285,14 +262,6 @@ function retry(): void {
   -webkit-box-orient: vertical;
 }
 
-.heading {
-  display: grid;
-  flex-shrink: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-}
-
 .heading-actions {
   display: flex;
   gap: 2px;
@@ -317,24 +286,6 @@ function retry(): void {
   .session .heading-actions :deep(.button[aria-disabled='true']) {
     opacity: 0.48;
   }
-}
-
-.open-session {
-  display: block;
-  width: 100%;
-  padding: 0;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
-}
-
-.title {
-  min-width: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
 }
 
 /* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
@@ -415,17 +366,6 @@ function retry(): void {
   -webkit-line-clamp: 2;
 }
 
-/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel. */
-.live {
-  position: relative;
-  flex: 1;
-  min-height: 82px;
-  overflow: hidden;
-  /* Wie der Hintergrund in terminal-look.ts. */
-  background: var(--base);
-  border-radius: var(--radius-m);
-}
-
 .elsewhere {
   color: var(--muted);
   font-size: var(--text-s);
@@ -456,22 +396,6 @@ function retry(): void {
   color: var(--text);
   padding-top: 5px;
   border-top: 1px solid var(--line);
-}
-
-.in-layout {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: nowrap;
-}
-
-.tile-meta {
-  display: flex;
-  flex-shrink: 0;
-  /* Immer genau eine Zeile, mit und ohne Subagents: Das Raster springt nicht. */
-  height: 20px;
-  align-items: center;
-  gap: 12px;
 }
 
 /* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */

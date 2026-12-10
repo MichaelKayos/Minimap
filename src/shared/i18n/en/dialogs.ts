@@ -32,6 +32,15 @@ export const dialogs: DialogsMessages = {
     stopFailedItem: (title, reason) => `"${title}": ${reason}`,
     staysOpen: 'Minimap stays open.'
   },
+  shells: {
+    closing: (count) => (count === 1 ? '1 terminal will be closed.' : `${count} terminals will be closed.`),
+    quit: (count) =>
+      count === 1 ? 'Quit Minimap? 1 terminal will be closed.' : `Quit Minimap? ${count} terminals will be closed.`,
+    quitButton: 'Quit Minimap',
+    closeWindow: (count) =>
+      count === 1 ? 'Close window? 1 terminal will be closed.' : `Close window? ${count} terminals will be closed.`,
+    closeButton: 'Close window'
+  },
   stop: {
     question: (title) => `End "${title}"?`,
     stillRunning: (title) => `"${title}" is still running. End it?`,
@@ -49,6 +58,7 @@ export const dialogs: DialogsMessages = {
     insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',
     newSessionFiles: (count) => `New Session with ${count} Files…`,
+    terminalHere: 'Open Terminal Here',
     /** When the file already stands in a pane, this entry activates it and the two “beside” entries are off (app-rahmen/39). */
     activatePane: 'Activate Pane',
     openBeside: 'Open to the Right',

@@ -22,13 +22,18 @@ beforeAll(async () => {
 })
 afterAll(() => rm(temp, { recursive: true, force: true }))
 
+/** Der Ordner der Benutzervorlagen dieses Falls. */
+let userTemplatesFolder: string
+
 let counter = 0
 beforeEach(async () => {
   counter++
   environment = absolutePath(join(temp, `Projekt${counter}`))
   await mkdir(environment, { recursive: true })
+  const folder = join(temp, `user-${counter}`, 'setup-templates')
+  userTemplatesFolder = folder
   context = {
-    userTemplatesFolder: join(temp, `user-${counter}`, 'setup-templates'),
+    userTemplatePath: (name) => absolutePath(join(folder, name)),
     appVersion: '1.4.0',
     language: 'de'
   }
@@ -190,8 +195,8 @@ describe('Erstes Feature', () => {
   })
 
   it('nimmt eine Benutzervorlage für die Einrichtungs-Session', async () => {
-    await mkdir(context.userTemplatesFolder, { recursive: true })
-    await writeFile(join(context.userTemplatesFolder, 'init-session.md'), 'Prüfe {{project}} mit {{tickets}}.')
+    await mkdir(userTemplatesFolder, { recursive: true })
+    await writeFile(join(userTemplatesFolder, 'init-session.md'), 'Prüfe {{project}} mit {{tickets}}.')
     const result = await runSetup(environmentFiles, environment, undefined, context)
     expect(result).toMatchObject({ kind: 'done', initPrompt: `Prüfe Projekt${counter} mit .scratch.\n` })
   })
@@ -199,11 +204,11 @@ describe('Erstes Feature', () => {
 
 describe('Benutzervorlagen', () => {
   it('nimmt eine gleichnamige Vorlage aus dem Benutzerdatenordner, die sprachgebundene zuerst', async () => {
-    await mkdir(context.userTemplatesFolder, { recursive: true })
-    await writeFile(join(context.userTemplatesFolder, 'glossary.md'), '# Glossar für {{project}}\n')
-    await writeFile(join(context.userTemplatesFolder, 'domain.md'), 'allgemein\n')
-    await writeFile(join(context.userTemplatesFolder, 'domain.de.md'), 'deutsch für {{tickets}}\n')
-    await writeFile(join(context.userTemplatesFolder, 'agents-section.md'), 'Siehe {{tickets}}.\n')
+    await mkdir(userTemplatesFolder, { recursive: true })
+    await writeFile(join(userTemplatesFolder, 'glossary.md'), '# Glossar für {{project}}\n')
+    await writeFile(join(userTemplatesFolder, 'domain.md'), 'allgemein\n')
+    await writeFile(join(userTemplatesFolder, 'domain.de.md'), 'deutsch für {{tickets}}\n')
+    await writeFile(join(userTemplatesFolder, 'agents-section.md'), 'Siehe {{tickets}}.\n')
     await writeFile(join(environment, 'AGENTS.md'), '# A\n')
     await runSetup(environmentFiles, environment, undefined, context)
     expect(await read('GLOSSARY.md')).toBe(`# Glossar für Projekt${counter}\n`)

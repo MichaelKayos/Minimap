@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { insertTarget } from '@src/renderer/src/terminal/insert-target'
 import { activate, single, split, type Content } from '@src/renderer/src/frame/layout'
+import { sid } from '@tests/fakes/session-id'
 
-const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
+const terminal = (id: string): Content => ({ kind: 'session', id: sid(id), reading: false })
 const file: Content = { kind: 'file', path: 'README.md' }
 
 describe('insertTarget', () => {
@@ -15,7 +16,7 @@ describe('insertTarget', () => {
   it('wählt nichts, wenn keine Session im Vollbild ist', () => {
     expect(insertTarget(undefined, new Set(['a']))).toBeUndefined()
     expect(insertTarget(single('p1', file), new Set(['a']))).toBeUndefined()
-    expect(insertTarget(single('p1', { kind: 'session', id: 'a', reading: true }), new Set(['a']))).toBeUndefined()
+    expect(insertTarget(single('p1', { kind: 'session', id: sid('a'), reading: true }), new Set(['a']))).toBeUndefined()
   })
 
   // Bis zur ersten Ausgabe läuft noch die Login-Shell, danach kann attach enden.

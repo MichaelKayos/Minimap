@@ -16,9 +16,10 @@ import {
 import { setShare, single } from '@src/renderer/src/frame/layout'
 import { next, type ViewEvent } from '@src/renderer/src/frame/main-view'
 import { openView } from '../../../builders'
+import { sid } from '@tests/fakes/session-id'
 
 const grid: View = { kind: 'grid' }
-const session = (id: string): View => openView({ kind: 'session', id, reading: false })
+const session = (id: string): View => openView({ kind: 'session', id: sid(id), reading: false })
 const board = (feature: string): View => ({ kind: 'board', feature })
 const all = (): boolean => true
 
@@ -98,7 +99,9 @@ describe('historyView', () => {
   })
 
   it('Session ohne Board darunter unterscheidet sich von der aus dem Board', () => {
-    const fromFeatures: View = openView({ kind: 'session', id: 'a', reading: false }, undefined, { kind: 'features' })
+    const fromFeatures: View = openView({ kind: 'session', id: sid('a'), reading: false }, undefined, {
+      kind: 'features'
+    })
     expect(viewKey(session('a'))).not.toBe(viewKey(fromFeatures))
   })
 

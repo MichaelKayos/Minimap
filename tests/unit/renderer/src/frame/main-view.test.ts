@@ -12,9 +12,10 @@ import {
 import { insertRoot, panes, single, split as splitLayout, type Content } from '@src/renderer/src/frame/layout'
 import type { View } from '@src/renderer/src/frame/view-history'
 import { openView } from '../../../builders'
+import { sid } from '@tests/fakes/session-id'
 
-const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
-const reading = (id: string): Content => ({ kind: 'session', id, reading: true })
+const terminal = (id: string): Content => ({ kind: 'session', id: sid(id), reading: false })
+const reading = (id: string): Content => ({ kind: 'session', id: sid(id), reading: true })
 const file = (path: string): Content => ({ kind: 'file', path })
 
 const grid: View = { kind: 'grid' }
@@ -100,6 +101,23 @@ const transitions: [string, View, ViewEvent, View][] = [
     split(file('x.md'), terminal('a'), 'beside'),
     { type: 'splitRoot', edge: 'bottom', content: file('x.md') },
     split(file('x.md'), terminal('a'), 'base')
+  ],
+  [
+    'leeres Feld am äußeren Rand, für einen Start (terminal/56): neu und aktiv',
+    split(terminal('a'), file('x.md')),
+    { type: 'splitRoot', edge: 'top' },
+    {
+      kind: 'open',
+      layout: {
+        root: {
+          kind: 'split',
+          direction: 'column',
+          children: [{ kind: 'pane', id: 'p3' }, layoutOf(split(terminal('a'), file('x.md')))!.root],
+          shares: [50, 50]
+        },
+        active: 'p3'
+      }
+    }
   ],
   // Öffnen: neues Feld statt Ersetzen (terminal/35, Entscheidung 22)
   [
@@ -272,16 +290,21 @@ const transitions: [string, View, ViewEvent, View][] = [
   [
     'Session im Vollbild bekommt eine neue ID',
     open(terminal('a'), viaBoard),
-    { type: 'follow', from: 'a', to: 'a2' },
+    { type: 'follow', from: sid('a'), to: sid('a2') },
     open(terminal('a2'), viaBoard)
   ],
   [
     'Session im Feld daneben bekommt eine neue ID',
     split(file('x'), terminal('a')),
-    { type: 'follow', from: 'a', to: 'a2' },
+    { type: 'follow', from: sid('a'), to: sid('a2') },
     split(file('x'), terminal('a2'))
   ],
-  ['eine andere Session: nichts', open(terminal('a')), { type: 'follow', from: 'b', to: 'b2' }, open(terminal('a'))],
+  [
+    'eine andere Session: nichts',
+    open(terminal('a')),
+    { type: 'follow', from: sid('b'), to: sid('b2') },
+    open(terminal('a'))
+  ],
   // Raster, Listen, Features und Board
   ['ins Raster, auch aus dem Vollbild', split(terminal('a'), file('x')), { type: 'grid' }, grid],
   ['ins Archiv', grid, { type: 'page', kind: 'archive' }, archive],
@@ -329,7 +352,7 @@ describe('next: die Übergänge des Hauptbereichs (technik/136)', () => {
     expect(next(view, { type: 'split', edge: 'left', content: file('y') }, 'p1')).toBe(view)
     expect(next(view, { type: 'activate', pane: 'p2' }, 'p3')).toBe(view)
     expect(next(view, { type: 'close', pane: 'p9' }, 'p3')).toBe(view)
-    expect(next(view, { type: 'follow', from: 'x', to: 'y' }, 'p3')).toBe(view)
+    expect(next(view, { type: 'follow', from: sid('x'), to: sid('y') }, 'p3')).toBe(view)
     expect(next(grid, { type: 'leave' }, 'p1')).toBe(grid)
   })
 

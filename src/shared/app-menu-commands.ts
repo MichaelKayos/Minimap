@@ -33,7 +33,7 @@ export interface AppMenuState {
 }
 
 /** Die Untermenüs mit Einträgen aus dem Register. */
-export type AppSubmenu = 'file' | 'view' | 'go' | 'help'
+export type AppSubmenu = 'file' | 'view' | 'go' | 'diagnostics' | 'help'
 
 export interface AppMenuCommand extends Command<AppMenuState> {
   menu: AppSubmenu
@@ -75,6 +75,19 @@ export const appMenuCommands = {
     keys: 'Mod+Shift+N',
     scope: 'app',
     enabled: startsSession,
+    menu: 'file',
+    section: 'file',
+    window: true
+  },
+  // Auch ohne Claude Code (terminal/46, Entscheidung 4): nur `inEnvironment`, nicht `startsSession`.
+  // „Neues Terminal“ wie in VS Code (Entscheidung 17); Ctrl auch unter macOS: Cmd+Umschalt+` gehört
+  // dort dem Fensterwechsel. Das Fenster erkennt die Taste an ihrer Lage (`Backquote`, `frame/new-terminal-key.ts`),
+  // nicht am Zeichen; das Menü zeigt sie nur (`registerAccelerator: false` in `menu-template.ts`).
+  'new-terminal': {
+    title: (m) => m.menu.file.newTerminal,
+    keys: 'Control+Shift+`',
+    scope: 'app',
+    enabled: inEnvironment,
     menu: 'file',
     section: 'file',
     window: true
@@ -149,23 +162,23 @@ export const appMenuCommands = {
   'diagnostics-start': {
     title: (m) => m.menu.diagnostics.start,
     enabled: ({ recording }) => !recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   'diagnostics-stop': {
     title: (m) => m.menu.diagnostics.stop,
     enabled: ({ recording }) => recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
-  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' },
+  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'diagnostics', section: 'diagnostics' },
   'diagnostics-crash-folder': {
     title: (m) => m.menu.diagnostics.openCrashFolder,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (technik/182).
-  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'help', section: 'diagnostics' }
+  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'diagnostics', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands

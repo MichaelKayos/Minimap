@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { ClaudeStatus } from '@src/shared/claude-check'
 import { de } from '@src/shared/i18n/de'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import NewSessionCard from '@src/renderer/src/components/sessions/NewSessionCard.vue'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
@@ -30,6 +32,19 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
     expect(wrapper.get('button.new-options').attributes('disabled')).toBeDefined()
     await button.trigger('click')
     expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('„Neues Terminal“ bleibt an und öffnet eine Shell, denn sie braucht kein Claude (terminal/42)', async () => {
+    const { wrapper } = mountCard()
+    useStartupStore().follow()
+    await flushPromises()
+    const button = wrapper.get('.new-actions > button.new-terminal')
+    expect(button.text()).toBe('Neues Terminal')
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('title')).toBeUndefined()
+    await button.trigger('click')
+    expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
+    expect(useViewStore().contentOf(useViewStore().activePane)).toEqual({ kind: 'shell', shell: '1' })
   })
 
   it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {

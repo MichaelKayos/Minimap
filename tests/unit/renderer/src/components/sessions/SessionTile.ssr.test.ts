@@ -28,7 +28,7 @@ describe('SessionTile', () => {
         origin: 'cli'
       })
     })
-    expect(html).toMatch(/^<article class="tile session status-needs-you openable" style="--pulse-delay:-\d+ms;">/)
+    expect(html).toMatch(/^<article class="tile session status-needs-you openable" style="--pulse-delay:-?\d+ms;">/)
     expect(html).toContain('<button type="button" class="open-session" aria-label="')
     expect(html).toContain('<div class="heading-actions">')
     expect(html).toMatch(/<span class="status-word" title="[^"]+">braucht dich<\/span>/)
@@ -63,7 +63,7 @@ describe('SessionTile', () => {
   })
 
   it('zeigt eine startende Session ohne ID mit Fläche, ohne Knöpfe und Zeit', async () => {
-    const html = await renderHtml(SessionTile, { session: session({ id: '', title: '' }), provisional: true })
+    const html = await renderHtml(SessionTile, { session: { ...session({ title: '' }), id: '' }, provisional: true })
     expect(html).toContain('starting-tile')
     expect(html).toContain('<button type="button" class="open-session" aria-label="')
     expect(html).toContain('<span>Neue Session</span>')

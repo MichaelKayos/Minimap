@@ -5,9 +5,10 @@ import { toStored } from '@src/renderer/src/frame/layout-memory'
 import type { ViewEvent } from '@src/renderer/src/frame/main-view'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { openView } from '../../../builders'
+import { sid } from '@tests/fakes/session-id'
 
 const file = (path: string): Content => ({ kind: 'file', path })
-const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
+const session = (id: string, reading = false): Content => ({ kind: 'session', id: sid(id), reading })
 const sharesOf = (layout: Layout | undefined): number[] | undefined =>
   layout?.root.kind === 'split' ? layout.root.shares : undefined
 const ids = (): string[] => view.panes.map(({ id }) => id)
@@ -52,24 +53,24 @@ describe('Sessions in Feldern', () => {
   it('Terminal, Leseansicht und der Inhalt eines Feldes', () => {
     void view.navigate({ type: 'split', edge: 'left', content: session('s1') })
     expect(view.terminalIds).toEqual(['s1'])
-    expect(view.paneOfTerminal('s1')).toBe('p2')
-    expect(view.paneOfSession('s1')).toBe('p2')
+    expect(view.paneOfTerminal(sid('s1'))).toBe('p2')
+    expect(view.paneOfSession(sid('s1'))).toBe('p2')
     void view.navigate({ type: 'replace', pane: 'p2', content: session('s1', true) })
     expect(view.terminalIds).toEqual([])
-    expect(view.paneOfTerminal('s1')).toBeUndefined()
-    expect(view.paneOfSession('s1')).toBe('p2')
+    expect(view.paneOfTerminal(sid('s1'))).toBeUndefined()
+    expect(view.paneOfSession(sid('s1'))).toBe('p2')
     expect(view.contentOf('p2')).toEqual(session('s1', true))
     expect(view.contentOf(undefined)).toBeUndefined()
   })
 
   it('gibt die Tastatur nur dem Terminal des aktiven Feldes', () => {
     void view.navigate({ type: 'show', content: session('a') })
-    expect(view.hasKeys('a')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(true)
     void view.navigate({ type: 'split', edge: 'right', content: session('b') })
-    expect(view.hasKeys('a')).toBe(false)
-    expect(view.hasKeys('b')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(false)
+    expect(view.hasKeys(sid('b'))).toBe(true)
     view.activate('p1')
-    expect(view.hasKeys('a')).toBe(true)
+    expect(view.hasKeys(sid('a'))).toBe(true)
     expect(view.activePane).toBe('p1')
     expect(view.activeTerminal).toBe('a')
     view.activate(undefined)

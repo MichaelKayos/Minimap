@@ -29,7 +29,7 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
   return router.area(preview, {
     show: ({ slot, path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) parts.previews.showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log)
+      if (environment) parts.previews.showPreview(environment.path, slot, path, sender)
     },
     openFile: async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null,
     save: ({ path, text, expectedHash, overwrite }, sender) =>

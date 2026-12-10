@@ -63,7 +63,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   ) {
     return { kind: 'outside' }
   }
-  return { kind: 'entry', path, target }
+  return { kind: 'entry', path, target, entry: entryPath(entry) }
 }
 
 /**
@@ -93,7 +93,7 @@ export async function checkReference(environmentPath: string, path: string): Pro
   // Der tiefste vorhandene Teil des Pfads muss nach dem Auflösen drinnen liegen.
   for (let depth = parts.length; depth >= 0; depth--) {
     const real = await realpath(join(environmentPath, ...parts.slice(0, depth))).catch(() => undefined)
-    if (real !== undefined) return inside(environmentPath, real) ? entryPath(relative) : undefined
+    if (real !== undefined) return inside(environmentPath, real) ? relative : undefined
     // Ein Verweis ohne Ziel: Die Datei fehlt nur, wenn er auf etwas Fehlendes zeigt.
     if (
       depth === parts.length &&

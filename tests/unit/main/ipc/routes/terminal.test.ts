@@ -4,7 +4,7 @@
  * Attrappen (sessions/48). Jeder Fall nennt, wer gerade Zugang zur Session hat.
  */
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, type SessionId } from '@src/shared/brands'
 import { describe, expect, it, vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
 import type { AttachSessionResult } from '@src/shared/terminal'
@@ -21,6 +21,7 @@ import { stopRunning } from '@src/main/quit/stop'
 import { renameSession } from '@src/main/rename'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
+import { aid, sid } from '@tests/fakes/session-id'
 
 const ENVIRONMENT = absolutePath('/umgebung')
 
@@ -44,7 +45,7 @@ function window(destroyed = false): Page & { send: ReturnType<typeof vi.fn> } {
 
 /** Eindeutige Namen der Sessions, damit eine Meldung den Fall nennt. */
 let lastSession = 0
-const session = (name: string): string => `${name}-${++lastSession}`
+const session = (name: string): SessionId => sid(`${name}-${++lastSession}`)
 
 /** Ein Versprechen, das der Test erfüllt. */
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
@@ -56,7 +57,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 /** Lässt alles laufen, was schon bereit ist (auch Ketten von Mikrotasks). */
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
-const id = (value: string): AttachId => value as AttachId
+const id = aid
 
 /** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
 function world() {
@@ -72,7 +73,7 @@ function world() {
     listedAfresh: vi.fn<TerminalDependencies['sessions']['listedAfresh']>(async () => undefined),
     sessionInEnvironment: vi.fn<TerminalDependencies['sessions']['sessionInEnvironment']>(async () => true)
   }
-  const liveJobAttachId = vi.fn<(sessionId: string) => Promise<AttachId | undefined>>(async () => undefined)
+  const liveJobAttachId = vi.fn<(sessionId: SessionId) => Promise<AttachId | undefined>>(async () => undefined)
   const platform = {
     claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
   }
@@ -82,7 +83,7 @@ function world() {
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 
   /** Kurze IDs aus Starts, nach denen `sessionIdOf` die Session nennt. */
-  const started = new Map<string, string>()
+  const started = new Map<string, SessionId>()
   const files = { kind: async () => 'folder' } as unknown as EnvironmentFiles
 
   return {
@@ -92,10 +93,11 @@ function world() {
     registry,
     liveJobAttachId,
     /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
-    attach: (sessionId: string, sender: Page): Promise<unknown> =>
+    attach: (sessionId: SessionId, sender: Page): Promise<unknown> =>
       route.call(terminal.attach, { sessionId, size: { cols: 80, rows: 24 } }, sender),
-    showElsewhere: (sessionId: string, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
-    detach: (sessionId: string, owner: Page, movedTo?: string) => terminals.detachTerminal(sessionId, owner, movedTo),
+    showElsewhere: (sessionId: SessionId, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
+    detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
+      terminals.detachTerminal(sessionId, owner, movedTo),
     /** Die kurze ID, mit der die letzte PTY anhängt. */
     attachedWith: (): string | undefined => ptys.spawned.at(-1)?.request.args[1],
     /** Ein Start im Fenster; er läuft, bis `finish` ihm Session und kurze ID gibt. */
@@ -116,7 +118,7 @@ function world() {
       )
       return {
         result,
-        finish(sessionId: string, attachId: string) {
+        finish(sessionId: SessionId, attachId: string) {
           started.set(attachId, sessionId)
           launched.resolve({ attachId: id(attachId), output: '' })
           return result
@@ -124,20 +126,17 @@ function world() {
       }
     },
     /** Fortsetzen im Fenster; es wartet auf `found`, wo die Session ist. */
-    resume(owner: Page, sessionId: string) {
+    resume(owner: Page, sessionId: SessionId) {
       const found = deferred<Whereabouts>()
       const result = resumeSession(
         {
-          cli: {
-            resumeInBackground: vi.fn(),
-            stop: vi.fn(),
-            remove: vi.fn()
-          },
+          cli: { resumeInBackground: vi.fn(), stop: vi.fn(), remove: vi.fn() },
           files: { folderAt: async () => true },
           whereabouts: () => found.promise,
           cwdInEnvironment: async () => ENVIRONMENT,
           sessionIdOf: async () => sessionId,
           continuationOf: async () => undefined,
+          holdStarting: () => {},
           terminals
         },
         ENVIRONMENT,
@@ -147,7 +146,7 @@ function world() {
       return { result, found: (whereabouts: Whereabouts) => (found.resolve(whereabouts), result) }
     },
     /** Beenden einer Session im Hintergrund; `claude stop` läuft, bis `finish` kommt. */
-    stop(sessionId: string) {
+    stop(sessionId: SessionId) {
       const stopped = deferred<{ stdout: string; stderr: string; exitCode: number }>()
       const result = stopRunning(
         {
@@ -171,7 +170,7 @@ function world() {
       }
     },
     /** Umbenennen einer Session, die nicht in der App offen ist; die frische Abfrage wartet auf `answer`. */
-    rename(sessionId: string) {
+    rename(sessionId: SessionId) {
       const listed = deferred<undefined>()
       const writeTitle = vi.fn(async () => {})
       const result = renameSession(

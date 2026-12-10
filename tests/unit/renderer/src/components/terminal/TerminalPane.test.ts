@@ -13,6 +13,7 @@ import type { ILink, ILinkProvider, ITerminalOptions } from '@xterm/xterm'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { sid } from '@tests/fakes/session-id'
 
 /**
  * xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal
@@ -105,7 +106,11 @@ const exited = { kind: 'exited', code: 0, beforeOutput: false, killed: false } a
 
 describe('TerminalPane: Hinweis zum Ende', () => {
   async function mounted(language: 'de' | 'en') {
-    const result = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true, language })
+    const result = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      attach: true,
+      language
+    })
     await flushPromises()
     return { ...result, terminal: xterm.instances[0]! }
   }
@@ -121,14 +126,14 @@ describe('TerminalPane: Hinweis zum Ende', () => {
     ['en', { ...exited, code: 1, beforeOutput: true }, 'The terminal could not be started (code 1).\r\n']
   ] as const)('zeigt es in der Sprache der App (%s: %o)', async (language, exit: PtyExit, text) => {
     const { wrapper, api, terminal } = await mounted(language)
-    api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit })
+    api.emitFor('terminal.exit', 'a', { sessionId: sid('a'), exit })
     expect(terminal.written[0]).toBe(text)
     wrapper.unmount()
   })
 
   it('schreibt zu einem gewöhnlichen Ende keinen Hinweis', async () => {
     const { wrapper, api, terminal } = await mounted('de')
-    api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit: exited })
+    api.emitFor('terminal.exit', 'a', { sessionId: sid('a'), exit: exited })
     expect(terminal.written).toEqual([])
     wrapper.unmount()
   })
@@ -136,17 +141,23 @@ describe('TerminalPane: Hinweis zum Ende', () => {
 
 describe('TerminalPane: Abbau (terminal/28)', () => {
   it('meldet beim Abbau das Ende seines attach', async () => {
-    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    const { wrapper, api } = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      attach: true
+    })
     await flushPromises()
     wrapper.unmount()
     expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a' })
   })
 
   it('zog es nach /clear zur neuen ID, nennt es diese', async () => {
-    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    const { wrapper, api } = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      attach: true
+    })
     await flushPromises()
     const store = useTerminalsStore()
-    store.add('a')
+    store.add(sid('a'))
     store.syncWithSessions([session({ id: 'b', replaces: ['a'], location: 'background' })])
     wrapper.unmount()
     expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', movedTo: 'b' })
@@ -159,7 +170,11 @@ describe('TerminalPane: Anhängen scheitert (sessions/50)', () => {
   async function failedWith(answer: () => AttachSessionResult): Promise<string[]> {
     const api = createFakeApi()
     api.answer(terminal.attach, answer)
-    const { wrapper } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true, api })
+    const { wrapper } = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      attach: true,
+      api
+    })
     const written = xterm.instances.at(-1)!.written
     // Das Anhängen wartet auf Schrift und Layout (`calmLayout`), dann auf die Antwort.
     await vi.waitFor(() => expect(written.join('')).toContain('Öffnen nicht möglich'))
@@ -182,7 +197,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/59)', () => {
   async function mounted(fullscreen: boolean, files: string[] = ['src/foo.ts']) {
     const api = createFakeApi()
     api.answer(explorer.existingFiles, (entries) => entries.map((entry) => (files.includes(entry) ? entry : null)))
-    const result = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen }, attach: true, api })
+    const result = mountWithApp(TerminalPane, { props: { sessionId: sid('a'), fullscreen }, attach: true, api })
     useEnvironmentStore().environment = { name: 'umgebung', path: 'C:\\umgebung' }
     const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     const reveal = vi.spyOn(useExplorerStore(), 'reveal')

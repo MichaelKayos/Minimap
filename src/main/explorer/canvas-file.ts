@@ -1,5 +1,5 @@
 /** Liest und schreibt die Datei einer Canvas. */
-import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import { fileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
@@ -85,7 +85,9 @@ export async function vaultRootOf(
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {
     const folder = parts.slice(0, depth)
-    if ((await files.kind(environmentPath, entryPath(...folder, '.obsidian'))) === 'folder') return entryPath(...folder)
+    const vault = childEntry(ROOT_ENTRY, ...folder)
+    if (vault !== undefined && (await files.kind(environmentPath, childEntry(vault, '.obsidian'))) === 'folder')
+      return vault
   }
-  return entryPath()
+  return ROOT_ENTRY
 }

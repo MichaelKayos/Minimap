@@ -2,7 +2,8 @@
  * Der eingebaute Satz Session-Vorlagen (Herkunft `builtin`, „Vorgabe“;
  * .scratch/session-templates/spec.md, „Vorgaben statt stiller Migration“):
  * sechs Startvorlagen, drei Vorlagen, die den Text aus `prompt`,
- * `featurePrompt` und `boardPrompt` der Workflow-Konfiguration übernehmen.
+ * `featurePrompt` und `boardPrompt` der Workflow-Konfiguration übernehmen,
+ * eine für die Session im Epic und vier für Sessions ohne Feature.
  * Er gilt für Einstiege, die keine Datei-Vorlage anbietet (`templatesFor`), und
  * ist die Quelle, die der Reiter „Vorlagen“ als Dateien anlegt
  * (`seedBuiltinTemplates`). Rein: ohne Dateien und ohne Oberfläche.
@@ -13,6 +14,8 @@
  * - Features (`new-feature`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`,
  *   `{{beschreibung}}`, `{{ticket}}`.
  * - Session im Feature (`feature-session`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`.
+ * - Session im Epic (`epic-session`, workflow-board/57): `{{name}}`, `{{epic}}`,
+ *   `{{beschreibung}}`, `{{features}}`.
  * - Session ohne Feature (`session`): nur `{{datei}}`, die Datei aus dem
  *   Explorer, sonst leer; ohne den Platzhalter steht sie am Anfang.
  * Vorlagen für mehrere Arten von Einstiegen (Grilling, Recherche) nutzen nur
@@ -48,6 +51,7 @@ export const builtinTemplateIds = [
   'ticket-bearbeiten',
   'feature-klaeren',
   'feature-testen',
+  'neue-session-epic',
   'idee-zu-feature',
   'worktree-vorbereiten',
   'grilling-ohne-ticket',
@@ -164,11 +168,23 @@ const free: Record<Language, Record<FreeId, Words>> = {
   }
 }
 
+/** Der Text der Vorlage für eine Session im Epic, je Sprache. */
+const epicWords: Record<Language, Words> = {
+  de: {
+    prompt:
+      'Wir arbeiten am Epic „{{name}}“. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.\n\n{{beschreibung}}Zum Epic gehören diese Features, jedes mit seinen Tickets unter <Ordner>/issues/:\n{{features}}\n\nEin Feature gehört zum Epic durch die Zeile epic: "{{epic}}" in der Frontmatter seiner spec.md.\n\nWarte auf meine nächste Nachricht.'
+  },
+  en: {
+    prompt:
+      'We are working on the epic "{{name}}". Read CLAUDE.md and docs/agents/issue-tracker.md first.\n\n{{description}}These features belong to the epic, each with its tickets under <folder>/issues/:\n{{features}}\n\nA feature belongs to the epic through the line epic: "{{epic}}" in the frontmatter of its spec.md.\n\nWait for my next message.'
+  }
+}
+
 /** Ein Text der Konfiguration, wenn dort einer steht, sonst die Vorgabe der Sprache. */
 const configured = (value: string | undefined, fallback: string): string => (value && value.trim() ? value : fallback)
 
 /**
- * Der eingebaute Satz in der Sprache der App (dreizehn Vorlagen, Herkunft
+ * Der eingebaute Satz in der Sprache der App (vierzehn Vorlagen, Herkunft
  * `builtin`, feste IDs, in der Folge von `builtinTemplateIds`).
  *
  * `source` ist die Workflow-Konfiguration: Aus ihr kommen die Spalte
@@ -230,6 +246,7 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
       },
       ['feature-session']
     ),
+    make('neue-session-epic', epicWords[language], ['epic-session'], ['epic-session']),
     // Session ohne Feature: keine ist Standard, der Hauptknopf startet ohne Vorlage.
     make('idee-zu-feature', free[language]['idee-zu-feature'], ['session']),
     make('worktree-vorbereiten', free[language]['worktree-vorbereiten'], ['session']),

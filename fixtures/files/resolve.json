@@ -1,5 +1,5 @@
 {
-  "$comment": "Ein Baum mit Verweisen nach innen, nach außen und ins Leere (technik/71). Pfade relativ zum Temp-Ordner, `env` ist die Umgebung. Je Fall das Ergebnis von `resolve` und von `checkReference` (`null`: abgelehnt). Ein Weg über einen Verweis nach draußen und zurück (`link-out/back/a.ts`) gilt, wenn der aufgelöste Ordner in der Umgebung liegt (technik/112): Benutzt wird genau das aufgelöste Ziel, nicht der Pfad, den der Aufrufer nannte; abgelehnt wird dagegen jedes `..`, das den Pfad, wie er dasteht, hinausführt. `skipOn`: Systeme, auf denen der Fall nicht gilt.",
+  "$comment": "Ein Baum mit Verweisen nach innen, nach außen und ins Leere (technik/71). Pfade relativ zum Temp-Ordner, `env` ist die Umgebung. Je Fall das Ergebnis von `resolve` (bei `entry` mit dem angenommenen Eintrag, technik/187) und von `checkReference` (`null`: abgelehnt). Ein Weg über einen Verweis nach draußen und zurück (`link-out/back/a.ts`) gilt, wenn der aufgelöste Ordner in der Umgebung liegt (technik/112): Benutzt wird genau das aufgelöste Ziel, nicht der Pfad, den der Aufrufer nannte; abgelehnt wird dagegen jedes `..`, das den Pfad, wie er dasteht, hinausführt. `skipOn`: Systeme, auf denen der Fall nicht gilt.",
   "tree": [
     { "path": "env/src/a.ts", "kind": "file" },
     { "path": "env/src/tief", "kind": "folder" },
@@ -15,30 +15,30 @@
     { "path": "env/link-out-file", "kind": "link", "to": "out/secret.txt", "type": "file" }
   ],
   "cases": [
-    { "entry": "src/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "src/a.ts" },
-    { "entry": "src", "resolve": { "kind": "entry", "path": "env/src", "target": "env/src" }, "reference": "src" },
-    { "entry": "src/tief", "resolve": { "kind": "entry", "path": "env/src/tief", "target": "env/src/tief" }, "reference": "src/tief" },
+    { "entry": "src/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts", "entry": "src/a.ts" }, "reference": "src/a.ts" },
+    { "entry": "src", "resolve": { "kind": "entry", "path": "env/src", "target": "env/src", "entry": "src" }, "reference": "src" },
+    { "entry": "src/tief", "resolve": { "kind": "entry", "path": "env/src/tief", "target": "env/src/tief", "entry": "src/tief" }, "reference": "src/tief" },
     { "entry": "", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": ".", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "src/..", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "../out/secret.txt", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "src/../../out", "resolve": { "kind": "outside" }, "reference": null },
-    { "entry": "link-in", "resolve": { "kind": "entry", "path": "env/link-in", "target": "env/src" }, "reference": "link-in" },
-    { "entry": "link-in/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "link-in/a.ts" },
+    { "entry": "link-in", "resolve": { "kind": "entry", "path": "env/link-in", "target": "env/src", "entry": "link-in" }, "reference": "link-in" },
+    { "entry": "link-in/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts", "entry": "link-in/a.ts" }, "reference": "link-in/a.ts" },
     { "entry": "link-in/neu.txt", "resolve": { "kind": "absent", "path": "env/src/neu.txt" }, "reference": "link-in/neu.txt" },
     { "entry": "link-out", "resolve": { "kind": "link", "path": "env/link-out", "to": "outside" }, "reference": null },
     { "entry": "link-out/secret.txt", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "link-out/neu.txt", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "link-out/fehlt/neu.txt", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": null },
-    { "entry": "link-out/back/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "link-out/back/a.ts" },
-    { "entry": "self", "resolve": { "kind": "entry", "path": "env/self", "target": "env" }, "reference": "self" },
-    { "entry": "self/src/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "self/src/a.ts" },
+    { "entry": "link-out/back/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts", "entry": "link-out/back/a.ts" }, "reference": "link-out/back/a.ts" },
+    { "entry": "self", "resolve": { "kind": "entry", "path": "env/self", "target": "env", "entry": "self" }, "reference": "self" },
+    { "entry": "self/src/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts", "entry": "self/src/a.ts" }, "reference": "self/src/a.ts" },
     { "entry": "broken", "resolve": { "kind": "link", "path": "env/broken", "to": "missing" }, "reference": null },
     { "entry": "broken-out", "resolve": { "kind": "link", "path": "env/broken-out", "to": "missing" }, "reference": null },
     { "entry": "neu.txt", "resolve": { "kind": "absent", "path": "env/neu.txt" }, "reference": "neu.txt" },
     { "entry": "fehlt/neu.txt", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": "fehlt/neu.txt" },
     { "entry": "src/a.ts/x", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": "src/a.ts/x", "skipOn": ["win32"] },
-    { "entry": "link-file", "resolve": { "kind": "entry", "path": "env/link-file", "target": "env/src/a.ts" }, "reference": "link-file" },
+    { "entry": "link-file", "resolve": { "kind": "entry", "path": "env/link-file", "target": "env/src/a.ts", "entry": "link-file" }, "reference": "link-file" },
     { "entry": "link-out-file", "resolve": { "kind": "link", "path": "env/link-out-file", "to": "outside" }, "reference": null }
   ]
 }

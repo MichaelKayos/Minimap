@@ -2173,6 +2173,124 @@
           "effects": []
         }
       ]
+    },
+    {
+      "note": "Neuladen (terminal/48): Die Reservierung des Fensters endet wie beim Schließen, seine Shell bleibt mit Frist; beim Schließen endet sie",
+      "steps": [
+        {
+          "event": {
+            "type": "start-begin",
+            "start": 1,
+            "owner": 1,
+            "environment": "/u",
+            "platform": "posix"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "start-done",
+            "start": 1,
+            "session": {
+              "id": "neu",
+              "attachId": "kn"
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "shell-open",
+              "owner": 1,
+              "shellId": "a",
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "terminal",
+            "event": {
+              "type": "started",
+              "pty": 1
+            }
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1,
+            "reload": true
+          },
+          "effects": [
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "reconnect",
+              "ms": 60000
+            },
+            {
+              "kind": "shell-away",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach-begin",
+            "attempt": 2,
+            "sessionId": "neu",
+            "owner": 2,
+            "environment": "/u"
+          },
+          "effects": [
+            {
+              "kind": "look-up",
+              "attempt": 2
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "window-gone",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "reconnect"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

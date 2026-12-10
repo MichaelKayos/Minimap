@@ -1,10 +1,15 @@
+import { flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import { de } from '@src/shared/i18n/de'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.vue'
+import { sid } from '@tests/fakes/session-id'
 
 const sessions = [
   session({ id: 'here', title: 'Hier offen', location: 'app', status: 'free' }),
@@ -13,17 +18,28 @@ const sessions = [
   session({ id: 'lost', title: 'Ort offen' })
 ]
 
-function mountPicker(list = sessions) {
+function mountPicker(list = sessions, options: { mode?: 'beside' | 'into'; claude?: ClaudeStatus } = {}) {
   const pinia = createPinia()
   void useViewStore(pinia).navigate({
     type: 'restore',
-    view: openView({ kind: 'session', id: 'here', reading: false })
+    view: openView({ kind: 'session', id: sid('here'), reading: false })
   })
   const drag = useDragStore(pinia)
-  drag.openPicker()
-  const mounted = mountWithApp(SessionPicker, { props: { sessions: list }, pinia, attach: true })
+  drag.openPicker(undefined, options.mode)
+  const mounted = mountWithApp(SessionPicker, {
+    props: { sessions: list },
+    pinia,
+    attach: true,
+    ...(options.claude && { api: { app: { claudeStatus: () => Promise.resolve(options.claude!) } } })
+  })
   return { ...mounted, drag }
 }
+
+const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
+const newCard = (wrapper: ReturnType<typeof mountPicker>['wrapper'], what: 'session' | 'shell') =>
+  wrapper.get(`[data-new="${what}"]`)
+const edges = ['left', 'right', 'top', 'bottom'] as const
+const arrows = { left: 'ArrowLeft', right: 'ArrowRight', top: 'ArrowUp', bottom: 'ArrowDown' } as const
 
 const card = (wrapper: ReturnType<typeof mountPicker>['wrapper'], id: string) => wrapper.get(`[data-session="${id}"]`)
 const sideButtons = (wrapper: ReturnType<typeof mountPicker>['wrapper']) =>
@@ -39,7 +55,7 @@ describe('SessionPicker', () => {
     expect(popup.attributes('aria-modal')).toBe('true')
     expect(wrapper.get(`#${popup.attributes('aria-labelledby')}`).text()).toBe('Session daneben öffnen')
     expect(wrapper.find('.hint').exists()).toBe(false)
-    expect(wrapper.findAll('article.card').map((card) => card.attributes('data-session'))).toEqual([
+    expect(wrapper.findAll('article.card[data-session]').map((card) => card.attributes('data-session'))).toEqual([
       'other',
       'second',
       'here',
@@ -58,20 +74,31 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('sagt, wenn keine Session wählbar ist, statt gesperrte Seiten zu zeigen', () => {
-    const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
+  it('sagt für ein leeres Feld, wenn keine Session wählbar ist, statt gesperrte Knöpfe zu zeigen', () => {
+    const { wrapper } = mountPicker([sessions[0]!, sessions[3]!], { mode: 'into' })
     expect(wrapper.get('.selection').text()).toBe('Keine andere Session zum Öffnen.')
     expect(sideButtons(wrapper)).toHaveLength(0)
     expect(wrapper.get('button.cancel').text()).toBe('Schließen Esc')
     wrapper.unmount()
   })
 
-  it('wählt die einzige wählbare Session gleich', async () => {
-    const { wrapper } = mountPicker([sessions[0]!, sessions[1]!])
+  it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/56)', () => {
+    const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
+    expect(wrapper.get('.selection').text()).toBe('')
+    expect(sideButtons(wrapper)).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('wählt für ein leeres Feld die einzige wählbare Session gleich; daneben nicht (terminal/56)', async () => {
+    const { wrapper } = mountPicker([sessions[0]!, sessions[1]!], { mode: 'into' })
     await wrapper.vm.$nextTick()
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
     wrapper.unmount()
+    const beside = mountPicker([sessions[0]!, sessions[1]!]).wrapper
+    await beside.vm.$nextTick()
+    expect(card(beside, 'other').attributes('aria-pressed')).toBe('false')
+    beside.unmount()
   })
 
   it('legt die gewählte Session mit den Pfeiltasten an eine Seite', async () => {
@@ -90,10 +117,119 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('sagt, wenn keine Session da ist', () => {
+  it('zeigt vor allen Sessions „Neue Session“ und „Neues Terminal“, mit Zeichen und ohne Angaben (terminal/56)', () => {
+    const { wrapper } = mountPicker()
+    const cards = wrapper.findAll('article.card')
+    expect(cards).toHaveLength(6)
+    expect(cards.slice(0, 2).map((card) => [card.attributes('data-new'), card.text()])).toEqual([
+      ['session', 'Neue Session'],
+      ['shell', 'Neues Terminal']
+    ])
+    expect(cards.slice(0, 2).every((card) => card.find('svg').exists() && !card.find('.facts').exists())).toBe(true)
+    expect(newCard(wrapper, 'session').attributes('title')).toBe('Neue Session')
+    expect(newCard(wrapper, 'shell').attributes('draggable')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('ohne Session stehen nur die beiden neuen Karten da, ohne „Keine Session verfügbar.“', () => {
     const { wrapper } = mountPicker([])
+    expect(wrapper.findAll('article.card').map((card) => card.attributes('data-new'))).toEqual(['session', 'shell'])
+    expect(wrapper.text()).not.toContain('Keine Session verfügbar.')
+    wrapper.unmount()
+  })
+
+  it('für ein leeres Feld bleibt alles, wie es war: keine neuen Karten, und es sagt, wenn keine Session da ist', () => {
+    const { wrapper } = mountPicker([], { mode: 'into' })
+    expect(wrapper.find('[data-new]').exists()).toBe(false)
+    expect(wrapper.get('#session-picker-heading').text()).toBe('Session für das leere Feld')
     expect(wrapper.text()).toContain('Keine Session verfügbar.')
     wrapper.unmount()
+  })
+
+  it('wählt eine neue Karte und gibt alle Seiten frei', async () => {
+    const { wrapper } = mountPicker()
+    await newCard(wrapper, 'shell').trigger('click')
+    expect(newCard(wrapper, 'shell').attributes('aria-pressed')).toBe('true')
+    expect(newCard(wrapper, 'session').attributes('aria-pressed')).toBe('false')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
+    // Eine Session danach zu wählen, ersetzt die Wahl.
+    await card(wrapper, 'other').trigger('click')
+    expect(newCard(wrapper, 'shell').attributes('aria-pressed')).toBe('false')
+    await newCard(wrapper, 'session').trigger('keydown', { key: 'Enter' })
+    expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it.each(['session', 'shell'] as const)('öffnet „%s“ an jeder Seite, mit Knopf und mit Pfeiltaste', async (what) => {
+    for (const edge of edges) {
+      for (const by of ['button', 'arrow'] as const) {
+        const { wrapper } = mountPicker()
+        const open = vi.spyOn(useDragStore(), 'chooseNewAtEdge').mockImplementation(() => undefined)
+        await newCard(wrapper, what).trigger('click')
+        if (by === 'button') await wrapper.get(`.placement button[data-edge="${edge}"]`).trigger('click')
+        else window.dispatchEvent(new KeyboardEvent('keydown', { key: arrows[edge], cancelable: true }))
+        expect(open).toHaveBeenCalledExactlyOnceWith(edge, what)
+        wrapper.unmount()
+      }
+    }
+  })
+
+  it('die Pfeiltasten wählen die Seite auch für eine Session, aber erst, wenn etwas gewählt ist', async () => {
+    const { wrapper } = mountPicker()
+    const open = vi.spyOn(useDragStore(), 'chooseSessionAtEdge').mockImplementation(() => undefined)
+    const early = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })
+    window.dispatchEvent(early)
+    expect(early.defaultPrevented).toBe(false)
+    await card(wrapper, 'other').trigger('click')
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })
+    window.dispatchEvent(arrow)
+    expect(arrow.defaultPrevented).toBe(true)
+    expect(open).toHaveBeenCalledExactlyOnceWith('bottom', 'other')
+    wrapper.unmount()
+  })
+
+  it('ohne Claude Code ist „Neue Session“ gesperrt wie im Raster, „Neues Terminal“ bleibt an', async () => {
+    const { wrapper, api } = mountPicker(sessions, { claude: failed })
+    useStartupStore().follow()
+    await flushPromises()
+    const blocked = newCard(wrapper, 'session')
+    expect(blocked.attributes('aria-disabled')).toBe('true')
+    expect(blocked.attributes('draggable')).toBe('false')
+    expect(blocked.attributes('tabindex')).toBe('-1')
+    expect(blocked.attributes('title')).toBe(de.environment.background.claudeUnavailable)
+    await blocked.trigger('click')
+    expect(blocked.attributes('aria-pressed')).toBe('false')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
+    const refused = { setData: vi.fn(), effectAllowed: '' }
+    const event = new Event('dragstart', { cancelable: true, bubbles: true })
+    Object.assign(event, { dataTransfer: refused })
+    blocked.element.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(refused.setData).not.toHaveBeenCalled()
+    expect(api.newSession.start).not.toHaveBeenCalled()
+
+    const shell = newCard(wrapper, 'shell')
+    expect(shell.attributes('aria-disabled')).toBe('false')
+    await shell.trigger('click')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('lässt eine neue Karte ziehen: mit eigener Marke, das Popup wird danach unsichtbar', async () => {
+    vi.useFakeTimers()
+    try {
+      const { wrapper, drag } = mountPicker()
+      const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+      await newCard(wrapper, 'shell').trigger('dragstart', { dataTransfer })
+      expect(dataTransfer.setData).toHaveBeenCalledExactlyOnceWith('application/x-minimap-new', expect.any(String))
+      expect(dataTransfer.effectAllowed).toBe('move')
+      vi.runAllTimers()
+      expect(drag.picker).toBe('dragging')
+      expect(drag.dragging).toBe('session')
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('graut die schon offene Session aus: aria-disabled, nicht ziehbar, nicht fokussierbar, Grund im Titel', () => {

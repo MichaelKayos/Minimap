@@ -36,6 +36,8 @@ export async function showEntryMenu(
 ): Promise<void> {
   const { files, host, system } = parts
   const found = await resolveEntry(files, environmentPath, entry)
+  // Ob es ein Ordner ist, entscheidet der Hauptprozess, nicht die Oberfläche (terminal/46).
+  const folder = !!found && (await files.kind(environmentPath, entry)) === 'folder'
   if (!found || contents.isDestroyed()) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
@@ -57,6 +59,8 @@ export async function showEntryMenu(
   const actions: { [id in EntryMenuCommandId]: () => void } = {
     'entry-insert': () => answer(explorer.insertChosen),
     'entry-new-session': () => answer(explorer.newSessionChosen),
+    // Den Ordner prüft `shell.open` noch einmal: Die Oberfläche schickt ihn zurück.
+    'entry-terminal-here': () => answer(explorer.terminalChosen),
     // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
     'entry-activate': () => answer(explorer.activateChosen),
     'entry-beside': () => beside('right'),
@@ -82,7 +86,8 @@ export async function showEntryMenu(
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),
-      canOpenDefault: !!found.target
+      canOpenDefault: !!found.target,
+      folder
     })
   )
   if (chosen) actions[chosen]()
