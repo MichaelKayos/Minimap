@@ -450,31 +450,31 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
 
-| Maß | Heute | Ziel | Paket |
-|---|---|---|---|
-| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 |
-| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 |
-| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 |
-| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 |
-| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 |
-| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 |
-| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 |
-| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 |
-| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 |
-| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 |
-| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 |
-| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 |
-| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 |
-| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 |
-| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 |
-| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 |
-| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 |
-| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 |
-| `.ssr.test.ts` | 31 | fällt nur | 4.10 |
-| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 |
-| Oberfläche geladen über | `file://` | `app://` | 5.1 |
-| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 |
+| Maß | Heute | Ziel | Paket | Nach Welle 3 |
+|---|---|---|---|---|
+| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 | 0 |
+| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 | 1 (`Scope`), 234 Zeilen |
+| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 | 0 |
+| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 | 399 Zeilen (größte unter `terminal/`) |
+| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 | 0 |
+| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 | 26, davon 18 Abweichler mit Namen im Lint-Test |
+| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) |
+| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 |
+| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) |
+| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – |
+| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | – |
+| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – |
+| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | – |
+| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | – |
+| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | – |
+| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | – |
+| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | – |
+| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | – |
+| `.ssr.test.ts` | 31 | fällt nur | 4.10 | – |
+| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | – |
+| Oberfläche geladen über | `file://` | `app://` | 5.1 | – |
+| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
@@ -945,3 +945,39 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 
 **Für die Release-Notes:** `environments.json` verliert unbekannte Schlüssel beim Schreiben; Überschreiben im Editor über 1 MB scheitert jetzt mit einer Meldung.
 
+
+## Stand nach Welle 3 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** technik/177 (3.2), sessions/49 (3.3), technik/175 (3.4), sessions/50 (3.5), codebase-quality/82 (3.6), codebase-quality/80 (3.8), codebase-quality/81 (3.9), technik/176 (3.10), dazu technik/167 (Kriterium 2 über sessions/49). `npm run check` grün (522 Testdateien, 5911 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund (nach Tests für `useTicketNextStep.primary`, das der Umzug nach `composables/` für fallow neu machte), Standards- und Spec-Review durch. CI auf PR 20: CI_LINKS.
+
+**In ihrer Spalte, mit Notiz:**
+- dateien/31 (3.1): Kriterium 3 nicht wörtlich, der Satz für `read-only` ist neu (siehe unten).
+- codebase-quality/83 (3.7): `eslint.config.js` hat 466 statt unter 450 Zeilen. Nach dem Paket waren es 448; die Regeln aus 3.9 und dem Review (tiefe Importe in Tests, Aliase im Quelltext verboten) kamen dazu.
+- terminal/23 und terminal/26: je ein Kriterium, das nur ein Mensch prüfen kann (E2E-Stufe `fake` von Hand; Schreibmarke unter Windows), jetzt `ready-for-human`.
+
+**Umnummeriert:** Der PR-Zweig hatte dieselben Nummern vergeben. technik/174 heißt jetzt technik/177, codebase-quality/78 heißt 82, codebase-quality/79 heißt 83. Die Branchnamen in alten Kommentaren (`pol/technik-174`, `pol/codebase-quality-79`) bleiben.
+
+**Zusammengeführt vom PR-Zweig:** Felder (app-rahmen/36 bis 48, 44 Commits) und Terminal-Arbeit (terminal/35, Shell-Tickets jetzt terminal/41 bis 49). Neue Dateien unter `shell/` liegen nach der Ordnerregel in `frame/`. Der Checkout-Wächter (app-rahmen/48) ist jetzt eine Fabrik `createCheckoutWatch()`, weil `new WindowPart` auf Modulebene verboten ist. Drei E2E-Fälle aus app-rahmen/41, 43 und 44 waren auf CI nie grün: Bei 1024 × 684 blendet die Vorschau die Pfadzeile mit „ungespeichert ·“ aus. Sie prüfen jetzt das `*` am Dateinamen.
+
+**Abweichungen vom Plan:**
+- 3.2: eine Klasse `Scope<O>` statt einer Funktion `createScope`; `Lifecycle` und `WindowScope` erben davon. Die gemeinsame Suite liegt unter `tests/unit/main/lifecycle/`; die Fälle mit dem Lebenszyklus stehen in `tests/unit/main/app/lifecycle.test.ts` (fallow erlaubt dem Spiegel von `lifecycle/` keinen Import aus `app/`).
+- 3.3: `follow` hat eine Ergänzung, `now()`.
+- 3.5: `terminal.attach` und `sessions.stop` haben eine neue Form im Vertrag (`{ ok: true; attached }` bzw. `{ ok: true; stopped }` oder `{ ok: false; failure }`). Umbenennen gibt alle erwartbaren Fälle als `Failure` zurück, nicht nur `busy`. `Failure | undefined` ist als interne Form im Hauptprozess dokumentiert.
+- 3.8: über den Plan hinaus `shell/` aufgeteilt (`frame/`, `menus/`, `errors/`, `util/`) und `components/ui/` angelegt. Die geschärfte Zeile zu `src/shared/` ist nicht erneut mit einem Unteragenten geprobt.
+- 3.9: neben `@src` auch `@tests` und `@fixtures`, sonst wäre Kriterium 1 nicht erfüllbar. Die Regel gilt auch für `.mjs`/`.cjs` unter `tests/`; im Quelltext sind die Aliase verboten (electron-vite kennt sie nicht).
+- 3.10: `BoardWrite.board` heißt jetzt `state`.
+
+**Was sich am Verhalten geändert hat:**
+- Speichern einer schreibgeschützten Datei meldet jetzt „Die Datei oder das Laufwerk ist schreibgeschützt.“ (vorher zwei Sätze für Datei und Laufwerk); `update` prüft selbst (dateien/31).
+- Die Sessionliste wird erst für alle Fenster gelesen, dann geschickt; nach dem Schließen wird nichts mehr geschickt (sessions/49).
+- Anhängen und Beenden melden „beschäftigt“ als Ergebnis; an der Oberfläche derselbe Text (sessions/50).
+
+**Offen für das Interview nach Welle 5:**
+- `eslint.config.js`: Ziel 450 aufgeben, auf 470 setzen, oder weiter verdichten?
+- dateien/31: Gilt der neue gemeinsame Satz für `read-only`?
+- Unter Windows ist der Fall „schreibgeschützt“ der Konformität übersprungen und nicht geprüft.
+- Soll die E2E-Suite das Fenster fest auf das CI-Maß (1024 × 684) setzen, damit solche Fehler schon lokal auffallen?
+- `status-menu-keys.test.ts` spiegelt `src/` nicht (für 4.10).
+- Aus dem Standards-Review nicht behoben: Die `create*Watch`-Fabriken bekommen `files`, `scopeOf` und `log` bei jedem Aufruf statt beim Bau (Datenklumpen, bis zu 8 Parameter). Das passt zu Welle 4.
+
+**Für die Release-Notes:** neuer Satz bei schreibgeschützten Dateien; die Sessionliste erreicht alle Fenster nach einem gemeinsamen Lesen.

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 50: `Failed('busy')` wird ein Ergebnis
 
 **What to build:** Failed('busy') wird ein Ergebnis.
@@ -16,9 +19,9 @@ Bezug: Smell aus dem Standards-Review nach Welle 2; Muster aus 2.12 (technik/173
 
 ## Abnahmekriterien
 
-- [ ] Kein `Failed('busy'` in `src` (Suche).
-- [ ] Je Stelle ein Test, der das Ergebnis prüft statt einer Ausnahme; die Oberfläche zeigt denselben Text (ein Test der Oberfläche für das Umbenennen).
-- [ ] E2E `19-umbenennen` und `07-terminal-anhaengen` unverändert grün.
+- [x] Kein `Failed('busy'` in `src` (Suche).
+- [x] Je Stelle ein Test, der das Ergebnis prüft statt einer Ausnahme; die Oberfläche zeigt denselben Text (ein Test der Oberfläche für das Umbenennen).
+- [x] E2E `19-umbenennen` und `07-terminal-anhaengen` unverändert grün.
 
 ## Comments
 
@@ -35,3 +38,4 @@ Bezug: Smell aus dem Standards-Review nach Welle 2; Muster aus 2.12 (technik/173
 - 2026-12-10, Nach Review Welle 3: `typeRename` und `renameEnded` in `src/main/rename/index.ts` liefern jetzt alle erwartbaren Fälle als `Failure` (`not-running`, `not-ready`), `renameSession` ebenso `invalid-input` und `gone`; neuer Helfer `fail(kind, message)`. `try/catch` bleibt nur für Unerwartetes (etwa `writeTitle` aus dem Agent SDK). Meldungen und Arten unverändert; die Tests unter `tests/unit/main/rename/` prüften schon das Ergebnis (35 grün, ohne Änderung).
 - 2026-12-10, Nach Review Welle 3: Die Form `Failure | undefined` (`closeTerminal`, Schritte in `rename/`) ist in `docs/architecture.md` („Fehler und Ergebnisse“) als erlaubte interne Form im Hauptprozess genannt; nach außen `{ ok, failure }`. Nicht vereinheitlicht: `closeTerminal` wird von `quit/stop.ts` gelesen, ein Umbau auf `{ ok }` hätte zwei Module und ihre Tests berührt, ohne etwas an der Grenze zu ändern.
 - 2026-12-10, Nach Review Welle 3: Kommentar an `notStopped` in `src/main/quit/stop-from-window.ts` berichtigt („aus einem Fenster“: Der Zustand gilt je Prozess).
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

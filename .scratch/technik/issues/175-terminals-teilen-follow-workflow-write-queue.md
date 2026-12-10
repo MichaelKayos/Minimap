@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 175: `terminals.ts` teilen; `followWorkflow` nach `workflow/`; `write-queue.ts` umbenennen; Bündel der Schreiber als Objekt
 
 **What to build:** terminals.ts teilen; followWorkflow nach workflow/; write-queue.ts umbenennen; Bündel der Schreiber als Objekt.
@@ -18,11 +21,11 @@ Bezug: Smells aus dem Standards-Review nach Welle 2. **Was:** Drei Umzüge und e
 
 ## Abnahmekriterien
 
-- [ ] Keine Datei unter `src/main/terminal/` über 400 Zeilen; jede nennt ihre Aufgabe im Kopfkommentar.
-- [ ] `ipc/routes/workflow.ts` enthält keine Schleife und keinen Zustand mehr.
-- [ ] Keine Datei `write-queue.ts`; die Tests ziehen gespiegelt mit und ändern sich nur in den Importen.
-- [ ] `write-sunset.ts` und `write-spec.ts` reichen das Bündel als ein Objekt weiter; Zahl der Parameter vorher und nachher im Ticket.
-- [ ] `tests/unit/main/terminal/` und die Fälle aus `fixtures/session-access/` laufen ohne inhaltliche Änderung grün.
+- [x] Keine Datei unter `src/main/terminal/` über 400 Zeilen; jede nennt ihre Aufgabe im Kopfkommentar.
+- [x] `ipc/routes/workflow.ts` enthält keine Schleife und keinen Zustand mehr.
+- [x] Keine Datei `write-queue.ts`; die Tests ziehen gespiegelt mit und ändern sich nur in den Importen.
+- [x] `write-sunset.ts` und `write-spec.ts` reichen das Bündel als ein Objekt weiter; Zahl der Parameter vorher und nachher im Ticket.
+- [x] `tests/unit/main/terminal/` und die Fälle aus `fixtures/session-access/` laufen ohne inhaltliche Änderung grün.
 
 ## Comments
 
@@ -37,3 +40,4 @@ Bezug: Smells aus dem Standards-Review nach Welle 2. **Was:** Drei Umzüge und e
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run build`, `npm run budget` (Exit 0); `npx vitest run --project node` über `tests/unit/main/{terminal,app,workflow,ipc/routes,quit,sessions,rename}` und `tests/unit/shared/sessions` nach dem Merge: 52 Dateien, 553 grün, 9 übersprungen (die Windows-Fälle, wie zuvor); `vitest --changed feature/fundament` (node, dom, ssr) vor dem Merge: 34 Dateien, 564 grün, 13 übersprungen; `--project lint` für `kein-zustand-auf-modulebene`, `ordner-des-hauptprozesses`, `unterdrueckungen`, `grenzen`, `richtungen`: grün; `fallow architecture --cycles`, `--boundaries` (beide Konfigurationen), `dead-code`: keine Befunde; `npm run quality:change -- --base feature/fundament`: keine neuen Befunde (CRAP ohne Abdeckung geschätzt).
   - **Nicht geprüft:** `npm run check` (volle Tests mit Abdeckung), E2E, echte App mit Terminals und Umbenennen.
 - 2026-12-10, Nach Review Welle 3: Berichtigung der Parametersummen oben (Bündel als Objekt): In `write-spec.ts` und `write-sunset.ts` zusammen vorher 56, nachher 42 (nicht 55 → 41); ohne die drei Einstiege 38 → 24 (nicht 37 → 23). Vorher fehlte `featureOutcome` in der Zählung. `src/main/terminal/terminal-timings.ts` hat einen Kopfkommentar zur Aufgabe der Datei.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

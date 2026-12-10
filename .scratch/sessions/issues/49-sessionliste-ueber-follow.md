@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 49: Die Sessionliste folgt über `follow`/`poll`
 
 **What to build:** Die Sessionliste folgt über follow/poll.
@@ -14,10 +17,10 @@ Bezug: Entscheidung vom 10. Dezember 2026; technik/167, Kriterium 2. **Was:** Da
 
 ## Abnahmekriterien
 
-- [ ] In `src/main/sessions/` kein eigener Zeitgeber für das Schicken der Liste (Suche nach `setTimeout` für `push`).
-- [ ] Ein Leistungsvertrag mit falscher Uhr zählt die Sendungen je Änderung, vorher und nachher im Ticket.
-- [ ] Die vorhandenen Tests der Sessionliste und E2E `05-raster-und-terminal` laufen unverändert grün.
-- [ ] technik/167 Kriterium 2 ist erfüllt; das Ticket geht mit dieser Welle in die Prüfspalte.
+- [x] In `src/main/sessions/` kein eigener Zeitgeber für das Schicken der Liste (Suche nach `setTimeout` für `push`).
+- [x] Ein Leistungsvertrag mit falscher Uhr zählt die Sendungen je Änderung, vorher und nachher im Ticket.
+- [x] Die vorhandenen Tests der Sessionliste und E2E `05-raster-und-terminal` laufen unverändert grün.
+- [x] technik/167 Kriterium 2 ist erfüllt; das Ticket geht mit dieser Welle in die Prüfspalte.
 
 ## Comments
 
@@ -33,3 +36,4 @@ Bezug: Entscheidung vom 10. Dezember 2026; technik/167, Kriterium 2. **Was:** Da
   - **Abweichungen:** Gelesen wird jetzt erst für alle Fenster, dann geschickt (vorher abwechselnd je Fenster); ein Fenster, das dazwischen zugeht, wird beim Schicken übersprungen wie vorher. Nach `dispose` meldet ein laufendes Lesen nichts mehr (vorher schickte es noch), und `pushNow` nach `dispose` liest nicht mehr.
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run check:fast` (12 Dateien, 133 Tests grün), `npx vitest run --project node tests/unit/main/sessions tests/unit/shared/util/follow.test.ts tests/unit/main/quit tests/unit/main/ipc/routes/sessions.test.ts` (grün), E2E `05-raster-und-terminal` allein (`MINIMAP_E2E_GREP=05-raster-und-terminal npm run test:e2e -- --stage=fake`: 15 von 15 bestanden), `npm run quality:change -- --base feature/fundament` (keine Befunde in den 7 geänderten Dateien; CRAP ohne Abdeckung geschätzt).
   - **Nicht geprüft:** `npm run check` (Abdeckung, Budget), die übrige E2E-Suite, die App von Hand (Sessionliste in mehreren Fenstern, Startseite), Windows und macOS.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

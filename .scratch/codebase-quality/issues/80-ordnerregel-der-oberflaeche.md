@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 80: Ordnerregel der Oberfläche aufschreiben und anwenden
 
 **What to build:** Ordnerregel der Oberfläche aufschreiben und anwenden.
@@ -14,9 +17,9 @@ Bezug: Ausblick 3.10; Review 6, 7; „Stand nach Welle 0“ (reine Module import
 
 ## Abnahmekriterien
 
-- [ ] Ein Unteragent ohne Vorwissen ordnet zehn genannte Dateien nur nach der Regel dem richtigen Ordner zu.
-- [ ] Reine Module unter `components/`: null; fallow und ESLint prüfen die Schichten nach demselben Modell.
-- [ ] Reine Umzüge: kein Verhalten geändert, ein Commit je Schritt; `npm run budget` unverändert.
+- [x] Ein Unteragent ohne Vorwissen ordnet zehn genannte Dateien nur nach der Regel dem richtigen Ordner zu.
+- [x] Reine Module unter `components/`: null; fallow und ESLint prüfen die Schichten nach demselben Modell.
+- [x] Reine Umzüge: kein Verhalten geändert, ein Commit je Schritt; `npm run budget` unverändert.
 
 ## Comments
 
@@ -51,3 +54,4 @@ Bezug: Ausblick 3.10; Review 6, 7; „Stand nach Welle 0“ (reine Module import
   **Nicht geprüft:** `npm run check`, voller `npm test` mit Abdeckung, E2E (Regeln der Welle). `npm run lint` als Ganzes wurde zweimal vom System beendet (Speicher, andere Agenten liefen); ESLint lief darum in Teilen über die geänderten Ordner, siehe oben.
 
   **Abweichungen vom Plan:** Über den Plan hinaus verschoben, weil die Regel es so verlangt: `MarkedText.vue`, `FileSearch.vue`, `FolderSearch.vue`, `StartSteps.vue` und die Logik von `ReadingView` (`reading.ts`, `message-markdown.ts`) in den Bereich ihrer Logik; `editor-session.ts` nach `composables/`, weil es reaktiv ist. Der Rest von `shell/` heißt `frame/`, damit Komponenten und Logik eines Bereichs gleich heißen. Die Sprache bleibt ein Composable, das reine Module importieren dürfen; die Regel sagt warum, eine eigene Zone prüft es. ADR 0010 sagt „Module neben der Komponente“; die Regel ersetzt das durch „im Ordner des Bereichs“; die ADR selbst ist unverändert.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

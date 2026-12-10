@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ## Was passiert
 
@@ -37,7 +37,7 @@ Ein Filter in der Ausgabe des Hauptprozesses (`src/shared/terminal-output.ts`, i
 - [x] Ein Test stellt das Bild aus der Messung nach (Verbergen mit dem Bild, Zeigen 100 ms später) und läuft nach der Behebung durch: Die Schreibmarke wird nie verborgen.
 - [x] Verbirgt das Programm die Marke länger als 150 ms, kommt das Verbergen an.
 - [x] Die Ausgabe selbst wartet nicht: Text geht im selben Aufruf weiter.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 - [ ] In der App unter Windows nachgesehen: Die Marke steht beim Tippen ruhig.
 
 ## Comments
@@ -49,3 +49,4 @@ Ein Filter in der Ausgabe des Hauptprozesses (`src/shared/terminal-output.ts`, i
 - Grenzen: Mit dem eingebauten ConPTY (nur, wenn das mitgelieferte fehlt) endet das Bild nicht an der Stelle der Marke; die Position kommt erst mit dem Zeigen. Dort steht die Marke jetzt 100 ms am Ende der Statuszeile, statt verborgen zu sein. Eine über zwei Stücke geteilte Folge geht unverändert durch (wie vorher). `start-terminal.ts` (Terminal für eine neue Session) hat den Filter nicht.
 - Frage an den Nutzer: Ohne `cursorBlink` steht die Marke jetzt ruhig, sie blinkt nicht. Soll sie regelmäßig blinken (`cursorBlink: true` in `terminal-look.ts`)?
 - 2026-12-09, Antwort: ja, und auch das Terminal für eine neue Session filtern. Umgesetzt: `terminalLookFor` setzt `cursorBlink`, außer bei `prefers-reduced-motion: reduce` (eigene Entscheidung, passend zu „ruhig statt aufdringlich“ in `PRODUCT.md`). `start-terminal.ts` filtert jetzt die Ausgabe ans Fenster; das Ergebnis (`stdout`, daraus liest die App die ID) bleibt ungefiltert. Tests in `terminal-look.test.ts` und `start-terminal.test.ts`. `npm run check`: wie oben nur die zwei vorbestehenden Fehler in `claude-cli.test.ts`.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien). Offen ist nur der Blick unter Windows (Marke beim Tippen ruhig); das kann nur ein Mensch. Status `ready-for-human`.
