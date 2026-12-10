@@ -20,3 +20,15 @@ Plan: [spec.md](../spec.md), Abschnitt „Tickets und Board“.
 - [ ] Unit-Tests für die Auswahl der Fassung und das Ziel des Schreibens.
 
 ## Comments
+
+**Entscheidung: welche Fassung gilt, auch bei zwei Worktrees** (2026-12-10, Umsetzung)
+
+„Unterscheidet sich vom Hauptordner“ allein taugt nicht: Ein Worktree trägt eine ganze Kopie von `.scratch`, und nach jedem Schreiben im Hauptordner wiche jede alte Kopie ab; die Karte spränge auf den alten Stand zurück. Darum gilt:
+
+- Ein aktiver Worktree spricht nur für die Tickets seines **Besitzers** (aus dem Branch-Namen, worktree-management/08) und für Tickets, die es im Hauptordner nicht gibt (dort angelegt). Ein Worktree eines Tickets spricht für dieses Ticket, einer eines Features für alle Tickets des Features, ein freier nur für neue Tickets.
+- Für diese Tickets gilt seine Fassung, sobald es die Datei dort gibt, auch solange sie noch gleich ist: Anzeige („im Worktree <Name>“) und Schreiben meinen so immer dieselbe Datei.
+- **Sprechen zwei Worktrees für dasselbe Ticket**, gilt der Besitzer Ticket vor Feature vor „neues Ticket“; bei Gleichstand der erste nach Name des Worktrees (dann Pfad), damit die Wahl nicht springt.
+- Aktiv heißt: Git nennt ihn, der Ordner ist da, und er ist nicht „zusammengeführt“. Ohne bekannten Zustand (keine Session darin) zählt er; aufgeräumt nennt Git ihn nicht mehr.
+- Wohin die App schreibt, bestimmt der Hauptprozess bei jedem Schreiben neu nach derselben Regel aus den Dateien, nie aus einem Pfad der Oberfläche; zeigte die Karte eine andere Fassung, passt ihr Kennzeichen nicht, und es kommt „inzwischen geändert“.
+
+Fälle: `fixtures/workflow-worktrees/sources.json`; Regel in `src/shared/workflow/worktree-tickets.ts`.
