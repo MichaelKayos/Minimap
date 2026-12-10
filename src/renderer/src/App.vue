@@ -5,6 +5,7 @@ import BackgroundStatus from './components/sessions/BackgroundStatus.vue'
 import ClaudeTroubleshootDialog from './components/dialogs/ClaudeTroubleshootDialog.vue'
 import LoadingNotice from './components/ui/LoadingNotice.vue'
 import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
+import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
 import { liveText } from './composables/use-announcer'
 import { followOnce, useFollowers } from './composables/use-followers'
@@ -18,9 +19,9 @@ import { useSettingsStore } from './stores/settings'
 import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './frame/window-notices'
 
-// Je Fenster nur seine Ansicht (technik/180): Die Startseite lädt ohne den Bereich einer Umgebung und ohne xterm.js.
+// Nur die Umgebung lädt nach (technik/180): Sie bringt xterm.js mit, rund 1 MB. Die Startseite bleibt im Einstieg,
+// ein eigener Teil kostete beim Start rund 70 ms (technik/180, Nachmessung, Paket 6.18).
 const EnvironmentView = defineAsyncComponent(() => import('./components/frame/EnvironmentView.vue'))
-const StartPage = defineAsyncComponent(() => import('./components/start/StartPage.vue'))
 
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environments = useEnvironmentStore()
