@@ -8,7 +8,7 @@ import {
   commandForKey,
   commandKeys,
   execute,
-  matches,
+  matchesKeys,
   epicMenuCommands,
   featureMenuCommands,
   keyLabel,
@@ -283,23 +283,23 @@ describe('Tasten aus dem Register (app-rahmen/49)', () => {
   })
 
   it('verlangt die Zusatztasten genau', () => {
-    expect(matches(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'win32')).toBe(true)
-    expect(matches(press({ key: 'F', ctrlKey: true }), 'Mod+F', 'linux')).toBe(true)
-    expect(matches(press({ key: 'f', metaKey: true }), 'Mod+F', 'darwin')).toBe(true)
-    expect(matches(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'darwin')).toBe(false)
-    expect(matches(press({ key: 'f', ctrlKey: true, shiftKey: true }), 'Mod+F', 'win32')).toBe(false)
-    expect(matches(press({ key: 'f', ctrlKey: true, altKey: true }), 'Mod+F', 'win32')).toBe(false)
-    expect(matches(press({ key: 'F', ctrlKey: true, shiftKey: true }), 'Mod+Shift+F', 'win32')).toBe(true)
-    expect(matches(press({ key: 'ArrowLeft', altKey: true }), 'Alt+Left', 'win32')).toBe(true)
-    expect(matches(press({ key: '+', ctrlKey: true }), 'Mod+Plus', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'F', ctrlKey: true }), 'Mod+F', 'linux')).toBe(true)
+    expect(matchesKeys(press({ key: 'f', metaKey: true }), 'Mod+F', 'darwin')).toBe(true)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true }), 'Mod+F', 'darwin')).toBe(false)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true, shiftKey: true }), 'Mod+F', 'win32')).toBe(false)
+    expect(matchesKeys(press({ key: 'f', ctrlKey: true, altKey: true }), 'Mod+F', 'win32')).toBe(false)
+    expect(matchesKeys(press({ key: 'F', ctrlKey: true, shiftKey: true }), 'Mod+Shift+F', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'ArrowLeft', altKey: true }), 'Alt+Left', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: '+', ctrlKey: true }), 'Mod+Plus', 'win32')).toBe(true)
   })
 
   it('ein Zeichen ohne Zusatztaste gilt auch mit Umschalt; AltGr und Eingabe-Editor nie', () => {
-    expect(matches(press({ key: '/', shiftKey: true }), '/', 'win32')).toBe(true)
-    expect(matches(press({ key: 'N', shiftKey: true }), 'N', 'win32')).toBe(true)
-    expect(matches(press({ key: 'n', isComposing: true }), 'N', 'win32')).toBe(false)
+    expect(matchesKeys(press({ key: '/', shiftKey: true }), '/', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'N', shiftKey: true }), 'N', 'win32')).toBe(true)
+    expect(matchesKeys(press({ key: 'n', isComposing: true }), 'N', 'win32')).toBe(false)
     const altGraph = { getModifierState: (name: string) => name === 'AltGraph' }
-    expect(matches(press({ key: 'ArrowLeft', altKey: true, ...altGraph }), 'Alt+Left', 'linux')).toBe(false)
+    expect(matchesKeys(press({ key: 'ArrowLeft', altKey: true, ...altGraph }), 'Alt+Left', 'linux')).toBe(false)
   })
 
   /** Die Gruppen, deren Tasten ein Handler bekommt, und das Ereignis, das ihre Taste auf einem System schickt. */

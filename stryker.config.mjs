@@ -2,7 +2,6 @@
 // der CI, und ohne Schwelle, die blockiert. Der Bericht zeigt, welche Änderungen am Code kein Test bemerkt; abgebaut wird
 // nach und nach. Ein Lauf über alles dauert lange, darum meist eingegrenzt:
 // `npm run test:mutation -- --mutate "src/shared/workflow/**/*.ts"`.
-/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'vitest',
   vitest: { configFile: 'vitest.mutation.config.ts', related: true },

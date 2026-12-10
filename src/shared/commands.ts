@@ -54,7 +54,7 @@ export function acceleratorOf(keys: KeySpec, host: PlatformId): string {
   return spec.replace(/^Mod\+/, host === 'darwin' ? 'Command+' : 'Control+')
 }
 
-/** Was `matches` an einem Tastatur-Ereignis (`KeyboardEvent`) liest. */
+/** Was `matchesKeys` an einem Tastatur-Ereignis (`KeyboardEvent`) liest. */
 export interface KeyPress {
   key: string
   ctrlKey: boolean
@@ -87,7 +87,7 @@ const altGraph = (event: KeyPress): boolean => !!event.getModifierState?.('AltGr
  * Tastaturen braucht es sie (`/` ist auf der deutschen Umschalt+7). AltGr und ein
  * Eingabe-Editor treffen nie.
  */
-export function matches(event: KeyPress, keys: KeySpec, host: PlatformId): boolean {
+export function matchesKeys(event: KeyPress, keys: KeySpec, host: PlatformId): boolean {
   if (event.isComposing || altGraph(event)) return false
   const parts = acceleratorOf(keys, host).split('+')
   const key = parts.pop() ?? ''
@@ -107,7 +107,7 @@ export function commandForKey<Id extends string>(
 ): Id | undefined {
   return ids.find((id) => {
     const keys = group[id].keys
-    return keys !== undefined && matches(event, keys, host)
+    return keys !== undefined && matchesKeys(event, keys, host)
   })
 }
 

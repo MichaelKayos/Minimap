@@ -9,7 +9,7 @@ export interface KeyContext {
 
 /**
  * Kürzel am Fenster aus dem Register (app-rahmen/49): Die Taste steht bei
- * jedem Befehl in `uiCommands`, `matches` vergleicht sie, und der Handler aus
+ * jedem Befehl in `uiCommands`, `matchesKeys` vergleicht sie, und der Handler aus
  * der Tabelle führt ihn aus. Er prüft die Taste nicht selbst (Lint); er sagt
  * mit `false`, dass er sie gerade nicht nimmt (dann geht sie weiter). Was ein
  * anderer schon genommen hat (`defaultPrevented`), bleibt bei ihm. Genommen

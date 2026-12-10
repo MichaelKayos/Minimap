@@ -27,7 +27,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 |---|---|---|
 | `src/preload/` | `src/preload/index.ts` legt `window.minimap` an: `createApi(transport)` aus `src/shared/contract/client.ts`. Nichts je Kanal | shared |
 | `src/shared/contract/` | Der Vertrag: je Bereich eine Datei, gesammelt in `src/shared/contract/index.ts`; Bausteine in `src/shared/contract/define.ts`. `MinimapApi`, `createApi` und die Fake-API entstehen in einer Schleife daraus (technik/172) | nur shared |
-| `src/shared/` (übrig) | Typen und Entscheidungen als reine Funktionen; Katalog `src/shared/i18n/de/` und `src/shared/i18n/en/`; Befehls-Register mit Kürzeln `src/shared/commands.ts` (`matches`, `execute`) und `src/shared/app-menu-commands.ts` | nur shared |
+| `src/shared/` (übrig) | Typen und Entscheidungen als reine Funktionen; Katalog `src/shared/i18n/de/` und `src/shared/i18n/en/`; Befehls-Register mit Kürzeln `src/shared/commands.ts` (`matchesKeys`, `execute`) und `src/shared/app-menu-commands.ts` | nur shared |
 
 **Oberfläche** (`src/renderer/src/`)
 
