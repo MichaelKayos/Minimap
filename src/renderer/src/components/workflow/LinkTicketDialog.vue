@@ -15,7 +15,6 @@ import { statusLabel, statusTitle } from '../../workflow/ticket-words'
 import { anyLinkable, firstLinkable, linkGroups, sessionOwners } from '../../workflow/link-ticket'
 import { featureTitle } from '../../workflow/ticket-view'
 import type { SessionLink } from '../../sessions/dialog-preset'
-import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -89,20 +88,20 @@ function linkFirst(): void {
       class="group"
       :aria-labelledby="`link-feature-${group.feature.id}`"
     >
-      <h2 :id="`link-feature-${group.feature.id}`">{{ group.feature.title }}</h2>
+      <!-- Das Feature ist die Überschrift seiner Gruppe und wählbar wie ein Ticket. -->
+      <h2 :id="`link-feature-${group.feature.id}`">
+        <button
+          v-if="group.offerFeature"
+          type="button"
+          class="pick feature"
+          :disabled="busy"
+          @click="linkFeature(group.feature.id)"
+        >
+          <span class="title truncate">{{ group.feature.title }}</span>
+        </button>
+        <span v-else class="feature-title">{{ group.feature.title }}</span>
+      </h2>
       <ul>
-        <li v-if="group.offerFeature">
-          <button
-            type="button"
-            class="pick"
-            :disabled="busy"
-            :aria-label="t.workflow.links.linkFeature(group.feature.title)"
-            @click="linkFeature(group.feature.id)"
-          >
-            <AppIcon name="board" class="number" />
-            <span class="title truncate">{{ t.workflow.links.wholeFeature }}</span>
-          </button>
-        </li>
         <li v-for="ticket in group.tickets" :key="ticket.path">
           <button type="button" class="pick" :disabled="busy" @click="link(ticket.path)">
             <span class="number">#{{ ticket.number }}</span>
@@ -193,10 +192,15 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
-svg.number {
-  align-self: center;
-  width: 14px;
-  height: 14px;
+/* Die Überschrift als Knopf: wie ein Ticket wählbar, im Text wie eine Überschrift. */
+.pick.feature {
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 600;
+}
+
+.feature-title {
+  display: block;
+  padding: 0 9px;
 }
 
 .status {

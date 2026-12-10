@@ -309,9 +309,6 @@ export const settings = {
     filter: 'Tickets und Features filtern',
     none: 'Kein laufendes Feature in diesem Ordner.',
     noMatch: (query: string) => `Nichts passt zu „${query}“.`,
-    /** Eintrag je Gruppe: die Session ans Feature selbst (sessions/54). */
-    wholeFeature: 'Feature selbst',
-    linkFeature: (feature: string) => `Mit Feature ${feature} verknüpfen`,
     /** An der Session, deren Verknüpfung scheiterte. */
     failed: (id: string) => `${id} nicht verknüpft`,
     failedTitle: (id: string) => `Die Verknüpfung mit ${id} ist gescheitert. Die Session läuft weiter.`
