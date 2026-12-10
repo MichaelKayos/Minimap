@@ -7,6 +7,7 @@
  * Eine laufende Session überschriebe einen von außen gesetzten Titel wieder,
  * spätestens beim nächsten Start ihres Prozesses.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { RenameSessionResult, Session } from '../../shared/session'
 import { renameBlock, sessionByAnyId } from '../../shared/session'
 import { cleanSessionName } from '../../shared/session-name'
@@ -26,7 +27,7 @@ export interface RenameTerminal {
 
 export interface RenameDependencies {
   /** Die Sessions der Umgebung. */
-  sessionsOf(environmentPath: string): Promise<Pick<Session, 'id' | 'cwd' | 'replaces'>[]>
+  sessionsOf(environmentPath: AbsolutePath): Promise<Pick<Session, 'id' | 'cwd' | 'replaces'>[]>
   /** Mit einer Abfrage, die erst jetzt beginnt. `undefined`: Sie läuft nicht. */
   listedAfresh(sessionId: string): Promise<ListedNow | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
@@ -145,7 +146,7 @@ const busy = (message: string): Failure => fail('busy', message)
  */
 export async function renameSession(
   deps: RenameDependencies,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   requestedId: string,
   rawName: string
 ): Promise<RenameSessionResult> {

@@ -7,7 +7,8 @@ export const dialogs: DialogsMessages = {
   diagnostics: {
     startFailed: 'Could not start the recording.',
     stopFailed: 'Could not save the whole recording.',
-    folderFailed: 'Could not open the diagnostics folder.'
+    folderFailed: 'Could not open the diagnostics folder.',
+    crashFolderFailed: 'Could not open the crash reports folder.'
   },
   about: {
     message: 'Minimap',
@@ -81,6 +82,18 @@ export const dialogs: DialogsMessages = {
   crash: {
     message: 'The view crashed',
     detail: 'Your sessions keep running. “Reload” shows them again.',
+    reload: 'Reload',
+    close: 'Close Window'
+  },
+  unresponsive: {
+    message: 'The view is not responding',
+    detail: 'Your sessions keep running. “Reload” restarts the view, “Wait” gives it more time.',
+    reload: 'Reload',
+    wait: 'Wait'
+  },
+  loadFailed: {
+    message: 'The view could not be loaded',
+    detail: (logFolder) => `Your sessions keep running. The log says what happened:\n${logFolder}`,
     reload: 'Reload',
     close: 'Close Window'
   }

@@ -1,4 +1,5 @@
 /** Merkt sich die Workflow-Einstellungen je Umgebung in einer JSON-Datei. */
+import type { AbsolutePath } from '../../shared/brands'
 import type { Language } from '../../shared/i18n'
 import { messagesFor } from '../../shared/i18n'
 import { defaultConfig, normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
@@ -18,14 +19,14 @@ export function workflowDefaults(language: Language): WorkflowConfig {
 }
 
 /** Ohne gespeicherten Eintrag gilt die Vorgabe. Von Hand Geändertes wird geprüft. */
-export function workflowConfig(data: AppData, environmentPath: string, language: Language): WorkflowConfig {
+export function workflowConfig(data: AppData, environmentPath: AbsolutePath, language: Language): WorkflowConfig {
   const defaults = workflowDefaults(language)
   const stored = asObject(data.read(APP_FILES.workflow))[environmentPath]
   return stored === undefined ? defaults : normalizeConfig(stored, defaults)
 }
 
 /** Der gespeicherte lokale Eintrag, so wie er in der Datei steht, samt unbekannter Schlüssel. */
-export function storedWorkflowEntry(data: AppData, environmentPath: string): unknown {
+export function storedWorkflowEntry(data: AppData, environmentPath: AbsolutePath): unknown {
   return asObject(data.read(APP_FILES.workflow))[environmentPath]
 }
 
@@ -36,7 +37,7 @@ export function storedWorkflowEntry(data: AppData, environmentPath: string): unk
  */
 export function saveWorkflowConfig(
   data: AppData,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   config: WorkflowConfig,
   language: Language
 ): WorkflowConfig {

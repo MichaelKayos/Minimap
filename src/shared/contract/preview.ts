@@ -2,7 +2,7 @@
 import * as v from 'valibot'
 import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewUpdate } from '../explorer'
 import { event, message, request, schemaOf } from './define'
-import { bytes, filledPath, paneId, path } from './values'
+import { bytes, entry, filledEntry, paneId } from './values'
 
 /**
  * Text zum Speichern. Mehr als `PREVIEW_TEXT_BYTES` Bytes schreibt die App
@@ -45,12 +45,12 @@ export const preview = {
    * vorher anmelden.
    */
   show: message('preview.show', {
-    in: v.object({ slot: previewSlot, path: v.optional(path) }),
+    in: v.object({ slot: previewSlot, path: v.optional(entry) }),
     reads: true
   }),
   update: event('preview.update', previewUpdate),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
-  openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()), reads: true }),
+  openFile: request('preview.open-file', { in: entry, out: v.nullable(v.string()), reads: true }),
   /**
    * Schreibt den Text in die Datei der Umgebung. `expectedHash` ist der Stand,
    * den der Editor geladen hat (`null`: Die Datei sollte fehlen). Hat sie sich
@@ -58,7 +58,7 @@ export const preview = {
    */
   save: request('preview.save', {
     in: v.object({
-      path: filledPath,
+      path: filledEntry,
       text: v.pipe(v.string(), v.maxLength(MAX_SAVE_TEXT)),
       expectedHash: v.nullable(hash),
       overwrite: v.boolean()

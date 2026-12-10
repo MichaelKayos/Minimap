@@ -201,6 +201,7 @@ export const nodeGlobalNames =
 /**
  * Die Liste erlaubter Aufrufe, wie `allowedModules`: `selectors` für `no-restricted-syntax`, `properties` für
  * `no-restricted-properties`, `globals` für `no-restricted-globals`. `message` ist dort ein Text oder ein Text je Name.
+ * `rules` schaltet ganze Regeln ohne eigene Meldung ein, etwa `vue/no-v-html`.
  */
 const allowedCalls = {
   // Nur der Zusammenbau, die IPC-Schicht und die Hülle der App nehmen Anfragen der Oberfläche an.
@@ -285,6 +286,19 @@ const allowedCalls = {
     message:
       'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
+  // Feste Inline-Stile setzt kein Skript (codebase-quality/87): Feste Werte gehören in eine Klasse unter styles/. Berechnete
+  // Werte, das Leeren (`''`, `null`) und Custom Properties (`--name`) bleiben erlaubt.
+  staticStyle: {
+    selectors: [
+      "AssignmentExpression[left.object.property.name='style'][right.type='Literal'][right.value!='']:not([right.raw='null'])",
+      "AssignmentExpression[left.object.property.name='style'][right.type='TemplateLiteral'][right.expressions.length=0]",
+      "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!='']:not([arguments.1.expressions.length>0])",
+      "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']"
+    ],
+    in: ['src/renderer/**'],
+    message:
+      'Kein fester Inline-Stil aus Skript: Feste Werte gehören in eine Klasse unter src/renderer/src/styles/. Berechnete Werte, das Leeren und Custom Properties sind erlaubt.'
+  },
   // Zuhörer an `window`, `document`, `globalThis`, `self` (Tasten auch ohne Objekt) und `setInterval` enden mit dem Besitzer
   // (technik/137, 179); `once: true` gibt sich selbst frei.
   windowEvents: {
@@ -357,6 +371,18 @@ const allowedCalls = {
     in: ['src/renderer/**'],
     allowed: ['src/renderer/src/app/**'],
     message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
+  },
+  // `v-html` nur für HTML, das maskiert ist, bevor es ins DOM geht (codebase-quality/88, geprüft in
+  // tests/unit/renderer/src/preview/untrusted-html.test.ts): Code aus `preview/highlight.ts` (Shiki maskiert den Text),
+  // Markdown aus `preview/markdown.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
+  vHtml: {
+    rules: { 'vue/no-v-html': 'error' },
+    // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src.
+    in: ['src/renderer/**'],
+    allowed: [
+      'src/renderer/src/components/preview/FilePreviewCode.vue',
+      'src/renderer/src/components/preview/MarkdownView.vue'
+    ]
   }
 }
 
@@ -366,7 +392,7 @@ const allowedCalls = {
  * Datei gehört zum ersten passenden, wie bei den Zonen von fallow. Ein Glob umfasst einen Ort, wenn eine Probe passt.
  */
 const rows = [...Object.values(allowedModules), ...Object.values(allowedCalls)].map((row) => ({
-  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [], properties: [], globals: [] },
+  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [], properties: [], globals: [], rules: {} },
   ...row
 }))
 const fixed = (glob) => glob.split('*')[0].length
@@ -399,6 +425,7 @@ function rulesAt(place, forTests) {
     row.globals.map((name) => ({ name, message: typeof message === 'function' ? message(name) : message }))
   )
   return {
+    ...Object.assign({}, ...here.map(({ row }) => row.rules)),
     ...(paths.length + patterns.length > 0 && { 'no-restricted-imports': ['error', { paths, patterns }] }),
     ...(syntax.length > 0 && { 'no-restricted-syntax': ['error', ...syntax] }),
     ...(properties.length > 0 && { 'no-restricted-properties': ['error', ...properties] }),

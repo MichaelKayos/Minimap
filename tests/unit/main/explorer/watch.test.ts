@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,15 +21,23 @@ const scopes = createWindowScopes(vi.fn())
 const { showExplorerFolders: show } = createExplorerWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
-const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentFiles, environmentPath, folders, target, scopes.scopeOf, log, fake)
+const showExplorerFolders = (environmentPath: AbsolutePath, folders: readonly string[], target: WebContents): void =>
+  show(
+    environmentFiles,
+    environmentPath,
+    folders.map((folder) => entryPath(folder)),
+    target,
+    scopes.scopeOf,
+    log,
+    fake
+  )
 
-let environment: string
+let environment: AbsolutePath
 let listings: ExplorerListing[]
 let contents: WebContents
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-'))))
   fake = fakeFileWatcher()
   listings = []
   contents = {
@@ -104,7 +113,7 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
         return Array.isArray(found) && ++reads % 2 === 0 ? found.toReversed() : found
       }
     }
-    show(reversing, environment, [''], contents, scopes.scopeOf, log, fake)
+    show(reversing, environment, [entryPath('')], contents, scopes.scopeOf, log, fake)
     await vi.waitFor(() => expect(listings).toHaveLength(1))
     const watcher = fake.watches[0]
     touched(watcher, 'a.md')

@@ -4,7 +4,6 @@
  * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
  * Sessions und Routen sind die echten.
  */
-import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -94,6 +93,8 @@ function fakeMenus(): MenuHost {
 /** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
 function fakeDiagnostics(): Diagnostics {
   return {
+    crashFolder: () => join(folder, 'crashDumps'),
+    startCrashReports: vi.fn(() => void started.order.push('absturzberichte')),
     diagnosticFolder: () => join(folder, 'diagnostics'),
     diagnosticsRecording: () => false,
     startDiagnostics: vi.fn(async () => {}),
@@ -115,7 +116,12 @@ function fakePty(): PtyPort {
 /** Die CLI: Die Prüfung von Claude Code bekommt Antworten, die nicht passen; das genügt hier. */
 const fakeCli = (): ClaudeCli => {
   const empty = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-  return { probeList: empty, probeAttach: empty, listAgents: async () => [] } as unknown as ClaudeCli
+  return {
+    probeList: empty,
+    probeAttach: empty,
+    version: async () => undefined,
+    listAgents: async () => []
+  } as unknown as ClaudeCli
 }
 
 type Listener = (...args: never[]) => void
@@ -267,7 +273,11 @@ describe('compose', () => {
       'hülle.einzigeInstanz',
       'hülle.angaben',
       'fenster.anlegen',
+      // Vor „bereit“ (technik/183).
+      'absturzberichte',
       'hülle.dunkel',
+      'hülle.on:web-contents-created',
+      // Der Schutz jeder Seite, vor dem ersten Fenster (technik/182).
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
@@ -315,7 +325,7 @@ describe('compose', () => {
     expect(registered().events).toContain('web-contents-created')
 
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
-    const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({
       dispose: () => {
@@ -332,7 +342,7 @@ describe('compose', () => {
       expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' })
     )
 
-    const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
+    const later = createFakeWebContents()
     const held = { dispose: vi.fn() }
     host.scopeOf!(later).own(held)
     composed.dispose()
@@ -363,7 +373,7 @@ describe('compose', () => {
     compose(parts('win32'), shell)
     await settle()
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
-    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0

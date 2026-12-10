@@ -1,4 +1,5 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
+import { absolutePath, type AbsolutePath } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
@@ -52,11 +53,13 @@ interface SessionSources {
    * sich sein `attach` von selbst beendet, kommt die ID mit. Der Abbau meldet ab.
    */
   onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable
+  /** Die Session läuft nach `/clear` unter der neuen ID `movedTo` (`clearedTerminal` in `terminals.ts`, terminal/32). */
+  sessionCleared(sessionId: string, movedTo: string): void
   /** Hält die App die Session gerade an? (`stop.ts`) */
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: string }[]
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error' | 'info'>
 }
 
 /**
@@ -71,6 +74,7 @@ export function createSessions({
   registry,
   isAttached,
   onAttachmentsChanged,
+  sessionCleared,
   isStopping,
   recentEnvironments,
   onFocus,
@@ -149,7 +153,8 @@ export function createSessions({
         schedulePush,
         isAttached,
         isStopping,
-        () => registry.focusedPage() !== null
+        () => registry.focusedPage() !== null,
+        sessionCleared
       )
       activity = created
       // Nach dem Abbau startet nichts mehr.
@@ -178,9 +183,10 @@ export function createSessions({
   }
 
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
+  async function cwdInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<AbsolutePath | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
-    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
+    // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
+    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? absolutePath(info.cwd) : undefined
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
@@ -201,7 +207,7 @@ export function createSessions({
   }
 
   async function environmentSessions(
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     { fresh = false }: { fresh?: boolean } = {}
   ): Promise<Session[]> {
     const liveActivity = watchedActivity()
@@ -212,7 +218,7 @@ export function createSessions({
   }
 
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
-  async function environmentList(environmentPath: string): Promise<SessionList> {
+  async function environmentList(environmentPath: AbsolutePath): Promise<SessionList> {
     const counted = ++revision
     return { revision: counted, sessions: await environmentSessions(environmentPath) }
   }
@@ -221,7 +227,7 @@ export function createSessions({
    * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
    * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
    */
-  async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
+  async function sessionInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<boolean> {
     const liveActivity = watchedActivity()
     return (
       isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
@@ -252,7 +258,8 @@ export function createSessions({
     return Object.fromEntries(
       await Promise.all(
         recentEnvironments().map(async ({ path }) => {
-          const overview = await overviewOf(path, all, watched, desktop, liveActivity)
+          // Gespeichert, wie das Öffnen ihn aufgelöst hat (`open-environment.ts`).
+          const overview = await overviewOf(absolutePath(path), all, watched, desktop, liveActivity)
           return [path, overview] as const
         })
       )

@@ -51,6 +51,7 @@ import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
+import { guardEveryPage } from '../page/page-guards'
 import { createBoard, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
@@ -223,6 +224,8 @@ function build(
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  diagnostics.startCrashReports()
 
   const sessions = createSessions({
     platform,
@@ -232,6 +235,7 @@ function build(
     registry,
     isAttached: terminals.isAttached,
     onAttachmentsChanged: terminals.onAttachmentsChanged,
+    sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
@@ -243,7 +247,7 @@ function build(
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli),
+    () => checkClaude(platform, cli, log),
     (status) => {
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
@@ -312,6 +316,8 @@ function build(
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
+  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
+  own(guardEveryPage(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
   const drain = terminalDrain({

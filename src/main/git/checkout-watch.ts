@@ -4,6 +4,7 @@
  * solange sich nichts ändert. Ohne nutzbares Git startet der Wächter nichts
  * weiter und meldet einmal nichts; die Statusleiste zeigt dann nur den Branch.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import path from 'node:path'
 import { git } from '../../shared/contract/git'
 import { locateGit } from '../../shared/git/git-location'
@@ -68,7 +69,7 @@ interface CheckoutWatch {
 
 /** Meldet den Zustand und danach jede Änderung. Ohne nutzbares Git einmal `null`, dann nichts mehr. */
 export function watchCheckout(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   show: (checkout: CheckoutStatus | null) => void,
   sources: CheckoutSources,
   checkMs = CHECK_MS
@@ -122,7 +123,12 @@ export function createCheckoutWatch() {
   const checkouts = new WindowPart<CheckoutOfWindow>()
 
   /** Ab jetzt zeigt das Fenster den Zustand des Checkouts der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-  function showGitCheckout(environmentPath: string, contents: Page, scopeOf: ScopeOf, sources: CheckoutSources): void {
+  function showGitCheckout(
+    environmentPath: AbsolutePath,
+    contents: Page,
+    scopeOf: ScopeOf,
+    sources: CheckoutSources
+  ): void {
     const scope = scopeOf(contents)
     const watcher = checkouts.of(scope, () => new CheckoutOfWindow())
     watcher.dispose()

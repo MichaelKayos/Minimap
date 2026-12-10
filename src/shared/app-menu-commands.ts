@@ -158,7 +158,14 @@ export const appMenuCommands = {
     menu: 'help',
     section: 'diagnostics'
   },
-  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' }
+  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' },
+  'diagnostics-crash-folder': {
+    title: (m) => m.menu.diagnostics.openCrashFolder,
+    menu: 'help',
+    section: 'diagnostics'
+  },
+  // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (technik/182).
+  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'help', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands

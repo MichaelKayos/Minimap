@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { describe, expect, it, vi } from 'vitest'
 import { archiveSession, type ArchiveDependencies } from '@src/main/sessions/archive'
 
@@ -14,14 +15,14 @@ function deps(archive = vi.fn(async (_id: string, _dir: string) => {})) {
 describe('Session archivieren', () => {
   it('archiviert über das SDK im Arbeitsordner der Session, auch unter früherer ID', async () => {
     const given = deps()
-    expect(await archiveSession(given, '/projekt', 'alt')).toEqual({ ok: true })
+    expect(await archiveSession(given, absolutePath('/projekt'), 'alt')).toEqual({ ok: true })
     expect(given.archive).toHaveBeenCalledWith('neu', '/projekt')
     expect(given.schedulePush).toHaveBeenCalled()
   })
 
   it('meldet eine Session, die es im Ordner nicht gibt', async () => {
     const given = deps()
-    const result = await archiveSession(given, '/projekt', 'fremd')
+    const result = await archiveSession(given, absolutePath('/projekt'), 'fremd')
     expect(result.ok).toBe(false)
     expect(given.archive).not.toHaveBeenCalled()
   })
@@ -32,7 +33,7 @@ describe('Session archivieren', () => {
         throw new Error('kaputt')
       })
     )
-    const result = await archiveSession(given, '/projekt', 'neu')
+    const result = await archiveSession(given, absolutePath('/projekt'), 'neu')
     expect(result).toMatchObject({ ok: false })
   })
 })

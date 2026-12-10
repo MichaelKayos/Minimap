@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +14,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 const hashText = setupHash(sha256OfText)
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let context: SetupContext
 
 beforeAll(async () => {
@@ -24,7 +25,7 @@ afterAll(() => rm(temp, { recursive: true, force: true }))
 let counter = 0
 beforeEach(async () => {
   counter++
-  environment = join(temp, `Projekt${counter}`)
+  environment = absolutePath(join(temp, `Projekt${counter}`))
   await mkdir(environment, { recursive: true })
   context = {
     userTemplatesFolder: join(temp, `user-${counter}`, 'setup-templates'),

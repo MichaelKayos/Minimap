@@ -44,7 +44,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, fileProblemFields, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import { bytes, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -407,7 +407,7 @@ export const workflow = {
   checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
-    in: v.object({ path: filledPath, hash: text(128), change }),
+    in: v.object({ path: filledEntry, hash: text(128), change }),
     out: ticketWriteResult
   }),
   createTicket: request('workflow.create-ticket', {

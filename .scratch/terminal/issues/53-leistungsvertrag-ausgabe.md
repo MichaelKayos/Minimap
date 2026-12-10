@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 53: Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß
 
 **What to build:** Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß.
@@ -16,8 +19,13 @@ Bezug: Ausblick 5.6; Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die S
 
 ## Abnahmekriterien
 
-- [ ] Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`.
+- [x] Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`.
 
 ## Comments
 
 - 2026-12-10, angelegt aus dem Plan Politur, Welle 5.
+- 2026-12-10, umgesetzt (Agent, Paket 5.10). **Änderung:** (1) Konvention in `docs/architecture.md`, Abschnitt Tests: `*.performance.test.ts` zählen Vorgänge mit falscher Uhr und messen nie Zeit. (2) Umzug: der Vertrag aus technik/167 nach `tests/unit/main/explorer/preview-watch.performance.test.ts`, der aus sessions/49 nach `tests/unit/main/sessions/sessions.performance.test.ts`; dafür `sessionsWithFakes` unverändert nach `tests/unit/main/sessions/sessions-fakes.ts` (von beiden Dateien genutzt). Die Tests selbst sind unverändert. (3) Neu: `tests/unit/shared/terminal/terminal-output.performance.test.ts`, drei Tests mit `vi.useFakeTimers` über `outputBatcher` (Takt 5 ms), Stoß 1 MB in Lesen zu 64 KiB: kommt alles auf einmal, ergibt das 2 Sendungen (erstes Stück sofort, Rest gebündelt); verteilt über 160 ms (alle 10 ms ein Lesen), 16 Sendungen; Zeilen zu 100 Byte alle 1 ms (10,5 s), 2098 Sendungen (eine je Takt). Das ist die heutige Zahl.
+  - **Projekt `node`:** nimmt die Dateien von selbst mit (`include: ['tests/**/*.test.ts']`, `*.performance.test.ts` passt, nicht ausgeschlossen); die Läufe oben zeigen es. Keine Änderung an `vitest.config.ts` nötig.
+  - **Kriterium „Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`“:** erfüllt (nicht abgehakt, Regel). Beleg: `npx vitest run --project node` auf `tests/unit/shared/terminal`, `tests/unit/main/sessions`, `tests/unit/main/explorer/preview-watch`: 19 Dateien, 198 bestanden, 5 übersprungen (vorher schon übersprungen).
+  - **Geprüft:** `npm run typecheck`, ESLint auf den berührten Ordnern (keine Fehler; 1 vorhandene `max-lines`-Warnung in `new-session.test.ts`, nicht berührt), `npm run format`. **Warnungen `max-lines`:** `sessions.test.ts` 240 auf rund 90 Zeilen gesunken; keine Datei neu über der Grenze. **Nicht geprüft:** `npm run check` und `quality:change` (Regel: nicht gelaufen); der Vertrag zählt die Weitergabe des Bündlers, nicht den Weg über `webContents.send` selbst (dort gibt es keine weitere Aufteilung: `terminal-runtime.ts` reicht `onData` direkt weiter); der Windows-Helfer nutzt denselben Bündler.
+- 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium erfüllt. In die Prüfspalte.

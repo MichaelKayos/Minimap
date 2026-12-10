@@ -2,8 +2,8 @@
  * Schreibt `spec.md` der Features: bearbeiten und Epics zuordnen. Jede
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
+import { entryPath, type EntryPath } from '../../shared/brands'
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
-import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName, linkedSessionSpec } from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
 import { writeOutcome, type WriteOutcome } from './entries'
@@ -16,7 +16,7 @@ export async function findFeature(
   const { features, tickets } = await state.readWorkflow(files, environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
+  if (typeof (await files.kind(environmentPath, entryPath(feature.path))) === 'object')
     return { kind: 'refused', reason: 'outside' }
   return { feature, tickets }
 }
@@ -35,7 +35,7 @@ export async function editFeature(
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
+  return writeFeatureSpec(write, entryPath(feature.path, 'spec.md'), input.hash, (current) =>
     editedFeatureSpec(current, feature, input, write.language)
   )
 }
@@ -47,7 +47,7 @@ export async function editFeature(
  */
 async function writeFeatureSpec(
   { files, environmentPath }: Pick<BoardWrite, 'files' | 'environmentPath'>,
-  spec: string,
+  spec: EntryPath,
   hash: string,
   next: (current: string | undefined) => string | undefined
 ): Promise<FeatureEditResult> {
@@ -111,9 +111,9 @@ async function assignEpicTo(
   epic: string
 ): Promise<FeatureEditResult> {
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await write.files.kind(write.environmentPath, feature.path)) === 'object')
+  if (typeof (await write.files.kind(write.environmentPath, entryPath(feature.path))) === 'object')
     return { kind: 'refused', reason: 'outside' }
-  return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), hash, (current) =>
+  return writeFeatureSpec(write, entryPath(feature.path, 'spec.md'), hash, (current) =>
     assignedEpicSpec(current, feature, epic, write.language)
   )
 }
@@ -132,7 +132,7 @@ export async function linkFeatureSession(
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  const spec = joinPath(feature.path, 'spec.md')
+  const spec = entryPath(feature.path, 'spec.md')
   const result = await write.files.update(
     write.environmentPath,
     spec,

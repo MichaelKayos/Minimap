@@ -1,7 +1,7 @@
 /**
  * Grenzen je Fenster: Links nach draußen und Fehler der Oberfläche. Was ein
  * Fenster selbst nicht darf (Navigation, neue Fenster), steht in
- * `adapters/electron/page-guards.ts`.
+ * `page/page-guards.ts`.
  */
 import { externalUrl } from './external-url'
 

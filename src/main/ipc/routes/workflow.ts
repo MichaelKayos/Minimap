@@ -1,4 +1,5 @@
 /** Anfragen des Bereichs Workflow-Board. */
+import type { AbsolutePath } from '../../../shared/brands'
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
@@ -58,15 +59,21 @@ export interface WorkflowParts {
   log: Logger
 }
 
-const templateStore = (parts: WorkflowParts, origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
-  origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) }
+const templateStore = (
+  parts: WorkflowParts,
+  origin: TemplateFileOrigin,
+  environmentPath: AbsolutePath
+): TemplateStore => (origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) })
 
 /**
  * Der Satz, der als Dateien angelegt wird: der eingebaute in der Sprache der
  * App, mit den Texten aus `prompt`, `featurePrompt` und `boardPrompt`, auch
  * wenn es schon andere Datei-Vorlagen gibt (sonst gingen eigene Prompts verloren).
  */
-async function seedSet(parts: WorkflowParts, environmentPath: string): Promise<ReturnType<typeof builtinTemplates>> {
+async function seedSet(
+  parts: WorkflowParts,
+  environmentPath: AbsolutePath
+): Promise<ReturnType<typeof builtinTemplates>> {
   return builtinTemplates(processLanguage(), await configOf(parts, environmentPath))
 }
 
@@ -75,13 +82,13 @@ async function seedSet(parts: WorkflowParts, environmentPath: string): Promise<R
  * `featurePrompt` und `boardPrompt` keine Quelle mehr und kommen nicht mehr in
  * `.minimap/workflow.json` (session-templates/04).
  */
-async function hasFileTemplates(parts: WorkflowParts, environmentPath: string): Promise<boolean> {
+async function hasFileTemplates(parts: WorkflowParts, environmentPath: AbsolutePath): Promise<boolean> {
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
   return lists.repo.length + lists.local.length > 0
 }
 
 /** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (technik/176). */
-const boardWriteOf = async (parts: WorkflowParts, environmentPath: string): Promise<BoardWrite> => ({
+const boardWriteOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<BoardWrite> => ({
   state: parts.board.state,
   files: parts.files,
   environmentPath,
@@ -89,7 +96,7 @@ const boardWriteOf = async (parts: WorkflowParts, environmentPath: string): Prom
   language: processLanguage()
 })
 
-const configOf = async (parts: WorkflowParts, environmentPath: string): Promise<WorkflowConfigState['config']> =>
+const configOf = async (parts: WorkflowParts, environmentPath: AbsolutePath): Promise<WorkflowConfigState['config']> =>
   (await workflowState(parts, environmentPath)).config
 
 /**
@@ -99,7 +106,7 @@ const configOf = async (parts: WorkflowParts, environmentPath: string): Promise<
  */
 async function rootProblem(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string
 ): Promise<RootProblem | undefined> {
   const resolved = await resolveRoot(files, environmentPath, root)

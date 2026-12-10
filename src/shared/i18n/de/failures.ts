@@ -115,7 +115,6 @@ export const failures = {
     outside: 'Der Pfad liegt nicht in der Umgebung.',
     linkOutside: 'Der Verweis führt zu einem Ziel außerhalb der Umgebung.',
     linkMissing: 'Das Ziel des Verweises gibt es nicht.',
-    invalidPath: 'Der Pfad ist ungültig.',
     folderGone: 'Der Ordner dieser Datei gibt es nicht mehr.',
     noPermission: 'Dafür fehlen die Rechte.',
     readOnly: 'Die Datei oder das Laufwerk ist schreibgeschützt.',

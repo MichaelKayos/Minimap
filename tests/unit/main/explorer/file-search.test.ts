@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,12 +15,12 @@ const scopes = createWindowScopes(vi.fn())
 const { startFileSearch, stopFileSearch } = createFileSearch()
 const log = { error: vi.fn(), info: vi.fn() }
 
-let environment: string
+let environment: AbsolutePath
 let chunks: FileSearchChunk[]
 let contents: WebContents
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-file-search-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-file-search-'))))
   chunks = []
   contents = {
     isDestroyed: () => false,

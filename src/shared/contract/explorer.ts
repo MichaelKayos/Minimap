@@ -4,7 +4,7 @@ import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
 import { FILE_REASONS } from '../file-problem'
 import { event, message, request, schemaOf } from './define'
-import { MAX_SHOWN_FOLDERS, filledPath, path, revision } from './values'
+import { MAX_SHOWN_FOLDERS, entry, filledEntry, revision } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
@@ -49,7 +49,7 @@ export const explorer = {
    * vorher anmelden.
    */
   showFolders: message('explorer.show-folders', {
-    in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)),
+    in: v.pipe(v.array(entry), v.maxLength(MAX_SHOWN_FOLDERS)),
     reads: true
   }),
   listing: event('explorer.listing', listing),
@@ -67,7 +67,7 @@ export const explorer = {
    */
   showMenu: message('explorer.show-menu', {
     in: v.object({
-      path,
+      path: entry,
       canInsert: v.boolean(),
       canOpenBeside: v.boolean(),
       inPane: v.optional(v.boolean()),
@@ -88,7 +88,7 @@ export const explorer = {
    * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
    */
   delete: request('explorer.delete', {
-    in: v.object({ paths: v.pipe(v.array(filledPath), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
+    in: v.object({ paths: v.pipe(v.array(filledEntry), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
     out: deleteOutcomes
   })
 }

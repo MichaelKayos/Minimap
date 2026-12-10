@@ -3,6 +3,7 @@
  * ohne seine Unterordner. Mehr wird weder gelesen noch beobachtet, darum bleibt
  * auch `node_modules` flüssig.
  */
+import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { basename, dirname, join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
@@ -11,7 +12,7 @@ import { collect } from '../../shared/util/collect'
 import { follow, type Follower } from '../../shared/util/follow'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
-import { childPath, sameListing, type ExplorerListing } from '../../shared/explorer'
+import { sameListing, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../environment'
 import { timeOperation } from '../../shared/util/timing'
 import { readEntries } from './entries'
@@ -41,19 +42,19 @@ class FolderView {
   private published = false
 
   private readonly files: EnvironmentFiles
-  private readonly environmentPath: string
-  private readonly folder: string
+  private readonly environmentPath: AbsolutePath
+  private readonly folder: EntryPath
   /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
-  private readonly entryTouched: (folder: string, name: string) => void
+  private readonly entryTouched: (folder: EntryPath, name: string) => void
   private readonly fileWatcher: FileWatcher
   private readonly log: Pick<Logger, 'error'>
   constructor(
     files: EnvironmentFiles,
-    environmentPath: string,
-    folder: string,
+    environmentPath: AbsolutePath,
+    folder: EntryPath,
     contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
-    entryTouched: (folder: string, name: string) => void,
+    entryTouched: (folder: EntryPath, name: string) => void,
     /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
     nextRevision: () => number,
     fileWatcher: FileWatcher,
@@ -176,7 +177,7 @@ class FolderView {
 
 /** Die Ordner, die ein Fenster gerade zeigt. Sie enden mit ihm. */
 class ExplorerOfWindow implements Disposable {
-  readonly views = new Map<string, FolderView>()
+  readonly views = new Map<EntryPath, FolderView>()
   /**
    * Ein Zähler für alle Ordner des Fensters, nicht je Ordner: So wächst er auch für
    * einen Ordner, der zugeklappt und wieder aufgeklappt wird und dabei neu beginnt.
@@ -201,8 +202,8 @@ export function createExplorerWatch() {
    */
   function showExplorerFolders(
     files: EnvironmentFiles,
-    environmentPath: string,
-    folders: readonly string[],
+    environmentPath: AbsolutePath,
+    folders: readonly EntryPath[],
     contents: Page,
     scopeOf: ScopeOf,
     log: Pick<Logger, 'error'>,
@@ -210,8 +211,8 @@ export function createExplorerWatch() {
   ): void {
     const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
     // Auch die Ordner darunter können damit andere sein.
-    const entryTouched = (folder: string, name: string): void => {
-      const touched = childPath(folder, name)
+    const entryTouched = (folder: EntryPath, name: string): void => {
+      const touched = entryPath(folder, name)
       for (const [shown, view] of views) {
         if (shown === touched || shown.startsWith(`${touched}/`)) view.reattach()
       }

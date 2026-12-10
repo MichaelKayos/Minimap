@@ -1,4 +1,5 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { DeleteOutcome } from '../../shared/explorer-delete'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
@@ -17,7 +18,7 @@ export interface DeleteOps {
 }
 
 /** Gescheitert, mit dem Grund des Ports als Daten (technik/164); die Oberfläche übersetzt ihn. */
-const failed = (entry: string, refused: Refused & { leftAs?: string | undefined }): DeleteOutcome => ({
+const failed = (entry: EntryPath, refused: Refused & { leftAs?: string | undefined }): DeleteOutcome => ({
   path: entry,
   result: 'failed',
   reason: refused.reason,
@@ -25,7 +26,7 @@ const failed = (entry: string, refused: Refused & { leftAs?: string | undefined 
 })
 
 /** Ist der Eintrag fort? Ein Verweis zählt als er selbst. */
-const isGone = async (files: DeleteFiles, environmentPath: string, entry: string): Promise<boolean> => {
+const isGone = async (files: DeleteFiles, environmentPath: AbsolutePath, entry: EntryPath): Promise<boolean> => {
   const found = await files.kind(environmentPath, entry, { follow: false })
   return typeof found === 'object' && found.reason === 'missing'
 }
@@ -36,8 +37,8 @@ const isGone = async (files: DeleteFiles, environmentPath: string, entry: string
  * einen Verweis im Pfad, bleibt. `permanent`: ohne Papierkorb, erst nach der Rückfrage dazu.
  */
 export async function deleteEntries(
-  environmentPath: string,
-  paths: readonly string[],
+  environmentPath: AbsolutePath,
+  paths: readonly EntryPath[],
   permanent: boolean,
   ops: DeleteOps
 ): Promise<DeleteOutcome[]> {
@@ -48,8 +49,8 @@ export async function deleteEntries(
 
 /** Löscht einen Eintrag, nachdem sein Pfad neu geprüft ist. */
 async function deleteEntry(
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   permanent: boolean,
   ops: DeleteOps
 ): Promise<DeleteOutcome> {
@@ -82,7 +83,7 @@ async function deleteEntry(
  * nicht in den Papierkorb ging, zählt als „kein Papierkorb“; dann fragt die
  * Oberfläche eigens.
  */
-async function notTrashed(files: DeleteFiles, environmentPath: string, entry: string): Promise<DeleteOutcome> {
+async function notTrashed(files: DeleteFiles, environmentPath: AbsolutePath, entry: EntryPath): Promise<DeleteOutcome> {
   // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
   if (await isGone(files, environmentPath, entry)) return { path: entry, result: 'deleted' }
   const probe = await files.probeMove(environmentPath, entry)

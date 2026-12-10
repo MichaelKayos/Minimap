@@ -54,7 +54,7 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true } = {}) {
     broadcast,
     diagnostics: { diagnosticsRecording: () => false },
     host: { dialog: {}, shell: {} },
-    windows: { showStartWindow: vi.fn(), zoomPage: vi.fn() },
+    windows: { showStartWindow: vi.fn(), zoomPage: vi.fn(), openDevTools: vi.fn() },
     registry: { focusedPage: () => ({ id: 1 }), environmentOf: () => (focusedEnvironment ? { path: '/a' } : null) },
     language: {
       languageSetting: () => 'system',
@@ -159,6 +159,11 @@ describe('installMenu', () => {
     expect(parts.windows.showStartWindow).toHaveBeenCalledOnce()
     actions.run({ page, checked: false }, 'open-folder')
     expect(parts.opener.chooseEnvironment).toHaveBeenCalledWith(page)
+    // „Diagnose → Entwicklerwerkzeuge öffnen“ an der Seite vorn; ohne Fenster nichts (technik/182).
+    actions.run({ page: null, checked: false }, 'diagnostics-devtools')
+    expect(parts.windows.openDevTools).not.toHaveBeenCalled()
+    actions.run({ page, checked: false }, 'diagnostics-devtools')
+    expect(parts.windows.openDevTools).toHaveBeenCalledWith(page)
   })
 
   describe('Diagnose aufzeichnen', () => {
@@ -229,6 +234,23 @@ describe('installMenu', () => {
       await settle()
       expect(parts.log.error).toHaveBeenCalledWith('diagnostics.stop', failure)
       expect(page.send).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('Ordner der Absturzberichte', () => {
+    it('öffnet den Ordner von Chromium', async () => {
+      const made = menuParts()
+      const openFolder = vi.fn(() => Promise.resolve(null))
+      Object.assign(made.parts, {
+        diagnostics: { diagnosticsRecording: () => false, crashFolder: () => '/abstürze' },
+        host: { dialog: {}, shell: { openFolder } }
+      })
+      installMenu(made.parts).dispose()
+      const menuActions = made.native.menus.setAppMenu.mock.calls[0]?.[0] as MenuActions
+
+      menuActions.run({ page: null, checked: false }, 'diagnostics-crash-folder')
+
+      await vi.waitFor(() => expect(openFolder).toHaveBeenCalledWith('/abstürze'))
     })
   })
 })

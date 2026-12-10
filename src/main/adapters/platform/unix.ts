@@ -48,6 +48,19 @@ const quoteForShell = (text: string): string =>
 
 const claudeCommand = (args: readonly string[]): string => ['claude', ...args.map(quoteForShell)].join(' ')
 
+/**
+ * Die Startzeile eines Terminals über die Login-Shell (terminal/52): `claude`
+ * ersetzt die Shell mit `exec`, damit das harte Beenden `claude` trifft und
+ * nicht nur die Shell. Ein Alias oder eine Funktion kennt `exec` nicht (es sucht
+ * nur im PATH); dann läuft die letzte Zeile wie bisher, als letzter Befehl, den
+ * bash 5.2 bei einem Alias selbst durch `claude` ersetzt. `alias` und
+ * `typeset -f` verstehen zsh und bash gleich; fish fragt die App nie (`linux.ts`).
+ * Scheitert `exec`, endet die Shell, statt `claude` ein zweites Mal zu suchen.
+ */
+const claudeTerminalCommand = (args: readonly string[]): string =>
+  `alias claude >/dev/null 2>&1 || typeset -f claude >/dev/null 2>&1 || exec ${claudeCommand(args)} || exit\n` +
+  claudeCommand(args)
+
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
 export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
 /** Startet ein Programm ohne Shell. Tests geben ein eigenes. */
@@ -158,7 +171,7 @@ export function createUnixPlatform(
       const startMarker = newMarker()
       return {
         file: flavor.shell,
-        args: shellArgs(`printf %s ${startMarker}\n${claudeCommand(args)}`),
+        args: shellArgs(`printf %s ${startMarker}\n${claudeTerminalCommand(args)}`),
         env: terminalEnvironment(process.env, flavor.fallbackLocale),
         startMarker
       }

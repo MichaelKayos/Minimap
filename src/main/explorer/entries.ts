@@ -1,4 +1,5 @@
 /** Die Einträge einer Umgebung: auflisten und Pfade aus der Oberfläche prüfen. */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { ExplorerEntry } from '../../shared/explorer'
 import type { EntryStat, EnvironmentFiles, FolderEntry, Refused } from '../ports/environment-files'
 
@@ -12,8 +13,8 @@ function shown({ name, kind, link }: FolderEntry): ExplorerEntry {
 /** Die Einträge eines Ordners (`''`: die Umgebung), bei Verweisen mit ihrem Ziel (`EnvironmentFiles.list` mit `links`). */
 export const listWithLinks = (
   files: EnvironmentFiles,
-  environmentPath: string,
-  folder: string
+  environmentPath: AbsolutePath,
+  folder: EntryPath
 ): Promise<FolderEntry[] | Refused> => files.list(environmentPath, folder, { links: true })
 
 /**
@@ -23,8 +24,8 @@ export const listWithLinks = (
  */
 export async function readEntries(
   files: EnvironmentFiles,
-  environmentPath: string,
-  folder: string
+  environmentPath: AbsolutePath,
+  folder: EntryPath
 ): Promise<ExplorerEntry[]> {
   const found = await listWithLinks(files, environmentPath, folder)
   if (!Array.isArray(found)) throw new Error(`${found.reason}: ${folder}`)
@@ -45,7 +46,7 @@ export interface EntryPaths {
  */
 export async function resolveEntry(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   entry: unknown
 ): Promise<EntryPaths | undefined> {
   const found = await files.resolve(environmentPath, entry)
@@ -57,6 +58,6 @@ export async function resolveEntry(
 /** Was über einen Eintrag bekannt ist (`EnvironmentFiles.stat`); `''` ist die Umgebung selbst. */
 export const statOfEntry = (
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string
+  environmentPath: AbsolutePath,
+  entry: EntryPath
 ): Promise<EntryStat | Refused> => files.stat(environmentPath, entry)
