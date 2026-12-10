@@ -17,8 +17,8 @@ import { defaultConfig } from '../../src/shared/workflow/config'
 import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../../src/shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../src/shared/workflow/prompt'
 import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
-import { entryPath } from '@src/shared/brands'
-import { sid } from '@tests/fakes/session-id'
+import { entryPath } from '../../src/shared/brands'
+import { sid } from '../fakes/session-id'
 
 /** Welche Ansicht das Fenster zeigt: die Umgebung oder die Startseite ohne Umgebung. */
 export type WebView = 'environment' | 'start'
