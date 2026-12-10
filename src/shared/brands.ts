@@ -1,12 +1,11 @@
 /**
- * Marken für IDs und Pfade (technik/185): Ein `string`, das der Übersetzer
- * nicht mit einem anderen verwechselt. Eine Marke entsteht nur hier, in den
- * Schemas des Vertrags (`v.brand` mit denselben Namen, `contract/values.ts`)
+ * Marken für Pfade (technik/185): Ein `string`, das der Übersetzer nicht mit
+ * einem anderen verwechselt. Eine Marke entsteht nur hier, in den Schemas des
+ * Vertrags (`v.brand` mit demselben Namen, `entry` in `contract/values.ts`)
  * und an den Rändern der Ports; ein `as` für eine Marke gibt es nur in den
- * Funktionen dieser Datei.
+ * Funktionen dieser Datei. Die Marken für IDs (`SessionId`, `AttachId` mit
+ * `attachIdFrom`) stehen in `claude/claude-cli.ts`.
  *
- * - `SessionId`: die volle ID einer Session, wie sie `claude agents` und die Transkripte nennen.
- * - `AttachId`: die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft.
  * - `EntryPath`: ein Eintrag der Umgebung, relativ zu ihr, mit `/`; `''` ist die Umgebung selbst.
  *   Ob er wirklich in der Umgebung liegt, prüft der Datei-Port bei jedem Aufruf.
  * - `AbsolutePath`: ein voller Pfad, so wie das System ihn liefert (`realpath`,
