@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import { createWorkflowReader } from '../../../../src/main/workflow/read'
-import { readBoard, ticketCopy } from '../../../../src/main/workflow/worktree-board'
+import { readTicketImage } from '../../../../src/main/workflow/images'
+import { copyOfTicket, readBoard, ticketCopy } from '../../../../src/main/workflow/worktree-board'
 import { createSerially, type BoardState } from '../../../../src/main/workflow/write-queue'
 import { createTicket, updateTicket } from '../../../../src/main/workflow/write-ticket'
 import { setFeatureSunset } from '../../../../src/main/workflow/write-sunset'
@@ -344,5 +345,54 @@ describe('Einstellen und Anlegen mit Worktrees (worktree-management/12)', () => 
     )
     expect(result).toEqual({ kind: 'created', path: '.scratch/board/issues/16-noch-eins.md' })
     expect((await readdir(join(environment, '.scratch/board/issues'))).sort()).toContain('16-noch-eins.md')
+  })
+})
+
+describe('Bilder und „Datei öffnen“ meinen die geltende Fassung (worktree-management/12)', () => {
+  /** Die ersten Bytes eines PNG: Daran erkennt der Leser ein Bild. */
+  const png = (marker: number) =>
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, marker])
+  const boardOf = (worktrees: BoardWorktree[]): BoardState => ({
+    readWorkflow: createWorkflowReader(),
+    serially: createSerially(),
+    worktreesOf: () => worktrees
+  })
+  const IMAGE = '.scratch/board/issues/assets/12-karte-1.png'
+
+  beforeEach(async () => {
+    for (const [base, marker] of [
+      [environment, 1],
+      [worktree.path, 2]
+    ] as const) {
+      await mkdir(join(base, IMAGE, '..'), { recursive: true })
+      await writeFile(join(base, IMAGE), png(marker))
+    }
+  })
+
+  /** Das Bild aus dem Text des Tickets, aufgelöst gegen den Ordner der geltenden Fassung. */
+  async function imageOf(state: BoardState, ticket: string) {
+    const base = (await copyOfTicket(state, environmentFiles, environment, ticket)) ?? environment
+    const file = await readTicketImage(environmentFiles, base, ticket, 'assets/12-karte-1.png')
+    return file.kind === 'image' ? file.data.at(-1) : file.kind
+  }
+
+  it('gilt die Fassung im Worktree, kommt das Bild aus ihrem Ordner', async () => {
+    expect(await copyOfTicket(boardOf([worktree]), environmentFiles, environment, KARTE)).toBe(worktree.path)
+    expect(await imageOf(boardOf([worktree]), KARTE)).toBe(2)
+  })
+
+  it('gilt der Hauptordner, kommt es von dort', async () => {
+    expect(await copyOfTicket(boardOf([]), environmentFiles, environment, KARTE)).toBeUndefined()
+    expect(await imageOf(boardOf([]), KARTE)).toBe(1)
+    expect(await imageOf({ readWorkflow: createWorkflowReader(), serially: createSerially() }, KARTE)).toBe(1)
+  })
+
+  it('ein Pfad, der hinausführt, meint nie einen Worktree', async () => {
+    expect(
+      await copyOfTicket(boardOf([worktree]), environmentFiles, environment, '../x/.scratch/board/issues/12-karte.md')
+    ).toBeUndefined()
+    expect(
+      await copyOfTicket(boardOf([worktree]), environmentFiles, environment, '/.scratch/board/issues/12-karte.md')
+    ).toBeUndefined()
   })
 })

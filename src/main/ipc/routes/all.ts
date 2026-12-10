@@ -173,6 +173,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         registry,
         backlog: parts.backlog,
         preferences: parts.preferences,
+        shell: system.shell,
         scopeOf,
         log
       }),

@@ -12,7 +12,14 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { loadTicketImage, type LoadedTicketImage } from '../../workflow/workflow-images'
 import AppIcon from '../frame/AppIcon.vue'
 
-const props = defineProps<{ ticketPath: string; src: string; alt: string; index: number }>()
+const props = defineProps<{
+  ticketPath: string
+  /** Der Worktree der geltenden Fassung (worktree-management/12): Ihre Bilder liest der Hauptprozess dort. */
+  worktree?: string | undefined
+  src: string
+  alt: string
+  index: number
+}>()
 const terminals = useTerminalsStore()
 const t = useMessages()
 
@@ -29,7 +36,8 @@ function release(): void {
 
 let request = 0
 watch(
-  () => [props.ticketPath, props.src] as const,
+  // Wechselt die geltende Fassung, kommt das Bild aus einem anderen Ordner.
+  () => [props.ticketPath, props.src, props.worktree] as const,
   async ([ticketPath, src]) => {
     const mine = ++request
     release()

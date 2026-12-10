@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutputOf } from '../../../../../src/shared/contract/define'
@@ -6,6 +7,7 @@ import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
 import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
 import { saveWorkflowConfig, workflowDefaults } from '../../../../../src/main/workflow/config-store'
+import { readTicketImage } from '../../../../../src/main/workflow/images'
 import { resolveRoot } from '../../../../../src/main/workflow/read'
 import { checkReference } from '../../../../../src/main/workflow/write-queue'
 import type { AppData } from '../../../../../src/main/ports/app-data'
@@ -39,6 +41,8 @@ const mocks = vi.hoisted(() => ({
   deleteTemplate: vi.fn(),
   seedBuiltinTemplates: vi.fn(),
   showWorkflow: vi.fn(),
+  copyOfTicket: vi.fn(),
+  openPath: vi.fn(),
   log: { error: vi.fn(), info: vi.fn() }
 }))
 
@@ -50,6 +54,7 @@ vi.mock('../../../../../src/main/workflow/config-store', () => ({
 }))
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/worktree-board', () => ({ copyOfTicket: mocks.copyOfTicket }))
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({
   forgetLink: vi.fn(),
   pendingLinks: vi.fn(),
@@ -162,11 +167,42 @@ beforeEach(() => {
     },
     backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
     preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
+    shell: { openPath: mocks.openPath },
     log: mocks.log
   } as unknown as WorkflowParts
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
   // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
   following = followWorkflow(parts)
+})
+
+describe('Bilder und „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12)', () => {
+  const TICKET = '.scratch/board/issues/12-karte.md'
+
+  it('liest ein Bild aus dem Ordner der geltenden Fassung, sonst aus der Umgebung', async () => {
+    vi.mocked(readTicketImage).mockResolvedValue({ kind: 'missing' })
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    await call(workflow.ticketImage, { ticket: TICKET, src: 'assets/a.png' })
+    expect(mocks.copyOfTicket).toHaveBeenCalledWith(board.state, files, '/ost', TICKET)
+    expect(readTicketImage).toHaveBeenLastCalledWith(files, '/ost.worktrees/board', TICKET, 'assets/a.png')
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    await call(workflow.ticketImage, { ticket: TICKET, src: 'assets/a.png' })
+    expect(readTicketImage).toHaveBeenLastCalledWith(files, '/ost', TICKET, 'assets/a.png')
+  })
+
+  it('öffnet die Datei im Worktree mit dem System; gilt der Hauptordner, öffnet nichts', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'main' })
+    expect(mocks.openPath).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    mocks.openPath.mockResolvedValueOnce(null)
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'opened' })
+    expect(mocks.openPath).toHaveBeenCalledWith(
+      join('/ost.worktrees/board', '.scratch', 'board', 'issues', '12-karte.md')
+    )
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    mocks.openPath.mockResolvedValueOnce('kein Programm')
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'failed' })
+  })
 })
 
 describe('workflow.saveConfig („Speichern“ im Einstellungsdialog)', () => {

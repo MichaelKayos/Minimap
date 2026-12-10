@@ -469,6 +469,16 @@ export const workflow = {
     out: ticketImageFile,
     reads: true
   }),
+  /**
+   * „Datei öffnen“ eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/12): öffnet diese Datei mit dem Programm des Systems.
+   * Welche Datei, bestimmt der Hauptprozess, nie die Seite. `main`: Es gilt die
+   * im Hauptordner, die Seite zeigt sie selbst; `failed`: Das System öffnete sie nicht.
+   */
+  openTicketFile: request('workflow.open-ticket-file', {
+    in: v.object({ path: filledPath }),
+    out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
+  }),
   /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
   createFeature: request('workflow.create-feature', {
     in: v.object({

@@ -7,9 +7,10 @@ import { readTicket, ticketLocation } from '../../shared/workflow/markdown'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
 import { mergeWorktreeSnapshots, ticketSource, type BoardWorktree } from '../../shared/workflow/worktree-tickets'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import { relativePath } from '../../shared/workflow/paths'
 import type { Logger } from '../ports/logger'
 import type { ReadWorkflow } from './read'
-import { readEntry } from './write-queue'
+import { readEntry, type BoardState } from './write-queue'
 
 /** Die aktiven Worktrees einer Umgebung, wie das Board sie braucht (`boardWorktrees`). */
 export type BoardWorktreesOf = (environmentPath: string) => readonly BoardWorktree[]
@@ -74,4 +75,20 @@ export async function ticketCopy(
     return copy === undefined ? [] : [{ worktree, differs: copy !== main }]
   })
   return ticketSource({ path: entry, ...location }, main !== undefined, holders)
+}
+
+/**
+ * Der Worktree, dessen Fassung des Tickets `entry` gilt, für Bilder im Text
+ * und „Datei öffnen“: Sie meinen dieselbe Datei wie die Karte. Nach derselben
+ * Regel wie das Schreiben (`ticketCopy`), mit den aktiven Worktrees des Boards;
+ * `undefined`: der Hauptordner, auch für einen Pfad, der kein relativer ist.
+ */
+export async function copyOfTicket(
+  state: Pick<BoardState, 'worktreesOf'>,
+  files: EnvironmentFiles,
+  environmentPath: string,
+  entry: string
+): Promise<string | undefined> {
+  if (relativePath(entry) !== entry) return undefined
+  return ticketCopy(files, environmentPath, entry, state.worktreesOf?.(environmentPath) ?? [])
 }

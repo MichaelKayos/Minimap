@@ -1,4 +1,5 @@
 /** Anfragen des Bereichs Workflow-Board. */
+import { join } from 'node:path'
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
@@ -8,6 +9,7 @@ import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { ShellHost } from '../../ports/host-shell'
 import type { Page } from '../../ports/page'
 import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
@@ -34,7 +36,8 @@ import {
   createFeature,
   setFeatureSunset,
   createTicket,
-  updateTicket
+  updateTicket,
+  copyOfTicket
 } from '../../workflow'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
@@ -54,6 +57,8 @@ export interface WorkflowParts {
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   backlog: BacklogSections
   preferences: BoardPreferencesStore
+  /** „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12). */
+  shell: Pick<ShellHost, 'openPath'>
   scopeOf: ScopeOf
   log: Logger
 }
@@ -253,7 +258,19 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         ? { kind: 'saved' as const, state: after }
         : { kind: 'exists' as const, state: after }
     },
-    ticketImage: ({ ticket, src }, sender) => readTicketImage(files, environmentPathOf(sender), ticket, src),
+    // Gilt die Fassung aus einem Worktree, liegen ihre Bilder dort (worktree-management/12).
+    ticketImage: async ({ ticket, src }, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const copy = await copyOfTicket(parts.board.state, files, environmentPath, ticket)
+      return readTicketImage(files, copy ?? environmentPath, ticket, src)
+    },
+    // Nur die Datei der geltenden Fassung, aus dem Ordner, den der Hauptprozess bestimmt.
+    openTicketFile: async ({ path }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), path)
+      if (copy === undefined) return { kind: 'main' as const }
+      const opened = await parts.shell.openPath(join(copy, ...path.split('/')))
+      return { kind: opened === null ? ('opened' as const) : ('failed' as const) }
+    },
     update: async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await updateTicket(

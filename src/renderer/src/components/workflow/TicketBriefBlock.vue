@@ -8,6 +8,8 @@ import TicketImageView from './TicketImageView.vue'
 
 defineProps<{
   ticketPath: string
+  /** Der Worktree der geltenden Fassung (worktree-management/12): Wechselt er, laden die Bilder neu. */
+  worktree?: string | undefined
   heading: string
   headingId?: string | undefined
   text: string
@@ -31,6 +33,7 @@ defineProps<{
         v-for="(image, at) in images"
         :key="`${at}:${image.src}`"
         :ticket-path="ticketPath"
+        :worktree="worktree"
         :src="image.src"
         :alt="image.alt"
         :index="at + 1"

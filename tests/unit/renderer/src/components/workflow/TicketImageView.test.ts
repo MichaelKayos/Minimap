@@ -39,6 +39,15 @@ describe('TicketImageView', () => {
     expect(wrapper.get('button.image-button').attributes('aria-label')).toBe('Screenshot 1 groß in der Vorschau öffnen')
   })
 
+  it('wechselt die geltende Fassung in einen Worktree, lädt es neu, mit demselben Pfad (worktree-management/12)', async () => {
+    const { wrapper, api } = await mountImage()
+    await wrapper.setProps({ worktree: '/repo.worktrees/alpha' })
+    await flushPromises()
+    expect(api.workflow.ticketImage).toHaveBeenCalledTimes(2)
+    expect(api.workflow.ticketImage).toHaveBeenLastCalledWith({ ticket: ticketPath, src: 'assets/04-bildfehler-1.png' })
+    expect(wrapper.get('img').attributes('src')).toBe('blob:bild-2')
+  })
+
   it('ohne Alt-Text heißt es „Bild 2“', async () => {
     const { wrapper } = await mountImage({ alt: '', index: 2 })
     expect(wrapper.get('img').attributes('alt')).toBe('Bild 2')
