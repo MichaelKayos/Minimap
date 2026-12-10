@@ -186,7 +186,8 @@
         "from": "renderer-stores",
         "allow": ["renderer-app", "renderer-language", "renderer-composables", "renderer", "shared"]
       },
-      { "from": "renderer-language", "allow": ["shared"] },
+      // Die Sprache folgt dem Menü über `useFollowers` (technik/179), das einzige Composable, das sie importiert.
+      { "from": "renderer-language", "allow": ["renderer-composables", "shared"] },
       {
         "from": "renderer-composables",
         "allow": ["renderer-app", "renderer-stores", "renderer-language", "renderer", "shared"]

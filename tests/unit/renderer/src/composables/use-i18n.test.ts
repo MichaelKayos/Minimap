@@ -46,6 +46,14 @@ describe('followLanguage', () => {
     expect(m().start.title).toBe('Startseite')
   })
 
+  it('meldet den Zuhörer ab, wenn sein Scope endet (technik/179)', () => {
+    const api = createFakeApi({ language: 'de' })
+    const following = followLanguage(api)
+    expect(api.listeners('app.languageChanged')).toBe(1)
+    following.stop()
+    expect(api.listeners('app.languageChanged')).toBe(0)
+  })
+
   it('übernimmt nach „Neu laden“ die Sprache der Nachfrage, wenn der Wert vom Öffnen veraltet ist', async () => {
     const api = createFakeApi({ language: 'de', app: { language: () => Promise.resolve('en') } })
     followLanguage(api)
