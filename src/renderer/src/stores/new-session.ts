@@ -5,7 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal, startsAnyway } from '../../../shared/failure'
+import { confirmsInTerminal, startsAnyway, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
@@ -33,6 +33,20 @@ type BackgroundStart =
  * Board. Den Stand der neuen Session und ihren Aufbau hält der
  * Terminals-Store; der Start ist aus ihm gezogen (technik/136).
  */
+/**
+ * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
+ * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung laufen.
+ */
+function failedStart(
+  current: NewSessionState,
+  result: { failure: Failure; setup?: string[] | undefined },
+  now: number
+): NewSessionState {
+  const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
+  const build = asks ? steps.ask(current.build, asks, now) : steps.fail(current.build, result.failure.message, now)
+  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
+}
+
 export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
   const view = useViewStore()
@@ -128,13 +142,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) {
-      const asks = result.failure.kind === 'setup-approval' && 'setup' in result ? result.setup : undefined
-      const build = asks
-        ? steps.ask(current.build, asks, performance.now())
-        : steps.fail(current.build, result.failure.message, performance.now())
-      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build, setup: asks })
-    }
+    if (!result.ok) return showNewSession(failedStart(current, result, performance.now()))
     const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.

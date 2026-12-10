@@ -14,6 +14,7 @@ import {
 } from '../../start/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
+import StartApproval from './StartApproval.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
@@ -131,13 +132,12 @@ onUnmounted(stopTicking)
           </button></span
         >
         <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
-        <div v-if="step.state === 'asking'" class="approval">
-          <pre class="commands">{{ build.failure }}</pre>
-          <div class="actions">
-            <button type="button" class="button" @click="emit('anyway')">{{ t.start.steps.withoutSetup }}</button>
-            <button type="button" class="button primary" @click="emit('run')">{{ t.start.steps.runSetup }}</button>
-          </div>
-        </div>
+        <StartApproval
+          v-if="step.state === 'asking'"
+          :commands="build.failure ?? ''"
+          @anyway="emit('anyway')"
+          @run="emit('run')"
+        />
         <template v-if="step.state === 'failed'">
           <div class="failure">
             <p class="reason">{{ build.failure }}</p>
@@ -248,26 +248,6 @@ onUnmounted(stopTicking)
 .asking .mark::before {
   color: var(--accent);
   content: '?';
-}
-
-.approval {
-  grid-column: 2 / -1;
-  max-width: 70ch;
-  margin: 4px 0 12px;
-  font-family: var(--sans);
-}
-
-.commands {
-  margin: 6px 0 10px;
-  padding: 8px 10px;
-  overflow: auto;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  font: var(--text-s) / 1.5 var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */

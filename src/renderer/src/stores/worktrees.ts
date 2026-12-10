@@ -51,7 +51,7 @@ export interface WorktreeBusyQuestion {
  * `shown` aus dem Dialog, der ihn schon sichtbar einsetzte; `none` beim
  * Zusammenführen, dessen Vorlage selbst sagt, was zu tun ist (worktree-management/10).
  */
-export type ParagraphMode = 'append' | 'shown' | 'none'
+type ParagraphMode = 'append' | 'shown' | 'none'
 
 /**
  * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
