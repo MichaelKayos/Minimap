@@ -10,14 +10,14 @@ const t = (owner: string, number: string, fields: Parameters<typeof ticket>[0] =
 const tickets = [t('alpha', '02'), t('alpha', '01'), t('beta', '03', { sessions: ['alt'] }), t('alt', '01')]
 
 describe('linkRows', () => {
-  it('reiht je Feature das Feature selbst und seine offenen Tickets nach Nummer, ohne eingestellte', () => {
+  it('reiht je Feature das Feature als wählbare Zeile und seine offenen Tickets nach Nummer, ohne eingestellte', () => {
     const rows = linkRows([alpha, beta, eingestellt], tickets, '')
-    expect(rows.map(({ group, number, title }) => [group, number, title])).toEqual([
-      ['Alpha', undefined, 'Feature selbst'],
-      [undefined, '#01', 'T01'],
-      [undefined, '#02', 'T02'],
-      ['Beta', undefined, 'Feature selbst'],
-      [undefined, '#03', 'T03']
+    expect(rows.map(({ kind, group, title }) => [kind, group, title])).toEqual([
+      ['feature', undefined, 'Alpha'],
+      ['ticket', undefined, 'T01'],
+      ['ticket', undefined, 'T02'],
+      ['feature', undefined, 'Beta'],
+      ['ticket', undefined, 'T03']
     ])
   })
 
@@ -29,9 +29,9 @@ describe('linkRows', () => {
     expect(first!.statusLabel).toBeTruthy()
   })
 
-  it('filtert wie „Verknüpfen …“; die erste getroffene Zeile trägt die Überschrift', () => {
-    expect(linkRows([alpha, beta], tickets, '#02').map(({ group, number }) => [group, number])).toEqual([
-      ['Alpha', '#02']
+  it('filtert wie „Verknüpfen …“; trifft er nur Tickets, steht das Feature als Überschrift ohne Wahl darüber', () => {
+    expect(linkRows([alpha, beta], tickets, '#02').map(({ kind, group, number }) => [kind, group, number])).toEqual([
+      ['ticket', 'Alpha', '#02']
     ])
     expect(linkRows([alpha, beta], tickets, 'beta')).toHaveLength(2)
     expect(linkRows([alpha, beta], tickets, 'nichts')).toEqual([])
