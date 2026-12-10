@@ -63,14 +63,14 @@ nordlicht(({ openProject }) => {
     expect(now).toHaveLength(1)
     expect(now[0]?.shellId).not.toBe(first?.shellId)
 
-    // Wieder beendet, zurück im Raster: „Schließen“ auf der Kachel entfernt sie. Über die API, nicht
+    // Wieder beendet, zurück im Raster: ✕ auf der Kachel entfernt sie. Über die API, nicht
     // über die Tastatur: Wo nach dem Klick auf „Neu öffnen“ der Fokus steht, prüft dieser Fall nicht.
     await inPage((shellId) => window.minimap.shell.write({ shellId, data: 'exit 3\r' }), now[0]?.shellId ?? '')
     await goTo('backToGrid')
     const tile = find('.raster > article.shell')
     await expect(tile.locator('.state-word')).toHaveText('beendet (Code 3)', innerText)
-    await expect(tile.locator('.ended-actions button')).toHaveText(['Schließen', 'Neu öffnen'], innerText)
-    await tile.locator('button.close-ended').click()
+    await expect(tile.locator('.tile-meta button')).toHaveText(['Neu öffnen'], innerText)
+    await tile.locator('button.close-shell').click()
     await expect(findAll('.raster > article.shell')).toHaveCount(0)
     expect(await kept()).toEqual([])
   })

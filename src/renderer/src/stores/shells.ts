@@ -292,8 +292,7 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
   function titleOf(id: string): string {
-    const texts = { title: m().environment.shell.title, numbered: m().environment.shellTitle.numbered }
-    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, texts)
+    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, m().environment.shell)
   }
 
   /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */

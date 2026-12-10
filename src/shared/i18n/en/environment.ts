@@ -206,11 +206,11 @@ export const environment: EnvironmentMessages = {
     endedSignal: (signal) => `exited (signal ${signal})`,
     stopped: 'ended by Minimap',
     lost: 'connection lost',
-    startFailed: 'failed to start'
+    startFailed: 'failed to start',
+    numbered: (title, number) => `${title} (${number})`
   },
   shellClose: {
     close: 'Close terminal',
-    closeEnded: 'Close',
     reopen: 'Reopen',
     running: (command) => `"${command}" is still running. Close?`,
     runningUnnamed: 'A program is still running. Close?',
@@ -239,8 +239,5 @@ export const environment: EnvironmentMessages = {
   },
   sessionMenu: {
     renameBlocked: (reason) => `Rename: ${reason}`
-  },
-  shellTitle: {
-    numbered: (title, number) => `${title} (${number})`
   }
 }

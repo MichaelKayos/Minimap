@@ -34,7 +34,7 @@ function open(): void {
   shells.show(props.shell.id)
 }
 
-/** ✕ und „Schließen“: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
+/** ✕, offen wie beendet: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
 function close(): void {
   void shells.close(props.shell.id)
 }
@@ -72,60 +72,19 @@ function close(): void {
     <div ref="slot" class="live"></div>
     <footer class="tile-meta">
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
-      <span v-if="shell.state === 'ended'" class="ended-actions">
-        <button type="button" class="button close-ended" @click.stop="close">
-          {{ t.environment.shellClose.closeEnded }}
-        </button>
-        <button type="button" class="button reopen" @click.stop="shells.reopen(shell.id)">
-          {{ t.environment.shellClose.reopen }}
-        </button>
-      </span>
+      <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click.stop="shells.reopen(shell.id)">
+        {{ t.environment.shellClose.reopen }}
+      </button>
     </footer>
   </article>
 </template>
 
 <style scoped>
-/* Wie eine Session-Kachel (SessionTile.vue), aber neutral gerahmt: Eine Shell hat keinen Status. */
-.shell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 14px;
-  overflow: hidden;
-  cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-l);
-}
-
-.shell:hover {
-  border-color: var(--line-hover);
-}
-
-.shell:has(.open-session:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.heading {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
+/* Rahmen, Kopf, Fläche und Fußzeile wie eine Session-Kachel (`.tile` in styles/components.css), neutral gerahmt: Eine Shell hat keinen Status. */
 .title {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
 }
 
 .title :deep(svg) {
@@ -136,19 +95,11 @@ function close(): void {
 }
 
 .open-session {
-  display: block;
   flex: 1;
   min-width: 0;
-  padding: 0;
   overflow: hidden;
-  color: inherit;
-  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
 }
 
 .facts {
@@ -179,23 +130,10 @@ function close(): void {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
 .kind::before {
   margin-inline-end: 8px;
   content: '·';
-}
-
-/* Wie auf der Kachel einer Session: Die Fläche bleibt dunkel wie das Terminal. */
-.live {
-  position: relative;
-  flex: 1;
-  min-height: 82px;
-  overflow: hidden;
-  background: var(--base);
-  border-radius: var(--radius-m);
-}
-
-.close-shell {
-  flex: none;
 }
 
 .close-shell svg {
@@ -207,22 +145,16 @@ function close(): void {
   stroke-linecap: round;
 }
 
+/* „Neu öffnen“ ist etwas höher als die Zeile einer Session-Kachel. */
 .tile-meta {
-  display: flex;
-  flex-shrink: 0;
+  height: auto;
   min-height: 20px;
-  align-items: center;
 }
 
 /* Wie im Clickdummy: rechts unten, klein. */
-.ended-actions {
-  display: flex;
-  gap: 6px;
-  margin-inline-start: auto;
-}
-
-.ended-actions .button {
+.reopen {
   min-height: 24px;
+  margin-inline-start: auto;
   padding: 1px 9px;
   font-size: var(--text-s);
 }
@@ -230,12 +162,5 @@ function close(): void {
 /* Die letzte Ausgabe bleibt lesbar, etwas zurückgenommen. */
 .ended .live {
   opacity: 0.72;
-}
-
-.in-layout {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: nowrap;
 }
 </style>

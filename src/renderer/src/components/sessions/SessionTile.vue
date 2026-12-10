@@ -203,32 +203,7 @@ function retry(): void {
 </template>
 
 <style scoped>
-.session {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 14px;
-  overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--frame, var(--line));
-  border-radius: var(--radius-l);
-}
-
-.session.openable {
-  cursor: pointer;
-}
-
-.session.openable:hover {
-  border-color: var(--status-color, var(--line-hover));
-}
-
-.session:has(.open-session:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
+/* Rahmen, Kopf, Fläche und Fußzeile wie jede Kachel: `.tile` in styles/components.css. */
 .session.status-needs-you {
   --frame: var(--amber-line-strong);
   background: var(--amber-bg);
@@ -285,14 +260,6 @@ function retry(): void {
   -webkit-box-orient: vertical;
 }
 
-.heading {
-  display: grid;
-  flex-shrink: 0;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-}
-
 .heading-actions {
   display: flex;
   gap: 2px;
@@ -317,24 +284,6 @@ function retry(): void {
   .session .heading-actions :deep(.button[aria-disabled='true']) {
     opacity: 0.48;
   }
-}
-
-.open-session {
-  display: block;
-  width: 100%;
-  padding: 0;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  cursor: pointer;
-}
-
-.title {
-  min-width: 0;
-  font-size: var(--text-l);
-  font-weight: 670;
 }
 
 /* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
@@ -415,17 +364,6 @@ function retry(): void {
   -webkit-line-clamp: 2;
 }
 
-/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel. */
-.live {
-  position: relative;
-  flex: 1;
-  min-height: 82px;
-  overflow: hidden;
-  /* Wie der Hintergrund in terminal-look.ts. */
-  background: var(--base);
-  border-radius: var(--radius-m);
-}
-
 .elsewhere {
   color: var(--muted);
   font-size: var(--text-s);
@@ -456,22 +394,6 @@ function retry(): void {
   color: var(--text);
   padding-top: 5px;
   border-top: 1px solid var(--line);
-}
-
-.in-layout {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: nowrap;
-}
-
-.tile-meta {
-  display: flex;
-  flex-shrink: 0;
-  /* Immer genau eine Zeile, mit und ohne Subagents: Das Raster springt nicht. */
-  height: 20px;
-  align-items: center;
-  gap: 12px;
 }
 
 /* Das Ticket steht immer ganz rechts, mit und ohne Ort und Subagents. */
