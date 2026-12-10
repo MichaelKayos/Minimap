@@ -3,6 +3,8 @@
  * Fenster. Der Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (technik/170).
  */
 import { join } from 'node:path'
+import type { Language } from '../../shared/i18n'
+import type { WorkflowConfig } from '../../shared/workflow/model'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
@@ -20,6 +22,18 @@ type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 export interface BoardState {
   readWorkflow: ReadWorkflow
   serially: Serially
+}
+
+/**
+ * Was ein Schreiber im Board über seine Umgebung weiß: das Board, der Datei-Port, der Ordner der Umgebung, ihre
+ * Konfiguration und die Sprache. Ein Objekt statt fünf Parametern (`write-spec.ts`, `write-sunset.ts`).
+ */
+export interface BoardWrite {
+  board: BoardState
+  files: EnvironmentFiles
+  environmentPath: string
+  config: WorkflowConfig
+  language: Language
 }
 
 /**
