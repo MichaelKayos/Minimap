@@ -218,6 +218,17 @@ const allowedCalls = {
     message:
       'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
   },
+  // Tests der Oberfläche ersetzen `app/api` nicht selbst: Die Vitest-Konfiguration tauscht es gegen die Fake-API, deren
+  // Antworten (`answer`) gegen den Vertrag geprüft werden (technik/171).
+  fakeApiMock: {
+    selectors: [
+      "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/][arguments.0.value=/app.api(\\.ts)?$/]"
+    ],
+    in: ['src/renderer/**'],
+    tests: true,
+    message:
+      'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
+  },
   // `keydown`, `keyup` und `keypress` an `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
   windowKey: {
     selectors: [

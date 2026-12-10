@@ -1,13 +1,14 @@
-import type { WebContents } from 'electron'
+import type * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { OutputOf } from '../../../../../src/shared/contract/define'
 import { workflow } from '../../../../../src/shared/contract/workflow'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
-import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
 import type { AppData } from '../../../../../src/main/ports/app-data'
 import type { Page } from '../../../../../src/main/ports/page'
 import { memoryFiles } from '../../../../fakes/memory-files'
+import { routeHarness, type RouteHarness } from '../../../../support/route-harness'
 
 /** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
 const files = memoryFiles({})
@@ -81,8 +82,7 @@ vi.mock('../../../../../src/main/workflow/watch', () => ({
   showWorkflow: mocks.showWorkflow
 }))
 
-type Handler = (input: unknown, sender: unknown) => unknown
-const handlers = new Map<string, Handler>()
+let route: RouteHarness<Page>
 
 function contentsOf(name: string): FakeContents {
   const contents: FakeContents = { name, destroyed: false, isDestroyed: () => contents.destroyed, send: vi.fn() }
@@ -95,15 +95,11 @@ const ost2 = contentsOf('ost-2')
 const west = contentsOf('west')
 
 /** Ruft eine Anfrage so auf, als käme sie aus einem Fenster der Umgebung `folder`. */
-const call = (
-  entry: { channel: string },
-  input: unknown,
+const call = <E extends Parameters<RouteHarness<Page>['call']>[0]>(
+  entry: E,
+  input: v.InferInput<E['input']>,
   folder = '/ost'
-): Promise<{ kind?: string; state?: unknown }> =>
-  Promise.resolve(handlers.get(entry.channel)!(input, { environment: folder } as unknown as WebContents)) as Promise<{
-    kind?: string
-    state?: unknown
-  }>
+): Promise<OutputOf<E>> => route.call(entry, input, { environment: folder } as unknown as Page)
 
 const titles = {
   inbox: 'Eingang',
@@ -122,6 +118,10 @@ const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = 
   ...extra
 })
 
+/** Eine Vorlage, wie die Oberfläche sie schickt, und wie die Route sie gespeichert meldet. */
+const content = { name: 'Bauen', description: '', entries: [], defaults: [], prompt: 'p' }
+const saved = { kind: 'saved', template: { id: 'a', origin: 'local', ...content } } as const
+
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
   contents.send.mock.calls.filter(([channel]) => channel === entry.channel).map(([, value]) => value)
@@ -130,7 +130,6 @@ let following: { dispose(): void }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  handlers.clear()
   for (const one of [ost, ost2, west]) {
     one.destroyed = false
     one.send.mockClear()
@@ -142,10 +141,6 @@ beforeEach(() => {
   mocks.readTemplateLists.mockImplementation((_files: unknown, path: string) =>
     Promise.resolve({ repo: [], local: [], invalid: [], path })
   )
-  const register = (entry: { channel: string }, handler: Handler): { dispose(): void } => {
-    handlers.set(entry.channel, handler)
-    return { dispose() {} }
-  }
   const parts = {
     files,
     appData: {} as AppData,
@@ -161,7 +156,7 @@ beforeEach(() => {
     preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
     log: mocks.log
   } as unknown as WorkflowParts
-  routeWorkflow({ handle: register, on: register } as unknown as AppRouter, parts)
+  route = routeHarness<Page>((router) => routeWorkflow(router, parts))
   // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
   following = followWorkflow(parts)
 })
@@ -183,10 +178,11 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     expect(sentTo(ost, workflow.configChanged)).toEqual([])
   })
 
-  it('meldet „failed“ mit der Meldung und sagt keinem Fenster etwas', async () => {
+  it('meldet „failed“ mit Grund und Eintrag und sagt keinem Fenster etwas', async () => {
     mocks.workflowConfigState.mockResolvedValue(config('local'))
-    mocks.writeRepoConfig.mockResolvedValue({ kind: 'failed', message: 'EACCES' })
-    expect(await call(workflow.storeConfigInRepo, undefined)).toEqual({ kind: 'failed', message: 'EACCES' })
+    const failed = { kind: 'failed', reason: 'locked', entry: '.minimap/workflow.json' }
+    mocks.writeRepoConfig.mockResolvedValue(failed)
+    expect(await call(workflow.storeConfigInRepo, undefined)).toEqual(failed)
     expect(sentTo(ost, workflow.configChanged)).toEqual([])
   })
 
@@ -225,8 +221,8 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
 
 describe('Vorlagenliste nach eigenem Schreiben', () => {
   it('speichern lokal: jedes Fenster liest seine Liste neu, auch das einer anderen Umgebung', async () => {
-    mocks.writeTemplate.mockResolvedValue({ kind: 'saved', template: {} })
-    await call(workflow.saveTemplate, { origin: 'local', id: 'a', template: {} })
+    mocks.writeTemplate.mockResolvedValue(saved)
+    await call(workflow.saveTemplate, { origin: 'local', id: 'a', template: content })
     await vi.waitFor(() => expect(west.send).toHaveBeenCalled())
     expect(sentTo(west, workflow.templatesChanged)).toEqual([{ repo: [], local: [], invalid: [], path: '/west' }])
     expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1)
@@ -236,8 +232,8 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
   })
 
   it('speichern im Repository: nur die Fenster dieser Umgebung', async () => {
-    mocks.writeTemplate.mockResolvedValue({ kind: 'saved', template: {} })
-    await call(workflow.saveTemplate, { origin: 'repo', id: 'a', template: {} })
+    mocks.writeTemplate.mockResolvedValue(saved)
+    await call(workflow.saveTemplate, { origin: 'repo', id: 'a', template: content })
     await vi.waitFor(() => expect(ost.send).toHaveBeenCalled())
     await settle()
     expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1)
@@ -245,16 +241,18 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
     expect(sentTo(west, workflow.templatesChanged)).toEqual([])
   })
 
-  it.each([{ kind: 'changed' }, { kind: 'exists' }, { kind: 'refused' }, { kind: 'failed', message: 'x' }])(
-    'speichern mit Ergebnis %j: nichts wird gemeldet, das Ergebnis geht durch',
-    async (result) => {
-      mocks.writeTemplate.mockResolvedValue(result)
-      expect(await call(workflow.saveTemplate, { origin: 'local', id: 'a', template: {} })).toEqual(result)
-      await settle()
-      expect(mocks.readTemplateLists).not.toHaveBeenCalled()
-      expect(sentTo(ost, workflow.templatesChanged)).toEqual([])
-    }
-  )
+  it.each([
+    { kind: 'changed' },
+    { kind: 'exists' },
+    { kind: 'refused' },
+    { kind: 'failed', reason: 'locked', entry: 'a.json' }
+  ])('speichern mit Ergebnis %j: nichts wird gemeldet, das Ergebnis geht durch', async (result) => {
+    mocks.writeTemplate.mockResolvedValue(result)
+    expect(await call(workflow.saveTemplate, { origin: 'local', id: 'a', template: content })).toEqual(result)
+    await settle()
+    expect(mocks.readTemplateLists).not.toHaveBeenCalled()
+    expect(sentTo(ost, workflow.templatesChanged)).toEqual([])
+  })
 
   it('löschen: nur „deleted“ liest neu', async () => {
     mocks.deleteTemplate.mockResolvedValue({ kind: 'deleted' })
@@ -266,7 +264,7 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
       { kind: 'missing' },
       { kind: 'changed' },
       { kind: 'refused' },
-      { kind: 'failed', message: 'x' }
+      { kind: 'failed', reason: 'locked', entry: 'a.json' }
     ]) {
       mocks.deleteTemplate.mockResolvedValue(result)
       expect(await call(workflow.deleteTemplate, { origin: 'repo', id: 'a' })).toEqual(result)
@@ -298,9 +296,9 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
   })
 
   it('ein Fenster, das inzwischen zu ist, bekommt nichts', async () => {
-    mocks.writeTemplate.mockResolvedValue({ kind: 'saved', template: {} })
+    mocks.writeTemplate.mockResolvedValue(saved)
     ost2.destroyed = true
-    await call(workflow.saveTemplate, { origin: 'repo', id: 'a', template: {} })
+    await call(workflow.saveTemplate, { origin: 'repo', id: 'a', template: content })
     await vi.waitFor(() => expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1))
     await settle()
     expect(sentTo(ost2, workflow.templatesChanged)).toEqual([])
@@ -341,15 +339,14 @@ describe('Zuhörer des Boards (technik/165)', () => {
   it('entstehen nicht in den Routen: routeWorkflow allein meldet nichts an', () => {
     state.templatesListener = undefined
     state.configListener = undefined
-    routeWorkflow(
-      { handle: () => ({ dispose() {} }), on: () => ({ dispose() {} }) } as unknown as AppRouter,
-      {
+    routeHarness<Page>((router) =>
+      routeWorkflow(router, {
         files,
         appData: {} as AppData,
         appFiles: { file: (name: string) => name },
         registry: { environmentOf: () => null, environmentPages: () => [] },
         log: mocks.log
-      } as unknown as WorkflowParts
+      } as unknown as WorkflowParts)
     )
     expect(state.templatesListener).toBeUndefined()
     expect(state.configListener).toBeUndefined()

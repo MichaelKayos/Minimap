@@ -1,10 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
 import { renderHtml } from '../render.testutil'
 import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 
 const ticket = (extra: Partial<NonNullable<DialogPreset['ticket']>> = {}): DialogPreset => ({
   name: 'Ticket 3',

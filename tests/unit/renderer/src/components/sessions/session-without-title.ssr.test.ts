@@ -9,7 +9,6 @@ import SessionListLabel from '../../../../../../src/renderer/src/components/sess
 import SessionPicker from '../../../../../../src/renderer/src/components/sessions/SessionPicker.vue'
 import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
 
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 vi.stubGlobal(
   'IntersectionObserver',
   class {

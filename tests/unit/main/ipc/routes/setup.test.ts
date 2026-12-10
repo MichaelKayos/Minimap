@@ -5,7 +5,7 @@ import type { WebContents } from 'electron'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { setup } from '../../../../../src/shared/contract/setup'
 import type { SetupStatus } from '../../../../../src/shared/setup/model'
-import type { AppRouter } from '../../../../../src/main/ipc/sender'
+import { routeHarness } from '../../../../support/route-harness'
 import { routeSetup } from '../../../../../src/main/ipc/routes/setup'
 import { memoryFiles } from '../../../../fakes/memory-files'
 import { createAppData } from '../../../../../src/main/adapters/app-data'
@@ -43,15 +43,8 @@ function seed(content: unknown): void {
   writeFileSync(settingsFile(), typeof content === 'string' ? content : JSON.stringify(content))
 }
 
-type Handler = (input: unknown, sender: WebContents) => unknown
-type Route = { call: (entry: { channel: string }, folder: string) => unknown }
-
-function routes(): Route {
-  const handlers = new Map<string, Handler>()
-  const register = (entry: { channel: string }, handler: Handler): { dispose(): void } => {
-    handlers.set(entry.channel, handler)
-    return { dispose() {} }
-  }
+/** Die Routen der Einrichtung; das Fenster, das fragt, trägt den Ordner im Feld `environment`. */
+function routes() {
   // Die Einrichtung selbst ist ersetzt: Der Datei-Port wird nur weitergereicht.
   const parts = {
     files: memoryFiles({}),
@@ -61,21 +54,20 @@ function routes(): Route {
       info: () => ({ version: '1.0.0', packaged: true, runtime: '1' })
     },
     registry: {
-      // Das Fenster, das fragt, trägt den Ordner im Feld `environment`.
       environmentOf: (sender: { environment?: string }) =>
         sender.environment ? { path: sender.environment, name: '' } : null,
       environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
     },
     log
   } as unknown as SetupParts
-  routeSetup({ handle: register, on: register } as unknown as AppRouter, parts)
-  return {
-    call: (entry, folder) => handlers.get(entry.channel)!({}, { environment: folder } as unknown as WebContents)
-  }
+  return routeHarness<WebContents>((router) => routeSetup(router, parts))
 }
+type Route = ReturnType<typeof routes>
 
-const status = (route: Route, folder: string): Promise<SetupStatus> =>
-  route.call(setup.status, folder) as Promise<SetupStatus>
+/** Das Fenster eines Ordners. */
+const from = (folder: string): WebContents => ({ environment: folder }) as unknown as WebContents
+
+const status = (route: Route, folder: string): Promise<SetupStatus> => route.call(setup.status, undefined, from(folder))
 
 let counter = 0
 beforeEach(() => {
@@ -91,13 +83,13 @@ it('meldet ohne settings.json: nicht ausgeblendet, noch nicht angeboten (Vorgabe
 it('merkt das Angebot je Ordner in settings.json, einmal, und lässt andere Einstellungen stehen (6793)', async () => {
   seed({ theme: 'dunkel' })
   const route = routes()
-  route.call(setup.markOffered, 'C:/Ostlicht')
-  route.call(setup.markOffered, 'C:/Ostlicht')
+  route.send(setup.markOffered, undefined, from('C:/Ostlicht'))
+  route.send(setup.markOffered, undefined, from('C:/Ostlicht'))
   expect(settings()).toEqual({ version: 1, theme: 'dunkel', setupOffered: ['C:/Ostlicht'] })
   expect(await status(route, 'C:/Ostlicht')).toMatchObject({ offered: true, hintDismissed: false })
   // Ein anderer Ordner ist davon unberührt.
   expect(await status(route, 'C:/Westwind')).toMatchObject({ offered: false })
-  route.call(setup.markOffered, 'C:/Westwind')
+  route.send(setup.markOffered, undefined, from('C:/Westwind'))
   expect(settings()['setupOffered']).toEqual(['C:/Ostlicht', 'C:/Westwind'])
 })
 
@@ -123,7 +115,7 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
   ]
   seed({ setupOffered: ['C:/Westwind'] })
   const route = routes()
-  route.call(setup.dismissHint, 'C:/Westwind')
+  route.send(setup.dismissHint, undefined, from('C:/Westwind'))
   await vi.waitFor(() => expect(sent).toHaveLength(2))
   // Gemerkt in settings.json, nicht im Ordner; das Angebot bleibt stehen.
   expect(settings()).toEqual({ version: 1, setupOffered: ['C:/Westwind'], setupHintDismissed: ['C:/Westwind'] })
@@ -133,7 +125,7 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
     ['zwei', setup.statusChanged.channel, now]
   ])
   // Ein zweites Ausblenden schreibt keinen doppelten Eintrag.
-  route.call(setup.dismissHint, 'C:/Westwind')
+  route.send(setup.dismissHint, undefined, from('C:/Westwind'))
   await vi.waitFor(() => expect(sent).toHaveLength(4))
   expect(settings()['setupHintDismissed']).toEqual(['C:/Westwind'])
   // Ein anderer Ordner behält seinen Hinweis.
@@ -149,7 +141,7 @@ it('liest eine kaputte settings.json als leer', async () => {
   seed('{ kein json')
   const route = routes()
   expect(await status(route, 'C:/Ostlicht')).toEqual({ configured: false, hintDismissed: false, offered: false })
-  route.call(setup.markOffered, 'C:/Ostlicht')
+  route.send(setup.markOffered, undefined, from('C:/Ostlicht'))
   expect(settings()).toEqual({ version: 1, setupOffered: ['C:/Ostlicht'] })
 })
 

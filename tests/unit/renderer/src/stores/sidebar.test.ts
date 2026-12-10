@@ -1,20 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
 
-const api = vi.hoisted(() => ({
-  app: {
-    sidebarWidth: vi.fn(),
-    setSidebarWidth: vi.fn(),
-    onSidebarWidthChanged: vi.fn(),
-    sidebarCollapsed: vi.fn(),
-    setSidebarCollapsed: vi.fn(),
-    onSidebarCollapsedChanged: vi.fn(),
-    sidebarTabs: vi.fn(),
-    setSidebarTab: vi.fn()
-  }
-}))
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
 vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
 
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {

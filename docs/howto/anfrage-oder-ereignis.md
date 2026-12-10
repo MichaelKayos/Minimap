@@ -29,8 +29,8 @@ Zusätzlich: neue Datei in `src/shared/contract/`, eingetragen in `contract` in 
 
 ## Tests
 
-- Route: `tests/unit/main/ipc/routes/`; `tests/unit/main/ipc/routes/coverage.test.ts` meldet einen Eintrag ohne Handler von selbst. Einen Router-Fake, der `handle` und `on` auffängt, zeigen `tests/unit/main/ipc/routes/clipboard.test.ts` und `tests/unit/main/ipc/routes/workflow.test.ts`.
-- Logik: unter `tests/unit/main/` am Ort des Moduls; Store-Tests ersetzen `app/api` mit `vi.mock` (Beispiel `tests/unit/renderer/src/stores/environment.test.ts`); Komponententests nehmen die Fake-API (`tests/unit/fake-api.ts`), Ereignisse dort mit `api.emit('git.branch', …)`.
+- Route: `tests/unit/main/ipc/routes/`; `tests/unit/main/ipc/routes/coverage.test.ts` meldet einen Eintrag ohne Handler von selbst. Routen laufen im Test auf dem echten Router: `routeHarness` aus `tests/support/route-harness.ts`, dann `call(eintrag, eingabe, fenster)` oder `send(…)`; Eingabe und Ergebnis prüft er gegen den Vertrag, ein falsches Ergebnis wirft. Beispiele `tests/unit/main/ipc/routes/clipboard.test.ts` und `tests/unit/main/ipc/routes/workflow.test.ts`.
+- Logik: unter `tests/unit/main/` am Ort des Moduls; Store- und Komponententests nehmen die Fake-API (`tests/unit/fake-api.ts`, im Test `fakeApi()` aus `tests/unit/api-module.ts`), nie `vi.mock` für `app/api` (ESLint, technik/171). Antworten mit `fakeApi().answer(eintrag, fn)`: Der Fake-Transport prüft sie gegen den Vertrag (Beispiel `tests/unit/renderer/src/stores/environment.test.ts`); `mockResolvedValue` an einer Funktion umgeht die Prüfung. Ereignisse mit `api.emit('git.branch', …)`.
 - Kanalname: `tests/unit/shared/contract/channels.test.ts` prüft die Form `bereich.eintrag` in kebab-case.
 
 Dateien ohne Tests: 4 (Vertrag, Route, Store, Zähler) bis 9 (dazu Typ in `src/shared`, Logik, `src/main/ipc/routes/all.ts`, `src/main/app/compose.ts`, Komponente). Ruft die Komponente selbst statt des Stores: Store fällt weg, die Erlaubnisliste `componentApiAllowed` kommt dazu, also ebenfalls bis 9.

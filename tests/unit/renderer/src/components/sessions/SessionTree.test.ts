@@ -4,15 +4,8 @@ import type { Session } from '../../../../../../src/shared/session'
 import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
 import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
 import { renderHtml } from '../render.testutil'
+import { fakeApi } from '../../../../api-module'
 import SessionTree from '../../../../../../src/renderer/src/components/sessions/SessionTree.vue'
-
-const host = vi.hoisted(() => ({ id: 'win32' }))
-vi.mock('../../../../../../src/renderer/src/app/api', () => {
-  /** Jede Funktion der API tut nichts; ohne DOM laufen ohnehin keine `onMounted`. */
-  const noop = (): unknown =>
-    new Proxy(() => undefined, { get: (_target, key) => (key === 'then' ? undefined : noop()) })
-  return { api: new Proxy({ host }, { get: (target, key) => (key in target ? target[key as 'host'] : noop()) }) }
-})
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
@@ -64,7 +57,7 @@ function rowHtml(html: string, marker: string): string {
 
 describe('SessionTree', () => {
   beforeEach(() => {
-    host.id = 'win32'
+    fakeApi().host = { id: 'win32' }
     board.tickets = []
     board.features = []
     setActivePinia(createPinia())
@@ -91,7 +84,7 @@ describe('SessionTree', () => {
   })
 
   it('nennt auf dem Mac das Kürzel mit Befehlstaste', async () => {
-    host.id = 'darwin'
+    fakeApi().host = { id: 'darwin' }
     const html = await render()
     expect(attributesOf(html, 'type="search"')['aria-keyshortcuts']).toBe('Meta+F')
   })

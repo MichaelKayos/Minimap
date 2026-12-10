@@ -75,9 +75,12 @@ const minimumFor = (stage) => (process.env.MINIMAP_E2E_GREP ? 1 : (minimumPassed
 async function runStage(stage, prepare) {
   if (only && only !== stage) return
   const root = await realpath(await mkdtemp(join(tmpdir(), `minimap-e2e-${stage}-`)))
+  // Hierhin schreibt harness.mjs, was der Hauptprozess schickte und nicht zum Vertrag passte (technik/171).
+  const mismatches = join(root, 'contract-mismatches.log')
   const env = {
     ...process.env,
     MINIMAP_E2E_ROOT: root,
+    MINIMAP_E2E_MISMATCHES: mismatches,
     MINIMAP_E2E_STAGE: stage,
     CLAUDE_CONFIG_DIR: join(root, 'claude')
   }
@@ -95,6 +98,13 @@ async function runStage(stage, prepare) {
     const { stats } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8').catch(() => '{}'))
     const passed = stats?.expected ?? 0
     const failed = (stats?.unexpected ?? 0) + (stats?.flaky ?? 0)
+    const mismatched = (await readFile(mismatches, 'utf8').catch(() => '')).trim()
+    if (mismatched) {
+      await copyFile(mismatches, join(process.env.MINIMAP_E2E_ARTIFACTS ?? root, `${stage}-contract-mismatches.log`))
+      throw new Error(
+        `E2E (${stage}) fehlgeschlagen: Der Hauptprozess schickte, was nicht zum Vertrag passt:\n${mismatched}`
+      )
+    }
     if (exitCode !== 0 || passed < minimumFor(stage) || failed !== 0) {
       throw new Error(
         `E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, mindestens ${minimumFor(stage)} erwartet, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`
