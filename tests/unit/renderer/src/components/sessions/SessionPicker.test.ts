@@ -67,7 +67,7 @@ describe('SessionPicker', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[1]!])
     await wrapper.vm.$nextTick()
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('.selection').text()).toBe('Andere')
+    expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
     wrapper.unmount()
   })
 
@@ -124,13 +124,13 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('wählt eine Karte, nennt sie unten und gibt beide Seiten frei', async () => {
+  it('wählt eine Karte und gibt die Seiten frei, ohne ihren Titel unten zu wiederholen', async () => {
     const { wrapper } = mountPicker()
     expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
     await card(wrapper, 'other').trigger('click')
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('.selection').text()).toBe('Andere')
+    expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
     wrapper.unmount()
   })
@@ -156,9 +156,10 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('schließt mit „Abbrechen“, mit Esc und mit einem Klick neben das Popup, aber nicht im Popup', async () => {
+  it('schließt mit „Abbrechen“, mit ✕, mit Esc und mit einem Klick neben das Popup, aber nicht im Popup', async () => {
     const closes = [
       (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('button.cancel').trigger('click'),
+      (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('.dialog-heading button.close').trigger('click'),
       () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
       },
@@ -206,10 +207,11 @@ describe('SessionPicker', () => {
     }
     const other = card(wrapper, 'other').element as HTMLElement
     const cancel = wrapper.get('button.cancel').element as HTMLElement
-    // Die Seiten-Knöpfe sind noch gesperrt: Ziele sind die freien Karten und „Abbrechen“.
+    const close = wrapper.get('.dialog-heading button.close').element as HTMLElement
+    // Die Seiten-Knöpfe sind noch gesperrt: Ziele sind ✕, die freien Karten und „Abbrechen“.
     cancel.focus()
     expect(tab().defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(other)
+    expect(document.activeElement).toBe(close)
     expect(tab(true).defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(cancel)
     // In der Mitte lässt Tab den Browser weiterspringen.

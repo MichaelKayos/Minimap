@@ -5,6 +5,7 @@ import { useOverlay } from '../../composables/use-overlay'
 import { useWindowKey } from '../../composables/use-window-key'
 import { startSessionDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
+import AppIcon from '../ui/AppIcon.vue'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../../sessions/status'
 import { cardTitle as titleFor, isUnavailable, openHereIds } from '../../sessions/session-picker'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -161,9 +162,12 @@ onMounted(() => {
       aria-labelledby="session-picker-heading"
       tabindex="-1"
     >
-      <div class="dialog-heading">
+      <header class="dialog-heading">
         <h1 id="session-picker-heading">{{ heading }}</h1>
-      </div>
+        <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="dismiss">
+          <AppIcon name="close" />
+        </button>
+      </header>
       <div class="grid">
         <article
           v-for="session in ordered"
@@ -199,7 +203,6 @@ onMounted(() => {
       <div class="placement actions">
         <span class="selection" aria-live="polite">
           <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
-          <template v-else-if="selected">{{ titleOf(selected) }}</template>
         </span>
         <button type="button" class="button quiet cancel" @click="dismiss">
           {{ nothingToChoose ? t.environment.picker.close : t.environment.picker.cancel }} <kbd>Esc</kbd>
