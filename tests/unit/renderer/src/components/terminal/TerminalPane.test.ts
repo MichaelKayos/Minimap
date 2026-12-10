@@ -177,7 +177,7 @@ describe('TerminalPane: Anhängen scheitert (sessions/50)', () => {
   })
 })
 
-describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
+describe('TerminalPane: Dateipfade als Links (terminal/59)', () => {
   /** Ein Terminal der Session `a` in der Umgebung `C:\\umgebung` (Windows); `files` sind die vorhandenen Dateien. */
   async function mounted(fullscreen: boolean, files: string[] = ['src/foo.ts']) {
     const api = createFakeApi()
@@ -212,7 +212,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     [':42', { line: 42 }],
     [':42-50', { line: 42 }],
     [':42:7', { line: 42, column: 7 }]
-  ])('springt bei pfad%s zur Zeile (terminal/56)', async (suffix, target) => {
+  ])('springt bei pfad%s zur Zeile (terminal/60)', async (suffix, target) => {
     const { wrapper, terminal, showFile, linksAt } = await mounted(true)
     terminal.lines = [`siehe C:\\umgebung\\src\\foo.ts${suffix}`]
     const [link] = (await linksAt(1)) ?? []

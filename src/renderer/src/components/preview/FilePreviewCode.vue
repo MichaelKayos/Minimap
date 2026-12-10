@@ -42,7 +42,7 @@ function charWidth(field: HTMLTextAreaElement): number {
 }
 
 /**
- * Setzt die Schreibmarke an den Anfang der Zeile oder an die Spalte (terminal/56)
+ * Setzt die Schreibmarke an den Anfang der Zeile oder an die Spalte (terminal/60)
  * und gibt zurück, wo sie im Textfeld steht: oben die Zeile, links die Spalte
  * (ohne Spalte `undefined`). Ohne Editor `undefined`.
  */

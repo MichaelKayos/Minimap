@@ -1,4 +1,4 @@
-/** Welche Einträge vorhandene Dateien der Umgebung sind, für Dateipfade im Terminal (terminal/55). */
+/** Welche Einträge vorhandene Dateien der Umgebung sind, für Dateipfade im Terminal (terminal/59). */
 import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { entryInside, type PathPlatform } from '../../shared/path-containment'
 import type { EnvironmentFiles } from '../ports/environment-files'

@@ -294,7 +294,7 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
   })
 })
 
-describe('Zur Zeile springen (terminal/56)', () => {
+describe('Zur Zeile springen (terminal/60)', () => {
   it('legt das Ziel am Feld der Datei ab; ein zweiter Aufruf setzt das neue Ziel im selben Feld', async () => {
     await view.showFile('src/foo.ts', { line: 42 })
     const pane = view.paneOfFile('src/foo.ts')!

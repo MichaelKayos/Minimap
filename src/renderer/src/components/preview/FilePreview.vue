@@ -158,7 +158,7 @@ function received(update: FilePreview): void {
 }
 
 const body = useTemplateRef<HTMLElement>('body')
-/** Ein Sprung zur Zeile, der auf dieses Feld wartet (terminal/56). */
+/** Ein Sprung zur Zeile, der auf dieses Feld wartet (terminal/60). */
 const jump = computed(() => mainView.jumpOf(props.pane))
 
 /** Rollt die Vorschau so, dass die Marke im oberen Drittel steht; gemessen wird hier, gerechnet in `jumpScroll`. */

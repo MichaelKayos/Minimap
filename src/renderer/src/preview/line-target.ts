@@ -1,5 +1,5 @@
 /**
- * Zur Zeile springen (terminal/56): Eine Datei öffnet an einer Zeile, etwa aus
+ * Zur Zeile springen (terminal/60): Eine Datei öffnet an einer Zeile, etwa aus
  * `src/foo.ts:42` im Terminal. Hier steht, wohin die Schreibmarke kommt und wie
  * weit die Vorschau dafür rollt; die Komponenten messen nur.
  */

@@ -44,7 +44,7 @@ export interface DropTarget {
   edge: Edge
 }
 
-/** Ein Sprung zur Zeile (terminal/56), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
+/** Ein Sprung zur Zeile (terminal/60), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
 interface Jump extends LineTarget {
   path: string
 }
@@ -99,7 +99,7 @@ export const useViewStore = defineStore('view', () => {
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
   /**
-   * Sprünge zur Zeile je Feld (terminal/56), bis die Vorschau sie ausführt
+   * Sprünge zur Zeile je Feld (terminal/60), bis die Vorschau sie ausführt
    * oder verwirft (`takeJump`). Nur die Oberfläche des Augenblicks wie die
    * Schreibmarke: nicht im Inhalt des Feldes und nicht in `View`, also weder
    * im Verlauf noch in `layouts.json`, und kein Wechsel der Ansicht.
@@ -338,7 +338,7 @@ export const useViewStore = defineStore('view', () => {
    * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
    * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
    * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
-   * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/56), auch
+   * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/60), auch
    * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung.
    */
   async function showFile(path: string, target?: LineTarget): Promise<void> {

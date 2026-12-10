@@ -1,5 +1,5 @@
 /**
- * Ein Dateipfad aus dem Terminal als Eintrag der Umgebung (terminal/55):
+ * Ein Dateipfad aus dem Terminal als Eintrag der Umgebung (terminal/59):
  * relativ zuerst gegen den Arbeitsordner der Session, sonst gegen die Wurzel
  * (in einem Worktree von Claude Code gegen den Worktree);
  * absolut nur, wenn er in der Umgebung liegt. Ob die Datei existiert, fragt

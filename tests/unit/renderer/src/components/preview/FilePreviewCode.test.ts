@@ -23,7 +23,7 @@ function mountCode(text: string, editable = true) {
   return { wrapper, area }
 }
 
-describe('FilePreviewCode: zur Zeile springen (terminal/56)', () => {
+describe('FilePreviewCode: zur Zeile springen (terminal/60)', () => {
   it('setzt die Schreibmarke an den Anfang der Zeile und nennt ihre Oberkante', () => {
     const { wrapper, area } = mountCode(lines)
     const placed = wrapper.vm.place({ line: 42 })

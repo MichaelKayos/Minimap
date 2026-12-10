@@ -1,5 +1,5 @@
 /**
- * Dateipfade im Terminal als Links (terminal/55): xterm.js fragt je Zeile
+ * Dateipfade im Terminal als Links (terminal/59): xterm.js fragt je Zeile
  * unter der Maus (`ILinkProvider`), die App sucht Kandidaten in der Zeile
  * samt ihrer umgebrochenen Teile und fragt den Hauptprozess einmal je Zeile,
  * welche davon Dateien der Umgebung sind. Beim Klick fragt sie noch einmal.
@@ -12,7 +12,7 @@ import { entriesOf, entryOfFileUri, type PathContext } from '../../../shared/ter
 import type { LineTarget } from '../preview/line-target'
 import { pathCandidates, type PathCandidate } from './path-candidates'
 
-/** Was ein Klick öffnet: der Eintrag und, für terminal/56, die Zeile darin. */
+/** Was ein Klick öffnet: der Eintrag und, für terminal/60, die Zeile darin. */
 interface FileLink {
   entry: EntryPath
   target?: LineTarget | undefined

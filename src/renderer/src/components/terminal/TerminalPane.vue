@@ -64,7 +64,7 @@ function openLink(_event: MouseEvent, uri: string): void {
 }
 
 /**
- * Dateipfade als Links (terminal/55): nur im Vollbild, relativ zum
+ * Dateipfade als Links (terminal/59): nur im Vollbild, relativ zum
  * Arbeitsordner der Session oder zur Umgebung, nur vorhandene Dateien.
  */
 const fileLinks: FileLinkSetup = {
@@ -75,7 +75,7 @@ const fileLinks: FileLinkSetup = {
     return { root, cwd: store.known(props.sessionId)?.cwd, platform: pathPlatformFor(api.host.id) }
   },
   existing: (entries) => api.explorer.existingFiles(entries),
-  // Wie Cmd+P; `:42-50` geht zu Zeile 42, ohne Auswahl (terminal/56).
+  // Wie Cmd+P; `:42-50` geht zu Zeile 42, ohne Auswahl (terminal/60).
   open: useOpenFile()
 }
 
@@ -88,7 +88,7 @@ const linkQuestion = ref<{ uri: string; text: string }>()
  * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
  * Ziel nennen; dann fragt die App mit der vollen Adresse (A2). Eine Datei
  * (`file://`) öffnet wie ein Dateipfad in der App oder gar nicht, nie im
- * System; jede andere Art von Adresse tut nichts (terminal/55).
+ * System; jede andere Art von Adresse tut nichts (terminal/59).
  */
 function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
   linkTip.value = undefined

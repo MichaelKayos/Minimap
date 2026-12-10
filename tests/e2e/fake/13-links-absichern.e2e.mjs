@@ -173,7 +173,7 @@ nordlicht(({ openProject }) => {
       return { point, linked: await pointerShown() }
     }
 
-    test('öffnet einen Dateipfad aus der Ausgabe im Feld daneben und zeigt ihn im Explorer (terminal/55)', async () => {
+    test('öffnet einen Dateipfad aus der Ausgabe im Feld daneben und zeigt ihn im Explorer (terminal/59)', async () => {
       await writeFile(
         agentsFile,
         JSON.stringify([
@@ -221,7 +221,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    test('springt beim Klick auf pfad:zeile:spalte und pfad:zeile zu dieser Stelle im Editor (terminal/56)', async () => {
+    test('springt beim Klick auf pfad:zeile:spalte und pfad:zeile zu dieser Stelle im Editor (terminal/60)', async () => {
       const lines = Array.from({ length: 80 }, (_, index) => `export const zeile${index + 1} = ${index + 1}`)
       const file = join(project, 'src', 'zeilen.ts')
       await writeFile(file, lines.join('\n') + '\n')

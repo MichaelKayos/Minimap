@@ -1,4 +1,4 @@
-/** Zur Zeile springen in der Vorschau (terminal/56). */
+/** Zur Zeile springen in der Vorschau (terminal/60). */
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import { open, text } from './file-preview.testutil'
 
 vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 
-describe('FilePreview: zur Zeile springen (terminal/56)', () => {
+describe('FilePreview: zur Zeile springen (terminal/60)', () => {
   const lines = Array.from({ length: 100 }, (_, index) => `zeile ${index + 1}`).join('\n') + '\n'
   const startOf = (value: string, line: number): number =>
     value

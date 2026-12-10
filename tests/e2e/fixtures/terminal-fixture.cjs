@@ -73,13 +73,13 @@ if (attachId.startsWith('scheitert')) {
   process.stdout.write(`Hilfe: ${link('https://evil.example.net/x', 'docs.example.com/hilfe')}\r\n`)
   process.stdout.write(`Gleich: ${link('https://example.com/gleich', 'https://example.com/gleich')}\r\n`)
 } else if (attachId.startsWith('datei')) {
-  // Dateipfade wie in der Ausgabe von Claude Code (terminal/55): in Update(…), mit Zeile und Backslash, dazu einer, den es nicht gibt.
+  // Dateipfade wie in der Ausgabe von Claude Code (terminal/59): in Update(…), mit Zeile und Backslash, dazu einer, den es nicht gibt.
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))
   process.stdout.write('● Update(src/navigation.ts)\r\n')
   process.stdout.write('Siehe docs\\Konzept.md:3 und fehlt/weg.ts.\r\n')
 } else if (attachId.startsWith('zeile')) {
-  // Ein Pfad mit Zeile und Spalte und einer nur mit Zeile (terminal/56); die Datei legt der Test an.
+  // Ein Pfad mit Zeile und Spalte und einer nur mit Zeile (terminal/60); die Datei legt der Test an.
   process.stdin.setRawMode(true)
   process.stdin.on('data', (data) => appendFileSync(file, data))
   process.stdout.write('Fehler in src/zeilen.ts:42:7 beim Bauen\r\n')

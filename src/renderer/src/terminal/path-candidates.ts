@@ -1,5 +1,5 @@
 /**
- * Dateipfade in der Ausgabe einer Session (terminal/55): welcher Text ein
+ * Dateipfade in der Ausgabe einer Session (terminal/59): welcher Text ein
  * Link sein könnte. Ob die Datei existiert und in der Umgebung liegt, klären
  * `shared/terminal/file-paths.ts` und der Hauptprozess.
  */
@@ -11,7 +11,7 @@ export interface PathCandidate {
   end: number
   /** Der Pfad ohne den Zusatz, wie er dasteht. */
   path: string
-  /** Zeile oder Zeile und Spalte (terminal/56); von `:10-20` nur die erste Zeile. */
+  /** Zeile oder Zeile und Spalte (terminal/60); von `:10-20` nur die erste Zeile. */
   target?: LineTarget | undefined
 }
 

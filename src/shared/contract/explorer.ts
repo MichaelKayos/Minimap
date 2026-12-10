@@ -90,7 +90,7 @@ export const explorer = {
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', v.string()),
   /**
-   * Welche Einträge Dateien der Umgebung sind (terminal/55: Dateipfade im
+   * Welche Einträge Dateien der Umgebung sind (terminal/59: Dateipfade im
    * Terminal). Je Eintrag in derselben Reihenfolge der Eintrag der
    * vorhandenen Datei, so geschrieben wie auf der Platte (unter Windows etwa
    * `src/foo.ts` für `Src/Foo.ts`); ein Ordner, ein fehlender Eintrag und

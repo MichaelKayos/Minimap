@@ -2,13 +2,13 @@
 stage: "verify"
 ---
 
-# 56: Zur Zeile springen
+# 60: Zur Zeile springen
 
 **What to build:** Ein Klick auf `src/foo.ts:42` im Terminal öffnet die Datei an Zeile 42: Die Zeile steht im oberen Drittel, die Schreibmarke an ihrem Anfang.
 
 **Type:** task
 
-**Blocked by:** 55
+**Blocked by:** 59
 
 **Status:** ready-for-agent
 
@@ -42,6 +42,6 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q8, Q13 bis Q16).
 - 2026-12-10, angelegt aus dem Grilling „Dateipfade im Terminal anklickbar“.
 - 2026-12-10, gebaut in Welle 2, Prüfung am Ende: 5160a621, da152d81, 928f1134, 5a1e3966, 2c1aebb3, 7371843e. Abweichung von Entscheidung 1: Das Ziel steht nicht in `Content`, sondern als einmaliger Sprung je Feld im View-Store (`jumpOf`/`takeJump`); so bleiben Verlauf und gespeicherte Anordnung unberührt. Logik in `src/renderer/src/preview/line-target.ts`. OSC-8-Links mit `file://` öffnen ohne Zeile.
 - 2026-12-10, nach Review und Politur in die Prüfspalte: `LinePosition` und `LineTarget` sind ein Typ (`LineTarget`), `endLine` entfällt; Rechnung in `jumpScroll`/`scrollFor` (`line-target.ts`); offene Sprünge verfallen, wenn das Feld schließt oder eine andere Datei zeigt; Tests des Sprungs in `FilePreview.jump.test.ts`; E2E prüft `pfad:zeile:spalte` und `pfad:zeile`.
-  - Ergebnisse: wie terminal/55 (`check` grün, `quality:change` ohne neuen Befund, E2E 150 von 150).
+  - Ergebnisse: wie terminal/59 (`check` grün, `quality:change` ohne neuen Befund, E2E 150 von 150).
   - Bekannte Grenzen: Ein Tabulator zählt als eine Spalte für das seitliche Scrollen. Beim Sprung nimmt der Editor den Fokus. OSC-8-Links mit `file://` öffnen ohne Zeile.
   - Von Hand prüfen: Sprung in einer langen Datei (Zeile im oberen Drittel), mit Spalte in einer langen Zeile.

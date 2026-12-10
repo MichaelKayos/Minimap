@@ -8,7 +8,7 @@ import { useViewStore } from '../stores/view'
 /**
  * Eine Datei öffnen wie Cmd+P (Entscheidung 55/10), aus der Dateisuche und
  * aus einem Dateipfad im Terminal: die Datei in ihrem Feld oder daneben, mit
- * `target` an dieser Zeile (terminal/56), dazu im Baum; die Schublade geht zu
+ * `target` an dieser Zeile (terminal/60), dazu im Baum; die Schublade geht zu
  * und die Tastatur in das Feld. Steht der Fokus dort schon (der Sprung setzt
  * ihn in den Editor), bleibt er.
  */

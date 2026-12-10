@@ -1,4 +1,4 @@
-/** Vorhandene Dateien für Dateipfade im Terminal (terminal/55), gegen echte Ordner und den Node-Adapter. */
+/** Vorhandene Dateien für Dateipfade im Terminal (terminal/59), gegen echte Ordner und den Node-Adapter. */
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -17,7 +17,7 @@ export function linkNamesTarget(text: string, uri: string): boolean {
 
 /**
  * Wohin ein Link des Programms (OSC 8) führt: ins Web (`http`, `https`), zu
- * einer Datei (`file`, terminal/55) oder woandershin; das öffnet die App nicht.
+ * einer Datei (`file`, terminal/59) oder woandershin; das öffnet die App nicht.
  */
 export function linkKindOf(uri: string): 'web' | 'file' | 'other' {
   if (/^https?:\/\//i.test(uri)) return 'web'

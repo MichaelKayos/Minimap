@@ -1,4 +1,4 @@
-/** Die Anfrage „Vorhandene Dateien“ für Dateipfade im Terminal (terminal/55), auf dem echten Router und echten Ordnern. */
+/** Die Anfrage „Vorhandene Dateien“ für Dateipfade im Terminal (terminal/59), auf dem echten Router und echten Ordnern. */
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

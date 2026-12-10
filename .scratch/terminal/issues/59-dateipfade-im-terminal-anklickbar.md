@@ -2,7 +2,7 @@
 stage: "verify"
 ---
 
-# 55: Dateipfade im Terminal anklickbar
+# 59: Dateipfade im Terminal anklickbar
 
 **What to build:** Ein Dateipfad in der Ausgabe einer Session (etwa `src/foo.ts:42` oder `Update(src/foo.ts)`) ist ein Link: Ein Klick öffnet die Datei in der App wie Cmd+P.
 
@@ -30,7 +30,7 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q1 bis Q12, Q17).
 ## Hinweise
 
 - Die Oberfläche kann heute nicht fragen, ob eine Datei existiert: Es fehlt eine Anfrage im Vertrag. Der Hauptprozess hat `stat(environment, entry)` am Port `src/main/ports/environment-files.ts`; die neue Anfrage prüft die Enthaltung wie die anderen Routen und antwortet mit Daten, nicht mit Ausnahmen. Mehrere Kandidaten einer Zeile in einer Anfrage, damit das Darüberfahren nicht je Wort eine Anfrage schickt.
-- Den Zeilen- und Spaltenzusatz liest dieses Ticket schon mit (er gehört zum Link); das Springen zur Zeile ist terminal/56.
+- Den Zeilen- und Spaltenzusatz liest dieses Ticket schon mit (er gehört zum Link); das Springen zur Zeile ist terminal/60.
 - Erkennung und Auflösung als reine Funktionen in `src/renderer/src/terminal/` (neben `terminal-links.ts`), testbar ohne xterm.
 
 ## Abnahmekriterien

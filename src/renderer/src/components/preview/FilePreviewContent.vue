@@ -32,7 +32,7 @@ const t = useMessages()
 const code = useTemplateRef('code')
 /**
  * Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann, und der
- * Sprung zur Zeile (terminal/56): ohne Editor `undefined`.
+ * Sprung zur Zeile (terminal/60): ohne Editor `undefined`.
  */
 defineExpose({
   area: computed(() => code.value?.area ?? null),
