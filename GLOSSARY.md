@@ -66,6 +66,21 @@ Der Ordner, den das Fenster zeigt, im Unterschied zu seinen Worktrees. Bei Git d
 _Avoid_: Main-Checkout (in der Oberfläche), Original
 _English_: Main folder
 
+**Basis** (eines Worktrees):
+Der Branch, von dem ein Worktree abzweigt und in den seine Arbeit zurückgeht; ab Werk der im Hauptordner ausgecheckte. Minimap merkt sich die Basis; an ihr misst sie *n Commits voraus* und *zusammengeführt*.
+_Avoid_: Ziel-Branch, Upstream
+_English_: Base
+
+**Vorbereitung** (eines Worktrees):
+Was Minimap in einem neuen Worktree tut, bevor `claude` startet: ignorierte Dateien aus `.worktreeinclude` kopieren und die Befehle aus `.minimap/worktree.json` ausführen, ohne sie die Installation passend zur Lockdatei. Scheitert sie, steht der Worktree trotzdem.
+_Avoid_: Setup (in der Oberfläche), Installation (allein)
+_English_: Preparation
+
+**Aufräumen** (eines Worktrees):
+Worktree und Branch entfernen, nur wenn er zusammengeführt und sauber ist und keine Session oder Shell in ihm läuft. Ignorierte Dateien darin nennt Minimap vorher in einer Rückfrage; einen fremd gesperrten Worktree räumt sie nicht auf. Minimap merged nie selbst.
+_Avoid_: Löschen, Entfernen (allein)
+_English_: Clean up
+
 **Übernehmen**:
 Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.
 _Avoid_: Fortsetzen, Attach, Mitschreiben
