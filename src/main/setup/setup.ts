@@ -8,6 +8,7 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
+import { absolutePath, entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -43,10 +44,13 @@ import { workflowDefaults, readRepoConfig, writeRepoConfig, checkRoot, checkRefe
  * `seed` legt die fehlenden an und überschreibt nie.
  */
 export interface SessionTemplateSeeder {
-  plan(environmentPath: string, config: WorkflowConfig): Promise<Array<{ path: string; action: 'create' | 'skip' }>>
+  plan(
+    environmentPath: AbsolutePath,
+    config: WorkflowConfig
+  ): Promise<Array<{ path: string; action: 'create' | 'skip' }>>
   /** `filesExist`: Danach gibt es Vorlagen-Dateien; dann gehören die Prompts nicht in `workflow.json`. */
   seed(
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     config: WorkflowConfig
   ): Promise<
     | { kind: 'done'; created: string[]; filesExist: boolean }
@@ -89,7 +93,7 @@ class FileFailure extends Error {
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(
   files: EnvironmentFiles,
-  environmentPath: string
+  environmentPath: AbsolutePath
 ): Promise<{ configured: false } | { configured: true; newer: boolean }> {
   if (!(await exists(files, environmentPath, SETUP_PATH))) return { configured: false }
   const read = await files.readText(environmentPath, SETUP_PATH)
@@ -110,8 +114,8 @@ async function userTemplate(
   language: Language
 ): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
-    // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
-    const text = await files.readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
+    // Im Benutzerdatenordner (ein voller Pfad der App), nicht in der Umgebung: Ein Verweis dort gilt.
+    const text = await files.readTextAt(absolutePath(join(folder, name)), USER_TEMPLATE_BYTES, { follow: true })
     if (text !== undefined) return text
   }
   return undefined
@@ -137,7 +141,7 @@ async function readTemplates(
 /** Das erste Feature: der Inhalt des Ticket-Ordners, wenn es ihn gibt, entscheidet `firstFeatureFiles`. */
 async function featureFiles(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string,
   folder: boolean,
   language: Language
@@ -150,7 +154,7 @@ async function featureFiles(
 }
 
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
-async function probe(files: EnvironmentFiles, environmentPath: string, path: string): Promise<Probe> {
+async function probe(files: EnvironmentFiles, environmentPath: AbsolutePath, path: EntryPath): Promise<Probe> {
   if ((await checkReference(files, environmentPath, path)) === undefined) return { kind: 'other' }
   const read = await files.readText(environmentPath, path)
   if ('text' in read) return { kind: 'file', text: read.text }
@@ -160,7 +164,7 @@ async function probe(files: EnvironmentFiles, environmentPath: string, path: str
 }
 
 /** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? Ein Verweis zählt, auch einer nach draußen. */
-async function exists(files: EnvironmentFiles, environmentPath: string, path: string): Promise<boolean> {
+async function exists(files: EnvironmentFiles, environmentPath: AbsolutePath, path: EntryPath): Promise<boolean> {
   return typeof (await files.kind(environmentPath, path, { follow: false })) === 'string'
 }
 
@@ -170,7 +174,7 @@ async function exists(files: EnvironmentFiles, environmentPath: string, path: st
  */
 async function ticketRoot(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   wanted: string | undefined,
   language: Language
 ): Promise<{ root: string; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }> {
@@ -212,7 +216,7 @@ const recordHash = (files: EnvironmentFiles) => setupHash(files.hash.sha256OfTex
 
 async function fullPlan(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   wantedRoot: string | undefined,
   context: SetupContext
 ): Promise<FullPlan | { problem: SetupRootProblem }> {
@@ -222,7 +226,7 @@ async function fullPlan(
   const extra = await featureFiles(files, environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const probes = Object.fromEntries(
-    await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, path)] as const))
+    await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, entryPath(path))] as const))
   )
   const { agentFile, steps } = planContent({ templates, files: probes, hash: recordHash(files), extra })
   return {
@@ -241,7 +245,7 @@ async function fullPlan(
 /** Was die Einrichtung täte, ohne zu schreiben. `root`: die Wahl im Dialog; ohne sie `.scratch`. */
 export async function planSetup(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string | undefined,
   context: SetupContext
 ): Promise<SetupPlan> {
@@ -255,11 +259,11 @@ export async function planSetup(
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
 async function createFile(
   files: EnvironmentFiles,
-  environmentPath: string,
-  path: string,
+  environmentPath: AbsolutePath,
+  path: EntryPath,
   text: string
 ): Promise<boolean> {
-  const parent = path.split('/').slice(0, -1).join('/')
+  const parent = entryPath(...path.split('/').slice(0, -1))
   const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
   if (typeof folder === 'object') throw failureOf(folder.reason)
   // Anlegen ist ein Schritt (`createExclusive`): Zwei gleichzeitige Aufrufe legen nie beide an.
@@ -272,8 +276,8 @@ async function createFile(
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(
   files: EnvironmentFiles,
-  environmentPath: string,
-  path: string,
+  environmentPath: AbsolutePath,
+  path: EntryPath,
   before: string,
   text: string
 ): Promise<void> {
@@ -306,7 +310,7 @@ function failureOf(reason: FileReason): Error {
  */
 export async function runSetup(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string | undefined,
   context: SetupContext
 ): Promise<SetupResult> {
@@ -337,7 +341,7 @@ export async function runSetup(
 /** Ein Lauf der Einrichtung: was schon angelegt ist und an welchem Pfad er gerade ist, für die Meldung bei einem Fehler. */
 interface SetupRun {
   readonly files: EnvironmentFiles
-  readonly environmentPath: string
+  readonly environmentPath: AbsolutePath
   readonly created: string[]
   current: string
 }
@@ -358,13 +362,13 @@ async function writeContent(run: SetupRun, steps: ContentStep[]): Promise<void> 
 }
 
 /** `true`: Die Datei ist angelegt oder um den Abschnitt ergänzt. */
-async function writeStep(files: EnvironmentFiles, environmentPath: string, step: ContentStep): Promise<boolean> {
+async function writeStep(files: EnvironmentFiles, environmentPath: AbsolutePath, step: ContentStep): Promise<boolean> {
   if (step.action === 'create' && step.write !== undefined) {
-    if (!(await createFile(files, environmentPath, step.path, step.write))) throw new StepFailure('exists')
+    if (!(await createFile(files, environmentPath, entryPath(step.path), step.write))) throw new StepFailure('exists')
     return true
   }
   if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
-    await appendTo(files, environmentPath, step.path, step.before, step.write)
+    await appendTo(files, environmentPath, entryPath(step.path), step.before, step.write)
     return true
   }
   return false
@@ -373,7 +377,7 @@ async function writeStep(files: EnvironmentFiles, environmentPath: string, step:
 async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
-  const made = await run.files.makeFolder(run.environmentPath, plan.root, { parents: true })
+  const made = await run.files.makeFolder(run.environmentPath, entryPath(plan.root), { parents: true })
   if (typeof made === 'object') throw failureOf(made.reason)
   run.created.push(plan.root)
 }

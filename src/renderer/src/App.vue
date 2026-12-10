@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, shallowRef } from 'vue'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
-import EnvironmentView from './components/frame/EnvironmentView.vue'
 import BackgroundStatus from './components/sessions/BackgroundStatus.vue'
 import ClaudeTroubleshootDialog from './components/dialogs/ClaudeTroubleshootDialog.vue'
-import LoadingNotice from './components/frame/LoadingNotice.vue'
+import LoadingNotice from './components/ui/LoadingNotice.vue'
 import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
-import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
 import { liveText } from './composables/use-announcer'
-import { appView } from './shell/app-view'
+import { useFollowers } from './composables/use-followers'
+import { appView } from './frame/app-view'
 import { useMessages } from './composables/use-i18n'
 import { api } from './app/api'
-import { measureStartup } from './shell/performance'
+import { measureStartup } from './util/performance'
 import { useEnvironmentStore } from './stores/environment'
 import { useStartReportStore } from './stores/start-report'
+import { useSettingsStore } from './stores/settings'
 import { useStartupStore } from './stores/startup'
-import { receiveNotice } from './shell/window-notices'
+import { receiveNotice } from './frame/window-notices'
+
+// Je Fenster nur seine Ansicht (technik/180): Die Startseite lädt ohne den Bereich einer Umgebung und ohne xterm.js.
+const EnvironmentView = defineAsyncComponent(() => import('./components/frame/EnvironmentView.vue'))
+const StartPage = defineAsyncComponent(() => import('./components/start/StartPage.vue'))
 
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environments = useEnvironmentStore()
@@ -25,7 +29,8 @@ const t = useMessages()
 const view = computed(() => appView(environment.value))
 // Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
 const startup = useStartupStore()
-startup.follow()
+// Die Stores, die dem Hauptprozess für das ganze Fenster folgen (technik/179).
+useFollowers([startup, useSettingsStore()])
 
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)

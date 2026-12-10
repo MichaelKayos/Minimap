@@ -2,17 +2,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reportError } from '../../../../../src/renderer/src/shell/report-error'
-import type { Layout } from '../../../../../src/renderer/src/shell/layout'
-import { useLayoutMemoryStore } from '../../../../../src/renderer/src/stores/layout-memory'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { shell } from '../../../../../src/shared/contract/shell'
-import { MAX_STORED_PANES, type StoredLayout } from '../../../../../src/shared/contract/stored-layout'
+import { reportError } from '@src/renderer/src/errors/report-error'
+import type { Layout } from '@src/renderer/src/frame/layout'
+import { useLayoutMemoryStore } from '@src/renderer/src/stores/layout-memory'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { shell } from '@src/shared/contract/shell'
+import { MAX_STORED_PANES, type StoredLayout } from '@src/shared/contract/stored-layout'
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
 
-vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
 const remembered: StoredLayout = {
   root: {
@@ -88,7 +88,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     useLayoutMemoryStore().follow()
     await flushPromises()
     const kept = view.parked
-    view.unpark()
+    void view.unpark()
     expect(view.layout).toBe(kept)
     expect(view.activeTerminal).toBe('a')
     expect(view.parked).toBeUndefined()
@@ -100,7 +100,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     useSessionsStore().sessions = []
     const view = useViewStore()
     useLayoutMemoryStore().follow()
-    view.set(openView({ kind: 'file', path: 'neu.md' }))
+    void view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
     await flushPromises()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
     answer({ layout: remembered, missing: [] })
@@ -118,17 +118,20 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     useLayoutMemoryStore().follow()
     await flushPromises()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
-    view.set(openView({ kind: 'file', path: 'a.md' }, { side: 'right', content: { kind: 'file', path: 'b.md' } }))
+    void view.navigate({
+      type: 'restore',
+      view: openView({ kind: 'file', path: 'a.md' }, { side: 'right', content: { kind: 'file', path: 'b.md' } })
+    })
     await flushPromises()
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(1)
     view.toggleMaximized()
-    view.park()
+    void view.park()
     await flushPromises()
     expect(view.maximized).toBeUndefined()
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(1)
-    view.unpark()
-    view.dispatch({ type: 'close', pane: 'p2' })
-    view.dispatch({ type: 'leave' })
+    void view.unpark()
+    void view.navigate({ type: 'close', pane: 'p2' })
+    void view.navigate({ type: 'leave' })
     await flushPromises()
     expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith(null)
   })
@@ -151,9 +154,9 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       },
       active: 'p1'
     })
-    view.dispatch({ type: 'arrange', layout: columns(MAX_STORED_PANES + 1) })
+    void view.navigate({ type: 'arrange', layout: columns(MAX_STORED_PANES + 1) })
     await flushPromises()
-    view.dispatch({ type: 'activate', pane: 'p2' })
+    void view.navigate({ type: 'activate', pane: 'p2' })
     await flushPromises()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledTimes(1)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { disposeAll } from '../../../../src/main/lifecycle'
+import { disposeAll } from '@src/main/lifecycle'
 
 describe('disposeAll (technik/163)', () => {
   it('gibt das Jüngste zuerst frei', () => {

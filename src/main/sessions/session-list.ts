@@ -7,6 +7,7 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
@@ -77,12 +78,15 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
 }
 
 /** Die Sessions im Ordner der Umgebung, auch die laufenden ohne Transkript. */
-const sessionsInside = (environmentPath: string, all: LocatedSession[], activity: ActivityWatch): LocatedSession[] =>
-  listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
+const sessionsInside = (
+  environmentPath: AbsolutePath,
+  all: LocatedSession[],
+  activity: ActivityWatch
+): LocatedSession[] => listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
 
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
 export function isSessionInside(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   sessionId: string,
   all: LocatedSession[],
   activity: ActivityWatch
@@ -97,7 +101,7 @@ interface CurrentSessions {
 
 /** Die Sessions der Umgebung ohne die IDs, unter denen sie früher liefen. */
 async function currentSessions(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   activity: ActivityWatch
@@ -126,7 +130,7 @@ async function currentSessions(
 
 /** Archivierte Sessions zählen nicht, auch nicht für die Farbe. */
 export async function overviewOf(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
@@ -156,7 +160,7 @@ export interface StartedFromSource {
 
 /** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
 export async function sessionsOf(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,

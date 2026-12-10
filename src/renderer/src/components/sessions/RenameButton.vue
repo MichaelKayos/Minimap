@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { renameBlock, type Session } from '../../../../shared/session'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 /** ✎ auf der Kachel und in der Kopfzeile. Gesperrt sagt der Hinweis, warum. */
 const props = defineProps<{ session: Session }>()
@@ -20,7 +20,7 @@ const blocked = computed(() => renameBlock(props.session, t.value))
   -->
   <button
     type="button"
-    class="button quiet rename"
+    class="button quiet square rename"
     :aria-disabled="!!blocked"
     :aria-label="blocked ? t.sessionDialogs.rename.blocked(blocked) : t.sessionDialogs.rename.rename"
     :title="blocked ?? t.sessionDialogs.rename.rename"
@@ -31,12 +31,3 @@ const blocked = computed(() => renameBlock(props.session, t.value))
     <AppIcon name="rename" />
   </button>
 </template>
-
-<style scoped>
-.rename {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-}
-</style>

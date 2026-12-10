@@ -8,20 +8,20 @@ import { computed } from 'vue'
 import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
 import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'
-import { setColumnColor, setColumnTitle, usedStagesOf } from './config-dialog'
-import { keepReason } from './config-form'
+import { setColumnColor, setColumnTitle, usedStagesOf } from '../../workflow/config-dialog'
+import { keepReason } from '../../workflow/config-form'
 
 const props = defineProps<{ config: WorkflowConfig }>()
 const emit = defineEmits<{ change: [config: WorkflowConfig] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
-const usedStages = computed(() => usedStagesOf(workflow.tickets))
+const usedStages = computed(() => usedStagesOf(board.tickets))
 /** Warum eine Spalte bleiben muss; steht sichtbar an der Zeile, der Knopf bleibt per Tab erreichbar (Bug 29). */
 const reasonOf = (id: string) => keepReason(props.config, id, usedStages.value)
 
@@ -71,7 +71,7 @@ function move(id: string, by: -1 | 1): void {
         @input="setTitle(column.id, ($event.target as HTMLInputElement).value)"
       />
       <span class="column-meta">
-        <code class="column-id" :title="column.id">{{ column.id }}</code>
+        <code class="column-id truncate" :title="column.id">{{ column.id }}</code>
         <span v-if="reasonText(column.id)" class="keep-reason">
           <AppIcon name="lock" /> {{ reasonText(column.id) }}
         </span>
@@ -186,11 +186,8 @@ function move(id: string, by: -1 | 1): void {
 
 .workflow-config .column-id {
   min-width: 0;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Warum die Spalte bleibt: sichtbar an der Zeile, nicht nur im Tooltip. */

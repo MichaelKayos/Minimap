@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseProcessTable, sessionGroups } from '../../../../../src/main/adapters/node-pty/session-groups'
+import { parseProcessTable, sessionGroups } from '@src/main/adapters/node-pty/session-groups'
 
 /** `ps -A -o pid= -o pgid= -o tty=` unter Linux (procps): ohne Terminal `?`. */
 const LINUX = `    1     1 ?

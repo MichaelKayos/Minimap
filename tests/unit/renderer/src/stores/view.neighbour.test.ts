@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activate, single, split } from '../../../../../src/renderer/src/shell/layout'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { activate, single, split } from '@src/renderer/src/frame/layout'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 /** Vier Felder als Raster: p1 links oben, p2 rechts oben, p3 links unten, p4 rechts unten. */
 function openGrid(active: string) {
@@ -11,7 +11,7 @@ function openGrid(active: string) {
   layout = split(layout, 'p1', 'bottom', 'p3', file('c'))
   layout = split(layout, 'p2', 'bottom', 'p4', file('d'))
   const view = useViewStore()
-  view.dispatch({ type: 'arrange', layout: activate(layout, active) })
+  void view.navigate({ type: 'arrange', layout: activate(layout, active) })
   return view
 }
 

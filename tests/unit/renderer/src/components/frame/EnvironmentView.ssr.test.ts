@@ -1,18 +1,18 @@
-import type { Content } from '../../../../../../src/renderer/src/shell/layout'
-import { openView } from '../../../../builders'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
+import type { Content } from '@src/renderer/src/frame/layout'
+import { openView, session as buildSession } from '@tests/unit/builders'
+import type { View } from '@src/renderer/src/frame/view-history'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
-import { renderHtml } from '../render.testutil'
-import { fakeApi } from '../../../../api-module'
+import type { Session } from '@src/shared/session'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { renderHtml, sortClasses, squeeze } from '../render.testutil'
+import { fakeApi } from '@tests/unit/api-module'
 
 vi.stubGlobal('window', { innerWidth: 1200, addEventListener() {}, removeEventListener() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -26,16 +26,8 @@ vi.stubGlobal(
 
 const environment = { name: 'projekt', path: 'C:/arbeit/projekt' }
 const session = (id: string, extra: Partial<Session> = {}): Session =>
-  ({ id, title: `Titel ${id}`, status: 'running', location: 'background', lastActivity: 0, ...extra }) as Session
+  buildSession({ id, title: `Titel ${id}`, status: 'running', location: 'background', ...extra })
 
-/** Ohne Leerraum-Unterschiede: Vue fasst Leerraum im Text zusammen. */
-const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
-/** Die Klassen eines Elements sortiert: Ihre Reihenfolge hängt davon ab, ob sie aus dem Template oder vom Aufrufer kommen. */
-const sortClasses = (html: string): string =>
-  html.replace(
-    /class="([^"]*)"/g,
-    (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`
-  )
 const render = async (): Promise<string> => sortClasses(squeeze(await renderHtml(EnvironmentView, { environment })))
 
 /** Session, Leseansicht oder Datei im Vollbild. */
@@ -65,10 +57,10 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(
       /<div class="panel-head"> <div class="switch" role="tablist"[^]*?<\/div> <\/div> <div id="sidebar-panel-explorer"/
     )
-    expect(html.match(/<button class="collapse" type="button"/g)).toHaveLength(2)
+    expect(html.match(/<button class="collapse icon-button square" type="button"/g)).toHaveLength(2)
     // Über dem Session-Baum: das Raster (gerade zu sehen) und die Features.
     expect(html).toMatch(
-      /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
+      /<nav class="views" aria-label="Ansichten"> <div class="view-line"> <button type="button" class="view-row" aria-current="page"> <span class="name truncate">Alle Sessions<\/span>.*?<\/button> <button type="button" class="add-session view-add"[^>]*aria-label="Neue Session mit Optionen …"[^>]*>.*?<\/button> <\/div> <div class="view-line"> <button type="button" class="view-row"> <span class="name truncate">Feature Backlog<\/span>.*?<\/button> <button type="button" class="add-feature view-add" aria-label="Neues Feature …"[^>]*>.*?<\/button> <\/div> <\/nav>/
     )
     expect(html).toMatch(
       /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/
@@ -139,7 +131,7 @@ describe('EnvironmentView', () => {
   it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
-    useViewStore().set(open({ kind: 'session', id: 'a', reading: false }))
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: false }) })
     terminals.openIds = ['a']
     const html = await render()
     expect(html).toMatch(
@@ -162,7 +154,7 @@ describe('EnvironmentView', () => {
     const terminals = useTerminalsStore()
     const mainView = useViewStore()
     const a = { kind: 'session', id: 'a', reading: false } as const
-    mainView.set(open(a))
+    void mainView.navigate({ type: 'restore', view: open(a) })
     terminals.openIds = ['a', 'b']
     const running = {
       steps: [{ key: 'connecting' as const, state: 'running' as const }],
@@ -177,12 +169,15 @@ describe('EnvironmentView', () => {
       /<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
     )
 
-    mainView.set(openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } }))
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } })
+    })
     terminals.builds.set('b', running)
     html = await render()
     // Ohne gemessenen Platz (SSR) bekommt jedes Feld seine Mindestgröße von 240 × 160 px.
     expect(html).toMatch(
-      /<section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<button type="button" class="button close-pane" title="Feld schließen"/
+      /<section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<button type="button" class="button close-pane" data-closes-pane title="Feld schließen"/
     )
     expect(html).toMatch(
       /<section class="active field" style="left:240px;top:0px;width:240px;height:160px;" data-pane="p2"> <div class="current fullscreen" style=""> <header class="active-pane bar status-running"[^>]*>.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
@@ -191,7 +186,10 @@ describe('EnvironmentView', () => {
       '<div class="divider vertical" style="left:236px;top:0px;width:8px;height:160px;" data-divider=":0" role="separator"'
     )
 
-    mainView.set(openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' })
+    })
     html = await render()
     expect(html).toContain(
       '<section class="active field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="current fullscreen" style="">'
@@ -206,8 +204,8 @@ describe('EnvironmentView', () => {
 
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
     useSessionsStore().sessions = [session('a', { location: 'terminal' })]
-    useViewStore().set(open({ kind: 'session', id: 'a', reading: true }))
-    useDialogsStore().renameId = 'a'
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: true }) })
+    useDialogsStore().open = { kind: 'rename', sessionId: 'a' }
     let html = await render()
     expect(html).not.toContain('class="fullscreen')
     expect(html).toContain('data-pane="p1"> <div class="reading">')
@@ -215,7 +213,7 @@ describe('EnvironmentView', () => {
 
     setActivePinia(createPinia())
     useSessionsStore().sessions = [session('a')]
-    useViewStore().set(open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }))
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }) })
     useDragStore().openPicker()
     html = await render()
     expect(html).toContain('data-pane="p1"> <div class="file-preview">')

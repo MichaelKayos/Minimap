@@ -7,7 +7,8 @@ export const dialogs = {
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
-    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
+    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.',
+    crashFolderFailed: 'Der Ordner der Absturzberichte ließ sich nicht öffnen.'
   },
   about: {
     message: 'Minimap',
@@ -105,6 +106,18 @@ export const dialogs = {
   crash: {
     message: 'Die Ansicht ist abgestürzt',
     detail: 'Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.',
+    reload: 'Neu laden',
+    close: 'Fenster schließen'
+  },
+  unresponsive: {
+    message: 'Die Ansicht reagiert nicht',
+    detail: 'Die Sessions laufen weiter. „Neu laden“ startet die Ansicht neu, „Warten“ gibt ihr mehr Zeit.',
+    reload: 'Neu laden',
+    wait: 'Warten'
+  },
+  loadFailed: {
+    message: 'Die Ansicht ließ sich nicht laden',
+    detail: (logFolder: string) => `Die Sessions laufen weiter. Was geschah, steht im Protokoll:\n${logFolder}`,
     reload: 'Neu laden',
     close: 'Fenster schließen'
   }

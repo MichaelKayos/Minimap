@@ -14,11 +14,11 @@ const t = useMessages()
 <template>
   <span v-if="attention.needsYou || attention.running" class="attention">
     <span v-if="attention.needsYou" class="chip status-needs-you">
-      <span class="dot" aria-hidden="true"></span>
+      <span class="dot status-dot" aria-hidden="true"></span>
       <span class="status-word">{{ t.workflow.needsYou.count(attention.needsYou) }}</span>
     </span>
     <span v-if="attention.running" class="chip status-running">
-      <span class="dot" aria-hidden="true"></span>
+      <span class="dot status-dot" aria-hidden="true"></span>
       <span class="status-word">{{ t.workflow.needsYou.running(attention.running) }}</span>
     </span>
   </span>
@@ -38,18 +38,5 @@ const t = useMessages()
   gap: 8px;
   font-size: var(--text-s);
   white-space: nowrap;
-}
-
-.chip .dot {
-  width: 7px;
-  height: 7px;
-  background: var(--status-color);
-  border-radius: var(--radius-round);
-}
-
-@media (forced-colors: active) {
-  .chip .dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

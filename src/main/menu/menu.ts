@@ -2,23 +2,18 @@
  * Das Menü der App: was seine Befehle tun und wann seine Einträge an sind. Das
  * Menü selbst setzt der Port `MenuHost` (`adapters/electron/menus.ts`).
  */
-import type { EventEntry } from '../../shared/contract/define'
-import { newSession } from '../../shared/contract/new-session'
-import { shell as shellContract } from '../../shared/contract/shell'
-import { search } from '../../shared/contract/search'
-import { setup } from '../../shared/contract/setup'
-import { go } from '../../shared/contract/go'
-import { preview } from '../../shared/contract/preview'
+import type { MainCommandId } from '../../shared/app-menu-commands'
+import { execute, type Handlers } from '../../shared/commands'
 import type { AppFiles, SystemHost } from '../host'
-import type { AutoSave } from '../explorer'
 import type { EnvironmentOpener } from '../environment'
 import { publish, type Broadcast } from '../page/publish'
 import type { Diagnostics } from '../ports/diagnostics'
-import type { MenuHost } from '../ports/menu-host'
+import type { MenuContext, MenuHost } from '../ports/menu-host'
 import { showNotice } from '../page/window-notice'
-import type { HostPlatform, PlatformId } from '../ports/host-platform'
+import type { HostPlatform } from '../ports/host-platform'
 import { claudeVersionOf } from './about'
 import type { AppWindows } from '../windows'
+import type { ZoomStep } from '../ports/app-windows'
 import type { WindowRegistry } from '../ports/window-registry'
 import type { Page } from '../ports/page'
 import type { Logger } from '../ports/logger'
@@ -27,14 +22,9 @@ import { messages } from '../../shared/i18n/current'
 import type { ClaudeReady } from '../claude-check'
 import { ENVIRONMENT_ONLY, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './app-menu-items'
 import { app as appContract } from '../../shared/contract/app'
-import type { SidebarCollapsed } from '../sidebar'
+import type { Settings } from '../settings'
 import type { AppShell } from '../ports/app-shell'
 import type { Disposable } from '../ports/disposable'
-
-/** Nur ein Umgebungs-Fenster hört darauf. */
-function request(page: Page | null, entry: EventEntry<void>): void {
-  if (page) publish(page, entry, undefined)
-}
 
 /** Was das Menü der App von außen braucht. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface MenuParts {
@@ -42,16 +32,15 @@ export interface MenuParts {
   menus: MenuHost
   platform: HostPlatform
   appFiles: Pick<AppFiles, 'info' | 'logFolder'>
-  autoSave: AutoSave
+  settings: Pick<Settings, 'get' | 'set' | 'onSet'>
   opener: Pick<EnvironmentOpener, 'chooseEnvironment'>
   broadcast: Broadcast
   diagnostics: Diagnostics
   host: Pick<SystemHost, 'dialog' | 'shell'>
-  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage'>
+  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage' | 'openDevTools'>
   registry: Pick<WindowRegistry, 'focusedPage' | 'environmentOf'>
   language: AppLanguage
   claudeReady: ClaudeReady
-  sidebar: SidebarCollapsed
   log: Pick<Logger, 'error'>
   /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (technik/148). */
   shell: Pick<AppShell, 'on'>
@@ -66,7 +55,7 @@ export function installMenu(parts: MenuParts): Disposable {
     menus,
     platform,
     appFiles,
-    autoSave,
+    settings,
     opener,
     broadcast,
     diagnostics,
@@ -74,7 +63,6 @@ export function installMenu(parts: MenuParts): Disposable {
     registry,
     language,
     claudeReady,
-    sidebar,
     log
   } = parts
   const { dialog, shell } = parts.host
@@ -85,7 +73,7 @@ export function installMenu(parts: MenuParts): Disposable {
    * ändert: Electron hat das Häkchen beim Klick schon umgelegt.
    */
   function syncSidebarMenuItem(): void {
-    menus.setChecked(SIDEBAR_MENU_ID, !sidebar.sidebarCollapsed())
+    menus.setChecked(SIDEBAR_MENU_ID, !settings.get('sidebarCollapsed'))
   }
 
   /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
@@ -106,11 +94,11 @@ export function installMenu(parts: MenuParts): Disposable {
     }
   }
 
-  async function changeDiagnostics(host: PlatformId, record: boolean): Promise<void> {
+  async function changeDiagnostics(record: boolean): Promise<void> {
     menus.setEnabled('diagnostics-start', false)
     menus.setEnabled('diagnostics-stop', false)
     try {
-      if (record) await diagnostics.startDiagnostics(host)
+      if (record) await diagnostics.startDiagnostics(platform.id)
       else await diagnostics.stopDiagnostics()
     } catch (error) {
       log.error(record ? 'diagnostics.start' : 'diagnostics.stop', error)
@@ -157,39 +145,54 @@ export function installMenu(parts: MenuParts): Disposable {
     )
   }
 
+  function showCrashFolder(): Promise<void> {
+    return openFolder(
+      diagnostics.crashFolder(),
+      'diagnostics.open-crash-folder',
+      messages().dialogs.diagnostics.crashFolderFailed
+    )
+  }
+
+  const zoom =
+    (step: ZoomStep) =>
+    ({ page }: MenuContext): void => {
+      if (page) windows.zoomPage(page, step)
+    }
+
+  /** Was die Befehle tun, die der Hauptprozess selbst ausführt (`window` fehlt im Register). */
+  const commands: Required<Handlers<MainCommandId, MenuContext>> = {
+    'open-folder': ({ page }) => {
+      opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
+    },
+    'auto-save': ({ checked }) => settings.set('autoSave', checked),
+    'start-page': () => windows.showStartWindow(),
+    // Nicht über die Rollen von Electron: Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
+    'zoom-reset': zoom('reset'),
+    'zoom-in': zoom('in'),
+    'zoom-out': zoom('out'),
+    about: ({ page }) => void showAbout(page),
+    'log-folder': () =>
+      void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
+    'diagnostics-start': () => void changeDiagnostics(true),
+    'diagnostics-stop': () => void changeDiagnostics(false),
+    'diagnostics-folder': () => void showDiagnosticFolder(),
+    'diagnostics-crash-folder': () => void showCrashFolder(),
+    'diagnostics-devtools': ({ page }) => {
+      if (page) windows.openDevTools(page)
+    }
+  }
+
   function buildMenu(): void {
-    const host = platform.id
     menus.setAppMenu(
       {
-        newSession: (page) => request(page, newSession.requested),
-        newSessionDialog: (page) => request(page, newSession.dialogRequested),
-        newTerminal: (page) => request(page, shellContract.requested),
-        fileSearch: (page) => request(page, search.requested),
-        save: (page) => request(page, preview.saveRequested),
-        toggleSidebar: (page) => {
+        toWindow: ({ page }, id) => {
           // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
-          syncSidebarMenuItem()
-          request(page, appContract.sidebarToggleRequested)
+          if (id === SIDEBAR_MENU_ID) syncSidebarMenuItem()
+          // Nur ein Fenster einer Umgebung hört darauf.
+          if (page) publish(page, appContract.commandRequested, id)
         },
-        setup: (page) => request(page, setup.requested),
-        setAutoSave: autoSave.setAutoSave,
-        openFolder: (page) => {
-          opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
-        },
-        go: (page, command) => {
-          if (page) publish(page, go.requested, command)
-        },
-        startPage: windows.showStartWindow,
-        startDiagnostics: () => void changeDiagnostics(host, true),
-        stopDiagnostics: () => void changeDiagnostics(host, false),
-        openDiagnosticFolder: () => void showDiagnosticFolder(),
-        about: (page) => void showAbout(page),
-        openLogFolder: () =>
-          void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
-        setLanguage: language.setLanguageSetting,
-        zoom: (page, step) => {
-          if (page) windows.zoomPage(page, step)
-        }
+        run: (context, id) => void execute(commands, id, context),
+        setLanguage: language.setLanguageSetting
       },
       {
         messages: messages(),
@@ -197,8 +200,8 @@ export function installMenu(parts: MenuParts): Disposable {
         recording: diagnostics.diagnosticsRecording(),
         inEnvironment: focusedIsEnvironment(),
         packaged: appFiles.info().packaged,
-        autoSave: autoSave.autoSaveOn(),
-        sidebarCollapsed: sidebar.sidebarCollapsed()
+        autoSave: settings.get('autoSave'),
+        sidebarCollapsed: settings.get('sidebarCollapsed')
       }
     )
     updateEnvironmentItems()
@@ -209,7 +212,9 @@ export function installMenu(parts: MenuParts): Disposable {
   const focused = parts.shell.on('browser-window-focus', () => void setImmediate(updateEnvironmentItems))
   const unsubscribe = [
     claudeReady.onChanged(updateEnvironmentItems),
-    sidebar.onSidebarCollapsedSet(syncSidebarMenuItem),
+    settings.onSet((key) => {
+      if (key === 'sidebarCollapsed') syncSidebarMenuItem()
+    }),
     language.onLanguageChanged((chosen) => {
       buildMenu()
       broadcast(appContract.languageChanged, chosen)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import ConfigSourceLine from '../../../../../../src/renderer/src/components/workflow/ConfigSourceLine.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import ConfigSourceLine from '@src/renderer/src/components/workflow/ConfigSourceLine.vue'
 import { seedWorkflow, settle } from './test-support'
 
 type Props = { dirty?: boolean; conflict?: 'save' | 'outside'; busy?: boolean }

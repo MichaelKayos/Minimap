@@ -1,10 +1,11 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { SessionTemplate, TemplateLists } from '../../../../../../src/shared/workflow/templates'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { SessionTemplate, TemplateLists } from '@src/shared/workflow/templates'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { renderHtml } from '../render.testutil'
-import ConfigTemplatesTab from '../../../../../../src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
+import ConfigTemplatesTab from '@src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
 
 const titles = {
   inbox: 'Eingang',
@@ -32,9 +33,9 @@ function template(id: string, fields: Partial<SessionTemplate> = {}): SessionTem
 function render(lists: Partial<TemplateLists> = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.templateLists = { repo: [], local: [], invalid: [], ...lists }
+  useWorkflowTemplatesStore().templateLists = { repo: [], local: [], invalid: [], ...lists }
   return renderHtml(ConfigTemplatesTab, {}, (app) => app.use(pinia))
 }
 

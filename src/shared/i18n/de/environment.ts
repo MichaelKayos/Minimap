@@ -152,10 +152,10 @@ export const environment = {
   },
   picker: {
     title: 'Session daneben öffnen',
-    /** Erst die Session, dann die Seite (app-rahmen/21, F20). */
-    hint: 'Wähle eine Session und dann eine Seite, oder ziehe sie an den Rand.',
-    chooseFirst: 'Erst eine Session wählen.',
     cancel: 'Abbrechen',
+    close: 'Schließen',
+    /** Alle Sessions sind schon offen oder ihr Ort ist unbekannt: nichts zu wählen. */
+    noneAvailable: 'Keine andere Session zum Öffnen.',
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,
@@ -164,9 +164,14 @@ export const environment = {
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
     openBottom: 'Unten öffnen',
+    /** Die Seiten kurz auf den Knöpfen; die langen Formen oben sind ihr zugänglicher Name. */
+    sides: 'Seite',
+    left: 'Links',
+    right: 'Rechts',
+    top: 'Oben',
+    bottom: 'Unten',
     /** „Session wählen“ im leeren Feld (app-rahmen/38). */
     intoTitle: 'Session für das leere Feld',
-    intoHint: 'Wähle eine Session; sie kommt in das leere Feld.',
     openInto: 'In diesem Feld öffnen'
   },
   split: {

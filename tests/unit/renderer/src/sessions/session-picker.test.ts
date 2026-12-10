@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import {
-  cardTitle,
-  edgeOfArrow,
-  isNewBlocked,
-  isUnavailable,
-  openHereIds
-} from '../../../../../src/renderer/src/sessions/session-picker'
+import { cardTitle, isNewBlocked, isUnavailable, openHereIds } from '@src/renderer/src/sessions/session-picker'
 
 describe('Welche Sessions hier offen sind', () => {
   it('nimmt alle Felder und lässt Leeres weg', () => {
@@ -73,16 +67,5 @@ describe('Neue Session und neues Terminal im Fenster „Daneben“ (terminal/50)
     ['shell', 'claudePending', false]
   ] as const)('%s bei Sperre %s ist gesperrt: %s', (what, block, blocked) => {
     expect(isNewBlocked(what, block)).toBe(blocked)
-  })
-
-  it.each([
-    ['ArrowLeft', 'left'],
-    ['ArrowRight', 'right'],
-    ['ArrowUp', 'top'],
-    ['ArrowDown', 'bottom'],
-    ['Enter', undefined],
-    ['toString', undefined]
-  ] as const)('die Taste %s wählt die Seite %s', (key, edge) => {
-    expect(edgeOfArrow(key)).toBe(edge)
   })
 })

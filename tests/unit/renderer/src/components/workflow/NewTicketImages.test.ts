@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import NewTicketImages, {
-  type NewTicketImage
-} from '../../../../../../src/renderer/src/components/workflow/NewTicketImages.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import NewTicketImages, { type NewTicketImage } from '@src/renderer/src/components/workflow/NewTicketImages.vue'
 
 const image = (key: number): NewTicketImage => ({
   key,

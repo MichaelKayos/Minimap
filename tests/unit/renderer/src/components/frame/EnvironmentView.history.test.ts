@@ -1,18 +1,19 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { feature, snapshot } from '../../../../builders'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useViewHistoryStore } from '../../../../../../src/renderer/src/stores/view-history'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { feature, snapshot } from '@tests/unit/builders'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 
@@ -51,19 +52,15 @@ afterEach(() => {
   mounted = undefined
 })
 
-/** Der Verlauf hält eine Ansicht erst nach einer Atempause fest. */
+/** Der Verlauf hält jeden Wechsel fest, sobald er steht (`navigate`); ohne Zeitgeber genügen die Versprechen. */
 const settle = async (): Promise<void> => {
-  await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 5))
   await flushPromises()
 }
 
 async function view() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
-  vi.spyOn(workflow, 'follow').mockImplementation(() => {})
-  const terminals = useTerminalsStore()
+  vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
   const mainView = useViewStore()
   const { wrapper } = mountWithApp(EnvironmentView, {
     props: { environment },
@@ -77,33 +74,32 @@ async function view() {
   })
   mounted = wrapper
   await settle()
-  return { terminals, mainView, workflow, history: useViewHistoryStore() }
+  return { mainView, history: useViewHistoryStore() }
 }
 
 describe('EnvironmentView: Verlauf der Ansichten', () => {
   it('Raster → Datei → Features; Zurück, Zurück, Vor, Vor', async () => {
-    const { terminals, mainView, workflow, history } = await view()
+    const { mainView, history } = await view()
     expect(history.hasBack).toBe(false)
 
-    await terminals.showFile('notiz.md')
+    await useViewStore().showFile('notiz.md')
     await settle()
     expect(history.hasBack).toBe(true)
 
-    // Wie „Ticket aus dem Baum“: erst zurück, dann das Board. Das Raster dazwischen ist keine Ansicht.
-    await terminals.back()
-    workflow.showFeatures()
+    // Wie „Gehe zu → Features“ aus dem Vollbild: zurück zum Raster und die Features in einem Wechsel. Das Raster dazwischen ist keine Ansicht.
+    useWorkflowNavigationStore().showFeatures()
     await settle()
 
     await history.back()
     await settle()
     expect(mainView.activeFile).toBe('notiz.md')
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(history.hasForward).toBe(true)
 
     await history.back()
     await settle()
     expect(mainView.activeFile).toBeUndefined()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(history.hasBack).toBe(false)
 
     await history.forward()
@@ -112,49 +108,51 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
     await history.forward()
     await settle()
     expect(mainView.activeFile).toBeUndefined()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
     expect(history.hasForward).toBe(false)
   })
 
   it('Zurück landet nicht auf einem Epic, das es inzwischen nicht mehr gibt (workflow-board/50)', async () => {
-    const { terminals, workflow, history } = await view()
+    const { history } = await view()
     const titles = { inbox: 'E', clarify: 'K', ready: 'B', build: 'B', verify: 'N', closed: 'G' }
-    workflow.config = {
+    useWorkflowStateStore().config = {
       ...defaultConfig(titles, 'a', 'b', 'c'),
       epics: [{ id: 'welt', title: 'Welt', description: '' }]
     }
-    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })] })
-    workflow.showEpic('welt')
+    useWorkflowStateStore().snapshot = snapshot({
+      features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })]
+    })
+    useWorkflowNavigationStore().showEpic('welt')
     await settle()
-    await terminals.showFile('notiz.md')
+    await useViewStore().showFile('notiz.md')
     await settle()
     // Das Epic wird gelöscht: kein Eintrag mehr, kein Feature nennt es.
-    workflow.config = { ...workflow.config, epics: [] }
-    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf' })] })
+    useWorkflowStateStore().config = { ...useWorkflowStateStore().config!, epics: [] }
+    useWorkflowStateStore().snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf' })] })
     await settle()
     await history.back()
     await settle()
     // Der Eintrag „Epic Welt“ ist tot und wird übersprungen: Es geht ins Raster, nicht in eine leere Übersicht.
-    expect(workflow.epicId).toBeUndefined()
-    expect(workflow.view).toBeUndefined()
+    expect(useWorkflowStateStore().epicId).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
   })
 
   it('ein neuer Wechsel nach Zurück verwirft das Vor', async () => {
-    const { terminals, history } = await view()
-    await terminals.showFile('a.md')
+    const { history } = await view()
+    await useViewStore().showFile('a.md')
     await settle()
     await history.back()
     await settle()
     expect(history.hasForward).toBe(true)
-    await terminals.showFile('b.md')
+    await useViewStore().showFile('b.md')
     await settle()
     expect(history.hasForward).toBe(false)
     expect(history.hasBack).toBe(true)
   })
 
   it('Alt+← geht zurück, außer das Terminal hat den Fokus; die Maustaste 3 immer', async () => {
-    const { terminals, history } = await view()
-    await terminals.showFile('a.md')
+    const { history } = await view()
+    await useViewStore().showFile('a.md')
     await settle()
     const back = vi.spyOn(history, 'back')
 

@@ -1,5 +1,6 @@
 /** Anfragen des Bereichs Shell: „Neues Terminal“ (terminal/42) und „Terminal hier öffnen“ (terminal/46). */
 import { shell } from '../../../shared/contract/shell'
+import type { AbsolutePath, EntryPath } from '../../../shared/brands'
 import type { ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -35,9 +36,9 @@ interface ShellDependencies {
  */
 async function startFolder(
   files: ShellDependencies['files'],
-  environment: string,
-  folder: string | undefined
-): Promise<string | undefined> {
+  environment: AbsolutePath,
+  folder: EntryPath | undefined
+): Promise<AbsolutePath | undefined> {
   if (!folder) return environment
   const found = await files.resolve(environment, folder)
   if (found.kind !== 'entry') return undefined

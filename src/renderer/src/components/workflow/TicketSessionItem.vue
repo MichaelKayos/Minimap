@@ -10,7 +10,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ id: string; session?: Session | undefined }>()
 const terminals = useTerminalsStore()
@@ -42,12 +42,6 @@ function open(): void {
 </template>
 
 <style scoped>
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
 .session {
   display: inline-flex;
   flex: 1;
@@ -78,7 +72,5 @@ function open(): void {
 .session-state .status-dot {
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 </style>

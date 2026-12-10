@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createClaudeReady } from '../../../../src/main/claude-check/claude-ready'
+import { createClaudeReady } from '@src/main/claude-check/claude-ready'
 
 describe('Claude Code bereit (app-rahmen/32)', () => {
   it('ist beim Start nicht bereit und meldet nur echte Wechsel', () => {

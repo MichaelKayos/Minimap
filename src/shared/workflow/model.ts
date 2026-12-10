@@ -2,6 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
+import { entryPath } from '../brands'
 import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
@@ -26,21 +27,6 @@ export const manualStatuses = ['needs-triage', 'needs-info', 'ready-for-agent', 
 export type ManualStatus = (typeof manualStatuses)[number]
 
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
-/** Wie der Nutzer Boards sieht. Gilt für alle Boards und Fenster. */
-export interface BoardPreferences {
-  /** „Nur offene“: geschlossene Tickets ausblenden. */
-  openOnly: boolean
-  /** Spalten oder eine Liste. */
-  layout: 'board' | 'list'
-  /**
-   * Die letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“
-   * und „Neuer Bug“ (workflow-board/39). `undefined`: noch keine Wahl, es gilt
-   * `WorkflowConfig.ticketSession`.
-   */
-  ticketSession?: boolean | undefined
-  bugSession?: boolean | undefined
-}
-
 export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
 /**
@@ -112,7 +98,7 @@ export interface WorkflowConfig {
 export type ConfigSource = 'repo' | 'local'
 
 /** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
-export const REPO_CONFIG_PATH = '.minimap/workflow.json'
+export const REPO_CONFIG_PATH = entryPath('.minimap/workflow.json')
 
 /** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
@@ -198,6 +184,11 @@ export interface Feature {
    * `WorkflowConfig.epics` gibt, sagt `featureEpic` (`epics.ts`).
    */
   epic: string
+  /**
+   * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
+   * `spec.md`, sessions/51), ohne Doppelte; leer ohne die Zeile.
+   */
+  sessions: string[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }

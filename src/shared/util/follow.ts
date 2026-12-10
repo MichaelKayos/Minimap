@@ -47,6 +47,12 @@ export interface Follower {
   /** Gleich lesen, oder nach dem laufenden Lesen. Endet mit diesem Lesen. */
   refresh(): Promise<void>
   /**
+   * Jetzt lesen und melden, und darauf warten: Ein laufendes Lesen endet erst,
+   * dann liest es ohne Sammelzeit. Gesammelte Meldungen deckt dieses Lesen ab.
+   * Endet, wenn der Stand gemeldet ist (oder das Lesen warf).
+   */
+  now(): Promise<void>
+  /**
    * Der zuletzt gemeldete Stand gilt nicht mehr, etwa weil ein anderer Ordner
    * gezeigt wird: Ein laufendes Lesen meldet nichts, das nächste in jedem Fall.
    */
@@ -59,7 +65,8 @@ export function follow<T>(options: FollowOptions<T>): Follower {
   const { read, same, publish, collectMs, pausePerRead = 0, holdMs = 0, failed } = options
   let counted = 0
   const nextRevision = options.revision ?? (() => ++counted)
-  let reading = false
+  /** Das laufende Lesen samt Melden. */
+  let reading: Promise<void> | undefined
   /** Während des Lesens kam eine Meldung. */
   let stale = false
   let closed = false
@@ -119,10 +126,14 @@ export function follow<T>(options: FollowOptions<T>): Follower {
       stale = true
       return
     }
-    reading = true
+    reading = readAndSend()
+    await reading
+  }
+
+  async function readAndSend(): Promise<void> {
     const began = { touches, generation }
     const result = await readOnce()
-    reading = false
+    reading = undefined
     if (closed) return
     if (result && due(result, began)) send(result)
     if (stale) {
@@ -134,6 +145,11 @@ export function follow<T>(options: FollowOptions<T>): Follower {
   return {
     touch,
     refresh: run,
+    async now() {
+      while (reading) await reading
+      collector.cancel()
+      await run()
+    },
     forget() {
       sent = undefined
       generation++

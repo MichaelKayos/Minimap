@@ -6,9 +6,15 @@
 import { computed } from 'vue'
 import type { countTickets } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { attentionItems as attentionItemsOf, closedHidden as closedHiddenOf, type Attention } from './board-view'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import AppIcon from '../ui/AppIcon.vue'
+import {
+  attentionItems as attentionItemsOf,
+  closedHidden as closedHiddenOf,
+  type Attention
+} from '../../workflow/board-view'
 
 const props = defineProps<{
   attention: Attention | undefined
@@ -17,15 +23,17 @@ const props = defineProps<{
   shown: number
 }>()
 const emit = defineEmits<{ toggle: [status: Attention] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 
-const all = computed(() => workflow.featureTickets)
+const all = computed(() => board.featureTickets)
 const attentionItems = computed(() =>
-  attentionItemsOf(workflow.boardAttention, props.attention, t.value.workflow.needsYou)
+  attentionItemsOf(boardSessions.boardAttention, props.attention, t.value.workflow.needsYou)
 )
 /** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
-const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly))
+const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnly))
 </script>
 
 <template>
@@ -44,13 +52,13 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
       </li>
       <li><strong>{{ counts.open }}</strong> {{ t.workflow.counts.open }}</li>
       <li v-if="counts.blocked">
-        <AppIcon name="lock" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
+        <AppIcon name="lock" class="small" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
       </li>
       <li v-if="counts.closed">
-        <AppIcon name="check" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
+        <AppIcon name="check" class="small" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
       </li>
       <li v-if="counts.archived">
-        <AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
+        <AppIcon name="archive" class="small" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
       </li>
     </ul>
     <span class="result-count" role="status">
@@ -94,32 +102,9 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
   font-variant-numeric: tabular-nums;
 }
 
-.summary .ui-icon {
-  width: 14px;
-  height: 14px;
-}
-
-/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster. */
-.count-filter:hover {
-  background: var(--hover);
-}
-
-.count-filter[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--status-color, var(--line));
-}
-
+/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster (styles/components.css). */
 .count-filter .status-word {
   font-variant-numeric: tabular-nums;
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 .result-count {
@@ -127,11 +112,5 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
   color: var(--muted);
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
-}
-
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

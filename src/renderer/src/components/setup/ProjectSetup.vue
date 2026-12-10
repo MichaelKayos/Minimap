@@ -12,19 +12,22 @@ import type { SetupStatus } from '../../../../shared/setup/model'
 import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../start/setup-state'
-import AppIcon from '../frame/AppIcon.vue'
+import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup/setup-state'
+import { followCommands } from '../../menus/window-commands'
+import { useSetupStore } from '../../stores/setup'
+import AppIcon from '../ui/AppIcon.vue'
 import SetupDialog from './SetupDialog.vue'
 
 defineProps<{ environmentName: string }>()
 const t = useMessages()
+const setup = useSetupStore()
 const status = ref<SetupStatus>()
 const open = ref(false)
 const showHint = computed(() => hintShown(status.value))
 
 const stops: Array<() => void> = []
 onMounted(() => {
-  stops.push(api.setup.onRequested(() => (open.value = true)))
+  stops.push(followCommands({ 'project-setup': () => void (open.value = true) }))
   // Ohne Antwort kein Hinweis: Er ist nur ein Angebot.
   stops.push(
     followValue(api.setup.onStatusChanged, api.setup.status, (latest, fromEvent) => {
@@ -39,18 +42,18 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
 function offerOnce(latest: SetupStatus): void {
   if (!shouldOffer(latest)) return
   open.value = true
-  api.setup.markOffered()
+  setup.markOffered()
 }
 
 function dismiss(): void {
   if (status.value) status.value = dismissedStatus(status.value)
-  api.setup.dismissHint()
+  setup.dismissHint()
 }
 </script>
 
 <template>
   <div v-if="showHint" class="setup-hint">
-    <span class="setup-hint-text">{{ t.setup.hint.text }}</span>
+    <span class="setup-hint-text truncate">{{ t.setup.hint.text }}</span>
     <button type="button" class="button quiet setup-hint-action" @click="open = true">{{ t.setup.hint.action }}</button>
     <button
       type="button"
@@ -75,12 +78,6 @@ function dismiss(): void {
   margin-left: auto;
   color: var(--muted);
   font-size: var(--text-s);
-}
-
-.setup-hint-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .setup-hint-action,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NewTicket } from '../../../../src/shared/workflow/apply-change'
+import type { NewTicket } from '@src/shared/workflow/apply-change'
 import {
   assignedEpicSpec,
   editedFeatureSpec,
@@ -8,12 +8,13 @@ import {
   firstTicketInput,
   imagesValid,
   isFolderName,
+  linkedSessionSpec,
   newTicketFiles,
   sunsetNote,
   ticketTarget,
   usedNumbers,
   visibleEntries
-} from '../../../../src/shared/workflow/write-plan'
+} from '@src/shared/workflow/write-plan'
 
 /** Fixtures für das Anlegen eines Tickets: Namen, die es in `issues/` und `issues/assets` schon gibt, und was daraus folgt. */
 const numbering: Array<{ name: string; issues: string[]; assets: string[]; path: string }> = [
@@ -165,5 +166,30 @@ describe('Vermerk und Spezifikation', () => {
     expect(
       editedFeatureSpec(current, { title: 'T' }, { title: 'Neu', description: 'D', epic: '' }, 'de')
     ).not.toContain('epic')
+  })
+})
+
+describe('linkedSessionSpec (sessions/51)', () => {
+  const alpha = { title: 'Alpha', description: 'Kurz.' }
+
+  it('ergänzt die Session in sessions: und lässt den Rest der Datei', () => {
+    const spec = '---\ntitle: "Alpha"\nepic: "welt"\n---\n\n# Alpha\n\nText.\n'
+    expect(linkedSessionSpec(spec, alpha, 's-1', 'de')).toBe(
+      '---\ntitle: "Alpha"\nepic: "welt"\nsessions: ["s-1"]\n---\n\n# Alpha\n\nText.\n'
+    )
+    const twice = linkedSessionSpec(linkedSessionSpec(spec, alpha, 's-1', 'de')!, alpha, 's-2', 'de')
+    expect(twice).toContain('sessions: ["s-1","s-2"]')
+  })
+
+  it('ändert nichts, wenn die Session schon dort steht', () => {
+    expect(linkedSessionSpec('---\nsessions: ["s-1"]\n---\n# Alpha\n', alpha, 's-1', 'de')).toBeUndefined()
+  })
+
+  it('legt ohne Datei eine spec.md mit Titel, Beschreibung und der Session an', () => {
+    const created = linkedSessionSpec(undefined, alpha, 's-1', 'de')!
+    expect(created).toContain('title: "Alpha"')
+    expect(created).toContain('description: "Kurz."')
+    expect(created).toContain('sessions: ["s-1"]')
+    expect(created).toContain('# Alpha')
   })
 })

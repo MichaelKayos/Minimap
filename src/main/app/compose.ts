@@ -13,14 +13,15 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createAutoSave } from '../explorer'
+import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
+import { createBranchWatch, createCheckoutWatch } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
+import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
@@ -46,12 +47,12 @@ import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
 import { routeAll } from '../ipc/routes/all'
-import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences } from '../workflow'
+import { guardEveryPage } from '../page/page-guards'
+import { createBoard, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -182,9 +183,9 @@ function build(
   // unter Windows den Helfer).
   const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
-  const scopes = createWindowScopes(log.error)
-  own(scopes)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
+  const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({ platform, pty, log, scopeOf })
@@ -196,7 +197,9 @@ function build(
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
-  const language = createLanguage(appData, log, () => shell.preferredLanguages())
+  // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
+  const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
+  const language = createLanguage(settings, () => shell.preferredLanguages())
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -226,8 +229,8 @@ function build(
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
-  const autoSave = createAutoSave({ appData, broadcast, log })
-  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  diagnostics.startCrashReports()
 
   const sessions = createSessions({
     platform,
@@ -237,6 +240,7 @@ function build(
     registry,
     isAttached: terminals.isAttached,
     onAttachmentsChanged: terminals.onAttachmentsChanged,
+    sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
@@ -248,7 +252,7 @@ function build(
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli),
+    () => checkClaude(platform, cli, log),
     (status) => {
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
@@ -262,6 +266,7 @@ function build(
   )
 
   function handleRequests(): void {
+    const checkouts = createCheckoutWatch()
     own(
       routeAll(router, {
         platform,
@@ -285,6 +290,12 @@ function build(
         quit,
         registry,
         scopes,
+        explorers: createExplorerWatch(),
+        previews: createPreviewWatch(),
+        canvases: createCanvasWatch(),
+        searches: createFileSearch(),
+        branches: createBranchWatch(checkouts),
+        checkouts,
         system,
         menus: parts.menus,
         appData,
@@ -293,13 +304,8 @@ function build(
         opener,
         language,
         claudeReady,
-        autoSave,
-        sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
-        sidebarCollapsed,
-        sidebarTabs: createSidebarTabs(appData, log),
+        settings,
         layouts: createLayoutStore(appData, log),
-        backlog: createBacklogSections(appData, log),
-        preferences: createBoardPreferences({ appData, broadcast, log }),
         log,
         startReport
       })
@@ -308,13 +314,15 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, board, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, board, appData, appFiles, log }))
   }
 
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
+  // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
+  own(guardEveryPage(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
   const drain = terminalDrain({
@@ -355,7 +363,7 @@ function build(
     .whenReady()
     .then(() => {
       // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-      if (lifecycle.disposed) return
+      if (!lifecycle.alive) return
       startReport.ready()
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
@@ -371,7 +379,7 @@ function build(
           shell,
           platform,
           appFiles,
-          autoSave,
+          settings,
           opener,
           broadcast,
           diagnostics,
@@ -380,7 +388,6 @@ function build(
           registry,
           language,
           claudeReady,
-          sidebar: sidebarCollapsed,
           log
         })
       )

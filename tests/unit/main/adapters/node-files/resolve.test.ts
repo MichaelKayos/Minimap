@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { checkReference, resolve } from '../../../../../src/main/adapters/node-files/resolve'
+import { checkReference, resolve } from '@src/main/adapters/node-files/resolve'
 
 // Die Fälle aus `fixtures/files/resolve.json` laufen in `tests/files/conformance.ts` gegen den Port; hier stehen die Fälle, die den Adapter selbst betreffen.
 let root: string

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
-import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
-import { useViewHistoryStore } from '../../../../../../src/renderer/src/stores/view-history'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
-import TitleBar from '../../../../../../src/renderer/src/components/frame/TitleBar.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import type { View } from '@src/renderer/src/frame/view-history'
+import TitleBar from '@src/renderer/src/components/frame/TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment
 
@@ -110,7 +110,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     const toggle = wrapper.get('.sidebar-toggle')
     expect(wrapper.get('header').classes()).not.toContain('side-closed')
 
-    sidebar.collapsed = true
+    sidebar.setCollapsed(true)
     await nextTick()
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('header').classes()).toContain('side-closed')

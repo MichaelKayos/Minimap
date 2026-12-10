@@ -1,15 +1,16 @@
 // Das Lesemodell (Kacheln und Startseite) aus einem Ordner mit Beispieldateien,
 // ohne das Agent SDK: Die Liste der Sessions kommt aus dem Test.
+import { absolutePath } from '@src/shared/brands'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { claudeData, type LocatedSession } from '../../../../src/main/adapters/claude-data'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { watchActivity, type ActivityWatch } from '../../../../src/main/sessions/activity'
-import { overviewOf, sessionsOf } from '../../../../src/main/sessions/session-list'
-import { createStartedFromScanner, createStartedFromStore } from '../../../../src/main/sessions/started-from'
+import { createAppData } from '@src/main/adapters/app-data'
+import { claudeData, type LocatedSession } from '@src/main/adapters/claude-data'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import { watchActivity, type ActivityWatch } from '@src/main/sessions/activity'
+import { overviewOf, sessionsOf } from '@src/main/sessions/session-list'
+import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
@@ -17,7 +18,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
-const environment = resolve('/demo')
+const environment = absolutePath(resolve('/demo'))
 const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
 const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
 

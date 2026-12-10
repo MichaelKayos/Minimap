@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sha1OfBytes, sha256OfBytes, sha256OfText } from '../../../../../src/main/adapters/node-hash'
+import { sha1OfBytes, sha256OfBytes, sha256OfText } from '@src/main/adapters/node-hash'
 
 describe('node-hash', () => {
   it('rechnet SHA-256 eines Textes in UTF-8, hex', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasEdge, CanvasNode } from '../../../../../src/shared/canvas/model'
+import type { CanvasDoc, CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
 import {
   centeredBox,
   conflictLabel,
@@ -16,7 +16,7 @@ import {
   vaultFrom,
   type KeyContext,
   type KeyInput
-} from '../../../../../src/renderer/src/canvas/interaction'
+} from '@src/renderer/src/canvas/interaction'
 
 function node(id: string, extra: Partial<CanvasNode> = {}): CanvasNode {
   return { id, type: 'text', x: 0, y: 0, width: 100, height: 50, text: id, ...extra }

@@ -12,7 +12,7 @@ import {
   type TemplateFileOrigin
 } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { hasSomethingToSeed } from './template-tab'
+import { hasSomethingToSeed } from '../../workflow/template-tab'
 
 const props = defineProps<{
   busy: boolean

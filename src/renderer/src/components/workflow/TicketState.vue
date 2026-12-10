@@ -15,10 +15,10 @@ import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../sessions/status'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { useNextSession } from './ticket-next-step'
-import { cardState } from './ticket-view'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
+import { useNextSession } from '../../composables/use-ticket-next-step'
+import { cardState } from '../../workflow/ticket-view'
 import TicketBlocker from './TicketBlocker.vue'
 import TicketStateActions from './TicketStateActions.vue'
 
@@ -28,7 +28,6 @@ const props = defineProps<{
   blockers: readonly Blocker[]
 }>()
 
-const workflow = useWorkflowStore()
 const t = useMessages()
 
 const { next, session: linked } = useNextSession(toRef(props, 'ticket'))
@@ -72,24 +71,24 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 
 <template>
   <span class="ticket-state">
-    <span v-if="word === 'archived'" class="state archived" :title="workflow.statusTitle('archived')">
-      <AppIcon name="archive" /> {{ workflow.statusLabel('archived') }}
+    <span v-if="word === 'archived'" class="state archived" :title="statusTitle('archived')">
+      <AppIcon name="archive" class="small" /> {{ statusLabel('archived') }}
     </span>
-    <span v-else-if="word === 'closed'" class="state closed" :title="workflow.statusTitle('resolved')">
-      <AppIcon name="check" /> {{ workflow.statusLabel('resolved') }}
+    <span v-else-if="word === 'closed'" class="state closed" :title="statusTitle('resolved')">
+      <AppIcon name="check" class="small" /> {{ statusLabel('resolved') }}
     </span>
     <span v-else-if="sessionWord" class="state session" :class="sessionWord.className" :title="sessionWord.hint">
       <span class="status-dot" aria-hidden="true"></span> {{ sessionWord.text }}
     </span>
     <span v-else-if="word === 'blocked'" class="state blocked">
-      <AppIcon name="lock" /> {{ t.workflow.board.blockedWord }} ·
+      <AppIcon name="lock" class="small" /> {{ t.workflow.board.blockedWord }} ·
       <template v-for="blocker in blockerItems" :key="blocker.id">
         <TicketBlocker :label="blocker.label" :ticket="blocker.ticket" />
         <template v-if="!blocker.last">, </template>
       </template>
     </span>
-    <span v-else-if="word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{
-      workflow.statusLabel(ticket.status)
+    <span v-else-if="word === 'status'" class="state status" :title="statusTitle(ticket.status)">{{
+      statusLabel(ticket.status)
     }}</span>
     <span v-else class="state none">{{ t.workflow.board.noStatus }}</span>
   </span>
@@ -124,8 +123,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 }
 
 .state .ui-icon {
-  width: 14px;
-  height: 14px;
   flex-shrink: 0;
 }
 
@@ -150,9 +147,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
 .state .status-dot {
   width: 8px;
   height: 8px;
-  flex-shrink: 0;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 .state.none {
@@ -184,11 +178,5 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
   color: var(--muted);
   text-decoration: none;
   cursor: default;
-}
-
-@media (forced-colors: active) {
-  .state .status-dot {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

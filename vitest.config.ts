@@ -3,6 +3,14 @@ import vue from '@vitejs/plugin-vue'
 import type { Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 
+// Tests importieren src, tests und fixtures über Aliase statt über ../../../../ (codebase-quality/81); gilt für jedes
+// Projekt, auch in vitest.pty.config.ts. Dieselben Aliase stehen in tsconfig.base.json.
+export const resolveAlias = {
+  alias: Object.fromEntries(
+    ['src', 'tests', 'fixtures'].map((dir) => [`@${dir}`, fileURLToPath(new URL(`./${dir}`, import.meta.url))])
+  )
+}
+
 const realApi = fileURLToPath(new URL('./src/renderer/src/app/api.ts', import.meta.url))
 const fakeApi = fileURLToPath(new URL('./tests/unit/api-module.ts', import.meta.url))
 
@@ -34,6 +42,7 @@ export default defineConfig({
       {
         // Hauptprozess, Preload, gemeinsamer Code, Skripte und Testhilfen: ohne DOM.
         // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92).
+        resolve: resolveAlias,
         test: {
           name: 'node',
           environment: 'node',
@@ -45,6 +54,7 @@ export default defineConfig({
         // Regeln für den Quelltext (tests/lint/): Sie starten ESLint und dauern lange, darum ein
         // eigenes Projekt. `check:fast` lässt es aus, `npm test` und `check` führen es aus
         // (codebase-quality/73).
+        resolve: resolveAlias,
         test: {
           name: 'lint',
           environment: 'node',
@@ -55,6 +65,7 @@ export default defineConfig({
       {
         // Oberfläche: Stores, Logik und Komponenten in happy-dom (ADR 0010).
         plugins: [vue(), fakeApiModule()],
+        resolve: resolveAlias,
         define: { __MINIMAP_E2E__: 'false' },
         test: {
           name: 'dom',
@@ -74,6 +85,7 @@ export default defineConfig({
         // Komponenten ohne DOM auf dem Server gerendert (`vue/server-renderer`), siehe
         // tests/unit/renderer/src/components/render.testutil.ts. Nur `*.ssr.test.ts`.
         plugins: [vue(), fakeApiModule()],
+        resolve: resolveAlias,
         define: { __MINIMAP_E2E__: 'false' },
         test: {
           name: 'ssr',

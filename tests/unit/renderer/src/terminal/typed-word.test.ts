@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { TYPE_AHEAD_MS, TypedWord } from '../../../../../src/renderer/src/terminal/typed-word'
+import { TYPE_AHEAD_MS, TypedWord } from '@src/renderer/src/terminal/typed-word'
 
 it('hängt Buchstaben klein an, solange die Pause kurz ist, und beginnt danach neu', () => {
   let now = 0

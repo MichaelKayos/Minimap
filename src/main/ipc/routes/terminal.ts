@@ -1,7 +1,7 @@
 /** Anfragen des Bereichs Terminal. */
 import { terminal } from '../../../shared/contract/terminal'
-import { Failed } from '../../../shared/failure'
-import type { TerminalSize } from '../../../shared/terminal'
+import type { Failure } from '../../../shared/failure'
+import type { AttachSessionResult, TerminalSize } from '../../../shared/terminal'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
@@ -42,8 +42,11 @@ export async function showTerminalElsewhere(
   return true
 }
 
+/** Die Session läuft nicht im Hintergrund dieser Umgebung: Dieses Fenster hängt sie nicht an. */
+const notInBackground = (): Failure => ({ kind: 'elsewhere', message: messages().failures.common.notInBackground })
+
 /**
- * `false`: Ein anderes Fenster hat die Session schon offen, reserviert oder
+ * `attached: false`: Ein anderes Fenster hat die Session schon offen, reserviert oder
  * fortgesetzt, oder die Seite lud beim Warten neu (terminal/23). Worauf das
  * Anhängen wartet und in welcher Reihenfolge, entscheidet `nextAccess`
  * (`shared/sessions/session-access.ts`); hier stehen nur Nachschlagen und Prüfen.
@@ -53,7 +56,7 @@ function attach(
   size: TerminalSize,
   asking: Page,
   dependencies: TerminalDependencies
-): Promise<boolean> {
+): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
   return terminals.attachSession(sessionId, size, asking, {
     environment: asking.isDestroyed() ? undefined : registry.environmentOf(asking)?.path,
@@ -75,13 +78,11 @@ function attach(
           `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, aus eigenem Start oder Fortsetzen: ${own}).`
         )
         log.error('Session anhängen', reason)
-        throw new Failed('elsewhere', messages().failures.common.notInBackground)
+        return notInBackground()
       }
       // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
       // Umgebung stehen: sonst könnte ein Fenster in eine fremde Session schreiben (Nachlauf 01).
-      if (!own && !(await sessions.sessionInEnvironment(environment.path, sessionId))) {
-        throw new Failed('elsewhere', messages().failures.common.notInBackground)
-      }
+      if (!own && !(await sessions.sessionInEnvironment(environment.path, sessionId))) return notInBackground()
       return { id: sessionId, attachId, cwd: environment.path }
     }
   })

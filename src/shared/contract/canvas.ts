@@ -4,7 +4,7 @@ import { CANVAS_EDIT_BYTES, type CanvasSaveResult, type CanvasState, type Canvas
 import type { FilePreview } from '../explorer'
 import { event, message, request, schemaOf } from './define'
 import { filePreview, previewSlot, unavailableReason } from './preview'
-import { fileProblemFields, path } from './values'
+import { entry, fileProblemFields, path } from './values'
 
 /** Das Feld, in dem die Canvas steht. */
 const slot = previewSlot
@@ -44,7 +44,7 @@ export const canvas = {
    * Inhalt kommt über `update`, danach bei jeder Änderung. Ohne `path` endet
    * auch die Beobachtung ihrer Dateiknoten.
    */
-  show: message('canvas.show', { in: v.object({ slot, path: v.optional(path) }), reads: true }),
+  show: message('canvas.show', { in: v.object({ slot, path: v.optional(entry) }), reads: true }),
   update: event('canvas.update', canvasUpdate),
   /**
    * Schreibt die Canvas, wenn die Datei noch den Stand `baseHash` hat. `create`
@@ -52,7 +52,7 @@ export const canvas = {
    */
   save: request('canvas.save', {
     in: v.object({
-      path,
+      path: entry,
       baseHash: v.pipe(v.string(), v.maxLength(128)),
       text: v.pipe(v.string(), v.maxLength(CANVAS_EDIT_BYTES)),
       create: v.optional(v.boolean())
@@ -61,7 +61,7 @@ export const canvas = {
   }),
   /** Die Dateiknoten der gezeigten Canvas, Pfade wie im Knoten. Ersetzt die bisherigen. */
   watchFiles: message('canvas.watch-files', {
-    in: v.object({ slot, canvasPath: path, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) }),
+    in: v.object({ slot, canvasPath: entry, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) }),
     reads: true
   }),
   /**

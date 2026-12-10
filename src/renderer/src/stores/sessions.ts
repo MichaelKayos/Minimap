@@ -2,9 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { followValue } from '../../../shared/contract/follow-value'
-import { rasterRank } from '../shell/raster-tiles'
-import { readableError, type ReadableError } from '../shell/readable-error'
+import { rasterRank } from '../sessions/raster-tiles'
+import { readableError, type ReadableError } from '../errors/readable-error'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -32,12 +33,9 @@ export const useSessionsStore = defineStore('sessions', () => {
     list.toSorted((a, b) => b.lastActivity - a.lastActivity)
   const ended = computed(() => sessions.value && newestFirst(sessions.value.filter((s) => !s.archived && isEnded(s))))
   const archived = computed(() => sessions.value && newestFirst(sessions.value.filter(({ archived }) => archived)))
-  let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => [
     followValue(
       api.sessions.onChanged,
       api.sessions.list,
@@ -48,7 +46,7 @@ export const useSessionsStore = defineStore('sessions', () => {
       // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
       { revision: (list) => list.revision, onError: (error) => (failure.value = readableError(error)) }
     )
-  }
+  ])
 
   /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
   function archive(sessionId: string): ReturnType<typeof api.sessions.archive> {

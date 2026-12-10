@@ -1,12 +1,13 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
-import type { SessionTemplate } from '../../../../../../src/shared/workflow/templates'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import type { PromptSubject } from '@src/shared/workflow/prompt'
+import type { SessionTemplate } from '@src/shared/workflow/templates'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { renderHtml } from '../render.testutil'
-import TemplatePicker from '../../../../../../src/renderer/src/components/workflow/TemplatePicker.vue'
+import TemplatePicker from '@src/renderer/src/components/workflow/TemplatePicker.vue'
 
 const titles = {
   inbox: 'Eingang',
@@ -61,9 +62,9 @@ function render(
 ): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.templateLists = { repo, local, invalid: [] }
+  useWorkflowTemplatesStore().templateLists = { repo, local, invalid: [] }
   return renderHtml(TemplatePicker, props, (app) => app.use(pinia))
 }
 

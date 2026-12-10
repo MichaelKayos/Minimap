@@ -5,10 +5,10 @@
  * `npm run check`; gegen echtes node-pty läuft dieselbe Suite in
  * `conformance.unix.pty.test.ts`.
  */
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { scriptedProcess, type ProgramSignal } from '../../../../pty/scripted'
-import type { ConformanceProgram } from '../../../../pty/programs'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { scriptedProcess, type ProgramSignal } from '@tests/pty/scripted'
+import type { ConformanceProgram } from '@tests/pty/programs'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 const log = { error: () => {}, info: () => {} }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runningShells, SHELL_PROGRAMS_LIMIT_MS } from '../../../../src/main/quit/running-shells'
-import type { Page } from '../../../../src/main/ports/page'
+import { runningShells, SHELL_PROGRAMS_LIMIT_MS } from '@src/main/quit/running-shells'
+import type { Page } from '@src/main/ports/page'
 
 const owner = { id: 3 } as Page
 

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { currentLocale } from '../composables/use-i18n'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
@@ -86,10 +87,9 @@ export const useExplorerStore = defineStore('explorer', () => {
   }
 
   const following = ref(false)
-  // Das Beobachten gehört dem Store, nicht der Komponente, die `follow()` ruft:
-  // Es entsteht beim Aufbau des Stores und endet mit ihm. Ein erneutes Einhängen
-  // der Komponente ändert nichts daran. Als ein Text, damit nur eine andere
-  // Auswahl zählt, nicht jede neue Liste. Das Nullzeichen kommt in keinem Namen vor.
+  // Gezeigte Ordner meldet der Store, solange er folgt (in der Liste von `EnvironmentView`,
+  // technik/179). Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue
+  // Liste. Das Nullzeichen kommt in keinem Namen vor.
   watch(
     () => (following.value ? tree.value.folders.join('\0') : undefined),
     (key) => {
@@ -106,20 +106,21 @@ export const useExplorerStore = defineStore('explorer', () => {
   )
 
   /** Beginnt, die gezeigten Ordner zu lesen und zu beobachten. */
-  function follow(): void {
-    if (following.value) return
-    following.value = true
-    // Der Inhalt kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
-    api.explorer.onListing((listing) => {
-      // Der Ordner kann inzwischen zugeklappt sein.
-      if (!tree.value.folders.includes(listing.folder)) return
-      // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (technik/149).
-      const known = listings.value.get(listing.folder)
-      if (known && listing.revision <= known.revision) return
-      listings.value.set(listing.folder, listing)
-      triggerRef(listings)
-    })
-  }
+  const follow = followOnce(
+    () => [
+      // Der Inhalt kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
+      api.explorer.onListing((listing) => {
+        // Der Ordner kann inzwischen zugeklappt sein.
+        if (!tree.value.folders.includes(listing.folder)) return
+        // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (technik/149).
+        const known = listings.value.get(listing.folder)
+        if (known && listing.revision <= known.revision) return
+        listings.value.set(listing.folder, listing)
+        triggerRef(listings)
+      })
+    ],
+    following
+  )
 
   return {
     rows: computed(() => tree.value.rows),

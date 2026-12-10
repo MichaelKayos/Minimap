@@ -6,6 +6,12 @@
   flex: none;
 }
 
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
 /* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
 .line-icon {
   width: 16px;
@@ -16,6 +22,20 @@
   stroke-width: 1.45;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
@@ -70,4 +90,11 @@
   .xterm .xterm-cursor.xterm-cursor-blink {
     animation: none !important;
   }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
 }

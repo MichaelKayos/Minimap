@@ -2,67 +2,16 @@
  * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createSessions } from '../../../../src/main/sessions/sessions'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
-import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
-import type { Page } from '../../../../src/main/ports/page'
-import type { SessionList } from '../../../../src/shared/session'
-import { sessions as contract } from '../../../../src/shared/contract/sessions'
-
-type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
+import type { Page } from '@src/main/ports/page'
+import type { SessionList } from '@src/shared/session'
+import { sessions as contract } from '@src/shared/contract/sessions'
+import { sessionsWithFakes, type EnvironmentPage } from './sessions-fakes'
 
 afterEach(() => {
   vi.useRealTimers()
 })
-
-function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
-  let transcriptChanged: (change?: TranscriptChange) => void = () => {}
-  const transcripts = {
-    summaryOf: async () => ({}),
-    neighboursOf: () => [],
-    close: vi.fn()
-  } as unknown as TranscriptIndex
-  const archive = { isArchived: () => false, close: vi.fn() }
-  const listAgents = vi.fn(async () => [])
-  /** Wer gerade auf die Terminals hört (`onAttachmentsChanged` in `terminals.ts`). */
-  const attachments = new Set<(exitedId?: string) => void>()
-  const data = {
-    listSessions: async () => [],
-    watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {
-      transcriptChanged = changed
-      return transcripts
-    },
-    watchDesktopArchive: async () => archive,
-    watchJobs: async () => ({ close: vi.fn() })
-  } as unknown as ClaudeData
-  const sessions = createSessions({
-    // Unter Windows gibt es auch den Zeitgeber für die Titel.
-    platform: { id: 'win32' },
-    cli: { listAgents },
-    data,
-    appData: { read: () => undefined, setKey: vi.fn() } as unknown as AppData,
-    registry: { startPage: () => null, environmentPages, showAttention: vi.fn(), focusedPage: () => null },
-    onFocus: () => ({ dispose: vi.fn() }),
-    isAttached: () => false,
-    onAttachmentsChanged: (listener) => {
-      attachments.add(listener)
-      return { dispose: () => void attachments.delete(listener) }
-    },
-    isStopping: () => false,
-    recentEnvironments: () => [],
-    log: { error: vi.fn() }
-  })
-  return {
-    sessions,
-    transcripts,
-    archive,
-    listAgents,
-    attachments,
-    changed: (change?: TranscriptChange) => transcriptChanged(change)
-  }
-}
 
 it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {
   vi.useFakeTimers()
@@ -114,7 +63,7 @@ it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antwo
   const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
 
   await sessions.pushNow()
-  const answered = await sessions.environmentList(environment.path)
+  const answered = await sessions.environmentList(absolutePath(environment.path))
   await sessions.pushNow()
   sessions.dispose()
 

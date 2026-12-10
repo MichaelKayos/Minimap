@@ -1,12 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket, WorkflowSnapshot } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket, WorkflowSnapshot } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -29,39 +31,24 @@ function feature(id: string, fields: Partial<Feature> = {}): Feature {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: '',
     ...fields
   }
 }
 
 function ticket(owner: string, number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
+  return buildTicket({
     path: `.scratch/${owner}/issues/${number}-t.md`,
     feature: owner,
     number,
     title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
     ...fields
-  }
+  })
 }
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' }) as Session
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 interface Setup {
   snapshot?: Partial<WorkflowSnapshot> | undefined
@@ -74,12 +61,12 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   if (setup.snapshot)
     workflow.snapshot = { root: '.scratch', features: [], tickets: [], unreadable: [], ...setup.snapshot }
   if (setup.config) workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   return renderHtml(FeatureList, {}, (app) => app.use(pinia))
 }
@@ -141,7 +128,7 @@ describe('FeatureList: Zeilen', () => {
     const alpha = row(html, 'ALPHA')
     expect(alpha).toContain('class="feature-row"')
     expect(alpha).toContain('<span class="description">Erste Stufe</span>')
-    expect(alpha).toContain('<span class="path">.scratch/alpha/</span>')
+    expect(alpha).toContain('<span class="path truncate">.scratch/alpha/</span>')
     expect(alpha).toContain('<span class="done" style="width:50%;">')
     expect(alpha).toContain('<span class="stuck" style="width:25%;">')
     expect(alpha).toContain('<strong>2</strong> offen')

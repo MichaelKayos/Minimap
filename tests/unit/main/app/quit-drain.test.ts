@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { terminalDrain } from '../../../../src/main/app/quit-drain'
+import { terminalDrain } from '@src/main/app/quit-drain'
 
 /** `waitsForExitsOnQuit`: wie bei beiden Adaptern seit terminal/25. */
 function setup(exits: Promise<void>[], waitsForExitsOnQuit = true) {

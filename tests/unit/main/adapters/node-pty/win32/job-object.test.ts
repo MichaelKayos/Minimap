@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
+import { loadProcessJobs } from '@src/main/adapters/node-pty/win32/job-object'
 
 /** Das Addon, wie `native/job-object/` es baut: Nummern für Jobs, Fehlercodes von Windows. */
 function fakeAddon() {

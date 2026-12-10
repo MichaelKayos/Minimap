@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import { showGitBranch, showGitCheckout } from '../../git'
+import type { BranchWatch, GitCheckoutWatch } from '../../git'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -13,16 +13,18 @@ export function routeGit(
   gitFiles: GitFiles,
   gitCli: GitCli,
   registry: Pick<WindowRegistry, 'environmentOf'>,
-  scopeOf: ScopeOf
+  scopeOf: ScopeOf,
+  branches: BranchWatch,
+  checkouts: GitCheckoutWatch
 ): Disposable {
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showGitBranch(environment.path, sender, scopeOf, gitFiles)
+      if (environment) branches.showGitBranch(environment.path, sender, scopeOf, gitFiles)
     },
     watchCheckout: (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showGitCheckout(environment.path, sender, scopeOf, { cli: gitCli, files: gitFiles })
+      if (environment) checkouts.showGitCheckout(environment.path, sender, scopeOf, { cli: gitCli, files: gitFiles })
     }
   })
 }

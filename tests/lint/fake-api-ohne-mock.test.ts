@@ -16,6 +16,6 @@ describe('Kein vi.mock für app/api (technik/171)', { timeout: 30_000 }, () => {
   })
 
   it('lässt andere Module durch', async () => {
-    expect(await mocks("vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({}))")).toEqual([])
+    expect(await mocks("vi.mock('../../../../../src/renderer/src/errors/report-error', () => ({}))")).toEqual([])
   })
 })

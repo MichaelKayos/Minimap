@@ -4,9 +4,11 @@ import type { PaneId } from '../../../shared/pane'
 import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import { api } from '../app/api'
-import { reportError } from '../shell/report-error'
-import { paneOfShell } from '../shell/layout'
-import { shellOf } from '../shell/main-view'
+import { followOnce } from '../composables/use-followers'
+import { followCommands } from '../menus/window-commands'
+import { reportError } from '../errors/report-error'
+import { paneOfShell } from '../frame/layout'
+import { shellOf } from '../frame/main-view'
 import { useViewStore, type DropTarget } from './view'
 import { m } from '../composables/use-i18n'
 import {
@@ -138,13 +140,10 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.shell.onRequested(() => openNew())
+  const follow = followOnce(() => [
+    followCommands({ 'new-terminal': () => openNew() }),
     api.explorer.onTerminalChosen((folder) => openNew(folder))
-  }
+  ])
 
   /**
    * „Neues Terminal“ im Fenster „Daneben“ (terminal/50): eine neue Shell im neuen
@@ -161,7 +160,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
     afterRestore(() => {
-      view.dispatch({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
+      void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
       view.activate(pane)
     })
   }
@@ -203,7 +202,7 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function remove(id: string): void {
     const pane = paneOf(id)
-    if (pane !== undefined) view.dispatch(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    if (pane !== undefined) void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
     view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
   }
@@ -274,7 +273,7 @@ export const useShellsStore = defineStore('shells', () => {
       const content = { kind: 'shell' as const, shell: fresh.id }
       const pane = paneOf(id)
       if (pane !== undefined) {
-        view.dispatch({ type: 'replace', pane, content })
+        void view.navigate({ type: 'replace', pane, content })
         view.activate(pane)
       }
       view.refreshParked((kept) => (shellOf(kept) === id ? content : kept))

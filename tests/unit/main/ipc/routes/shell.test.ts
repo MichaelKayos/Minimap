@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { shell } from '../../../../../src/shared/contract/shell'
-import type { Page } from '../../../../../src/main/ports/page'
-import type { Environment } from '../../../../../src/shared/environment'
-import { routeShell } from '../../../../../src/main/ipc/routes/shell'
-import type { Terminals } from '../../../../../src/main/terminal'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import type { EntryKind, Resolved } from '../../../../../src/main/ports/environment-files'
-import { routeHarness } from '../../../../support/route-harness'
+import { shell } from '@src/shared/contract/shell'
+import type { Page } from '@src/main/ports/page'
+import { absolutePath } from '@src/shared/brands'
+import type { OpenEnvironment } from '@src/main/ports/window-registry'
+import { routeShell } from '@src/main/ipc/routes/shell'
+import type { Terminals } from '@src/main/terminal'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { EntryKind, Resolved } from '@src/main/ports/environment-files'
+import { routeHarness } from '@tests/support/route-harness'
 
 const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], env: {}, name: 'pwsh' }
-const environment = { name: 'Nordlicht', path: 'D:\\nordlicht' } as Environment
+const environment = { name: 'Nordlicht', path: absolutePath('D:\\nordlicht') } as OpenEnvironment
 
 /** Die Umgebung `D:\nordlicht`: Ordner `src` und `docs`, Datei `README.md`, Verweis `nach-src` auf `src`, `raus` nach draußen. */
 const entries: Record<string, { kind: EntryKind; target?: string }> = {
@@ -20,16 +21,18 @@ const entries: Record<string, { kind: EntryKind; target?: string }> = {
 }
 const files = {
   resolve: vi.fn(async (_environment: string, entry: unknown): Promise<Resolved> => {
-    if (entry === 'raus') return { kind: 'link', path: 'D:\\nordlicht\\raus', to: 'outside' }
+    if (entry === 'raus') return { kind: 'link', path: absolutePath('D:\\nordlicht\\raus'), to: 'outside' }
     if (entry === '../anderswo') return { kind: 'outside' }
     const found = entries[entry as string]
-    const path = `D:\\nordlicht\\${entry as string}`
-    return found ? { kind: 'entry', path, target: found.target ?? path } : { kind: 'absent', path }
+    const path = absolutePath(`D:\\nordlicht\\${entry as string}`)
+    return found
+      ? { kind: 'entry', path, target: found.target === undefined ? path : absolutePath(found.target) }
+      : { kind: 'absent', path }
   }),
   kind: vi.fn(async (_environment: string, entry: string) => entries[entry]?.kind ?? { reason: 'missing' as const })
 }
 
-function harness(environmentOf: (page: Page) => Environment | null) {
+function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
   const terminals = {
     openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
       shell: chosen.name as string,

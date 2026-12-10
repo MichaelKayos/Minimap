@@ -1,0 +1,66 @@
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
+import { denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
+import { createFakeWebContents } from '@tests/unit/fake-window'
+
+describe('Fenster bleiben bei der App', () => {
+  it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
+    const page = 'file:///C:/Programme/Minimap/resources/app.asar/out/renderer/index.html'
+    expect(mayNavigate(page, page)).toBe(true)
+    // Eine abgelegte Datei, ein Link aus der Vorschau, eine andere Seite der App.
+    expect(mayNavigate('file:///C:/Users/x/Bild.png', page)).toBe(false)
+    expect(mayNavigate('https://example.com/', page)).toBe(false)
+    expect(mayNavigate(`${page}?anders`, page)).toBe(false)
+    expect(mayNavigate(`${page}#teil`, page)).toBe(false)
+    expect(mayNavigate('http://localhost:5173/', 'http://localhost:5173/')).toBe(true)
+  })
+
+  it('öffnet nie ein neues Fenster der App', () => {
+    expect(denyWindowOpen()).toEqual({ action: 'deny' })
+  })
+})
+
+/** Die Hülle der App, nachgebaut: Sie meldet `web-contents-created` wie Electron. */
+function fakeApp() {
+  const emitter = new EventEmitter()
+  return {
+    emitter,
+    on(event: 'web-contents-created', listener: (event: unknown, page: GuardedPage) => void) {
+      emitter.on(event, listener)
+      return { dispose: () => void emitter.removeListener(event, listener) }
+    }
+  }
+}
+
+describe('Schutz für jede Seite an einer Stelle (technik/182)', () => {
+  it('schützt eine Seite, die nicht über `createWindows` entstand', () => {
+    const app = fakeApp()
+    guardEveryPage(app)
+    // Etwa eine Seite, die ein Fehler oder ein Angriff an `createWindows` vorbei öffnet.
+    const page = createFakeWebContents({ url: 'app://minimap/index.html' })
+    app.emitter.emit('web-contents-created', {}, page)
+
+    const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
+    page.emit('will-navigate', away)
+    expect(away.preventDefault).toHaveBeenCalledOnce()
+    const reload = { url: 'app://minimap/index.html', preventDefault: vi.fn() }
+    page.emit('will-navigate', reload)
+    expect(reload.preventDefault).not.toHaveBeenCalled()
+
+    const open = page.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
+    expect(open({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
+    expect(open({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
+
+    const webview = { preventDefault: vi.fn() }
+    page.emit('will-attach-webview', webview)
+    expect(webview.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  it('hört nach dem Abbau auf neue Seiten nicht mehr', () => {
+    const app = fakeApp()
+    guardEveryPage(app).dispose()
+    const page = createFakeWebContents()
+    app.emitter.emit('web-contents-created', {}, page)
+    expect(page.setWindowOpenHandler).not.toHaveBeenCalled()
+  })
+})

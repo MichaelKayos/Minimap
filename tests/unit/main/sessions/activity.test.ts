@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { watchActivity } from '../../../../src/main/sessions/activity'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import { watchActivity } from '@src/main/sessions/activity'
 
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -122,6 +122,7 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string
   vi.useFakeTimers()
   vi.setSystemTime(0)
   const changed = vi.fn()
+  const cleared = vi.fn()
   const runClaude = vi.fn(async () => {
     const answer = answers.shift() ?? []
     if (answer instanceof Error) throw answer
@@ -132,11 +133,13 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string
     () => true,
     changed,
     openInApp,
-    () => false
+    () => false,
+    () => true,
+    cleared
   )
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
-  return { watch, changed, runClaude, afterPoll }
+  return { watch, changed, cleared, runClaude, afterPoll }
 }
 
 const session = (fields: Record<string, unknown>) => ({ sessionId: 's1', ...fields })
@@ -345,6 +348,16 @@ describe('Fehlerzählung', () => {
 
       await afterPoll(2)
       expect(watch.activityOf(before)).toEqual({ status: 'ended', location: 'nowhere' })
+    })
+
+    it('meldet den Wechsel einmal, in der Abfrage, die ihn sieht (terminal/32)', async () => {
+      const { cleared, afterPoll } = watchWith([[job(before)], [job(after)], [job(after)]])
+      await afterPoll(1)
+      expect(cleared).not.toHaveBeenCalled()
+
+      await afterPoll(2)
+      await afterPoll(3)
+      expect(cleared.mock.calls).toEqual([[before, after]])
     })
 
     it('folgt auch einem zweiten /clear', async () => {

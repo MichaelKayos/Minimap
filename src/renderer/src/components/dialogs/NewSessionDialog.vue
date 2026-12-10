@@ -17,24 +17,25 @@ import {
   startRequest,
   ticketLinkFor
 } from '../../sessions/new-session-form'
-import { readableError, type ReadableError } from '../../shell/readable-error'
-import { shortcutsFor } from '../../shell/shortcuts'
-import AppIcon from '../frame/AppIcon.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import FolderSearch from '../explorer/FolderSearch.vue'
-import ModalDialog from './ModalDialog.vue'
+import { readableError, type ReadableError } from '../../errors/readable-error'
+import { shortcutsFor } from '../../menus/shortcuts'
+import AppIcon from '../ui/AppIcon.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import FolderSearch from '../search/FolderSearch.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
+import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
-import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
+import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
  * Ticket vorbefüllt, oder nur mit dem Prompt einer Vorlage (Session ohne Feature).
  */
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
-const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
+const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
 const folderSearch = useTemplateRef('folderSearch')
 
@@ -130,7 +131,9 @@ async function reset(): Promise<void> {
   input.model = ''
   input.effort = ''
   input.permissionMode = ''
-  await api.newSession.resetChoices().catch((error: unknown) => (failure.value = readableError(error)))
+  await useNewSessionStore()
+    .resetChoices()
+    .catch((error: unknown) => (failure.value = readableError(error)))
 }
 
 function submit(): void {

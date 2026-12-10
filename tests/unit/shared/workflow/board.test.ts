@@ -25,7 +25,7 @@ import {
   statusColumn,
   ticketSessionState,
   triageLimit
-} from '../../../../src/shared/workflow/board'
+} from '@src/shared/workflow/board'
 import {
   changeResolvedColumn,
   defaultConfig,
@@ -36,10 +36,10 @@ import {
   newColumnId,
   normalizeConfig,
   removeColumn
-} from '../../../../src/shared/workflow/config'
-import type { Language } from '../../../../src/shared/i18n'
-import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '../../../../src/shared/workflow/model'
-import { relativePath } from '../../../../src/shared/workflow/paths'
+} from '@src/shared/workflow/config'
+import type { Language } from '@src/shared/i18n'
+import { columnColors, type Feature, type Ticket, type WorkflowConfig } from '@src/shared/workflow/model'
+import { relativePath } from '@src/shared/workflow/paths'
 import {
   boardSessionPrompt as fillBoard,
   defaultBoardPrompts,
@@ -49,7 +49,8 @@ import {
   sessionPhase,
   sessionPrompt as fillTicket,
   type PromptFeature
-} from '../../../../src/shared/workflow/prompt'
+} from '@src/shared/workflow/prompt'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (
@@ -82,29 +83,13 @@ const config = defaultConfig(
 )
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
+  return buildTicket({
     path: `.scratch/f/issues/${number}-t.md`,
     feature: 'f',
     number,
     title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
     ...fields
-  }
+  })
 }
 
 describe('Spalte eines Tickets', () => {
@@ -191,6 +176,7 @@ describe('Feature-Suche', () => {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: ''
   }
 
@@ -314,6 +300,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe(
@@ -334,6 +321,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
@@ -356,6 +344,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.en }
@@ -535,6 +524,7 @@ describe('Triage-Regel', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.de }
@@ -672,6 +662,7 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: ''
   }
   const real = { ...config, prompt: defaultPrompts.de }

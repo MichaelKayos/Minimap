@@ -16,11 +16,12 @@ import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/m
 import { placeWithoutAnchor } from '../../terminal/anchor-placement'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
-const workflow = useWorkflowStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const menuId = useId()
 const hintId = useId()
@@ -36,9 +37,9 @@ const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
   show: (focus) => void show(focus)
 })
 
-const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
+const word = computed(() => (props.status ? statusLabel(props.status) : t.value.workflow.ticket.noStatus))
 const choices = computed(() =>
-  manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) }))
+  manualStatuses.map((status) => ({ status, word: statusLabel(status), title: statusTitle(status) }))
 )
 
 async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
@@ -53,7 +54,7 @@ async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
 async function choose(status: ManualStatus): Promise<void> {
   hide(true)
   if (status === props.status || props.busy) return
-  await workflow.setStatus(props.path, status)
+  await writes.setStatus(props.path, status)
   // Der Knopf bleibt, das Wort wechselt: Der Fokus bleibt, wo er war.
   await nextTick()
   if (!toggle.value?.isConnected) return
@@ -78,7 +79,7 @@ watch(
       class="status-toggle"
       :disabled="busy"
       :aria-label="t.workflow.statusMenu.menu(word)"
-      :title="status ? `${workflow.statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
+      :title="status ? `${statusTitle(status)}\n${t.workflow.statusMenu.label}` : t.workflow.statusMenu.label"
       aria-haspopup="menu"
       :style="`anchor-name: ${anchor}`"
       :aria-expanded="open"

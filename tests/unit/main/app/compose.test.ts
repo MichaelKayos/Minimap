@@ -4,29 +4,33 @@
  * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
  * Sessions und Routen sind die echten.
  */
-import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { compose, type AppParts } from '../../../../src/main/app/compose'
-import type { MenuParts } from '../../../../src/main/menu/menu'
-import type { Diagnostics } from '../../../../src/main/ports/diagnostics'
-import type { MenuHost } from '../../../../src/main/ports/menu-host'
-import type { AppShell, AppShellEvents } from '../../../../src/main/ports/app-shell'
-import type { ClaudeCli } from '../../../../src/main/ports/claude-cli'
-import type { ClaudeData } from '../../../../src/main/ports/claude-data'
-import type { GitFiles } from '../../../../src/main/ports/git-files'
-import { fakeGitCli } from '../../../fakes/git-cli'
-import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
-import type { Page } from '../../../../src/main/ports/page'
-import type { PtyPort } from '../../../../src/main/ports/pty'
-import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
-import type { ScopeOf } from '../../../../src/main/page/window-scope'
-import type { AppWindows, WindowParts } from '../../../../src/main/windows/windows'
-import type { Leave } from '../../../../src/main/windows/leave'
-import { app } from '../../../../src/shared/contract/app'
+import { createAppData } from '@src/main/adapters/app-data'
+import { compose, type AppParts } from '@src/main/app/compose'
+import type { MenuParts } from '@src/main/menu/menu'
+import type { Diagnostics } from '@src/main/ports/diagnostics'
+import type { MenuHost } from '@src/main/ports/menu-host'
+import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
+import type { ClaudeCli } from '@src/main/ports/claude-cli'
+import type { ClaudeData } from '@src/main/ports/claude-data'
+import type { GitFiles } from '@src/main/ports/git-files'
+import { fakeGitCli } from '@tests/fakes/git-cli'
+import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
+import type { Page } from '@src/main/ports/page'
+import type { PtyPort } from '@src/main/ports/pty'
+import type { AppIpcEvent } from '@src/main/ipc/sender'
+import { WindowPart, type ScopeOf } from '@src/main/page/window-scope'
+import type { AppWindows, WindowParts } from '@src/main/windows/windows'
+import type { Leave } from '@src/main/windows/leave'
+import { app } from '@src/shared/contract/app'
+import { canvas } from '@src/shared/contract/canvas'
+import { explorer } from '@src/shared/contract/explorer'
+import { git } from '@src/shared/contract/git'
+import { preview } from '@src/shared/contract/preview'
+import { search } from '@src/shared/contract/search'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
@@ -58,6 +62,8 @@ function fakeWindows(windowParts: WindowParts): AppWindows {
       pages: () => started.pages,
       focusedPage: () => null,
       environmentPages: () => [],
+      // Jede Seite zeigt den Testordner als Umgebung; so erreichen Nachrichten die Teile je Fenster.
+      environmentOf: () => ({ path: folder }),
       startPage: () => null,
       focusPage: () => {
         throw new Error('Fenster weg')
@@ -87,6 +93,8 @@ function fakeMenus(): MenuHost {
 /** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
 function fakeDiagnostics(): Diagnostics {
   return {
+    crashFolder: () => join(folder, 'crashDumps'),
+    startCrashReports: vi.fn(() => void started.order.push('absturzberichte')),
     diagnosticFolder: () => join(folder, 'diagnostics'),
     diagnosticsRecording: () => false,
     startDiagnostics: vi.fn(async () => {}),
@@ -108,7 +116,12 @@ function fakePty(): PtyPort {
 /** Die CLI: Die Prüfung von Claude Code bekommt Antworten, die nicht passen; das genügt hier. */
 const fakeCli = (): ClaudeCli => {
   const empty = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-  return { probeList: empty, probeAttach: empty, listAgents: async () => [] } as unknown as ClaudeCli
+  return {
+    probeList: empty,
+    probeAttach: empty,
+    version: async () => undefined,
+    listAgents: async () => []
+  } as unknown as ClaudeCli
 }
 
 type Listener = (...args: never[]) => void
@@ -260,7 +273,11 @@ describe('compose', () => {
       'hülle.einzigeInstanz',
       'hülle.angaben',
       'fenster.anlegen',
+      // Vor „bereit“ (technik/183).
+      'absturzberichte',
       'hülle.dunkel',
+      'hülle.on:web-contents-created',
+      // Der Schutz jeder Seite, vor dem ersten Fenster (technik/182).
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
@@ -308,7 +325,7 @@ describe('compose', () => {
     expect(registered().events).toContain('web-contents-created')
 
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
-    const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({
       dispose: () => {
@@ -325,7 +342,7 @@ describe('compose', () => {
       expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' })
     )
 
-    const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
+    const later = createFakeWebContents()
     const held = { dispose: vi.fn() }
     host.scopeOf!(later).own(held)
     composed.dispose()
@@ -356,7 +373,7 @@ describe('compose', () => {
     compose(parts('win32'), shell)
     await settle()
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
-    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0
@@ -596,6 +613,37 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     await asked
     expect(settled).toBe(false)
 
+    one.dispose()
+    two.dispose()
+  })
+
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche, Branch und Checkout baut jeder Zusammenbau selbst (technik/177)', async () => {
+    const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
+    const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
+      for (const spy of used) spy.mockClear()
+      const page = { id: 7 }
+      shell.send(explorer.showFolders.channel, page, [])
+      shell.send(preview.show.channel, page, { slot: 'p1' })
+      shell.send(canvas.show.channel, page, { slot: 'p1' })
+      shell.send(search.stop.channel, page)
+      shell.send(git.watchBranch.channel, page)
+      shell.send(git.watchCheckout.channel, page)
+      return new Set(used.flatMap((spy) => spy.mock.contexts))
+    }
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+
+    const partsOne = partsOf(first)
+    const partsTwo = partsOf(second)
+
+    // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche, Branch, Checkout.
+    expect(partsOne.size).toBe(6)
+    expect(partsTwo.size).toBe(6)
+    expect([...partsOne].filter((part) => partsTwo.has(part))).toEqual([])
+    for (const spy of used) spy.mockRestore()
     one.dispose()
     two.dispose()
   })

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allowedModules } from '../../eslint.config.js'
 import { eslintWithoutTypes } from './ohne-typen'
-import { source } from './proben'
+import { probe, source } from './proben'
 
 const eslint = eslintWithoutTypes()
 
@@ -24,8 +24,10 @@ const pure = row.in[0].replace('**/*.ts', 'probe/probe.ts')
 const [store, composable, component] = ['stores', 'composables', 'components'].map((name) => {
   const folder = layers.find((glob) => glob.includes(`/${name}/`))
   if (!folder) throw new Error(`Die Schicht ${name} fehlt in allowedModules.vue.`)
-  return folder.replace('**', name === 'components' ? 'Probe.vue' : 'use-probe.ts')
+  return folder.replace('**/*.vue', 'Probe.vue').replace('**', 'use-probe.ts')
 })
+// Komponente ist nur eine .vue-Datei; ein .ts unter components/ ist ein reines Modul (codebase-quality/80).
+const componentTs = probe.componentTs
 const vueOrPinia = expect.stringMatching(/weder vue noch pinia/)
 
 describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
@@ -45,6 +47,10 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
       "import { ref } from 'vue'\nexport const x = ref(1)"
     )
     expect(found).toEqual([vueOrPinia])
+  })
+
+  it('behandelt ein .ts unter components/ als reines Modul (codebase-quality/80)', async () => {
+    expect(await layerFindings(componentTs, "import { ref } from 'vue'\nexport const x = ref(1)")).toEqual([vueOrPinia])
   })
 
   it('lässt Store, Composable und Komponente vue und pinia benutzen', async () => {

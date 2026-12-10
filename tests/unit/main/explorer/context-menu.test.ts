@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { explorer } from '../../../../src/shared/contract/explorer'
-import { showEntryMenu } from '../../../../src/main/explorer/context-menu'
-import type { SystemHost } from '../../../../src/main/host'
-import type { EntryKind, EnvironmentFiles, Resolved } from '../../../../src/main/ports/environment-files'
-import type { Page } from '../../../../src/main/ports/page'
-import type { MenuHost, PopupEntry } from '../../../../src/main/ports/menu-host'
+import { explorer } from '@src/shared/contract/explorer'
+import { showEntryMenu } from '@src/main/explorer/context-menu'
+import type { SystemHost } from '@src/main/host'
+import type { EntryKind, EnvironmentFiles, Resolved } from '@src/main/ports/environment-files'
+import type { Page } from '@src/main/ports/page'
+import { absolutePath, entryPath } from '@src/shared/brands'
+import type { MenuHost, PopupEntry } from '@src/main/ports/menu-host'
 
 /** Die Umgebung: Ordner `src`, Datei `a.md`. */
 const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file' }
 const files = {
   resolve: async (_environment: string, entry: unknown): Promise<Resolved> => {
-    const path = `/u/${entry as string}`
+    const path = absolutePath(`/u/${entry as string}`)
     return kinds[entry as string] ? { kind: 'entry', path, target: path } : { kind: 'absent', path }
   },
   kind: async (_environment: string, entry: string) => kinds[entry] ?? { reason: 'missing' as const }
@@ -29,7 +30,7 @@ async function menuFor(entry: string, choose?: string) {
     }
   }
   const parts = { files, host: 'win32' as const, system: {} as SystemHost, menus, claudeReady: () => false }
-  await showEntryMenu(parts, '/u', entry, offer, page)
+  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), offer, page)
   await new Promise((resolve) => setTimeout(resolve, 0))
   return { ids, sent: vi.mocked(page.send).mock.calls }
 }

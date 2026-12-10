@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { contract } from '../../../../../../src/shared/contract'
+import { contract } from '@src/shared/contract'
 import { nextTick } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useShellsStore, type ShellEntry } from '../../../../../../src/renderer/src/stores/shells'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import ShellPane from '../../../../../../src/renderer/src/components/terminal/ShellPane.vue'
-import ShellTile from '../../../../../../src/renderer/src/components/terminal/ShellTile.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useShellsStore, type ShellEntry } from '@src/renderer/src/stores/shells'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import ShellPane from '@src/renderer/src/components/terminal/ShellPane.vue'
+import ShellTile from '@src/renderer/src/components/terminal/ShellTile.vue'
 
 const entry: ShellEntry = { id: '1', state: 'open', connected: true, shell: 'zsh', folder: '/Users/luis/minimap' }
 
@@ -31,7 +31,7 @@ describe('ShellTile (terminal/42)', () => {
     const { wrapper } = mountWithApp(ShellTile, { props: { shell: entry } })
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeDefined()
     const view = useViewStore()
-    view.dispatch({ type: 'show', content: { kind: 'shell', shell: '1' } })
+    void view.navigate({ type: 'show', content: { kind: 'shell', shell: '1' } })
     view.park()
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeUndefined()
@@ -54,7 +54,7 @@ describe('ShellPane (terminal/42)', () => {
     const { wrapper } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p2', current: true } })
     const shells = useShellsStore()
     const view = useViewStore()
-    view.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void view.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     shells.openNew()
     shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\arbeit\\minimap' })
     await wrapper.vm.$nextTick()
@@ -121,7 +121,7 @@ describe('ShellTile: Ende und Schließen (terminal/43)', () => {
     const view = useViewStore()
     // Wie im Fenster: Die Nummer vergab der Store, die Shell steht in keinem Feld.
     shells.openNew()
-    view.dispatch({ type: 'leave' })
+    void view.navigate({ type: 'leave' })
     shells.exited('1', { kind: 'exited', code: 0, signal: 9, beforeOutput: false, killed: false })
     expect(wrapper.get('.state-word').text()).toBe('beendet (Signal 9)')
     expect(wrapper.findAll('.ended-actions button').map((one) => one.text())).toEqual(['Schließen', 'Neu öffnen'])

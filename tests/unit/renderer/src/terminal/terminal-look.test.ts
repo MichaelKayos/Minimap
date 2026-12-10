@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  blinkFollowsMotion,
-  terminalDrawingFor,
-  terminalLookFor
-} from '../../../../../src/renderer/src/terminal/terminal-look'
+import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '@src/renderer/src/terminal/terminal-look'
 
 const ansi = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
 const allColors = [...ansi, ...ansi.map((name) => `bright${name[0]!.toUpperCase()}${name.slice(1)}`)]

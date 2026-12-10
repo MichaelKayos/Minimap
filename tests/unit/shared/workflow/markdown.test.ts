@@ -25,7 +25,7 @@ import {
   sunsetTicket,
   ticketAssetPath,
   ticketMarkdown
-} from '../../../../src/shared/workflow/markdown'
+} from '@src/shared/workflow/markdown'
 
 const legacy = `# 03: Feature-Übersicht anzeigen
 
@@ -279,7 +279,8 @@ describe('Neue Dateien', () => {
       description: 'Kurz gesagt.',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
     // Die Beschreibung steht nur im Frontmatter.
@@ -292,7 +293,8 @@ describe('Neue Dateien', () => {
       description: '',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
     expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({
       description: 'Kurz.'
@@ -302,8 +304,15 @@ describe('Neue Dateien', () => {
       description: '',
       sunset: false,
       sunsetReason: '',
-      epic: ''
+      epic: '',
+      sessions: []
     })
+  })
+
+  it('liest Sessions am Feature aus sessions: im Frontmatter, ohne Doppelte (sessions/51)', () => {
+    expect(featureInfo('x', '---\nsessions: ["a", "b", "a"]\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '---\nsessions:\n  - a\n  - b\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
+    expect(featureInfo('x', '# Titel\n\nsessions: ["a"]\n').sessions).toEqual([])
   })
 
   it('macht aus einem Namen einen Ordnernamen', () => {

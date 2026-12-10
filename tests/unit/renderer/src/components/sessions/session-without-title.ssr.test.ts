@@ -2,12 +2,12 @@
 // Listen „Beendet“ und „Archiv“ (SessionListLabel) nehmen den Namen aus `titleOf`, nie „–“ (Feinschliff 10).
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { session } from '../../../../builders'
+import { session } from '@tests/unit/builders'
 import { renderHtml } from '../render.testutil'
-import SessionHeader from '../../../../../../src/renderer/src/components/sessions/SessionHeader.vue'
-import SessionListLabel from '../../../../../../src/renderer/src/components/sessions/SessionListLabel.vue'
-import SessionPicker from '../../../../../../src/renderer/src/components/sessions/SessionPicker.vue'
-import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
+import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
+import SessionListLabel from '@src/renderer/src/components/sessions/SessionListLabel.vue'
+import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.vue'
+import SessionTile from '@src/renderer/src/components/sessions/SessionTile.vue'
 
 vi.stubGlobal(
   'IntersectionObserver',

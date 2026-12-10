@@ -2,14 +2,16 @@
 /** Ein Feature ohne Tickets: ein Hinweis mit dem ersten Schritt statt leerer Spalten; eingestellt nur der Hinweis. */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import AppIcon from '../ui/AppIcon.vue'
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 
-const sunset = computed(() => !!workflow.feature?.sunset)
-const fallbackTitle = computed(() => (workflow.config ? workflow.columnTitle(workflow.config.fallback) : ''))
+const sunset = computed(() => !!board.feature?.sunset)
+const fallbackTitle = computed(() => (board.config ? board.columnTitle(board.config.fallback) : ''))
 </script>
 
 <template>
@@ -17,7 +19,7 @@ const fallbackTitle = computed(() => (workflow.config ? workflow.columnTitle(wor
     <template v-if="!sunset">
       <p class="empty-title">{{ t.workflow.board.empty }}</p>
       <p class="empty-hint">{{ t.workflow.board.emptyHint(fallbackTitle) }}</p>
-      <button type="button" class="button" @click="workflow.newTicketOpen = true">
+      <button type="button" class="button" @click="workflowDialogs.show({ kind: 'new-ticket' })">
         <AppIcon name="plus" /> {{ t.workflow.board.firstTicket }}
       </button>
     </template>

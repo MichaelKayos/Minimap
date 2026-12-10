@@ -10,7 +10,7 @@ import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { m } from '../../composables/use-i18n'
 import { loadTerminalFont } from '../../composables/use-terminal-font'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useShellsStore } from '../../stores/shells'
@@ -91,7 +91,7 @@ function activate(): void {
   if (!shells.hasKeys(props.shellId)) return terminal.blur()
   if (props.target?.closest('.shell-pane')?.contains(document.activeElement)) return
   if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
+  if (dialogs.open?.kind !== 'rename' && dialogs.open?.kind !== 'search' && !drag.pickerOpen) terminal.focus()
 }
 
 /** Strg+V, Strg+C mit Markierung, Umschalt+Enter und der Rechtsklick unter Windows und Linux, wie bei einer Session. */
@@ -216,8 +216,7 @@ watch(
     () => props.fullscreen,
     () => props.target,
     () => shells.hasKeys(props.shellId),
-    () => dialogs.renameId,
-    () => dialogs.searchOpen,
+    () => dialogs.open,
     () => drag.pickerOpen,
     () => view.activePane
   ],

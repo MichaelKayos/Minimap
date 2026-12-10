@@ -10,20 +10,22 @@ import { computed, nextTick } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import { questionId, questionSession } from './start-question'
+import { useWorkflowBoardStore, type StartQuestion } from '../../stores/workflow-board'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AppIcon from '../ui/AppIcon.vue'
+import { questionId, questionSession } from '../../workflow/start-question'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ question: StartQuestion }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflow = useWorkflowBoardStore()
 const sessions = useSessionsStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.startQuestion)
 
 const session = computed(() => questionSession(sessions.sessions, props.question.sessionId))
-const id = computed(() => questionId(workflow.tickets, props.question.path))
+const id = computed(() => questionId(board.tickets, props.question.path))
 
 // Beim Aufbau gemerkt, bevor der Rahmen den Fokus in den Dialog setzt.
 const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createStartReport } from '../../../../src/main/diagnostics/start-report'
+import { createStartReport } from '@src/main/diagnostics/start-report'
 
 /** Eine Uhr, die der Test vorstellt: Beginn bei 1000, „jetzt“ nach Wahl. */
 function setup() {

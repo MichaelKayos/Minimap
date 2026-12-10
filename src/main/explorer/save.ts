@@ -4,6 +4,7 @@
  * die Datei ersetzt. Die Datei ist zu jedem Zeitpunkt der alte oder der neue
  * Stand. Ein harter Verweis auf sie zeigt danach auf den alten Stand (dateien/25).
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import type { FileReason } from '../../shared/file-problem'
 import { messages } from '../../shared/i18n/current'
@@ -17,14 +18,8 @@ const changed = (): FileSaveResult => ({ ok: false, reason: 'changed', message: 
 /** Der erste Zeilenumbruch gibt vor, welcher gilt. Ohne einen: LF (`editorShape`). */
 export const lineEndingOf = (text: string): LineEnding => editorShape.shapeOf(text).eol
 
-/** Darf die App die vorhandene Datei ändern? Umbenennen fragt nicht nach den Rechten der Datei, nur nach denen ihres Ordners. */
-async function mayChange(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<boolean> {
-  const found = await files.stat(environmentPath, entry)
-  return 'reason' in found || found.writable
-}
-
 /** Wo der Eintrag liegt, als Satz: ein Verweis nach draußen oder ins Leere, draußen, oder sein Ordner fehlt. */
-async function placeText(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<string> {
+async function placeText(files: EnvironmentFiles, environmentPath: AbsolutePath, entry: EntryPath): Promise<string> {
   const text = messages().failures.save
   const found = await files.resolve(environmentPath, entry)
   if (found.kind === 'link') return found.to === 'outside' ? text.linkOutside : text.linkMissing
@@ -34,8 +29,8 @@ async function placeText(files: EnvironmentFiles, environmentPath: string, entry
 /** Was `refusal` über den Eintrag weiß. */
 interface Refusing {
   files: EnvironmentFiles
-  environmentPath: string
-  entry: string
+  environmentPath: AbsolutePath
+  entry: EntryPath
   overwrite: boolean
 }
 
@@ -74,13 +69,13 @@ async function refusal(refusing: Refusing, reason: FileReason): Promise<FileSave
  * den der Editor geladen hat (SHA-1 der Bytes), `null`: Es sollte keine Datei
  * da sein. Ist die Datei jetzt anders, schreibt die App nur mit `overwrite`.
  * Fehlt sie, entsteht sie neu. Zeilenenden, BOM und letzter Zeilenumbruch
- * folgen der Datei (`encodeLike`). Ein Aufruf von `update`; davor nur die
- * Frage, ob die Datei selbst schreibgeschützt ist.
+ * folgen der Datei (`encodeLike`). Ein Aufruf von `update`, sonst nichts
+ * am Port, was den Zustand der Datei liest (außer für die Meldung im Fehlerfall).
  */
 export async function saveFile(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: unknown,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   text: unknown,
   expectedHash: unknown,
   overwrite: unknown
@@ -88,8 +83,6 @@ export async function saveFile(
   if (typeof text !== 'string' || (expectedHash !== null && typeof expectedHash !== 'string')) {
     return failed(messages().failures.save.invalidInput)
   }
-  if (typeof entry !== 'string') return failed(messages().failures.save.invalidPath)
-  if (!(await mayChange(files, environmentPath, entry))) return failed(messages().failures.save.noPermission)
   let refused: 'changed' | 'too-large' | undefined
   let bytes = new Uint8Array()
   const result = await files.update(

@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import QuitQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/QuitQuestionDialog.vue'
+import QuitQuestionDialog from '@src/renderer/src/components/dialogs/QuitQuestionDialog.vue'
 import { renderHtml } from '../render.testutil'
 
 const question = {

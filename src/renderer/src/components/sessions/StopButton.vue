@@ -6,7 +6,7 @@ import { stopOption } from '../../stores/terminals'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 /**
  * ■ auf der Kachel, dasselbe Zeichen wie in der Kopfzeile (U9): beendet die Session wie „Beenden“ in der Kopfzeile, mit
@@ -34,7 +34,7 @@ function stop(): void {
   <button
     v-if="option"
     type="button"
-    class="button quiet stop-session"
+    class="button quiet square stop-session"
     :aria-disabled="!!blocked"
     :aria-label="blocked ? t.sessionDialogs.stop.blocked(blocked) : t.sessionDialogs.stop.stopSession"
     :title="blocked ?? t.sessionDialogs.stop.stopSession"
@@ -47,13 +47,6 @@ function stop(): void {
 </template>
 
 <style scoped>
-.stop-session {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-}
-
 .stop-session:hover:not([aria-disabled='true']) {
   color: var(--red);
 }

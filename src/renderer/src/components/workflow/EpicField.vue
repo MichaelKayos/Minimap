@@ -7,22 +7,22 @@
  */
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { isEpicId } from '../../../../shared/workflow/config'
-import { epicOptions, NEW_EPIC, type EpicChoice } from './epic-field'
+import { epicOptions, NEW_EPIC, type EpicChoice } from '../../workflow/epic-field'
 import NewEpicFields from './NewEpicFields.vue'
 
 const choice = defineModel<EpicChoice>({ required: true })
 defineProps<{ invalid?: boolean | undefined }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 const fields = useTemplateRef('fields')
 const selectId = useId()
 
 const words = computed(() => t.value.workflow.epic.field)
 const options = computed(() => {
-  const all = epicOptions(workflow.config?.epics ?? [], workflow.features).map((one) => ({ ...one, readonly: false }))
+  const all = epicOptions(board.config?.epics ?? [], board.features).map((one) => ({ ...one, readonly: false }))
   const value = choice.value.value
   // Ein vorbelegtes Epic, das es weder gibt noch ein Feature nennt, bleibt wählbar.
   // Eine ungültige ID (von Hand in `epic:` geschrieben) wird nur angezeigt, nicht angeboten: Der Vertrag der Schreibwege nähme sie nicht an.

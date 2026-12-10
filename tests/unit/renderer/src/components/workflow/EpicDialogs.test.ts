@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { WorkflowConfig, WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
-import EpicDialogs from '../../../../../../src/renderer/src/components/workflow/EpicDialogs.vue'
+import type { WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
+import EpicDialogs from '@src/renderer/src/components/workflow/EpicDialogs.vue'
 import { seedWorkflow, settle } from './test-support'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import { feature } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { feature } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 
 const epics = [
   { id: 'welt', title: 'Welt', description: 'Karte und Dorf.' },
@@ -19,11 +21,11 @@ const features = [
   feature({ id: 'portale', title: 'Portale', path: '.scratch/portale', epic: 'aussenwelt', specHash: 'h-portale' })
 ]
 
-type Dialog = NonNullable<ReturnType<typeof seedWorkflow>['workflow']['epicDialog']>
+type Dialog = NonNullable<ReturnType<typeof useWorkflowDialogsStore>['epicDialog']>
 
 function mountDialog(dialog: Dialog) {
   const seeded = seedWorkflow({ config: { epics }, snapshot: { features } })
-  seeded.workflow.epicDialog = dialog
+  useWorkflowDialogsStore(seeded.pinia).openEpic(dialog)
   const mounted = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
   // Das Speichern der Konfiguration gibt den neuen Stand zurück, wie der Hauptprozess.
   mounted.api.workflow.saveConfig.mockImplementation(({ config }) =>
@@ -62,7 +64,7 @@ describe('Neues Epic', () => {
     })
     expect(written.slice(0, 2)).toEqual(epics)
     expect(api.workflow.assignEpic).not.toHaveBeenCalled()
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     expect(workflow.epicId).toBe('farm-und-wirtschaft')
     expect(workflow.view).toBe('features')
     expect(notice()).toContain('Farm und Wirtschaft')
@@ -88,7 +90,7 @@ describe('Neues Epic', () => {
     await wrapper.get('input[type="text"]').setValue('Neu')
     await send(wrapper)
     expect(wrapper.get('.error').text()).toContain('inzwischen geändert')
-    expect(workflow.epicDialog).toEqual({ kind: 'new' })
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'new' })
     wrapper.unmount()
   })
 })
@@ -104,7 +106,7 @@ describe('Epic eintragen', () => {
   })
 
   it('trägt ein nur über epic: bekanntes Epic mit seiner ID ein', async () => {
-    const { wrapper, api, workflow } = mountDialog({ kind: 'register', id: 'aussenwelt' })
+    const { wrapper, api } = mountDialog({ kind: 'register', id: 'aussenwelt' })
     expect(wrapper.get('h1').text()).toBe('Epic „aussenwelt“ eintragen')
     expect(wrapper.get('.path').text()).toBe('aussenwelt')
     await wrapper.get('input[type="text"]').setValue('Außenwelt')
@@ -114,7 +116,7 @@ describe('Epic eintragen', () => {
       title: 'Außenwelt',
       description: ''
     })
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     wrapper.unmount()
   })
 })
@@ -137,11 +139,11 @@ describe('Epic bearbeiten', () => {
   })
 
   it('führt über „Epic löschen …“ zur Rückfrage', async () => {
-    const { wrapper, workflow } = mountDialog({ kind: 'edit', id: 'welt' })
+    const { wrapper } = mountDialog({ kind: 'edit', id: 'welt' })
     const remove = wrapper.get('button.danger-text')
     expect(remove.text()).toBe('Epic löschen …')
     await remove.trigger('click')
-    expect(workflow.epicDialog).toEqual({ kind: 'delete', id: 'welt' })
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'delete', id: 'welt' })
     await settle()
     expect(wrapper.get('h1').text()).toBe('Epic „Welt“ löschen?')
     wrapper.unmount()
@@ -162,8 +164,8 @@ describe('Epic löschen', () => {
   })
 
   it('entfernt den Eintrag und die Zeile epic: der Features, sonst nichts', async () => {
-    const { wrapper, api, workflow, notice } = mountDialog({ kind: 'delete', id: 'welt' })
-    workflow.showEpic('welt')
+    const { wrapper, api, notice } = mountDialog({ kind: 'delete', id: 'welt' })
+    useWorkflowNavigationStore().showEpic('welt')
     await send(wrapper)
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics).toEqual([epics[1]])
     expect(api.workflow.assignEpic).toHaveBeenCalledWith({
@@ -173,7 +175,7 @@ describe('Epic löschen', () => {
         { feature: 'wege', hash: 'h-wege' }
       ]
     })
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     expect(notice()).toBe('Epic Welt gelöscht. 2 Features stehen wieder direkt in der Übersicht.')
     wrapper.unmount()
   })
@@ -192,12 +194,12 @@ describe('Epic löschen', () => {
   })
 
   it('bleibt offen, wenn der Eintrag nicht entfernt werden konnte, und fasst keine spec.md an', async () => {
-    const { wrapper, api, workflow } = mountDialog({ kind: 'delete', id: 'welt' })
+    const { wrapper, api } = mountDialog({ kind: 'delete', id: 'welt' })
     api.workflow.saveConfig.mockResolvedValue({ kind: 'failed', reason: 'no-space', entry: '.minimap/workflow.json' })
     await send(wrapper)
     expect(wrapper.get('.error').text()).toContain('.minimap/workflow.json: Es ist kein Speicherplatz mehr frei.')
     expect(api.workflow.assignEpic).not.toHaveBeenCalled()
-    expect(workflow.epicDialog).toEqual({ kind: 'delete', id: 'welt' })
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'delete', id: 'welt' })
     wrapper.unmount()
   })
 
@@ -251,7 +253,7 @@ describe('„Epic …“ an einem Feature', () => {
   })
 
   it('legt mit „Neues Epic …“ erst den Eintrag an und ordnet das Feature dann zu', async () => {
-    const { wrapper, api, workflow } = mountDialog({ kind: 'pick', feature: 'notizen' })
+    const { wrapper, api } = mountDialog({ kind: 'pick', feature: 'notizen' })
     expect(wrapper.find('.new-epic-fields').exists()).toBe(false)
     await radios(wrapper)[4]!.setValue(true)
     await settle()
@@ -276,7 +278,7 @@ describe('„Epic …“ an einem Feature', () => {
       epic: 'spaeter',
       features: [{ feature: 'notizen', hash: '' }]
     })
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -378,7 +380,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
   })
 
   it('ordnet die gewählten Features zu, auch aus einem anderen Epic, und meldet es', async () => {
-    const { wrapper, api, workflow, notice } = mountDialog({ kind: 'assign', id: 'welt' })
+    const { wrapper, api, notice } = mountDialog({ kind: 'assign', id: 'welt' })
     expect(submit(wrapper).attributes('disabled')).toBeDefined()
     await rows(wrapper)[1]!.setValue(true)
     await wrapper.get('summary').trigger('click')
@@ -392,18 +394,18 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
       ]
     })
     expect(api.workflow.saveConfig).not.toHaveBeenCalled()
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     expect(notice()).toBe('2 Features in Welt zugeordnet.')
     wrapper.unmount()
   })
 
   it('nennt Features, deren spec.md sich geändert hat, und bleibt offen', async () => {
-    const { wrapper, api, workflow } = mountDialog({ kind: 'assign', id: 'welt' })
+    const { wrapper, api } = mountDialog({ kind: 'assign', id: 'welt' })
     api.workflow.assignEpic.mockResolvedValue([{ feature: 'ideen', result: { kind: 'changed' } }])
     await rows(wrapper)[0]!.setValue(true)
     await send(wrapper)
     expect(wrapper.get('.error').text()).toContain('Bei Ideen blieb die spec.md unverändert')
-    expect(workflow.epicDialog).toEqual({ kind: 'assign', id: 'welt' })
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'assign', id: 'welt' })
     wrapper.unmount()
   })
 
@@ -424,7 +426,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
 
   it('klappt alle Gruppen auf, wenn es keine Features ohne Epic gibt', () => {
     const seeded = seedWorkflow({ config: { epics }, snapshot: { features: features.filter((one) => one.epic) } })
-    seeded.workflow.epicDialog = { kind: 'assign', id: 'welt' }
+    useWorkflowDialogsStore(seeded.pinia).openEpic({ kind: 'assign', id: 'welt' })
     const { wrapper } = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
     expect(wrapper.findAll('details').every((one) => (one.element as HTMLDetailsElement).open)).toBe(true)
     wrapper.unmount()
@@ -435,7 +437,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
       config: { epics },
       snapshot: { features: features.filter((one) => one.epic === 'welt') }
     })
-    seeded.workflow.epicDialog = { kind: 'assign', id: 'welt' }
+    useWorkflowDialogsStore(seeded.pinia).openEpic({ kind: 'assign', id: 'welt' })
     const { wrapper } = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
     expect(wrapper.get('.choice-empty').text()).toBe('Es gibt keine anderen Features.')
@@ -445,11 +447,11 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
 
 describe('Schließen', () => {
   it('Abbrechen schließt ohne zu schreiben', async () => {
-    const { wrapper, api, workflow } = mountDialog({ kind: 'edit', id: 'welt' })
+    const { wrapper, api } = mountDialog({ kind: 'edit', id: 'welt' })
     await wrapper.get('input[type="text"]').setValue('Anders')
     const cancel = wrapper.findAll('button').find((button) => button.text().startsWith('Abbrechen'))!
     await cancel.trigger('click')
-    expect(workflow.epicDialog).toBeUndefined()
+    expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     expect(api.workflow.saveConfig).not.toHaveBeenCalled()
     wrapper.unmount()
   })

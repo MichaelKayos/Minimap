@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import type { SessionTemplate, TemplateEntry, TemplateFileOrigin } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { templateKey, type templateList } from './template-form'
+import { templateKey, type templateList } from '../../workflow/template-form'
 import TemplateChip from './TemplateChip.vue'
 
 const props = defineProps<{

@@ -7,9 +7,9 @@ import {
   isAgentList,
   isAttachHelp,
   newSessionArguments,
-  parseAgents
-} from '../../../../src/shared/claude/claude-cli'
-import { messagesFor } from '../../../../src/shared/i18n'
+  readAgents
+} from '@src/shared/claude/claude-cli'
+import { messagesFor } from '@src/shared/i18n'
 
 const german = messagesFor('de')
 
@@ -37,7 +37,7 @@ interface RecordingCase {
 
 /** Was die Fälle in `fixtures/claude-cli/expected/<Version>.json` aufrufen. */
 const calls = {
-  parseAgents: (output: string) => parseAgents(output, german),
+  parseAgents: (output: string) => readAgents(output, german).agents,
   isAgentList,
   isAttachHelp,
   backgroundedAttachId,
@@ -89,7 +89,7 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
   })
 
   it('wirft bei einer Liste, die keine ist', () => {
-    expect(() => parseAgents('{}', german)).toThrow('keine Liste')
+    expect(() => readAgents('{}', german)).toThrow('keine Liste')
     expect(isAgentList('Usage: claude agents')).toBe(false)
   })
 })

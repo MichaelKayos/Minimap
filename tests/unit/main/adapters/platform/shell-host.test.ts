@@ -1,6 +1,6 @@
 import type { Stats } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { isFileOrLink } from '../../../../../src/main/adapters/platform/shell-host'
+import { isFileOrLink } from '@src/main/adapters/platform/shell-host'
 
 /** Was `lstat` über einen Eintrag sagt. */
 const entry = (kind: 'file' | 'link' | 'directory') => () =>

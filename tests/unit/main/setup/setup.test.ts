@@ -1,25 +1,20 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SECTION_START, SETUP_PATH } from '../../../../src/shared/setup/model'
-import { REPO_CONFIG_PATH } from '../../../../src/shared/workflow/model'
-import { setupHash } from '../../../../src/shared/text-shape'
-import { sha256OfText } from '../../../../src/main/adapters/node-hash'
-import { sessionTemplateSeeder } from '../../../../src/main/setup/session-templates'
-import {
-  planSetup,
-  runSetup,
-  setupState,
-  type SessionTemplateSeeder,
-  type SetupContext
-} from '../../../../src/main/setup/setup'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { SECTION_START, SETUP_PATH } from '@src/shared/setup/model'
+import { REPO_CONFIG_PATH } from '@src/shared/workflow/model'
+import { setupHash } from '@src/shared/text-shape'
+import { sha256OfText } from '@src/main/adapters/node-hash'
+import { sessionTemplateSeeder } from '@src/main/setup/session-templates'
+import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from '@src/main/setup/setup'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 const hashText = setupHash(sha256OfText)
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let context: SetupContext
 
 beforeAll(async () => {
@@ -30,7 +25,7 @@ afterAll(() => rm(temp, { recursive: true, force: true }))
 let counter = 0
 beforeEach(async () => {
   counter++
-  environment = join(temp, `Projekt${counter}`)
+  environment = absolutePath(join(temp, `Projekt${counter}`))
   await mkdir(environment, { recursive: true })
   context = {
     userTemplatesFolder: join(temp, `user-${counter}`, 'setup-templates'),

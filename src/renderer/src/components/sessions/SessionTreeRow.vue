@@ -11,8 +11,8 @@ import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
-import MarkedText from '../explorer/MarkedText.vue'
-import AppIcon from '../frame/AppIcon.vue'
+import MarkedText from './MarkedText.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{
   row: TreeRow<Session>
@@ -38,9 +38,9 @@ const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen, Shells keinen. */
 const dotClass = computed(() => {
   const shown = node.value
-  if (shown.kind === 'session') return 'dot'
+  if (shown.kind === 'session') return 'dot status-dot'
   if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.needsYou) return undefined
-  return 'dot status-needs-you'
+  return 'dot status-dot status-needs-you'
 })
 /** Sessions und Shells zeigen ihren Titel mit dem Gesuchten markiert und „im Feld“. */
 const entryTitle = computed(() =>
@@ -216,14 +216,6 @@ function ticketClicked(event: MouseEvent): void {
   color: var(--hidden);
 }
 
-.dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--status-color, var(--muted));
-  border-radius: var(--radius-round);
-}
-
 .status-ended .dot {
   background: var(--hidden);
 }
@@ -232,7 +224,6 @@ function ticketClicked(event: MouseEvent): void {
   /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
   .dot {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
   }
 
   .row.current {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { originOfEntrypoint, type Session } from '../../../../../src/shared/session'
-import { setLanguage } from '../../../../../src/renderer/src/composables/use-i18n'
+import { originOfEntrypoint, type Session } from '@src/shared/session'
+import { setLanguage } from '@src/renderer/src/composables/use-i18n'
 import {
   originIcon,
   originTitle,
@@ -9,7 +9,7 @@ import {
   statusCountWord,
   switcherDetail,
   waitingWord
-} from '../../../../../src/renderer/src/sessions/status'
+} from '@src/renderer/src/sessions/status'
 
 type Where = Pick<Session, 'origin' | 'location'>
 

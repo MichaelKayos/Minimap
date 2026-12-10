@@ -1,5 +1,5 @@
 {
-  "eagerBytes": 1804628,
+  "eagerBytes": 834412,
   "tolerance": 0.1,
   "forbiddenPackages": ["@xyflow/vue", "shiki"]
 }

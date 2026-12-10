@@ -9,9 +9,9 @@
 import * as v from 'valibot'
 import type { ShellData, ShellExit, ShellKept, ShellOpened } from '../terminal'
 import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-program'
-import { event, message, none, nothing, request, schemaOf } from './define'
+import { event, message, none, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
-import { path, size, terminalText } from './values'
+import { entry, size, terminalText } from './values'
 
 /** Die Nummer einer Shell in ihrem Fenster. */
 const shellId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))
@@ -44,7 +44,7 @@ export const shell = {
    * Hauptprozess prüft ihn selbst, nur für eine neue Shell.
    */
   open: request('shell.open', {
-    in: v.object({ shellId, size, folder: v.optional(path) }),
+    in: v.object({ shellId, size, folder: v.optional(entry) }),
     out: opened,
     reads: true
   }),
@@ -78,8 +78,6 @@ export const shell = {
    * feststellen lässt, gilt als laufend.
    */
   program: request('shell.program', { in: v.object({ shellId }), out: program, reads: true }),
-  /** „Neues Terminal“ im Menü der App (terminal/46). */
-  requested: event('shell.requested', nothing),
   /** Die Ausgabe einer Shell: `onData(shellId, …)`. */
   data: event('shell.data', schemaOf<ShellData>()(v.object({ shellId: v.string(), data: v.string() })), {
     key: 'shellId'

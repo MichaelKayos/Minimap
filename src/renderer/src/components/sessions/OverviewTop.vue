@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * Der Kopf über dem Raster (EnvironmentView.vue): Überschrift, die Knöpfe zu
+ * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
  * „Beendet“ und „Archiv“, davor „Anordnung öffnen“, solange es eine gemerkte
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
- * Sessions im Terminal. Abstände und Breite des Kopfs setzt EnvironmentView (`.top`).
+ * Sessions im Terminal. Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
 import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { miniature, MINIATURE } from '../../shell/layout-memory'
+import { miniature, MINIATURE } from '../../frame/layout-memory'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
+import type { SimplePage } from '../../frame/pages'
 
 defineProps<{
   counts: { status: SessionStatus; count: number | undefined }[]
@@ -20,7 +21,7 @@ defineProps<{
   statusFilter: SessionStatus | undefined
 }>()
 const emit = defineEmits<{
-  list: [kind: 'archive' | 'ended']
+  list: [kind: SimplePage]
   openLayout: []
   toggle: [status: SessionStatus]
   showAll: []
@@ -89,6 +90,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </template>
 
 <style scoped>
+.top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
 .overview-title {
   display: flex;
   align-items: center;

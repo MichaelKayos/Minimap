@@ -1,14 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
-import { contract } from '../../../../../src/shared/contract'
-import { shell as shellContract } from '../../../../../src/shared/contract/shell'
-import type { Content } from '../../../../../src/renderer/src/shell/layout'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
-import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { useEnvironmentStore } from '../../../../../src/renderer/src/stores/environment'
-import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
+import { contract } from '@src/shared/contract'
+import { shell as shellContract } from '@src/shared/contract/shell'
+import type { Content } from '@src/renderer/src/frame/layout'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const shell = (id: string): Content => ({ kind: 'shell', shell: id })
@@ -33,7 +33,7 @@ describe('Shells des Fensters (terminal/42)', () => {
   })
 
   it('mit Anordnung: ein neues Feld neben dem aktiven, das aktiv wird; das aktive bleibt (Entscheidung 22)', () => {
-    view.dispatch({ type: 'show', content: file('a.md') })
+    void view.navigate({ type: 'show', content: file('a.md') })
     shells.openNew()
     expect(contents()).toEqual([file('a.md'), shell('1')])
     expect(view.activePane).toBe(shells.paneOf('1'))
@@ -50,7 +50,7 @@ describe('Shells des Fensters (terminal/42)', () => {
 
   it('ein Klick auf die Kachel macht ihr Feld aktiv, statt ein zweites zu öffnen', () => {
     shells.openNew()
-    view.dispatch({ type: 'split', edge: 'right', content: file('a.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('a.md') })
     expect(shells.hasKeys('1')).toBe(false)
     shells.show('1')
     expect(contents()).toEqual([shell('1'), file('a.md')])
@@ -91,7 +91,7 @@ describe('Shells des Fensters (terminal/42)', () => {
 describe('Menü und Explorer (terminal/46)', () => {
   it('„Neues Terminal“ im Menü öffnet eine Shell in der Wurzel', () => {
     shells.follow()
-    fakeApi().emit('shell.requested', undefined)
+    fakeApi().emit('app.commandRequested', 'new-terminal')
     expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false }])
     expect(contents()).toEqual([shell('1')])
   })
@@ -232,7 +232,7 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
   it('„Terminal hier öffnen“ und „Daneben“ warten ebenso auf die alten Nummern (terminal/46, 50)', async () => {
     let answer!: (value: typeof kept) => void
     fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
-    view.dispatch({ type: 'show', content: file('a.md') })
+    void view.navigate({ type: 'show', content: file('a.md') })
     const restoring = shells.restore()
     shells.openNew('src')
     shells.openAt({ pane: view.activePane!, edge: 'left' })
@@ -280,7 +280,7 @@ describe('Ende und Schließen (terminal/43)', () => {
   })
 
   it('`exit` mit Code 0 in einer Teilung: nur ihr Feld schließt; aus der Anordnung hinter dem Raster fällt sie ebenso', () => {
-    view.dispatch({ type: 'show', content: file('a.md') })
+    void view.navigate({ type: 'show', content: file('a.md') })
     shells.openNew()
     shells.openNew()
     shells.exited('1', exit(0))
@@ -366,7 +366,7 @@ describe('Ende und Schließen (terminal/43)', () => {
   it('das Kürzel schließt die Shell des Feldes; ein Feld ohne Shell bleibt dem Feld', async () => {
     const api = fakeApi()
     api.answer(contract.shell.program, () => ({ running: false }))
-    view.dispatch({ type: 'show', content: file('a.md') })
+    void view.navigate({ type: 'show', content: file('a.md') })
     expect(shells.closeIn(view.activePane)).toBe(false)
     shells.openNew()
     expect(shells.closeIn(view.activePane)).toBe(true)
@@ -377,7 +377,7 @@ describe('Ende und Schließen (terminal/43)', () => {
 
   it('„Neu öffnen“: eine neue Shell im selben Ordner an derselben Stelle im Raster und im selben Feld; die alte vergisst der Hauptprozess', () => {
     const api = fakeApi()
-    view.dispatch({ type: 'show', content: file('a.md') })
+    void view.navigate({ type: 'show', content: file('a.md') })
     shells.openNew('src')
     shells.openNew()
     const pane = shells.paneOf('1')

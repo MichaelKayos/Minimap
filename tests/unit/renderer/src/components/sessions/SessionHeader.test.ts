@@ -1,15 +1,15 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { openView, session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { unexpected } from '../../../../../../src/shared/failure'
-import type { Session, Subagent } from '../../../../../../src/shared/session'
-import { attachBuild, fail, startBuild } from '../../../../../../src/renderer/src/start/start-steps'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useSessionMenuStore } from '../../../../../../src/renderer/src/stores/session-menu'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SessionHeader from '../../../../../../src/renderer/src/components/sessions/SessionHeader.vue'
+import { openView, session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { unexpected } from '@src/shared/failure'
+import type { Session, Subagent } from '@src/shared/session'
+import { attachBuild, fail, startBuild } from '@src/renderer/src/sessions/start-steps'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
 
 type Props = { sessionId?: string; sessions: Session[]; reading?: boolean; takeOver?: boolean; pane?: string }
 
@@ -160,12 +160,13 @@ describe('SessionHeader', () => {
   it('in einer Anordnung mit mehreren Feldern: ✕ schließt das Feld, und die Kopfzeile des aktiven ist hervorgehoben', async () => {
     const { wrapper } = header({ sessionId: 's1', sessions: [finished], pane: 'p1' })
     const mainView = useViewStore()
-    mainView.set(
-      openView(
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(
         { kind: 'session', id: 's1', reading: false },
         { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'base' }
       )
-    )
+    })
     await wrapper.vm.$nextTick()
     expect(wrapper.classes()).toContain('active-pane')
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')

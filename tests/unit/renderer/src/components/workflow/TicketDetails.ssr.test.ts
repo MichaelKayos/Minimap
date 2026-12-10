@@ -1,13 +1,14 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import type { Session } from '@src/shared/session'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
+import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -30,45 +31,24 @@ function feature(fields: Partial<Feature> = {}): Feature {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: '',
     ...fields
   }
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '# 01: T01\n',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 const t = useMessages()
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
   workflow.featureId = 'alpha'
 })

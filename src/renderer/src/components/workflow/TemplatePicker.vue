@@ -28,8 +28,10 @@ import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import AppIcon from '../ui/AppIcon.vue'
 import {
   closesPicker,
   initialSelection,
@@ -46,7 +48,7 @@ import {
   withEdit,
   withoutEdit,
   type TemplateChip
-} from './template-picker'
+} from '../../workflow/template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -67,7 +69,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; start: [choice: TemplateChoice] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.picker)
 const ids = { list: useId(), prompt: useId() }
@@ -81,14 +84,18 @@ const noTemplate = computed<SessionTemplate>(() =>
     manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription
   )
 )
-const templates = computed(() => pickerTemplates(props.none, noTemplate.value, workflow.templatesOf(props.entry)))
-const standard = computed(() => workflow.defaultTemplate(props.entry))
+const templates = computed(() =>
+  pickerTemplates(props.none, noTemplate.value, workflowTemplates.templatesOf(props.entry))
+)
+const standard = computed(() => workflowTemplates.defaultTemplate(props.entry))
 const selectedId = ref(initialSelection(props.none, standard.value, templates.value))
 const selected = computed<SessionTemplate | undefined>(() => selectedOf(templates.value, selectedId.value))
 
 /** Geänderte Texte je Vorlage: Wer zwischen Vorlagen wechselt, verliert nichts. */
 const edits = ref<Record<string, string>>({})
-const filled = computed(() => (selected.value ? workflow.fillTemplate(selected.value.prompt, props.subject) : ''))
+const filled = computed(() =>
+  selected.value ? workflowTemplates.fillTemplate(selected.value.prompt, props.subject) : ''
+)
 const text = computed({
   get: () => textOf(edits.value, selected.value, filled.value),
   set: (value: string) => {
@@ -116,8 +123,8 @@ const chipsOf = (template: SessionTemplate): TemplateChip[] =>
 const move = computed(() => {
   const template = selected.value
   if (!template || props.subject.kind !== 'ticket') return undefined
-  const info = moveInfo(workflow.moveOf(props.subject.ticket, template))
-  return info.kind === 'moves' ? words.value.moveTo(workflow.columnTitle(info.target)) : words.value.stays
+  const info = moveInfo(workflowTemplates.moveOf(props.subject.ticket, template))
+  return info.kind === 'moves' ? words.value.moveTo(board.columnTitle(info.target)) : words.value.stays
 })
 
 function reset(): void {

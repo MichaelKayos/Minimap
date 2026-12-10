@@ -1,15 +1,15 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import table from '../../../../../fixtures/shell-program/process-lists.json'
+import table from '@fixtures/shell-program/process-lists.json'
 import {
   descendantsOf,
   parseProcessList,
   sharedProcessList,
   type ListProcesses
-} from '../../../../../src/main/adapters/node-pty/process-list'
-import type { SessionProcesses } from '../../../../../src/main/adapters/node-pty/session-groups'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
-import { shellProgram } from '../../../../../src/shared/terminal/shell-program'
+} from '@src/main/adapters/node-pty/process-list'
+import type { SessionProcesses } from '@src/main/adapters/node-pty/session-groups'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
+import { shellProgram } from '@src/shared/terminal/shell-program'
 
 /** Keine Sitzung, die beendet würde (terminal/25): Diese Tests fragen nur nach Prozessen. */
 const noGroups: SessionProcesses = { groups: async () => [], groupsNow: () => [], kill() {} }

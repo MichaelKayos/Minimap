@@ -4,7 +4,8 @@
  */
 import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
-import type { Environment, RecentEnvironment } from '../../shared/environment'
+import type { RecentEnvironment } from '../../shared/environment'
+import { absolutePath, type AbsolutePath } from '../../shared/brands'
 import type { AppData } from '../ports/app-data'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
@@ -19,7 +20,7 @@ import {
   toEnvironment
 } from './recent-environments'
 import type { Page } from '../ports/page'
-import type { WindowRegistry } from '../ports/window-registry'
+import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 
 /**
  * Was nur die Fenster von Electron können (`windows.ts`): ein Umgebungs-Fenster
@@ -28,7 +29,7 @@ import type { WindowRegistry } from '../ports/window-registry'
  */
 interface EnvironmentWindows {
   /** Öffnet das Fenster der Umgebung oder holt es nach vorn; `opened`: neu angelegt. */
-  show(environment: Environment): { page: Page; opened: boolean }
+  show(environment: OpenEnvironment): { page: Page; opened: boolean }
   /** Die Startseite zeigt die neue Liste, falls sie offen ist. */
   showRecent(environments: RecentEnvironment[]): void
 }
@@ -147,10 +148,10 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     origin: Page | null,
     { keepOrigin = false }: { keepOrigin?: boolean } = {}
   ): Promise<void> {
-    let resolved: string
+    let resolved: AbsolutePath
     try {
       // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
-      resolved = await realpath(path)
+      resolved = absolutePath(await realpath(path))
       if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
       // Ohne diese Rechte bliebe der Explorer leer.
       await access(resolved, constants.R_OK | constants.X_OK)

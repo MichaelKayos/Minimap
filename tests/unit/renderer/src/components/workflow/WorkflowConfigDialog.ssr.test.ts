@@ -1,10 +1,11 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Ticket, WorkflowConfig } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
-import WorkflowConfigDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
+import WorkflowConfigDialog from '@src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -15,34 +16,13 @@ const titles = {
   closed: 'Geschlossen'
 }
 
-const ticket = (stage: string, status = 'ready-for-agent'): Ticket =>
-  ({
-    path: `.scratch/alpha/issues/0${stage.length}-t.md`,
-    feature: 'alpha',
-    number: '01',
-    title: 'T',
-    description: '',
-    type: 'task',
-    status,
-    statusText: '',
-    stage,
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: ''
-  }) as Ticket
+const ticket = (stage: string, status: Ticket['status'] = 'ready-for-agent'): Ticket =>
+  buildTicket({ path: `.scratch/alpha/issues/0${stage.length}-t.md`, title: 'T', status, stage })
 
 function render(patch: Partial<WorkflowConfig> = {}, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ...patch }
   workflow.snapshot = { root: '.scratch', features: [], tickets, unreadable: [] }
   return renderHtml(WorkflowConfigDialog, {}, (app) => app.use(pinia))
@@ -99,7 +79,7 @@ describe('WorkflowConfigDialog', () => {
     const list = rows(html)
     expect(list).toHaveLength(6)
     expect(list[0]).toContain('<span class="position" aria-hidden="true">1</span>')
-    expect(list[0]).toContain('<code class="column-id" title="inbox">inbox</code>')
+    expect(list[0]).toContain('<code class="column-id truncate" title="inbox">inbox</code>')
     expect(list[0]).toContain('value="Eingang"')
     expect(list[0]).not.toContain('keep-reason')
     expect(list[0]).toMatch(/<button type="button" class="icon-button" disabled aria-label="Eingang nach links"/)

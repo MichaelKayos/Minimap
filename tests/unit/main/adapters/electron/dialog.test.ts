@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Page } from '../../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 
 const electron = vi.hoisted(() => {
   const window = { id: 7 }
@@ -20,7 +20,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-const { electronDialog: dialogOver } = await import('../../../../../src/main/adapters/electron/dialog')
+const { electronDialog: dialogOver } = await import('@src/main/adapters/electron/dialog')
 type ParentWindow = ReturnType<Parameters<typeof dialogOver>[0]>
 
 /** Die Suche des Fenster-Registers (`windows.ts`): nur Seite 3 hat ein Fenster, solange sie lebt. */

@@ -1,13 +1,14 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../../../src/shared/workflow/templates'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { sha256OfText } from '../../../../src/main/adapters/node-hash'
-import { chokidarFileWatcher } from '../../../../src/main/adapters/chokidar/file-watcher'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { mergeTemplates, serializeTemplate, type TemplateContent } from '@src/shared/workflow/templates'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { sha256OfText } from '@src/main/adapters/node-hash'
+import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import {
   deleteTemplate,
   planBuiltinTemplates,
@@ -18,13 +19,13 @@ import {
   watchTemplateFolder,
   writeTemplate,
   type TemplateFolderWatch
-} from '../../../../src/main/workflow/templates'
+} from '@src/main/workflow/templates'
 
 /** Das Protokoll, das die Route sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let localFolder: string
 
 beforeAll(async () => {
@@ -35,7 +36,7 @@ afterAll(() => rm(temp, { recursive: true, force: true }))
 let counter = 0
 beforeEach(async () => {
   counter++
-  environment = join(temp, `env-${counter}`)
+  environment = absolutePath(join(temp, `env-${counter}`))
   localFolder = join(temp, `user-${counter}`, 'templates')
   await mkdir(environment, { recursive: true })
   // Den Benutzerdatenordner gibt es immer; die Vorlagen darin liest und schreibt der Datei-Port (technik/109).
@@ -155,7 +156,7 @@ describe('Vorlagen lesen', () => {
     let calls = 0
     const check = vi
       .spyOn(environmentFiles, 'checkReference')
-      .mockImplementation(async (at, path) => (++calls <= 2 ? path : real(at, path)))
+      .mockImplementation(async (at, path) => (++calls <= 2 ? entryPath(path) : real(at, path)))
     try {
       const store = { origin: 'repo', environmentPath: environment } as const
       expect(await writeTemplate(environmentFiles, store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
@@ -361,7 +362,10 @@ describe('eingebauten Satz anlegen', () => {
       'B'
     )
   )
-  const repo = (): { origin: 'repo'; environmentPath: string } => ({ origin: 'repo', environmentPath: environment })
+  const repo = (): { origin: 'repo'; environmentPath: AbsolutePath } => ({
+    origin: 'repo',
+    environmentPath: environment
+  })
 
   it('plant ohne zu schreiben: nichts entsteht, auch kein Ordner', async () => {
     const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)

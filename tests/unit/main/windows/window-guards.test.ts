@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { rateLimit } from '../../../../src/main/diagnostics/rate-limit'
-import { LINKS_PER_WINDOW, openOutside } from '../../../../src/main/windows/window-guards'
+import { rateLimit } from '@src/main/diagnostics/rate-limit'
+import { LINKS_PER_WINDOW, openOutside } from '@src/main/windows/window-guards'
 
 describe('Links aus einem Fenster', () => {
   it('gibt http und https an den Browser (A2)', () => {

@@ -6,9 +6,9 @@
  */
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { apiOf, connect, type Transport } from '../../../../src/shared/contract/client'
-import { event, message, request } from '../../../../src/shared/contract/define'
-import { Failed, ipcError, remoteFailure } from '../../../../src/shared/failure'
+import { apiOf, connect, type Transport } from '@src/shared/contract/client'
+import { event, message, request } from '@src/shared/contract/define'
+import { Failed, ipcError, remoteFailure } from '@src/shared/failure'
 
 export interface TransportUnderTest {
   readonly transport: Transport

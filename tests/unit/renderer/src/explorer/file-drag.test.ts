@@ -10,7 +10,7 @@ import {
   startPaneDrag,
   startSessionDrag,
   terminalTakesDrop
-} from '../../../../../src/renderer/src/explorer/file-drag'
+} from '@src/renderer/src/explorer/file-drag'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
 function transfer(initial: Record<string, string> = {}): DataTransfer {

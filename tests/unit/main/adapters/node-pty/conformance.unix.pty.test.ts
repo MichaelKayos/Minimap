@@ -7,9 +7,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn as spawnNodePty } from 'node-pty'
-import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
-import { byKind, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import { describeConformance, type ConformanceDriver } from '@tests/pty/conformance'
+import { byKind, type ConformanceProgram, type ProgramHandlers } from '@tests/pty/programs'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 const log = { error: () => {}, info: () => {} }
 

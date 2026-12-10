@@ -13,7 +13,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import PaneActions from '../frame/PaneActions.vue'
 
 const props = defineProps<{ shellId: string; pane: PaneId; current: boolean }>()

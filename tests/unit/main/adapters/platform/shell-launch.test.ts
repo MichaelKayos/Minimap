@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createMacPlatform } from '../../../../../src/main/adapters/platform/darwin'
-import { createLinuxPlatform } from '../../../../../src/main/adapters/platform/linux'
+import { createMacPlatform } from '@src/main/adapters/platform/darwin'
+import { createLinuxPlatform } from '@src/main/adapters/platform/linux'
 import {
   chooseUnixShell,
   chooseWindowsShell,
   shellEnvironment,
   type ShellHost
-} from '../../../../../src/main/adapters/platform/shell-launch'
-import { createWindowsPlatform } from '../../../../../src/main/adapters/platform/win32'
-import type { HostPlatform, PlatformId } from '../../../../../src/main/ports/host-platform'
+} from '@src/main/adapters/platform/shell-launch'
+import { createWindowsPlatform } from '@src/main/adapters/platform/win32'
+import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
 
 const fixtures = join(import.meta.dirname, '../../../../../fixtures/platform')
 const read = <T>(name: string): T => JSON.parse(readFileSync(join(fixtures, name), 'utf8')) as T

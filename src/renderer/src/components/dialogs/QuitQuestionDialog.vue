@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { QuitChoice, QuitQuestion } from '../../../../shared/contract/app'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 /**
  * Die Rückfrage beim Beenden der App, solange Sessions laufen (app-rahmen/27),

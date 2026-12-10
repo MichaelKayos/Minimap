@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 
 /**
  * Die Seitenleiste als Schublade im schmalen Fenster (bis 760 px). Den Knopf
  * dafür trägt die Titelzeile (`TitleBar.vue`, in `App.vue`), die Schublade
- * selbst die Umgebung (`EnvironmentView.vue`): Hier treffen sich beide.
+ * selbst die Umgebung (`composables/use-sidebar-drawer.ts`): Hier treffen sich beide.
  */
 export const useDrawerStore = defineStore('drawer', () => {
   /** Das Fenster ist schmal: Die Seitenleiste ist eine Schublade. */
@@ -12,11 +12,15 @@ export const useDrawerStore = defineStore('drawer', () => {
   /** Die Schublade soll offen sein; zu sehen ist sie nur im schmalen Fenster. */
   const open = ref(false)
   const visible = computed(() => narrow.value && open.value)
-  /** Der Knopf der Seitenleiste in der Titelzeile. */
-  const toggleButton = shallowRef<HTMLElement | null>(null)
-
+  /**
+   * Die Marke: Nach dem Schließen soll der Fokus in den Arbeitsbereich (Terminal, Vorschau
+   * oder Raster). Die Umgebung löst sie ein (`use-sidebar-drawer.ts`), sie hält das DOM.
+   */
+  const focusWorkspace = ref(false)
   /** Was der Knopf tut; die Umgebung meldet es an, weil sie den Fokus in den Baum setzt. */
   let toggleHandler: (() => unknown) | undefined
+  /** Setzt den Fokus auf den Knopf; die Titelzeile meldet es an, sie hält den Knopf. */
+  let focusHandler: (() => void) | undefined
 
   function handleToggle(handler: () => unknown): () => void {
     toggleHandler = handler
@@ -25,15 +29,29 @@ export const useDrawerStore = defineStore('drawer', () => {
     }
   }
 
+  function handleFocus(handler: () => void): () => void {
+    focusHandler = handler
+    return () => {
+      if (focusHandler === handler) focusHandler = undefined
+    }
+  }
+
   /** Der Knopf: öffnet die Schublade oder schließt sie. */
   function toggle(): void {
     toggleHandler?.()
   }
 
-  /** Der Fokus kehrt nach dem Schließen der Schublade zum Knopf zurück. */
-  function focusToggle(): void {
-    toggleButton.value?.focus()
+  /** Schließt die offene Schublade; mit `focusWorkspace` geht der Fokus danach in den Arbeitsbereich. */
+  function close(options: { focusWorkspace?: boolean } = {}): void {
+    if (!visible.value) return
+    open.value = false
+    if (options.focusWorkspace) focusWorkspace.value = true
   }
 
-  return { narrow, open, visible, toggleButton, handleToggle, toggle, focusToggle }
+  /** Der Fokus kehrt nach dem Schließen der Schublade zum Knopf zurück. */
+  function focusToggle(): void {
+    focusHandler?.()
+  }
+
+  return { narrow, open, visible, focusWorkspace, close, handleToggle, handleFocus, toggle, focusToggle }
 })

@@ -4,18 +4,19 @@
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
  * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
  */
+import { entryPath, type EntryPath } from '../brands'
 import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
-import { editFeatureSpec, ISSUE_FILE, ticketLocation } from './markdown'
+import { editFeatureSpec, featureInfo, ISSUE_FILE, setField, ticketLocation } from './markdown'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
-import { joinPath, relativePath } from './paths'
+import { relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
 
 /** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
-export function ticketTarget(root: string, path: string): string | undefined {
+export function ticketTarget(root: string, path: string): EntryPath | undefined {
   const relative = relativePath(path)
   if (!relative || !relative.startsWith(`${root}/`) || !ticketLocation(relative)) return undefined
   if (relative.split('/').length !== root.split('/').length + 3) return undefined
@@ -42,14 +43,14 @@ export function usedNumbers(issueNames: readonly string[], assetNames: readonly 
 }
 
 /** Der Ordner der Bilder eines neuen Tickets; `undefined` ohne Bilder. */
-export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): string | undefined =>
-  input.images?.length ? joinPath(issues, TICKET_ASSETS) : undefined
+export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): EntryPath | undefined =>
+  input.images?.length ? entryPath(issues, TICKET_ASSETS) : undefined
 
 /** Was ein neues Ticket schreibt: Pfad, Text und Bilder, alle relativ zur Umgebung. */
 interface NewTicketFiles {
-  path: string
+  path: EntryPath
   text: string
-  images: { file: string; data: TicketImage['data'] }[]
+  images: { file: EntryPath; data: TicketImage['data'] }[]
 }
 
 /**
@@ -68,9 +69,9 @@ export function newTicketFiles(
   const images = input.images ?? []
   const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
   return {
-    path: joinPath(issues, `${number}-${slug}.md`),
+    path: entryPath(issues, `${number}-${slug}.md`),
     text: newTicketText(input, number, imageNames, language),
-    images: images.map(({ data }, index) => ({ file: joinPath(assets!, imageNames[index]!), data }))
+    images: images.map(({ data }, index) => ({ file: entryPath(assets!, imageNames[index]!), data }))
   }
 }
 
@@ -170,4 +171,27 @@ export function featureShape(
   const hasMap = entries.files.includes('map.md')
   if (!hasSpec && !hasMap && !issueEntries) return undefined
   return { hasSpec, hasMap, issueEntries }
+}
+
+/**
+ * Die neue `spec.md`, wenn eine Session ans Feature selbst kommt (sessions/51):
+ * die ID in `sessions:`, sonst bleibt alles. Ohne Datei entsteht eine mit
+ * Titel, Beschreibung und der Liste. `undefined`, wenn die Session schon dort steht.
+ */
+export function linkedSessionSpec(
+  current: string | undefined,
+  feature: { title: string; description: string },
+  sessionId: string,
+  language: Language
+): string | undefined {
+  if (current === undefined) {
+    const created = featureSpecMarkdown({
+      title: feature.title,
+      description: feature.description,
+      ticketsHeading: fileHeadings[language].tickets
+    })
+    return setField(created, 'sessions', [sessionId])
+  }
+  const { sessions } = featureInfo('', current)
+  return sessions.includes(sessionId) ? undefined : setField(current, 'sessions', [...sessions, sessionId])
 }

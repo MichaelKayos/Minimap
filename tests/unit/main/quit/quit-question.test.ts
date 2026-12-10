@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { QuitQuestion } from '../../../../src/shared/contract/app'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import type { Page } from '../../../../src/main/ports/page'
-import type { QuitQuestionHost } from '../../../../src/main/quit/quit-question'
+import type { QuitQuestion } from '@src/shared/contract/app'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { Page } from '@src/main/ports/page'
+import type { QuitQuestionHost } from '@src/main/quit/quit-question'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
@@ -33,12 +33,11 @@ const host = {
   }
 } as unknown as QuitQuestionHost
 
-const { createQuitQuestion, questionPage, questionText, closeWindowText } =
-  await import('../../../../src/main/quit/quit-question')
-const { useLanguage } = await import('../../../../src/shared/i18n/current')
+const { createQuitQuestion, questionPage, questionText, closeWindowText } = await import('@src/main/quit/quit-question')
+const { useLanguage } = await import('@src/shared/i18n/current')
 /** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
 const { askQuit, askCloseWindow, quitAnswerReceived } = createQuitQuestion()
-const { QUESTION_TIMEOUT_MS } = await import('../../../../src/main/page/window-question')
+const { QUESTION_TIMEOUT_MS } = await import('@src/main/page/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }
 

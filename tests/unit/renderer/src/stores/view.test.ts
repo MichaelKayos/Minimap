@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Content, Layout } from '../../../../../src/renderer/src/shell/layout'
-import type { ViewEvent } from '../../../../../src/renderer/src/shell/main-view'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import type { Content, Layout } from '@src/renderer/src/frame/layout'
+import type { ViewEvent } from '@src/renderer/src/frame/main-view'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { openView } from '../../../builders'
 
 const file = (path: string): Content => ({ kind: 'file', path })
@@ -15,7 +15,7 @@ let view: ReturnType<typeof useViewStore>
 beforeEach(() => {
   setActivePinia(createPinia())
   view = useViewStore()
-  view.dispatch({ type: 'show', content: file('a.md') })
+  void view.navigate({ type: 'show', content: file('a.md') })
 })
 
 describe('Randzonen beim Ziehen (app-rahmen/38)', () => {
@@ -32,15 +32,15 @@ describe('Randzonen beim Ziehen (app-rahmen/38)', () => {
   })
 
   it('öffnet die Datei beim Loslassen im neuen Feld, aktiv; auch wenn schon geteilt ist', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('docs/b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('docs/b.md') })
     expect(view.view).toEqual(openView(file('a.md'), { side: 'right', content: file('docs/b.md') }))
     expect(view.activePane).toBe('p2')
     expect(view.activeFile).toBe('docs/b.md')
     expect(view.isSplit).toBe(true)
-    view.dispatch({ type: 'split', edge: 'bottom', pane: 'p1', content: file('c.md') })
+    void view.navigate({ type: 'split', edge: 'bottom', pane: 'p1', content: file('c.md') })
     expect(ids()).toEqual(['p1', 'p3', 'p2'])
     expect(view.activePane).toBe('p3')
-    view.dispatch({ type: 'splitRoot', edge: 'top', content: file('d.md') })
+    void view.navigate({ type: 'splitRoot', edge: 'top', content: file('d.md') })
     expect(view.layout?.root).toMatchObject({ direction: 'column' })
     expect(view.panes).toHaveLength(4)
     expect(view.activeFile).toBe('d.md')
@@ -49,11 +49,11 @@ describe('Randzonen beim Ziehen (app-rahmen/38)', () => {
 
 describe('Sessions in Feldern', () => {
   it('Terminal, Leseansicht und der Inhalt eines Feldes', () => {
-    view.dispatch({ type: 'split', edge: 'left', content: session('s1') })
+    void view.navigate({ type: 'split', edge: 'left', content: session('s1') })
     expect(view.terminalIds).toEqual(['s1'])
     expect(view.paneOfTerminal('s1')).toBe('p2')
     expect(view.paneOfSession('s1')).toBe('p2')
-    view.dispatch({ type: 'replace', pane: 'p2', content: session('s1', true) })
+    void view.navigate({ type: 'replace', pane: 'p2', content: session('s1', true) })
     expect(view.terminalIds).toEqual([])
     expect(view.paneOfTerminal('s1')).toBeUndefined()
     expect(view.paneOfSession('s1')).toBe('p2')
@@ -62,9 +62,9 @@ describe('Sessions in Feldern', () => {
   })
 
   it('gibt die Tastatur nur dem Terminal des aktiven Feldes', () => {
-    view.dispatch({ type: 'show', content: session('a') })
+    void view.navigate({ type: 'show', content: session('a') })
     expect(view.hasKeys('a')).toBe(true)
-    view.dispatch({ type: 'split', edge: 'right', content: session('b') })
+    void view.navigate({ type: 'split', edge: 'right', content: session('b') })
     expect(view.hasKeys('a')).toBe(false)
     expect(view.hasKeys('b')).toBe(true)
     view.activate('p1')
@@ -77,7 +77,7 @@ describe('Sessions in Feldern', () => {
 })
 
 describe('Teiler verschieben', () => {
-  beforeEach(() => view.dispatch({ type: 'split', edge: 'right', content: file('b.md') }))
+  beforeEach(() => void view.navigate({ type: 'split', edge: 'right', content: file('b.md') }))
   const none = (): number => 0
 
   it('beginnt jede Teilung bei 50/50 und verschiebt stufenlos', () => {
@@ -102,24 +102,24 @@ describe('Teiler verschieben', () => {
 
   it('beginnt nach ✕ und neuer Teilung wieder bei 50/50', () => {
     view.moveDivider([], 0, 30, none)
-    view.dispatch({ type: 'close', pane: 'p2' })
-    view.dispatch({ type: 'split', edge: 'left', content: file('c.md') })
+    void view.navigate({ type: 'close', pane: 'p2' })
+    void view.navigate({ type: 'split', edge: 'left', content: file('c.md') })
     expect(sharesOf(view.layout)).toEqual([50, 50])
   })
 
   it('behält das Verhältnis, wenn ein Feld etwas anderes zeigt', () => {
     view.moveDivider([], 0, 30, none)
-    view.dispatch({ type: 'replace', pane: 'p2', content: file('c.md') })
-    view.dispatch({ type: 'replace', pane: 'p2', content: session('s2') })
+    void view.navigate({ type: 'replace', pane: 'p2', content: file('c.md') })
+    void view.navigate({ type: 'replace', pane: 'p2', content: session('s2') })
     view.activate('p1')
     // Steht es schon im Feld, wird nur dieses aktiv.
-    view.dispatch({ type: 'open', content: session('s2'), edge: 'right' })
+    void view.navigate({ type: 'open', content: session('s2'), edge: 'right' })
     expect(view.activePane).toBe('p2')
     expect(sharesOf(view.layout)).toEqual([30, 70])
   })
 
   it('verschiebt ohne Teilung nichts', () => {
-    view.dispatch({ type: 'close', pane: 'p1' })
+    void view.navigate({ type: 'close', pane: 'p1' })
     view.moveDivider([], 0, 30, none)
     expect(view.layout?.root.kind).toBe('pane')
   })
@@ -135,63 +135,69 @@ describe('Teiler verschieben', () => {
 describe('was der Hauptbereich zeigt', () => {
   it('Raster, Listen, Features und Board unter dem Vollbild', () => {
     expect(view.activeFile).toBe('a.md')
-    view.dispatch({ type: 'board', feature: 'f' })
+    void view.navigate({ type: 'board', feature: 'f' })
     expect(view.workflowView).toBe('board')
-    view.dispatch({ type: 'leave' })
+    void view.navigate({ type: 'leave' })
     expect(view.view).toEqual({ kind: 'board', feature: 'f' })
-    view.dispatch({ type: 'list', kind: 'ended' })
-    expect(view.list).toBe('ended')
+    void view.navigate({ type: 'page', kind: 'ended' })
+    expect(view.page).toBe('ended')
     expect(view.workflowView).toBeUndefined()
-    view.dispatch({ type: 'starting' })
+    void view.navigate({ type: 'starting' })
     expect(view.newSessionShown).toBe(true)
     expect(view.activeTerminal).toBeUndefined()
     expect(view.panes).toEqual([])
   })
 
   it('Zurück und Vor: Dieselbe Teilung behält den Teiler, eine neue beginnt in der Mitte', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.moveDivider([], 0, 30, () => 0)
-    view.set(openView(file('x.md'), { side: 'right', content: file('y.md') }))
+    void view.navigate({ type: 'restore', view: openView(file('x.md'), { side: 'right', content: file('y.md') }) })
     expect(sharesOf(view.layout)).toEqual([30, 70])
-    view.set(openView(file('x.md')))
-    view.set(openView(file('x.md'), { side: 'right', content: file('y.md') }))
+    void view.navigate({ type: 'restore', view: openView(file('x.md')) })
+    void view.navigate({ type: 'restore', view: openView(file('x.md'), { side: 'right', content: file('y.md') }) })
     expect(sharesOf(view.layout)).toEqual([50, 50])
   })
 
   it('Zurück und Vor: Was schon in einem Feld steht, bleibt in diesem Feld; alles andere bekommt eine neue ID (app-rahmen/44)', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     // Der Eintrag kennt alte IDs: p1 zeigt dort etwas anderes, p9 gibt es nicht.
-    view.set({
-      kind: 'open',
-      layout: {
-        root: {
-          kind: 'split',
-          direction: 'column',
-          shares: [50, 50],
-          children: [
-            { kind: 'pane', id: 'p1', content: file('b.md') },
-            { kind: 'pane', id: 'p9', content: file('c.md') }
-          ]
-        },
-        active: 'p9'
+    void view.navigate({
+      type: 'restore',
+      view: {
+        kind: 'open',
+        layout: {
+          root: {
+            kind: 'split',
+            direction: 'column',
+            shares: [50, 50],
+            children: [
+              { kind: 'pane', id: 'p1', content: file('b.md') },
+              { kind: 'pane', id: 'p9', content: file('c.md') }
+            ]
+          },
+          active: 'p9'
+        }
       }
     })
     expect(ids()).toEqual(['p2', 'p3'])
     expect(view.contentOf('p2')).toEqual(file('b.md'))
     expect(view.activePane).toBe('p3')
     expect(view.restorations).toBe(1)
-    view.dispatch({ type: 'split', edge: 'right', content: file('y.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('y.md') })
     expect(ids()).toEqual(['p2', 'p3', 'p4'])
   })
 
   it('Zurück und Vor aus der Anordnung heraus behalten sie wie Zurück zum Raster; zurück kommt sie mit denselben Feldern (app-rahmen/44)', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.moveDivider([], 0, 30, () => 0)
     const shown = view.layout
-    view.set({ kind: 'grid' })
+    void view.navigate({ type: 'restore', view: { kind: 'grid' } })
     expect(view.view).toEqual({ kind: 'grid' })
     expect(view.parked).toBe(shown)
-    view.set(openView(file('a.md'), { side: 'right', content: file('b.md'), active: 'base' }))
+    void view.navigate({
+      type: 'restore',
+      view: openView(file('a.md'), { side: 'right', content: file('b.md'), active: 'base' })
+    })
     expect(view.parked).toBeUndefined()
     expect(ids()).toEqual(['p1', 'p2'])
     expect(view.activePane).toBe('p1')
@@ -199,16 +205,16 @@ describe('was der Hauptbereich zeigt', () => {
   })
 
   it('keine Grenze für die Zahl der Felder', () => {
-    for (let at = 0; at < 12; at++) view.dispatch({ type: 'split', edge: at % 2 ? 'bottom' : 'right' })
+    for (let at = 0; at < 12; at++) void view.navigate({ type: 'split', edge: at % 2 ? 'bottom' : 'right' })
     expect(view.panes).toHaveLength(13)
     expect(view.activePane).toBe('p13')
     expect(view.contentOf('p13')).toBeUndefined()
   })
 
   it('Session und Leseansicht des aktiven Feldes', () => {
-    view.dispatch({ type: 'show', content: session('a') })
+    void view.navigate({ type: 'show', content: session('a') })
     expect([view.activeTerminal, view.activeReading, view.activeFile]).toEqual(['a', undefined, undefined])
-    view.dispatch({ type: 'show', content: session('a', true) })
+    void view.navigate({ type: 'show', content: session('a', true) })
     expect([view.activeTerminal, view.activeReading]).toEqual([undefined, 'a'])
   })
 })
@@ -221,7 +227,7 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
   })
 
   it('vergrößert das aktive Feld und stellt es wieder her, ohne die Ansicht zu ändern', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     const before = view.view
     view.toggleMaximized()
     expect(view.maximized).toBe('p2')
@@ -233,13 +239,13 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
   })
 
   it('der Knopf eines anderen Feldes macht es zuerst aktiv', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized('p1')
     expect([view.maximized, view.activePane]).toEqual(['p1', 'p1'])
   })
 
   it('restore meldet, ob etwas vergrößert war', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized()
     expect(view.restore()).toBe(true)
     expect(view.maximized).toBeUndefined()
@@ -254,35 +260,35 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
       () => ({ type: 'leave' })
     ]
     for (const event of events) {
-      view.dispatch({ type: 'show', content: file('a.md') })
-      view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+      void view.navigate({ type: 'show', content: file('a.md') })
+      void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
       view.toggleMaximized()
       expect(view.maximized).toBeDefined()
-      view.dispatch(event())
+      void view.navigate(event())
       expect(view.maximized).toBeUndefined()
     }
   })
 
   it('die Datei des vergrößerten Feldes noch einmal öffnen lässt es vergrößert', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized()
-    view.dispatch({ type: 'open', content: file('b.md'), edge: 'right' })
+    void view.navigate({ type: 'open', content: file('b.md'), edge: 'right' })
     expect(view.maximized).toBe('p2')
   })
 
   it('eine andere Datei bekommt ein neues Feld: Das Vergrößern endet (terminal/35)', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized()
-    view.dispatch({ type: 'open', content: file('c.md'), edge: 'right' })
+    void view.navigate({ type: 'open', content: file('c.md'), edge: 'right' })
     expect(view.maximized).toBeUndefined()
     expect(view.activeFile).toBe('c.md')
     expect(view.panes).toHaveLength(3)
   })
 
   it('Zurück und Vor heben es auf', () => {
-    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized()
-    view.set(view.view)
+    void view.navigate({ type: 'restore', view: view.view })
     expect(view.maximized).toBeUndefined()
   })
 })

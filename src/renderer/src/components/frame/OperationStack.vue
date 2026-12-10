@@ -10,8 +10,8 @@ import { stopPhaseLabel } from '../../sessions/status'
 import { useStartupStore } from '../../stores/startup'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
-import AppIcon from './AppIcon.vue'
-import LoadingNotice from './LoadingNotice.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 
 const notices = useNoticesStore()
 

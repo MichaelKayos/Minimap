@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { SeedEntry, SessionTemplate, TemplateFileOrigin } from '../../../../../../src/shared/workflow/templates'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import ConfigTemplatesTab from '../../../../../../src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { SeedEntry, SessionTemplate, TemplateFileOrigin } from '@src/shared/workflow/templates'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import ConfigTemplatesTab from '@src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
 import { seedWorkflow, settle, templateFile } from './test-support'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 
 type Workflow = ReturnType<typeof seedWorkflow>['workflow']
 
@@ -15,7 +16,7 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
   let counter = 0
   const publish = (): void => {
     const of = (origin: TemplateFileOrigin) => [...files.values()].filter((file) => file.origin === origin)
-    workflow.templateLists = { repo: of('repo'), local: of('local'), invalid: [] }
+    useWorkflowTemplatesStore().templateLists = { repo: of('repo'), local: of('local'), invalid: [] }
   }
   publish()
   return {
@@ -69,7 +70,7 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
         for (const entry of entries) {
           if (entry.action === 'create')
             files.set(`${origin}:${entry.id}`, {
-              ...workflow.builtinTemplates.find(({ id }) => id === entry.id)!,
+              ...useWorkflowTemplatesStore().builtinTemplates.find(({ id }) => id === entry.id)!,
               origin,
               hash: `h${++counter}`
             })
@@ -82,7 +83,7 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
 }
 
 function planOf(workflow: Workflow, files: Map<string, SessionTemplate>, origin: TemplateFileOrigin): SeedEntry[] {
-  return workflow.builtinTemplates.map(
+  return useWorkflowTemplatesStore().builtinTemplates.map(
     ({ id }) =>
       (files.has(`${origin}:${id}`) ? { id, action: 'skip', reason: 'exists' } : { id, action: 'create' }) as SeedEntry
   )
@@ -156,8 +157,8 @@ describe('ConfigTemplatesTab: Liste', () => {
   })
 
   it('nennt Dateien, die nicht taugen', async () => {
-    const { wrapper, workflow } = mountTab()
-    workflow.templateLists = {
+    const { wrapper } = mountTab()
+    useWorkflowTemplatesStore().templateLists = {
       repo: [],
       local: [],
       invalid: [
@@ -268,7 +269,7 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
   })
 
   it('legt bei „Ja“ erst die Vorlage, dann die Vorgaben am selben Ort an und meldet die Zahl', async () => {
-    const { wrapper, api, files, workflow } = mountTab()
+    const { wrapper, api, files } = mountTab()
     await startNewTemplate(wrapper, 'Mein Check')
     await prompt(wrapper).setValue('Prüfe {{ticket}}.')
     await wrapper.vm.save()
@@ -277,7 +278,7 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     await settle()
     expect(api.workflow.saveTemplate).toHaveBeenCalledTimes(1)
     expect(api.workflow.seedTemplates).toHaveBeenCalledWith({ origin: 'repo' })
-    const seeded = workflow.builtinTemplates.length
+    const seeded = useWorkflowTemplatesStore().builtinTemplates.length
     expect(files.size).toBe(seeded + 1)
     expect(files.has('repo:mein-check')).toBe(true)
     expect(wrapper.get('.saved-note').text()).toMatch(/^Vorlage „Mein Check“ gespeichert\. \d+ Vorlagen angelegt/)

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import LinkTicketDialog from '../../../../../../src/renderer/src/components/workflow/LinkTicketDialog.vue'
+import { feature, ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import LinkTicketDialog from '@src/renderer/src/components/workflow/LinkTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 
 const t = (featureId: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>
   ticket({
@@ -19,28 +20,42 @@ function mountDialog(
     t('alpha', '01', { sessions: ['s-1'] }),
     t('beta', '01', { status: 'needs-triage' }),
     t('alpha', '03', { status: 'resolved' })
-  ]
+  ],
+  features = [feature({ id: 'alpha', title: 'Alpha' }), feature({ id: 'beta', title: 'Beta' })]
 ) {
-  const seeded = seedWorkflow({
-    snapshot: { features: [feature({ id: 'alpha', title: 'Alpha' }), feature({ id: 'beta', title: 'Beta' })], tickets }
-  })
-  const link = vi.spyOn(seeded.workflow, 'linkSession').mockResolvedValue(true)
+  const seeded = seedWorkflow({ snapshot: { features, tickets } })
+  const writes = useWorkflowWritesStore(seeded.pinia)
+  const link = vi.spyOn(writes, 'linkSession').mockResolvedValue(true)
+  const linkFeature = vi.spyOn(writes, 'linkFeatureSession').mockResolvedValue(true)
   const mounted = mountWithApp(LinkTicketDialog, { props: { sessionId: 's-1' }, pinia: seeded.pinia, attach: true })
-  return { ...mounted, ...seeded, link }
+  return { ...mounted, ...seeded, link, linkFeature }
 }
 
 const picks = (wrapper: ReturnType<typeof mountDialog>['wrapper']) =>
   wrapper.findAll('button.pick').map((b) => b.text())
 
 describe('LinkTicketDialog', () => {
-  it('zeigt die offenen Tickets nach Feature gruppiert, ohne die der Session und ohne geschlossene', () => {
+  it('zeigt je Feature das Feature selbst und die offenen Tickets, ohne die der Session und ohne geschlossene', () => {
     const { wrapper } = mountDialog()
-    expect(wrapper.get('h1').text()).toBe('Mit Ticket verknüpfen')
+    expect(wrapper.get('h1').text()).toBe('Mit Ticket oder Feature verknüpfen')
     expect(wrapper.findAll('section.group h2').map((h) => h.text())).toEqual(['Alpha', 'Beta'])
-    expect(picks(wrapper)).toHaveLength(2)
-    expect(picks(wrapper)[0]).toContain('#02')
-    expect(picks(wrapper)[0]).toContain('Titel 02')
-    expect(picks(wrapper)[1]).toContain('#01')
+    expect(picks(wrapper)).toHaveLength(4)
+    expect(picks(wrapper)[0]).toBe('Feature selbst')
+    expect(wrapper.findAll('button.pick')[0]!.attributes('aria-label')).toBe('Mit Feature Alpha verknüpfen')
+    expect(picks(wrapper)[1]).toContain('#02')
+    expect(picks(wrapper)[1]).toContain('Titel 02')
+    expect(picks(wrapper)[2]).toBe('Feature selbst')
+    expect(picks(wrapper)[3]).toContain('#01')
+    wrapper.unmount()
+  })
+
+  it('verknüpft mit dem Feature selbst (sessions/51)', async () => {
+    const { wrapper, link, linkFeature } = mountDialog()
+    await wrapper.findAll('button.pick')[2]!.trigger('click')
+    await settle()
+    expect(linkFeature).toHaveBeenCalledWith('beta', 's-1')
+    expect(link).not.toHaveBeenCalled()
+    expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
   })
 
@@ -49,20 +64,26 @@ describe('LinkTicketDialog', () => {
     await wrapper.get('input.filter').setValue('titel 02')
     expect(picks(wrapper)).toHaveLength(1)
     await wrapper.get('input.filter').setValue('xyz')
-    expect(wrapper.get('.empty').text()).toBe('Kein Ticket passt zu „xyz“.')
+    expect(wrapper.get('.empty').text()).toBe('Nichts passt zu „xyz“.')
     wrapper.unmount()
   })
 
-  it('sagt ohne offene Tickets „keine“ und zeigt keinen Filter', () => {
+  it('bietet ohne offene Tickets die Features selbst an', () => {
     const { wrapper } = mountDialog([t('alpha', '01', { status: 'resolved' })])
+    expect(picks(wrapper)).toEqual(['Feature selbst', 'Feature selbst'])
+    wrapper.unmount()
+  })
+
+  it('sagt ohne laufendes Feature „keines“ und zeigt keinen Filter', () => {
+    const { wrapper } = mountDialog([], [feature({ id: 'alt', title: 'Alt', sunset: true })])
     expect(wrapper.find('input.filter').exists()).toBe(false)
-    expect(wrapper.get('.empty').text()).toBeTruthy()
+    expect(wrapper.get('.empty').text()).toBe('Kein laufendes Feature in diesem Ordner.')
     wrapper.unmount()
   })
 
   it('verknüpft mit einem Klick und schließt', async () => {
     const { wrapper, link } = mountDialog()
-    await wrapper.findAll('button.pick')[1]!.trigger('click')
+    await wrapper.findAll('button.pick')[3]!.trigger('click')
     await settle()
     expect(link).toHaveBeenCalledWith('.scratch/beta/issues/01-x.md', 's-1')
     expect(wrapper.emitted('close')).toHaveLength(1)
@@ -70,8 +91,12 @@ describe('LinkTicketDialog', () => {
   })
 
   it('nimmt mit Enter im Filter den ersten Treffer (Abschicken des Formulars)', async () => {
-    const { wrapper, link } = mountDialog()
+    const { wrapper, link, linkFeature } = mountDialog()
     await wrapper.get('input.filter').setValue('beta')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(linkFeature).toHaveBeenCalledWith('beta', 's-1')
+    await wrapper.get('input.filter').setValue('#01')
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(link).toHaveBeenCalledWith('.scratch/beta/issues/01-x.md', 's-1')
@@ -81,7 +106,7 @@ describe('LinkTicketDialog', () => {
   it('schließt auch, wenn das Verknüpfen nicht gelingt (der Store meldet es am Ticket)', async () => {
     const { wrapper, link } = mountDialog()
     link.mockResolvedValue(false)
-    await wrapper.findAll('button.pick')[0]!.trigger('click')
+    await wrapper.findAll('button.pick')[1]!.trigger('click')
     await settle()
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()

@@ -3,7 +3,8 @@
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardColumnSelect from './BoardColumnSelect.vue'
 import BoardDescription from './BoardDescription.vue'
 import BoardHint from './BoardHint.vue'
@@ -11,23 +12,24 @@ import BoardStageDot from './BoardStageDot.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, type BoardColumn, type Hint } from './board-view'
+import { canWorkOn, hintsOf, type BoardColumn, type Hint } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 defineProps<{ rows: { ticket: Ticket; column: BoardColumn }[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
 
 const rowClass = (ticket: Ticket, column: BoardColumn): Record<string, boolean> => ({
-  selected: ticket.path === workflow.ticketPath,
+  selected: ticket.path === board.ticketPath,
   archive: column.archive,
   done: isClosed(ticket) || isArchived(ticket),
-  'needs-you': workflow.sessionState(ticket) === 'needs-you'
+  'needs-you': boardSessions.sessionState(ticket) === 'needs-you'
 })
 const hints = (ticket: Ticket): Hint[] => hintsOf(ticket, t.value.workflow.board)
 /** Verschieben nur, wo sich am Ticket arbeiten lässt, und nie aus dem Archiv. */
-const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(ticket, workflow.feature) && !column.archive
+const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(ticket, board.feature) && !column.archive
 </script>
 
 <template>
@@ -64,7 +66,7 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
         </td>
         <td class="state-cell">
           <div class="row-state">
-            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, workflow.tickets)" />
+            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, board.tickets)" />
           </div>
         </td>
       </tr>

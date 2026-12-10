@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, provide, ref } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import type { CanvasNode as CanvasNodeRecord } from '../../../../../../src/shared/canvas/model'
-import type { FilePreview } from '../../../../../../src/shared/explorer'
-import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/composables/use-canvas-context'
-import CanvasNode from '../../../../../../src/renderer/src/components/canvas/CanvasNode.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CanvasNode as CanvasNodeRecord } from '@src/shared/canvas/model'
+import type { FilePreview } from '@src/shared/explorer'
+import { canvasContextKey, type CanvasContext } from '@src/renderer/src/composables/use-canvas-context'
+import CanvasNode from '@src/renderer/src/components/canvas/CanvasNode.vue'
 
 // Vue Flow braucht seinen Speicher und eine Fläche; hier genügen Platzhalter, die ihre Eigenschaften zeigen.
 vi.mock('@xyflow/vue', async () => {

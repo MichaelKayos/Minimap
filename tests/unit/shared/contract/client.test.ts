@@ -1,8 +1,8 @@
 import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { contract } from '../../../../src/shared/contract'
-import { apiOf, connect, createApi, type Transport } from '../../../../src/shared/contract/client'
-import { event, message, none, request, nothing } from '../../../../src/shared/contract/define'
+import { contract } from '@src/shared/contract'
+import { apiOf, connect, createApi, type Transport } from '@src/shared/contract/client'
+import { event, message, none, request, nothing } from '@src/shared/contract/define'
 import { createFakeTransport } from '../../../support/fake-transport'
 
 /** Ein Transport wie das Preload-Skript, ohne Electron. `emit` spielt den Hauptprozess. */

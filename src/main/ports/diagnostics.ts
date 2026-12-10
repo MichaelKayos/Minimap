@@ -5,6 +5,10 @@
 import type { PlatformId } from './host-platform'
 
 export interface Diagnostics {
+  /** Der Ordner der Absturzberichte von Chromium (technik/183). */
+  crashFolder(): string
+  /** Schaltet die Absturzberichte ein, nur lokal, ohne Ziel zum Hochladen; vor `ready`. */
+  startCrashReports(): void
   /** Der Ordner der Aufzeichnungen. */
   diagnosticFolder(): string
   /** Läuft gerade eine Aufzeichnung? */

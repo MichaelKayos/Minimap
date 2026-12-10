@@ -1,15 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createFakeApi } from '../../../fake-api'
-import { de } from '../../../../../src/shared/i18n/de'
-import { en } from '../../../../../src/shared/i18n/en'
-import {
-  currentLanguage,
-  currentLocale,
-  followLanguage,
-  m,
-  setLanguage
-} from '../../../../../src/renderer/src/composables/use-i18n'
+import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
+import { currentLanguage, currentLocale, followLanguage, m, setLanguage } from '@src/renderer/src/composables/use-i18n'
 
 describe('setLanguage', () => {
   it('schaltet die Texte und das Gebietsschema um', () => {

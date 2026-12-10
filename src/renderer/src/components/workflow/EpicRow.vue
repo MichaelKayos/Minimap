@@ -11,15 +11,21 @@ import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
 import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems, type MenuItem } from '../../shell/menu-items'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import ContextMenu from '../frame/ContextMenu.vue'
+import { toMenuItems, type MenuItem } from '../../menus/menu-items'
+import { useOverlaysStore } from '../../stores/overlays'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import AppIcon from '../ui/AppIcon.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 
 const menu = ref<{ id: number; x: number; y: number }>()
@@ -29,14 +35,14 @@ let menuOpener: HTMLElement | undefined
 const label = computed(() => t.value.workflow.features.epics.menu.label(props.card.title))
 const items = computed<MenuItem[]>(() => {
   const id = props.card.id
-  const state: EpicMenuState = { configured: !!workflow.config, listed: props.card.listed }
+  const state: EpicMenuState = { configured: !!board.config, listed: props.card.listed }
   return toMenuItems(menuEntries(epicMenuCommands, t.value, state, api.host.id), {
-    'epic-open': () => workflow.showEpic(id),
-    'epic-register': () => (workflow.epicDialog = { kind: 'register', id }),
-    'epic-new-feature': () => workflow.openNewFeature(id),
-    'epic-assign': () => (workflow.epicDialog = { kind: 'assign', id }),
-    'epic-edit': () => (workflow.epicDialog = { kind: 'edit', id }),
-    'epic-delete': () => (workflow.epicDialog = { kind: 'delete', id })
+    'epic-open': () => navigation.showEpic(id),
+    'epic-register': () => workflowDialogs.openEpic({ kind: 'register', id }),
+    'epic-new-feature': () => workflowDialogs.openNewFeature(id),
+    'epic-assign': () => workflowDialogs.openEpic({ kind: 'assign', id }),
+    'epic-edit': () => workflowDialogs.openEpic({ kind: 'edit', id }),
+    'epic-delete': () => workflowDialogs.openEpic({ kind: 'delete', id })
   })
 })
 
@@ -64,7 +70,7 @@ function close(restoreFocus: boolean): void {
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
   if (restoreFocus)
     void nextTick(() => {
-      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
+      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
     })
 }
 </script>
@@ -75,7 +81,7 @@ function close(restoreFocus: boolean): void {
       :card="card"
       :compact="compact"
       :class="{ 'menu-open': !!menu }"
-      @click="workflow.showEpic(card.id)"
+      @click="navigation.showEpic(card.id)"
       @contextmenu.prevent="show($event.clientX, $event.clientY, $event.currentTarget)"
       @keydown="fromKeyboard"
     />

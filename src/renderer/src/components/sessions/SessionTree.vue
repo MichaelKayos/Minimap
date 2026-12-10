@@ -3,19 +3,21 @@
  * Der Reiter „Sessions“ der Seitenleiste (sessions/42): ein Feld „Session
  * suchen“ und darunter die Sessions des Ordners als Baum. Zeilen zeigen nur
  * den Status-Punkt; das Wort steht im `aria-label` und im Tooltip. Ein Klick
- * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü. Ganz
- * unten stehen die Shells des Fensters unter „Terminals“ (terminal/45); ein
- * Klick öffnet sie wie ihre Kachel.
+ * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü.
+ * Eine Session ohne Ticket und Feature lässt sich auf eine Feature- oder
+ * Ticket-Zeile ziehen und hängt danach dort (sessions/51). Ganz unten stehen
+ * die Shells des Fensters unter „Terminals“ (terminal/45); ein Klick öffnet
+ * sie wie ihre Kachel.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
-import { toMenuItems, type MenuItem } from '../../shell/menu-items'
+import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useMessages } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
-import { reportError } from '../../shell/report-error'
-import { readableError } from '../../shell/readable-error'
+import { reportError } from '../../errors/report-error'
+import { readableError } from '../../errors/readable-error'
 import {
   ancestorKeys,
   carriedKeys,
@@ -45,12 +47,14 @@ import { useSessionMenuStore } from '../../stores/session-menu'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import { startSessionDrag } from '../../explorer/file-drag'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useTreeLinkDrag } from '../../composables/use-tree-link-drag'
+import { linkableRow } from '../../sessions/session-tree-link'
+import AppIcon from '../ui/AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
-import ContextMenu from '../frame/ContextMenu.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
@@ -75,8 +79,9 @@ const notices = useNoticesStore()
 const sessionMenu = useSessionMenuStore()
 /** Neue Session und Fortsetzen sind aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const drag = useDragStore()
+const linkDrag = useTreeLinkDrag()
 const mainView = useViewStore()
 const t = useMessages()
 const now = useNow()
@@ -100,8 +105,8 @@ const nodes = computed(() =>
   sessionTree<Session>(
     {
       sessions: store.sessions ?? [],
-      tickets: workflow.tickets,
-      features: workflow.features,
+      tickets: board.tickets,
+      features: board.features,
       titleOf,
       shells: shells.shells.map(({ id, state }) => ({ id, title: shells.titleOf(id), ended: state !== 'open' })),
       query: query.value,
@@ -197,15 +202,30 @@ function draggableSession(row: TreeRow): boolean {
   return canOpen(session) || terminals.openIds.includes(session.id)
 }
 
-/** Nur Sessions tragen das Attribut; Überschriften nicht. */
-const draggableRow = (row: TreeRow): boolean | undefined => (sessionOf(row.node) ? draggableSession(row) : undefined)
+/** Zum Verknüpfen ziehbar: eine Session ohne Ticket und Feature, die in keinem Feld steht (sessions/51). */
+const linkableSession = (row: TreeRow): boolean => linkableRow(row) && !inFieldRow(row)
+
+/** Nur Sessions tragen das Attribut; Überschriften nicht. Ziehbar an den Rand eines Feldes oder zum Verknüpfen. */
+const draggableRow = (row: TreeRow): boolean | undefined =>
+  sessionOf(row.node) ? draggableSession(row) || linkableSession(row) : undefined
 
 function dragStarted(row: TreeRow, event: DragEvent): void {
   const session = sessionOf(row.node)
-  if (!session || !draggableSession(row) || !event.dataTransfer) return event.preventDefault()
+  if (!session || !event.dataTransfer) return event.preventDefault()
+  const toEdge = draggableSession(row)
+  const toLink = linkableSession(row) && linkDrag.start(row, event.dataTransfer)
+  if (!toEdge && !toLink) return event.preventDefault()
   hideTip()
-  startSessionDrag(event.dataTransfer, session.id)
-  drag.treeSessionDragStarted()
+  if (toEdge) {
+    startSessionDrag(event.dataTransfer, session.id)
+    drag.treeSessionDragStarted()
+  }
+  event.dataTransfer.effectAllowed = toEdge && toLink ? 'linkMove' : toEdge ? 'move' : 'link'
+}
+
+function dragEnded(): void {
+  linkDrag.end()
+  drag.fileDragEnded()
 }
 
 function sessionLabel(session: Session, title: string): string {
@@ -691,12 +711,16 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :aria-label="labelOf(row)"
             :title="shellTip(row)"
             :aria-describedby="describedBy(row)"
+            :class="{ 'drop-target': row.node.key === linkDrag.dropKey.value }"
             @open-ticket="emit('open-ticket', $event)"
             @click="clicked(row, $event)"
             @contextmenu.prevent="showMenu(row, $event.clientX, $event.clientY)"
             @mouseenter="scheduleTip(row, $event.currentTarget as HTMLElement)"
             @dragstart="dragStarted(row, $event)"
-            @dragend="drag.fileDragEnded()"
+            @dragend="dragEnded"
+            @dragover="linkDrag.over(row, $event)"
+            @dragleave="linkDrag.leave(row)"
+            @drop="linkDrag.drop(row, $event)"
             @focus="focusedRow(row, $event)"
             @blur="hideTip"
           />
@@ -764,6 +788,13 @@ ul {
   margin: 0;
   padding: 0 8px 8px;
   list-style: none;
+}
+
+/* Eine Feature- oder Ticket-Zeile, die die gezogene Session aufnähme. */
+.drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--selected);
 }
 
 .row-error {

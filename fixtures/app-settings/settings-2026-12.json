@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "language": "en",
+  "autoSave": true,
+  "sidebarWidth": 320,
+  "sidebarCollapsed": true,
+  "sidebarTabs": { "/projekte/a": "sessions", "C:\\Projekte\\b": "explorer" },
+  "backlogCollapsed": { "/projekte/a": ["epics", "loose"], "C:\\Projekte\\b": [] },
+  "workflowOpenOnly": true,
+  "workflowLayout": "list",
+  "workflowTicketSession": false,
+  "workflowBugSession": true,
+  "setupHintDismissed": ["/projekte/a"],
+  "setupOffered": ["/projekte/a", "C:\\Projekte\\b"],
+  "setupAutoOffer": false
+}

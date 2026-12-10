@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
+import type { Session } from '@src/shared/session'
 
 import { fakeSystemHost } from '../../fake-system-host'
+import { session as buildSession } from '@tests/unit/builders'
 
 const windows = {
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
@@ -23,12 +24,12 @@ const stop = vi.hoisted(() => ({
   runningOf: vi.fn(),
   stopRunning: vi.fn()
 }))
-vi.mock('../../../../src/main/quit/stop', () => stop)
+vi.mock('@src/main/quit/stop', () => stop)
 
-const { mayQuit } = await import('../../../../src/main/quit/quit')
+const { mayQuit } = await import('@src/main/quit/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
-  ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session
+  buildSession({ id, status: 'running', location: 'background', ...over })
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -122,6 +123,22 @@ describe('Die Rückfrage beim Beenden der App', () => {
       [4, undefined],
       [9, undefined]
     ])
+  })
+
+  it('nennt den Grund aus dem Ergebnis eines gescheiterten Beendens in der Meldung (sessions/50)', async () => {
+    sessions = [running('a', { title: 'Entwurf' } as never), running('b')]
+    question.askQuit.mockResolvedValue('stop')
+    stop.runningOf.mockImplementation(async (_deps: unknown, id: string) => ({ id }))
+    const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+    stop.stopRunning.mockImplementation(async (_deps: unknown, id: string) =>
+      id === 'a' ? { ok: false, failure: { kind: 'busy', message } } : { ok: true, stopped: true }
+    )
+    expect(await ask()).toBe(false)
+    expect(stop.stopRunning).toHaveBeenCalledTimes(2)
+    expect(host.dialog.message).toHaveBeenCalledOnce()
+    const [, notice] = vi.mocked(host.dialog.message).mock.calls[0]!
+    expect(notice.detail).toContain(message)
+    expect(notice.detail).toContain('Entwurf')
   })
 
   it('fragt zuerst jedes Fenster nach ungespeicherten Änderungen; „nein“ lässt die Sessions in Ruhe', async () => {

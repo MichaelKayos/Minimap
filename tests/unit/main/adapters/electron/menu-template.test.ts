@@ -1,10 +1,10 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { messagesFor, type Language } from '../../../../../src/shared/i18n'
-import { appMenuCommands } from '../../../../../src/shared/app-menu-commands'
-import { menuTemplate } from '../../../../../src/main/adapters/electron/menu-template'
-import type { MenuActions, MenuState } from '../../../../../src/main/ports/menu-host'
-import type { Page } from '../../../../../src/main/ports/page'
+import { messagesFor, type Language } from '@src/shared/i18n'
+import { appMenuCommands } from '@src/shared/app-menu-commands'
+import { menuTemplate } from '@src/main/adapters/electron/menu-template'
+import type { MenuActions, MenuState } from '@src/main/ports/menu-host'
+import type { Page } from '@src/main/ports/page'
 
 /** Die Seite des Fensters, in dem geklickt wurde; ohne Fenster keine. */
 const clickedPage = { id: 7 } as Page
@@ -12,26 +12,14 @@ const clickedPage = { id: 7 } as Page
 /** Die Seite zum Fenster des Klicks, wie `pageOfWindow` in `windows.ts`. */
 const pageOf = (window: unknown): Page | null => (window ? clickedPage : null)
 
-const actions: MenuActions = {
-  newSession: vi.fn(),
-  newSessionDialog: vi.fn(),
-  newTerminal: vi.fn(),
-  fileSearch: vi.fn(),
-  openFolder: vi.fn(),
-  setup: vi.fn(),
-  save: vi.fn(),
-  toggleSidebar: vi.fn(),
-  setAutoSave: vi.fn(),
-  go: vi.fn(),
-  startPage: vi.fn(),
-  startDiagnostics: vi.fn(),
-  stopDiagnostics: vi.fn(),
-  openDiagnosticFolder: vi.fn(),
-  about: vi.fn(),
-  openLogFolder: vi.fn(),
-  setLanguage: vi.fn(),
-  zoom: vi.fn()
-}
+const actions = {
+  toWindow: vi.fn(),
+  run: vi.fn(),
+  setLanguage: vi.fn()
+} satisfies MenuActions
+
+/** Ohne Fenster beim Klick: keine Seite, kein Häkchen. */
+const noPage = { page: null, checked: false }
 
 const state = (language: Language, rest: Partial<MenuState> = {}): MenuState => ({
   messages: messagesFor(language),
@@ -82,9 +70,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Projekt einrichten …', undefined],
       ['Speichern', `${mod}+S`],
       ['Startseite', undefined],
-      ['Originalgröße', 'CommandOrControl+0'],
-      ['Vergrößern', 'CommandOrControl+Plus'],
-      ['Verkleinern', 'CommandOrControl+-'],
+      ['Originalgröße', `${mod}+0`],
+      ['Vergrößern', `${mod}+Plus`],
+      ['Verkleinern', `${mod}+-`],
       ['Zurück zu den Sessions', `${mod}+Shift+G`],
       ['Feature Backlog', `${mod}+Shift+F`],
       ['Explorer', `${mod}+Shift+E`],
@@ -102,7 +90,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
-      ['Diagnoseordner öffnen', undefined]
+      ['Diagnoseordner öffnen', undefined],
+      ['Absturzberichte-Ordner öffnen', undefined],
+      ['Entwicklerwerkzeuge öffnen', undefined]
     ])
   })
 
@@ -139,20 +129,34 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     const entry = all.find((item) => item.id === 'new-terminal')!
     expect(entry.registerAccelerator).toBe(false)
     entry.click!(undefined as never, {} as never, undefined as never)
-    expect(actions.newTerminal).toHaveBeenCalledWith(clickedPage)
+    expect(actions.toWindow).toHaveBeenCalledWith({ page: clickedPage, checked: false }, 'new-terminal')
   })
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
     all.find((item) => item.label === 'Rechts teilen')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'splitRight')
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'go-splitRight')
     all.find((item) => item.label === 'Unten teilen')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'splitDown')
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'go-splitDown')
     all.find((item) => item.label === 'Feld rechts')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'paneRight')
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'go-paneRight')
     all.find((item) => item.label === 'Feld schließen')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'closePane')
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'go-closePane')
     all.find((item) => item.label === 'Feature Backlog')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'features')
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'go-features')
+  })
+
+  it('schickt jeden Befehl mit `window` im Register ans Fenster, die übrigen führt der Hauptprozess aus', () => {
+    for (const item of all.filter(({ id }) => id && id in appMenuCommands && id !== 'language')) {
+      actions.toWindow.mockClear()
+      actions.run.mockClear()
+      item.click!(undefined as never, undefined, undefined as never)
+      const toWindow = (appMenuCommands as Record<string, { window?: true }>)[item.id!]!.window === true
+      expect([item.id, actions.toWindow.mock.calls.length, actions.run.mock.calls.length]).toEqual([
+        item.id,
+        toWindow ? 1 : 0,
+        toWindow ? 0 : 1
+      ])
+    }
   })
 
   it('schaltet „Automatisch speichern“ und zeigt den Stand', () => {
@@ -161,9 +165,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(toggle(false)).toMatchObject({ type: 'checkbox', checked: false, label: 'Automatisch speichern' })
     expect(toggle(true).checked).toBe(true)
     toggle(false).click!({ checked: true } as never, undefined, undefined as never)
-    expect(actions.setAutoSave).toHaveBeenCalledWith(true)
+    expect(actions.run).toHaveBeenCalledWith({ page: null, checked: true }, 'auto-save')
     all.find((item) => item.id === 'save')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.save).toHaveBeenCalledWith(null)
+    expect(actions.toWindow).toHaveBeenCalledWith(noPage, 'save')
   })
 
   it('zeigt „Ansicht → Seitenleiste“ mit Häkchen, solange sie zu sehen ist, und fragt das Fenster (app-rahmen/31)', () => {
@@ -178,19 +182,15 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     ).toBe('Sidebar')
     const window = {} as never
     item(false).click!({ checked: false } as never, window, undefined as never)
-    expect(actions.toggleSidebar).toHaveBeenCalledWith(clickedPage)
+    expect(actions.toWindow).toHaveBeenCalledWith({ page: clickedPage, checked: false }, 'sidebar-toggle')
   })
 
   it('zoomt über eigene Einträge statt Rollen, damit die Fensterknöpfe mitgehen (app-rahmen/28)', () => {
     const zoom = all.filter((item) => item.id?.startsWith('zoom-'))
     expect(zoom.map((item) => item.role)).toEqual([undefined, undefined, undefined])
-    for (const [id, step] of [
-      ['zoom-in', 'in'],
-      ['zoom-out', 'out'],
-      ['zoom-reset', 'reset']
-    ] as const) {
+    for (const id of ['zoom-in', 'zoom-out', 'zoom-reset']) {
       all.find((item) => item.id === id)!.click!(undefined as never, undefined, undefined as never)
-      expect(actions.zoom).toHaveBeenLastCalledWith(null, step)
+      expect(actions.run).toHaveBeenLastCalledWith(noPage, id)
     }
   })
 
@@ -241,6 +241,20 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     expect(roles.filter((role) => role === 'reload' || role === 'forceReload' || role === 'toggleDevTools')).toEqual([])
   })
 
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'öffnet paketiert die Entwicklerwerkzeuge nur über „Diagnose“, ohne Kürzel (%s, technik/182)',
+    (host) => {
+      const all = items(menuTemplate(host, actions, state('de', { packaged: true }), pageOf))
+      const devTools = all.filter((item) => item.role === 'toggleDevTools' || item.id === 'diagnostics-devtools')
+      expect(devTools).toEqual([
+        expect.objectContaining({ id: 'diagnostics-devtools', label: 'Entwicklerwerkzeuge öffnen' })
+      ])
+      expect(devTools[0]!.accelerator).toBeUndefined()
+      devTools[0]!.click!(undefined as never, undefined, undefined as never)
+      expect(actions.run).toHaveBeenCalledWith(noPage, 'diagnostics-devtools')
+    }
+  )
+
   it('hat unter Windows eine Hilfe mit „Über Minimap“, Protokoll und Diagnose', () => {
     const help = menuTemplate('win32', actions, state('de'), pageOf).find((item) => item.role === 'help')!
     expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
@@ -250,10 +264,12 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
       '—',
       'Performance-Aufzeichnung starten',
       'Aufzeichnung speichern',
-      'Diagnoseordner öffnen'
+      'Diagnoseordner öffnen',
+      'Absturzberichte-Ordner öffnen',
+      'Entwicklerwerkzeuge öffnen'
     ])
     ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.about).toHaveBeenCalled()
+    expect(actions.run).toHaveBeenCalledWith(noPage, 'about')
     // Unter macOS steht „Über Minimap“ im App-Menü, nicht doppelt.
     expect(labels('darwin').filter((label) => label === 'Über Minimap')).toHaveLength(1)
   })

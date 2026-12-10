@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
 /**
@@ -13,7 +13,6 @@ import { useViewStore } from './view'
 export const useEntryMenuStore = defineStore('entryMenu', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
-  const terminals = useTerminalsStore()
   /**
    * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
    * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
@@ -85,10 +84,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(
-      files.map((file) => file.path),
-      files.map((file) => file.mention).join(' ')
-    )
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -111,26 +111,23 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    terminals.showFileBeside(path, edge)
+    view.showFileBeside(path, edge)
   }
 
   /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
   function entryActivateChosen(path: string): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    void terminals.showFile(path)
+    void view.showFile(path)
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
-    api.explorer.onActivateChosen(entryActivateChosen)
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
-  }
+  ])
 
   return {
     insertText,

@@ -66,11 +66,11 @@ export function attachIdFrom(value: unknown): AttachId | undefined {
 
 // --- Lesen der Ausgabe ------------------------------------------------------
 
-/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg. */
-export function parseAgents(output: string, text: Messages): ListedAgent[] {
+/** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg; ihre Zahl steht dabei (für das Protokoll, ohne Inhalt). */
+export function readAgents(output: string, text: Messages): { agents: ListedAgent[]; unreadable: number } {
   const data: unknown = JSON.parse(output)
   if (!Array.isArray(data)) throw new Error(text.failures.common.agentsNoList)
-  return data.flatMap((entry: unknown): ListedAgent[] => {
+  const agents = data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
     const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<
       string,
@@ -92,6 +92,12 @@ export function parseAgents(output: string, text: Messages): ListedAgent[] {
       }
     ]
   })
+  return { agents, unreadable: data.length - agents.length }
+}
+
+/** Die Zahl aus der Ausgabe von `claude --version` (`2.1.341 (Claude Code)`), sonst nichts. */
+export function versionOf(output: string): string | undefined {
+  return /^\s*(\d+\.\d+\.\d+[\w.+-]*)/.exec(output)?.[1]
 }
 
 /** Ob `claude agents --json` eine Liste geliefert hat. */

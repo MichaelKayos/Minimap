@@ -2,16 +2,16 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
-import type { TerminalExit } from '../../../../../src/shared/terminal'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
-import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { paneNumber } from '../../../../../src/shared/pane'
-import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
-import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
+import type { ResumeSessionResult, Session } from '@src/shared/session'
+import type { TerminalExit } from '@src/shared/terminal'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { paneNumber } from '@src/shared/pane'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
@@ -228,12 +228,12 @@ describe('Felder in zwei Richtungen und am äußeren Rand (app-rahmen/38)', () =
   it('„Session wählen“ im leeren Feld: Die Session kommt hinein; eine schon offene wird nur aktiv', async () => {
     store.syncWithSessions([session('a'), session('b')])
     await store.open('a')
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
     drag.openPicker('p2', 'into')
     drag.chooseSessionInto('b')
     expect(drag.pickerOpen).toBe(false)
     expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'b', reading: false })
-    mainView.dispatch({ type: 'split', edge: 'bottom' })
+    void mainView.navigate({ type: 'split', edge: 'bottom' })
     drag.openPicker(undefined, 'into')
     drag.chooseSessionInto('a')
     expect(mainView.contentOf('p3')).toBeUndefined()
@@ -294,9 +294,9 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
     chosen({ sessionId: 't', action: 'session-rename' })
-    expect(dialogs.renameId).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
     chosen({ sessionId: 'f', action: 'session-rename' })
-    expect(dialogs.renameId).toBe('f')
+    expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 'f' })
   })
 })
 
@@ -373,7 +373,7 @@ describe('Datei neben Datei', () => {
 describe('Der Hinweis nach dem Beenden unter der Maus', () => {
   it('bleibt länger als 5 s, solange die Maus darauf liegt, und „Fortsetzen“ geht noch', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))
@@ -390,7 +390,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
 
   it('geht die Maus weg, läuft die Zeit erst dann ab', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     notices.hold('pointer', true)
@@ -406,7 +406,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
 
   it('ohne Maus verschwindet er nach 5 s von selbst', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     vi.advanceTimersByTime(5_100)
@@ -419,7 +419,7 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
   async function twoPanes(): Promise<void> {
     store.syncWithSessions([session('a')])
     await store.open('a')
-    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
   }
   const paneDragStarted = (pane: string): void => {
     vi.useFakeTimers()

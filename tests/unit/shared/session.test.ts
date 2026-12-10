@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../src/shared/i18n'
-import { renameBlock } from '../../../src/shared/session'
+import { messagesFor } from '@src/shared/i18n'
+import { renameBlock, sessionRank, sessionStatuses } from '@src/shared/session'
 
 const de = messagesFor('de')
 const en = messagesFor('en')
@@ -38,5 +38,16 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
     expect(renameBlock({ location: undefined as never, status: 'free' }, de)).toBe(
       'Der Ort der Session ist noch unbekannt.'
     )
+  })
+})
+
+describe('sessionRank', () => {
+  it('ordnet die Status vom dringendsten zum unwichtigsten', () => {
+    const byRank = [...sessionStatuses].sort((a, b) => sessionRank[a] - sessionRank[b])
+    expect(byRank).toEqual(['needs-you', 'free', 'running', 'ended'])
+  })
+
+  it('gibt jedem Status einen eigenen Rang', () => {
+    expect(new Set(Object.values(sessionRank)).size).toBe(sessionStatuses.length)
   })
 })

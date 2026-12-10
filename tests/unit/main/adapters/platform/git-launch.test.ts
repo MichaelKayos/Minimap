@@ -6,7 +6,7 @@ import {
   gitEnvironment,
   gitRunner,
   spawnGit
-} from '../../../../../src/main/adapters/platform/git-launch'
+} from '@src/main/adapters/platform/git-launch'
 
 describe('findInFolders', () => {
   it('die erste vorhandene Datei', () => {

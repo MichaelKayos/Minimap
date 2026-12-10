@@ -1,11 +1,11 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Session } from '../../../../../../src/shared/session'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useShellsStore } from '../../../../../../src/renderer/src/stores/shells'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SessionTree from '../../../../../../src/renderer/src/components/sessions/SessionTree.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Session } from '@src/shared/session'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 
 const NOW = Date.now()
 const session = (id: string): Session =>
@@ -41,7 +41,7 @@ async function twoShells() {
   shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
   shells.opened('2', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap\\src' })
   shells.ended('2')
-  view.dispatch({ type: 'close', pane: shells.paneOf('2')! })
+  void view.navigate({ type: 'close', pane: shells.paneOf('2')! })
   await flushPromises()
   return { shells, view }
 }
@@ -88,7 +88,7 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
   it('steht die Shell schon in einem Feld, wird es aktiv', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
-    view.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'a.md' } })
+    void view.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'a.md' } })
     expect(shells.hasKeys('1')).toBe(false)
     await rowOf(wrapper, 'sh:1').trigger('click')
     expect(shells.hasKeys('1')).toBe(true)

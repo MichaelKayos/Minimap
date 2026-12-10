@@ -10,18 +10,18 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, w
 import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
-import type { Pane } from '../../shell/layout'
-import { fileOf, readingOf, shellOf, terminalOf } from '../../shell/main-view'
+import type { Pane } from '../../frame/layout'
+import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import { unfinishedBuild } from '../../shell/workspace-view'
-import FilePreview from '../explorer/FilePreview.vue'
+import { unfinishedBuild } from '../../frame/workspace-view'
+import FilePreview from '../preview/FilePreview.vue'
 import PaneDropZones from './PaneDropZones.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
 import ShellPane from '../terminal/ShellPane.vue'
-import ReadingView from '../explorer/ReadingView.vue'
+import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
@@ -79,7 +79,13 @@ onBeforeUnmount(() => {
   emit('stage', props.pane.id, undefined)
 })
 
-function activate(): void {
+/**
+ * Ein Klick oder der Fokus im Feld macht es aktiv; nicht sein ✕ (`data-closes-pane`):
+ * Wer ein Feld schließt, wählt es nicht, und der Verlauf merkt sich das Feld, das
+ * vorher aktiv war (app-rahmen/44, technik/178).
+ */
+function activate(event: Event): void {
+  if (event.target instanceof Element && event.target.closest('[data-closes-pane]')) return
   mainView.activate(props.pane.id)
 }
 

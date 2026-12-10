@@ -217,6 +217,12 @@ export type LifecycleEvent =
    * Session, etwa nach `/clear` (terminal/28).
    */
   | { readonly type: 'detach'; readonly sessionId: string; readonly owner: number; readonly movedTo?: string }
+  /**
+   * Der Hauptprozess sah die Session nach `/clear` unter der neuen ID `movedTo`
+   * (`clearedFrom`): Ihr `attach` endet, gleich in welchem Fenster, bevor eines
+   * für die neue ID startet, auch wenn diese schon offen ist (terminal/32).
+   */
+  | { readonly type: 'cleared'; readonly sessionId: string; readonly movedTo: string }
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
   | { readonly type: 'close'; readonly sessionId: string }
   /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells (terminal/48). */
@@ -317,10 +323,7 @@ export function endingOf(state: Lifecycle, sessionId: string): number[] {
 
 function attachStarting(state: Lifecycle, { sessionId, owner }: { sessionId: string; owner: number }): LifecycleStep {
   const waiting: Waiting = { token: state.nextId, owner }
-  return {
-    state: { ...state, nextId: state.nextId + 1, attaching: { ...state.attaching, [sessionId]: waiting } },
-    effects: []
-  }
+  return same({ ...state, nextId: state.nextId + 1, attaching: { ...state.attaching, [sessionId]: waiting } })
 }
 
 function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: string; token: number }): LifecycleStep {
@@ -473,12 +476,13 @@ function close(state: Lifecycle, { sessionId }: { sessionId: string }): Lifecycl
   ])
 }
 
-/** Nur das Fenster, das das Terminal zeigt, baut es ab. */
+/** Nur das Fenster, das das Terminal zeigt, baut es ab; ohne `owner` der Hauptprozess (`cleared`). */
 function detachPane(
   state: Lifecycle,
-  { sessionId, owner, movedTo }: { sessionId: string; owner: number; movedTo?: string }
+  { sessionId, owner, movedTo }: { sessionId: string; owner?: number; movedTo?: string }
 ): LifecycleStep {
-  if (state.attached[sessionId]?.owner !== owner) return same(state)
+  const open = state.attached[sessionId]
+  if (!open || open.owner !== (owner ?? open.owner)) return same(state)
   const step = detach(state, sessionId, [], movedTo)
   return { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
 }
@@ -849,6 +853,7 @@ const handlers: Handlers = {
   output,
   exit,
   detach: detachPane,
+  cleared: detachPane,
   close,
   'detach-window': detachWindow,
   'detach-all': (state) =>

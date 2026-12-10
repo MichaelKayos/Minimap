@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
 

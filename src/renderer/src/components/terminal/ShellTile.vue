@@ -10,7 +10,7 @@ import { useMessages } from '../../composables/use-i18n'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ shell: ShellEntry }>()
 const emit = defineEmits<{

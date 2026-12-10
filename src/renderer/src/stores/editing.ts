@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { ref, shallowReactive, shallowRef } from 'vue'
-import { followValue } from '../../../shared/contract/follow-value'
+import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
+import { useSettingsStore } from './settings'
 
 interface AskChoice {
   id: string
@@ -35,15 +36,15 @@ type UnsavedChoice = 'save' | 'discard' | 'cancel'
  * Änderungen geschieht. Jede offene Datei meldet sich mit der ID ihres Feldes an.
  */
 export const useEditingStore = defineStore('editing', () => {
-  /** „Automatisch speichern“, für die ganze App. */
-  const autoSave = ref(false)
+  const settings = useSettingsStore()
+  /** „Automatisch speichern“, für die ganze App (Menü Datei). */
+  const autoSave = computed(() => settings.values.autoSave)
   const guards = shallowReactive(new Map<PaneId, EditGuard>())
   /** Die Rückfrage, die gerade zu sehen ist. */
   const asking = shallowRef<Ask>()
   const held = new Map<string, HeldDraft>()
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
-  let following = false
   /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
   const leaveChecks = new Set<() => Promise<boolean>>()
 
@@ -157,16 +158,23 @@ export const useEditingStore = defineStore('editing', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
-    followValue(api.preview.onAutoSaveChanged, api.preview.autoSave, (on) => (autoSave.value = on))
+  const follow = followOnce(() => [
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
       void confirmWindowLeave()
         .catch(() => false)
         .then((allowed) => api.app.answerLeave({ requestId, allowed }))
     })
+  ])
+
+  /** Speichert eine Datei aus dem Editor; Argumente und Antwort gehen unverändert durch. */
+  function savePreview(request: Parameters<typeof api.preview.save>[0]): ReturnType<typeof api.preview.save> {
+    return api.preview.save(request)
+  }
+
+  /** Speichert eine Canvas; Argumente und Antwort gehen unverändert durch. */
+  function saveCanvas(request: Parameters<typeof api.canvas.save>[0]): ReturnType<typeof api.canvas.save> {
+    return api.canvas.save(request)
   }
 
   return {
@@ -180,6 +188,8 @@ export const useEditingStore = defineStore('editing', () => {
     askOverwrite,
     hasUnsaved,
     confirmLeave,
+    savePreview,
+    saveCanvas,
     follow
   }
 })

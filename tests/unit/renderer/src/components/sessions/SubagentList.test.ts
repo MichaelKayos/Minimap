@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Subagent } from '../../../../../../src/shared/session'
-import SubagentList from '../../../../../../src/renderer/src/components/sessions/SubagentList.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Subagent } from '@src/shared/session'
+import SubagentList from '@src/renderer/src/components/sessions/SubagentList.vue'
 
 const hostile = '<img src=x onerror="document.title=1">'
 const subagents: Subagent[] = [

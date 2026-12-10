@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/session-access/cases.json'
+import table from '@fixtures/session-access/cases.json'
+import { attachIdFrom } from '@src/shared/claude/claude-cli'
 import {
   isChanging,
   nextAccess,
   noAccess,
   writersOf,
+  type AccessEffect,
   type AccessEvent,
   type SessionAccess
-} from '../../../../src/shared/sessions/session-access'
+} from '@src/shared/sessions/session-access'
+
+/** Das Ende eines `attach`, das die App beendete. */
+const STOPPED = { kind: 'exited', code: 0, beforeOutput: false, killed: true } as const
 
 /** Jede Session, die irgendwo vorkommt: angehängt, endend (auch unter neuer ID) oder fortgesetzt. */
 function sessionsIn(state: SessionAccess): string[] {
@@ -67,5 +72,66 @@ describe('Abfragen', () => {
     ] as const) {
       expect(nextAccess(noAccess, event)).toEqual({ state: noAccess, effects: [] })
     }
+  })
+})
+
+describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach spielt keine Rolle (terminal/32)', () => {
+  const size = { cols: 80, rows: 24 }
+  const terminal = (event: Extract<AccessEvent, { type: 'terminal' }>['event']): AccessEvent => ({
+    type: 'terminal',
+    event
+  })
+  /** Der Wechsel aus dem Hauptprozess, dann das Anhängen der neuen ID (`terminal.attach`) bis zur Prüfung. */
+  const rest: AccessEvent[] = [
+    terminal({ type: 'cleared', sessionId: 'alt', movedTo: 'neu' }),
+    { type: 'attach-begin', attempt: 1, sessionId: 'neu', owner: 1, environment: '/u' },
+    { type: 'looked-up', attempt: 1, attachId: attachIdFrom('k')! },
+    { type: 'checked', attempt: 1 }
+  ]
+  /** Die Kachel der alten ID baut ab (`terminal.detach`). */
+  const detach = terminal({ type: 'detach', sessionId: 'alt', owner: 1, movedTo: 'neu' })
+
+  /** Was der Hauptprozess auf `ready` sofort tut: die PTY der neuen ID starten. */
+  const onReady = (effect: AccessEffect): AccessEvent[] =>
+    effect.kind === 'ready'
+      ? [terminal({ type: 'attach', sessionId: 'neu', owner: 1, size }), { type: 'attach-end', attempt: 1 }]
+      : []
+  /** Ein gebetener Prozess endet erst nach allem anderen. */
+  const onKill = (effect: AccessEffect): AccessEvent[] =>
+    effect.kind === 'kill' ? [terminal({ type: 'exit', pty: effect.pty, exit: STOPPED })] : []
+
+  /** Spielt die Ereignisse wie der Hauptprozess und sammelt alle Wirkungen in ihrer Reihenfolge. */
+  function run(events: AccessEvent[]): { state: SessionAccess; effects: AccessEffect[] } {
+    let state = noAccess
+    const queue = [...events]
+    const later: AccessEvent[] = []
+    const effects: AccessEffect[] = []
+    while (queue.length || later.length) {
+      const step = nextAccess(state, queue.shift() ?? later.shift()!)
+      state = step.state
+      effects.push(...step.effects)
+      queue.unshift(...step.effects.flatMap(onReady))
+      later.push(...step.effects.flatMap(onKill))
+    }
+    return { state, effects }
+  }
+
+  /** Wie viele `claude attach` höchstens zugleich liefen: vom Start (`spawn`) bis zum Ende (`settled`). */
+  function mostAtOnce(effects: AccessEffect[]): number {
+    const change: Partial<Record<AccessEffect['kind'], number>> = { spawn: 1, settled: -1 }
+    let live = 0
+    return Math.max(...effects.map((effect) => (live += change[effect.kind] ?? 0)))
+  }
+
+  it.each(rest.map((_, at) => at).concat(rest.length))('die Kachel meldet sich nach %i weiteren Ereignissen', (at) => {
+    const opened = [
+      terminal({ type: 'attach', sessionId: 'alt', owner: 1, size }),
+      terminal({ type: 'started', pty: 1 })
+    ]
+    const { state, effects } = run([...opened, ...rest.slice(0, at), detach, ...rest.slice(at)])
+    expect(mostAtOnce(effects)).toBe(1)
+    expect(effects.flatMap((effect) => (effect.kind === 'spawn' ? [effect.sessionId] : []))).toEqual(['alt', 'neu'])
+    expect(Object.keys(state.terminals.attached)).toEqual(['neu'])
+    expect(state.terminals.ending).toEqual({})
   })
 })

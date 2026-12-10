@@ -4,17 +4,17 @@
  * in der Liste, die nur erscheint, wenn die Spalte Typ fehlt.
  */
 import { computed } from 'vue'
-import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ type: string; mark?: boolean }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const bug = computed(() => props.type === 'bug')
 const classes = computed(() => (props.mark ? 'bug-mark' : ['kind', { bug: bug.value }]))
 </script>
 
 <template>
-  <span :class="classes"><AppIcon v-if="bug" name="bug" />{{ workflow.typeName(type) }}</span>
+  <span :class="classes"><AppIcon v-if="bug" name="bug" />{{ board.typeName(type) }}</span>
 </template>
 
 <style scoped>

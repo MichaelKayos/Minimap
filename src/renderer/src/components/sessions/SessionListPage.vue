@@ -5,9 +5,9 @@ import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { listState } from '../../sessions/session-actions'
 import { useSessionsStore } from '../../stores/sessions'
-import AppIcon from '../frame/AppIcon.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 
 /**
  * Die Seite einer Liste von Sessions, gemeinsam für „Archiv“ und „Beendet“: Kopf
@@ -35,7 +35,7 @@ const state = computed(() => listState(!!store.failure, props.sessions))
       <button
         type="button"
         class="button quiet back back-link"
-        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')"
+        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'go-backToGrid')"
         @click="$emit('back')"
       >
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}

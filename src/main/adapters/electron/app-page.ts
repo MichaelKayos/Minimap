@@ -1,12 +1,12 @@
 /**
  * Woran der Hauptprozess die Seite der App erkennt (A12): die `index.html`
- * aus dem Paket oder, beim Entwickeln, der Dev-Server. Andere Seiten, auch
- * eine Vorschau oder ein Fenster, das woanders hin navigiert ist, fragen nicht.
+ * über das Schema `app://` (technik/181) oder, beim Entwickeln, der Dev-Server.
+ * Andere Seiten, auch eine Datei über `file://`, eine Vorschau oder ein Fenster,
+ * das woanders hin navigiert ist, fragen nicht.
  */
-import { pathToFileURL } from 'node:url'
+import { APP_PAGE_URL } from './app-protocol'
 
-export function appPageMatcher(indexFile: string, devServerUrl: string | undefined): (url: string) => boolean {
-  const page = pathToFileURL(indexFile).href.toLowerCase()
+export function appPageMatcher(devServerUrl: string | undefined): (url: string) => boolean {
   const devOrigin = devServerUrl ? new URL(devServerUrl).origin : undefined
   return (url) => {
     let parsed: URL
@@ -16,10 +16,8 @@ export function appPageMatcher(indexFile: string, devServerUrl: string | undefin
       return false
     }
     if (devOrigin && parsed.origin === devOrigin) return true
-    if (parsed.protocol !== 'file:') return false
     parsed.hash = ''
     parsed.search = ''
-    // Laufwerksbuchstaben schreibt Windows mal groß, mal klein.
-    return parsed.href.toLowerCase() === page
+    return parsed.href === APP_PAGE_URL
   }
 }

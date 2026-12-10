@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RecentCache } from '../../../../src/shared/environment/recent-cache'
+import { RecentCache } from '@src/shared/environment/recent-cache'
 
 describe('Speicher für zuletzt Benutztes (A10)', () => {
   it('hält die Obergrenze und wirft das am längsten nicht Benutzte zuerst', () => {

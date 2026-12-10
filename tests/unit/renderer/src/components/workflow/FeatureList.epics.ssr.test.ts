@@ -1,13 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Session } from '../../../../../../src/shared/session'
-import type { Feature, Ticket, WorkflowEpic } from '../../../../../../src/shared/workflow/model'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
-import { feature, ticket } from '../../../../builders'
-import { gameAttention, gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Session } from '@src/shared/session'
+import type { Feature, Ticket, WorkflowEpic } from '@src/shared/workflow/model'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { feature, ticket, session as buildSession } from '@tests/unit/builders'
+import { gameAttention, gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
 import { renderHtml } from '../render.testutil'
 
 const titles = {
@@ -20,7 +21,7 @@ const titles = {
 }
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' }) as Session
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 /** Je Feature mit Sessions ein Ticket je Session, damit „braucht dich“ und „läuft“ gezählt werden. */
 function withSessions(): { tickets: Ticket[]; sessions: Session[] } {
@@ -61,7 +62,7 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = {
     root: '.scratch',
     features: setup.features ?? gameFeatures,
@@ -70,10 +71,10 @@ function render(setup: Setup = {}): Promise<string> {
   }
   if (setup.config !== false)
     workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), epics: setup.epics ?? gameEpics }
-  if (setup.epicId) workflow.showEpic(setup.epicId)
-  else workflow.showFeatures()
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  if (setup.epicId) useWorkflowNavigationStore().showEpic(setup.epicId)
+  else useWorkflowNavigationStore().showFeatures()
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   // Ein Tag je Zeile macht der Helfer; hier zusammengezogen, damit Muster über Tags hinweg lesbar bleiben.
   return renderHtml(FeatureList, {}, (app) => app.use(pinia)).then((html) => html.replace(/\n/g, ''))
@@ -112,7 +113,7 @@ describe('FeatureList mit Epics: Übersicht', () => {
     expect(html).toMatch(
       /id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/
     )
-    expect(html.match(/class="section-note"/g)).toHaveLength(1)
+    expect(html.match(/class="section-note truncate"/g)).toHaveLength(1)
     expect(html).toContain('Thematisch zusammengehörige Features')
     expect(html).not.toContain('Ohne Epic')
   })
@@ -242,7 +243,7 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
   it('zeigt den Kopf wie im Board: Weg zurück, Titel, „Epic · id · n Features“, Beschreibung, Stand', async () => {
     const { tickets, sessions } = withSessions()
     const html = await render({ tickets, sessions, epicId: 'welt' })
-    expect(html).toContain('class="page features epic-page"')
+    expect(html).toContain('class="page features epic-page has-back"')
     expect(html).toMatch(/<button[^>]*class="button quiet back back-link"[^>]*>[^]*?Feature Backlog\s*<\/button>/)
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
     expect(html).toMatch(

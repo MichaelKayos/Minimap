@@ -1,9 +1,9 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
-import { app } from '../../../../src/shared/contract/app'
-import { canvas } from '../../../../src/shared/contract/canvas'
-import { preview } from '../../../../src/shared/contract/preview'
+import { PREVIEW_TEXT_BYTES } from '@src/shared/explorer'
+import { app } from '@src/shared/contract/app'
+import { canvas } from '@src/shared/contract/canvas'
+import { preview } from '@src/shared/contract/preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 

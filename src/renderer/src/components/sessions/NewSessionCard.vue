@@ -10,18 +10,19 @@ import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { choiceSummary } from '../../sessions/new-session-options'
-import { measureAfterPaint } from '../../shell/performance'
-import { reportError } from '../../shell/report-error'
+import { measureAfterPaint } from '../../util/performance'
+import { reportError } from '../../errors/report-error'
 import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 
 const newSessions = useNewSessionStore()
 const shells = useShellsStore()
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const t = useMessages()
@@ -45,7 +46,7 @@ function newSessionClicked(event: MouseEvent): void {
  * Ordner, Worktree und Modell wählt man dort.
  */
 function continueWithTemplate(choice: TemplateChoice): void {
-  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+  newSessions.openDialog({ name: '', prompt: workflowTemplates.promptOf(choice, { kind: 'session' }) })
 }
 
 onMounted(() => {
@@ -67,7 +68,7 @@ onBeforeUnmount(() => stopChoices?.())
       :disabled="!!startup.sessionBlock"
       :title="
         startup.sessionBlockText ??
-        t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))
+        t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
       "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
@@ -79,7 +80,7 @@ onBeforeUnmount(() => stopChoices?.())
         t.environment.background.claudeUnavailable
       }}</small>
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
-      <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
+      <small v-else-if="quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
@@ -110,7 +111,7 @@ onBeforeUnmount(() => stopChoices?.())
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
-      {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+      {{ t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')) }}
     </span>
   </div>
 </template>
@@ -177,11 +178,8 @@ onBeforeUnmount(() => stopChoices?.())
 
 .quick-choices {
   max-width: 100%;
-  overflow: hidden;
   color: var(--muted);
   font: 400 var(--text-s) var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .new-actions {

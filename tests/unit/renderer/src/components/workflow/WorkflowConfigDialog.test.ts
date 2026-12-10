@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { RootProblem, WorkflowConfig } from '../../../../../../src/shared/workflow/model'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
+import { ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { RootProblem, WorkflowConfig } from '@src/shared/workflow/model'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { seedWorkflow, settle } from './test-support'
-import WorkflowConfigDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
+import WorkflowConfigDialog from '@src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
 
 interface Options {
   checkRoot?: (relative: string) => Promise<RootProblem | null>

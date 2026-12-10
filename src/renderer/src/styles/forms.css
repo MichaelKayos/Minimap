@@ -70,6 +70,27 @@
   flex: 1 1 16em;
 }
 
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .form-dialog .toggle {
   display: flex;
   flex-shrink: 0;

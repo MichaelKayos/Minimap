@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { messagesFor } from '../../../../../src/shared/i18n'
+import { messagesFor } from '@src/shared/i18n'
 import { createFakeApi } from '../../../fake-api'
 
 /**
@@ -11,7 +11,7 @@ async function shortcutOn(host: 'win32' | 'darwin' | 'linux') {
   vi.resetModules()
   const { useFakeApi } = await import('../../../api-module')
   useFakeApi(createFakeApi({ host: { id: host } }))
-  return (await import('../../../../../src/renderer/src/app/shortcut')).appShortcut
+  return (await import('@src/renderer/src/app/shortcut')).appShortcut
 }
 
 describe.each([
@@ -24,26 +24,26 @@ describe.each([
     const { environment } = messagesFor(language)
     const view = environment.view
 
-    expect(shortcut.titled(view.switchFolder, 'openFolder')).toBe(`${view.switchFolder} (${folder})`)
-    expect(shortcut.titled(view.backToGrid, 'backToGrid')).toBe(`${view.backToGrid} (${mod}+Shift+G)`)
-    expect(shortcut.titled(environment.pane.splitRight, 'splitRight')).toBe(
+    expect(shortcut.titled(view.switchFolder, 'open-folder')).toBe(`${view.switchFolder} (${folder})`)
+    expect(shortcut.titled(view.backToGrid, 'go-backToGrid')).toBe(`${view.backToGrid} (${mod}+Shift+G)`)
+    expect(shortcut.titled(environment.pane.splitRight, 'go-splitRight')).toBe(
       `${environment.pane.splitRight} (${mod}+Shift+D)`
     )
-    expect(shortcut.titled(environment.pane.splitDown, 'splitDown')).toBe(
+    expect(shortcut.titled(environment.pane.splitDown, 'go-splitDown')).toBe(
       `${environment.pane.splitDown} (${mod}+Shift+U)`
     )
-    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))).toContain(
+    expect(view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))).toContain(
       `${mod}+N`
     )
-    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))).toContain(
+    expect(view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))).toContain(
       `${mod}+Shift+N`
     )
   })
 
   it('der Hinweis „Neue Session“ nennt beide Kürzel in der Sprache', async () => {
     const shortcut = await shortcutOn(host)
-    const now = shortcut.command('newSession')
-    const options = shortcut.command('newSessionDialog')
+    const now = shortcut.command('new-session')
+    const options = shortcut.command('new-session-dialog')
     expect(messagesFor('de').environment.view.newSessionHint(now, options)).toBe(
       `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`
     )
@@ -54,6 +54,6 @@ describe.each([
 
   it('der Hinweis „Nächste Session“ nennt Strg+Umschalt+A bzw. Cmd+Shift+A', async () => {
     const shortcut = await shortcutOn(host)
-    expect(shortcut.command('nextNeedsYou')).toBe(`${mod}+Shift+A`)
+    expect(shortcut.command('go-nextNeedsYou')).toBe(`${mod}+Shift+A`)
   })
 })

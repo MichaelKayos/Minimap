@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { collectTimings, type TimedOperation } from '../../../../src/shared/util/timing'
-import { terminalTimings } from '../../../../src/main/terminal/terminal-timings'
+import { collectTimings, type TimedOperation } from '@src/shared/util/timing'
+import { terminalTimings } from '@src/main/terminal/terminal-timings'
 
 let recorded: TimedOperation[]
 

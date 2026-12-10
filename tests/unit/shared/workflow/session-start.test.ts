@@ -2,18 +2,19 @@
 // Karte, Standard-Vorlage je Einstieg, Füllen aus dem Text der Vorlage und
 // Zielspalte beim Start.
 import { describe, expect, it } from 'vitest'
-import { sessionMove } from '../../../../src/shared/workflow/board'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../src/shared/workflow/model'
-import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../../src/shared/workflow/prompt'
+import { sessionMove } from '@src/shared/workflow/board'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import { fillPrompt, freeSessionPrompt, type PromptSubject } from '@src/shared/workflow/prompt'
 import {
   defaultFor,
   templatesFor,
   templateTarget,
   ticketEntry,
   type SessionTemplate
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -27,29 +28,7 @@ const config = defaultConfig(titles, 'ALT {{file}}', 'ALT-F {{name}}', 'ALT-B {{
 const builtin = builtinTemplates('de', config, false)
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: '.scratch/f/issues/04-t.md',
-    feature: 'f',
-    number: '04',
-    title: 'T',
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: '.scratch/f/issues/04-t.md', feature: 'f', number: '04', title: 'T', ...fields })
 }
 
 function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {

@@ -18,7 +18,7 @@ import {
   type PathRow,
   type RowTitleTexts,
   type SelectionState
-} from '../../../../../src/renderer/src/explorer/explorer-view'
+} from '@src/renderer/src/explorer/explorer-view'
 
 const texts: RowTitleTexts = {
   hidden: 'Versteckt',

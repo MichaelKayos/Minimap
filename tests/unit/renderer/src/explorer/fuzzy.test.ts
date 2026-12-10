@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  BestHits,
-  candidateOf,
-  fuzzyMatches,
-  queryPieces,
-  scoreOf
-} from '../../../../../src/renderer/src/explorer/fuzzy'
+import { BestHits, candidateOf, fuzzyMatches, queryPieces, scoreOf } from '@src/renderer/src/explorer/fuzzy'
 
 const score = (path: string, input: string) => scoreOf(candidateOf(path), queryPieces(input))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/da1'
+import { DA1_ANSWER } from '@src/main/adapters/node-pty/win32/da1'
 import {
   DRAIN_LIMIT_MS,
   fatalExit,
@@ -8,8 +8,8 @@ import {
   TREE_KILL_AFTER_MS,
   type FakeablePty,
   type PtyMessage
-} from '../../../../../../src/main/adapters/node-pty/win32/host'
-import type { JobProcess, ProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
+} from '@src/main/adapters/node-pty/win32/host'
+import type { JobProcess, ProcessJobs } from '@src/main/adapters/node-pty/win32/job-object'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {

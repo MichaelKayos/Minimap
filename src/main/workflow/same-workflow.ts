@@ -12,8 +12,13 @@ export function sameWorkflow(a: WorkflowSnapshot | undefined, b: WorkflowSnapsho
   if (a.unreadable.length !== b.unreadable.length || a.unreadable.some((path, index) => path !== b.unreadable[index]))
     return false
   return (
-    sameList(a.features, b.features, (one, other) => FEATURE_FIELDS.every((field) => one[field] === other[field])) &&
-    sameList(a.tickets, b.tickets, (one, other) => one === other || JSON.stringify(one) === JSON.stringify(other))
+    sameList(
+      a.features,
+      b.features,
+      (one, other) =>
+        FEATURE_FIELDS.every((field) => one[field] === other[field]) &&
+        sameList(one.sessions, other.sessions, Object.is)
+    ) && sameList(a.tickets, b.tickets, (one, other) => one === other || JSON.stringify(one) === JSON.stringify(other))
   )
 }
 

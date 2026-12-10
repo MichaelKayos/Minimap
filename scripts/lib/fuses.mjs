@@ -13,7 +13,9 @@ const WANTED_FUSES = {
   EnableNodeOptionsEnvironmentVariable: 'Disabled',
   EnableNodeCliInspectArguments: 'Disabled',
   EnableEmbeddedAsarIntegrityValidation: 'Enabled',
-  OnlyLoadAppFromAsar: 'Enabled'
+  OnlyLoadAppFromAsar: 'Enabled',
+  // Die Oberfläche lädt über app:// (technik/181).
+  GrantFileProtocolExtraPrivileges: 'Disabled'
 }
 
 /** Meldungen zu allen Fuses von `program`, die nicht stimmen; leer, wenn alles passt. */
@@ -22,8 +24,13 @@ export function fuseProblems(program) {
   const read = spawnSync(process.execPath, [bin, 'read', '--app', program], { encoding: 'utf8' })
   if (read.status !== 0)
     return [`Die Fuses von ${program} ließen sich nicht lesen: ${(read.stderr || read.stdout).trim()}`]
+  return fuseMismatches(read.stdout)
+}
+
+/** Meldungen zu allen Fuses, die in der Ausgabe von `electron-fuses read` nicht stimmen. */
+export function fuseMismatches(output) {
   const found = new Map()
-  for (const line of read.stdout.split('\n')) {
+  for (const line of output.split('\n')) {
     const match = /^\s*(\w+) is (\w+)\s*$/.exec(line)
     if (match) found.set(match[1], match[2])
   }

@@ -5,13 +5,13 @@
  * sich währenddessen nicht neu an.
  */
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
-import { Failed } from '../../shared/failure'
 import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
-import type { ClaudeCli } from '../ports/claude-cli'
+import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
+import type { StopSessionResult } from '../../shared/session'
 import type { Terminals } from '../terminal'
 
 export interface StopDependencies {
@@ -58,15 +58,17 @@ export async function runningOf(
 }
 
 /**
- * Beendet die Session, die unter genau dieser ID läuft. `false`: Die geprüfte
- * ID läuft nicht mehr. Scheitert das Beenden, schlägt das Promise fehl.
+ * Beendet die Session, die unter genau dieser ID läuft. `stopped: false`: Die
+ * geprüfte ID läuft nicht mehr. Scheitert das Beenden, steht der Grund im
+ * Ergebnis: `busy` (das `attach` endete nicht), `elsewhere` (nicht im
+ * Hintergrund), `cli-failed` (`claude stop`).
  */
 export function stopRunning(
   deps: StopDependencies,
   sessionId: string,
   progress: (phase: StopPhase) => void = () => {},
   justChecked?: ListedNow
-): Promise<boolean> {
+): Promise<StopSessionResult> {
   // Läuft schon ein Beenden der Session, gilt dessen Ergebnis.
   return deps.terminals.stopSession(sessionId, () =>
     halt(deps, sessionId, progress, justChecked).finally(() => {
@@ -81,31 +83,36 @@ async function halt(
   sessionId: string,
   progress: (phase: StopPhase) => void,
   justChecked: ListedNow | undefined
-): Promise<boolean> {
+): Promise<StopSessionResult> {
   let listed = justChecked
   // Ohne Attach kann `stop` direkt auf die frische Abfrage folgen. Nach einem
   // Trennen wird der Ort erneut abgefragt, damit kein alter Stand gilt.
   if (listed?.location !== 'background' || !listed.attachId || deps.terminals.hasTerminalWork(sessionId)) {
     progress('disconnecting')
-    await timeOperation('sessions:stop.detach', async () => {
+    const failure = await timeOperation('sessions:stop.detach', async () => {
       await deps.pushNow()
-      await deps.terminals.closeTerminal(sessionId)
+      return deps.terminals.closeTerminal(sessionId)
     })
+    if (failure) return { ok: false, failure }
     progress('verifying')
     listed = await timeOperation('sessions:stop.verify', () => deps.listedAfresh(sessionId))
   }
-  if (!listed) return false
+  if (!listed) return { ok: true, stopped: false }
   const { location, attachId } = listed
   // Nur im Hintergrund. Eine Session in einem Terminal beendet die App nie.
   if (location !== 'background' || !attachId) {
-    throw new Failed('elsewhere', messages().failures.common.notInBackground)
+    return { ok: false, failure: { kind: 'elsewhere', message: messages().failures.common.notInBackground } }
   }
   progress('stopping')
+  return cliStop(deps, attachId)
+}
+
+/** `claude stop` für die kurze ID; scheitert er, `cli-failed` mit seiner Ausgabe. */
+async function cliStop(deps: StopDependencies, attachId: AttachId): Promise<StopSessionResult> {
   const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () => deps.cli.stop(attachId))
-  if (exitCode !== 0) {
-    // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
-    const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()
-    throw new Failed('cli-failed', `${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`)
-  }
-  return true
+  if (exitCode === 0) return { ok: true, stopped: true }
+  // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
+  const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()
+  const message = `${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`
+  return { ok: false, failure: { kind: 'cli-failed', message } }
 }

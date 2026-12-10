@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 167: Wächter über den Zusammenbau; ein Helfer fürs Folgen
 
 **What to build:** Wächter über den Zusammenbau; ein Helfer fürs Folgen.
@@ -17,7 +20,7 @@ Bezug: Review 5.3. **Was:** `FileWatcher` ist Teil von `AppParts`. Ein Helfer `f
 ## Abnahmekriterien
 
 - [x] Keine Datei außerhalb von `app/` importiert den chokidar-Adapter.
-- [ ] Die Schleife steht einmal; ein neues beobachtetes Ding braucht kein eigenes (Rezept in `docs/howto/`).
+- [x] Die Schleife steht einmal; ein neues beobachtetes Ding braucht kein eigenes (Rezept in `docs/howto/`).
 - [x] Ein Leistungsvertrag: Abfragen je Minute einer unveränderten Vorschau.
 
 ## Comments
@@ -34,3 +37,4 @@ Bezug: Review 5.3. **Was:** `FileWatcher` ist Teil von `AppParts`. Ein Helfer `f
   - **Nicht geprüft:** `npm run check` (Abdeckung, Budget), E2E, die App von Hand (Vorschau, Canvas, Branch, Board und Explorer im echten Fenster), Windows und macOS.
 - 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 2 nur teilweise: Die Schleife der Sessionliste (`push`/`pushNow` in `sessions`) folgt noch nicht `follow`/`poll`. Darum nicht in der Prüfspalte.
 - 2026-12-10, entschieden mit Luis: Die Schleife der Sessionliste wird ein Paket in Welle 3; das Ticket bleibt bis dahin in seiner Spalte.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Kriterium 2 mit sessions/49 erfüllt (Sessionliste über `follow`); alle Kriterien erfüllt, in die Prüfspalte.

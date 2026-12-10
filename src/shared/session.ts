@@ -7,6 +7,13 @@ export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as cons
 
 export type SessionStatus = (typeof sessionStatuses)[number]
 
+/**
+ * Der Rang jedes Status, kleiner heißt dringender. Vollständig durch den Typ:
+ * Ein neuer Status ohne Rang besteht die Typprüfung nicht. Wer sortiert, liest
+ * diese Tabelle; wo „Status unbekannt“ steht, regelt jede Stelle selbst.
+ */
+export const sessionRank: Record<SessionStatus, number> = { 'needs-you': 0, free: 1, running: 2, ended: 3 }
+
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
@@ -169,6 +176,12 @@ export type ResumeSessionResult =
 
 /** Ergebnis von „Umbenennen“. */
 export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }
+
+/**
+ * Ergebnis von „Beenden“. `stopped: false`: ohne Fehler nicht beendet, etwa
+ * nach „Abbrechen“ in der Rückfrage oder weil die geprüfte ID nicht mehr läuft.
+ */
+export type StopSessionResult = { ok: true; stopped: boolean } | { ok: false; failure: Failure }
 
 /** Ergebnis von „Archivieren“ im Session-Baum. */
 export type ArchiveSessionResult = RenameSessionResult

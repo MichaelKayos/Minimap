@@ -15,8 +15,8 @@ import { nextTick, ref, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import type { TemplateChoice } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import AppIcon from '../ui/AppIcon.vue'
 import TemplatePicker from './TemplatePicker.vue'
 
 const props = defineProps<{
@@ -76,7 +76,7 @@ function start(choice: TemplateChoice): void {
       @click.stop="show"
     >
       <template v-if="label">{{ label }}</template>
-      <AppIcon v-else name="right" class="chevron" />
+      <AppIcon v-else name="right" class="small chevron" />
     </button>
     <Teleport v-if="open" to="body">
       <TemplatePicker
@@ -134,8 +134,6 @@ function start(choice: TemplateChoice): void {
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 </style>

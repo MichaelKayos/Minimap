@@ -2,6 +2,7 @@
  * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { Failed, failureOf } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -110,7 +111,7 @@ async function runInTerminal(
 
 async function start(
   dependencies: NewSessionDependencies,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined
@@ -150,7 +151,7 @@ async function start(
  */
 export function startNewSession(
   dependencies: NewSessionDependencies,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   input: StartInput,
   owner: Page,
   progress: (phase: StartPhase) => void = () => {},

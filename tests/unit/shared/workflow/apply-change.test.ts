@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Language } from '../../../../src/shared/i18n'
+import type { Language } from '@src/shared/i18n'
 import {
   applyTicketChange,
   factsNeeded,
   newTicketText,
   type Change,
   type ChangeFacts
-} from '../../../../src/shared/workflow/apply-change'
-import config from '../../../../fixtures/workflow-changes/config.json'
-import { readTicket } from '../../../../src/shared/workflow/markdown'
-import type { Ticket, WorkflowConfig } from '../../../../src/shared/workflow/model'
+} from '@src/shared/workflow/apply-change'
+import config from '@fixtures/workflow-changes/config.json'
+import { readTicket } from '@src/shared/workflow/markdown'
+import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
 
 /**
  * Ein Fall: Ticket-Text, Änderung und Fakten, dazu das erwartete Ergebnis.

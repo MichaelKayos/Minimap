@@ -1,22 +1,28 @@
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, type PropType } from 'vue'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Environment } from '../../../../../../src/shared/environment'
-import type { Session } from '../../../../../../src/shared/session'
-import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
-import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
-import { useShellsStore } from '../../../../../../src/renderer/src/stores/shells'
-import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Environment } from '@src/shared/environment'
+import type { Session } from '@src/shared/session'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { contract } from '@src/shared/contract'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-actions'
+import { settingDefaults } from '@src/shared/settings'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
 
@@ -89,7 +95,7 @@ async function view(sessions: Session[] = [review, finished, live]) {
   const pinia = createPinia()
   setActivePinia(pinia)
   // Das Board liest seine Daten selbst; hier geht es nur ums Raster.
-  vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+  vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
   const terminals = useTerminalsStore()
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
@@ -105,6 +111,23 @@ async function view(sessions: Session[] = [review, finished, live]) {
   await flushPromises()
   return { wrapper, api, terminals }
 }
+
+describe('EnvironmentView: Stores folgen dem Hauptprozess, solange die Ansicht steht (technik/179)', () => {
+  it('meldet sich an und gibt beim Abbau jeden Zuhörer frei', async () => {
+    const { wrapper, api } = await view()
+    expect(api.listeners('terminal.exit')).toBe(1)
+    expect(api.listeners('explorer.listing')).toBe(1)
+    expect(api.listeners('sessions.changed')).toBe(1)
+    wrapper.unmount()
+    mounted = undefined
+    const events = Object.entries(contract).flatMap(([area, entries]) =>
+      Object.entries(entries)
+        .filter(([, entry]) => entry.kind === 'event')
+        .map(([name]) => `${area}.${name}` as Parameters<typeof api.listeners>[0])
+    )
+    expect(events.filter((name) => api.listeners(name) > 0)).toEqual([])
+  })
+})
 
 describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
   it('meldet sich an, zeigt den Branch und folgt einem Wechsel', async () => {
@@ -377,40 +400,42 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
 
     drawer.toggle()
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: true })
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
     expect(useSidebarStore().collapsed).toBe(true)
 
     drawer.toggle()
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 
   it('übernimmt den gemerkten Stand beim Start und folgt einem anderen Fenster', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+    vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
     const { wrapper, api } = mountWithApp(EnvironmentView, {
       props: { environment },
-      api: { app: { sidebarCollapsed: () => Promise.resolve(true) } },
+      api: { settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarCollapsed: true }) } },
       pinia,
       stubs,
       attach: true
     })
     mounted = wrapper
+    // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+    useSettingsStore(pinia).follow()
     await flushPromises()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
-    api.emit('app.sidebarCollapsedChanged', false)
+    api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
     await nextTick()
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 
   it('„Ansicht → Seitenleiste“ tut dasselbe wie der Knopf', async () => {
     const { wrapper, api } = await view()
-    api.emit('app.sidebarToggleRequested', undefined)
+    api.emit('app.commandRequested', 'sidebar-toggle')
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'sidebarCollapsed', value: true })
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
   })
 
@@ -419,7 +444,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     const drawer = useDrawerStore()
     const button = document.createElement('button')
     document.body.append(button)
-    drawer.toggleButton = button
+    drawer.handleFocus(() => button.focus())
     const explorer = wrapper.get('#environment-explorer').element as HTMLElement
     explorer.focus()
     expect(document.activeElement).toBe(explorer)
@@ -432,12 +457,12 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
 
   it('ein Kürzel für einen Reiter klappt die eingeklappte Seitenleiste wieder auf', async () => {
     const { wrapper, api } = await view()
-    useSidebarStore().collapsed = true
+    useSidebarStore().setCollapsed(true)
     await nextTick()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
-    api.emit('go.requested', 'sessions')
+    api.emit('app.commandRequested', 'go-sessions')
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 })
@@ -462,7 +487,7 @@ describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/
 
   it('der Eintrag im Menü öffnet eine Shell', async () => {
     const { api } = await view()
-    api.emit('shell.requested', undefined)
+    api.emit('app.commandRequested', 'new-terminal')
     expect(useShellsStore().shells).toHaveLength(1)
   })
 })
@@ -474,20 +499,20 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   it('Strg+F klappt die Seitenleiste auf und setzt den Fokus in die Session-Suche', async () => {
     searchSessions.mockClear()
     const { api } = await view()
-    useSidebarStore().collapsed = true
+    useSidebarStore().setCollapsed(true)
     await nextTick()
     const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true })
     window.dispatchEvent(event)
     await flushPromises()
     expect(event.defaultPrevented).toBe(true)
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(searchSessions).toHaveBeenCalledOnce()
   })
 
   it('lässt Strg+F in der Feature-Übersicht deren Suche, außer der Fokus steht in der Seitenleiste', async () => {
     searchSessions.mockClear()
     const { wrapper } = await view()
-    useWorkflowStore().showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await nextTick()
     ctrlF()
     await flushPromises()
@@ -498,53 +523,45 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   })
 
   it('„Alle Sessions“ führt aus den Features ins Raster, „Features“ in die Übersicht', async () => {
-    const { wrapper } = await view()
-    const workflow = useWorkflowStore()
-    const panel = wrapper.findComponent(SidePanelStub)
-    panel.vm.$emit('features')
+    await view()
+    const actions = useSidebarActions()
+    actions.features()
     await flushPromises()
-    expect(workflow.view).toBe('features')
-    expect(panel.attributes('place')).toBe('features')
-    panel.vm.$emit('all-sessions')
+    expect(useViewStore().workflowView).toBe('features')
+    await actions.allSessions()
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
-    expect(panel.attributes('place')).toBe('grid')
+    expect(useViewStore().workflowView).toBeUndefined()
   })
 
   it('das Plus neben „Features“ führt aus dem Raster in die Features und öffnet „Neues Feature“', async () => {
-    const { wrapper } = await view()
-    const workflow = useWorkflowStore()
-    const panel = wrapper.findComponent(SidePanelStub)
-    expect(workflow.view).toBeUndefined()
-    panel.vm.$emit('new-feature')
+    await view()
+    expect(useViewStore().workflowView).toBeUndefined()
+    useSidebarActions().newFeature()
     await flushPromises()
-    expect(workflow.view).toBe('features')
-    expect(workflow.newFeatureOpen).toBe(true)
+    expect(useViewStore().workflowView).toBe('features')
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {
-    const { wrapper } = await view()
-    const workflow = useWorkflowStore()
+    await view()
     const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
-    const panel = wrapper.findComponent(SidePanelStub)
-    workflow.showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await flushPromises()
-    panel.vm.$emit('new-session-dialog')
+    await useSidebarActions().newSessionDialog()
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(openDialog).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('auch aus dem Vollbild einer Datei, die über den Features offen ist', async () => {
     const { wrapper } = await view()
-    const workflow = useWorkflowStore()
     const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
-    workflow.showFeatures()
-    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    useWorkflowNavigationStore().showFeatures()
+    void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
-    wrapper.findComponent(SidePanelStub).vm.$emit('new-session-dialog')
+    await useSidebarActions().newSessionDialog()
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(wrapper.find('workflow-view-stub').exists()).toBe(false)
     expect(openDialog).toHaveBeenCalledOnce()
   })
@@ -553,17 +570,17 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
 describe('EnvironmentView: Listen statt des Rasters', () => {
   it('die gezeigte Liste bekommt mit ihrer Überschrift den Fokus, auch per Zurück und Vor', async () => {
     const { wrapper } = await view()
-    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    void useViewStore().navigate({ type: 'page', kind: 'archive' })
     await flushPromises()
     const heading = wrapper.get<HTMLHeadingElement>('.archive h1').element
     expect(document.activeElement).toBe(heading)
     expect(heading.tabIndex).toBe(-1)
     // Im Vollbild bleibt der Fokus, wo er ist.
     heading.blur()
-    useViewStore().dispatch({ type: 'grid' })
+    void useViewStore().navigate({ type: 'grid' })
     await flushPromises()
-    useViewStore().dispatch({ type: 'list', kind: 'archive' })
-    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void useViewStore().navigate({ type: 'page', kind: 'archive' })
+    void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
     expect(document.activeElement).not.toBe(heading)
   })

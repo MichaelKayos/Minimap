@@ -8,7 +8,7 @@ import { APP_FILES, type AppData } from '../ports/app-data'
 /** In der Datei steht je Eintrag nur das, was sich nicht ableiten lässt. */
 type StoredEntry = Pick<RecentEnvironment, 'path' | 'openedAt'>
 
-export function toEnvironment(path: string): Environment {
+export function toEnvironment<P extends string>(path: P): Environment & { path: P } {
   // Die Wurzel „/“ hat keinen Ordnernamen.
   return { path, name: basename(path) || path }
 }

@@ -10,7 +10,7 @@
  * Änderungen, eine Leseansicht ihren Stand.
  */
 import type { PaneId } from '../../../shared/pane'
-import { minSize, type Direction, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { minSize, type Direction, type Edge, type Layout, type LayoutNode, type NodePath } from '../frame/layout'
 
 /** Ein Rechteck in Pixeln, gemessen an der linken oberen Ecke der Anordnung. */
 export interface Box {

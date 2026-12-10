@@ -1,18 +1,17 @@
 import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import type { FakeApi } from '../../../../fake-api'
-import type { ExplorerEntry } from '../../../../../../src/shared/explorer'
-import { useDeletingStore } from '../../../../../../src/renderer/src/stores/deleting'
-import { useExplorerStore } from '../../../../../../src/renderer/src/stores/explorer'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import { useEntryMenuStore } from '../../../../../../src/renderer/src/stores/entry-menu'
-import { useStartReportStore } from '../../../../../../src/renderer/src/stores/start-report'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import FileExplorer from '../../../../../../src/renderer/src/components/explorer/FileExplorer.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import type { FakeApi } from '@tests/unit/fake-api'
+import type { ExplorerEntry } from '@src/shared/explorer'
+import { useDeletingStore } from '@src/renderer/src/stores/deleting'
+import { useExplorerStore } from '@src/renderer/src/stores/explorer'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useStartReportStore } from '@src/renderer/src/stores/start-report'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import FileExplorer from '@src/renderer/src/components/explorer/FileExplorer.vue'
 
 const file = (name: string, link?: ExplorerEntry['link']): ExplorerEntry => ({
   name,
@@ -56,8 +55,15 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
+/** Der Baum, wie in der Umgebung: Dem Hauptprozess folgt der Store in der Liste von `EnvironmentView` (technik/179). */
+function mountExplorer(options: Parameters<typeof mountWithApp<typeof FileExplorer>>[1]) {
+  const mounted = mountWithApp(FileExplorer, options)
+  useExplorerStore(mounted.pinia).follow()
+  return mounted
+}
+
 async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32' | 'darwin' } = {}) {
-  const mounted = mountWithApp(FileExplorer, {
+  const mounted = mountExplorer({
     props: { environmentName: 'Beispielprojekt' },
     ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
@@ -65,7 +71,6 @@ async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32'
   await flushPromises()
   return {
     ...mounted,
-    terminals: useTerminalsStore(),
     deleting: useDeletingStore(),
     entryMenu: useEntryMenuStore(),
     dialogs: useDialogsStore()
@@ -100,7 +105,7 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 
 describe('FileExplorer: Baum', () => {
   it('meldet „bedienbar“ erst, wenn der Baum gelesen ist (technik/151)', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Beispielprojekt' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Beispielprojekt' } })
     const usable = vi.spyOn(useStartReportStore(mounted.pinia), 'markUsable')
     await flushPromises()
     expect(usable).not.toHaveBeenCalled()
@@ -143,7 +148,7 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('liest die Ordner beim Start und meldet sich nach dem Lesen fertig', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Umgebung' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Umgebung' } })
     // Der Store beobachtet die Ordner selbst und meldet sie im nächsten Takt.
     await nextTick()
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])
@@ -219,8 +224,8 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('öffnet eine Datei mit Klick über den Store und meldet sie danach', async () => {
-    const { wrapper, terminals } = await mountTree()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await flushPromises()
     expect(show).toHaveBeenCalledWith('README.md')
@@ -230,7 +235,7 @@ describe('FileExplorer: Baum', () => {
 
   it('hebt die Datei in der Vorschau hervor', async () => {
     const { wrapper } = await mountTree()
-    useViewStore().set(openView({ kind: 'file', path: 'start.txt' }))
+    void useViewStore().navigate({ type: 'restore', view: openView({ kind: 'file', path: 'start.txt' }) })
     await flushPromises()
     expect(selected(wrapper)).toEqual(['start.txt'])
     expect(row(wrapper, 'start.txt').classes()).toContain('selected')
@@ -252,7 +257,7 @@ describe('FileExplorer: Suche und Ziehen (dateien/23)', () => {
     // Oben, über dem Baum.
     expect(wrapper.html().indexOf('search-trigger')).toBeLessThan(wrapper.html().indexOf('role="tree"'))
     await trigger.trigger('click')
-    expect(dialogs.searchOpen).toBe(true)
+    expect(dialogs.open?.kind === 'search').toBe(true)
   })
 
   it('schreibt das Kürzel unter macOS mit Cmd', async () => {
@@ -320,8 +325,8 @@ describe('FileExplorer: Tastatur', () => {
   })
 
   it('öffnet die Datei unter dem Cursor mit Enter, aber nicht beim Halten der Taste', async () => {
-    const { wrapper, terminals } = await mountTree()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await press(wrapper, 'End')
     await press(wrapper, 'Enter', { repeat: true })
     expect(show).not.toHaveBeenCalled()
@@ -339,8 +344,8 @@ describe('FileExplorer: Tastatur', () => {
   })
 
   it('lässt Tasten mit Strg oder Alt dem Fenster', async () => {
-    const { wrapper, terminals } = await mountTree()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await press(wrapper, 'Enter', { ctrlKey: true })
     await press(wrapper, 'Enter', { altKey: true })
     expect(show).not.toHaveBeenCalled()
@@ -349,8 +354,8 @@ describe('FileExplorer: Tastatur', () => {
 
 describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   it('wählt mit Strg-Klick einzelne Einträge, die erste Wahl nimmt den Cursor mit', async () => {
-    const { wrapper, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
@@ -360,16 +365,16 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('wählt mit Cmd statt Strg unter macOS, und Strg-Klick wählt dort nichts', async () => {
-    const { wrapper, terminals } = await mountTree(ROOT, { host: 'darwin' })
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree(ROOT, { host: 'darwin' })
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { metaKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
   })
 
   it('wählt mit Umschalt-Klick einen Bereich und hebt ihn mit Esc auf', async () => {
-    const { wrapper, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md', 'start.txt'])
@@ -378,8 +383,8 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('erweitert die Auswahl mit Umschalt+Pfeil und verwirft sie bei einem Pfeil allein', async () => {
-    const { wrapper, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'plan.canvas').trigger('click')
     await press(wrapper, 'ArrowDown', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -390,8 +395,8 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('löscht mit Entf die Auswahl in Baumreihenfolge', async () => {
-    const { wrapper, terminals, deleting } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper, deleting } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     const remove = vi.spyOn(deleting, 'remove').mockResolvedValue(undefined as never)
     await row(wrapper, 'start.txt').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
@@ -425,8 +430,8 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('setzt den Cursor nach dem Löschen auf den nächsten Eintrag, der bleibt, und leert die Auswahl', async () => {
-    const { wrapper, terminals, deleting } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper, deleting } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -440,8 +445,8 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('lässt Auswahl und Cursor stehen, wenn das Löschen abgebrochen wurde', async () => {
-    const { wrapper, terminals, deleting } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper, deleting } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     deleting.current = { targets: ['plan.canvas'] }
@@ -452,8 +457,8 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   })
 
   it('verliert Einträge der Auswahl, die der Baum nicht mehr zeigt', async () => {
-    const { wrapper, api, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { wrapper, api } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await open(wrapper, api, 'docs', [file('Konzept.md')])
     await row(wrapper, 'docs/Konzept.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
@@ -473,14 +478,14 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
   }
 
   it('nimmt alle markierten Dateien in Baumreihenfolge mit, den Ordner nicht', async () => {
-    const { dialogs, entryMenu, wrapper, api, terminals } = await mountTree([
+    const { dialogs, entryMenu, wrapper, api } = await mountTree([
       folder('docs'),
       file('plan.canvas'),
       file('README.md'),
       file('mit Leerzeichen.md'),
       file('start.txt')
     ])
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     // Gewählt wird andersherum, als der Baum steht.
     await row(wrapper, 'mit Leerzeichen.md').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { ctrlKey: true })
@@ -496,28 +501,29 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
       newSessionFiles: 2
     })
     entryMenu.entryNewSessionChosen('README.md')
-    expect(dialogs.fileSession).toEqual({
+    expect(dialogs.open).toEqual({
+      kind: 'file-session',
       paths: ['mit Leerzeichen.md', 'README.md'],
       mention: '@"mit Leerzeichen.md" @README.md'
     })
   })
 
   it('bietet für eine Datei außerhalb der Auswahl nur sie an, und für einen Ordner nichts', async () => {
-    const { dialogs, entryMenu, wrapper, api, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { dialogs, entryMenu, wrapper, api } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
 
     expect(await menuOf(wrapper, api, 'start.txt')).toMatchObject({ newSession: true, newSessionFiles: 1 })
     entryMenu.entryNewSessionChosen('start.txt')
-    expect(dialogs.fileSession).toEqual({ paths: ['start.txt'], mention: '@start.txt' })
+    expect(dialogs.open).toEqual({ kind: 'file-session', paths: ['start.txt'], mention: '@start.txt' })
 
     expect(await menuOf(wrapper, api, 'docs')).toMatchObject({ newSession: false, canOpenBeside: false })
   })
 
   it('gibt „Löschen …“ im Menü die ganze Auswahl mit den Ordnern, in Baumreihenfolge', async () => {
-    const { entryMenu, wrapper, api, terminals } = await mountTree()
-    vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
+    const { entryMenu, wrapper, api } = await mountTree()
+    vi.spyOn(useViewStore(), 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'docs').trigger('click', { ctrlKey: true })
     await menuOf(wrapper, api, 'README.md')

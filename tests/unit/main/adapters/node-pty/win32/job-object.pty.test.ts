@@ -12,8 +12,8 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { spawn } from 'node-pty'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ptyHost, type PtyMessage } from '../../../../../../src/main/adapters/node-pty/win32/host'
-import { loadProcessJobs, type ProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
+import { ptyHost, type PtyMessage } from '@src/main/adapters/node-pty/win32/host'
+import { loadProcessJobs, type ProcessJobs } from '@src/main/adapters/node-pty/win32/job-object'
 
 const require = createRequire(import.meta.url)
 const ADDON = resolve(import.meta.dirname, '../../../../../../native/job-object/prebuilds/win32-x64/job_object.node')

@@ -1,17 +1,18 @@
 import type * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OutputOf } from '../../../../../src/shared/contract/define'
-import { workflow } from '../../../../../src/shared/contract/workflow'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
-import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
-import { saveWorkflowConfig, workflowDefaults } from '../../../../../src/main/workflow/config-store'
-import { resolveRoot } from '../../../../../src/main/workflow/read'
-import { checkReference } from '../../../../../src/main/workflow/write-queue'
-import type { AppData } from '../../../../../src/main/ports/app-data'
-import type { Page } from '../../../../../src/main/ports/page'
-import { memoryFiles } from '../../../../fakes/memory-files'
-import { routeHarness, type RouteHarness } from '../../../../support/route-harness'
+import type { OutputOf } from '@src/shared/contract/define'
+import { workflow } from '@src/shared/contract/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { WorkflowConfigState } from '@src/shared/workflow/model'
+import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
+import { followWorkflow } from '@src/main/workflow/follow'
+import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
+import { resolveRoot } from '@src/main/workflow/read'
+import { checkReference } from '@src/main/workflow/entries'
+import type { AppData } from '@src/main/ports/app-data'
+import type { Page } from '@src/main/ports/page'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
 
 /** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
 const files = memoryFiles({})
@@ -42,29 +43,29 @@ const mocks = vi.hoisted(() => ({
   log: { error: vi.fn(), info: vi.fn() }
 }))
 
-vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/config-store', () => ({
+vi.mock('@src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
+vi.mock('@src/main/workflow/config-store', () => ({
   saveWorkflowConfig: vi.fn(),
   storedWorkflowEntry: vi.fn(),
   workflowDefaults: vi.fn()
 }))
-vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
-vi.mock('../../../../../src/shared/workflow/pending-links', () => ({
+vi.mock('@src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
+vi.mock('@src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
+vi.mock('@src/shared/workflow/pending-links', () => ({
   forgetLink: vi.fn(),
   pendingLinks: vi.fn(),
   rememberLink: vi.fn()
 }))
-vi.mock('../../../../../src/main/workflow/write-queue', () => ({ checkReference: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/write-feature', () => ({ createFeature: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/write-spec', () => ({ assignEpic: vi.fn(), editFeature: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/write-sunset', () => ({ setFeatureSunset: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/write-ticket', () => ({ createTicket: vi.fn(), updateTicket: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/repo-config', () => ({
+vi.mock('@src/main/workflow/entries', () => ({ checkReference: vi.fn() }))
+vi.mock('@src/main/workflow/write-feature', () => ({ createFeature: vi.fn() }))
+vi.mock('@src/main/workflow/write-spec', () => ({ assignEpic: vi.fn(), editFeature: vi.fn() }))
+vi.mock('@src/main/workflow/write-sunset', () => ({ setFeatureSunset: vi.fn() }))
+vi.mock('@src/main/workflow/write-ticket', () => ({ createTicket: vi.fn(), updateTicket: vi.fn() }))
+vi.mock('@src/main/workflow/repo-config', () => ({
   workflowConfigState: mocks.workflowConfigState,
   writeRepoConfig: mocks.writeRepoConfig
 }))
-vi.mock('../../../../../src/main/workflow/templates', () => ({
+vi.mock('@src/main/workflow/templates', () => ({
   readTemplateLists: mocks.readTemplateLists,
   writeTemplate: mocks.writeTemplate,
   deleteTemplate: mocks.deleteTemplate,

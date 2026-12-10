@@ -4,25 +4,34 @@
  * öffnet ein kleines Menü mit „Neuer Bug“. Mit `light` ist er der eine helle
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
-import { nextTick, ref, useId, watch } from 'vue'
-import { commandKeys } from '../../../../shared/commands'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import {
+  boardNewMenuCommands,
+  commandKeys,
+  execute,
+  menuEntries,
+  type BoardNewMenuCommandId,
+  type Handlers
+} from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()
 const t = useMessages()
 const menuId = useId()
 const newTicketKey = commandKeys(api.host.id, 'board-new-ticket')
+/** Die Einträge hinter dem Pfeil, aus dem Register. */
+const entries = computed(() => menuEntries(boardNewMenuCommands, t.value, undefined, api.host.id))
 
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
-const item = ref<HTMLButtonElement>()
+const items = ref<HTMLButtonElement[]>([])
 // Ein Eintrag: Buchstaben springen nicht.
 const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
-  items: () => (item.value ? [item.value] : []),
+  items: () => items.value,
   show: () => void show(true),
   letters: false
 })
@@ -30,12 +39,14 @@ const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
 async function show(focusFirst: boolean): Promise<void> {
   open.value = true
   await nextTick()
-  if (focusFirst) item.value?.focus()
+  if (focusFirst) items.value[0]?.focus()
 }
 
-function choose(): void {
-  hide(true)
-  emit('bug')
+const runs: Handlers<BoardNewMenuCommandId, void> = {
+  'board-new-bug': () => {
+    hide(true)
+    emit('bug')
+  }
 }
 
 watch(
@@ -72,11 +83,20 @@ watch(
       @click="open ? hide(false) : show(false)"
       @keydown="onToggleKey"
     >
-      <AppIcon name="right" class="chevron" />
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
-      <button ref="item" type="button" role="menuitem" class="menu-item" data-command="board-new-bug" @click="choose">
-        <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
+      <button
+        v-for="entry in entries"
+        :key="entry.id"
+        ref="items"
+        type="button"
+        role="menuitem"
+        class="menu-item"
+        :data-command="entry.id"
+        @click="execute(runs, entry.id, undefined)"
+      >
+        <AppIcon name="bug" class="small" /> {{ entry.label }}
       </button>
     </div>
   </div>
@@ -114,8 +134,6 @@ watch(
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 
@@ -142,8 +160,6 @@ watch(
 }
 
 .menu-item .ui-icon {
-  width: 14px;
-  height: 14px;
   color: var(--red);
 }
 </style>

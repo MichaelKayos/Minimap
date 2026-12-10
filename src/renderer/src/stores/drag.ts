@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { Dropped } from '../explorer/file-drag'
 import type { NewKind } from '../sessions/session-picker'
-import type { Edge } from '../shell/layout'
+import type { Edge } from '../frame/layout'
 import { useDialogsStore } from './dialogs'
 import { useNewSessionStore } from './new-session'
 import { useShellsStore } from './shells'
@@ -92,7 +92,7 @@ export const useDragStore = defineStore('drag', () => {
    */
   function openPicker(pane?: PaneId, mode: PickerFor['mode'] = 'beside'): void {
     const target = pane ?? view.activePane
-    if (target === undefined || dialogs.busy() || dialogs.searchOpen) return
+    if (target === undefined || dialogs.open) return
     pickerFor.value = { pane: target, mode }
     picker.value = 'open'
   }
@@ -108,7 +108,7 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Das bestehende Feld zieht an die Randzone (app-rahmen/40). */
   function movePane(pane: PaneId, target: DropTarget): void {
-    view.dispatch({ type: 'move', pane, target: target.pane, edge: target.edge })
+    void view.navigate({ type: 'move', pane, target: target.pane, edge: target.edge })
   }
 
   /**
@@ -133,7 +133,7 @@ export const useDragStore = defineStore('drag', () => {
           ? view.paneOfFile(dropped.path)
           : view.paneOfSession(dropped.sessionId)
     if (existing !== undefined) movePane(existing, target)
-    else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
+    else if ('path' in dropped) view.showFileAt(target, dropped.path)
     else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
   }
 

@@ -32,7 +32,7 @@ const t = useMessages()
       >
         <SessionListLabel :session="session" />
         <!-- Ein Klick öffnet die Leseansicht: der Pfeil sagt es (F19). -->
-        <svg class="row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+        <svg class="line-icon small row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
       </button>
     </template>
   </SessionListPage>
@@ -51,14 +51,7 @@ const t = useMessages()
 }
 
 .row-arrow {
-  width: 14px;
-  height: 14px;
   color: var(--muted);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .title:hover .row-arrow {

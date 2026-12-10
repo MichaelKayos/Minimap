@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { LANGUAGES, messagesFor } from '../../../../../src/shared/i18n'
-import { efforts, models, permissionModes } from '../../../../../src/shared/new-session'
-import {
-  choiceSummary,
-  differsFromStandard,
-  newSessionOptions
-} from '../../../../../src/renderer/src/sessions/new-session-options'
+import { LANGUAGES, messagesFor } from '@src/shared/i18n'
+import { efforts, models, permissionModes } from '@src/shared/new-session'
+import { choiceSummary, differsFromStandard, newSessionOptions } from '@src/renderer/src/sessions/new-session-options'
 
 const values = (options: { value: string }[]): string[] => options.map((option) => option.value)
 

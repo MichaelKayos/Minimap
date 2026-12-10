@@ -3,13 +3,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
-import type { Content, Edge, LayoutNode } from '../../../../../src/renderer/src/shell/layout'
-import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
-import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import type { Content, Edge, LayoutNode } from '@src/renderer/src/frame/layout'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 /** „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ (terminal/50). */
 
@@ -30,8 +30,8 @@ beforeEach(() => {
   shells = useShellsStore()
   view = useViewStore()
   // Zwei Felder: p1 links mit a.md, p2 rechts mit b.md und aktiv.
-  view.dispatch({ type: 'show', content: file('a.md') })
-  view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+  void view.navigate({ type: 'show', content: file('a.md') })
+  void view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
 })
 
 /** Die Teilung, in der das Feld `id` unmittelbar steht. */
@@ -109,7 +109,7 @@ describe('Gewählt und mit einer Seite bestätigt', () => {
 
   it('tut nichts, wenn das Popup zu ist oder für ein leeres Feld offen', () => {
     drag.chooseNewAtEdge('left', 'shell')
-    view.dispatch({ type: 'split', edge: 'bottom' })
+    void view.navigate({ type: 'split', edge: 'bottom' })
     drag.openPicker(view.activePane, 'into')
     drag.chooseNewAtEdge('left', 'shell')
     expect(shells.shells).toEqual([])

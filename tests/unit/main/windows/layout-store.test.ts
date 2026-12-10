@@ -1,22 +1,18 @@
+import { absolutePath } from '@src/shared/brands'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import {
-  createLayoutStore,
-  LAYOUT_WRITE_DELAY_MS,
-  missingFiles,
-  missingPaths
-} from '../../../../src/main/windows/layout-store'
-import type { StoredLayout } from '../../../../src/shared/contract/stored-layout'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { AppData } from '@src/main/ports/app-data'
+import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles, missingPaths } from '@src/main/windows/layout-store'
+import type { StoredLayout } from '@src/shared/contract/stored-layout'
 
 let folder: string
 let file: string
 let data: AppData
 const log = { error: vi.fn() }
-const environment = '/projekte/nordlicht'
+const environment = absolutePath('/projekte/nordlicht')
 
 /** Zwei Felder nebeneinander: eine Datei und eine Session, die Session aktiv. */
 const twoPanes: StoredLayout = {

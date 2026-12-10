@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { de } from '../../../../../src/shared/i18n/de'
-import { en } from '../../../../../src/shared/i18n/en'
-import type { PtyExit } from '../../../../../src/shared/terminal'
-import {
-  folderName,
-  shellEndOf,
-  shellStateWord,
-  type ShellEnd
-} from '../../../../../src/renderer/src/terminal/shell-facts'
+import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
+import type { PtyExit } from '@src/shared/terminal'
+import { folderName, shellEndOf, shellStateWord, type ShellEnd } from '@src/renderer/src/terminal/shell-facts'
 
 describe('Was eine Shell von sich sagt (terminal/42)', () => {
   it('nennt den Ordner ohne Pfad, unter Windows wie unter Unix', () => {

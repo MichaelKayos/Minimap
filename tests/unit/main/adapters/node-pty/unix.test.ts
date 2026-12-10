@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { PtyExit } from '../../../../../src/main/ports/pty'
-import { SESSION_KILL_AFTER_MS, unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
-import type { SessionProcesses } from '../../../../../src/main/adapters/node-pty/session-groups'
+import type { PtyExit } from '@src/main/ports/pty'
+import { SESSION_KILL_AFTER_MS, unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
+import type { SessionProcesses } from '@src/main/adapters/node-pty/session-groups'
 
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {

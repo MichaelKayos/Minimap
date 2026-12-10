@@ -1,41 +1,50 @@
 <script setup lang="ts">
 /**
- * „Mit Ticket verknüpfen“: die offenen Tickets der Features dieses Ordners,
- * nach Feature gruppiert. Ein Klick verknüpft; Enter im Filter nimmt den
- * ersten Treffer. Die Spalte des Tickets bleibt (`workflow.linkSession`).
+ * „Mit Ticket oder Feature verknüpfen“: je Feature dieses Ordners das Feature
+ * selbst (sessions/51) und seine offenen Tickets. Ein Klick verknüpft; Enter
+ * im Filter nimmt den ersten Treffer. Die Spalte des Tickets bleibt
+ * (`writes.linkSession`, `writes.linkFeatureSession`).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
-import { anyOpenTicket, firstLinkable, linkGroups } from './link-ticket'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
+import { anyLinkable, firstLinkable, linkGroups } from '../../workflow/link-ticket'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ sessionId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const query = ref('')
 const busy = ref(false)
 
-/** Je Feature, das nicht eingestellt ist, seine offenen Tickets nach Nummer. */
-const groups = computed(() => linkGroups(workflow.features, workflow.tickets, props.sessionId, query.value))
-const anyOpen = computed(() => anyOpenTicket(workflow.features, workflow.tickets))
+/** Je Feature, das nicht eingestellt ist, das Feature selbst und seine offenen Tickets nach Nummer. */
+const groups = computed(() => linkGroups(board.features, board.tickets, props.sessionId, query.value))
+const anyOpen = computed(() => anyLinkable(board.features))
 
-async function link(path: string): Promise<void> {
+async function linkWith(write: () => Promise<boolean>): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    await workflow.linkSession(path, props.sessionId)
+    await write()
   } finally {
     busy.value = false
     emit('close')
   }
 }
 
+const link = (path: string): Promise<void> => linkWith(() => writes.linkSession(path, props.sessionId))
+const linkFeature = (id: string): Promise<void> => linkWith(() => writes.linkFeatureSession(id, props.sessionId))
+
 function linkFirst(): void {
   const first = firstLinkable(groups.value)
-  if (first) void link(first.path)
+  if (first?.kind === 'feature') void linkFeature(first.id)
+  else if (first) void link(first.path)
 }
 </script>
 
@@ -62,10 +71,22 @@ function linkFirst(): void {
     >
       <h2 :id="`link-feature-${group.feature.id}`">{{ group.feature.title }}</h2>
       <ul>
+        <li v-if="group.offerFeature">
+          <button
+            type="button"
+            class="pick"
+            :disabled="busy"
+            :aria-label="t.workflow.links.linkFeature(group.feature.title)"
+            @click="linkFeature(group.feature.id)"
+          >
+            <AppIcon name="board" class="number" />
+            <span class="title truncate">{{ t.workflow.links.wholeFeature }}</span>
+          </button>
+        </li>
         <li v-for="ticket in group.tickets" :key="ticket.path">
           <button type="button" class="pick" :disabled="busy" @click="link(ticket.path)">
             <span class="number">#{{ ticket.number }}</span>
-            <span class="title">{{ ticket.title }}</span>
+            <span class="title truncate">{{ ticket.title }}</span>
             <span class="status" :title="statusTitle(ticket.status)">{{ statusLabel(ticket.status) }}</span>
           </button>
         </li>
@@ -141,10 +162,10 @@ ul {
   font-variant-numeric: tabular-nums;
 }
 
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+svg.number {
+  align-self: center;
+  width: 14px;
+  height: 14px;
 }
 
 .status {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { de } from '../../../../../src/shared/i18n/de'
-import { en } from '../../../../../src/shared/i18n/en'
+import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
 import {
   cleanTitle,
   MAX_TITLE,
@@ -11,7 +11,7 @@ import {
   titleKey,
   titlePerFrame,
   type TitleNumber
-} from '../../../../../src/renderer/src/terminal/shell-title'
+} from '@src/renderer/src/terminal/shell-title'
 
 const texts = (language: typeof de) => ({
   title: language.environment.shell.title,

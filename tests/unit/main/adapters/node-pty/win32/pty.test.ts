@@ -1,11 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PtyExit, PtyHandle } from '../../../../../../src/main/ports/pty'
-import {
-  JOB_PROCESSES_LIMIT_MS,
-  jobObjectAddon,
-  type WindowsPtyPort
-} from '../../../../../../src/main/adapters/node-pty/win32/pty'
+import type { PtyExit, PtyHandle } from '@src/main/ports/pty'
+import { JOB_PROCESSES_LIMIT_MS, jobObjectAddon, type WindowsPtyPort } from '@src/main/adapters/node-pty/win32/pty'
 
 type Helper = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>
@@ -36,8 +32,8 @@ vi.mock('electron', () => ({
     }
   }
 }))
-vi.mock('../../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../../src/shared/util/timing', () => ({
+vi.mock('@src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
+vi.mock('@src/shared/util/timing', () => ({
   timeOperation: (_name: string, run: () => unknown) => run()
 }))
 
@@ -48,7 +44,7 @@ beforeEach(async () => {
   log.error.mockClear()
   log.info.mockClear()
   vi.resetModules()
-  const { windowsPty } = await import('../../../../../../src/main/adapters/node-pty/win32/pty')
+  const { windowsPty } = await import('@src/main/adapters/node-pty/win32/pty')
   port = windowsPty(log, '/app/job_object.node')
 })
 

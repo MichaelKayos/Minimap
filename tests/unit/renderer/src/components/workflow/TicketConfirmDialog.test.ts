@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import TicketConfirmDialog from '../../../../../../src/renderer/src/components/workflow/TicketConfirmDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import TicketConfirmDialog from '@src/renderer/src/components/workflow/TicketConfirmDialog.vue'
 
 function mountConfirm() {
   return mountWithApp(TicketConfirmDialog, {

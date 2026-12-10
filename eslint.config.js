@@ -32,16 +32,39 @@ export const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
 export const platformChoice = 'src/main/adapters/platform/index.ts'
 /** Tasten am Fenster nur über `useWindowKey` (technik/137): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
 export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
+/** Andere Zuhörer an `window` und `document` und `setInterval` nur über `useDomEvent`/`useInterval` (technik/179). */
+export const domEventFile = 'src/renderer/src/composables/use-dom-event.ts'
+/**
+ * Kürzel von Befehlen nur über `useKeys` (app-rahmen/49): Die Taste steht im Register. Eigene Tasten am Fenster
+ * behalten nur diese Eingabefelder und Ansichten: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und
+ * Schublade, Alt allein für das Menü der App.
+ */
+export const commandKeysFile = 'src/renderer/src/composables/use-keys.ts'
+export const ownWindowKeys = [
+  'src/renderer/src/components/canvas/CanvasView.vue',
+  'src/renderer/src/components/sessions/SessionPicker.vue',
+  'src/renderer/src/components/preview/FilePreview.vue',
+  'src/renderer/src/components/sessions/ReadingView.vue',
+  'src/renderer/src/composables/use-sidebar-drawer.ts',
+  'src/renderer/src/composables/use-new-terminal-key.ts',
+  'src/renderer/src/components/frame/TitleBar.vue'
+]
 const board = ['src/main/workflow/**', 'src/main/setup/**']
 const environmentFilesMessage =
   'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
-const nodeSystemMessage =
-  'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
+/** Was `fs` und `childProcess` teilen: Dateien und Prozesse nur in Adaptern und im Zusammenbau. */
+const nodeSystem = {
+  in: ['src/main/**'],
+  allowed: ['src/main/adapters/**', 'src/main/app/**'],
+  message:
+    'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
+}
 
 /**
  * Die Liste erlaubter Module: je Modul die Globs, in denen es stehen darf (`allowed`, sonst nirgends). `in` begrenzt
  * die Zeile (sonst gilt sie für src/**), `messageIn` ändert die Meldung für einen Glob. Tests sind frei, außer bei
- * `tests: true`. `paths` und `patterns` gehen an `no-restricted-imports`, die obere Zeile gewinnt bei gleichem Namen.
+ * `tests: true` (auch Tests) und `tests: 'only'` (nur Tests, mit `patterns` auch Testhilfen, tests/lint und E2E).
+ * `paths` und `patterns` gehen an `no-restricted-imports`, die obere Zeile gewinnt bei gleichem Namen.
  * `source` meldet dieselbe Quelle in `import('…')` und `type X = import('…').Y`, die `no-restricted-imports` nicht
  * besucht: ein regulärer Ausdruck ohne Schrägstrich (esquery kennt dort keinen), `[^\w-]` steht für ihn.
  */
@@ -117,18 +140,11 @@ export const allowedModules = {
   // Dateien und Prozesse gehen über einen Port (codebase-quality/67); Board und Einrichtung lösen Dateien der
   // Umgebung nur über den Port `ports/environment-files.ts` auf (technik/57, technik/71).
   fs: {
+    ...nodeSystem,
     paths: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'],
-    in: ['src/main/**'],
-    allowed: ['src/main/adapters/**', 'src/main/app/**'],
-    message: nodeSystemMessage,
     messageIn: { [board[0]]: environmentFilesMessage, [board[1]]: environmentFilesMessage }
   },
-  childProcess: {
-    paths: ['node:child_process', 'child_process'],
-    in: ['src/main/**'],
-    allowed: ['src/main/adapters/**', 'src/main/app/**'],
-    message: nodeSystemMessage
-  },
+  childProcess: { ...nodeSystem, paths: ['node:child_process', 'child_process'] },
   // Adapter nur als Typ (codebase-quality/67); die Ratsche in eslint-suppressions.json zählt je Datei.
   adapters: {
     patterns: { group: ['**/adapters', '**/adapters/**'], allowTypeImports: true },
@@ -137,15 +153,28 @@ export const allowedModules = {
     message:
       'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
   },
-  // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow).
+  // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow). Komponenten sind nur
+  // .vue-Dateien: Ein .ts unter components/ gilt als reines Modul, wie in .fallowrc.jsonc (codebase-quality/80).
   vue: {
     paths: ['vue', 'pinia'],
     in: ['src/renderer/src/**/*.ts'],
-    allowed: ['stores', 'composables', 'components', 'main.ts'].map(
-      (name) => `src/renderer/src/${name}${name.endsWith('.ts') ? '' : '/**'}`
+    allowed: ['stores/**', 'composables/**', 'components/**/*.vue', 'main.ts'].map(
+      (glob) => `src/renderer/src/${glob}`
     ),
     message:
-      'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/).'
+      'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/). Unter components/ liegen nur .vue-Dateien.'
+  },
+  // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (codebase-quality/81).
+  deepRelative: {
+    patterns: { regex: String.raw`^(\.\./){4}` },
+    tests: 'only',
+    message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
+  },
+  // Die Aliase kennen nur Vitest und die Test-tsconfigs; electron-vite baut src/ ohne sie (codebase-quality/81).
+  testAliases: {
+    patterns: { regex: '^@(src|tests|fixtures)/' },
+    source: '^@(src|tests|fixtures)[^\\w-]',
+    message: 'Die Aliase @src, @tests und @fixtures gelten nur in Tests: Der Quelltext importiert relativ.'
   }
 }
 
@@ -156,36 +185,25 @@ export const allowedModules = {
  * Marke ist darum zunächst verboten. Immer erlaubt sind Ereignisse (`on…`) und `api.host` (Lesen). Der Vertrag ist
  * TypeScript; Vite lädt ihn (`runnerImport`, ohne Konfiguration, etwa 0,2 s).
  */
-const { contract } = (
-  await runnerImport(resolve(import.meta.dirname, 'src/shared/contract/index.ts'), {
-    configFile: false,
-    logLevel: 'silent'
-  })
-).module
+const contractFile = resolve(import.meta.dirname, 'src/shared/contract/index.ts')
+const { contract } = (await runnerImport(contractFile, { configFile: false, logLevel: 'silent' })).module
 /** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
-const componentApiReads = Object.fromEntries(
-  Object.entries(contract).map(([area, entries]) => [
-    area,
-    Object.entries(entries)
-      .filter(([, entry]) => entry.kind !== 'event' && entry.reads)
-      .map(([name]) => name)
-  ])
-)
-/** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
-export const componentApiTemporary = {
-  preview: ['save'],
-  canvas: ['save'],
-  setup: ['run', 'markOffered', 'dismissHint'],
-  environments: ['forget', 'restore'],
-  newSession: ['resetChoices']
-}
-const componentApiNames = (area) => [...(componentApiReads[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+const componentApiNames = (area) =>
+  Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads)
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
-const collections = '/^(Map|Set|WeakMap|WeakSet)$/'
+const collections = '/^(Map|Set|WeakMap|WeakSet|WindowPart)$/'
 const setterNames = '/^(provide|init)[A-Z]/'
 const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 
-/** Die Liste erlaubter Aufrufe, wie `allowedModules`, für `no-restricted-syntax`. */
+/** Node-Globals, die die Oberfläche und shared nicht kennen (`allowedCalls.nodeGlobals`). */
+export const nodeGlobalNames =
+  'process Buffer require module __dirname __filename global setImmediate clearImmediate'.split(' ')
+
+/**
+ * Die Liste erlaubter Aufrufe, wie `allowedModules`: `selectors` für `no-restricted-syntax`, `properties` für
+ * `no-restricted-properties`, `globals` für `no-restricted-globals`. `message` ist dort ein Text oder ein Text je Name.
+ * `rules` schaltet ganze Regeln ohne eigene Meldung ein, etwa `vue/no-v-html`.
+ */
 const allowedCalls = {
   // Nur der Zusammenbau, die IPC-Schicht und die Hülle der App nehmen Anfragen der Oberfläche an.
   ipcMain: {
@@ -208,9 +226,9 @@ const allowedCalls = {
     message:
       'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
   },
-  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170): Was sich ein Teil merkt, gehört zu einem Objekt,
+  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 177): Was sich ein Teil merkt, gehört zu einem Objekt,
   // das der Zusammenbau (`app/compose.ts`) einmal baut und weiterreicht; so teilen zwei Zusammenbauten nichts.
-  // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet` unmittelbar auf Modulebene, auch exportiert und mit
+  // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet/WindowPart` unmittelbar auf Modulebene, auch exportiert und mit
   // Typangabe oder `as`. Konstanten, die nur gelesen werden, stehen als Liste oder Objekt, nicht als Map oder Set.
   moduleState: {
     selectors: [
@@ -223,7 +241,7 @@ const allowedCalls = {
     in: ['src/main/**'],
     allowed: ['src/main/adapters/**'],
     message:
-      'Kein Zustand auf Modulebene im Hauptprozess (let, new Map, new Set): Er gehört in eine Fabrikfunktion (createX), die der Zusammenbau (src/main/app/compose.ts) einmal baut und weiterreicht. Adapter sind ausgenommen.'
+      'Kein Zustand auf Modulebene im Hauptprozess (let, new Map, new Set, new WindowPart): Er gehört in eine Fabrikfunktion (createX), die der Zusammenbau (src/main/app/compose.ts) einmal baut und weiterreicht. Adapter sind ausgenommen.'
   },
   // Die Teile kommen vom Zusammenbau, nicht über einen Setter auf Modulebene (technik/124).
   moduleSetter: {
@@ -235,8 +253,9 @@ const allowedCalls = {
     message:
       'Kein exportiertes provide… oder init… im Hauptprozess: Die Teile kommen vom Zusammenbau (src/main/app/compose.ts) als Parameter oder aus einer Fabrikfunktion (createX).'
   },
-  // `navigator.clipboard` ohne `window.`; `navigator.clipboard` selbst trifft `no-restricted-properties`.
+  // `navigator.clipboard` trifft `properties`, `window.navigator.clipboard` der Selektor.
   clipboard: {
+    properties: [{ object: 'navigator', property: 'clipboard' }],
     selectors: [
       "MemberExpression[property.name='clipboard'][object.type='MemberExpression'][object.property.name='navigator']"
     ],
@@ -268,16 +287,103 @@ const allowedCalls = {
     message:
       'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
-  // `keydown`, `keyup` und `keypress` an `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
-  windowKey: {
+  // Feste Inline-Stile setzt kein Skript (codebase-quality/87): Feste Werte gehören in eine Klasse unter styles/. Berechnete
+  // Werte, das Leeren (`''`, `null`) und Custom Properties (`--name`) bleiben erlaubt.
+  staticStyle: {
     selectors: [
-      `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]${windowKeyEvent}`,
-      `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`
+      "AssignmentExpression[left.object.property.name='style'][right.type='Literal'][right.value!='']:not([right.raw='null'])",
+      "AssignmentExpression[left.object.property.name='style'][right.type='TemplateLiteral'][right.expressions.length=0]",
+      "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!='']:not([arguments.1.expressions.length>0])",
+      "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']"
     ],
     in: ['src/renderer/**'],
-    allowed: [windowKeyFile],
     message:
-      'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+      'Kein fester Inline-Stil aus Skript: Feste Werte gehören in eine Klasse unter src/renderer/src/styles/. Berechnete Werte, das Leeren und Custom Properties sind erlaubt.'
+  },
+  // Zuhörer an `window`, `document`, `globalThis`, `self` (Tasten auch ohne Objekt) und `setInterval` enden mit dem Besitzer
+  // (technik/137, 179); `once: true` gibt sich selbst frei.
+  windowEvents: {
+    selectors: [
+      `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]:not(:has(Property[key.name='once'][value.value=true]))`,
+      `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`,
+      "CallExpression[callee.name='setInterval']",
+      "CallExpression[callee.property.name='setInterval']"
+    ],
+    in: ['src/renderer/**'],
+    allowed: [windowKeyFile, domEventFile],
+    message:
+      'Am Fenster nur über useWindowKey (Tasten: fragt den Stapel der Overlays, technik/137) oder useDomEvent/useInterval (composables/use-dom-event.ts): Sie melden sich mit dem Besitzer ab (technik/179).'
+  },
+  // Ob ein Dialog offen ist, weiß der Stapel der Overlays, auch solange er nachlädt; das DOM weiß es erst danach (app-rahmen/52).
+  dialogQuery: {
+    selectors: ['Literal[raw', 'TemplateElement[value.raw'].map((node) => `${node}=/dialog(\\[open\\]|:modal)/]`),
+    in: ['src/renderer/**'],
+    message: "Offene Dialoge fragt die Oberfläche beim Stapel der Overlays (overlays.has('dialog')), nicht im DOM."
+  },
+  // Kürzel von Befehlen gehen über useKeys aus dem Register; useWindowKey bleibt den genannten Eingabefeldern.
+  ownWindowKeys: {
+    selectors: ["CallExpression[callee.name='useWindowKey']"],
+    in: ['src/renderer/**'],
+    allowed: [commandKeysFile, ...ownWindowKeys],
+    message:
+      'Kürzel eines Befehls über useKeys (composables/use-keys.ts): Die Taste steht im Register (src/shared/commands.ts). useWindowKey nur in den Eingabefeldern aus ownWindowKeys (eslint.config.js).'
+  },
+  // Ein Handler in useKeys bekommt nur den Ort der Taste; welche es war, sagt das Register.
+  commandKeyRead: {
+    selectors: ["CallExpression[callee.name='useKeys'] MemberExpression[property.name=/^(key|code|keyCode)$/]"],
+    in: ['src/renderer/**'],
+    message:
+      'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matchesKeys.'
+  },
+  // Die einzige Datei, die das System liest; das Preload-Skript braucht es sofort, ohne auf den Hauptprozess zu warten.
+  platform: {
+    properties: [{ object: 'process', property: 'platform' }],
+    allowed: [platformChoice, 'src/preload/index.ts'],
+    message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
+  },
+  // Die Oberfläche geht nicht am Host vorbei: Alles geht über `api.*`, damit die Hülle austauschbar bleibt. shared
+  // läuft auch in der Oberfläche. Globals gelten mit `checkGlobalObject` auch als `window.x`, `globalThis.x`, `self.x`.
+  nodeGlobals: {
+    globals: nodeGlobalNames,
+    in: ['src/shared/**', 'src/renderer/**'],
+    message: (name) => `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
+  },
+  windowLinks: {
+    globals: ['open', 'confirm'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
+  },
+  windowDialogs: {
+    globals: ['alert', 'prompt', 'print', 'close'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
+  },
+  // Der Speicher hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144).
+  webviewStorage: {
+    globals: ['localStorage', 'sessionStorage', 'indexedDB'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
+  },
+  minimap: {
+    globals: ['minimap'],
+    in: ['src/renderer/**'],
+    allowed: ['src/renderer/src/app/**'],
+    message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
+  },
+  // `v-html` nur für HTML, das maskiert ist, bevor es ins DOM geht (codebase-quality/88, geprüft in
+  // tests/unit/renderer/src/preview/untrusted-html.test.ts): Code aus `preview/highlight.ts` (Shiki maskiert den Text),
+  // Markdown aus `preview/markdown.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
+  vHtml: {
+    rules: { 'vue/no-v-html': 'error' },
+    // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src.
+    in: ['src/renderer/**'],
+    allowed: [
+      'src/renderer/src/components/preview/FilePreviewCode.vue',
+      'src/renderer/src/components/preview/MarkdownView.vue'
+    ]
   }
 }
 
@@ -287,7 +393,7 @@ const allowedCalls = {
  * Datei gehört zum ersten passenden, wie bei den Zonen von fallow. Ein Glob umfasst einen Ort, wenn eine Probe passt.
  */
 const rows = [...Object.values(allowedModules), ...Object.values(allowedCalls)].map((row) => ({
-  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [] },
+  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [], properties: [], globals: [], rules: {} },
   ...row
 }))
 const fixed = (glob) => glob.split('*')[0].length
@@ -298,7 +404,9 @@ places.sort((a, b) => fixed(b) - fixed(a) || a.includes('*') - b.includes('*') |
 const sample = (place) => place.replace(/\*\*$/, 'x/x.ts').replaceAll('*', 'x')
 const covers = (globs, place) => globs.some((glob) => matchesGlob(sample(place), glob))
 const forbiddenAt = (place, forTests) =>
-  rows.filter((row) => (row.tests || !forTests) && covers(row.in, place) && !covers(row.allowed, place))
+  rows.filter(
+    (row) => (forTests ? row.tests : row.tests !== 'only') && covers(row.in, place) && !covers(row.allowed, place)
+  )
 const messageAt = (row, place) =>
   Object.entries(row.messageIn).find(([glob]) => covers([glob], place))?.[1] ?? row.message
 const patternOf = ({ patterns }) => (Array.isArray(patterns) ? { group: patterns } : patterns)
@@ -313,9 +421,16 @@ function rulesAt(place, forTests) {
   const syntax = here.flatMap(({ row, message }) =>
     [...sourcesOf(row), ...row.selectors].map((selector) => ({ selector, message }))
   )
+  const properties = here.flatMap(({ row, message }) => row.properties.map((entry) => ({ ...entry, message })))
+  const names = here.flatMap(({ row, message }) =>
+    row.globals.map((name) => ({ name, message: typeof message === 'function' ? message(name) : message }))
+  )
   return {
+    ...Object.assign({}, ...here.map(({ row }) => row.rules)),
     ...(paths.length + patterns.length > 0 && { 'no-restricted-imports': ['error', { paths, patterns }] }),
-    ...(syntax.length > 0 && { 'no-restricted-syntax': ['error', ...syntax] })
+    ...(syntax.length > 0 && { 'no-restricted-syntax': ['error', ...syntax] }),
+    ...(properties.length > 0 && { 'no-restricted-properties': ['error', ...properties] }),
+    ...(names.length > 0 && { 'no-restricted-globals': ['error', { checkGlobalObject: true, globals: names }] })
   }
 }
 const sourceFiles = (glob) => (glob.endsWith('/**') ? `${glob}/*.{ts,vue}` : glob)
@@ -339,58 +454,9 @@ const nodeOnlyGlobals = Object.fromEntries(
     .map((name) => [name, 'off'])
 )
 
-/** `process.platform` steht nur in der Auswahl der Plattform; der Block der Oberfläche wiederholt es. */
-const platformProperty = {
-  object: 'process',
-  property: 'platform',
-  message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
-}
-
-/** Was die Oberfläche am Host vorbei nicht benutzt: Alles geht über `api.*`, damit die Hülle austauschbar bleibt. */
-const rendererProperties = [
-  platformProperty,
-  { object: 'navigator', property: 'clipboard', message: 'Die Zwischenablage geht über api.clipboard.' }
-]
-export const nodeGlobalNames = [
-  'process',
-  'Buffer',
-  'require',
-  'module',
-  '__dirname',
-  '__filename',
-  'global',
-  'setImmediate',
-  'clearImmediate'
-]
-const nodeGlobals = nodeGlobalNames.map((name) => ({
-  name,
-  message: `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
-}))
-/** Der Speicher des Webview hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144). `window.localStorage` trifft `checkGlobalObject`. */
-const webviewStorage = ['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({
-  name,
-  message: `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
-}))
-/** Mit `checkGlobalObject` auch als `window.open`, `globalThis.open`, `self.open`. */
-const rendererGlobals = {
-  checkGlobalObject: true,
-  globals: [
-    ...['open', 'confirm'].map((name) => ({
-      name,
-      message: `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
-    })),
-    ...['alert', 'prompt', 'print', 'close'].map((name) => ({
-      name,
-      message: `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
-    })),
-    ...webviewStorage,
-    ...nodeGlobals
-  ]
-}
-const minimapGlobal = {
-  name: 'minimap',
-  message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
-}
+const testPatterns = rows
+  .filter((row) => row.tests === 'only')
+  .map((row) => ({ ...patternOf(row), message: row.message }))
 const harnessRestriction = {
   group: ['**/harness.mjs'],
   importNames: ['evaluateMain', 'nextWindow', 'windowIdOf', 'cdp'],
@@ -398,6 +464,9 @@ const harnessRestriction = {
     'Ein E2E-Fall greift nicht in den Hauptprozess: Das tut der Treiber (tests/e2e/support/driver.mjs, technik/83, 106).'
 }
 const blankMessage = 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).'
+const blankTarget = { key: 'target', value: '_blank', message: blankMessage }
+/** Ein führender Unterstrich markiert absichtlich ungenutzte Namen. */
+const underscore = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
 
 export default tseslint.config(
   {
@@ -423,16 +492,15 @@ export default tseslint.config(
       '@typescript-eslint/switch-exhaustiveness-check': 'error'
     }
   },
-  {
-    languageOptions: { globals: { ...globals.node } },
-    rules: {
-      // Ein führender Unterstrich markiert absichtlich ungenutzte Namen.
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
-      ]
-    }
-  },
+  // Zeilen je Datei ohne Leer- und Kommentarzeilen (codebase-quality/85): vorerst Warnung, wird nach und nach abgebaut.
+  ...[
+    ['src/**/*.{ts,vue}', 400],
+    ['tests/**/*.{ts,mjs,cjs}', 450]
+  ].map(([files, max]) => ({
+    files: [files],
+    rules: { 'max-lines': ['warn', { max, skipBlankLines: true, skipComments: true }] }
+  })),
+  { languageOptions: { globals: globals.node }, rules: { '@typescript-eslint/no-unused-vars': ['error', underscore] } },
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },
@@ -440,54 +508,24 @@ export default tseslint.config(
   },
   // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
   { files: ['tests/e2e/**/*.mjs'], languageOptions: { globals: globals.browser } },
+  // Zeilen mit `tests: 'only'` für Testhilfen, tests/lint und E2E; die Spiegel unter tests/unit: Blöcke je Ort.
+  { files: ['tests/**/*.{ts,mjs,cjs}'], rules: { 'no-restricted-imports': ['error', { patterns: testPatterns }] } },
   {
     // Die E2E-Fälle greifen nicht selbst in den Hauptprozess, sondern rufen den Treiber (`host.*`, technik/83, 106).
     // Die Namen des Geschirrs, die nur er braucht, und ein Namespace-Import des Geschirrs sind dort verboten.
     files: ['tests/e2e/**/*.e2e.mjs'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [harnessRestriction] }] }
+    rules: { 'no-restricted-imports': ['error', { patterns: [harnessRestriction, ...testPatterns] }] }
   },
   {
     files: ['src/renderer/**', mirror('src/renderer/**')],
     languageOptions: { globals: { ...globals.browser, __MINIMAP_E2E__: 'readonly' } }
   },
-  {
-    files: ['src/**/*.{ts,vue}'],
-    // Das Preload-Skript braucht das System sofort, ohne auf den Hauptprozess zu warten.
-    ignores: [platformChoice, 'src/preload/index.ts', ...tests],
-    rules: { 'no-restricted-properties': ['error', platformProperty] }
-  },
-  // `no-restricted-imports` und `no-restricted-syntax` aus allowedModules und allowedCalls, je Ort ein Block.
+  // Die Oberfläche (ohne Tests) kennt die Node-Globals nicht.
+  { files: ['src/renderer/**/*.{ts,vue}'], ignores: tests, languageOptions: { globals: nodeOnlyGlobals } },
+  // `no-restricted-imports`, `-syntax`, `-properties` und `-globals` aus allowedModules und allowedCalls, je Ort ein Block.
   ...placeBlocks,
-  {
-    // shared läuft auch in der Oberfläche: Dieselben Node-Globals wie dort.
-    files: ['src/shared/**/*.ts'],
-    ignores: tests,
-    rules: { 'no-restricted-globals': ['error', { checkGlobalObject: true, globals: nodeGlobals }] }
-  },
-  // Die Oberfläche (ohne Tests): keine Host-APIs.
-  {
-    files: ['src/renderer/**/*.{ts,vue}'],
-    ignores: tests,
-    languageOptions: { globals: nodeOnlyGlobals },
-    rules: {
-      'no-restricted-globals': ['error', rendererGlobals],
-      'no-restricted-properties': ['error', ...rendererProperties]
-    }
-  },
-  {
-    files: ['src/renderer/**/*.{ts,vue}'],
-    ignores: ['src/renderer/src/app/**', ...tests],
-    rules: {
-      'no-restricted-globals': ['error', { ...rendererGlobals, globals: [...rendererGlobals.globals, minimapGlobal] }]
-    }
-  },
   // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).
-  {
-    files: ['src/renderer/**/*.vue'],
-    rules: {
-      'vue/no-restricted-static-attribute': ['error', { key: 'target', value: '_blank', message: blankMessage }]
-    }
-  },
+  { files: ['src/renderer/**/*.vue'], rules: { 'vue/no-restricted-static-attribute': ['error', blankTarget] } },
   // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
   // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
   ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { OUTPUT_FLOW, outputAcks, outputFlow } from '../../../../src/shared/terminal/output-flow'
+import { OUTPUT_FLOW, outputAcks, outputFlow } from '@src/shared/terminal/output-flow'
 
 const ptyFake = () => ({ pause: vi.fn(), resume: vi.fn() })
 

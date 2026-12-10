@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { altAlone, type AltKey } from '../../../../../src/renderer/src/terminal/alt-alone'
+import { altAlone, type AltKey } from '@src/renderer/src/terminal/alt-alone'
 
 const key = (name: string, extra: Partial<AltKey> = {}): AltKey => ({
   key: name,

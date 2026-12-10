@@ -14,8 +14,8 @@ import { ticketImageTypes, type TicketImage } from '../../../../shared/workflow/
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { ticketImageOf } from '../../workflow/workflow-images'
-import AppIcon from '../frame/AppIcon.vue'
-import { carriesFiles, focusAfterRemove, pastedImages } from './ticket-images'
+import AppIcon from '../ui/AppIcon.vue'
+import { carriesFiles, focusAfterRemove, pastedImages } from '../../workflow/ticket-images'
 
 export interface NewTicketImage {
   key: number
@@ -152,7 +152,7 @@ defineExpose({ paste })
           :title="t.workflow.images.remove(index + 1)"
           @click="remove(index)"
         >
-          <AppIcon name="close" />
+          <AppIcon name="close" class="small" />
         </button>
       </li>
     </ul>
@@ -252,11 +252,6 @@ defineExpose({ paste })
 .thumb-remove:disabled {
   opacity: 0.48;
   cursor: default;
-}
-
-.thumb-remove .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 @media (forced-colors: active) {

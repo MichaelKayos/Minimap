@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { onWindowNotice } from '../../shell/window-notices'
+import { onWindowNotice } from '../../frame/window-notices'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { WindowNotice } from '../../../../shared/contract/app'
 import type { SessionOverviews } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { followValue } from '../../../../shared/contract/follow-value'
-import { latest } from '../../shell/latest'
-import { readableError, type ReadableError } from '../../shell/readable-error'
+import { latest } from '../../util/latest'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { shortcutsFor } from '../../menus/shortcuts'
 import {
   ariaShortcut,
   indexAfterForget,
@@ -20,12 +20,13 @@ import {
   startCards,
   UNDO_MS
 } from '../../start/start-page'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useStartReportStore } from '../../stores/start-report'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
 
 const environments = ref<RecentEnvironment[]>()
@@ -147,7 +148,7 @@ async function forget(environment: RecentEnvironment, index: number): Promise<vo
   // Nur wenn der Fokus in der Liste war, etwa nach Entf oder ✕; ein Klick mit der Maus lässt ihn, wo er ist.
   const hadFocus = list.value?.contains(document.activeElement) ?? false
   try {
-    await api.environments.forget(environment.path)
+    await useEnvironmentStore().forget(environment.path)
     forgotten.value = environment
     clearTimeout(forgottenTimer)
     forgottenTimer = setTimeout(() => (forgotten.value = undefined), UNDO_MS)
@@ -164,7 +165,7 @@ async function undoForget(): Promise<void> {
   clearTimeout(forgottenTimer)
   actionFailure.value = undefined
   try {
-    await api.environments.restore({ path: environment.path })
+    await useEnvironmentStore().restore({ path: environment.path })
   } catch (error) {
     actionFailure.value = { action: 'restoreFailed', error: readableError(error) }
   }
@@ -203,8 +204,8 @@ function moveFocus(event: KeyboardEvent): void {
       <button
         type="button"
         class="button primary open"
-        :title="shortcut.titled(t.start.openFolder, 'openFolder')"
-        :aria-keyshortcuts="ariaShortcut(shortcut.command('openFolder'))"
+        :title="shortcut.titled(t.start.openFolder, 'open-folder')"
+        :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
         @click="chooseEnvironment()"
       >
         <AppIcon name="plus" />
@@ -257,7 +258,7 @@ function moveFocus(event: KeyboardEvent): void {
     </div>
     <div v-else-if="noEnvironments" class="state empty">
       <p class="empty-title">{{ t.start.noEnvironments }}</p>
-      <p>{{ t.start.emptyHint(shortcut.command('openFolder')) }}</p>
+      <p>{{ t.start.emptyHint(shortcut.command('open-folder')) }}</p>
     </div>
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else ref="list" class="cards" aria-labelledby="recent-heading" @keydown="moveFocus">
@@ -397,16 +398,6 @@ h2 {
   gap: 7px;
   margin: 0;
   font-size: var(--text-s);
-}
-
-/* Auch der Punkt in den Karten (RecentCard.vue). */
-.status-dot,
-.cards :deep(.status-dot) {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-round);
-  background: var(--status-color, var(--muted));
 }
 
 /* Leer, Fehler: ein ruhiger Kasten statt einer losen Zeile. */

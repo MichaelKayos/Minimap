@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { FitAddon } from '@xterm/addon-fit'
-import { Terminal } from '@xterm/xterm'
-import '@xterm/xterm/css/xterm.css'
 import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { TerminalSize } from '../../../../shared/terminal'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { m } from '../../composables/use-i18n'
-import { loadTerminalFont } from '../../composables/use-terminal-font'
-import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
+import { useXterm } from '../../composables/use-xterm'
 
 /**
  * Das Terminal, in dem `claude --bg` beim Start einer neuen Session nach einer
@@ -19,20 +15,11 @@ const props = defineProps<{ requestId: number }>()
 const emit = defineEmits<{ ready: [size: TerminalSize] }>()
 
 const host = useTemplateRef('host')
-const terminal = new Terminal(terminalLookFor(api.host))
-const fitAddon = new FitAddon()
-terminal.loadAddon(fitAddon)
-const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
-
-function fit(): void {
-  if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()
-}
+const { terminal, open, fit } = useXterm(host)
+const cleanups: (() => void)[] = []
 
 onMounted(async () => {
-  // Die Zeichenbreite misst xterm.js beim Öffnen.
-  await loadTerminalFont(terminalDrawingFor(api.host).font)
-  if (!host.value) return
-  terminal.open(host.value)
+  if (!(await open())) return
   fit()
   cleanups.push(
     api.newSession.onTerminalData(({ requestId, data }) => {
@@ -50,9 +37,6 @@ onMounted(async () => {
     () => input.dispose(),
     () => resize.dispose()
   )
-  const observer = new ResizeObserver(fit)
-  observer.observe(host.value!)
-  cleanups.push(() => observer.disconnect())
   terminal.focus()
   emit('ready', { cols: terminal.cols, rows: terminal.rows })
 })
@@ -60,7 +44,6 @@ onMounted(async () => {
 onUnmounted(() => {
   for (const cleanup of cleanups) cleanup()
   api.newSession.closeTerminal({ requestId: props.requestId })
-  terminal.dispose()
 })
 </script>
 

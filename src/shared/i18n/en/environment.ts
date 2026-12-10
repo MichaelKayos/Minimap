@@ -134,9 +134,9 @@ export const environment: EnvironmentMessages = {
   },
   picker: {
     title: 'Open a session beside',
-    hint: 'Choose a session and then a side, or drag it to an edge.',
-    chooseFirst: 'Choose a session first.',
     cancel: 'Cancel',
+    close: 'Close',
+    noneAvailable: 'No other session to open.',
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,
@@ -145,8 +145,12 @@ export const environment: EnvironmentMessages = {
     openTop: 'Open at the top',
     openRight: 'Open on the right',
     openBottom: 'Open at the bottom',
+    sides: 'Side',
+    left: 'Left',
+    right: 'Right',
+    top: 'Top',
+    bottom: 'Bottom',
     intoTitle: 'Session for the empty pane',
-    intoHint: 'Choose a session; it goes into the empty pane.',
     openInto: 'Open in this pane'
   },
   split: {

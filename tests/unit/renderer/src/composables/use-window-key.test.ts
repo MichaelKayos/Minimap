@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, ref, type EffectScope } from 'vue'
-import { useOverlay, type OverlayHandle } from '../../../../../src/renderer/src/composables/use-overlay'
-import { useWindowKey, type WindowKeyOptions } from '../../../../../src/renderer/src/composables/use-window-key'
-import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
+import { useOverlay, type OverlayHandle } from '@src/renderer/src/composables/use-overlay'
+import { useWindowKey, type WindowKeyOptions } from '@src/renderer/src/composables/use-window-key'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
 const scopes: EffectScope[] = []
 beforeEach(() => setActivePinia(createPinia()))

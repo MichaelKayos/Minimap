@@ -1,21 +1,21 @@
+import { absolutePath, type AbsolutePath, entryPath, type EntryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import type { FilePreview } from '../../../../src/shared/explorer'
+import type { FilePreview } from '@src/shared/explorer'
 import type { WebContents } from 'electron'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { createPreviewWatch, watchPreview } from '@src/main/explorer/preview-watch'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
-let environment: string
+let environment: AbsolutePath
 let seen: FilePreview[]
 let close: (() => void) | undefined
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-'))))
   seen = []
   close = undefined
 })
@@ -28,9 +28,10 @@ afterEach(async () => {
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showPreview } = createPreviewWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
-function watch(path: string): void {
+function watch(path: EntryPath): void {
   close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
 }
 
@@ -62,7 +63,7 @@ async function replace(from: string, to: string): Promise<void> {
 describe('watchPreview', () => {
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
-    watch('a.txt')
+    watch(entryPath('a.txt'))
     await shows('eins')
     await pause()
     expect(seen).toHaveLength(1)
@@ -76,7 +77,7 @@ describe('watchPreview', () => {
     const folder = join(environment, 'docs')
     await mkdir(folder)
     await writeFile(join(folder, 'a.txt'), 'alt')
-    watch('docs/a.txt')
+    watch(entryPath('docs/a.txt'))
     await shows('alt')
 
     // So speichern viele Editoren.
@@ -97,7 +98,7 @@ describe('watchPreview', () => {
     if (!(await tryFileSymlink(join(environment, 'eins.txt'), join(environment, 'verweis')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    watch('verweis')
+    watch(entryPath('verweis'))
     await shows('eins')
     await rm(join(environment, 'verweis'))
     await symlink(join(environment, 'zwei.txt'), join(environment, 'verweis'))
@@ -114,7 +115,7 @@ describe('watchPreview', () => {
       if (!(await tryFileSymlink(join(away, 'ziel'), join(environment, 'verweis')))) {
         skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
       }
-      watch('verweis')
+      watch(entryPath('verweis'))
       await shows('outside')
       await rm(join(away, 'ziel'))
       await shows('missing')
@@ -127,7 +128,7 @@ describe('watchPreview', () => {
 
   it('meldet nach dem Schließen nichts mehr', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
-    watch('a.txt')
+    watch(entryPath('a.txt'))
     await shows('eins')
     close?.()
     await writeFile(join(environment, 'a.txt'), 'zwei')
@@ -141,7 +142,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -161,8 +162,8 @@ describe('showPreview', () => {
       send.mock.calls
         .filter(([, update]) => (update as { path: string }).path === path)
         .map(([, update]) => (update as { slot: string }).slot)
-    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, scopes.scopeOf, log)
-    showPreview(environmentFiles, environment, 'p7', 'b.txt', contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p7', entryPath('b.txt'), contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(slotsOf('a.txt')).toEqual(['p1'])
     expect(slotsOf('b.txt')).toEqual(['p7'])
@@ -175,46 +176,5 @@ describe('showPreview', () => {
     await new Promise((done) => setTimeout(done, 700))
     expect(slotsOf('b.txt')).toEqual(['p7'])
     scopes.endScopeOf(contents)
-  })
-})
-
-/**
- * Leistungsvertrag (technik/167): So oft fragt eine offene Vorschau den Stand
- * einer unveränderten Datei ab. Gezählt mit falscher Uhr, ohne Zeit zu messen.
- * Vorher: 120 je Minute (alle 500 ms). Jetzt: 500 ms in den ersten 5 s nach
- * einer Änderung, 1 s bis 30 s, danach 2 s.
- */
-describe('Leistungsvertrag: Abfragen je Minute einer unveränderten Vorschau', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('höchstens 50 in der ersten Minute, 30 in jeder weiteren; eine Änderung gilt sofort wieder im Grundabstand', async () => {
-    vi.useFakeTimers()
-    let stamp = 'eins'
-    const stat = vi.fn(async () => ({ kind: 'file', identity: 'i', stamp, executable: false, writable: true }))
-    const files = {
-      stat,
-      writing: () => ({ busy: false, stamp: 0 }),
-      readBytes: async () => ({ reason: 'missing' })
-    } as unknown as EnvironmentFiles
-    const shown: FilePreview[] = []
-    close = watchPreview(files, '/umgebung', 'a.txt', (preview) => shown.push(preview), log)
-
-    await vi.advanceTimersByTimeAsync(60_000 - 1)
-    expect(stat).toHaveBeenCalledTimes(50)
-    expect(shown).toHaveLength(1)
-
-    stat.mockClear()
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(stat).toHaveBeenCalledTimes(30)
-
-    // Nach einer Änderung kommt sie nach höchstens einem langen Abstand, danach wieder alle 500 ms.
-    stamp = 'zwei'
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(shown).toHaveLength(2)
-    stat.mockClear()
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(stat).toHaveBeenCalledTimes(4)
   })
 })

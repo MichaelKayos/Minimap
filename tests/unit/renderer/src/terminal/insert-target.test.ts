@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { insertTarget } from '../../../../../src/renderer/src/terminal/insert-target'
-import { activate, single, split, type Content } from '../../../../../src/renderer/src/shell/layout'
+import { insertTarget } from '@src/renderer/src/terminal/insert-target'
+import { activate, single, split, type Content } from '@src/renderer/src/frame/layout'
 
 const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
 const file: Content = { kind: 'file', path: 'README.md' }

@@ -3,6 +3,7 @@
  * Archivieren (technik/168). Die Bündel entstehen aus den Sessions-Daten, nicht im
  * Zusammenbau; `app/compose.ts` reicht sie an die Routen und an die Rückfrage beim Beenden.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { setTimeout as pause } from 'node:timers/promises'
 import type { ScopeOf } from '../page/window-scope'
 import type { ClaudeCli } from '../ports/claude-cli'
@@ -41,7 +42,7 @@ interface SessionActions {
 export function sessionActions(sessions: Sessions, sources: ActionSources): SessionActions {
   const { platform, cli, data, files, dialog, scopeOf, terminals } = sources
   const { continuationOf, listedAfresh, invalidateSessionMetadata } = sessions
-  const sessionsOf = (path: string) => sessions.environmentSessions(path, { fresh: true })
+  const sessionsOf = (path: AbsolutePath) => sessions.environmentSessions(path, { fresh: true })
 
   const stop: StopDependencies = {
     platform,

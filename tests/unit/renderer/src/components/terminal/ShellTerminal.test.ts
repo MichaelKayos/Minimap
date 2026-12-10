@@ -1,9 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useShellsStore } from '../../../../../../src/renderer/src/stores/shells'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import ShellTerminal from '../../../../../../src/renderer/src/components/terminal/ShellTerminal.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import ShellTerminal from '@src/renderer/src/components/terminal/ShellTerminal.vue'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was geschieht. */
 const xterm = vi.hoisted(() => ({
@@ -110,7 +110,7 @@ vi.mock('@xterm/addon-fit', () => ({
   }
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({
+vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
   loadTerminalFont: () => Promise.resolve()
 }))
 

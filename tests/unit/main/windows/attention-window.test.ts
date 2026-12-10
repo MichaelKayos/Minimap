@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
-import { useLanguage } from '../../../../src/shared/i18n/current'
+import type { Session } from '@src/shared/session'
+import { useLanguage } from '@src/shared/i18n/current'
 import { session as buildSession } from '../../builders'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
-import { createAttention } from '../../../../src/main/windows/attention-window'
-import { createWindowTitles } from '../../../../src/main/windows/window-title'
+import { createAttention } from '@src/main/windows/attention-window'
+import { createWindowTitles } from '@src/main/windows/window-title'
 
 /** Je Fall neu: Die Zahlen je Fenster gehören zum Objekt des Zusammenbaus (technik/170). */
 let showAttention: ReturnType<typeof createAttention>['showAttention']

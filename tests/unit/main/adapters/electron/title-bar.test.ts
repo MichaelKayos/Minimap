@@ -6,7 +6,7 @@ import {
   nextZoomLevel,
   overlayHeight,
   showAppMenu
-} from '../../../../../src/main/adapters/electron/title-bar'
+} from '@src/main/adapters/electron/title-bar'
 
 const menu = { popup: vi.fn() }
 

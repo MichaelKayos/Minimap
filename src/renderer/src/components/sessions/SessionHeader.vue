@@ -16,7 +16,7 @@ import type { PaneId } from '../../../../shared/pane'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
@@ -94,11 +94,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
       <div class="identity">
         <h1 class="title" :title="titleText">
           <AppIcon v-if="reading" name="history" />
-          <svg v-else class="title-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <svg v-else class="line-icon small title-icon" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="2" y="3" width="12" height="10" rx="1.5" />
             <path d="m4.5 6 2 2-2 2m4 0h3" />
           </svg>
-          <bdi>{{ titleText }}</bdi>
+          <bdi class="truncate">{{ titleText }}</bdi>
         </h1>
         <p class="facts">
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
@@ -121,7 +121,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         <button
           v-if="placeholderButtons"
           type="button"
-          class="button quiet pane-more"
+          class="button quiet square pane-more"
           disabled
           :aria-label="t.environment.pane.more"
         >
@@ -138,11 +138,12 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           v-if="mainView.isSplit"
           type="button"
           class="button close-pane"
+          data-closes-pane
           :title="t.environment.sessionHeader.closePane"
           :aria-label="t.environment.sessionHeader.closePane"
           @click="terminals.closePane(pane)"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
       </div>
     </div>
@@ -191,24 +192,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   line-height: 1.3;
 }
 
-.title bdi {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.title-icon,
-.actions svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .facts {
   display: flex;
   align-items: center;
@@ -255,14 +238,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   flex: none;
   align-items: center;
   gap: 4px;
-}
-
-.actions .pane-more {
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
 }
 
 /* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasEdge, CanvasNode } from '../../../../../../src/shared/canvas/model'
+import type { CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
 import { renderHtml } from '../render.testutil'
-import CanvasStyleBar from '../../../../../../src/renderer/src/components/canvas/CanvasStyleBar.vue'
+import CanvasStyleBar from '@src/renderer/src/components/canvas/CanvasStyleBar.vue'
 
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,

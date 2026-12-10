@@ -1,6 +1,5 @@
 import type { Session } from '../../../shared/session'
 import { canOpen } from './session-facts'
-import type { Edge } from '../shell/layout'
 
 /** Jede Session ist höchstens einmal offen: die Sessions aller Felder, ohne Leeres. */
 export function openHereIds(ids: Iterable<string | null | undefined>): Set<string> {
@@ -31,16 +30,4 @@ export type PickerChoice = { kind: 'session'; id: string } | { kind: 'new'; what
 /** Nur „Neue Session“ braucht Claude Code; „Neues Terminal“ sperrt nichts (Entscheidung 23). */
 export function isNewBlocked(what: NewKind, sessionBlock: string | undefined): boolean {
   return what === 'session' && sessionBlock !== undefined
-}
-
-const arrowEdges: Readonly<Record<string, Edge>> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'top',
-  ArrowDown: 'bottom'
-}
-
-/** Die Seite zu einer Pfeiltaste, sonst `undefined`. */
-export function edgeOfArrow(key: string): Edge | undefined {
-  return Object.hasOwn(arrowEdges, key) ? arrowEdges[key] : undefined
 }

@@ -39,11 +39,13 @@ import type {
 import type { PaneId } from '../../../../shared/pane'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
-import { canvasSlots } from '../../shell/pane-slots'
+import { canvasSlots } from '../../frame/pane-slots'
+import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
-import { createCanvasDocument, type CanvasMode } from '../../composables/use-canvas-document'
+import { createCanvasDocument } from '../../composables/use-canvas-document'
+import type { CanvasMode } from '../../canvas/notice'
 import { createConnector, type ConnectAction } from '../../canvas/connect'
 import { createDragSession, type DragEvent } from '../../canvas/drag'
 import { createPendingFileFixes } from '../../canvas/file-fix'
@@ -87,8 +89,8 @@ import { useEditingStore } from '../../stores/editing'
 import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
-import FileSearch from '../explorer/FileSearch.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import FileSearch from '../search/FileSearch.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import CanvasEdge from './CanvasEdge.vue'
 import CanvasMarkers from './CanvasMarkers.vue'
 import CanvasNode from './CanvasNode.vue'
@@ -114,7 +116,7 @@ const theme: CanvasTheme = 'dark'
 const uid = `canvas-${Math.random().toString(36).slice(2, 10)}`
 
 const canvas = createCanvasDocument({
-  save: (text, baseHash, create) => api.canvas.save({ path: props.path, baseHash, text, create }),
+  save: (text, baseHash, create) => editing.saveCanvas({ path: props.path, baseHash, text, create }),
   setTimer: (fn, ms) => {
     const id = setTimeout(fn, ms)
     return () => clearTimeout(id)
@@ -431,18 +433,23 @@ function perform(action: ConnectAction | undefined): void {
  * Zeiger auf einem anderen Knoten liegt; der Knoten unter dem Zeiger soll gewinnen.
  */
 let pointer: { clientX: number; clientY: number } | undefined
-function trackPointer(event: PointerEvent): void {
-  pointer = { clientX: event.clientX, clientY: event.clientY }
-}
+let tracking = false
+useDomEvent(
+  'window',
+  'pointermove',
+  (event) => {
+    if (tracking) pointer = { clientX: event.clientX, clientY: event.clientY }
+  },
+  { capture: true }
+)
 function startTracking(): void {
   pointer = undefined
-  window.addEventListener('pointermove', trackPointer, true)
+  tracking = true
 }
 function stopTracking(): void {
-  window.removeEventListener('pointermove', trackPointer, true)
+  tracking = false
   pointer = undefined
 }
-onBeforeUnmount(stopTracking)
 function underPointer(): { node: string; side: Side } | undefined {
   return pointer ? dropTarget(pointer) : undefined
 }
@@ -638,8 +645,8 @@ function onUnload(): void {
 const unsubscribe: (() => void)[] = []
 // Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht das Feld.
 useWindowKey(onKeydown, { capture: true })
+useDomEvent('window', 'beforeunload', onUnload)
 onMounted(() => {
-  window.addEventListener('beforeunload', onUnload)
   guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
@@ -657,7 +664,6 @@ onMounted(() => {
   sendWatched(true)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', onUnload)
   guards.unregisterLeaveGuard(props.pane, confirmLeave)
   for (const off of unsubscribe) off()
   // Nur wer den Slot noch hält, beendet die Beobachtung, nicht die einer neuen Ansicht desselben Feldes (`pane-slots.ts`).

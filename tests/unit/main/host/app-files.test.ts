@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createAppFiles } from '../../../../src/main/host/app-files'
+import { createAppFiles } from '@src/main/host/app-files'
 
 describe('Ordner und Angaben der App', () => {
   it('liefert die Pfade und Angaben aus den Angaben der Hülle', () => {

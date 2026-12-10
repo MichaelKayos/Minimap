@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import CanvasShape from '../../../../../../src/renderer/src/components/canvas/CanvasShape.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import CanvasShape from '@src/renderer/src/components/canvas/CanvasShape.vue'
 
 describe('CanvasShape', () => {
   it('zeichnet das Rechteck mit abgerundeten Ecken im Rahmen von 1', () => {

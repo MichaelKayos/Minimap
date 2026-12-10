@@ -34,21 +34,23 @@ const t = useMessages()
       v-if="close"
       type="button"
       class="button close-pane"
+      data-closes-pane
       :title="close.label"
       :aria-label="close.label"
       @click="close.run()"
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+      <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
     </button>
     <button
       v-else-if="mainView.isSplit"
       type="button"
       class="button close-pane"
+      data-closes-pane
       :title="t.environment.pane.close"
       :aria-label="t.environment.pane.close"
       @click="terminals.closePane(pane)"
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+      <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
     </button>
   </div>
 </template>
@@ -61,16 +63,6 @@ const t = useMessages()
   gap: 4px;
 }
 
-.actions svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-
-.actions :deep(.split-session),
 .close-pane {
   display: inline-flex;
   align-items: center;

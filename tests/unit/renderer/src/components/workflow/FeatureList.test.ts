@@ -1,9 +1,12 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { feature, snapshot } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import { feature, snapshot } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })
@@ -17,7 +20,7 @@ async function mountList(options: Parameters<typeof openBoard>[0] = {}) {
   const result = mountWithApp(FeatureList, { attach: true })
   mounted.push(result.wrapper)
   const workflow = openBoard({ features: [alpha, beta], ...options })
-  workflow.showFeatures()
+  useWorkflowNavigationStore().showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }
@@ -29,7 +32,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
 
   it('öffnet das Board, startet eine Session im Feature und bearbeitet es, ohne die Ansicht zu wechseln', async () => {
     const { wrapper, workflow } = await mountList()
-    const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
+    const start = vi.spyOn(useWorkflowBoardStore(), 'startBoardSession').mockResolvedValue()
     await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
     expect(entries().map((entry) => entry.textContent?.trim())).toEqual([
       'Board öffnen',
@@ -46,7 +49,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     await flushPromises()
     expect(workflow.view).toBe('features')
     expect(workflow.featureId).toBe('alpha')
-    expect(workflow.editFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(true)
   })
 
   it('öffnet sich mit Umschalt+F10 an der Zeile; Esc gibt den Fokus zurück', async () => {
@@ -141,27 +144,30 @@ describe('FeatureList', () => {
   })
 
   it('„Neues Epic“, „Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
-    const { wrapper, workflow } = await mountList()
+    const { wrapper } = await mountList()
     const buttons = wrapper.findAll('.actions button')
     expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
     await buttons[0]!.trigger('click')
-    expect(workflow.configOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'config').toBe(true)
+    // Ein Dialog sperrt den nächsten; im Test schließt ihn niemand.
+    useWorkflowDialogsStore().close()
     await buttons[1]!.trigger('click')
-    expect(workflow.epicDialog).toEqual({ kind: 'new' })
+    expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'new' })
+    useWorkflowDialogsStore().close()
     await buttons[2]!.trigger('click')
-    expect(workflow.newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
     expect(wrapper.find('button.back').exists()).toBe(false)
   })
 
   it('ohne Features: der Weg hinein, bei fehlendem Ordner mit Hinweis', async () => {
     const { wrapper } = await mountList({ features: [], tickets: [] })
-    const workflow = useWorkflowStore()
+    const workflow = useWorkflowStateStore()
     workflow.snapshot = snapshot({ features: [], problem: 'missing' })
     await flushPromises()
     expect(wrapper.find('p.problem').exists()).toBe(false)
     expect(wrapper.get('.empty .hint').text()).toBeTruthy()
     await wrapper.get('.empty-action').trigger('click')
-    expect(workflow.newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('nennt unlesbare Dateien als Fehler, höchstens drei beim Namen', async () => {

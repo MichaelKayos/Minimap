@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { openView } from '../../../../builders'
-import { useDialogsStore } from '../../../../../../src/renderer/src/stores/dialogs'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
-import { useShellsStore } from '../../../../../../src/renderer/src/stores/shells'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import EmptyPane from '../../../../../../src/renderer/src/components/frame/EmptyPane.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import EmptyPane from '@src/renderer/src/components/frame/EmptyPane.vue'
 
 /** Eine Datei in `p1`, rechts daneben das leere Feld `p2`, aktiv ist `p1`. */
 function mountEmpty() {
   const mounted = mountWithApp(EmptyPane, { props: { pane: 'p2' } })
   const mainView = useViewStore()
-  mainView.set(openView({ kind: 'file', path: 'a.md' }))
-  mainView.dispatch({ type: 'split', edge: 'right' })
+  void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'a.md' }) })
+  void mainView.navigate({ type: 'split', edge: 'right' })
   mainView.activate('p1')
   return { ...mounted, mainView }
 }
@@ -53,7 +53,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     const { wrapper, mainView } = mountEmpty()
     await wrapper.get('button.choose-file').trigger('click')
     expect(mainView.activePane).toBe('p2')
-    expect(useDialogsStore().searchOpen).toBe(true)
+    expect(useDialogsStore().open?.kind === 'search').toBe(true)
   })
 
   it('„Neue Session“ startet in diesem Feld und sagt es, solange es läuft', async () => {
@@ -71,7 +71,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
 
   it('allein ohne ✕', async () => {
     const { wrapper, mainView } = mountEmpty()
-    mainView.dispatch({ type: 'close', pane: 'p1' })
+    void mainView.navigate({ type: 'close', pane: 'p1' })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('button.close-pane').exists()).toBe(false)
   })
@@ -122,7 +122,7 @@ describe('die Kopfzeile als Griff zum Verschieben (app-rahmen/40)', () => {
 
   it('allein gibt es keinen Griff', async () => {
     const { wrapper, mainView } = mountEmpty()
-    mainView.dispatch({ type: 'close', pane: 'p1' })
+    void mainView.navigate({ type: 'close', pane: 'p1' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('header').attributes('draggable')).toBeUndefined()
     expect(wrapper.get('header').attributes('aria-label')).toBeUndefined()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHELL_REPLAY, shellReplay } from '../../../../src/main/terminal/shell-replay'
+import { SHELL_REPLAY, shellReplay } from '@src/main/terminal/shell-replay'
 
 const numbered = (from: number, to: number): string =>
   Array.from({ length: to - from + 1 }, (_, index) => `zeile ${from + index}\n`).join('')

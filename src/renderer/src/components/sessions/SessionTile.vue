@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
@@ -21,7 +21,7 @@ import { canOpen } from '../../sessions/session-facts'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useViewStore } from '../../stores/view'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
@@ -168,7 +168,7 @@ function retry(): void {
     </div>
     <p class="facts">
       <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-      <span class="model" :title="session.model">{{ modelText }}</span>
+      <span class="model truncate" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
         :datetime="new Date(session.lastActivity).toISOString()"
@@ -383,10 +383,7 @@ function retry(): void {
 
 .facts .model {
   max-width: 100%;
-  overflow: hidden;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .summary {

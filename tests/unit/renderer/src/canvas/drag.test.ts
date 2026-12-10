@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { createDragSession } from '../../../../../src/renderer/src/canvas/drag'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import { createDragSession } from '@src/renderer/src/canvas/drag'
 
 const node = (id: string, x: number, y: number, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,

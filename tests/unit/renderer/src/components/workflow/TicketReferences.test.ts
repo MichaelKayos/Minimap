@@ -1,11 +1,12 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { startFileDrag } from '../../../../../../src/renderer/src/explorer/file-drag'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket } from '@src/shared/workflow/model'
+import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
+import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
 import { openBoard, ticket } from './workflow-fixture'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 const FileSearch = { name: 'FileSearch', emits: ['open', 'close'], template: '<dialog class="file-search" />' }
 const two = ticket('02', { title: 'Zwei', references: ['README.md', 'docs/fehlt.md'] })
@@ -52,8 +53,7 @@ describe('TicketReferences', () => {
 
   it('öffnet eine Referenz in der Vorschau', async () => {
     const { wrapper } = await mountReferences()
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.reference').trigger('click')
     expect(show).toHaveBeenCalledWith('README.md')
   })
@@ -77,7 +77,7 @@ describe('TicketReferences', () => {
   })
 
   it('ein Pfad außerhalb ist ein Hinweis zur Eingabe, kein Fehler, und schreibt nichts', async () => {
-    const { wrapper, api, workflow } = await mountReferences()
+    const { wrapper, api } = await mountReferences()
     await wrapper
       .findAll('button')
       .find((one) => one.text().includes('Pfad eingeben'))!
@@ -85,11 +85,14 @@ describe('TicketReferences', () => {
     await wrapper.get('#ticket-reference-path').setValue('../draussen.md')
     await wrapper.get('form.manual').trigger('submit')
     expect(api.workflow.update).not.toHaveBeenCalled()
-    expect(workflow.ticketNotice).toMatchObject({ text: 'Der Pfad liegt nicht in diesem Ordner.', hint: true })
+    expect(useWorkflowNoticesStore().ticketNotice).toMatchObject({
+      text: 'Der Pfad liegt nicht in diesem Ordner.',
+      hint: true
+    })
   })
 
   it('eine schon verknüpfte Datei kommt nicht doppelt', async () => {
-    const { wrapper, api, workflow } = await mountReferences()
+    const { wrapper, api } = await mountReferences()
     await wrapper
       .findAll('button')
       .find((one) => one.text().includes('Pfad eingeben'))!
@@ -97,7 +100,7 @@ describe('TicketReferences', () => {
     await wrapper.get('#ticket-reference-path').setValue('./README.md')
     await wrapper.get('form.manual').trigger('submit')
     expect(api.workflow.update).not.toHaveBeenCalled()
-    expect(workflow.ticketNotice?.text).toBe('Diese Datei ist bereits verknüpft.')
+    expect(useWorkflowNoticesStore().ticketNotice?.text).toBe('Diese Datei ist bereits verknüpft.')
   })
 
   it('Esc schließt das leere Feld, ein gefülltes bleibt', async () => {
@@ -150,7 +153,7 @@ describe('TicketReferences', () => {
   })
 
   it('Entfernen schreibt sofort; „Rückgängig“ fügt die Referenz wieder an', async () => {
-    const { wrapper, api, workflow } = await mountReferences()
+    const { wrapper, api } = await mountReferences()
     await wrapper.get('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]').trigger('click')
     await flushPromises()
     expect(api.workflow.update).toHaveBeenCalledWith({
@@ -158,8 +161,8 @@ describe('TicketReferences', () => {
       hash: 'h02',
       change: { kind: 'removeReference', path: 'docs/fehlt.md' }
     })
-    expect(workflow.ticketNotice?.action?.label).toBe('Rückgängig')
-    workflow.ticketNotice!.action!.run()
+    expect(useWorkflowNoticesStore().ticketNotice?.action?.label).toBe('Rückgängig')
+    useWorkflowNoticesStore().ticketNotice!.action!.run()
     await flushPromises()
     expect(api.workflow.update).toHaveBeenLastCalledWith({
       path: two.path,

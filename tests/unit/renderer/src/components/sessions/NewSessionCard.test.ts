@@ -1,12 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { ClaudeStatus } from '../../../../../../src/shared/claude-check'
-import { de } from '../../../../../../src/shared/i18n/de'
-import { useShellsStore } from '../../../../../../src/renderer/src/stores/shells'
-import { useStartupStore } from '../../../../../../src/renderer/src/stores/startup'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import NewSessionCard from '../../../../../../src/renderer/src/components/sessions/NewSessionCard.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import { de } from '@src/shared/i18n/de'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
+import { useStartupStore } from '@src/renderer/src/stores/startup'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import NewSessionCard from '@src/renderer/src/components/sessions/NewSessionCard.vue'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '../../../../src/shared/setup/model'
-import { builtinTemplates, fillPlaceholders, fillSection } from '../../../../src/shared/setup/templates'
+import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '@src/shared/setup/model'
+import { builtinTemplates, fillPlaceholders, fillSection } from '@src/shared/setup/templates'
 import {
   appendSection,
   planContent,
@@ -9,7 +9,7 @@ import {
   setupRecordText,
   type Probe,
   type ResolvedTemplate
-} from '../../../../src/shared/setup/plan'
+} from '@src/shared/setup/plan'
 
 const templates = Object.fromEntries(
   setupTemplateIds.map((id) => [

@@ -475,9 +475,11 @@ nordlicht(({ openProject }) => {
 
       // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
       await find('button.choose-session', empty()).click()
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).toBeVisible()
+      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')).toBeVisible()
       await keys(Key.Escape)
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).not.toBeAttached()
+      await expect(
+        find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')
+      ).not.toBeAttached()
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
 
       // Datei wählen: die Dateisuche; die gewählte Datei kommt in dieses Feld.
@@ -1219,7 +1221,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       // Der Teiler zwei Schritte nach rechts, dann wird das linke Feld aktiv.
       await find('[role="separator"][aria-label="Teiler zwischen den Feldern"]').focus()
       await keys(Key.ArrowRight, Key.ArrowRight)
@@ -1309,7 +1311,7 @@ nordlicht(({ openProject }) => {
       // Speichern, damit nichts offen bleibt.
       await fields().nth(1).click()
       await host.menu.click(['Datei', 'Speichern'], { window: projectName })
-      await expect(find('section.field .unsaved')).not.toBeAttached()
+      await expect(find('section.field .file-label .dirty')).not.toBeAttached()
       expect(await readFile(join(project, note), 'utf8')).toBe('notiz neu')
       await writeFile(join(project, note), 'notiz')
     })
@@ -1607,7 +1609,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       await goTo('closePane')
       await expect(find('dialog.ask-dialog')).toBeVisible()
       await expect(fields()).toHaveCount(2)
@@ -1826,7 +1828,7 @@ nordlicht(({ openProject }) => {
         field.setSelectionRange(field.value.length, field.value.length)
       })
       await keys(' neu')
-      await expect(find('section.field.active .unsaved')).toBeVisible()
+      await expect(find('section.field.active .file-label .dirty')).toBeVisible()
       // Dieselbe Ansicht der Datei: Eine Marke an ihrem Element überlebt nur, wenn nichts neu lädt.
       await inPage(() => (document.querySelectorAll('section.field .file-preview')[1].dataset.e2e = 'gleich'))
       await openBeside(second, 'Darunter öffnen')
