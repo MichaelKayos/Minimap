@@ -15,6 +15,8 @@ import {
   type SessionPhase,
   type TicketSessionState
 } from '../../../shared/workflow/board'
+import { commandForKey, uiCommands, type KeyPress } from '../../../shared/commands'
+import type { HostInfo } from '../../../shared/host'
 import type { Messages } from '../../../shared/i18n'
 import type { Feature, Ticket, WorkflowColumn, WorkflowConfig } from '../../../shared/workflow/model'
 import { columnInfo, keyboardMove } from './board-rules'
@@ -247,14 +249,13 @@ export function moveRefusalText(refusal: MoveRefusal | 'edge' | 'sunset', id: st
   return text.board.moveRefused(id, text.moveRefusal[refusal])
 }
 
-type Keys = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>
-
-/** Alt+→ ist `1`, Alt+← `-1`; jede andere Taste oder ein weiterer Modifikator verschiebt nichts. */
-export function keyMoveDirection(event: Keys): -1 | 1 | undefined {
-  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return undefined
-  if (event.key === 'ArrowRight') return 1
-  if (event.key === 'ArrowLeft') return -1
-  return undefined
+/**
+ * Alt+→ ist `1`, Alt+← `-1` (`ticket-move-forward`, `ticket-move-back` im Register);
+ * jede andere Taste oder ein weiterer Modifikator verschiebt nichts.
+ */
+export function keyMoveDirection(event: KeyPress, host: HostInfo['id']): -1 | 1 | undefined {
+  const command = commandForKey(event, uiCommands, ['ticket-move-back', 'ticket-move-forward'], host)
+  return command === 'ticket-move-forward' ? 1 : command === 'ticket-move-back' ? -1 : undefined
 }
 
 /**
@@ -278,14 +279,12 @@ export function keyMovePlan(
   )
 }
 
-/** Was eine Taste im Board auslöst: in die Suche springen oder ein Ticket anlegen. */
-type BoardShortcut = 'search' | 'new'
+/** Die Kürzel des Boards: in die Suche springen oder ein Ticket anlegen. */
+type BoardShortcut = 'board-filter' | 'board-new-ticket'
 
 interface ShortcutTarget {
   closest(selectors: string): unknown
 }
-
-type BoardKeyEvent = Pick<KeyboardEvent, 'key' | 'defaultPrevented' | 'ctrlKey' | 'metaKey' | 'altKey' | 'isComposing'>
 
 interface BoardKeyContext {
   /** Das Element, auf dem die Taste ankam; fehlt es, gilt sie dem Fenster. */
@@ -300,13 +299,6 @@ interface BoardKeyContext {
 
 const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
 
-/** Die Taste selbst: N oder /, ohne Zusatztaste und nicht schon von jemand anderem behandelt. */
-function shortcutOf(event: BoardKeyEvent): BoardShortcut | undefined {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return undefined
-  if (event.key === '/') return 'search'
-  return event.key === 'n' || event.key === 'N' ? 'new' : undefined
-}
-
 /** Nicht in Eingabefeldern, und nur im Board oder ohne Fokus irgendwo. */
 function targetsBoard({ target, body }: BoardKeyContext): boolean {
   if (!target) return true
@@ -315,12 +307,11 @@ function targetsBoard({ target, body }: BoardKeyContext): boolean {
 }
 
 /**
- * Tasten im Board: N legt ein Ticket an, / springt in die Suche. Nicht in
- * Eingabefeldern und im Terminal, nicht unter einem Dialog, und nur, solange
- * das Board zu sehen ist.
+ * Nimmt das Board das Kürzel (N legt ein Ticket an, / springt in die Suche; die
+ * Tasten stehen im Register)? Nicht in Eingabefeldern und im Terminal, nicht
+ * unter einem Dialog, und nur, solange das Board zu sehen ist.
  */
-export function boardShortcut(event: BoardKeyEvent, context: BoardKeyContext): BoardShortcut | undefined {
-  const shortcut = shortcutOf(event)
-  if (!shortcut || !targetsBoard(context) || !context.inFront()) return undefined
-  return shortcut === 'search' || context.canAdd ? shortcut : undefined
+export function boardTakesShortcut(shortcut: BoardShortcut, context: BoardKeyContext): boolean {
+  if (!targetsBoard(context) || !context.inFront()) return false
+  return shortcut === 'board-filter' || context.canAdd
 }

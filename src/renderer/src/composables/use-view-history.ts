@@ -6,7 +6,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from '../app/api'
-import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../frame/history-keys'
+import { directionOfButton, keyBelongsToTerminal } from '../frame/history-keys'
 import { layoutOf, terminalOf } from '../frame/main-view'
 import { leavingPanes, paneById, type Content } from '../frame/layout'
 import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
@@ -18,7 +18,7 @@ import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { contentsOf, historyView, viewKey, type View } from '../frame/view-history'
-import { useWindowKey } from './use-window-key'
+import { useKeys, type KeyContext } from './use-keys'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()
@@ -132,12 +132,14 @@ export function useViewHistory(): void {
   )
 
   // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
-  useWindowKey((event) => {
-    const direction = directionOfKey(event, api.host)
-    if (!direction || event.defaultPrevented || keyBelongsToTerminal(event.target, api.host)) return
-    event.preventDefault()
-    void history[direction]()
-  })
+  const go =
+    (direction: 'back' | 'forward') =>
+    ({ target }: KeyContext): boolean => {
+      if (keyBelongsToTerminal(target, api.host)) return false
+      void history[direction]()
+      return true
+    }
+  useKeys({ 'history-back': go('back'), 'history-forward': go('forward') })
   // Die Maustasten „Zurück“ und „Vor“; ohne `preventDefault` ginge Chromium selbst „zurück“.
   const onMouseup = (event: MouseEvent): void => {
     const direction = directionOfButton(event.button)

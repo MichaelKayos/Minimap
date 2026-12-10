@@ -13,6 +13,7 @@ import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup/setup-state'
+import { followCommands } from '../../menus/window-commands'
 import { useSetupStore } from '../../stores/setup'
 import AppIcon from '../ui/AppIcon.vue'
 import SetupDialog from './SetupDialog.vue'
@@ -26,7 +27,7 @@ const showHint = computed(() => hintShown(status.value))
 
 const stops: Array<() => void> = []
 onMounted(() => {
-  stops.push(api.setup.onRequested(() => (open.value = true)))
+  stops.push(followCommands({ 'project-setup': () => void (open.value = true) }))
   // Ohne Antwort kein Hinweis: Er ist nur ein Angebot.
   stops.push(
     followValue(api.setup.onStatusChanged, api.setup.status, (latest, fromEvent) => {

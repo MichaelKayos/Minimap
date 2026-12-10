@@ -18,7 +18,7 @@ const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
 const t = useMessages()
 
 function filterTitle(status: SessionStatus): string {
-  return countTitle(status, shortcut.command('nextNeedsYou'))
+  return countTitle(status, shortcut.command('go-nextNeedsYou'))
 }
 </script>
 

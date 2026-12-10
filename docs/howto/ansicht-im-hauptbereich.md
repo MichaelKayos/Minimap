@@ -22,7 +22,7 @@ Braucht die Ansicht eine Bedingung, wann Zurück und Vor sie noch zeigen dürfen
 
 ## Mit Eintrag unter „Gehe zu“
 
-Zusätzlich das Rezept [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md), Weg „Gehe zu“: `src/shared/menu-keys.ts`, `src/shared/app-menu-commands.ts`, `src/shared/i18n/de/menu.ts`, `src/shared/i18n/en/menu.ts`, `src/shared/contract/go.ts`, `src/main/adapters/electron/menu-template.ts`, `src/renderer/src/frame/go-commands.ts`; ausgeführt wird der Plan in `src/renderer/src/components/frame/EnvironmentView.vue` (`goTo`).
+Zusätzlich das Rezept [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md), Weg „Gehe zu“: `src/shared/app-menu-commands.ts`, `src/shared/i18n/de/menu.ts`, `src/shared/i18n/en/menu.ts`, `src/renderer/src/frame/go-commands.ts`; eine neue Art von Plan führt `goTo` in `src/renderer/src/components/frame/EnvironmentView.vue` aus (app-rahmen/49).
 
 ## Tests
 

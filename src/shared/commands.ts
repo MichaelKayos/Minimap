@@ -1,35 +1,115 @@
 /**
  * Befehls-Register (technik/140, Review 5.2 O6): Kennung, Titel, Kürzel je System,
- * `visible`/`enabled` über einen kleinen Zustand. Was ein Befehl tut, entscheidet,
- * wer ihn ausführt. App-Menü und Explorer-Menü: eigene Module (nur main).
+ * `visible`/`enabled` über einen kleinen Zustand. Was ein Befehl tut, steht in
+ * einer Tabelle von Handlern je Gruppe bei dem, der ihn ausführt; Menü und Taste
+ * rufen sie über `execute` (app-rahmen/49). App-Menü und Explorer-Menü: eigene Module.
+ *
+ * Die Kennungen sind stabil: Ist eine ausgeliefert, ändert sie sich nicht mehr
+ * (E2E, `id` im nativen Menü, `data-command`). Statt umzubenennen kommt eine neue
+ * Kennung dazu.
+ *
+ * Tasten stehen in einer Schreibweise: Accelerator von Electron, `Mod` ist Cmd
+ * unter macOS und Strg sonst; wo die Systeme sich mehr unterscheiden, je System.
  */
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
-import { acceleratorOf } from './menu-keys'
 
 type PlatformId = HostInfo['id']
 
+/** Die Taste eines Befehls: `Mod+Shift+G`, oder je System. */
+export type KeySpec = string | { readonly darwin: string; readonly other: string }
+
 export interface Command<S> {
   title(m: Messages, state: S): string
-  /** Accelerator von Electron. */
-  keys?(host: PlatformId): string
+  keys?: KeySpec
+  /**
+   * Wo die Taste gilt, wenn sie ein Handler aus dem Register bekommt (`commandForKey`).
+   * Ohne: Die Taste steht nur im Menü (etwa die eines Befehls aus „Gehe zu“ im ⋯-Menü).
+   */
+  scope?: string
   visible?(state: S): boolean
   enabled?(state: S): boolean
   reason?(m: Messages, state: S): string | undefined
   /** Titel gesperrt ohne Tooltip; sonst der Grund. */
   blockedTitle?(m: Messages, reason: string): string
-  /** Strich davor, nie zuoberst. */
-  separated?: true
+  /** Der Abschnitt im Menü: Zwischen zwei Abschnitten steht ein Strich, nie zuoberst. */
+  section?: string
   danger?: true
 }
 
 export type Group<Id extends string, S> = { readonly [id in Id]: Command<S> }
 
-export const sameKey = (key: string) => (): string => key
-const perHost =
-  (darwin: string, other: string) =>
-  (host: PlatformId): string =>
-    host === 'darwin' ? darwin : other
+/** Was ein Befehl tut, je Kennung; `false`: Er nimmt die Taste gerade nicht. */
+export type Handlers<Id extends string, C> = { readonly [id in Id]?: (context: C) => boolean | void }
+
+/** Führt den Befehl aus der Tabelle aus; `false`, wenn es keinen Handler gibt oder er nicht wollte. */
+export function execute<Id extends string, C>(handlers: Handlers<Id, C>, id: Id, context: C): boolean {
+  const run = handlers[id]
+  return !!run && run(context) !== false
+}
+
+/** Accelerator von Electron für dieses System: `Mod` wird `Command` bzw. `Control`. */
+export function acceleratorOf(keys: KeySpec, host: PlatformId): string {
+  const spec = typeof keys === 'string' ? keys : host === 'darwin' ? keys.darwin : keys.other
+  return spec.replace(/^Mod\+/, host === 'darwin' ? 'Command+' : 'Control+')
+}
+
+/** Was `matches` an einem Tastatur-Ereignis (`KeyboardEvent`) liest. */
+export interface KeyPress {
+  key: string
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+  isComposing?: boolean
+  getModifierState?: (key: string) => boolean
+}
+
+/** Namen im Accelerator, die `KeyboardEvent.key` anders schreibt. */
+const EVENT_KEYS: Record<string, string> = {
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown',
+  Plus: '+',
+  Esc: 'Escape'
+}
+
+/**
+ * AltGr ohne Alt (Linux). Unter Windows kommt AltGr als Strg+Alt und scheitert an
+ * den Zusatztasten; happy-dom meldet AltGraph mit jedem Alt, darum zählt es nur ohne.
+ */
+const altGraph = (event: KeyPress): boolean => !!event.getModifierState?.('AltGraph') && !event.getModifierState('Alt')
+
+/**
+ * Trifft das Ereignis die Taste? Zusatztasten müssen genau stimmen. Ein Zeichen
+ * ohne Zusatztaste (`/`, `N`) gilt mit und ohne Umschalt: Auf manchen
+ * Tastaturen braucht es sie (`/` ist auf der deutschen Umschalt+7). AltGr und ein
+ * Eingabe-Editor treffen nie.
+ */
+export function matches(event: KeyPress, keys: KeySpec, host: PlatformId): boolean {
+  if (event.isComposing || altGraph(event)) return false
+  const parts = acceleratorOf(keys, host).split('+')
+  const key = parts.pop() ?? ''
+  const has = (modifier: string): boolean => parts.includes(modifier)
+  if (event.ctrlKey !== has('Control') || event.metaKey !== has('Command') || event.altKey !== has('Alt')) return false
+  const character = key.length === 1
+  if (!(character && parts.length === 0) && event.shiftKey !== has('Shift')) return false
+  return character ? event.key.toLowerCase() === key.toLowerCase() : event.key === (EVENT_KEYS[key] ?? key)
+}
+
+/** Der Befehl aus `ids`, dessen Taste das Ereignis trifft. */
+export function commandForKey<Id extends string>(
+  event: KeyPress,
+  group: Group<Id, never>,
+  ids: readonly Id[],
+  host: PlatformId
+): Id | undefined {
+  return ids.find((id) => {
+    const keys = group[id].keys
+    return keys !== undefined && matches(event, keys, host)
+  })
+}
 
 /** Was das Menü einer Session über sie weiß. */
 export interface SessionMenuState {
@@ -56,7 +136,8 @@ const inTree = ({ place }: SessionMenuState): boolean => place === 'tree'
 export const sessionMenuCommands = {
   'session-open': {
     title: (m) => m.sidebar.menu.open,
-    keys: sameKey('Enter'),
+    // Die Taste gehört dem Baum (Enter auf der Zeile); hier steht sie nur im Menü.
+    keys: 'Enter',
     visible: (s) => inTree(s) || s.openable
   },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
@@ -65,23 +146,23 @@ export const sessionMenuCommands = {
     enabled: (s) => !s.renameBlocked,
     reason: (_m, s) => s.renameBlocked,
     blockedTitle: (m, reason) => m.environment.sessionMenu.renameBlocked(reason),
-    separated: true
+    section: 'edit'
   },
-  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree },
-  'session-ticket': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => inTree(s) && s.ticket },
+  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'edit' },
+  'session-ticket': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => inTree(s) && s.ticket, section: 'edit' },
   'session-resume': {
     title: (m) => m.sidebar.menu.resume,
     visible: (s) => s.ended,
     enabled: (s) => !s.startBlocked && !s.resuming,
     reason: (_m, s) => s.startBlocked,
-    separated: true
+    section: 'resume'
   },
   'session-stop': {
     title: (m) => m.sidebar.menu.stop,
     visible: (s) => !s.ended && (inTree(s) || !!s.stop),
     enabled: (s) => !!s.stop && !s.stop.blocked && !s.stopping,
     reason: (_m, s) => s.stop?.blocked,
-    separated: true,
+    section: 'stop',
     danger: true
   }
 } as const satisfies Group<string, SessionMenuState>
@@ -119,7 +200,7 @@ export const treeHeadingCommands = {
   'tree-toggle': {
     title: (m, s) => (s.expanded ? m.sidebar.menu.collapse : m.sidebar.menu.expand),
     enabled: (s) => s.expanded !== undefined && !s.searching,
-    separated: true
+    section: 'toggle'
   }
 } as const satisfies Group<string, TreeHeadingState>
 
@@ -142,9 +223,13 @@ export const featureMenuCommands = {
     enabled: (s) => !s.startBlocked && s.configured,
     reason: (_m, s) => s.startBlocked
   },
-  'feature-edit': { title: (m) => m.workflow.features.menu.edit, separated: true },
-  'feature-epic': { title: (m) => m.workflow.features.menu.epic, enabled: configured },
-  'feature-remove-from-epic': { title: (m) => m.workflow.features.menu.removeFromEpic, visible: (s) => s.inOpenEpic }
+  'feature-edit': { title: (m) => m.workflow.features.menu.edit, section: 'edit' },
+  'feature-epic': { title: (m) => m.workflow.features.menu.epic, enabled: configured, section: 'edit' },
+  'feature-remove-from-epic': {
+    title: (m) => m.workflow.features.menu.removeFromEpic,
+    visible: (s) => s.inOpenEpic,
+    section: 'edit'
+  }
 } as const satisfies Group<string, FeatureMenuState>
 
 type FeatureMenuCommandId = keyof typeof featureMenuCommands
@@ -163,20 +248,22 @@ export const epicMenuCommands = {
     title: (m) => m.workflow.features.epics.menu.register,
     visible: (s) => !s.listed,
     enabled: configured,
-    separated: true
+    section: 'register'
   },
+  // Ohne Strich nach „Öffnen“: Eingetragen steht „Eintragen“ nicht da.
   'epic-new-feature': { title: (m) => m.workflow.features.epics.menu.newFeature, visible: listed, enabled: configured },
   'epic-assign': { title: (m) => m.workflow.features.epics.menu.assign, visible: listed, enabled: configured },
   'epic-edit': {
     title: (m) => m.workflow.features.epics.menu.edit,
     visible: listed,
     enabled: configured,
-    separated: true
+    section: 'edit'
   },
   'epic-delete': {
     title: (m) => m.workflow.features.epics.menu.delete,
     visible: listed,
     enabled: configured,
+    section: 'edit',
     danger: true
   }
 } as const satisfies Group<string, EpicMenuState>
@@ -204,60 +291,100 @@ export interface PaneMenuState {
 const inPane = (s: PaneMenuState): boolean => s.inPane
 
 /**
- * Was nur eine Session kann, zuerst; dann, was jedes Feld kann. Ohne Session
- * steht auch „Daneben öffnen“ nicht da, also braucht „Rechts teilen“ keinen Strich.
+ * Was nur eine Session kann, zuerst; dann, was jedes Feld kann. Die Tasten sind
+ * die der Befehle unter „Gehe zu“: Das App-Menü übernimmt sie von hier
+ * (`app-menu-commands.ts`); im ⋯-Menü stehen sie nur zur Anzeige.
  */
 export const paneMenuCommands = {
   'pane-rename': {
     title: (m) => m.environment.pane.rename,
     visible: (s) => s.session,
     enabled: (s) => !s.renameBlocked,
-    reason: (_m, s) => s.renameBlocked
+    reason: (_m, s) => s.renameBlocked,
+    section: 'session'
   },
   'pane-stop': {
     title: (m) => m.environment.sessionHeader.stop,
     visible: (s) => s.stoppable,
     enabled: (s) => !s.stopping,
+    section: 'session',
     danger: true
   },
-  'pane-beside': { title: (m) => m.environment.split.openBeside, visible: (s) => s.inPane && s.popup, separated: true },
+  'pane-beside': {
+    title: (m) => m.environment.split.openBeside,
+    visible: (s) => s.inPane && s.popup,
+    section: 'layout'
+  },
   'pane-split-right': {
     title: (m) => m.environment.pane.splitRight,
-    keys: (host) => acceleratorOf(host, 'splitRight'),
-    visible: inPane
+    keys: 'Mod+Shift+D',
+    visible: inPane,
+    section: 'layout'
   },
   'pane-split-down': {
     title: (m) => m.environment.pane.splitDown,
-    keys: (host) => acceleratorOf(host, 'splitDown'),
-    visible: inPane
+    keys: 'Mod+Shift+U',
+    visible: inPane,
+    section: 'layout'
   },
   // Unter 330 px steht der Knopf nicht mehr in der Kopfzeile, nur noch hier.
   'pane-maximize': {
     title: (m, s) => (s.maximized ? m.environment.pane.restore : m.environment.pane.maximize),
-    keys: (host) => acceleratorOf(host, 'maximize'),
-    visible: (s) => s.inPane && s.closable
+    keys: 'Mod+Shift+M',
+    visible: (s) => s.inPane && s.closable,
+    section: 'layout'
   },
-  'pane-close': { title: (m) => m.environment.pane.close, visible: (s) => s.inPane && s.closable, separated: true }
+  'pane-close': {
+    title: (m) => m.environment.pane.close,
+    visible: (s) => s.inPane && s.closable,
+    section: 'close'
+  }
 } as const satisfies Group<string, PaneMenuState>
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
 
-/** Menüs an einem Knopf und Kürzel der Oberfläche; Tasten in einem Widget sind keine Befehle. */
+/** „Ordner ▾“ in der Titelzeile, unter den zuletzt geöffneten Ordnern (app-rahmen/29). */
+export const folderMenuCommands = {
+  'folder-choose': { title: (m) => m.environment.titleBar.folder.openFolder },
+  'folder-start-page': { title: (m) => m.environment.titleBar.folder.startPage }
+} as const satisfies Group<string, void>
+
+export type FolderMenuCommandId = keyof typeof folderMenuCommands
+
+/** Der Pfeil an „Neues Ticket“ im Board. */
+export const boardNewMenuCommands = {
+  'board-new-bug': { title: (m) => m.workflow.board.newBug }
+} as const satisfies Group<string, void>
+
+export type BoardNewMenuCommandId = keyof typeof boardNewMenuCommands
+
+/**
+ * Knöpfe und Kürzel der Oberfläche; Tasten in einem Widget (Baum, Liste, Menü)
+ * sind keine Befehle. `scope` sagt, wo die Taste gilt: `window` im ganzen Fenster,
+ * die übrigen in einer Ansicht oder an einem Element. Ein engerer Bereich darf
+ * eine Taste des Fensters für sich nehmen (Strg+F in der Feature-Übersicht).
+ */
 export const uiCommands = {
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
-  'folder-choose': { title: (m) => m.environment.titleBar.folder.openFolder },
-  'folder-start-page': { title: (m) => m.environment.titleBar.folder.startPage },
-  'board-new-ticket': { title: (m) => m.workflow.board.newTicket, keys: sameKey('N') },
-  'board-new-bug': { title: (m) => m.workflow.board.newBug },
-  'board-filter': { title: (m) => m.workflow.board.search, keys: sameKey('/') },
+  'board-new-ticket': { title: (m) => m.workflow.board.newTicket, keys: 'N', scope: 'board' },
+  'board-filter': { title: (m) => m.workflow.board.search, keys: '/', scope: 'board' },
   'ticket-status': { title: (m) => m.workflow.statusMenu.label },
-  'sessions-search': { title: (m) => m.sidebar.search, keys: perHost('Command+F', 'Control+F') },
-  'features-search': { title: (m) => m.workflow.features.search, keys: perHost('Command+F', 'Control+F') },
-  'history-back': { title: (m) => m.environment.titleBar.back, keys: perHost('Command+[', 'Alt+Left') },
-  'history-forward': { title: (m) => m.environment.titleBar.forward, keys: perHost('Command+]', 'Alt+Right') },
-  'recent-forget': { title: (m) => m.start.forget, keys: sameKey('Delete') },
-  'ticket-move-back': { title: (m) => m.workflow.board.moveBack, keys: sameKey('Alt+Left') },
-  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: sameKey('Alt+Right') }
+  'sessions-search': { title: (m) => m.sidebar.search, keys: 'Mod+F', scope: 'window' },
+  'features-search': { title: (m) => m.workflow.features.search, keys: 'Mod+F', scope: 'features' },
+  'history-back': {
+    title: (m) => m.environment.titleBar.back,
+    keys: { darwin: 'Command+[', other: 'Alt+Left' },
+    scope: 'window'
+  },
+  'history-forward': {
+    title: (m) => m.environment.titleBar.forward,
+    keys: { darwin: 'Command+]', other: 'Alt+Right' },
+    scope: 'window'
+  },
+  // Die Karte nimmt Entf und Rücktaste über Vue (`@keydown.delete`); hier steht die Taste für `aria-keyshortcuts`.
+  'recent-forget': { title: (m) => m.start.forget, keys: 'Delete' },
+  'ticket-move-back': { title: (m) => m.workflow.board.moveBack, keys: 'Alt+Left', scope: 'board-ticket' },
+  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: 'Alt+Right', scope: 'board-ticket' }
 } as const satisfies Group<string, void>
 
 export type UiCommandId = keyof typeof uiCommands
@@ -268,6 +395,8 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
+  | FolderMenuCommandId
+  | BoardNewMenuCommandId
   | UiCommandId
 
 export interface MenuEntry<Id extends string> {
@@ -290,6 +419,7 @@ export function menuEntries<Id extends string, S>(
   host: PlatformId
 ): MenuEntry<Id>[] {
   const entries: MenuEntry<Id>[] = []
+  let section: string | undefined
   for (const id of Object.keys(group) as Id[]) {
     const command: Command<S> = group[id]
     if (command.visible && !command.visible(state)) continue
@@ -302,10 +432,11 @@ export function menuEntries<Id extends string, S>(
       enabled,
       reason,
       plainLabel: reason ? (command.blockedTitle?.(m, reason) ?? reason) : label,
-      separated: !!command.separated && entries.length > 0,
+      separated: entries.length > 0 && command.section !== section,
       danger: !!command.danger,
-      keys: command.keys?.(host)
+      keys: command.keys && acceleratorOf(command.keys, host)
     })
+    section = command.section
   }
   return entries
 }
@@ -316,13 +447,19 @@ export function commandTitle(m: Messages, id: UiCommandId): string {
 
 type WithKeys<G> = { [id in keyof G]: G[id] extends { keys: unknown } ? id : never }[keyof G]
 
+/** Das Kürzel eines Befehls der Oberfläche als Accelerator dieses Systems. */
 export function commandKeys(host: PlatformId, id: WithKeys<typeof uiCommands>): string {
-  const command: Command<void> = uiCommands[id]
-  return command.keys?.(host) ?? ''
+  return acceleratorOf(uiCommands[id].keys, host)
 }
 
 const LABEL_WORDS: Record<string, string> = { Control: 'Ctrl', Command: 'Cmd', Left: '←', Right: '→' }
-const ARIA_WORDS: Record<string, string> = { Command: 'Meta', Left: 'ArrowLeft', Right: 'ArrowRight' }
+const ARIA_WORDS: Record<string, string> = {
+  Command: 'Meta',
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown'
+}
 const translate = (keys: string, words: Record<string, string>): string =>
   keys
     .split('+')
