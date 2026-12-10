@@ -37,6 +37,7 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
+import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
 import {
   cleanUpPreview,
@@ -172,7 +173,10 @@ async function readWorktrees(
     changed[entry.path] = listed ?? last[entry.path] ?? []
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
-    return { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+    const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+    const own = memory.isOwn(environmentPath, entry.path)
+    if (!folder && !isPruneCandidate({ folder, locked: entry.locked, own })) view.lockedByOther = true
+    return view
   })
   return { views, changed, committed }
 }

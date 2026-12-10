@@ -242,6 +242,7 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     missing: false,
     merged: false,
     cleanable: false,
+    removable: true,
     offers: all,
     ...fields
   })
@@ -294,6 +295,11 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
       'worktree-remove-entry'
     ])
     expect(enabled(state)).toEqual(['worktree-copy-path', 'worktree-remove-entry'])
+  })
+
+  it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, wie in der Rückfrage', () => {
+    const state = worktree({ missing: true, removable: false })
+    expect(ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))).not.toContain('worktree-remove-entry')
   })
 
   it('was spätere Tickets bringen, steht da und ist gesperrt, bis es sie gibt', () => {

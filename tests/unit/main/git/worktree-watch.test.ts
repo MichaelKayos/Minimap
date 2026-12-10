@@ -19,11 +19,15 @@ const CLEAN = gitOutput('# branch.oid abc\0# branch.head x\0')
 const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
 
 /** `git worktree list --porcelain` für den Hauptordner `/repo` und seine Worktrees. */
-function listing(worktrees: { path: string; branch?: string; head?: string }[], main = '/repo'): GitRun {
-  const block = (path: string, branch: string | undefined, head = MAIN_HEAD) =>
-    `worktree ${path}\nHEAD ${head}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n`
+function listing(
+  worktrees: { path: string; branch?: string; head?: string; locked?: boolean }[],
+  main = '/repo'
+): GitRun {
+  const block = (path: string, branch: string | undefined, head = MAIN_HEAD, locked = false) =>
+    `worktree ${path}\nHEAD ${head}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n` +
+    (locked ? 'locked\n' : '')
   return gitOutput(
-    [block(main, 'main'), ...worktrees.map((wt) => block(wt.path, wt.branch, wt.head))].join('\n') + '\n'
+    [block(main, 'main'), ...worktrees.map((wt) => block(wt.path, wt.branch, wt.head, wt.locked))].join('\n') + '\n'
   )
 }
 
@@ -195,6 +199,29 @@ describe('watchWorktrees', () => {
     const { first } = await firstShown({ cli, files: counting })
     expect(first).toHaveLength(9)
     expect(most).toBe(4)
+  })
+
+  it('fehlt der Ordner eines fremd gesperrten Eintrags, sagt die Sicht das; eigene und offene nicht', async () => {
+    const { memory } = memoryData({ '/repo': { '/repo.worktrees/eigen': { owner: { kind: 'none' } } } })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([
+        { path: '/repo.worktrees/fremd', branch: 'minimap/fremd', locked: true },
+        { path: '/repo.worktrees/eigen', branch: 'minimap/eigen', locked: true },
+        { path: '/repo.worktrees/offen', branch: 'minimap/offen' },
+        { path: '/repo.worktrees/da', branch: 'minimap/da', locked: true }
+      ]),
+      status: () => CLEAN,
+      countCommits: () => gitOutput('0\n')
+    })
+    const { first } = await firstShown({ cli, files: folders('/repo', '/repo.worktrees/da'), memory })
+    expect(first.map(({ path, lockedByOther }) => [path, lockedByOther])).toEqual([
+      ['/repo.worktrees/fremd', true],
+      ['/repo.worktrees/eigen', undefined],
+      ['/repo.worktrees/offen', undefined],
+      ['/repo.worktrees/da', undefined]
+    ])
   })
 
   it('der beim Anlegen gemerkte Besitzer gilt vor dem Branch mit Zusatz (worktree-management/04)', async () => {

@@ -255,6 +255,8 @@ export interface WorktreeMenuState {
   merged: boolean
   /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
   cleanable: boolean
+  /** Fehlt und ist nicht fremd gesperrt: „Eintrag entfernen …“ entfernt ihn (`isPruneCandidate`). */
+  removable: boolean
   offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
 }
 
@@ -280,7 +282,7 @@ export const worktreeMenuCommands = {
   },
   'worktree-remove-entry': {
     title: (m) => m.sidebar.worktreeList.menu.removeEntry,
-    visible: (s) => s.missing,
+    visible: (s) => s.missing && s.removable,
     enabled: (s) => s.offers.removeEntry,
     danger: true
   }

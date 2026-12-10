@@ -40,7 +40,8 @@ const worktrees = schemaOf<WorktreeView[]>()(
           v.object({ kind: v.literal('missing') })
         ])
       ),
-      since: v.pipe(v.number(), v.minValue(0))
+      since: v.pipe(v.number(), v.minValue(0)),
+      lockedByOther: v.optional(v.literal(true))
     })
   )
 )

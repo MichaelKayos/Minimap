@@ -228,6 +228,15 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(items.map((one) => one.text())).not.toContain('Aufräumen')
     expect(items.find((one) => one.text() === 'Im Explorer öffnen')?.attributes('aria-disabled')).toBe('true')
   })
+
+  it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, den die Rückfrage nicht entfernt', async () => {
+    const held: WorktreeView = { ...worktree('fremd', 4, { kind: 'missing' }), lockedByOther: true }
+    const { wrapper } = await list({ worktrees: [held] })
+    await wrapper.get(`[data-path="${held.path}"]`).trigger('contextmenu')
+    const items = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
+    expect(items).toContain('Pfad kopieren')
+    expect(items).not.toContain('Eintrag entfernen …')
+  })
 })
 
 describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {

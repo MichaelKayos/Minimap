@@ -151,6 +151,7 @@ const menuItems = computed<MenuItem[]>(() => {
     missing: worktree.state?.kind === 'missing',
     merged: worktree.state?.kind === 'merged',
     cleanable: cleanable(worktree, runningIn(path)),
+    removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
     offers: store.offers
   }
   return toMenuItems(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), {

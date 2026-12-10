@@ -109,6 +109,11 @@ export interface PruneCandidate {
   locked: boolean
 }
 
+/** Ohne Ordner und nicht fremd gesperrt: ein Eintrag für „Eintrag entfernen …“, im Menü wie in der Rückfrage. */
+export function isPruneCandidate({ folder, locked, own }: Pick<PruneInput, 'folder' | 'locked' | 'own'>): boolean {
+  return !folder && (!locked || own)
+}
+
 /**
  * Die Einträge, die nach dem Lösen der eigenen Sperren `git worktree prune`
  * entfernt (Q30): alle ohne Ordner, außer fremd gesperrten. Ein vorhandener
@@ -118,7 +123,7 @@ export interface PruneCandidate {
  */
 export function pruneCandidates(entries: readonly PruneInput[]): PruneCandidate[] {
   return entries
-    .filter(({ folder, locked, own }) => !folder && (!locked || own))
+    .filter(isPruneCandidate)
     .map(({ path, branch, locked, own }) => ({ path, branch, unlock: locked || own, locked }))
 }
 
