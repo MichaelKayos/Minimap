@@ -6,7 +6,6 @@
 import type { HostInfo } from '../../../shared/host'
 import type { SessionStatus } from '../../../shared/session'
 import type { StartPhase } from '../../../shared/session-progress'
-import { appendOutput } from '../../../shared/git/worktree-setup'
 import { currentLocale, m } from '../composables/use-i18n'
 
 type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
@@ -40,12 +39,17 @@ export interface Build {
   failure?: string
   /** Die Ausgabe der Befehle, die den neuen Worktree vorbereiten (worktree-management/06); das Ende zählt. */
   output?: string
+  /** Nach der Vorbereitung eines Worktrees zählt „Das dauert länger als üblich.“ erst ab hier. */
+  slowSince?: number
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
 const SHOW_DURATION_MS = 1_000
 /** Ab dann kommt „Das dauert länger als üblich.“ */
 const SLOW_MS = 8_000
+
+/** Die Schritte der Vorbereitung; nur sie lassen sich mit „Trotzdem starten“ übergehen. */
+const PREPARATION: readonly StepKey[] = ['copying', 'setup']
 
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
@@ -111,7 +115,9 @@ export function reach(current: Build, key: StepKey, now: number): Build {
     }
     return at === index ? { key, state: 'running', startedAt: now } : step
   })
-  return { ...current, steps }
+  // Die Vorbereitung darf dauern: Danach zählt der Rest des Aufbaus von vorn.
+  const prepared = key === 'folder' && current.steps.some((step) => PREPARATION.includes(step.key))
+  return prepared ? { ...current, steps, slowSince: now } : { ...current, steps }
 }
 
 /**
@@ -145,9 +151,6 @@ export function finish(current: Build, now: number): Build {
 /** Fertig oder übergangen: Ein solcher Schritt ändert sich nicht mehr. */
 const isSettled = (step: Pick<Step, 'state'>): boolean => step.state === 'done' || step.state === 'skipped'
 
-/** Die Schritte der Vorbereitung; nur sie lassen sich mit „Trotzdem starten“ übergehen. */
-const PREPARATION: readonly StepKey[] = ['copying', 'setup']
-
 /**
  * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
  * Der gescheiterte Schritt und die Vorbereitung danach gelten als übergangen,
@@ -166,9 +169,13 @@ export function startAnyway(current: Build, now: number): Build {
   return reach(next, 'folder', now)
 }
 
+/** So viel Ausgabe der Vorbereitung behält die Oberfläche höchstens (Zeichen, das Ende zählt). */
+const OUTPUT_LIMIT = 64_000
+
 /** Ausgabe der Vorbereitung dazu; die Oberfläche behält nur das Ende. */
-export function addOutput(current: Build, text: string): Build {
-  return { ...current, output: appendOutput(current.output ?? '', text) }
+export function addOutput(current: Build, text: string, limit = OUTPUT_LIMIT): Build {
+  const output = (current.output ?? '') + text
+  return { ...current, output: output.length > limit ? output.slice(output.length - limit) : output }
 }
 
 /** Der laufende Schritt scheitert mit `message`. */
@@ -276,7 +283,7 @@ export function stepDuration(step: Step, now: number): string | undefined {
  */
 export function isSlow(current: Build, now: number): boolean {
   const step = currentStep(current)
-  return step?.state === 'running' && step.key !== 'setup' && now - current.startedAt > SLOW_MS
+  return step?.state === 'running' && step.key !== 'setup' && now - (current.slowSince ?? current.startedAt) > SLOW_MS
 }
 
 /** Zeigt der Schritt die aufklappbare Ausgabe? Die Vorbereitung, sobald sie begann. */

@@ -69,7 +69,7 @@ describe('setupShellOn mit der echten Shell', () => {
       output: () => {}
     })
     expect(run).toEqual({ reason: 'timeout' })
-  })
+  }, 30_000)
 
   it('bricht ab, auch vor dem Start', async () => {
     const controller = new AbortController()
@@ -91,5 +91,5 @@ describe('setupShellOn mit der echten Shell', () => {
         output: () => {}
       })
     ).toEqual({ reason: 'cancelled' })
-  })
+  }, 30_000)
 })

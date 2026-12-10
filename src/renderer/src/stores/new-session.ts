@@ -74,7 +74,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()
     // Eine offene Anordnung bleibt: Die neue Session ersetzt das aktive Feld (app-rahmen/39).
-    if (view.layout && view.activePane !== undefined) return startInActivePane(view.activePane, request, ticket)
+    // Ein neuer Worktree zeigt seine Vorbereitung im Vollbild, mit Ausgabe und „Trotzdem
+    // starten“ (worktree-management/06); die Anordnung ist so lange beiseitegelegt, danach
+    // kommt die Session wie beim Schnellstart in ihr aktives Feld.
+    if (view.layout && view.activePane !== undefined && request?.worktree?.kind !== 'new') {
+      return startInActivePane(view.activePane, request, ticket)
+    }
     // Ohne gezeigte Anordnung verlässt keine Datei ihr Feld: Eine behaltene bleibt, wie sie ist (app-rahmen/43).
     return startNewSessionNow(request, ticket)
   }
@@ -235,8 +240,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (terminals.newSession) showNewSession(terminals.newSession)
   }
 
-  /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
+  /**
+   * „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. Nach
+   * einer gescheiterten Vorbereitung (etwa von der Kachel) erst ins Vollbild: Dort
+   * entscheidet der Nutzer zwischen „Trotzdem starten“ und „Abbrechen“ (worktree-management/06).
+   */
   function retryNewSession(): Promise<void> {
+    const failed = terminals.newSession?.failure
+    if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
   }
 

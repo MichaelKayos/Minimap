@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../../fixtures/worktree-setup/setup.json'
-import {
-  appendOutput,
-  configuredSetup,
-  lockfileNames,
-  setupPlan,
-  type SetupSystem
-} from '../../../../src/shared/git/worktree-setup'
+import { configuredSetup, lockfileNames, setupPlan, type SetupSystem } from '../../../../src/shared/git/worktree-setup'
 
 describe('Vorbereitung aus .minimap/worktree.json oder der Lockdatei (fixtures/worktree-setup/setup.json)', () => {
   it.each(table.plans)('$name', ({ config, lockfiles, system, expected }) => {
@@ -26,12 +20,5 @@ describe('Vorbereitung aus .minimap/worktree.json oder der Lockdatei (fixtures/w
     const names = lockfileNames()
     expect(new Set(names).size).toBe(names.length)
     expect(names).toContain('package-lock.json')
-  })
-})
-
-describe('Ausgabe der Vorbereitung', () => {
-  it('hängt an und behält das Ende', () => {
-    expect(appendOutput('abc', 'def', 4)).toBe('cdef')
-    expect(appendOutput('', 'ab', 4)).toBe('ab')
   })
 })

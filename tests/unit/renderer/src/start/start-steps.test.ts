@@ -113,9 +113,23 @@ describe('Vorbereitung eines neuen Worktrees (worktree-management/06)', () => {
     expect(showsOutput({ key: 'folder', state: 'running' }, running)).toBe(false)
   })
 
-  it('eine lange Vorbereitung gilt nicht als „dauert länger als üblich“', () => {
+  it('eine lange Vorbereitung gilt nicht als „dauert länger als üblich“; danach zählt es von vorn', () => {
     expect(isSlow(reach(prepared(), 'setup', 10), 60_000)).toBe(false)
-    expect(isSlow(reach(prepared(), 'folder', 10), 60_000)).toBe(true)
+    const after = reach(reach(prepared(), 'setup', 10), 'folder', 60_000)
+    expect(isSlow(after, 61_000)).toBe(false)
+    expect(isSlow(after, 69_000)).toBe(true)
+    // Ohne Vorbereitung zählt es ab dem Klick.
+    expect(isSlow(reach(startBuild(0), 'started', 10), 9_000)).toBe(true)
+  })
+
+  it('nach „Trotzdem starten“ zählt es ab dem Klick darauf', () => {
+    const failed = fail(reach(prepared(), 'setup', 10), 'kaputt', 50)
+    const anyway = startAnyway(failed, 120_000)
+    expect(isSlow(anyway, 121_000)).toBe(false)
+  })
+
+  it('behält nur das Ende der Ausgabe', () => {
+    expect(addOutput(addOutput(prepared(), 'abc', 4), 'def', 4).output).toBe('cdef')
   })
 
   it('„Trotzdem starten“: der gescheiterte Schritt gilt als übergangen, weiter geht es beim Startordner', () => {

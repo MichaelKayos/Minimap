@@ -103,12 +103,3 @@ export function setupPlan(
   const installs = lockfileSetup(lockfiles)
   return installs.length > 0 ? { source: 'lockfile', commands: installs } : undefined
 }
-
-/** Wie viel Ausgabe der Vorbereitung die Oberfläche höchstens behält (Zeichen, das Ende zählt). */
-const SETUP_OUTPUT_LIMIT = 64_000
-
-/** Hängt `chunk` an und behält höchstens die letzten `limit` Zeichen. */
-export function appendOutput(output: string, chunk: string, limit = SETUP_OUTPUT_LIMIT): string {
-  const next = output + chunk
-  return next.length > limit ? next.slice(next.length - limit) : next
-}

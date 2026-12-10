@@ -298,10 +298,51 @@ describe('Gescheiterte Vorbereitung eines neuen Worktrees (worktree-management/0
     expect(api.newSession.start).toHaveBeenCalledTimes(1)
   })
 
+  it('„Erneut versuchen“ von der Kachel startet nichts, sondern zeigt die Wahl im Vollbild', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed, worktree: created })
+    await newSessions.startNewSession(request)
+    mainView.dispatch({ type: 'leave' })
+    await newSessions.retryNewSession()
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+    expect(mainView.view.kind).toBe('starting')
+  })
+
   it('nach einem anderen Fehler kein „Trotzdem starten“', async () => {
     api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'x' } })
     await newSessions.startNewSession(request)
     await newSessions.startAnyway()
     expect(api.newSession.start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Neuer Worktree bei offener Anordnung (worktree-management/06)', () => {
+  const request = {
+    folder: '',
+    name: 'Neu',
+    prompt: '',
+    worktree: { kind: 'new' as const, base: 'main', short: '7f3a', prepares: true }
+  }
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+  })
+
+  it('zeigt eine gescheiterte Vorbereitung im Vollbild mit „Trotzdem starten“', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'preparation-failed', message: '„npm ci“ endete mit Code 1.' },
+      worktree: '/repo.worktrees/session-7f3a'
+    })
+    await newSessions.startNewSession(request)
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.failure?.kind).toBe('preparation-failed')
+    expect(terminals.newSession?.request?.worktree).toEqual({ kind: 'existing', path: '/repo.worktrees/session-7f3a' })
+  })
+
+  it('gelingt der Start, kommt die Session ins aktive Feld der Anordnung', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession(request)
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
   })
 })
