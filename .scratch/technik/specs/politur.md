@@ -63,7 +63,7 @@ Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die s
 
 | Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 | Nach Welle 2 |
 |---|---|---|---|---|---|
-| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) | läuft durch (501 Testdateien, 5553 Tests) |
+| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) | läuft durch (502 Testdateien, 5579 Tests) |
 | Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) | nicht bewegt | nicht gemessen |
 | Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) | nicht bewegt | 3 bis 5 laut Rezept (technik/172) |
 | Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt | nicht bewegt | 4, mit vorhandenem Ereignis 3 (technik/167) |
@@ -750,7 +750,7 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 
 ## Stand nach Welle 2 (10. Dezember 2026)
 
-**Fertig, in der Prüfspalte:** technik/166, technik/169, technik/170, technik/171, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“).
+**Fertig, in der Prüfspalte:** technik/166, technik/169, technik/170, technik/171, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“).
 
 **In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`), technik/168 (neuer Port: 6 Dateien mit Fake statt 5), technik/172 (neues Ereignis je Session: 3 Dateien statt 2).
 
