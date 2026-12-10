@@ -42,7 +42,7 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
-import type { GitFiles } from '../ports/git-files'
+import type { GitFiles, WorktreeFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
@@ -61,7 +61,7 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
-  gitFiles: GitFiles
+  gitFiles: GitFiles & WorktreeFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
@@ -240,9 +240,8 @@ function build(
     platform: pathPlatformFor(platform.id),
     appData,
     log,
-    // Erst gefragt, wenn ein Fenster die Worktrees beobachtet; die Sessions stehen dann.
-    sessionCwdsOf: async (environmentPath) =>
-      (await sessions.environmentSessions(environmentPath)).map((session) => session.cwd),
+    // Aus der letzten Meldung an die Fenster: Ein Blick baut die Liste nicht neu.
+    sessionCwdsOf: (environmentPath) => sessions.pushedCwdsOf(environmentPath),
     rootsChanged: () => sessions.schedulePush()
   })
   const sessions = createSessions({

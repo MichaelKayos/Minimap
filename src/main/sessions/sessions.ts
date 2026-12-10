@@ -223,6 +223,17 @@ export function createSessions({
     return sessionsOf(foldersOf(environmentPath), all, watched, desktop, liveActivity, startedFrom())
   }
 
+  /**
+   * Die Arbeitsordner der Sessions je Umgebung aus der letzten Meldung an ihre
+   * Fenster (worktree-management/08): Die Worktrees fragen danach bei jedem
+   * Blick, ohne dass dafür die Liste neu entsteht.
+   */
+  let pushedCwds = new Map<string, readonly string[]>()
+
+  function pushedCwdsOf(environmentPath: string): readonly string[] {
+    return pushedCwds.get(environmentPath) ?? []
+  }
+
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
   async function environmentList(environmentPath: string): Promise<SessionList> {
     const counted = ++revision
@@ -325,16 +336,22 @@ export function createSessions({
       const watched = await watchedTranscripts()
       const desktop = await watchedDesktopArchive()
       const all = await sessionList.read()
+      const cwds = new Map<string, readonly string[]>()
       for (const { environment, page } of targets) {
         const live = watchedActivity()
         const sessions = await timeOperation('sessions.project', () =>
           sessionsOf(foldersOf(environment.path), all, watched, desktop, live, startedFrom())
+        )
+        cwds.set(
+          environment.path,
+          sessions.map((session) => session.cwd)
         )
         // Das Fenster kann inzwischen zu sein.
         if (page.isDestroyed()) continue
         publish(page, contract.changed, { revision: counted, sessions })
         registry.showAttention(page.id, environment.name, sessions)
       }
+      pushedCwds = cwds
       const start = registry.startPage()
       if (start && !start.isDestroyed()) {
         const overviews = await overviewsOf(all, watched, desktop)
@@ -385,6 +402,7 @@ export function createSessions({
     forgetLocation,
     sessionHistory,
     environmentSessions,
+    pushedCwdsOf,
     environmentList,
     sessionInEnvironment,
     openWindowSessions,

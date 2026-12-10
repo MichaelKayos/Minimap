@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { watchWorktrees } from '../../../../src/main/git/worktree-watch'
+import { createWorktrees, watchWorktrees } from '../../../../src/main/git/worktree-watch'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import type { Page } from '../../../../src/main/ports/page'
 import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
 import type { AppData } from '../../../../src/main/ports/app-data'
-import type { GitFiles } from '../../../../src/main/ports/git-files'
+import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
 import type { WorktreeView } from '../../../../src/shared/git/worktrees'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
@@ -22,17 +24,20 @@ function listing(worktrees: { path: string; branch?: string; head?: string }[], 
   )
 }
 
-function folders(...paths: string[]): GitFiles {
+/** Die Ordner, die es gibt; `links` nennt echte Pfade hinter Verknüpfungen. */
+function folders(...paths: string[]): WorktreeFiles & { links: Record<string, string> } {
+  const links: Record<string, string> = {}
   return {
-    kind: async (entry) => (paths.includes(entry) ? 'directory' : undefined),
-    readText: async () => undefined
+    links,
+    kind: async (entry) => (paths.includes(entry) || entry in links ? 'directory' : undefined),
+    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined)
   }
 }
 
 function memoryData(stored: unknown = undefined) {
   const setKey = vi.fn()
   const appData = { read: () => stored, setKey, update: vi.fn() } as unknown as AppData
-  return { memory: createWorktreeMemory(appData, { error: vi.fn() }), setKey }
+  return { memory: createWorktreeMemory(appData, { error: vi.fn() }, 'posix'), setKey }
 }
 
 let close: (() => void) | undefined
@@ -41,29 +46,38 @@ afterEach(() => close?.())
 /** Startet den Beobachter und wartet auf die erste Meldung. */
 async function firstShown(options: {
   cli: ReturnType<typeof fakeGitCli>
-  files: GitFiles
+  files: WorktreeFiles
   cwds?: string[]
   memory?: ReturnType<typeof memoryData>['memory']
+  environment?: string
+  times?: { checkMs: number; recheckMs: number }
 }) {
   const shown: WorktreeView[][] = []
   const roots: string[][] = []
+  const log = { error: vi.fn() }
   const watch = watchWorktrees(
-    '/repo',
+    options.environment ?? '/repo',
     (worktrees) => shown.push(worktrees),
     (paths) => roots.push(paths),
     {
       cli: options.cli,
       files: options.files,
       platform: 'posix',
-      sessionCwdsOf: async () => options.cwds ?? []
+      sessionCwdsOf: () => options.cwds ?? [],
+      log
     },
     options.memory ?? memoryData().memory,
-    60_000
+    options.times ?? { checkMs: 60_000, recheckMs: 60_000 }
   )
   close = () => watch.close()
   await vi.waitFor(() => expect(shown.length).toBeGreaterThan(0))
-  return { shown, roots, first: shown[0]! }
+  return { shown, roots, log, first: shown[0]! }
 }
+
+const commands = (cli: ReturnType<typeof fakeGitCli>, command: string) =>
+  cli.calls.filter((call) => call.command === command).length
+
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
 describe('watchWorktrees', () => {
   it('ohne Git eine leere Liste, ohne Worktree-Befehl', async () => {
@@ -145,7 +159,7 @@ describe('watchWorktrees', () => {
     })
     const before = await firstShown({ cli: ahead, files, cwds: ['/repo.worktrees/a'], memory })
     expect(before.first[0]?.state).toEqual({ kind: 'ahead', commits: 1 })
-    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', { '/repo.worktrees/a': { hadCommits: true } })
+    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', { '/repo.worktrees/a': { commitsOn: 'minimap/a' } })
     close?.()
 
     const merged = fakeGitCli({
@@ -177,5 +191,214 @@ describe('watchWorktrees', () => {
       cwds: ['/repo.worktrees/fresh', '/repo.worktrees/broken']
     })
     expect(first.map(({ state }) => state)).toEqual([{ kind: 'clean' }, null])
+  })
+
+  it('scheitert `rev-list`, gibt es keinen Zustand, nie „sauber“, und beim nächsten Blick zählt es neu', async () => {
+    let count: GitRun = gitOutput('', 128)
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+      status: CLEAN,
+      countCommits: () => count
+    })
+    const { first, shown } = await firstShown({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      cwds: ['/repo.worktrees/a'],
+      times: { checkMs: 5, recheckMs: 60_000 }
+    })
+    expect(first[0]?.state).toBeNull()
+    count = gitOutput('3\n')
+    await vi.waitFor(() => expect(shown.at(-1)?.[0]?.state).toEqual({ kind: 'ahead', commits: 3 }))
+  })
+
+  it('zählt nicht neu, solange sich weder Branch noch Basis bewegen; ein neuer Commit zählt neu', async () => {
+    let head = 'b'.repeat(40)
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: () => listing([{ path: '/repo.worktrees/a', branch: 'minimap/a', head }]),
+      status: CLEAN,
+      countCommits: gitOutput('1\n')
+    })
+    await firstShown({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      cwds: ['/repo.worktrees/a'],
+      times: { checkMs: 5, recheckMs: 60_000 }
+    })
+    await vi.waitFor(() => expect(commands(cli, 'listWorktrees')).toBeGreaterThan(2))
+    expect(commands(cli, 'countCommits')).toBe(1)
+    head = 'c'.repeat(40)
+    await vi.waitFor(() => expect(commands(cli, 'countCommits')).toBe(2))
+  })
+
+  it('ohne Branch im Hauptordner keine Basis: nur sauber oder ungespeichert, ohne `rev-list`', async () => {
+    const block = (path: string, branch?: string) =>
+      `worktree ${path}\nHEAD ${MAIN_HEAD}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n`
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: gitOutput([block('/repo'), block('/repo.worktrees/a', 'minimap/a')].join('\n') + '\n'),
+      status: CLEAN
+    })
+    const { first } = await firstShown({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      cwds: ['/repo.worktrees/a']
+    })
+    expect(first[0]?.state).toEqual({ kind: 'clean' })
+    expect(commands(cli, 'countCommits')).toBe(0)
+  })
+
+  it('ist der Ordner nicht der Hauptordner, hört er nach dem ersten Blick auf', async () => {
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo', branch: 'minimap/a' }], '/main')
+    })
+    await firstShown({ cli, files: folders('/repo', '/main'), times: { checkMs: 5, recheckMs: 60_000 } })
+    await settle(40)
+    expect(commands(cli, 'listWorktrees')).toBe(1)
+  })
+
+  it('der Ordner über eine Verknüpfung zählt als Hauptordner', async () => {
+    const files = folders('/repo', '/repo.worktrees/a')
+    files.links['/link'] = '/repo'
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
+    })
+    const { first } = await firstShown({ cli, files, environment: '/link' })
+    expect(first.map(({ path }) => path)).toEqual(['/repo.worktrees/a'])
+  })
+
+  it('taugt git nicht, sieht es selten wieder nach und beobachtet, sobald es taugt', async () => {
+    let head: GitRun = { reason: 'missing' }
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: () => head,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
+    })
+    const { shown } = await firstShown({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      times: { checkMs: 60_000, recheckMs: 10 }
+    })
+    expect(shown).toEqual([[]])
+    await vi.waitFor(() => expect(commands(cli, 'head')).toBeGreaterThan(1))
+    // Bleibt es ohne Git, kommt die leere Liste nicht noch einmal.
+    expect(shown).toEqual([[]])
+    head = HEAD
+    await vi.waitFor(() => expect(shown.at(-1)?.map(({ path }) => path)).toEqual(['/repo.worktrees/a']))
+  })
+
+  it('ein Wurf beim Blick steht im Protokoll', async () => {
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
+    })
+    const files = folders('/repo', '/repo.worktrees/a')
+    let calls = 0
+    const throwing: WorktreeFiles = {
+      ...files,
+      kind: async (entry) => {
+        if (entry === '/repo.worktrees/a' && ++calls === 1) throw new Error('kaputt')
+        return files.kind(entry)
+      }
+    }
+    const { log } = await firstShown({ cli, files: throwing, times: { checkMs: 5, recheckMs: 60_000 } })
+    expect(log.error).toHaveBeenCalledWith('worktrees.look', expect.any(Error))
+  })
+
+  it('vergisst gemerkte Worktrees, die Git nicht mehr nennt', async () => {
+    const { memory, setKey } = memoryData({ '/repo': { '/repo.worktrees/alt': { commitsOn: 'minimap/alt' } } })
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
+    })
+    await firstShown({ cli, files: folders('/repo', '/repo.worktrees/a'), memory })
+    expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', {})
+  })
+})
+
+describe('createWorktrees', () => {
+  /** Eine Seite, die mitschreibt, was sie bekommt. */
+  const page = (id: number) => ({ id, isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+
+  /** Je Umgebung ihre Worktrees; `/repo` und `/other` sind Hauptordner. */
+  function world() {
+    const listings: Record<string, GitRun> = {
+      '/repo': listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+      '/other': listing([{ path: '/other.worktrees/b', branch: 'minimap/b' }], '/other')
+    }
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: (folder) => listings[folder as string] ?? gitOutput('', 128)
+    })
+    const rootsChanged = vi.fn()
+    const scopes = createWindowScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: folders('/repo', '/other', '/repo.worktrees/a', '/repo.worktrees/b', '/other.worktrees/b'),
+      platform: 'posix',
+      sessionCwdsOf: () => [],
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged
+    })
+    return { listings, worktrees, rootsChanged, scopes }
+  }
+
+  it('die Ordner einer Umgebung sind die aller ihrer Fenster; jede Änderung meldet rootsChanged', async () => {
+    const { listings, worktrees, rootsChanged, scopes } = world()
+    const first = page(1)
+    worktrees.show('/repo', first, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/a']))
+    expect(rootsChanged).toHaveBeenCalledTimes(1)
+    listings['/repo'] = listing([
+      { path: '/repo.worktrees/a', branch: 'minimap/a' },
+      { path: '/repo.worktrees/b', branch: 'minimap/b' }
+    ])
+    const second = page(2)
+    worktrees.show('/repo', second, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/a', '/repo.worktrees/b']))
+    expect(rootsChanged).toHaveBeenCalledTimes(2)
+    expect(worktrees.rootsOf('/other')).toEqual([])
+    // Das zweite Fenster geht: Es bleiben die Ordner des ersten.
+    scopes.endScopeOf(second)
+    expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/a'])
+    expect(rootsChanged).toHaveBeenCalledTimes(3)
+    scopes.endScopeOf(first)
+    expect(worktrees.rootsOf('/repo')).toEqual([])
+  })
+
+  it('wechselt ein Fenster die Umgebung, gibt es die Ordner der alten frei', async () => {
+    const { worktrees, scopes } = world()
+    const window = page(3)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/a']))
+    worktrees.show('/other', window, scopes.scopeOf)
+    expect(worktrees.rootsOf('/repo')).toEqual([])
+    await vi.waitFor(() => expect(worktrees.rootsOf('/other')).toEqual(['/other.worktrees/b']))
+    scopes.endScopeOf(window)
+  })
+
+  it('gleiche Ordner melden nichts', async () => {
+    const { worktrees, rootsChanged, scopes } = world()
+    const one = page(4)
+    const two = page(5)
+    worktrees.show('/repo', one, scopes.scopeOf)
+    await vi.waitFor(() => expect(rootsChanged).toHaveBeenCalledTimes(1))
+    worktrees.show('/repo', two, scopes.scopeOf)
+    await vi.waitFor(() => expect((two as unknown as { send: ReturnType<typeof vi.fn> }).send).toHaveBeenCalled())
+    expect(rootsChanged).toHaveBeenCalledTimes(1)
+    scopes.endScopeOf(one)
+    scopes.endScopeOf(two)
   })
 })

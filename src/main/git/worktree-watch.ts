@@ -25,7 +25,7 @@ import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
 import type { GitCli } from '../ports/git-cli'
-import type { GitFiles } from '../ports/git-files'
+import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Page } from '../ports/page'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
@@ -38,24 +38,39 @@ import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
  */
 const CHECK_MS = 5_000
 
+/** Taugt `git` nicht, sieht es so selten wieder nach, ob es inzwischen taugt (etwa nach `git init`). */
+const RECHECK_MS = 60_000
+
 interface WorktreeSources {
   cli: GitCli
-  files: GitFiles
+  files: WorktreeFiles
   platform: PathPlatform
-  /** Die Arbeitsordner der Sessions der Umgebung, samt denen in ihren Worktrees. */
-  sessionCwdsOf(environmentPath: string): Promise<readonly string[]>
+  /** Die Arbeitsordner der Sessions der Umgebung, samt denen in ihren Worktrees, aus der letzten Meldung. */
+  sessionCwdsOf(environmentPath: string): readonly string[]
+  log: Pick<Logger, 'error'>
 }
 
 /** Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und dem Commit der Basis. */
-type AheadCache = Map<string, { key: string; ahead: number | null }>
+type AheadCache = Map<string, { key: string; ahead: number }>
 
-/** Ein Blick: der Hauptordner und seine verknüpften Worktrees. `undefined`: Git sagte gerade nichts Lesbares. */
-async function listOf(environmentPath: string, cli: GitCli, platform: PathPlatform) {
+/** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
+const NOT_MAIN = 'not-main'
+
+/**
+ * Ein Blick: der Hauptordner und seine verknüpften Worktrees. `undefined`: Git
+ * sagte gerade nichts Lesbares. Verglichen werden die echten Pfade beider
+ * Seiten, so zählt ein Fenster über eine Verknüpfung als derselbe Ordner.
+ */
+async function listOf(environmentPath: string, { cli, files, platform }: WorktreeSources) {
   const run = await cli.listWorktrees(environmentPath)
   if ('reason' in run || run.exitCode !== 0) return undefined
   const entries = parseWorktreeList(run.stdout)
   if (!entries) return undefined
-  return { main: entries[0], linked: linkedWorktrees(entries, environmentPath, platform) ?? [] }
+  const [main, ...rest] = entries
+  const real = async (path: string) => (await files.realPath(path)) ?? path
+  const resolved = main ? [{ ...main, path: await real(main.path) }, ...rest] : entries
+  const linked = linkedWorktrees(resolved, await real(environmentPath), platform)
+  return linked ? { main, linked } : NOT_MAIN
 }
 
 /** Einträge aus `git status` im Worktree; `null` bei einem Fehler, nie „keine“. */
@@ -67,8 +82,9 @@ async function changesIn(folder: string, cli: GitCli): Promise<number | null> {
 }
 
 /**
- * Commits des Branches, die der Basis fehlen. Hat sich weder sein Commit noch
- * der der Basis bewegt (beide aus der Liste), gilt die letzte Zahl.
+ * Commits des Branches, die der Basis fehlen; `no-base` ohne Branch oder Basis,
+ * `null` bei einem Fehler. Hat sich weder sein Commit noch der der Basis bewegt
+ * (beide aus der Liste), gilt die letzte Zahl; ein Fehler wird nie gemerkt.
  */
 async function aheadOf(
   environmentPath: string,
@@ -76,12 +92,16 @@ async function aheadOf(
   base: { name: string | null; head: string | null },
   cli: GitCli,
   cache: AheadCache
-): Promise<number | null> {
-  if (!entry.branch || !base.name) return null
+): Promise<number | 'no-base' | null> {
+  if (!entry.branch || !base.name) return 'no-base'
   const key = `${entry.branch}:${entry.head}:${base.name}:${base.head}`
   const known = cache.get(entry.path)
   if (known?.key === key && base.head) return known.ahead
-  const ahead = commitCountOf(await cli.countCommits(environmentPath, base.name, entry.branch)) ?? null
+  const ahead = commitCountOf(await cli.countCommits(environmentPath, base.name, entry.branch))
+  if (ahead === undefined) {
+    cache.delete(entry.path)
+    return null
+  }
   cache.set(entry.path, { key, ahead })
   return ahead
 }
@@ -97,22 +117,24 @@ async function readWorktrees(
   memory: WorktreeMemory,
   cache: AheadCache,
   roots: (paths: string[]) => void
-): Promise<WorktreeView[] | undefined> {
+): Promise<WorktreeView[] | typeof NOT_MAIN | undefined> {
   const { cli, files, platform } = sources
   // Fehlt der Hauptordner, scheiterte `git` wie ein fehlendes Programm: vorher nachsehen.
   if ((await files.kind(environmentPath)) !== 'directory') {
     roots([])
     return []
   }
-  const list = await listOf(environmentPath, cli, platform)
-  if (!list) return undefined
+  const list = await listOf(environmentPath, sources)
+  if (list === undefined || list === NOT_MAIN) return list
   const paths = list.linked.map((entry) => entry.path)
   roots(paths)
-  const cwds = paths.length ? await sources.sessionCwdsOf(environmentPath) : []
+  memory.keepOnly(environmentPath, paths)
+  for (const path of cache.keys()) if (!paths.includes(path)) cache.delete(path)
+  const cwds = paths.length ? sources.sessionCwdsOf(environmentPath) : []
   const used = new Set(cwds.map((cwd) => worktreeRootOf(cwd, paths, platform)))
   return Promise.all(
     list.linked.map(async (entry): Promise<WorktreeView> => {
-      const known = memory.recall(environmentPath, entry.path)
+      const known = memory.recall(environmentPath, entry.path, entry.branch)
       const owner = ownerOfBranch(entry.branch) ?? known.owner ?? { kind: 'none' }
       const view = { path: entry.path, branch: entry.branch, owner }
       const folder = (await files.kind(entry.path)) === 'directory'
@@ -121,8 +143,9 @@ async function readWorktrees(
       const baseHead = base === list.main?.branch ? (list.main?.head ?? null) : null
       const changes = folder ? await changesIn(entry.path, cli) : null
       const ahead = folder ? await aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache) : null
-      if (ahead !== null && ahead > 0) memory.rememberCommits(environmentPath, entry.path)
-      const hadCommits = !!known.hadCommits || (ahead !== null && ahead > 0)
+      const gained = typeof ahead === 'number' && ahead > 0
+      if (gained && entry.branch) memory.rememberCommits(environmentPath, entry.path, entry.branch)
+      const hadCommits = known.hadCommits || gained
       return { ...view, state: worktreeState({ folder, changes, ahead, hadCommits }) }
     })
   )
@@ -141,9 +164,17 @@ interface WorktreeWatch {
   close(): void
 }
 
+/** Die Abstände des Beobachters: der Grundabstand von `poll` und das seltene Nachsehen, ob Git taugt. */
+interface WatchTimes {
+  checkMs: number
+  recheckMs: number
+}
+
 /**
- * Meldet die Worktrees und danach jede Änderung. Ohne nutzbares Git einmal
- * eine leere Liste, dann nichts mehr. `roots` erfährt die Ordner bei jedem Blick.
+ * Meldet die Worktrees und danach jede Änderung. Ohne nutzbares Git eine
+ * leere Liste; ob es inzwischen taugt, sieht er alle `recheckMs` nach. Ist der
+ * Ordner nicht der Hauptordner des Repos, meldet er eine leere Liste und hört
+ * auf. `roots` erfährt die Ordner bei jedem Blick.
  */
 export function watchWorktrees(
   environmentPath: string,
@@ -151,34 +182,62 @@ export function watchWorktrees(
   roots: (paths: string[]) => void,
   sources: WorktreeSources,
   memory: WorktreeMemory,
-  checkMs = CHECK_MS
+  { checkMs, recheckMs }: WatchTimes = { checkMs: CHECK_MS, recheckMs: RECHECK_MS }
 ): WorktreeWatch {
   let closed = false
   let poller: ReturnType<typeof poll<WorktreeView[]>> | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let empty = false
   const cache: AheadCache = new Map()
+  /** Keine Worktrees, nur einmal gemeldet, bis wieder welche kommen. */
   const none = () => {
-    if (closed) return
+    if (closed || empty) return
+    empty = true
     roots([])
     show([])
   }
-  void usable(environmentPath, sources).then((present) => {
-    if (closed) return
-    if (!present) return none()
+  const shown = (worktrees: WorktreeView[]) => {
+    empty = false
+    show(worktrees)
+  }
+  function follow(): void {
     poller = poll<WorktreeView[]>({
-      look: () => readWorktrees(environmentPath, sources, memory, cache, (paths) => !closed && roots(paths)),
+      async look() {
+        const seen = await readWorktrees(environmentPath, sources, memory, cache, (paths) => !closed && roots(paths))
+        if (seen !== NOT_MAIN) return seen
+        none()
+        poller?.close()
+        return undefined
+      },
       same: sameViews,
       async apply(worktrees, live) {
-        if (live()) show(worktrees)
+        if (live()) shown(worktrees)
         return true
       },
       ms: checkMs,
-      // Was fliegt, kommt beim nächsten Blick wieder; bis dahin gilt der letzte Stand.
-      failed: () => undefined
+      // Bis zum nächsten Blick gilt der letzte Stand.
+      failed: (error) => sources.log.error('worktrees.look', error)
     })
-  }, none)
+  }
+  function check(): void {
+    retry = undefined
+    void usable(environmentPath, sources)
+      .catch((error: unknown) => {
+        sources.log.error('worktrees.usable', error)
+        return false
+      })
+      .then((present) => {
+        if (closed) return
+        if (present) return follow()
+        none()
+        retry = setTimeout(check, recheckMs)
+      })
+  }
+  check()
   return {
     close() {
       closed = true
+      clearTimeout(retry)
       poller?.close()
     }
   }
@@ -187,7 +246,6 @@ export function watchWorktrees(
 /** Was `createWorktrees` von außen braucht. */
 interface WorktreesParts extends WorktreeSources {
   appData: AppData
-  log: Pick<Logger, 'error'>
   /** Die Ordner der Worktrees einer Umgebung haben sich geändert: Die Sessions neu zuordnen. */
   rootsChanged(): void
 }
@@ -210,8 +268,8 @@ class WorktreesOfWindow implements Disposable {
  * Worktrees gelten, solange ein Fenster der Umgebung sie beobachtet; ohne
  * Fenster (etwa auf der Startseite) zählen nur Sessions im Ordner selbst.
  */
-export function createWorktrees({ appData, log, rootsChanged, ...sources }: WorktreesParts) {
-  const memory = createWorktreeMemory(appData, log)
+export function createWorktrees({ appData, rootsChanged, ...sources }: WorktreesParts) {
+  const memory = createWorktreeMemory(appData, sources.log, sources.platform)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()

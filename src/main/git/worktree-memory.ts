@@ -1,13 +1,16 @@
 /**
  * Was Minimap über einen Worktree weiß, Git aber nicht (worktree-management/08,
  * Spec „Besitzer“): je Ordner der Umgebung in `userData/worktrees.json`, ein
- * Schlüssel je Umgebung, darin je Worktree (Pfad, wie Git ihn nennt) der
- * Besitzer, wenn ihn der Branch-Name nicht sagt, die Basis und ob der Branch
- * schon einmal Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei.
+ * Schlüssel je Umgebung, darin je Worktree der Besitzer, wenn ihn der
+ * Branch-Name nicht sagt, die Basis und auf welchem Branch er schon einmal
+ * Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
+ * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
+ * klein und mit `/`, wie Git sie nennt.
  */
 import * as v from 'valibot'
 import { worktreeOwner } from '../../shared/contract/git'
 import type { WorktreeOwner } from '../../shared/git/worktrees'
+import type { PathPlatform } from '../../shared/path-containment'
 import { asObject } from '../../shared/util/as-object'
 import { orUndefined } from '../../shared/util/lenient'
 import { APP_FILES, type AppData } from '../ports/app-data'
@@ -16,7 +19,7 @@ import type { Logger } from '../ports/logger'
 const remembered = v.object({
   owner: orUndefined(worktreeOwner),
   base: orUndefined(v.string()),
-  hadCommits: orUndefined(v.boolean())
+  commitsOn: orUndefined(v.string())
 })
 
 /** Was zu einem Worktree gemerkt ist; jede Angabe kann fehlen. */
@@ -24,19 +27,34 @@ interface Remembered {
   owner?: WorktreeOwner | undefined
   /** Wovon der Branch abzweigte; ohne Angabe gilt der Branch des Hauptordners. */
   base?: string | undefined
-  hadCommits?: boolean | undefined
+  /** Der Branch, der in diesem Worktree schon einmal Commits voraus hatte. */
+  commitsOn?: string | undefined
+}
+
+/** Was zu einem Worktree und seinem Branch gilt. */
+interface Recalled {
+  owner?: WorktreeOwner | undefined
+  base?: string | undefined
+  /** Hatte genau dieser Branch hier schon einmal Commits voraus? Ein neuer Branch im Ordner beginnt ohne. */
+  hadCommits: boolean
+}
+
+/** Ein Pfad als Schlüssel: unter Windows `\` als `/` und ohne Groß und klein. */
+function pathKey(path: string, platform: PathPlatform): string {
+  return platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
 }
 
 /** Das Gedächtnis, einmal im Zusammenbau angelegt. Es liest die Datei erst, wenn jemand fragt. */
-export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'>) {
+export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'>, platform: PathPlatform) {
   let current: Record<string, Record<string, Remembered>> | undefined
+  const key = (path: string): string => pathKey(path, platform)
 
   /** Die Einträge einer Umgebung aus der Datei; ungültige fallen weg. */
   function readEnvironment(stored: unknown): Record<string, Remembered> {
     return Object.fromEntries(
       Object.entries(asObject(stored)).flatMap(([path, value]) => {
         const parsed = v.safeParse(remembered, value)
-        return parsed.success ? [[path, parsed.output]] : []
+        return parsed.success ? [[key(path), parsed.output]] : []
       })
     )
   }
@@ -45,7 +63,7 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     if (current === undefined) {
       try {
         const stored = Object.entries(asObject(appData.read(APP_FILES.worktrees)))
-        current = Object.fromEntries(stored.map(([environment, value]) => [environment, readEnvironment(value)]))
+        current = Object.fromEntries(stored.map(([environment, value]) => [key(environment), readEnvironment(value)]))
       } catch (error) {
         log.error('worktrees.read', error)
         current = {}
@@ -54,26 +72,40 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     return current
   }
 
-  /** Was zu diesem Worktree der Umgebung gemerkt ist. */
-  function recall(environmentPath: string, worktreePath: string): Remembered {
-    return all()[environmentPath]?.[worktreePath] ?? {}
-  }
-
-  /** Merkt, dass der Branch Commits voraus hatte; nur beim ersten Mal wird geschrieben. */
-  function rememberCommits(environmentPath: string, worktreePath: string): void {
-    if (recall(environmentPath, worktreePath).hadCommits) return
-    const environment = { ...all()[environmentPath] }
-    environment[worktreePath] = { ...environment[worktreePath], hadCommits: true }
-    all()[environmentPath] = environment
+  function write(environmentPath: string, environment: Record<string, Remembered>): void {
+    all()[key(environmentPath)] = environment
     try {
-      appData.setKey(APP_FILES.worktrees, environmentPath, environment)
+      appData.setKey(APP_FILES.worktrees, key(environmentPath), environment)
     } catch (error) {
       // Bis zum Beenden gilt es trotzdem.
       log.error('worktrees.write', error)
     }
   }
 
-  return { recall, rememberCommits }
+  /** Was zu diesem Worktree der Umgebung und seinem Branch gemerkt ist. */
+  function recall(environmentPath: string, worktreePath: string, branch: string | null): Recalled {
+    const { owner, base, commitsOn } = all()[key(environmentPath)]?.[key(worktreePath)] ?? {}
+    return { owner, base, hadCommits: branch !== null && commitsOn === branch }
+  }
+
+  /** Merkt, dass der Branch im Worktree Commits voraus hatte; geschrieben wird nur, was neu ist. */
+  function rememberCommits(environmentPath: string, worktreePath: string, branch: string): void {
+    if (recall(environmentPath, worktreePath, branch).hadCommits) return
+    const environment = { ...all()[key(environmentPath)] }
+    environment[key(worktreePath)] = { ...environment[key(worktreePath)], commitsOn: branch }
+    write(environmentPath, environment)
+  }
+
+  /** Vergisst die Worktrees, die Git nicht mehr nennt; geschrieben wird nur, wenn einer wegfiel. */
+  function keepOnly(environmentPath: string, worktreePaths: readonly string[]): void {
+    const stored = all()[key(environmentPath)]
+    if (!stored) return
+    const listed = new Set(worktreePaths.map(key))
+    const kept = Object.entries(stored).filter(([path]) => listed.has(path))
+    if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
+  }
+
+  return { recall, rememberCommits, keepOnly }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

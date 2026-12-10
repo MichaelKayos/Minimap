@@ -31,6 +31,11 @@ function sessionsWithFakes(
   const transcripts = {
     summaryOf: async () => ({}),
     neighboursOf: () => [],
+    subagentsOf: async () => [],
+    startedSessionsOf: async () => [],
+    launchedFrom: async () => undefined,
+    clearedFrom: async () => undefined,
+    modifiedAt: () => undefined,
     close: vi.fn()
   } as unknown as TranscriptIndex
   const archive = { isArchived: () => false, close: vi.fn() }
@@ -171,5 +176,24 @@ it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhän
   } finally {
     inWorktree.sessions.dispose()
     withoutGit.sessions.dispose()
+  }
+})
+
+it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung, ohne die Liste neu zu bauen', async () => {
+  const environment = { path: resolve('/demo'), name: 'demo' }
+  const cwd = resolve('/demo.worktrees/board-12/src')
+  const listed = [{ sessionId: 'wt', cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage], {
+    listed,
+    roots: [resolve('/demo.worktrees/board-12')]
+  })
+  try {
+    expect(sessions.pushedCwdsOf(environment.path)).toEqual([])
+    await sessions.pushNow()
+    expect(sessions.pushedCwdsOf(environment.path)).toEqual([cwd])
+    expect(sessions.pushedCwdsOf(resolve('/anderswo'))).toEqual([])
+  } finally {
+    sessions.dispose()
   }
 })
