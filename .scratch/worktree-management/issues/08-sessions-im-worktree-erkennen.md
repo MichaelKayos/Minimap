@@ -18,5 +18,6 @@ Plan: [spec.md](../spec.md), Abschnitte „Besitzer“ und „Anzeige und Verwal
 - [ ] Kopfzeile der Session: Name, Zustand als Wort (sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt) und Branch.
 - [ ] Der Zustand wird aktualisiert, ohne die Oberfläche zu blockieren; wie oft, steht im Kommentar dieses Tickets.
 - [ ] Unit-Tests für Zuordnung, Besitzer aus dem Branch-Namen und Zustand.
+- [ ] Im E2E antwortet das Ersatzteil für `git` mit aufgezeichneten Ausgaben, damit Worktrees dort sichtbar werden (aus 03 hierher verschoben: Im E2E läuft heute jeder `git`-Aufruf ins Leere, und vor 08 nutzt niemand die Befehle).
 
 ## Comments
