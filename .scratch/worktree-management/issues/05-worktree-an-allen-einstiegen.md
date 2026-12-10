@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 05: Worktree an allen Einstiegen, Vorauswahl und Voreinstellung
 
 **What to build:** Der Worktree-Schalter gibt es an Ticket, Feature, freier Session, „Mit Optionen…“ und Alt+Klick; ein vorhandener Worktree des Tickets oder Features ist vorausgewählt, und je Ordner lassen sich Voreinstellung und Ort festlegen.
@@ -21,3 +25,5 @@ Plan: [spec.md](../spec.md), Abschnitte „Besitzer“ und „Start“.
 ## Comments
 
 **2026-12-10:** Entschieden (Spec Q33): Der Branch eines Feature-Worktrees heißt `minimap/<feature>/feature`, nicht `minimap/<feature>` (Konflikt der Ref-Namen in Git, gefunden in 04). Namensbildung und Besitzer aus dem Branch-Namen (`src/shared/git/new-worktree.ts`, `ownerOfBranch` in `src/shared/git/worktrees.ts`) passt 05 an.
+
+**2026-12-10:** Gebaut in Welle 2 (Commits `8e8142f7`..`93a3309d`), Prüfung am Ende. Der Schalter sagt bei jedem Grund „Kein Git“; Feature- und Einrichtungs-Sessions starten weiter im Hauptordner.
