@@ -85,11 +85,15 @@ describe('Shells des Fensters (terminal/42)', () => {
 
 describe('Wohin Shells reichen (terminal/42, Entscheidung 12)', () => {
   /** Jede Quelle der Oberfläche als Text, nach Pfad unter `src/renderer/src/`. */
-  const files = import.meta.glob<string>('../../../../../src/renderer/src/**/*.{ts,vue}', {
-    query: '?raw',
-    import: 'default',
-    eager: true
-  })
+  const files = import.meta.glob<string>(
+    // Ohne den Einstieg der Oberfläche: Tests importieren ihn nicht (Grenze der Zonen).
+    ['../../../../../src/renderer/src/**/*.{ts,vue}', '!../../../../../src/renderer/src/main.ts'],
+    {
+      query: '?raw',
+      import: 'default',
+      eager: true
+    }
+  )
   const readers = Object.entries(files)
     .filter(([, text]) => /from '(\.\.?\/)+(stores\/)?shells'/.test(text))
     .map(([path]) => path.replace(/^.*src\/renderer\/src\//, ''))
