@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 42: Shell öffnen: „Neues Terminal“ startet eine Shell als Kachel
 
 **What to build:** Der Knopf „Neues Terminal“ in der Karte „Neue Session“ öffnet eine Shell im Wurzelordner der Umgebung als Kachel im Raster, mit Fokus in der Shell und dem Zustand *offen* als Wort.
@@ -19,20 +23,20 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 
 ## Abnahmekriterien
 
-- [ ] „Neues Terminal“ steht als ruhiger Knopf in der Karte und ist auch an, solange Claude Code nicht bereit oder nicht installiert ist.
-- [ ] Ein Klick öffnet eine Shell-Kachel im Raster (hinter den Sessions, nach Reihenfolge der Erstellung), so wie eine neue Session sich öffnet; die Schreibmarke steht sofort in der Shell, ohne Start-Schritte.
-- [ ] Die Shell startet im Wurzelordner der Umgebung mit der festen Shell je System als absolutem Pfad, mit den Rückfällen aus Entscheidung 5 (Test für die Wahl der Shell, auch `$SHELL` leer oder `/bin/false`).
-- [ ] Die Umgebung ist auf allen Systemen bereinigt wie in Entscheidung 13: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE`, fremde Terminal-Kennungen; mit `TERM`, `COLORTERM` und Locale-Rückfall wie bei den Sessions (Test je System).
-- [ ] Die Ausgabe einer Shell unter Last (`yes`, große Datei ausgeben) lässt Fenster und andere Kacheln bedienbar; gemessen und im Ticket vermerkt, bei Bedarf mit Bestätigung der Ausgabe (100 000 / 5 000 Zeichen, siehe Research Nr. 5 und `terminal/21`).
+- [x] „Neues Terminal“ steht als ruhiger Knopf in der Karte und ist auch an, solange Claude Code nicht bereit oder nicht installiert ist.
+- [x] Ein Klick öffnet eine Shell-Kachel im Raster (hinter den Sessions, nach Reihenfolge der Erstellung), so wie eine neue Session sich öffnet; die Schreibmarke steht sofort in der Shell, ohne Start-Schritte.
+- [x] Die Shell startet im Wurzelordner der Umgebung mit der festen Shell je System als absolutem Pfad, mit den Rückfällen aus Entscheidung 5 (Test für die Wahl der Shell, auch `$SHELL` leer oder `/bin/false`).
+- [x] Die Umgebung ist auf allen Systemen bereinigt wie in Entscheidung 13: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE`, fremde Terminal-Kennungen; mit `TERM`, `COLORTERM` und Locale-Rückfall wie bei den Sessions (Test je System).
+- [x] Die Ausgabe einer Shell unter Last (`yes`, große Datei ausgeben) lässt Fenster und andere Kacheln bedienbar; gemessen und im Ticket vermerkt, bei Bedarf mit Bestätigung der Ausgabe (100 000 / 5 000 Zeichen, siehe Research Nr. 5 und `terminal/21`).
 - [ ] Mit 20 Kacheln, darunter Shells, bleibt macOS unter der Grenze der WebGL-Kontexte (E2E, ADR 0003).
-- [ ] Die Kachel zeigt den Zustand *offen* als Wort und keinen Ort; sie ist sichtbar als Terminal gekennzeichnet, nicht als Session.
-- [ ] Shells erscheinen in keinem Status-Zähler, Filter, keiner Benachrichtigung, keinen Kosten und nicht auf dem Canvas (Test).
-- [ ] Die Shell öffnet wie in Entscheidung 22: in einem neuen Feld neben dem aktiven, ein leeres aktives Feld füllt sie, ohne Anordnung im Vollbild. Sie steht in höchstens einem Feld.
-- [ ] Die Kopfzeile des Feldes zeigt Terminal-Zeichen, Titel, *offen* als Wort, Shell und Startordner (Entscheidung 21).
-- [ ] Das leere Feld bietet „Neues Terminal“.
-- [ ] Steht die Shell in einem Feld, trägt ihre Kachel „in der Anordnung“.
-- [ ] Texte auf Deutsch und Englisch („Neues Terminal“ / „New terminal“, „offen“ / „open“).
-- [ ] `npm run check` und `npm run quality:change` grün.
+- [x] Die Kachel zeigt den Zustand *offen* als Wort und keinen Ort; sie ist sichtbar als Terminal gekennzeichnet, nicht als Session.
+- [x] Shells erscheinen in keinem Status-Zähler, Filter, keiner Benachrichtigung, keinen Kosten und nicht auf dem Canvas (Test).
+- [x] Die Shell öffnet wie in Entscheidung 22: in einem neuen Feld neben dem aktiven, ein leeres aktives Feld füllt sie, ohne Anordnung im Vollbild. Sie steht in höchstens einem Feld.
+- [x] Die Kopfzeile des Feldes zeigt Terminal-Zeichen, Titel, *offen* als Wort, Shell und Startordner (Entscheidung 21).
+- [x] Das leere Feld bietet „Neues Terminal“.
+- [x] Steht die Shell in einem Feld, trägt ihre Kachel „in der Anordnung“.
+- [x] Texte auf Deutsch und Englisch („Neues Terminal“ / „New terminal“, „offen“ / „open“).
+- [x] `npm run check` und `npm run quality:change` grün.
 
 ## Comments
 
@@ -52,3 +56,5 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
   - Öffnet das Fenster eine laufende Shell erneut, beginnt die Flusskontrolle neu (`shell-reopened`).
   - Ordner für pwsh zählen nur absolut mit Laufwerk; UNC-Pfade gelten als fremd (Lesart von „absolute drive or UNC-free“).
 - 2026-12-10, Integration mit PR 20: Der E2E-Fall heißt jetzt `28-shell-oeffnen.e2e.mjs` (PR 20 vergab 23 an `23-app-schema.e2e.mjs`).
+- 2026-12-10, Übergabe in die Prüfspalte (`feature/terminal-shell`, nach dem Merge mit `origin/feature/new-areas-codebase-quality-session-templates` bis 31e2ce0b): `npm run check` grün (574 Testdateien, 6616 Tests bestanden, 29 übersprungen; Lint 0 Fehler; Budget und fallow ohne Befund, Deckel 34 von 39). `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen sperrenden Befund (drei geerbte Befunde wurden schlechter, nur Warnung: `tests/pty/programs.ts` `printed`, `SessionPicker.vue` `<template>`, `SessionTree.vue` `startsOf`). E2E fake: 165 Fälle bestanden, 0 übersprungen (`npm run build:e2e`, `node tests/e2e/run.mjs --stage=fake`; im ersten vollen Lauf scheiterte einmal `06-rueckfragen` „erklärt jede Berechtigung …“ beim Warten auf das neue Fenster, allein 4 von 4 grün, im zweiten vollen Lauf grün). Manuelle Prüfungen: `terminal/57`; Bau des Addons im CI: `terminal/55`.
+  Offen: das Kriterium zu macOS und 20 Kacheln (WebGL-Grenze). Der E2E-Fall steht in `05-raster-und-terminal.e2e.mjs` (zwanzig Kacheln, darunter Shells), prüft die Grenze aber nur unter macOS; das läuft nur in der CI-Matrix (`electron-e2e.yml`, macos-15), hier nicht. Die Last ist nur unter Windows mit der Fake-Shell gemessen.

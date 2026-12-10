@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 25: Entscheidung: Beendet Minimap den ganzen Prozessbaum eines Terminals?
 
 **What to build:** Das harte Beenden erreicht eine einzige PID. Unter Unix ist das über die Login-Shell die Shell, nicht `claude`, sodass `claude` vermutlich überleben kann; unter Windows schließt das erste Beenden nur die Konsole, und es gibt kein Job-Objekt. Unter Unix wartet die App beim Beenden nicht auf das Ende der Terminals.
@@ -40,9 +44,9 @@ Mit dem Job-Objekt (Addon, direkt über node-pty): Enkel mit `detached` nach dem
 
 ## Abnahmekriterien
 
-- [ ] Die Messung steht im Ticket.
-- [ ] Die Entscheidung steht am PTY-Port und, wenn sie das Verhalten ändert, als ADR.
-- [ ] Folgetickets sind angelegt.
+- [x] Die Messung steht im Ticket.
+- [x] Die Entscheidung steht am PTY-Port und, wenn sie das Verhalten ändert, als ADR.
+- [x] Folgetickets sind angelegt.
 
 ## Comments
 
@@ -57,3 +61,5 @@ Mit dem Job-Objekt (Addon, direkt über node-pty): Enkel mit `detached` nach dem
 - 2026-12-10, umgesetzt: ADR [0018](../../../docs/adr/0018-der-prozessbaum-eines-terminals-endet-ganz.md), Zusage am PTY-Port. Unix in `adapters/node-pty/unix.ts` und `session-groups.ts`; Windows im Helfer (`win32/host.ts`) mit dem Addon `native/job-object/` (Prebuild win32-x64, `npm run native:job-object`, im Paket unter `resources/job-object/`, `check-win-package.mjs` prüft es). Fehlt das Addon, läuft alles wie vorher und `main.log` nennt es. Tests: drei Fälle `needs: processes` in `fixtures/pty/conformance-cases.json`, `unix.test.ts`, `session-groups.test.ts`, `host.test.ts`, `job-object.test.ts`, `job-object.pty.test.ts`. Folgetickets: `terminal/57` (von Hand auf macOS und im Windows-Paket), `terminal/55` (Addon im CI bauen).
 - 2026-12-10, Nachtrag für Ticket 49 (Auftrag des Orchestrators): Das Addon nennt die Prozesse eines Jobs (`processes(job)`: `JobObjectBasicProcessIdList`, je Prozess Pfad über `QueryFullProcessImageNameW` und Elternprozess über `NtQueryInformationProcess`; ohne Befehlszeile, die läse nur der fremde Prozess). Der Helfer antwortet auf `{ kind: 'processes', id, request }` mit den Nachkommen ohne den Prozess des Terminals, die flachsten zuerst (`descendants` in `win32/host.ts`), `command` ist nur der Dateiname (`node.exe`). Im Hauptprozess `WindowsPtyPort.jobProcesses(handle)` in `win32/pty.ts`, Grenze 2 s, sonst `undefined`; `PtyHandle.processes` baut Ticket 49. Gemessen mit 20 Shells (`cmd.exe` mit je `node`, einem Kind und einem gelösten Kind, 4 Prozesse je Job): eine Abfrage im Median 0,69 ms (höchstens 17 ms), alle 20 nacheinander im Median 15,6 ms (höchstens 36 ms). Eine erste Fassung mit einer Momentaufnahme aller Prozesse des Systems (`CreateToolhelp32Snapshot`) kostete 38 ms je Abfrage, 962 ms für 20; verworfen. Dabei gesehen: Startet die Shell ein Programm schon in ihren ersten rund 250 ms (etwa `cmd /k node …`), gehört es nicht zum Job (siehe ADR 0018, Ausnahmen).
 - 2026-12-10, Entscheidung des Nutzers „Nur Shells hart“: Unter macOS und Linux beendet nur eine Shell alle Prozessgruppen am Terminal. Session- und Start-Terminals beenden nur ihre Nachkommen über die Elternkette, solange sie am Terminal hängen, je PID; wer sich gelöst hat oder umgehängt wurde, bleibt. So trifft das Schließen nie den Hintergrunddienst von Claude Code oder seine Sessions. Am Port als `PtySpawnRequest.tree` (`session` | `descendants`); `processes` nennt dieselbe Menge wie das Beenden. Unter Windows bleibt das Job-Objekt für beide Arten (der Dienst startet über WMI und liegt in keinem Job). Unix-Code jetzt in `process-tree.ts` (statt `session-groups.ts`); `WindowsPtyPort.jobProcesses` ist entfallen, `PtyHandle.processes` fragt dasselbe. Gemessen unter Linux (Docker, `--init`): `ps` ohne Befehlszeilen rund 7 ms, eine Shell endet rund 5 ms nach SIGHUP, ein vor dem Signal gestartetes `ps` sah das Terminal schon nicht mehr; ein Kind mit `detached: true` hat seinen Starter als Elternteil, aber kein Terminal. Konformitätssuite mit 7 neuen Fällen (`descendants`, `orphan`, `detached`, `treeSurvives`) im Docker grün. Ohne `--init` blieben getötete Prozesse als Zombies stehen und galten als lebend. ADR 0018, Nachtrag; Plan Shell, Entscheidung 15; neuer Fall von Hand in `terminal/57`.
+- 2026-12-10, Übergabe in die Prüfspalte (`feature/terminal-shell`, nach dem Merge mit `origin/feature/new-areas-codebase-quality-session-templates` bis 31e2ce0b): `npm run check` grün (574 Testdateien, 6616 Tests bestanden, 29 übersprungen; Lint 0 Fehler; Budget und fallow ohne Befund, Deckel 34 von 39). `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen sperrenden Befund (drei geerbte Befunde wurden schlechter, nur Warnung: `tests/pty/programs.ts` `printed`, `SessionPicker.vue` `<template>`, `SessionTree.vue` `startsOf`). E2E fake: 165 Fälle bestanden, 0 übersprungen (`npm run build:e2e`, `node tests/e2e/run.mjs --stage=fake`; im ersten vollen Lauf scheiterte einmal `06-rueckfragen` „erklärt jede Berechtigung …“ beim Warten auf das neue Fenster, allein 4 von 4 grün, im zweiten vollen Lauf grün). Manuelle Prüfungen: `terminal/57`; Bau des Addons im CI: `terminal/55`.
+  Alle Kriterien erfüllt. macOS ist nicht gemessen; das prüfen die CI (`test:pty` auf macos-15) und von Hand `terminal/57`, den Bau des Addons im CI `terminal/55`.

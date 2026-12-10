@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 49: Erkennen, ob in der Shell ein Programm läuft
 
 **What to build:** Minimap weiß je Shell, ob in ihr gerade ein Programm läuft (ein Kindprozess der Shell). Das steuert nur die Rückfragen beim Schließen und Beenden; angezeigt wird es nicht.
@@ -12,11 +16,11 @@ Plan: [Shell](../specs/shell.md), Entscheidung 8 und 9. Research: [Terminals ein
 
 ## Abnahmekriterien
 
-- [ ] Je Shell gibt es die Frage „läuft ein Programm?“: Windows über die Prozessliste unter der Shell (oder das Job-Objekt aus Entscheidung 15), macOS und Linux über die Kinder der Shell-PID.
+- [x] Je Shell gibt es die Frage „läuft ein Programm?“: Windows über die Prozessliste unter der Shell (oder das Job-Objekt aus Entscheidung 15), macOS und Linux über die Kinder der Shell-PID.
 - [ ] Die Antwort kostet bei 20 Shells keine spürbare Zeit; sie wird erst beim Schließen oder Beenden geholt, nicht laufend.
-- [ ] Kann Minimap es nicht feststellen, gilt „läuft“ (lieber einmal zu viel fragen).
-- [ ] Tests mit Fake-Prozessliste je System.
-- [ ] `npm run check` und `npm run quality:change` grün.
+- [x] Kann Minimap es nicht feststellen, gilt „läuft“ (lieber einmal zu viel fragen).
+- [x] Tests mit Fake-Prozessliste je System.
+- [x] `npm run check` und `npm run quality:change` grün.
 
 ## Comments
 
@@ -31,3 +35,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 8 und 9. Research: [Terminals ein
   - Wege: (a) ein Prozess für die Liste der Konsole, der mit der ersten Shell startet und bleibt, bis die letzte endet (ein Prozess mehr, Antwort in 83 bis 285 ms, ohne Namen); (b) eine Abfrage im N-API-Addon aus Ticket 25 (Job-Objekt je Shell, Entscheidung 15), etwa `QueryInformationJobObject` mit `JobObjectBasicProcessIdList` und Namen über `QueryFullProcessImageNameW`, nicht gemessen; (c) `@vscode/windows-process-tree` mit eigenem Prebuild. Ticket 25 nennt eine solche Abfrage bisher nicht; Ticket 44 ist nicht durch 25 blockiert. Wer entscheidet, legt fest, welcher Weg und in welchem Ticket.
   - Für (b) und (c): Mit dem Namen allein ist eine Shell zum Tippen (`cmd.exe`) nicht von einer mit Befehl zu unterscheiden und zählt nicht; `npm` unter Windows startet `cmd.exe /d /s /c …`. Mit Namen allein wäre ein Programm darunter (`node.exe`) das, was zählt.
 - 2026-12-10, Integration (`feature/terminal-shell`): Windows über Weg (b). `processes` in `windowsPty` fragt jetzt das Job-Objekt aus terminal/25 (dieselbe Abfrage wie `WindowsPtyPort.jobProcesses`, Grenze 2 s, ohne Addon `undefined`), mit Dateinamen wie `node.exe`; zwei Fälle dazu in `fixtures/shell-program/cases.json`. `ps` unter macOS und Linux mit je einem `-o` je Spalte (`-o pid= -o ppid= -o args=`), wie `session-groups.ts` aus terminal/25: Nach POSIX gilt nach `=` der Rest als Überschrift.
+- 2026-12-10, Übergabe in die Prüfspalte (`feature/terminal-shell`, nach dem Merge mit `origin/feature/new-areas-codebase-quality-session-templates` bis 31e2ce0b): `npm run check` grün (574 Testdateien, 6616 Tests bestanden, 29 übersprungen; Lint 0 Fehler; Budget und fallow ohne Befund, Deckel 34 von 39). `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen sperrenden Befund (drei geerbte Befunde wurden schlechter, nur Warnung: `tests/pty/programs.ts` `printed`, `SessionPicker.vue` `<template>`, `SessionTree.vue` `startsOf`). E2E fake: 165 Fälle bestanden, 0 übersprungen (`npm run build:e2e`, `node tests/e2e/run.mjs --stage=fake`; im ersten vollen Lauf scheiterte einmal `06-rueckfragen` „erklärt jede Berechtigung …“ beim Warten auf das neue Fenster, allein 4 von 4 grün, im zweiten vollen Lauf grün). Manuelle Prüfungen: `terminal/57`; Bau des Addons im CI: `terminal/55`.
+  Offen: die Zeit bei 20 Shells unter macOS und Linux. Gemessen ist nur Windows (Job-Objekt, 20 Abfragen im Median 15,6 ms, terminal/25); unter Linux nur `ps` ohne Befehlszeilen (rund 7 ms), nicht das `ps -A -ww -o pid=,ppid=,args=` des Codes; macOS gar nicht. Nebenbei: `about` in `fixtures/shell-program/process-lists.json` nennt den Weg unter Windows noch offen; veraltet.

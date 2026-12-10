@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 48: Shell übersteht das Neuladen des Fensters
 
 **What to build:** Lädt das Fenster neu, laufen seine Shells weiter: Der Hauptprozess hält sie und einen Puffer der letzten Ausgabe, der Renderer verbindet sich danach wieder und zeigt Kachel, Feld und Ausgabe wie zuvor.
@@ -12,13 +16,13 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 
 ## Abnahmekriterien
 
-- [ ] Nach dem Neuladen des Fensters stehen alle Shells wieder da, mit Titel, Zustand, Ordner und der letzten Ausgabe (Puffer im Hauptprozess: der letzte Bildschirm plus 1000 Zeilen je Shell, höchstens rund 1 MiB je Shell).
-- [ ] Ein Programm, das in der Shell läuft (`npm run dev`), läuft durch das Neuladen weiter; seine Ausgabe während des Neuladens geht nicht verloren, soweit der Puffer reicht.
-- [ ] Verbindet sich der Renderer nicht binnen 60 s wieder, endet die Shell wie beim Schließen des Fensters (Entscheidung 15).
-- [ ] Ein Neustart der App beendet die Shells weiterhin; es gibt kein Fortsetzen.
-- [ ] Felder und Anordnung zeigen die Shells nach dem Neuladen wie vorher.
-- [ ] Tests mit Fake-PTY für Wiederverbinden und Frist; E2E für Neuladen mit laufender Shell.
-- [ ] `npm run check` und `npm run quality:change` grün.
+- [x] Nach dem Neuladen des Fensters stehen alle Shells wieder da, mit Titel, Zustand, Ordner und der letzten Ausgabe (Puffer im Hauptprozess: der letzte Bildschirm plus 1000 Zeilen je Shell, höchstens rund 1 MiB je Shell).
+- [x] Ein Programm, das in der Shell läuft (`npm run dev`), läuft durch das Neuladen weiter; seine Ausgabe während des Neuladens geht nicht verloren, soweit der Puffer reicht.
+- [x] Verbindet sich der Renderer nicht binnen 60 s wieder, endet die Shell wie beim Schließen des Fensters (Entscheidung 15).
+- [x] Ein Neustart der App beendet die Shells weiterhin; es gibt kein Fortsetzen.
+- [x] Felder und Anordnung zeigen die Shells nach dem Neuladen wie vorher.
+- [x] Tests mit Fake-PTY für Wiederverbinden und Frist; E2E für Neuladen mit laufender Shell.
+- [x] `npm run check` und `npm run quality:change` grün.
 
 ## Comments
 
@@ -30,3 +34,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 - 2026-12-10, Triage: Felder: Die gemerkte Anordnung (`layouts.json`) merkt jetzt auch Felder mit Shells (Nummer); beim Laden bleibt ein solches Feld nur, wenn das Fenster die Shell noch hat, nach einem Neustart fällt es weg. Die Anordnung kommt nach dem Neuladen wie bisher für Sessions hinter dem Raster zurück („Anordnung öffnen“), nicht vorn; das ist das Verhalten von heute und bleibt.
 - 2026-12-10, Triage: Die E2E-Fälle verwenden das Fenster der Umgebung über ein Neuladen weiter. Ein Fenster mit Shells wird jetzt nicht weiterverwendet (`tests/e2e/fake/support/nordlicht.mjs`), sonst stünden die Shells eines Falls im nächsten.
 - 2026-12-10, Triage: Als Wiederverbinden gilt `shell.open` der neuen Seite, nicht schon `shell.kept`: Jede Shell der Liste hat ihr Terminal in der Ablage von `EnvironmentView.vue` (ohne Bedingung), das sie gleich nach dem Laden der Schrift öffnet. Bis dahin läuft die Frist weiter.
+- 2026-12-10, Übergabe in die Prüfspalte (`feature/terminal-shell`, nach dem Merge mit `origin/feature/new-areas-codebase-quality-session-templates` bis 31e2ce0b): `npm run check` grün (574 Testdateien, 6616 Tests bestanden, 29 übersprungen; Lint 0 Fehler; Budget und fallow ohne Befund, Deckel 34 von 39). `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen sperrenden Befund (drei geerbte Befunde wurden schlechter, nur Warnung: `tests/pty/programs.ts` `printed`, `SessionPicker.vue` `<template>`, `SessionTree.vue` `startsOf`). E2E fake: 165 Fälle bestanden, 0 übersprungen (`npm run build:e2e`, `node tests/e2e/run.mjs --stage=fake`; im ersten vollen Lauf scheiterte einmal `06-rueckfragen` „erklärt jede Berechtigung …“ beim Warten auf das neue Fenster, allein 4 von 4 grün, im zweiten vollen Lauf grün). Manuelle Prüfungen: `terminal/57`; Bau des Addons im CI: `terminal/55`.
+  Alle Kriterien erfüllt. Ein echter Neustart der App ist nicht als Test im Hauptprozess nachgestellt; dass nichts fortgesetzt wird, folgt daraus, dass Shells nur im Speicher des Hauptprozesses liegen (Anordnung: `layout-memory.test.ts`).
