@@ -760,7 +760,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in App.vue. */
+/* Der Hinweis selbst wie in der Vorschau: `.notice-banner` in styles/components.css. */
 .canvas-banner .button {
   white-space: normal;
 }

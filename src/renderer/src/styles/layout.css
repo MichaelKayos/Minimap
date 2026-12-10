@@ -1,0 +1,39 @@
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}

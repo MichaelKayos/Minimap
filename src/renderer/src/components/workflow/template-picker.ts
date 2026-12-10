@@ -32,31 +32,32 @@ export interface TemplateChip {
   text: string
 }
 
-/** Die Marken neben dem Namen: „Standard“ und die Herkunft; „Keine Vorlage“ hat keine. */
+/**
+ * Die Marken neben dem Namen: „Standard“ und die Herkunft; „Keine Vorlage“ hat
+ * keine. Die Herkunft nur, wenn die Liste mehrere kennt: Tragen alle dieselbe,
+ * unterscheidet die Marke nichts.
+ */
 export function templateChips(
   template: SessionTemplate,
   standardId: string | undefined,
-  words: Pick<PickerWords, 'standard' | 'origin' | 'originHint'>
+  words: Pick<PickerWords, 'standard' | 'origin' | 'originHint'>,
+  showOrigin = true
 ): TemplateChip[] {
   if (template.id === NO_TEMPLATE_ID) return []
-  const origin: TemplateChip = {
-    key: 'origin',
-    class: 'chip',
-    title: words.originHint[template.origin],
-    text: words.origin[template.origin]
-  }
-  if (template.id !== standardId) return [origin]
-  return [{ key: 'standard', class: 'chip standard', text: words.standard }, origin]
+  const standard: TemplateChip[] =
+    template.id === standardId ? [{ key: 'standard', class: 'chip standard', text: words.standard }] : []
+  if (!showOrigin) return standard
+  return [
+    ...standard,
+    { key: 'origin', class: 'chip', title: words.originHint[template.origin], text: words.origin[template.origin] }
+  ]
 }
 
-/** Statt der Datei: „Keine Vorlage“ erklärt sich (ab zwei Dateien von Dateien), sonst ist die Vorlage eingebaut. */
-export function withoutFileHint(
-  templateId: string | undefined,
-  files: number | undefined,
-  words: Pick<PickerWords, 'originHint' | 'noneHint' | 'noneHintFiles'>
-): string {
-  if (templateId !== NO_TEMPLATE_ID) return words.originHint.builtin
-  return manyFiles(files) ? words.noneHintFiles : words.noneHint
+/** Ob die Liste mehrere Herkünfte kennt („Keine Vorlage“ zählt nicht). */
+export function mixedOrigins(templates: readonly SessionTemplate[]): boolean {
+  return (
+    new Set(templates.filter((template) => template.id !== NO_TEMPLATE_ID).map((template) => template.origin)).size > 1
+  )
 }
 
 /** Die Liste der Auswahl: mit `none` „Keine Vorlage“ zuerst. */

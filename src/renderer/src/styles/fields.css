@@ -1,0 +1,87 @@
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}

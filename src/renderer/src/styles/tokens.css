@@ -1,0 +1,99 @@
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}

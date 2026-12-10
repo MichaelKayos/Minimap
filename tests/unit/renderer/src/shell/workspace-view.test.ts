@@ -51,8 +51,8 @@ describe('startsInTerminal', () => {
 
 describe('fileSessionContext', () => {
   it('nennt eine Datei, bei mehreren ihre Zahl', () => {
-    expect(fileSessionContext(['src/a.ts'])).toMatch(/^Mit der Datei src\/a\.ts\./)
-    expect(fileSessionContext(['a', 'b', 'c'])).toMatch(/^Mit 3 Dateien\./)
+    expect(fileSessionContext(['src/a.ts'])).toBe('Mit der Datei src/a.ts')
+    expect(fileSessionContext(['a', 'b', 'c'])).toBe('Mit 3 Dateien')
   })
 })
 

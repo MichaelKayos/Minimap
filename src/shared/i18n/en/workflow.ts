@@ -754,8 +754,7 @@ export const workflow: Messages['workflow'] = {
       localPath: (file) => `(user data)/templates/${file}`,
       standard: 'Default',
       prompt: 'Prompt',
-      editHint: 'Changes apply to this session only; the template stays as it is.',
-      edited: 'Changed for this session.',
+      edited: 'Changed',
       reset: 'Reset text',
       moveTo: (column) => `The ticket moves to "${column}".`,
       stays: 'The ticket stays in its column.',
@@ -767,14 +766,11 @@ export const workflow: Messages['workflow'] = {
       optionsHint: 'Opens the "New session" dialog with this prompt: choose folder, worktree and model, then start.',
       sessionTitle: 'New session with template',
       continue: 'Continue',
-      forSession: 'Without a feature. Folder, worktree and model come in the next step.',
-      forFile: (path) => `With the file ${path}. Folder, worktree and model come in the next step.`,
-      forFiles: (count) => `With ${count} files. Folder, worktree and model come in the next step.`,
+      forFile: (path) => `With the file ${path}`,
+      forFiles: (count) => `With ${count} files`,
       none: 'No template',
       noneDescription: 'Just the file in the prompt.',
-      noneHint: 'Without a template: the prompt names only the file.',
-      noneDescriptionFiles: 'Just the files in the prompt.',
-      noneHintFiles: 'Without a template: the prompt names only the files.'
+      noneDescriptionFiles: 'Just the files in the prompt.'
     },
     manage: {
       intro:

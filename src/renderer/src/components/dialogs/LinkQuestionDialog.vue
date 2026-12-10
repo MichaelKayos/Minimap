@@ -48,7 +48,7 @@ const t = useMessages()
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .link-question {
   width: min(480px, calc(100vw - 24px));
   white-space: normal;

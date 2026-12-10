@@ -94,7 +94,7 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style>
-/* Rahmen und Schleier: `modal-dialog` in dialog.css. */
+/* Rahmen und Schleier: `modal-dialog` in styles/dialogs.css. */
 .workflow-dialog {
   width: min(528px, calc(100vw - 24px));
   overflow: hidden;
