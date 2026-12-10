@@ -1,5 +1,5 @@
 {
-  "about": "Welche Shell „Neues Terminal“ startet (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 5): immer ein absoluter Pfad. `files` sind die Dateien, die es gibt; alles andere fehlt. Windows: `files` sind lesbare Dateien, `aliases` nur vorhandene Einträge wie die App-Aliase aus dem Microsoft Store (`…\\Microsoft\\WindowsApps\\pwsh.exe`); ein App-Alias zählt nur in einem Ordner WindowsApps.",
+  "about": "Welche Shell „Neues Terminal“ startet (terminal/42, Plan .scratch/terminal/specs/shell.md, Entscheidung 5): immer ein absoluter Pfad. `files` sind die Dateien, die es gibt; alles andere fehlt. Windows: `files` sind lesbare Dateien, `aliases` nur vorhandene Einträge wie die App-Aliase aus dem Microsoft Store (`…\\Microsoft\\WindowsApps\\pwsh.exe`); ein App-Alias zählt nur in einem Ordner WindowsApps. Jeder Ordner (PATH, Program Files, LOCALAPPDATA, SystemRoot) zählt nur absolut mit Laufwerk: `\\x` hängt vom Laufwerk des Arbeitsordners ab, `\\\\server\\…` liegt auf einem anderen Rechner.",
   "windows": [
     {
       "name": "nimmt pwsh aus dem PATH, in dessen Reihenfolge",
@@ -175,6 +175,49 @@
         "args": [],
         "name": "powershell"
       }
+    },
+    {
+      "name": "überspringt Ordner im PATH, die vom Laufwerk des Arbeitsordners abhängen oder auf einem anderen Rechner liegen",
+      "path": "\\tools;\\\\server\\share\\pwsh;C:\\Windows\\system32",
+      "programFiles": [
+        "C:\\Program Files"
+      ],
+      "systemRoot": "C:\\Windows",
+      "files": [
+        "\\tools\\pwsh.exe",
+        "\\\\server\\share\\pwsh\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [],
+        "name": "powershell"
+      },
+      "localAppData": null,
+      "aliases": []
+    },
+    {
+      "name": "Program Files, LOCALAPPDATA und SystemRoot zählen nur absolut mit Laufwerk",
+      "path": "C:\\Windows\\system32",
+      "programFiles": [
+        "Program Files",
+        "\\Program Files",
+        "\\\\server\\Programme"
+      ],
+      "systemRoot": "\\Windows",
+      "files": [
+        "Program Files\\PowerShell\\7\\pwsh.exe",
+        "\\Program Files\\PowerShell\\7\\pwsh.exe",
+        "\\\\server\\Programme\\PowerShell\\7\\pwsh.exe"
+      ],
+      "expected": {
+        "file": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [],
+        "name": "powershell"
+      },
+      "localAppData": "AppData\\Local",
+      "aliases": [
+        "AppData\\Local\\Microsoft\\WindowsApps\\pwsh.exe"
+      ]
     }
   ],
   "unix": [

@@ -15,9 +15,10 @@ export interface ShellHost {
   env(): NodeJS.ProcessEnv
   isFile(path: string): boolean
   /**
-   * Ob es den Eintrag gibt, ohne ihm zu folgen: Ein App-Alias aus dem Microsoft
-   * Store (`…\Microsoft\WindowsApps\pwsh.exe`) ist ein Verweis, den `stat` nicht
-   * lesen kann, der sich aber starten lässt.
+   * Ob es den Eintrag als Datei oder Verweis gibt, ohne ihm zu folgen: Ein
+   * App-Alias aus dem Microsoft Store (`…\Microsoft\WindowsApps\pwsh.exe`) ist
+   * ein Verweis, den `stat` nicht lesen kann, der sich aber starten lässt. Ein
+   * Ordner zählt nicht.
    */
   exists(path: string): boolean
   /** Die Shell des Kontos aus der Passwortdatei, unter Windows ohne Bedeutung. */
@@ -42,14 +43,22 @@ function nameOf(file: string): string {
 
 const windowsJoin = (folder: string, name: string): string => folder.replace(/[\\/]+$/, '') + '\\' + name
 
+/**
+ * Absolut mit Laufwerk, etwa `C:\Tools`. Nicht `\Tools` (hängt vom Laufwerk des
+ * Arbeitsordners ab), nicht `C:Tools` und nicht `\\server\…`: Code von einem
+ * anderen Rechner startet die App nicht als Shell.
+ */
+const onDrive = (path: string | undefined): path is string => !!path && /^[A-Za-z]:[\\/]/.test(path)
+
 /** Der Ordner der App-Aliase aus dem Microsoft Store, etwa `…\AppData\Local\Microsoft\WindowsApps`. */
 const isAliasFolder = (folder: string): boolean => /[\\/]Microsoft[\\/]WindowsApps[\\/]*$/i.test(folder)
 
 /**
- * Windows: `pwsh` aus dem PATH (nur absolute Ordner), sonst aus `Program Files`,
+ * Windows: `pwsh` aus dem PATH, sonst aus `Program Files`,
  * sonst als App-Alias aus dem Microsoft Store unter `LOCALAPPDATA`, sonst
- * Windows PowerShell unter `SystemRoot`. Ohne Argumente, wie VS Code. Ein
- * App-Alias zählt, wenn es ihn gibt (`exists`), denn `isFile` kann ihn nicht lesen.
+ * Windows PowerShell unter `SystemRoot`. Ohne Argumente, wie VS Code. Jeder
+ * Ordner zählt nur absolut mit Laufwerk (`onDrive`). Ein App-Alias zählt, wenn
+ * es ihn als Datei oder Verweis gibt (`exists`), denn `isFile` kann ihn nicht lesen.
  */
 export function chooseWindowsShell({
   pathValue,
@@ -68,15 +77,16 @@ export function chooseWindowsShell({
 }): ShellChoice {
   const inFolder = (folder: string) => ({ file: windowsJoin(folder, 'pwsh.exe'), alias: isAliasFolder(folder) })
   const candidates = [
-    ...searchFoldersOf(pathValue, '').map(inFolder),
+    ...searchFoldersOf(pathValue, '').filter(onDrive).map(inFolder),
     ...programFiles
-      .filter(Boolean)
+      .filter(onDrive)
       .map((root) => ({ file: windowsJoin(root, 'PowerShell\\7\\pwsh.exe'), alias: false })),
-    ...(localAppData ? [inFolder(windowsJoin(localAppData, 'Microsoft\\WindowsApps'))] : [])
+    ...(onDrive(localAppData) ? [inFolder(windowsJoin(localAppData, 'Microsoft\\WindowsApps'))] : [])
   ]
   const found = candidates.find(({ file, alias }) => (alias ? exists(file) : isFile(file)))
   const file =
-    found?.file ?? windowsJoin(systemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    found?.file ??
+    windowsJoin(onDrive(systemRoot) ? systemRoot : 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe')
   return { file, args: [], name: nameOf(file) }
 }
 
