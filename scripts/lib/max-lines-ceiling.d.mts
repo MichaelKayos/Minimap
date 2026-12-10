@@ -4,3 +4,4 @@ export declare function judgeMaxLines(
   files: string[],
   max: number
 ): { status: 'ok' | 'lower' | 'over'; exit: 0 | 1; message: string }
+export declare function judgeMissingMaxLinesReport(ci?: boolean): { status: 'unmeasured'; exit: 0 | 1; message: string }
