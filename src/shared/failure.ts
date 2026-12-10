@@ -9,8 +9,8 @@ export interface Failure {
   message: string
 }
 
-/** Jede Art eines Fehlers, einmal; Typ und Schema des Vertrags (`contract/values.ts`) kommen daraus. */
-export const FAILURE_KINDS = [
+/** Jede Art eines Fehlers, einmal; `FailureKind` und `failureSchema` (auch im Vertrag, `contract/values.ts`) kommen daraus. */
+const FAILURE_KINDS = [
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
   'workspace-trust',
   /**
