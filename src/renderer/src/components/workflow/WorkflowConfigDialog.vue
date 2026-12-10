@@ -372,7 +372,7 @@ async function save(): Promise<void> {
               <span class="status-name">{{ t.workflow.statusWords[status] }}</span>
               <code>{{ status }}</code>
             </span>
-            <AppIcon name="arrow" />
+            <AppIcon name="arrow" class="small" />
             <select
               :value="draft.mapping[status]"
               @change="setMapping(status, ($event.target as HTMLSelectElement).value)"
@@ -637,8 +637,6 @@ async function save(): Promise<void> {
 }
 
 .workflow-config .mapping-row .ui-icon {
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 

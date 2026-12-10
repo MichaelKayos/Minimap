@@ -189,7 +189,7 @@ onBeforeUnmount(() => resize.disconnect())
         {{ infoText(column.id) }}
       </p>
       <p v-if="refused(column.id)" class="column-refusal">
-        <AppIcon name="lock" /> {{ t.workflow.moveRefusal[refusalOf(column.id)!] }}
+        <AppIcon name="lock" class="small" /> {{ t.workflow.moveRefusal[refusalOf(column.id)!] }}
       </p>
       <div class="cards">
         <BoardCard
@@ -211,7 +211,7 @@ onBeforeUnmount(() => resize.disconnect())
           :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
           @click="workflow.newTicketOpen = true"
         >
-          <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
+          <AppIcon name="plus" class="small" /> {{ t.workflow.board.newTicket }}
         </button>
       </div>
     </section>
@@ -343,8 +343,6 @@ onBeforeUnmount(() => resize.disconnect())
 }
 
 .column-refusal .ui-icon {
-  width: 14px;
-  height: 14px;
   flex-shrink: 0;
 }
 
@@ -378,11 +376,6 @@ onBeforeUnmount(() => resize.disconnect())
     color 120ms ease,
     background-color 120ms ease,
     border-color 120ms ease;
-}
-
-.add-ticket .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .add-ticket:hover {

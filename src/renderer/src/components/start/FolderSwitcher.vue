@@ -110,7 +110,7 @@ function showStartPage(): void {
       <BrandLogo />
       <bdi class="name">{{ environment.name }}</bdi>
       <span v-if="branch" class="branch" :title="texts.branch(branch)">{{ branch }}</span>
-      <AppIcon name="right" class="chevron" />
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
       <div class="label" aria-hidden="true">{{ title('folder-recent') }}</div>
@@ -126,7 +126,7 @@ function showStartPage(): void {
         :title="entry.path"
         @click="openRecent(entry)"
       >
-        <AppIcon name="check" class="check" :class="{ shown: entry.path === environment.path }" />
+        <AppIcon name="check" class="small check" :class="{ shown: entry.path === environment.path }" />
         <span class="text">
           <bdi class="entry-name">{{ entry.name }}</bdi>
           <span class="path">{{ entry.path }}</span>
@@ -141,7 +141,7 @@ function showStartPage(): void {
         data-command="folder-choose"
         @click="chooseFolder"
       >
-        <AppIcon name="folder" class="icon" />
+        <AppIcon name="folder" class="small icon" />
         <span class="text">{{ title('folder-choose') }}</span>
         <kbd class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
@@ -153,7 +153,7 @@ function showStartPage(): void {
         data-command="folder-start-page"
         @click="showStartPage"
       >
-        <AppIcon name="back" class="icon" />
+        <AppIcon name="back" class="small icon" />
         <span class="text">{{ title('folder-start-page') }}</span>
       </button>
     </div>
@@ -219,9 +219,6 @@ function showStartPage(): void {
 }
 
 .chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
   transform: rotate(90deg);
 }
@@ -307,9 +304,6 @@ function showStartPage(): void {
 
 .item .icon,
 .item .check {
-  flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 

@@ -65,7 +65,7 @@ function openSession(): void {
       :title="t.workflow.board.openSession(id)"
       @click="openSession"
     >
-      <AppIcon name="terminal" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
+      <AppIcon name="terminal" class="small" /><span v-if="preferOpen">{{ t.workflow.board.openShort }}</span>
     </button>
     <TemplateSplitButton
       v-if="template"
@@ -85,7 +85,7 @@ function openSession(): void {
         :disabled="!!startup.sessionBlock"
         @click="(event: MouseEvent) => workflow.requestStart(ticket.path, event.altKey)"
       >
-        <AppIcon name="play" /><span class="start-name">{{ template.name }}</span>
+        <AppIcon name="play" class="small" /><span class="start-name">{{ template.name }}</span>
       </button>
     </TemplateSplitButton>
   </span>
@@ -122,11 +122,6 @@ function openSession(): void {
 
 .state-actions :deep(.state-button.labelled) {
   padding: 0 10px 0 8px;
-}
-
-.state-actions :deep(.state-button .ui-icon) {
-  width: 14px;
-  height: 14px;
 }
 
 .state-actions :deep(.state-button:hover) {

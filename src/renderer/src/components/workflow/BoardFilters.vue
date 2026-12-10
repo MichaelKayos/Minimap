@@ -43,10 +43,10 @@ defineExpose({ focus: () => search.value?.focus() })
     >
     <div class="layout" role="group" :aria-label="t.workflow.board.layout">
       <button type="button" :aria-pressed="workflow.layout === 'board'" @click="workflow.setLayout('board')">
-        <AppIcon name="board" /> {{ t.workflow.board.layoutBoard }}
+        <AppIcon name="board" class="small" /> {{ t.workflow.board.layoutBoard }}
       </button>
       <button type="button" :aria-pressed="workflow.layout === 'list'" @click="workflow.setLayout('list')">
-        <AppIcon name="list" /> {{ t.workflow.board.layoutList }}
+        <AppIcon name="list" class="small" /> {{ t.workflow.board.layoutList }}
       </button>
     </div>
   </div>
@@ -134,11 +134,6 @@ defineExpose({ focus: () => search.value?.focus() })
   font: inherit;
   font-size: var(--text-m);
   cursor: pointer;
-}
-
-.layout button .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .layout button:hover:not([aria-pressed='true']) {

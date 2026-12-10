@@ -32,7 +32,7 @@ const label = computed(() => {
       aria-haspopup="dialog"
       @click="startup.openTroubleshooting()"
     >
-      <AppIcon name="warning" />
+      <AppIcon name="warning" class="small" />
       <span>{{ t.environment.background.claudeUnavailable }}</span>
     </button>
     <p v-else class="working" :data-task="startup.running[0]">
@@ -96,11 +96,6 @@ const label = computed(() => {
 
 .claude-warning:hover {
   border-color: var(--red);
-}
-
-.claude-warning .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* Der Kreis selbst: `.spinner` in styles/utilities.css. */

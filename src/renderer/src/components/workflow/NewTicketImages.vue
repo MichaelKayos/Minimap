@@ -152,7 +152,7 @@ defineExpose({ paste })
           :title="t.workflow.images.remove(index + 1)"
           @click="remove(index)"
         >
-          <AppIcon name="close" />
+          <AppIcon name="close" class="small" />
         </button>
       </li>
     </ul>
@@ -252,11 +252,6 @@ defineExpose({ paste })
 .thumb-remove:disabled {
   opacity: 0.48;
   cursor: default;
-}
-
-.thumb-remove .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 @media (forced-colors: active) {

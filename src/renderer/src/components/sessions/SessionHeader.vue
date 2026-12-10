@@ -245,14 +245,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   gap: 4px;
 }
 
-.actions .pane-more {
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-
 /* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
 .actions .stop:hover:not(:disabled) {
   color: var(--red);

@@ -48,13 +48,13 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
       </li>
       <li><strong>{{ counts.open }}</strong> {{ t.workflow.counts.open }}</li>
       <li v-if="counts.blocked">
-        <AppIcon name="lock" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
+        <AppIcon name="lock" class="small" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
       </li>
       <li v-if="counts.closed">
-        <AppIcon name="check" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
+        <AppIcon name="check" class="small" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
       </li>
       <li v-if="counts.archived">
-        <AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
+        <AppIcon name="archive" class="small" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
       </li>
     </ul>
     <span class="result-count" role="status">
@@ -96,11 +96,6 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
 .summary strong {
   color: var(--text);
   font-variant-numeric: tabular-nums;
-}
-
-.summary .ui-icon {
-  width: 14px;
-  height: 14px;
 }
 
 /* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster. */

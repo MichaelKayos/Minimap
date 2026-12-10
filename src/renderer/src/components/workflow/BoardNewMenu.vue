@@ -72,11 +72,11 @@ watch(
       @click="open ? hide(false) : show(false)"
       @keydown="onToggleKey"
     >
-      <AppIcon name="right" class="chevron" />
+      <AppIcon name="right" class="small chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
       <button ref="item" type="button" role="menuitem" class="menu-item" data-command="board-new-bug" @click="choose">
-        <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
+        <AppIcon name="bug" class="small" /> {{ t.workflow.board.newBug }}
       </button>
     </div>
   </div>
@@ -114,8 +114,6 @@ watch(
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
   transform: rotate(90deg);
 }
 
@@ -142,8 +140,6 @@ watch(
 }
 
 .menu-item .ui-icon {
-  width: 14px;
-  height: 14px;
   color: var(--red);
 }
 </style>

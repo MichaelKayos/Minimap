@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
         <button
           v-if="split"
           type="button"
-          class="button close"
+          class="button quiet square close"
           :title="t.files.preview.closePane"
           :aria-label="t.files.preview.closePane"
           @click="leave('close')"
@@ -451,6 +451,11 @@ onBeforeUnmount(() => {
   font-size: var(--text-s);
 }
 
+/* Gegen das Polster der Zeile: Schließen bleibt quadratisch (.square). */
+.preview-actions .close {
+  padding: 0;
+}
+
 .modes {
   display: flex;
   flex-wrap: wrap;
@@ -476,21 +481,6 @@ onBeforeUnmount(() => {
 .modes .button[aria-pressed='true'] {
   color: var(--accent);
   background: var(--selected);
-}
-
-.preview-actions .close {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-}
-
-.preview-actions .close:hover {
-  color: var(--text);
-  background: var(--hover);
 }
 
 .body {

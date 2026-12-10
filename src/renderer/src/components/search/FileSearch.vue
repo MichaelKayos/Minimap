@@ -208,7 +208,12 @@ onBeforeUnmount(() => {
           spellcheck="false"
           :placeholder="t.files.fileSearch.placeholder"
         />
-        <button class="close" type="button" :aria-label="t.files.fileSearch.close" @click="$emit('close')">
+        <button
+          class="icon-button square close"
+          type="button"
+          :aria-label="t.files.fileSearch.close"
+          @click="$emit('close')"
+        >
           <AppIcon name="close" />
         </button>
       </div>
@@ -308,22 +313,7 @@ input::placeholder {
 }
 
 .close {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
   border-radius: var(--radius-m);
-  cursor: pointer;
-}
-
-.close:hover {
-  color: var(--text);
-  background: var(--hover);
 }
 
 .results {
