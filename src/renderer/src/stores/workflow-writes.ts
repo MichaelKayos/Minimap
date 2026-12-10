@@ -271,7 +271,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     return false
   }
 
-  /** Verknüpft eine Session von Hand mit einem Ticket, ohne die Spalte zu ändern („Mit Ticket verknüpfen …“). */
+  /** Verknüpft eine Session von Hand mit einem Ticket, ohne die Spalte zu ändern („Verknüpfen …“, Ziehen im Baum). */
   async function linkSession(path: string, sessionId: string): Promise<boolean> {
     const found = findTicket(path)
     if (!found) return false
