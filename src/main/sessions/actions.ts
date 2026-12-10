@@ -5,7 +5,8 @@
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import type { AgentWorktree } from '../../shared/git/worktree-agent'
-import { cwdMatches, pathPlatformFor } from '../../shared/path-containment'
+import { worktreeRootOf } from '../../shared/git/worktrees'
+import { pathPlatformFor } from '../../shared/path-containment'
 import type { ScopeOf } from '../page/window-scope'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
@@ -44,13 +45,8 @@ interface ActionSources {
  */
 export function worktreeOfCwd({ platform, worktrees }: Pick<ActionSources, 'platform' | 'worktrees'>) {
   return async (environmentPath: string, cwd: string): Promise<AgentWorktree | undefined> => {
-    const root = worktrees
-      .rootsOf(environmentPath)
-      .filter((path) => cwdMatches(path, cwd, pathPlatformFor(platform.id)))
-      .reduce<string | undefined>(
-        (inner, path) => (inner === undefined || path.length > inner.length ? path : inner),
-        undefined
-      )
+    // Dieselbe Regel wie die Liste der Sessions (`session-list.ts`).
+    const root = worktreeRootOf(cwd, worktrees.rootsOf(environmentPath), pathPlatformFor(platform.id))
     if (root === undefined) return undefined
     return worktrees.agentWorktreeOf(environmentPath, root).catch(() => undefined)
   }

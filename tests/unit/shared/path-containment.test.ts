@@ -3,6 +3,7 @@ import table from '../../../fixtures/path-containment/path-containment.json'
 import {
   containsPath,
   cwdMatches,
+  folderKey,
   isRelativeInside,
   pathPlatformFor,
   sameFolder,
@@ -40,6 +41,13 @@ describe('sameFolder', () => {
     expect(sameFolder('C:\\repo.worktrees\\a', 'c:/repo.worktrees/a', 'win32')).toBe(true)
     expect(sameFolder('/repo', '/repo/sub', 'posix')).toBe(false)
     expect(sameFolder('/repo/sub', '/repo', 'posix')).toBe(false)
+  })
+})
+
+describe('folderKey', () => {
+  it('unter Windows mit `/` und klein, sonst wie er ist', () => {
+    expect(folderKey('C:\\Repo.worktrees\\A', 'win32')).toBe('c:/repo.worktrees/a')
+    expect(folderKey('/Repo/A', 'posix')).toBe('/Repo/A')
   })
 })
 

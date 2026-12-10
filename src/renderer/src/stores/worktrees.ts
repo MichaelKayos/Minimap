@@ -7,6 +7,7 @@ import { promptForWorktree } from '../../../shared/git/worktree-agent'
 import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
+import { sessionLookup } from '../../../shared/workflow/board'
 import { currentLanguage, m } from '../composables/use-i18n'
 import type { TicketLink } from '../shell/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
@@ -287,7 +288,8 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     busyQuestion.value = undefined
     if (!question || answer === 'cancel') return
     if (answer === 'open') {
-      const session = useSessionsStore().sessions?.find(({ id }) => id === question.sessionId)
+      // Wie bei der Rückfrage am Ticket: auch eine Session, die inzwischen unter neuer ID weiterläuft.
+      const session = sessionLookup(useSessionsStore().sessions ?? [])(question.sessionId)
       if (session) void useTerminalsStore().openSession(session)
       return
     }

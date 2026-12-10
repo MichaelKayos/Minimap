@@ -14,6 +14,7 @@
  */
 import * as v from 'valibot'
 import { orUndefined } from '../util/lenient'
+import { sameList } from '../util/same-list'
 
 /** Wo die Datei im Worktree liegt. */
 export const WORKTREE_CONFIG = '.minimap/worktree.json'
@@ -96,13 +97,7 @@ export interface SetupPlan {
  * Hat der Nutzer genau diese Befehle zugelassen (Q34)? Nur dieselbe Liste in
  * derselben Reihenfolge; ändert sich ein Befehl, fragt Minimap neu.
  */
-export function sameCommands(approved: readonly string[] | undefined, commands: readonly string[]): boolean {
-  return (
-    approved !== undefined &&
-    approved.length === commands.length &&
-    approved.every((command, index) => command === commands[index])
-  )
-}
+export const sameCommands: (approved: readonly string[] | undefined, commands: readonly string[]) => boolean = sameList
 
 /** Die Vorbereitung; `undefined`: kein Schritt „Worktree wird vorbereitet“. */
 export function setupPlan(

@@ -6,14 +6,14 @@
  * welchem Branch er schon einmal Commits voraus hatte, wann Minimap ihn
  * zuerst sah und sein Port-Block (worktree-management/07). Ungültige Teile
  * fallen weg, nie die Datei. Pfade gelten
- * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
+ * als Schlüssel in einer Schreibweise (`folderKey` in shared/path-containment.ts): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.
  */
 import * as v from 'valibot'
 import { worktreeOwner } from '../../shared/contract/git'
 import { freePortBase, isPortBase } from '../../shared/git/worktree-agent'
 import type { WorktreeOwner } from '../../shared/git/worktrees'
-import type { PathPlatform } from '../../shared/path-containment'
+import { folderKey, type PathPlatform } from '../../shared/path-containment'
 import { asObject } from '../../shared/util/as-object'
 import { orUndefined } from '../../shared/util/lenient'
 import { APP_FILES, type AppData } from '../ports/app-data'
@@ -56,14 +56,11 @@ interface Recalled {
 }
 
 /** Ein Pfad als Schlüssel: unter Windows `\` als `/` und ohne Groß und klein. */
-function pathKey(path: string, platform: PathPlatform): string {
-  return platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
-}
 
 /** Das Gedächtnis, einmal im Zusammenbau angelegt. Es liest die Datei erst, wenn jemand fragt. */
 export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'>, platform: PathPlatform) {
   let current: Record<string, Record<string, Remembered>> | undefined
-  const key = (path: string): string => pathKey(path, platform)
+  const key = (path: string): string => folderKey(path, platform)
 
   /** Die Einträge einer Umgebung aus der Datei; ungültige fallen weg. */
   function readEnvironment(stored: unknown): Record<string, Remembered> {

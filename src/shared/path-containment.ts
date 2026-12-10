@@ -130,6 +130,15 @@ export function sameFolder(a: string, b: string, platform: PathPlatform): boolea
 }
 
 /**
+ * Ein Ordner als Schlüssel in den App-Daten (Gedächtnis der Worktrees,
+ * Zustimmung zur Vorbereitung): unter Windows ohne Groß und klein und mit `/`,
+ * wie Git ihn nennt; sonst wie er ist.
+ */
+export function folderKey(path: string, platform: PathPlatform): string {
+  return platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
+}
+
+/**
  * Ein relativer Pfad, wie Git oder die Seite ihn nennt, der im Ordner bleibt:
  * nicht leer, kein Laufwerk, keine Wurzel, kein `..` und kein `.` als Teil, mit
  * `/` oder `\`. Rein, ohne Dateisystem; gegen Verweise hilft erst `containsPath`

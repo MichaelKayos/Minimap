@@ -35,8 +35,9 @@ export async function listOf(
   if (!entries) return undefined
   const [main, ...rest] = entries
   const real = async (path: string) => (await files.realPath(path)) ?? path
-  const resolved = main ? [{ ...main, path: await real(main.path) }, ...rest] : entries
-  const linked = linkedWorktrees(resolved, await real(environmentPath), platform)
+  const [mainPath, environment] = await Promise.all([main && real(main.path), real(environmentPath)])
+  const resolved = main && mainPath !== undefined ? [{ ...main, path: mainPath }, ...rest] : entries
+  const linked = linkedWorktrees(resolved, environment, platform)
   return linked ? { main, linked } : NOT_MAIN
 }
 
@@ -132,8 +133,11 @@ export async function stateOf(
 ): Promise<{ state: WorktreeState | null; changed: string[] | null }> {
   if (!folder) return { state: { kind: 'missing' }, changed: null }
   const baseHead = base === main?.branch ? (main?.head ?? null) : null
-  const status = await statusIn(entry.path, cli)
-  const ahead = await aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache)
+  // Unabhängig voneinander: `status` im Worktree, `rev-list` im Hauptordner.
+  const [status, ahead] = await Promise.all([
+    statusIn(entry.path, cli),
+    aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache)
+  ])
   const gained = typeof ahead === 'number' && ahead > 0
   if (gained && entry.branch) memory.rememberCommits(environmentPath, entry.path, entry.branch)
   const hadCommits = memory.recall(environmentPath, entry.path, entry.branch).hadCommits

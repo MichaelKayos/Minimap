@@ -29,11 +29,6 @@ type BackgroundStart =
   | { kind: 'busy' }
 
 /**
- * Der Start einer neuen Session: aus dem Dialog, als Schnellstart oder aus dem
- * Board. Den Stand der neuen Session und ihren Aufbau hält der
- * Terminals-Store; der Start ist aus ihm gezogen (technik/136).
- */
-/**
  * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
  * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung laufen.
  */
@@ -47,6 +42,11 @@ function failedStart(
   return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
 }
 
+/**
+ * Der Start einer neuen Session: aus dem Dialog, als Schnellstart oder aus dem
+ * Board. Den Stand der neuen Session und ihren Aufbau hält der
+ * Terminals-Store; der Start ist aus ihm gezogen (technik/136).
+ */
 export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
   const view = useViewStore()

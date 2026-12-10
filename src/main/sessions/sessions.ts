@@ -5,6 +5,7 @@ import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../..
 import { inEnvironment } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/util/timing'
+import { sameList } from '../../shared/util/same-list'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -71,9 +72,6 @@ interface SessionSources {
 }
 
 /** Dieselben Einträge in derselben Reihenfolge. */
-const sameList = (a: readonly string[] | undefined, b: readonly string[]): boolean =>
-  a !== undefined && a.length === b.length && a.every((entry, index) => entry === b[index])
-
 /**
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.

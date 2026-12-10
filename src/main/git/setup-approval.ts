@@ -6,7 +6,7 @@
  */
 import * as v from 'valibot'
 import { sameCommands } from '../../shared/git/worktree-setup'
-import type { PathPlatform } from '../../shared/path-containment'
+import { folderKey, type PathPlatform } from '../../shared/path-containment'
 import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
@@ -14,8 +14,6 @@ import type { Logger } from '../ports/logger'
 const approval = v.object({ commands: v.array(v.string()) })
 
 /** Ein Ordner als Schlüssel: unter Windows `\` als `/` und ohne Groß und klein, wie in `worktrees.json`. */
-const folderKey = (path: string, platform: PathPlatform): string =>
-  platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
 
 /** Die Zustimmungen, einmal im Zusammenbau angelegt. Gelesen wird bei jeder Frage: Die Datei ist klein. */
 export function createSetupApprovals(appData: AppData, log: Pick<Logger, 'error'>, platform: PathPlatform) {

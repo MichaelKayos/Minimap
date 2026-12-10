@@ -4,6 +4,7 @@
  * Reihenfolge der Worktrees, die Sessions eines Worktrees und welche davon im
  * Reiter stehen. Reine Funktionen.
  */
+import { listed } from '../../../shared/explorer-delete'
 import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
 import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
 import type { Session } from '../../../shared/session'
@@ -48,8 +49,7 @@ export function sessionPreview(sessions: readonly Session[]): { shown: Session[]
   const ordered = sessions.toSorted(
     (a, b) => rasterRank(a.status) - rasterRank(b.status) || b.lastActivity - a.lastActivity
   )
-  const shown = ordered.slice(0, PREVIEW_SESSIONS)
-  return { shown, more: ordered.length - shown.length }
+  return listed(ordered, PREVIEW_SESSIONS)
 }
 
 /**

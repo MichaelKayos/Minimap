@@ -2,6 +2,7 @@
  * Was die Rückfragen „Aufräumen“ und „Eintrag entfernen …“ nennen
  * (worktree-management/11, Q18, Q25, Q30). Reine Funktionen.
  */
+import { listed } from '../../../shared/explorer-delete'
 import type { Session } from '../../../shared/session'
 import { titleOf } from './status'
 
@@ -18,8 +19,7 @@ export function lostSessions(sessions: readonly Session[] | undefined, path: str
 
 /** Die ersten ignorierten Dateien und wie viele danach noch kommen. */
 export function ignoredPreview(ignored: readonly string[]): { shown: string[]; more: number } {
-  const shown = ignored.slice(0, IGNORED_SHOWN)
-  return { shown, more: ignored.length - shown.length }
+  return listed(ignored, IGNORED_SHOWN)
 }
 
 /** Die Branches, die beim Entfernen verwaister Einträge bleiben (Q30), ohne Einträge ohne Branch, jeder einmal. */
