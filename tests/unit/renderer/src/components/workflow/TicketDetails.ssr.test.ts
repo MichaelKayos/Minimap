@@ -9,6 +9,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
 
 const titles = {
   inbox: 'Eingang',
@@ -22,7 +23,7 @@ const titles = {
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
     id: 'alpha',
-    path: '.scratch/alpha',
+    path: entryPath('.scratch/alpha'),
     title: 'Alpha',
     description: '',
     hasSpec: true,

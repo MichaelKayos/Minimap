@@ -10,6 +10,7 @@ import {
 import config from '@fixtures/workflow-changes/config.json'
 import { readTicket } from '@src/shared/workflow/markdown'
 import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
+import { entryPath } from '@src/shared/brands'
 
 /**
  * Ein Fall: Ticket-Text, Änderung und Fakten, dazu das erwartete Ergebnis.
@@ -32,7 +33,7 @@ const fixtures = import.meta.glob<{ kind: Change['kind']; cases: ChangeCase[] }>
   { import: 'default', eager: true }
 )
 
-const parse = (path: string, text: string): Ticket => readTicket(path, text, 'hash')!
+const parse = (path: string, text: string): Ticket => readTicket(entryPath(path), text, 'hash')!
 
 /** Die Fakten eines Falls, wie der Hauptprozess sie übergibt. */
 function factsOf(one: ChangeCase): ChangeFacts {
@@ -90,7 +91,7 @@ describe('applyTicketChange', () => {
     const ticket = parse('.scratch/a/issues/01-a.md', text)
     const apply = (change: Change): ReturnType<typeof applyTicketChange> =>
       applyTicketChange(ticket, text, change, {}, config as WorkflowConfig, 'de')
-    expect(apply({ kind: 'addReference', path: 'src/a.ts' })).toEqual({ refused: 'outside' })
+    expect(apply({ kind: 'addReference', path: entryPath('src/a.ts') })).toEqual({ refused: 'outside' })
     expect(apply({ kind: 'resolve' })).toHaveProperty('text')
     expect(apply({ kind: 'status', status: 'needs-info' })).toHaveProperty('text')
   })
@@ -98,8 +99,8 @@ describe('applyTicketChange', () => {
 
 describe('factsNeeded', () => {
   it('fragt nur, was die Änderung braucht', () => {
-    expect(factsNeeded({ kind: 'addReference', path: 'src/a.ts' })).toEqual({ reference: 'src/a.ts' })
-    expect(factsNeeded({ kind: 'addReference', path: '../a.ts' })).toEqual({})
+    expect(factsNeeded({ kind: 'addReference', path: entryPath('src/a.ts') })).toEqual({ reference: 'src/a.ts' })
+    expect(factsNeeded({ kind: 'addReference', path: entryPath('../a.ts') })).toEqual({})
     expect(factsNeeded({ kind: 'resolve' })).toEqual({ board: true })
     expect(factsNeeded({ kind: 'status', status: 'needs-info' })).toEqual({ sunset: true })
     expect(factsNeeded({ kind: 'archive' })).toEqual({})
@@ -122,6 +123,6 @@ describe('newTicketText', () => {
       'de'
     )
     expect(text).toContain('![Screenshot 1](assets/04-absturz-1.png)')
-    expect(readTicket('.scratch/a/issues/04-absturz.md', text, '')!.criteria).toHaveLength(1)
+    expect(readTicket(entryPath('.scratch/a/issues/04-absturz.md'), text, '')!.criteria).toHaveLength(1)
   })
 })

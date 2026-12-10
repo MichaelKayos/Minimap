@@ -3,7 +3,7 @@
  * ohne seine Unterordner. Mehr wird weder gelesen noch beobachtet, darum bleibt
  * auch `node_modules` flüssig.
  */
-import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { basename, dirname, join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
@@ -212,7 +212,8 @@ export function createExplorerWatch() {
     const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
     // Auch die Ordner darunter können damit andere sein.
     const entryTouched = (folder: EntryPath, name: string): void => {
-      const touched = entryPath(folder, name)
+      const touched = childEntry(folder, name)
+      if (touched === undefined) return
       for (const [shown, view] of views) {
         if (shown === touched || shown.startsWith(`${touched}/`)) view.reattach()
       }

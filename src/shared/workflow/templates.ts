@@ -8,7 +8,7 @@
  * Funktionen: Lesen und Schreiben des Textes, Zusammenführen, Standard und
  * Zielspalte je Einstieg.
  */
-import { entryPath } from '../brands'
+import { childEntry, ROOT_ENTRY } from '../brands'
 import type { FileProblem } from '../file-problem'
 import { toLf } from '../text-shape'
 import { MAX_PROMPT_TEMPLATE } from './config'
@@ -54,7 +54,7 @@ export type TemplateOrigin = 'repo' | 'local' | 'builtin'
 export type TemplateFileOrigin = Exclude<TemplateOrigin, 'builtin'>
 
 /** Der Ordner der Repo-Vorlagen, relativ zum geöffneten Ordner. */
-export const REPO_TEMPLATES_PATH = entryPath('.minimap/templates')
+export const REPO_TEMPLATES_PATH = childEntry(ROOT_ENTRY, '.minimap', 'templates')
 /** Der Ordner der lokalen Vorlagen im Benutzerdatenordner der App, neben `workflow.json`. */
 export const LOCAL_TEMPLATES_FOLDER = 'templates'
 

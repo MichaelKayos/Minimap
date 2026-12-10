@@ -168,7 +168,8 @@ export interface TextOptions {
  * Ein Pfad aus der Oberfläche, relativ zur Umgebung, nach dem Auflösen der
  * Verweise in seinen Ordnern. Das letzte Glied bleibt, wie es ist: Ist es ein
  * Verweis, ist `path` der Verweis.
- * - `entry`: Es gibt ihn, `target` ist sein aufgelöstes Ziel in der Umgebung.
+ * - `entry`: Es gibt ihn, `target` ist sein aufgelöstes Ziel in der Umgebung;
+ *   `entry` ist der angenommene Pfad, so wie er kam, als Marke (technik/187).
  * - `link`: Es gibt ihn, sein Ziel liegt aber draußen (`outside`) oder fehlt
  *   bzw. lässt sich nicht auflösen (`missing`).
  * - `absent`: Sein Ordner liegt in der Umgebung, ihn selbst gibt es nicht.
@@ -177,7 +178,7 @@ export interface TextOptions {
  * - `unreachable`: Sein Ordner fehlt (`missing`) oder lässt sich nicht lesen (`failed`).
  */
 export type Resolved =
-  | { kind: 'entry'; path: AbsolutePath; target: AbsolutePath }
+  | { kind: 'entry'; path: AbsolutePath; target: AbsolutePath; entry: EntryPath }
   | { kind: 'link'; path: AbsolutePath; to: 'outside' | 'missing' }
   | { kind: 'absent'; path: AbsolutePath }
   | { kind: 'outside' }

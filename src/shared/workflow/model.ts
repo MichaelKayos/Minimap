@@ -2,7 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
-import { entryPath } from '../brands'
+import { childEntry, ROOT_ENTRY, type EntryPath } from '../brands'
 import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
@@ -98,7 +98,7 @@ export interface WorkflowConfig {
 export type ConfigSource = 'repo' | 'local'
 
 /** Der Ort der Konfiguration im Ordner, fest, auch wenn sie einen anderen Basisordner nennt. */
-export const REPO_CONFIG_PATH = entryPath('.minimap/workflow.json')
+export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.json')
 
 /** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
@@ -129,8 +129,8 @@ export interface Criterion {
 }
 
 export interface Ticket {
-  /** Relativ zur Umgebung, identifiziert die Karte. */
-  path: string
+  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (technik/187). */
+  path: EntryPath
   /** Ordnername des Features. */
   feature: string
   /** Die Nummer aus dem Dateinamen, mindestens zweistellig. */
@@ -167,8 +167,8 @@ export interface Ticket {
 export interface Feature {
   /** Ordnername. */
   id: string
-  /** Ordner relativ zur Umgebung. */
-  path: string
+  /** Ordner relativ zur Umgebung; markiert beim Lesen (technik/187). */
+  path: EntryPath
   title: string
   description: string
   hasSpec: boolean

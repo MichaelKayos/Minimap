@@ -1,3 +1,4 @@
+import { entryPath } from '@src/shared/brands'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '@src/shared/workflow/model'
@@ -8,7 +9,7 @@ import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes
 import { renderHtml } from '../render.testutil'
 import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
 
-const path = '.scratch/alpha/issues/01-t.md'
+const path = entryPath('.scratch/alpha/issues/01-t.md')
 const ticket = {
   path,
   feature: 'alpha',

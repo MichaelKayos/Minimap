@@ -3,8 +3,13 @@
  * `claude agents --json` über Status, Ort und Angaben einer Session sagt.
  * Das Abfragen steht in `src/main/sessions/activity.ts`.
  */
+import * as v from 'valibot'
+import type { AbsolutePath } from '../brands'
 import type { AttachId, ListedAgent } from '../claude/claude-cli'
 import type { HostApp, SessionLocation, SessionStatus } from '../session'
+
+/** Der Arbeitsordner, wie die CLI ihn nennt: ein voller Pfad, markiert beim Lesen (technik/187). */
+const cwdSchema = v.pipe(v.string(), v.brand('AbsolutePath'))
 
 /** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */
 const FREE_AFTER_MS = 5_000
@@ -20,7 +25,7 @@ export interface Activity {
 
 /** Was die Liste außer Status und Ort über eine Session sagt. */
 export interface ListedDetails {
-  cwd?: string | undefined
+  cwd?: AbsolutePath | undefined
   /** Seit wann sie läuft, in Millisekunden seit 1970. */
   runningSince?: number | undefined
   /** Nur ein vergebener, nicht die kurze ID als Ersatz. */
@@ -55,10 +60,11 @@ function locationOf(kind: unknown): SessionLocation | undefined {
 export function track(listed: ListedAgent, previous: TrackedActivity | undefined, now: number): TrackedActivity {
   const { attachId } = listed
   const named = typeof listed.name === 'string' && listed.name !== attachId
+  const cwd = v.safeParse(cwdSchema, listed.cwd)
   const known = {
     location: locationOf(listed.kind),
     attachId,
-    cwd: typeof listed.cwd === 'string' ? listed.cwd : undefined,
+    cwd: cwd.success ? cwd.output : undefined,
     runningSince: typeof listed.startedAt === 'number' ? listed.startedAt : undefined,
     name: named ? (listed.name as string) : undefined
   }

@@ -5,6 +5,7 @@
  * Das Lesen aus Agent SDK, Transkripten und Abfrage und der Zwischenspeicher
  * mit seiner Zeitmessung stehen in `src/main/sessions/session-list.ts`.
  */
+import type { AbsolutePath } from '../brands'
 import { cwdMatches, type PathPlatform } from '../path-containment'
 import {
   sessionRank,
@@ -24,7 +25,7 @@ import { subagentStatus } from './subagent-status'
  */
 interface ListedSession {
   sessionId: string
-  cwd: string
+  cwd: AbsolutePath
   summary: string
   lastModified: number
   createdAt?: number | undefined

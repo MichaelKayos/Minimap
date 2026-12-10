@@ -25,7 +25,12 @@ const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
 const listed: LocatedSession[] = [
   { sessionId: drafted, cwd: environment, summary: 'Entwurf', createdAt: 1, lastModified: 1 },
   { sessionId: archived, cwd: environment, summary: 'Alt', createdAt: 2, lastModified: 2 },
-  { sessionId: 'cccccccc-0000-4000-8000-000000000003', cwd: resolve('/anderswo'), summary: 'Fremd', lastModified: 3 }
+  {
+    sessionId: 'cccccccc-0000-4000-8000-000000000003',
+    cwd: absolutePath(resolve('/anderswo')),
+    summary: 'Fremd',
+    lastModified: 3
+  }
 ]
 
 const ended = {

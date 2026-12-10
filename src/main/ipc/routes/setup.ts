@@ -40,7 +40,7 @@ function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, e
 
 /** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
 const context = ({ files, appFiles }: SetupParts, language: Language = processLanguage()): SetupContext => ({
-  userTemplatesFolder: appFiles.file(USER_SETUP_TEMPLATES_FOLDER),
+  userTemplatePath: (name) => appFiles.file(USER_SETUP_TEMPLATES_FOLDER, name),
   appVersion: appFiles.info().version,
   language,
   sessionTemplates: sessionTemplateSeeder(files, language)

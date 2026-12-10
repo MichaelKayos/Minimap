@@ -6,9 +6,10 @@
  * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
  * Eine kaputte Datei oder ein kaputter Eintrag gilt als leer, ohne Meldung.
  */
-import { type AbsolutePath, entryPath } from '../../shared/brands'
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import * as v from 'valibot'
 import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
+import { filledEntry } from '../../shared/contract/values'
 import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -85,9 +86,15 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
 
 export type LayoutStore = ReturnType<typeof createLayoutStore>
 
-function filesOf(node: StoredNode): string[] {
-  if (node.kind === 'pane') return node.content.kind === 'file' ? [node.content.path] : []
-  return node.children.flatMap(filesOf)
+/**
+ * Die Dateien der gemerkten Anordnung als Einträge. `storedLayout` hat sie beim
+ * Lesen geprüft; die Marke entsteht hier mit dem Schema des Vertrags, denn der
+ * Typ der Anordnung teilt sich mit der Oberfläche und führt `string`.
+ */
+function filesOf(node: StoredNode): EntryPath[] {
+  if (node.kind === 'split') return node.children.flatMap(filesOf)
+  const file = node.content.kind === 'file' ? v.safeParse(filledEntry, node.content.path) : undefined
+  return file?.success ? [file.output] : []
 }
 
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
@@ -103,10 +110,8 @@ export function missingFiles(
 export async function missingPaths(
   files: Pick<EnvironmentFiles, 'kind'>,
   environmentPath: AbsolutePath,
-  paths: readonly string[]
+  paths: readonly EntryPath[]
 ): Promise<string[]> {
-  const kinds = await Promise.all(
-    paths.map((path) => files.kind(environmentPath, entryPath(path)).catch(() => undefined))
-  )
+  const kinds = await Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
   return paths.filter((_path, at) => kinds[at] !== 'file')
 }

@@ -4,7 +4,7 @@
  * außen (`followWorkflow`, technik/165). Die Routen (`ipc/routes/workflow.ts`)
  * reichen nur weiter; die Zuhörer baut der Zusammenbau (`app/compose.ts`).
  */
-import type { AbsolutePath } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
 import { workflow } from '../../shared/contract/workflow'
 import { processLanguage } from '../../shared/i18n/current'
 import type { WorkflowConfigState } from '../../shared/workflow/model'
@@ -20,7 +20,7 @@ import type { WindowRegistry } from '../ports/window-registry'
 import { disposeAll } from '../lifecycle'
 import type { Board } from './board'
 import { workflowConfigState } from './repo-config'
-import { readTemplateLists } from './templates'
+import { readTemplateLists, type LocalTemplates } from './templates'
 
 /** Was die Zuhörer des Boards brauchen (`followWorkflow`). Kommt aus dem Zusammenbau. */
 interface FollowParts {
@@ -29,7 +29,7 @@ interface FollowParts {
   board: Board
   appData: AppData
   /** Wo die App ihre eigenen Dateien ablegt (`AppFiles.file`). */
-  appFiles: { file(name: string): string }
+  appFiles: { file(...parts: string[]): AbsolutePath }
   log: Logger
 }
 
@@ -39,8 +39,15 @@ interface PublishParts extends FollowParts {
 }
 
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
-export const localTemplatesFolder = (parts: Pick<FollowParts, 'appFiles'>): string =>
+const localTemplatesFolder = (parts: Pick<FollowParts, 'appFiles'>): string =>
   parts.appFiles.file(LOCAL_TEMPLATES_FOLDER)
+
+/** Derselbe Ordner für den Datei-Port: im Benutzerdatenordner als Wurzel. */
+export const localTemplates = (parts: Pick<FollowParts, 'appFiles'>): LocalTemplates => ({
+  origin: 'local',
+  root: parts.appFiles.file(),
+  entry: childEntry(ROOT_ENTRY, LOCAL_TEMPLATES_FOLDER)
+})
 
 /** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 export const workflowState = (
@@ -50,7 +57,7 @@ export const workflowState = (
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
 async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: AbsolutePath): Promise<void> {
-  const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
+  const lists = await readTemplateLists(parts.files, environmentPath, localTemplates(parts))
   publish(contents, workflow.templatesChanged, lists)
 }
 

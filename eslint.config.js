@@ -334,6 +334,23 @@ const allowedCalls = {
     message:
       'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matchesKeys.'
   },
+  // Marken für Pfade aus einem `string` nur an den Rändern (technik/187): in den Adaptern, beim Öffnen der Umgebung
+  // (`realpath`) und bei den Ordnern der App, die die Hülle liefert. Gespeicherte und fremde Daten markiert ein Schema
+  // (`v.brand`), einen markierten Eintrag verlängert `childEntry`.
+  brandFromString: {
+    selectors: [
+      'CallExpression[callee.name=/^(entryPath|absolutePath)$/]',
+      'CallExpression[callee.property.name=/^(entryPath|absolutePath)$/]'
+    ],
+    allowed: [
+      'src/shared/brands.ts',
+      'src/main/adapters/**',
+      'src/main/environment/open-environment.ts',
+      'src/main/host/app-files.ts'
+    ],
+    message:
+      'entryPath() und absolutePath() nur an den Rändern (Adapter, Öffnen der Umgebung, Ordner der App): Gespeicherte und fremde Daten markiert ein Schema mit v.brand, einen markierten Eintrag verlängert childEntry (shared/brands.ts).'
+  },
   // Die einzige Datei, die das System liest; das Preload-Skript braucht es sofort, ohne auf den Hauptprozess zu warten.
   platform: {
     properties: [{ object: 'process', property: 'platform' }],

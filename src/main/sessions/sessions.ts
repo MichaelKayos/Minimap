@@ -1,5 +1,5 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
-import { absolutePath, type AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
@@ -58,7 +58,7 @@ interface SessionSources {
   /** Hält die App die Session gerade an? (`stop.ts`) */
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
-  recentEnvironments(): readonly { path: string }[]
+  recentEnvironments(): readonly { path: AbsolutePath }[]
   log: Pick<Logger, 'error' | 'info'>
 }
 
@@ -186,7 +186,7 @@ export function createSessions({
   async function cwdInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<AbsolutePath | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
-    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? absolutePath(info.cwd) : undefined
+    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
@@ -258,8 +258,8 @@ export function createSessions({
     return Object.fromEntries(
       await Promise.all(
         recentEnvironments().map(async ({ path }) => {
-          // Gespeichert, wie das Öffnen ihn aufgelöst hat (`open-environment.ts`).
-          const overview = await overviewOf(absolutePath(path), all, watched, desktop, liveActivity)
+          // Gespeichert, wie das Öffnen ihn aufgelöst hat (`open-environment.ts`), markiert beim Lesen.
+          const overview = await overviewOf(path, all, watched, desktop, liveActivity)
           return [path, overview] as const
         })
       )

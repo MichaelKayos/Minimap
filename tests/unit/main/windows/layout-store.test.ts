@@ -1,4 +1,4 @@
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, entryPath } from '@src/shared/brands'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -118,6 +118,6 @@ describe('missingFiles', () => {
     const kind = vi.fn((_environment: string, path: string) =>
       path === 'weg.md' ? Promise.reject(new Error('nein')) : Promise.resolve('file' as const)
     )
-    expect(await missingPaths({ kind }, environment, ['da.md', 'weg.md'])).toEqual(['weg.md'])
+    expect(await missingPaths({ kind }, environment, [entryPath('da.md'), entryPath('weg.md')])).toEqual(['weg.md'])
   })
 })
