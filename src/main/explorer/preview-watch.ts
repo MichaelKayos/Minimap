@@ -80,36 +80,43 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-const previews = new WindowPart<PreviewsOfWindow>()
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+export function createPreviewWatch() {
+  const previews = new WindowPart<PreviewsOfWindow>()
 
-/**
- * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
- * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
- */
-export function showPreview(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  slot: PreviewSlot,
-  entry: string | undefined,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
-): void {
-  const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
-  slots.get(slot)?.()
-  slots.delete(slot)
-  if (entry === undefined) return
-  slots.set(
-    slot,
-    watchPreview(
-      files,
-      environmentPath,
-      entry,
-      (preview) => {
-        const update: PreviewUpdate = { slot, path: entry, preview }
-        publish(contents, contract.update, update)
-      },
-      log
+  /**
+   * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
+   * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
+   */
+  function showPreview(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    slot: PreviewSlot,
+    entry: string | undefined,
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
+    slots.get(slot)?.()
+    slots.delete(slot)
+    if (entry === undefined) return
+    slots.set(
+      slot,
+      watchPreview(
+        files,
+        environmentPath,
+        entry,
+        (preview) => {
+          const update: PreviewUpdate = { slot, path: entry, preview }
+          publish(contents, contract.update, update)
+        },
+        log
+      )
     )
-  )
+  }
+
+  return { showPreview }
 }
+
+export type PreviewWatch = ReturnType<typeof createPreviewWatch>

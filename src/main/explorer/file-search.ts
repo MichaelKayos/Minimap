@@ -20,33 +20,40 @@ class SearchOfWindow implements Disposable {
   }
 }
 
-const searches = new WindowPart<SearchOfWindow>()
+/** Die Dateiliste der Suche je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+export function createFileSearch() {
+  const searches = new WindowPart<SearchOfWindow>()
 
-export function stopFileSearch(contents: Page, scopeOf: ScopeOf): void {
-  searches.find(scopeOf(contents))?.dispose()
+  function stopFileSearch(contents: Page, scopeOf: ScopeOf): void {
+    searches.find(scopeOf(contents))?.dispose()
+  }
+
+  /** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
+  function startFileSearch(
+    files: EnvironmentFiles,
+    environmentPath: string,
+    searchId: number,
+    contents: Page,
+    scopeOf: ScopeOf,
+    log: Pick<Logger, 'error'>
+  ): void {
+    const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
+    search.dispose()
+    const controller = new AbortController()
+    search.running = controller
+    const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
+    timeOperation('explorer.search-index', () =>
+      listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
+        signal: controller.signal
+      })
+    )
+      .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
+      .finally(() => {
+        if (search.running === controller) search.running = undefined
+      })
+  }
+
+  return { stopFileSearch, startFileSearch }
 }
 
-/** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
-export function startFileSearch(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  searchId: number,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
-): void {
-  const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
-  search.dispose()
-  const controller = new AbortController()
-  search.running = controller
-  const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
-  timeOperation('explorer.search-index', () =>
-    listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
-      signal: controller.signal
-    })
-  )
-    .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
-    .finally(() => {
-      if (search.running === controller) search.running = undefined
-    })
-}
+export type FileSearch = ReturnType<typeof createFileSearch>

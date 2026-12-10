@@ -12,11 +12,12 @@ import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../
 let fake: FakeFileWatcher
 
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
+import { createExplorerWatch } from '../../../../src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+const { showExplorerFolders: show } = createExplorerWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
