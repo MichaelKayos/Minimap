@@ -13,7 +13,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
 | `src/main/index.ts` | Einstieg: `compose(hostParts(), hostShell)` | alles (Zone app) |
-| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`: Plattform, Dateien, CLI, PTY, App-Daten, Fenster, Menü; importiert keinen Adapter, technik/168; gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts` (`hostParts(platform)`, der E2E-Einstieg ersetzt die Plattform), Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
+| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`: Plattform, Dateien, Wächter, CLI, PTY, App-Daten, Fenster, Menü; importiert keinen Adapter, technik/168; gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts` (`hostParts(platform)`, der E2E-Einstieg ersetzt die Plattform), Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
 | `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` (einmal definiert in `src/main/ports/disposable.ts`) | shared |
 | `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
 | `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
@@ -43,7 +43,8 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 ## Was wohin gehört
 
 - **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
-- **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
+- **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Den Wächter (`FileWatcher`) gibt es einmal, als `AppParts.watcher` (technik/167).
+- **Etwas beobachten und den Stand schicken**: `follow` (mit dem Wächter) oder `poll` (mit Nachsehen) aus `src/shared/util/follow.ts`, keine eigene Schleife; Rezept [Neues beobachtetes Ding](howto/beobachtetes-ding.md). Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
 - **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
 - **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
 - **Ändern aus der Oberfläche**: im Store. Komponenten rufen `api.*` nur aus `componentApiAllowed` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
@@ -68,6 +69,7 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | `electron` nur in `src/main/app/`, `src/main/adapters/electron/` und `src/preload/` | ESLint (`allowedModules.electron`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | Node-Module nicht in shared, ports und Oberfläche; `node:fs`, `node:child_process` nur in adapters und app; Board und Einrichtung nur über den Port `environmentFiles` | ESLint (`node`, `fs`, `childProcess`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | `node-pty`, `chokidar`, Agent SDK, Claude-Dateien, Plattform-Objekt nur in ihrem Adapter bzw. im Zusammenbau | ESLint (`allowedModules`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| Den chokidar-Adapter importiert nur der Zusammenbau, Typen alle | ESLint (`allowedModules.fileWatcher`) | `tests/lint/grenzen.test.ts` |
 | Reine Module der Oberfläche ohne `vue`, `pinia` | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
 | `ipcMain`, `app.getPath` und Verwandte nur im Zusammenbau (und ipc bzw. der Hülle der App) | ESLint (`allowedCalls`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | `process.platform` nur in der Auswahl der Plattform | ESLint (`no-restricted-properties`) | `tests/lint/grenzen.test.ts` |

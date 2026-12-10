@@ -1,6 +1,6 @@
 /**
- * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, CLI,
- * PTY, App-Daten, Fenster, Menü) und der Hülle (`ports/app-shell.ts`) entsteht
+ * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, Wächter,
+ * CLI, PTY, App-Daten, Fenster, Menü) und der Hülle (`ports/app-shell.ts`) entsteht
  * der Hauptprozess. `compose` importiert keinen Adapter (technik/168): Die echten
  * Bausteine baut `app/host-parts.ts`; `main/index.ts` nimmt sie, der E2E-Einstieg
  * ersetzt einzelne davon, der Unit-Test alle. Kein anderes Modul holt sich ein
@@ -44,6 +44,7 @@ import type { AppData } from '../ports/app-data'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { FileWatcher } from '../ports/file-watcher'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -63,6 +64,8 @@ import { createBoardPreferences } from '../workflow/preferences'
 export interface AppParts {
   platform: HostPlatform
   files: EnvironmentFiles
+  /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
+  watcher: FileWatcher
   gitFiles: GitFiles
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
@@ -150,7 +153,7 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  { platform, files, watcher, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -259,6 +262,7 @@ function build(
         windows: { showStartPage: windows.showStartWindow, showMenu: windows.showAppMenu },
         gitFiles,
         files,
+        watcher,
         registry,
         scopes,
         system,
@@ -282,7 +286,7 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, watcher, appData, appFiles, scopeOf, log }))
   }
 
   shell.useDarkTheme()

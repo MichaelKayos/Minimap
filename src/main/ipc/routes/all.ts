@@ -9,6 +9,7 @@ import type { AppData } from '../../ports/app-data'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { FolderLog } from '../../diagnostics/logger'
@@ -52,6 +53,8 @@ export interface RouteDependencies {
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`, technik/167). */
+  watcher: FileWatcher
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
@@ -86,6 +89,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     sessions,
     gitFiles,
     files,
+    watcher,
     registry,
     system,
     appData,
@@ -102,13 +106,23 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeClipboard(router, system.clipboard, registry, log),
       routeEnvironments(router, parts.opener, log),
       routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
-      routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
+      routeExplorer(router, {
+        host,
+        files,
+        watcher,
+        registry,
+        system,
+        claudeReady: parts.claudeReady.ready,
+        scopeOf,
+        log
+      }),
       routeGit(router, gitFiles, registry, scopeOf, log),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),
       routeWorkflow(router, {
         files,
+        watcher,
         appData,
         appFiles,
         registry,

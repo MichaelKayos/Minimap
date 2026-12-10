@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
-import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect, type Collector } from '../../shared/util/collect'
+import { follow } from '../../shared/util/follow'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../page/publish'
@@ -78,7 +78,6 @@ function watchLocalTemplates(
         for (const listener of listeners) listener()
       },
       log,
-      undefined,
       watcher
     )
     shared = { watch, listeners }
@@ -112,18 +111,23 @@ class WorkflowOfWindow implements Disposable {
   /** Beobachten `.minimap/templates/` der Umgebung und die lokalen Vorlagen. */
   private templateWatchers: TemplateFolderWatch[] = []
   private templatesEnvironment?: string | undefined
-  private readonly collector = collect(COLLECT_MS, () => void this.read())
-  private reading = false
-  private stale = false
   private closed = false
-  private sent?: string | undefined
   private key = ''
-  /** Zählt Änderungen. Ein Lesen, das eine neuere überholt hat, meldet nichts: Sein Stand ist alt. */
-  private changes = 0
-  /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
-  private sentAt = 0
-  /** Der Zähler der Stände dieses Fensters; jeder Stand, der hinausgeht, bekommt den nächsten (technik/149). */
-  private revision = 0
+  /**
+   * Lesen, Sammeln und Melden (`follow`). Ein Lesen, das eine neuere Änderung
+   * überholt hat, meldet nichts: Sein Stand ist alt. Ändert sich ständig etwas,
+   * geht spätestens nach `HOLD_MS` doch einer. Der Zähler gilt je Fenster (technik/149).
+   */
+  private readonly snapshot = follow<WorkflowSnapshot>({
+    read: () => this.read(),
+    same: (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
+    publish: (snapshot, revision) => {
+      if (!this.contents.isDestroyed()) publish(this.contents, workflow.snapshot, { ...snapshot, revision })
+    },
+    collectMs: COLLECT_MS,
+    holdMs: HOLD_MS,
+    failed: (error) => this.log.error('Workflow melden', error)
+  })
 
   private readonly contents: Page
   private readonly files: EnvironmentFiles
@@ -146,7 +150,7 @@ class WorkflowOfWindow implements Disposable {
       return
     }
     this.key = key
-    this.sent = undefined
+    this.snapshot.forget()
     this.restart(environmentPath, root)
   }
 
@@ -181,7 +185,7 @@ class WorkflowOfWindow implements Disposable {
       if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
     }
     this.templateWatchers = [
-      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, undefined, this.fileWatcher),
+      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, this.fileWatcher),
       watchLocalTemplates(localFolder, changed, this.fileWatcher, this.log)
     ]
   }
@@ -209,54 +213,28 @@ class WorkflowOfWindow implements Disposable {
         changedOn(target, () => this.schedule(), this.log)
       )
     }
-    await this.read()
+    await this.snapshot.refresh()
   }
 
   schedule(): void {
     if (this.closed) return
-    this.changes++
-    this.collector.touch()
+    this.snapshot.touch()
   }
 
-  /** Immer nur einmal zur Zeit, damit kein alter Stand den neuen überholt. */
-  private async read(): Promise<void> {
-    if (this.reading) {
-      this.stale = true
-      return
-    }
-    this.reading = true
-    const key = this.key
-    const changes = this.changes
-    const [environmentPath = '', root = ''] = key.split('\0')
-    let snapshot: WorkflowSnapshot
+  /** Der Stand des gezeigten Basisordners; nicht lesbar ergibt `unreadable`. */
+  private async read(): Promise<WorkflowSnapshot> {
+    const [environmentPath = '', root = ''] = this.key.split('\0')
     try {
-      snapshot = await readWorkflow(this.files, environmentPath, root)
+      return await readWorkflow(this.files, environmentPath, root)
     } catch (error) {
       this.log.error(`Workflow lesen in ${environmentPath}`, error)
-      snapshot = { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
-    }
-    this.reading = false
-    if (this.closed) return
-    // Inzwischen geändert, etwa durch ein eigenes Schreiben: Das nächste Lesen meldet den neuen Stand.
-    // Hört das Ändern nicht auf, geht nach `HOLD_MS` trotzdem dieser Stand, damit das Board nicht stehen bleibt.
-    const overtaken = changes !== this.changes && Date.now() - this.sentAt < HOLD_MS
-    if (key === this.key && !overtaken) {
-      const state = JSON.stringify(snapshot)
-      if (state !== this.sent && !this.contents.isDestroyed()) {
-        this.sent = state
-        this.sentAt = Date.now()
-        publish(this.contents, workflow.snapshot, { ...snapshot, revision: ++this.revision })
-      }
-    }
-    if (this.stale) {
-      this.stale = false
-      this.schedule()
+      return { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
     }
   }
 
   dispose(): void {
     this.closed = true
-    this.collector.cancel()
+    this.snapshot.close()
     this.configCollector?.cancel()
     this.watcher?.close()
     this.configWatcher?.close()
@@ -274,7 +252,7 @@ export function showWorkflow(
   contents: Page,
   scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
-  watcher: FileWatcher = fileWatcher
+  watcher: FileWatcher
 ): void {
   watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents, files, watcher, log)).show(environmentPath, root)
 }

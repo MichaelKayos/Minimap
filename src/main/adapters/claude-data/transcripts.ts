@@ -8,7 +8,7 @@ import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
 import { readHistoryFile } from './history'
-import type { WatchRule } from '../../ports/file-watcher'
+import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { TranscriptChange, TranscriptIndex, TranscriptSummary } from '../../ports/claude-data'
 import { readTranscriptSummary } from './jsonl-reader'
@@ -99,7 +99,8 @@ const HISTORIES_KEPT = 4
 export async function watchTranscripts(
   claudeDir: string,
   changed: (change?: TranscriptChange) => void,
-  logger: Logger
+  logger: Logger,
+  watcher: FileWatcher
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
   const files = new Map<string, string>()
@@ -216,7 +217,13 @@ export async function watchTranscripts(
     return merged
   }
 
-  const watching = await watchFolder(join(claudeDir, 'projects'), { rule: watchedFiles, update }, changed, logger)
+  const watching = await watchFolder(
+    join(claudeDir, 'projects'),
+    { rule: watchedFiles, update },
+    changed,
+    logger,
+    watcher
+  )
 
   return {
     close: () => watching.close(),

@@ -15,6 +15,7 @@ import {
 } from '../../../../src/main/sessions/new-session'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import type { ClaudeProcess } from '../../../../src/main/ports/claude-cli'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -41,7 +42,7 @@ function dependencies(
   return {
     platform: { id: host },
     cli: claudeCli({ runClaude }),
-    data: claudeData(places, { error: vi.fn(), info: vi.fn() }),
+    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,
     scopeOf: scopes.scopeOf
