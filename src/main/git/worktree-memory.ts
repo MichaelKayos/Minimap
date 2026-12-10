@@ -2,8 +2,8 @@
  * Was Minimap über einen Worktree weiß, Git aber nicht (worktree-management/08,
  * Spec „Besitzer“): je Ordner der Umgebung in `userData/worktrees.json`, ein
  * Schlüssel je Umgebung, darin je Worktree der Besitzer, wenn ihn der
- * Branch-Name nicht sagt, die Basis und auf welchem Branch er schon einmal
- * Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
+ * Branch-Name nicht sagt, die Basis, auf welchem Branch er schon einmal
+ * Commits voraus hatte und wann Minimap ihn zuerst sah. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
  * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.
  */
@@ -19,7 +19,8 @@ import type { Logger } from '../ports/logger'
 const remembered = v.object({
   owner: orUndefined(worktreeOwner),
   base: orUndefined(v.string()),
-  commitsOn: orUndefined(v.string())
+  commitsOn: orUndefined(v.string()),
+  seen: orUndefined(v.pipe(v.number(), v.minValue(0)))
 })
 
 /** Was zu einem Worktree gemerkt ist; jede Angabe kann fehlen. */
@@ -29,6 +30,8 @@ interface Remembered {
   base?: string | undefined
   /** Der Branch, der in diesem Worktree schon einmal Commits voraus hatte. */
   commitsOn?: string | undefined
+  /** Wann Minimap ihn zuerst sah (ms seit 1970): Der Reiter „Worktrees“ ordnet danach (worktree-management/09). */
+  seen?: number | undefined
 }
 
 /** Was zu einem Worktree und seinem Branch gilt. */
@@ -96,6 +99,22 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     write(environmentPath, environment)
   }
 
+  /**
+   * Wann Minimap die Worktrees zuerst sah, in ihrer Reihenfolge; wer neu ist,
+   * gilt ab `now`. Geschrieben wird nur, wenn einer neu ist.
+   */
+  function seenSince(environmentPath: string, worktreePaths: readonly string[], now: number): number[] {
+    const stored = all()[key(environmentPath)] ?? {}
+    const fresh = worktreePaths.filter((path) => stored[key(path)]?.seen === undefined)
+    if (fresh.length > 0) {
+      const environment = { ...stored }
+      for (const path of fresh) environment[key(path)] = { ...environment[key(path)], seen: now }
+      write(environmentPath, environment)
+    }
+    const known = all()[key(environmentPath)] ?? {}
+    return worktreePaths.map((path) => known[key(path)]?.seen ?? now)
+  }
+
   /** Vergisst die Worktrees, die Git nicht mehr nennt; geschrieben wird nur, wenn einer wegfiel. */
   function keepOnly(environmentPath: string, worktreePaths: readonly string[]): void {
     const stored = all()[key(environmentPath)]
@@ -105,7 +124,7 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
   }
 
-  return { recall, rememberCommits, keepOnly }
+  return { recall, rememberCommits, seenSince, keepOnly }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

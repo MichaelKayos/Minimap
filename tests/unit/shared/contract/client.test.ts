@@ -264,6 +264,7 @@ describe('createApi', () => {
     expect(Object.keys(api.git).sort()).toEqual([
       'onBranch',
       'onCheckout',
+      'onWorktreeSupport',
       'onWorktrees',
       'watchBranch',
       'watchCheckout',

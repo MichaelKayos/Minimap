@@ -240,8 +240,6 @@ function build(
     platform: pathPlatformFor(platform.id),
     appData,
     log,
-    // Aus der letzten Meldung an die Fenster: Ein Blick baut die Liste nicht neu.
-    sessionCwdsOf: (environmentPath) => sessions.pushedCwdsOf(environmentPath),
     rootsChanged: () => sessions.schedulePush()
   })
   const sessions = createSessions({

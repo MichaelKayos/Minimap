@@ -1,7 +1,7 @@
 /** Vertrag für den Bereich Git. */
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
-import type { WorktreeView } from '../git/worktrees'
+import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
 import { event, message, none, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
@@ -28,6 +28,7 @@ const worktrees = schemaOf<WorktreeView[]>()(
     v.object({
       path: v.string(),
       branch: v.nullable(v.string()),
+      base: v.nullable(v.string()),
       owner: worktreeOwner,
       state: v.nullable(
         v.variant('kind', [
@@ -37,7 +38,8 @@ const worktrees = schemaOf<WorktreeView[]>()(
           v.object({ kind: v.literal('merged') }),
           v.object({ kind: v.literal('missing') })
         ])
-      )
+      ),
+      since: v.pipe(v.number(), v.minValue(0))
     })
   )
 )
@@ -63,5 +65,10 @@ export const git = {
    */
   watchWorktrees: message('git.watch-worktrees', { in: none, reads: true }),
   /** Die Worktrees; leer ohne nutzbares Git und wenn die Umgebung nicht der Hauptordner eines Repos ist. */
-  worktrees: event('git.worktrees', worktrees)
+  worktrees: event('git.worktrees', worktrees),
+  /**
+   * Wie Worktrees in der Umgebung gehen (worktree-management/09), vor jeder
+   * Liste von `worktrees`: `none` heißt „Kein Git“ statt einer leeren Liste.
+   */
+  worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT))
 }

@@ -1,9 +1,9 @@
 /**
  * Die Worktrees einer Umgebung (worktree-management/08, ADR 0016): je Fenster
  * einer Umgebung ein `poll`, wie die Statusleiste (ADR 0017). Je Blick ein
- * `git worktree list`; für jeden Worktree, in dem eine Session der Umgebung
- * arbeitet, dazu `git status` und, nur wenn sich ein Commit bewegt hat,
- * `git rev-list --count`. Ob es den Ordner eines Worktrees gibt, sagt ein Blick
+ * `git worktree list`; für jeden Worktree dazu `git status` und, nur wenn sich
+ * ein Commit bewegt hat, `git rev-list --count` (der Reiter „Worktrees“ zeigt
+ * den Zustand aller, worktree-management/09), höchstens `PARALLEL` zugleich. Ob es den Ordner eines Worktrees gibt, sagt ein Blick
  * aufs Dateisystem, nicht Git. Die Ordner der Worktrees hält das Objekt für die
  * Zuordnung der Sessions (`rootsOf`) bereit, sofort und ohne `git`.
  */
@@ -13,9 +13,9 @@ import { commitCountOf, parseWorktreeList, type WorktreeEntry } from '../../shar
 import {
   linkedWorktrees,
   ownerOfBranch,
-  worktreeRootOf,
   worktreeState,
   type WorktreeState,
+  type WorktreeSupport,
   type WorktreeView
 } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
@@ -42,13 +42,34 @@ const CHECK_MS = 5_000
 /** Taugt `git` nicht, sieht es so selten wieder nach, ob es inzwischen taugt (etwa nach `git init`). */
 const RECHECK_MS = 60_000
 
+/** So viele Worktrees sieht ein Blick zugleich an, je bis zu zwei `git`. */
+const PARALLEL = 4
+
 interface WorktreeSources {
   cli: GitCli
   files: WorktreeFiles
   platform: PathPlatform
-  /** Die Arbeitsordner der Sessions der Umgebung, samt denen in ihren Worktrees, aus der letzten Meldung. */
-  sessionCwdsOf(environmentPath: string): readonly string[]
   log: Pick<Logger, 'error'>
+  /** Die Uhr für „zuerst gesehen“; ohne Angabe die des Systems. */
+  now?: () => number
+}
+
+/** `each` für alle Einträge, höchstens `limit` zugleich; die Ergebnisse in der Reihenfolge der Einträge. */
+async function mapLimited<T, R>(
+  items: readonly T[],
+  limit: number,
+  each: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  async function worker(): Promise<void> {
+    while (next < items.length) {
+      const at = next++
+      results[at] = await each(items[at]!, at)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
 }
 
 /** Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und dem Commit der Basis. */
@@ -116,7 +137,7 @@ interface StateInputs {
   cache: AheadCache
 }
 
-/** Der Zustand eines Worktrees mit Session; „hatte Commits“ merkt sich das Gedächtnis. */
+/** Der Zustand eines Worktrees; „hatte Commits“ merkt sich das Gedächtnis. */
 async function stateOf(
   entry: WorktreeEntry,
   folder: boolean,
@@ -134,11 +155,8 @@ async function stateOf(
 }
 
 /**
- * Die Worktrees der Umgebung mit Besitzer und, wo eine Session darin arbeitet,
- * Zustand. `roots` erfährt die Ordner vor dem Blick auf die Sessions; deren
- * Arbeitsordner stammen aus der letzten Meldung an die Fenster. Ändern neue
- * Ordner die Zuordnung, kommt die nächste Meldung später: Dann sieht der
- * Beobachter gleich noch einmal nach (`sessionsChanged` in `createWorktrees`).
+ * Die Worktrees der Umgebung mit Besitzer, Basis, Zustand und wann Minimap sie
+ * zuerst sah. `roots` erfährt die Ordner vor den Blicken in die Worktrees.
  */
 async function readWorktrees(
   environmentPath: string,
@@ -147,7 +165,7 @@ async function readWorktrees(
   cache: AheadCache,
   roots: (paths: string[]) => void
 ): Promise<WorktreeView[] | typeof NOT_MAIN | undefined> {
-  const { cli, files, platform } = sources
+  const { cli, files } = sources
   // Fehlt der Hauptordner, scheiterte `git` wie ein fehlendes Programm: vorher nachsehen.
   if ((await files.kind(environmentPath)) !== 'directory') {
     roots([])
@@ -159,19 +177,16 @@ async function readWorktrees(
   roots(paths)
   memory.keepOnly(environmentPath, paths)
   for (const path of cache.keys()) if (!paths.includes(path)) cache.delete(path)
-  const cwds = paths.length ? sources.sessionCwdsOf(environmentPath) : []
-  const used = new Set(cwds.map((cwd) => worktreeRootOf(cwd, paths, platform)))
+  const since = memory.seenSince(environmentPath, paths, (sources.now ?? Date.now)())
   const inputs: StateInputs = { environmentPath, main: list.main, cli, memory, cache }
-  return Promise.all(
-    list.linked.map(async (entry): Promise<WorktreeView> => {
-      const known = memory.recall(environmentPath, entry.path, entry.branch)
-      const owner = ownerOfBranch(entry.branch) ?? known.owner ?? { kind: 'none' }
-      const folder = (await files.kind(entry.path)) === 'directory'
-      const base = known.base ?? list.main?.branch ?? null
-      const state = folder && !used.has(entry.path) ? null : await stateOf(entry, folder, base, inputs)
-      return { path: entry.path, branch: entry.branch, owner, state }
-    })
-  )
+  return mapLimited(list.linked, PARALLEL, async (entry, at): Promise<WorktreeView> => {
+    const known = memory.recall(environmentPath, entry.path, entry.branch)
+    const owner = ownerOfBranch(entry.branch) ?? known.owner ?? { kind: 'none' }
+    const folder = (await files.kind(entry.path)) === 'directory'
+    const base = known.base ?? list.main?.branch ?? null
+    const state = await stateOf(entry, folder, base, inputs)
+    return { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+  })
 }
 
 const sameViews = (a: WorktreeView[], b: WorktreeView[]): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -196,14 +211,14 @@ interface WatchTimes {
 }
 
 /**
- * Meldet die Worktrees und danach jede Änderung. Ohne nutzbares Git eine
- * leere Liste; ob es inzwischen taugt, sieht er alle `recheckMs` nach. Ist der
- * Ordner nicht der Hauptordner des Repos, meldet er eine leere Liste und hört
- * auf. `roots` erfährt die Ordner bei jedem Blick.
+ * Meldet die Worktrees und danach jede Änderung, mit `git`. Ohne nutzbares
+ * Git eine leere Liste mit `none`; ob es inzwischen taugt, sieht er alle
+ * `recheckMs` nach. Ist der Ordner nicht der Hauptordner des Repos, ebenso,
+ * und er hört auf. `roots` erfährt die Ordner bei jedem Blick.
  */
 export function watchWorktrees(
   environmentPath: string,
-  show: (worktrees: WorktreeView[]) => void,
+  show: (worktrees: WorktreeView[], support: WorktreeSupport) => void,
   roots: (paths: string[]) => void,
   sources: WorktreeSources,
   memory: WorktreeMemory,
@@ -219,11 +234,11 @@ export function watchWorktrees(
     if (closed || empty) return
     empty = true
     roots([])
-    show([])
+    show([], 'none')
   }
   const shown = (worktrees: WorktreeView[]) => {
     empty = false
-    show(worktrees)
+    show(worktrees, 'git')
   }
   function follow(): void {
     poller = poll<WorktreeView[]>({
@@ -325,7 +340,10 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     owner.release = () => setRoots(owner, environmentPath, undefined)
     owner.watch = watchWorktrees(
       environmentPath,
-      (worktrees) => publish(contents, git.worktrees, worktrees),
+      (worktrees, support) => {
+        publish(contents, git.worktreeSupport, support)
+        publish(contents, git.worktrees, worktrees)
+      },
       (paths) => setRoots(owner, environmentPath, paths),
       sources,
       memory
