@@ -11,6 +11,16 @@ import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
 import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 // Die Ansicht eines Worktrees in der Arbeitsfläche (worktree-management/09, Q28, Q29).
 
@@ -130,7 +140,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(wrapper.findAll('.raster > article')).toHaveLength(2)
   })
 
-  it('Aktionen im Kopf: Explorer öffnet den Worktree; Zusammenführen und Terminal warten auf ihre Tickets', async () => {
+  it('Aktionen im Kopf: Explorer öffnet den Worktree; Terminal wartet auf sein Ticket', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
     api.git.openFolder.mockResolvedValue({ ok: true })
@@ -140,9 +150,23 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
       'Im Explorer öffnen',
       'Im Terminal öffnen'
     ])
-    expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([true, false, true])
+    expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([false, false, true])
     await buttons[1]!.trigger('click')
     expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
+  })
+
+  it('„Zusammenführen …“ im Kopf öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ (worktree-management/10)', async () => {
+    const { wrapper, open } = await view()
+    // Die eingebauten Vorlagen kommen mit der Workflow-Konfiguration.
+    useWorkflowStore().config = defaultConfig(titles, 'P', 'F', 'B')
+    await open(board.path)
+    await wrapper.get('.worktree-top .list-buttons button').trigger('click')
+    await flushPromises()
+    const picker = document.querySelector('dialog[open]')
+    expect(picker?.textContent).toContain('Worktree zusammenführen')
+    expect((picker?.querySelector('textarea') as HTMLTextAreaElement | null)?.value).toContain(
+      'Branch: minimap/board/12-karte'
+    )
   })
 
   it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner', async () => {
