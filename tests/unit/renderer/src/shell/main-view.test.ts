@@ -107,6 +107,23 @@ const transitions: [string, View, ViewEvent, View][] = [
     { type: 'splitRoot', edge: 'bottom', content: file('x.md') },
     split(file('x.md'), terminal('a'), 'base')
   ],
+  [
+    'leeres Feld am äußeren Rand, für einen Start (terminal/50): neu und aktiv',
+    split(terminal('a'), file('x.md')),
+    { type: 'splitRoot', edge: 'top' },
+    {
+      kind: 'open',
+      layout: {
+        root: {
+          kind: 'split',
+          direction: 'column',
+          children: [{ kind: 'pane', id: 'p3' }, layoutOf(split(terminal('a'), file('x.md')))!.root],
+          shares: [50, 50]
+        },
+        active: 'p3'
+      }
+    }
+  ],
   // Öffnen: neues Feld statt Ersetzen (terminal/35, Entscheidung 22)
   [
     'öffnen ohne Anordnung: Vollbild, das Board bleibt darunter',

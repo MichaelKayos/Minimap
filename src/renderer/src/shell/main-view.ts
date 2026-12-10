@@ -34,8 +34,11 @@ export type ViewEvent =
    * ein neues Feld mit `content` (ohne: leer), das die Tastatur bekommt.
    */
   | { type: 'split'; edge: Edge; pane?: PaneId | undefined; content?: Content | undefined }
-  /** Der äußere Rand des Hauptbereichs: `content` als Spalte oder Zeile über die ganze Höhe oder Breite. */
-  | { type: 'splitRoot'; edge: Edge; content: Content }
+  /**
+   * Der äußere Rand des Hauptbereichs: `content` (ohne: leer, für einen Start,
+   * terminal/50) als Spalte oder Zeile über die ganze Höhe oder Breite.
+   */
+  | { type: 'splitRoot'; edge: Edge; content?: Content | undefined }
   /**
    * Das Feld `pane` zieht an die Seite `edge` des Feldes `target` oder, mit
    * `'root'`, an den äußeren Rand (app-rahmen/40): derselbe Inhalt, dieselbe ID.
@@ -178,7 +181,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       })
     case 'splitRoot':
       return inLayout(view, (layout) => {
-        const existing = paneWith(layout, event.content)
+        const existing = event.content && paneWith(layout, event.content)
         return existing
           ? layouts.activate(layout, existing.id)
           : layouts.insertRoot(layout, event.edge, id, event.content)

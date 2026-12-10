@@ -6,7 +6,7 @@ import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import { api } from '../app/api'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
-import { useViewStore } from './view'
+import { useViewStore, type DropTarget } from './view'
 import { m } from '../composables/use-i18n'
 import {
   cleanTitle,
@@ -89,6 +89,16 @@ export const useShellsStore = defineStore('shells', () => {
     following = true
     api.shell.onRequested(() => openNew())
     api.explorer.onTerminalChosen((folder) => openNew(folder))
+  }
+
+  /**
+   * „Neues Terminal“ im Fenster „Daneben“ (terminal/50): eine neue Shell im neuen
+   * Feld an der Seite `target` eines Feldes oder am äußeren Rand; es wird aktiv.
+   * Ohne offene Anordnung oder ohne dieses Feld entsteht keine Shell.
+   */
+  function openAt(target: DropTarget): void {
+    if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
+    view.splitAt(target, { kind: 'shell', shell: create() })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
@@ -187,6 +197,7 @@ export const useShellsStore = defineStore('shells', () => {
     folderOf,
     retitled,
     openNew,
+    openAt,
     follow,
     openInto,
     show,

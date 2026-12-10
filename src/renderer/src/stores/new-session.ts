@@ -15,7 +15,7 @@ import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent, type Pane } from '../shell/layout'
-import { useViewStore } from './view'
+import { useViewStore, type DropTarget } from './view'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -206,14 +206,49 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * ein Feld, also fragt nichts. Kommt die Session nicht, geht das neue Feld
    * wieder, solange es leer ist.
    */
-  async function startBeside(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
+  function startBeside(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     const active = view.activePane
-    if (dialogs.busy() || active === undefined || startingPanes.has(active)) return
+    if (active === undefined || startingPanes.has(active)) return Promise.resolve()
+    return startPlaced(
+      () => {
+        if (view.active?.content === undefined) return { pane: active, fresh: false }
+        view.dispatch({ type: 'split', edge: view.side() })
+        return { pane: view.activePane!, fresh: true }
+      },
+      request,
+      ticket
+    )
+  }
+
+  /**
+   * „Neue Session“ im Fenster „Daneben“ (terminal/50): derselbe Schnellstart,
+   * mit derselben Sperre ohne Claude Code, aber im neuen Feld an der Seite
+   * `target` des Feldes, aus dem das Fenster kam, oder am äußeren Rand.
+   */
+  function startAt(target: DropTarget): Promise<void> {
+    if (!startup.requireClaude()) return Promise.resolve()
+    return startPlaced(() => {
+      const pane = view.splitAt(target)
+      return pane === undefined ? undefined : { pane, fresh: true }
+    })
+  }
+
+  /**
+   * Startet im Feld, das `place` gibt: ein schon leeres oder ein neues
+   * (`fresh`). Kommt die Session nicht, geht ein neues Feld wieder, solange es
+   * leer ist. Ohne Feld von `place` startet nichts.
+   */
+  async function startPlaced(
+    place: () => { pane: PaneId; fresh: boolean } | undefined,
+    request?: NewSessionRequest,
+    ticket?: TicketLink
+  ): Promise<void> {
+    if (dialogs.busy()) return
     dialogs.closeSearch()
     if (isStarting()) return showNewSession(terminals.newSession!)
-    const fresh = view.active?.content !== undefined
-    if (fresh) view.dispatch({ type: 'split', edge: view.side() })
-    const pane = view.activePane!
+    const placed = place()
+    if (!placed) return
+    const { pane, fresh } = placed
     await startInto(pane, request, ticket)
     // Auch hinter dem Raster: Die Anordnung kann inzwischen behalten sein.
     const left = view.arrangementPanes.find(({ id }) => id === pane)
@@ -296,6 +331,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   return {
     startingPanes,
     startInPane,
+    startAt,
     startNewSession,
     retryNewSession,
     confirmNewSession,

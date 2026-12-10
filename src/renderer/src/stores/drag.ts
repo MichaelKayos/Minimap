@@ -1,8 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
+import type { Dropped } from '../explorer/file-drag'
+import type { NewKind } from '../sessions/session-picker'
 import type { Edge } from '../shell/layout'
 import { useDialogsStore } from './dialogs'
+import { useNewSessionStore } from './new-session'
+import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
 
@@ -24,6 +28,8 @@ export const useDragStore = defineStore('drag', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
   const terminals = useTerminalsStore()
+  const newSessions = useNewSessionStore()
+  const shells = useShellsStore()
   /** Was gerade gezogen wird: eine Datei aus dem Baum, eine Session oder ein Feld an seiner Kopfzeile. */
   const dragging = ref<'file' | 'session' | 'pane'>()
   /** Das Feld, das gerade an seiner Kopfzeile gezogen wird (app-rahmen/40): Es zeigt selbst keine Randzonen. */
@@ -110,19 +116,31 @@ export const useDragStore = defineStore('drag', () => {
    * oder Session öffnet sich im neuen Feld, oder, steht sie schon in einem Feld,
    * verschiebt sich dieses (kein zweites Feld, app-rahmen/39 und 40).
    */
-  function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string } | { pane: PaneId }): void {
+  function dropAtEdge(target: DropTarget, dropped: Dropped): void {
     if (zonesShown.value) {
-      const existing =
-        'pane' in dropped
-          ? dropped.pane
-          : 'path' in dropped
-            ? view.paneOfFile(dropped.path)
-            : view.paneOfSession(dropped.sessionId)
-      if (existing !== undefined) movePane(existing, target)
-      else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
-      else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
+      if ('fresh' in dropped) openNewAt(target, dropped.fresh)
+      else placeAt(target, dropped)
     }
     fileDragEnded()
+  }
+
+  /** Eine Datei, Session oder ein Feld an der Randzone. */
+  function placeAt(target: DropTarget, dropped: Exclude<Dropped, { fresh: NewKind }>): void {
+    const existing =
+      'pane' in dropped
+        ? dropped.pane
+        : 'path' in dropped
+          ? view.paneOfFile(dropped.path)
+          : view.paneOfSession(dropped.sessionId)
+    if (existing !== undefined) movePane(existing, target)
+    else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
+    else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
+  }
+
+  /** „Neue Session“ oder „Neues Terminal“ im neuen Feld an der Randzone (terminal/50). */
+  function openNewAt(target: DropTarget, what: NewKind): void {
+    if (what === 'shell') shells.openAt(target)
+    else void newSessions.startAt(target)
   }
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
@@ -131,6 +149,14 @@ export const useDragStore = defineStore('drag', () => {
     if (picker.value !== 'open' || !chosen) return
     closePicker()
     terminals.openSessionAt({ pane: chosen.pane, edge }, sessionId)
+  }
+
+  /** „Neue Session“ oder „Neues Terminal“ an einer gewählten Seite des Feldes, aus dem das Popup kam (terminal/50). */
+  function chooseNewAtEdge(edge: Edge, what: NewKind): void {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || chosen?.mode !== 'beside') return
+    closePicker()
+    openNewAt({ pane: chosen.pane, edge }, what)
   }
 
   /** Die Session für das leere Feld, aus dem das Popup kam. */
@@ -158,6 +184,7 @@ export const useDragStore = defineStore('drag', () => {
     hoverEdge,
     dropAtEdge,
     chooseSessionAtEdge,
+    chooseNewAtEdge,
     chooseSessionInto
   }
 })

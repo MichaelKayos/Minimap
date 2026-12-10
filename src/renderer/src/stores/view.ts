@@ -299,6 +299,23 @@ export const useViewStore = defineStore('view', () => {
     dispatch({ type: 'open', content, edge: side() })
   }
 
+  /**
+   * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
+   * äußeren Rand, mit `content` oder leer (terminal/50). Es wird aktiv. Gibt
+   * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
+   * offene Anordnung, oder `content` stand schon in einem Feld).
+   */
+  function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
+    const before = new Set(panes.value.map(({ id }) => id))
+    dispatch(
+      target.pane === 'root'
+        ? { type: 'splitRoot', edge: target.edge, content }
+        : { type: 'split', pane: target.pane, edge: target.edge, content }
+    )
+    const pane = activePane.value
+    return pane !== undefined && !before.has(pane) ? pane : undefined
+  }
+
   /** Die Seite, an der ein neues Feld neben dem aktiven entsteht; ohne Anordnung rechts. */
   function side(): Edge {
     return layout.value ? sideFor(layout.value, viewport.value) : 'right'
@@ -346,6 +363,7 @@ export const useViewStore = defineStore('view', () => {
     activate,
     activateNeighbour,
     open,
+    splitAt,
     side,
     measured,
     maximized,
