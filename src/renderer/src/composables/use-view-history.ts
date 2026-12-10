@@ -55,10 +55,12 @@ export function useViewHistory(): void {
     })
   }
 
+  /** Einen aufgeräumten Worktree gibt es nicht mehr; der Hauptordner bleibt. */
+  const worktreeExists = (shown: string | null): boolean =>
+    shown === null || worktrees.worktrees.some(({ path }) => path === shown)
+
   function resolves(view: View): boolean {
-    // Einen aufgeräumten Worktree gibt es nicht mehr; der Hauptordner bleibt.
-    if (view.kind === 'worktree')
-      return view.path === null || worktrees.worktrees.some(({ path }) => path === view.path)
+    if (view.kind === 'worktree') return worktreeExists(view.path)
     if (view.kind === 'features') return !view.epic || epicExists(view.epic)
     if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
     if (view.kind !== 'open') return true

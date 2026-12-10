@@ -12,14 +12,13 @@ import type { SessionStatus } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
-import { worktreeStateWord } from '../../sessions/worktree-facts'
-import { cleanable, ownerParts, sessionsIn } from '../../sessions/worktree-list'
+import { cleanable, sessionsIn } from '../../sessions/worktree-list'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorkflowStore } from '../../stores/workflow'
 import { useWorktreesStore } from '../../stores/worktrees'
 import AppIcon from '../frame/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
+import WorktreeMeta from './WorktreeMeta.vue'
 
 const props = defineProps<{
   /** Der Worktree, wie Git ihn nennt; `null` der Hauptordner. */
@@ -35,21 +34,13 @@ const emit = defineEmits<{ back: []; toggle: [status: SessionStatus]; showAll: [
 const t = useMessages()
 const store = useWorktreesStore()
 const sessions = useSessionsStore()
-const workflow = useWorkflowStore()
 const gitBranch = useGitBranchStore()
 const heading = useTemplateRef('heading')
 
 const worktree = computed(() => store.worktrees.find(({ path }) => path === props.path))
 const name = computed(() => (props.path === null ? t.value.sidebar.worktreeList.mainFolder : worktreeName(props.path)))
 const missing = computed(() => worktree.value?.state?.kind === 'missing')
-const state = computed(() => worktreeStateWord(worktree.value?.state))
-const owner = computed(() =>
-  worktree.value
-    ? ownerParts(worktree.value.owner, (id) => workflow.features.find((one) => one.id === id)?.title)
-    : undefined
-)
 const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : (worktree.value?.branch ?? '')))
-const base = computed(() => worktree.value?.base ?? '')
 const canMerge = computed(() => store.offers.merge && !missing.value && worktree.value?.state?.kind !== 'merged')
 const offerCleanUp = computed(
   () =>
@@ -103,27 +94,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         </button>
       </div>
     </div>
-    <p class="meta">
-      <template v-if="path !== null">
-        <template v-if="state">
-          <span class="state" :class="{ missing }">{{ state }}</span>
-          <span class="separator" aria-hidden="true">·</span>
-        </template>
-        <span class="owner">
-          {{ owner?.feature ?? t.sidebar.worktreeList.noOwner }}
-          <span v-if="owner?.number" class="number">{{ owner.number }}</span>
-        </span>
-        <template v-if="branch">
-          <span class="separator" aria-hidden="true">·</span>
-          <bdi class="mono branch">{{ branch }}</bdi>
-        </template>
-        <template v-if="base">
-          <span class="separator">←</span>
-          <bdi class="mono base">{{ base }}</bdi>
-        </template>
-      </template>
-      <bdi v-else-if="branch" class="mono branch">{{ branch }}</bdi>
-    </p>
+    <WorktreeMeta :worktree="worktree" :branch="branch" />
     <StatusCounts
       v-if="showCounts"
       :counts="counts"
@@ -174,35 +145,5 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.meta {
-  margin: 0 0 17px;
-  color: var(--muted);
-  font-size: var(--text-m);
-  overflow-wrap: anywhere;
-}
-
-.separator {
-  margin-inline: 6px;
-}
-
-.state {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.state.missing {
-  color: var(--red);
-}
-
-.number {
-  color: var(--hidden);
-  font-family: var(--mono);
-}
-
-.mono {
-  font-family: var(--mono);
-  font-size: var(--text-s);
 }
 </style>

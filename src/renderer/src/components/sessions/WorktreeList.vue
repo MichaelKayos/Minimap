@@ -16,14 +16,15 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../shell/menu-items'
 import { cleanable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowStore } from '../../stores/workflow'
 import { useWorktreesStore } from '../../stores/worktrees'
-import AppIcon from '../frame/AppIcon.vue'
 import ContextMenu from '../frame/ContextMenu.vue'
 import WorktreeItem from './WorktreeItem.vue'
+import WorktreeMainRow from './WorktreeMainRow.vue'
 
 const emit = defineEmits<{
   /** Die Ansicht eines Worktrees; `null` der Hauptordner. */
@@ -42,7 +43,19 @@ const list = useTemplateRef('list')
 /** Der Schlüssel des Hauptordners neben den Pfaden der Worktrees. */
 const MAIN = '\0main'
 
-const sections = computed(() => worktreeSections(store.worktrees))
+/** Offene Worktrees, darunter „Zusammengeführt (n)“; leere Gruppen fehlen. */
+const groups = computed(() => {
+  const { open, merged } = worktreeSections(store.worktrees)
+  return [
+    { id: 'worktrees-open', heading: '', worktrees: open, aria: { 'aria-label': t.value.sidebar.worktreeList.label } },
+    {
+      id: 'worktrees-merged',
+      heading: t.value.sidebar.worktreeList.merged(merged.length),
+      worktrees: merged,
+      aria: { 'aria-labelledby': 'worktrees-merged' }
+    }
+  ].filter(({ worktrees }) => worktrees.length)
+})
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
 /** Was läuft, steht im Raster; beendete nicht. */
@@ -75,28 +88,39 @@ function open(key: string): void {
   emit('open-worktree', key === MAIN ? null : key)
 }
 
+/** Was eine Taste am Eintrag tut: wandern (wie auf der Startseite), öffnen oder das Menü. */
+function actionOf(event: KeyboardEvent): 'move' | 'open' | 'menu' | undefined {
+  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) return 'menu'
+  if (event.shiftKey) return undefined
+  return event.key === 'Enter' ? 'open' : 'move'
+}
+
 /** ↑/↓, Pos1/Ende, Enter und das Menü, nur am Eintrag selbst, nicht an Knöpfen darin. */
 function onKeydown(event: KeyboardEvent): void {
   const item = event.target as HTMLElement
   if (!item.matches('[data-worktree-item]') || event.altKey || event.ctrlKey || event.metaKey) return
+  const action = actionOf(event)
+  if (action === 'move') return moveFrom(item, event)
+  if (!action) return
+  event.preventDefault()
+  if (action === 'open') open(keyOf(item))
+  else menuFromKeyboard(item)
+}
+
+function moveFrom(item: HTMLElement, event: KeyboardEvent): void {
   const all = items()
-  const at = all.indexOf(item)
-  const target = event.shiftKey
-    ? undefined
-    : { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key]
-  if (target !== undefined) {
-    event.preventDefault()
-    all[Math.max(0, Math.min(all.length - 1, target))]?.focus()
-  } else if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    open(keyOf(item))
-  } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
-    event.preventDefault()
-    const key = keyOf(item)
-    if (key === MAIN) return
-    const box = item.getBoundingClientRect()
-    showMenu(key, box.left + 24, box.top + 26, item)
-  }
+  const to = nextEntryIndex(event.key, all.indexOf(item), all.length)
+  if (to === undefined) return
+  event.preventDefault()
+  all[to]?.focus()
+}
+
+/** Das Menü am Eintrag; der Hauptordner hat keins (Q29). */
+function menuFromKeyboard(item: HTMLElement): void {
+  const key = keyOf(item)
+  if (key === MAIN) return
+  const box = item.getBoundingClientRect()
+  showMenu(key, box.left + 24, box.top + 26, item)
 }
 
 const menu = ref<{ id: number; path: string; x: number; y: number }>()
@@ -164,44 +188,18 @@ defineExpose({ focusList })
     <template v-else-if="store.support === 'git'">
       <p class="caption">{{ t.sidebar.worktreeList.count(store.worktrees.length) }}</p>
       <div ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
-        <ul class="main-list">
-          <li
-            class="main-row"
-            :class="{ current: currentKey === MAIN }"
-            :tabindex="activeKey === MAIN ? 0 : -1"
-            :aria-label="t.sidebar.worktreeList.mainLabel(gitBranch.branch ?? '', mainSessions.length)"
-            :aria-current="currentKey === MAIN ? 'page' : undefined"
-            data-worktree-item
-            @click="open(MAIN)"
-          >
-            <AppIcon name="folder" />
-            <span class="main-name">{{ t.sidebar.worktreeList.mainFolder }}</span>
-            <bdi class="main-branch" :title="gitBranch.branch ?? undefined">{{ gitBranch.branch }}</bdi>
-            <span class="count" aria-hidden="true">{{ mainSessions.length }}</span>
-          </li>
-        </ul>
+        <WorktreeMainRow
+          :sessions="mainSessions"
+          :active="activeKey === MAIN"
+          :current="currentKey === MAIN"
+          @open="open(MAIN)"
+        />
         <p v-if="!store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
-        <ul v-if="sections.open.length" class="items" :aria-label="t.sidebar.worktreeList.label">
-          <WorktreeItem
-            v-for="worktree in sections.open"
-            :key="worktree.path"
-            :worktree="worktree"
-            :sessions="sessionsOf(worktree.path)"
-            :feature-title="featureTitle"
-            :active="activeKey === worktree.path"
-            :current="currentKey === worktree.path"
-            :offer-clean-up="offerCleanUp(worktree)"
-            @open="open(worktree.path)"
-            @open-session="emit('open-session', $event)"
-            @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"
-            @clean-up="store.cleanUp(worktree.path)"
-          />
-        </ul>
-        <template v-if="sections.merged.length">
-          <h3 id="worktrees-merged" class="section">{{ t.sidebar.worktreeList.merged(sections.merged.length) }}</h3>
-          <ul class="items" aria-labelledby="worktrees-merged">
+        <template v-for="group in groups" :key="group.id">
+          <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
+          <ul class="items" v-bind="group.aria">
             <WorktreeItem
-              v-for="worktree in sections.merged"
+              v-for="worktree in group.worktrees"
               :key="worktree.path"
               :worktree="worktree"
               :sessions="sessionsOf(worktree.path)"
@@ -260,71 +258,6 @@ defineExpose({ focusList })
   text-align: center;
 }
 
-.main-list {
-  margin: 0 0 6px;
-  padding: 0 8px;
-  list-style: none;
-}
-
-.main-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 8px;
-  color: var(--text);
-  border-radius: var(--radius-s);
-  font-size: var(--text-m);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.main-row:hover {
-  background: var(--hover);
-}
-
-.main-row.current {
-  background: var(--selected);
-}
-
-.main-row:focus {
-  outline: none;
-}
-
-.main-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.main-row svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--hidden);
-}
-
-.main-name {
-  flex: none;
-  font-weight: 600;
-}
-
-.main-branch {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--hidden);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-}
-
-.count {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-variant-numeric: tabular-nums;
-}
-
 .items {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -340,12 +273,5 @@ defineExpose({ focusList })
   color: var(--muted);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-@media (forced-colors: active) {
-  .main-row.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
 }
 </style>

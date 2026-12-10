@@ -286,7 +286,7 @@ export const worktreeMenuCommands = {
   }
 } as const satisfies Group<string, WorktreeMenuState>
 
-export type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
+type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Menüs an einem Knopf und Kürzel der Oberfläche; Tasten in einem Widget sind keine Befehle. */
 export const uiCommands = {

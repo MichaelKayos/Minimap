@@ -618,7 +618,12 @@ async function backToGrid(): Promise<void> {
   if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
-  } else (overviewTop.value ?? worktreeTop.value)?.focusHeading()
+  } else focusTopHeading()
+}
+
+/** Die Überschrift über dem Raster: die aller Sessions oder die des gezeigten Worktrees. */
+function focusTopHeading(): void {
+  ;(overviewTop.value ?? worktreeTop.value)?.focusHeading()
 }
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
