@@ -45,3 +45,4 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q8, Q13 bis Q16).
   - Ergebnisse: wie terminal/59 (`check` grün, `quality:change` ohne neuen Befund, E2E 150 von 150).
   - Bekannte Grenzen: Ein Tabulator zählt als eine Spalte für das seitliche Scrollen. Beim Sprung nimmt der Editor den Fokus. OSC-8-Links mit `file://` öffnen ohne Zeile.
   - Von Hand prüfen: Sprung in einer langen Datei (Zeile im oberen Drittel), mit Spalte in einer langen Zeile.
+- 2026-12-10, umnummeriert (55/56 waren auf dem PR-Branch vergeben) und mit dem PR-Branch (aaccac08) zusammengeführt (f83f2439, 2f7d1109): `npm run check` grün (595 Testdateien, 6839 Tests, lange Dateien 27 von 27), `npm run quality:change -- --base feature/new-areas-codebase-quality-session-templates` ohne neuen Befund, E2E-Stufe `fake` 169 von 169. Shell-Terminals (`ShellTerminal.vue`) haben keine Dateilinks; der Arbeitsordner einer Shell ist nicht bekannt (eigene Entscheidung).
