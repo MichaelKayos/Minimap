@@ -12,6 +12,7 @@ import type { AppData } from '../../ports/app-data'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { FolderLog } from '../../diagnostics/logger'
@@ -28,6 +29,7 @@ import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { WindowScopes } from '../../page/window-scope'
+import type { Terminals } from '../../terminal/terminals'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
@@ -51,10 +53,14 @@ export interface RouteDependencies {
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'log'>
+  /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
+  terminals: Terminals
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'log'>
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`, technik/167). */
+  watcher: FileWatcher
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
@@ -86,9 +92,11 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     data,
     sessionIdOf,
     pty,
+    terminals,
     sessions,
     gitFiles,
     files,
+    watcher,
     registry,
     system,
     appData,
@@ -104,14 +112,24 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
       routeClipboard(router, system.clipboard, registry, log),
       routeEnvironments(router, parts.opener, log),
-      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
-      routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
+      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, terminals, appData, registry, log }),
+      routeExplorer(router, {
+        host,
+        files,
+        watcher,
+        registry,
+        system,
+        claudeReady: parts.claudeReady.ready,
+        scopeOf,
+        log
+      }),
       routeGit(router, gitFiles, registry, scopeOf),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),
       routeWorkflow(router, {
         files,
+        watcher,
         appData,
         appFiles,
         registry,
@@ -121,8 +139,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         log
       }),
       routeSetup(router, { files, appData, appFiles, registry, log }),
-      routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
-      routeSessions(router, { ...sessions, list, registry, log })
+      routeTerminal(router, { data, sessions: list, registry, terminals, log }),
+      routeSessions(router, { ...sessions, list, registry, terminals, log })
     ],
     log
   )

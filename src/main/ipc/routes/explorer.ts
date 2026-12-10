@@ -6,6 +6,7 @@ import { showExplorerFolders } from '../../explorer/watch'
 import type { SystemHost } from '../../host/system-host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
@@ -17,6 +18,7 @@ import { environmentPathIn } from './window'
 interface ExplorerParts {
   host: PlatformId
   files: EnvironmentFiles
+  watcher: FileWatcher
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: SystemHost
   claudeReady(): boolean
@@ -30,7 +32,8 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
   return router.area(explorer, {
     showFolders: (folders, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log)
+      if (environment)
+        showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
     },
     showMenu: ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
       showEntryMenu(

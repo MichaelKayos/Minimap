@@ -1,6 +1,6 @@
 /**
- * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, CLI,
- * PTY, App-Daten, Fenster, Menü) und der Hülle (`ports/app-shell.ts`) entsteht
+ * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, Wächter,
+ * CLI, PTY, App-Daten, Fenster, Menü) und der Hülle (`ports/app-shell.ts`) entsteht
  * der Hauptprozess. `compose` importiert keinen Adapter (technik/168): Die echten
  * Bausteine baut `app/host-parts.ts`; `main/index.ts` nimmt sie, der E2E-Einstieg
  * ersetzt einzelne davon, der Unit-Test alle. Kein anderes Modul holt sich ein
@@ -23,8 +23,7 @@ import { sessionActions } from '../sessions/actions'
 import { createSidebarCollapsed } from '../sidebar/sidebar-collapsed'
 import { createSidebarTabs } from '../sidebar/sidebar-tabs'
 import { createSidebarWidth } from '../sidebar/sidebar-width'
-import { anyStopping, isStopping } from '../quit/stop'
-import { detachAllTerminals, isAttached, onAttachmentsChanged, pendingTerminalExits } from '../terminal/terminals'
+import { createTerminals } from '../terminal/terminals'
 import { messages } from '../../shared/i18n/current'
 import type { AppWindows, WindowParts } from '../windows/windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
@@ -44,6 +43,7 @@ import type { AppData } from '../ports/app-data'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { FileWatcher } from '../ports/file-watcher'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -63,6 +63,8 @@ import { createBoardPreferences } from '../workflow/preferences'
 export interface AppParts {
   platform: HostPlatform
   files: EnvironmentFiles
+  /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
+  watcher: FileWatcher
   gitFiles: GitFiles
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
@@ -150,7 +152,7 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  { platform, files, watcher, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -184,6 +186,8 @@ function build(
   const scopes = createWindowScopes(log.error)
   own(scopes)
   const { scopeOf } = scopes
+  // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
+  const terminals = createTerminals({ platform, pty, log, scopeOf })
   const startReport = createStartReport(log, startClock)
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
@@ -220,16 +224,16 @@ function build(
     data: claudeData,
     appData,
     registry,
-    isAttached,
-    onAttachmentsChanged,
-    isStopping,
+    isAttached: terminals.isAttached,
+    onAttachmentsChanged: terminals.onAttachmentsChanged,
+    isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
   own(sessions)
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
-  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf })
+  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
@@ -255,10 +259,12 @@ function build(
         data: claudeData,
         sessionIdOf: sessions.sessionIdOfAttachId,
         pty,
+        terminals,
         sessions: actions,
         windows: { showStartPage: windows.showStartWindow, showMenu: windows.showAppMenu },
         gitFiles,
         files,
+        watcher,
         registry,
         scopes,
         system,
@@ -282,7 +288,7 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, watcher, appData, appFiles, scopeOf, log }))
   }
 
   shell.useDarkTheme()
@@ -291,13 +297,13 @@ function build(
   own(scopes.track(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
   // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
-  const terminals = terminalDrain({
+  const drain = terminalDrain({
     pty,
-    detachAll: detachAllTerminals,
-    pendingExits: pendingTerminalExits,
+    detachAll: terminals.detachAllTerminals,
+    pendingExits: terminals.pendingTerminalExits,
     waitMs: QUIT_WAIT_MS
   })
-  ownTerminalDrain(own, terminals, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
+  ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
   const quitting = quitFlow(
     { on: events.on, quit: shell.quit.bind(shell) },
@@ -305,7 +311,7 @@ function build(
       ask: () =>
         mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
-      quiet: () => registry.environmentPages().length === 0 && !anyStopping(),
+      quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,
       log,
       stepLimitMs: QUIT_STEP_LIMIT_MS,

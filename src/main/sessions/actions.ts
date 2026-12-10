@@ -10,13 +10,13 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { DialogHost } from '../ports/host-dialog'
 import type { HostPlatform } from '../ports/host-platform'
-import { isStopping, type StopDependencies } from '../quit/stop'
+import type { StopDependencies } from '../quit/stop'
 import type { StopFromWindowDependencies } from '../quit/stop-from-window'
 import type { RenameDependencies } from '../rename/rename'
-import { terminalForRenaming } from '../terminal/terminals'
+import type { Terminals } from '../terminal/terminals'
 import type { ArchiveDependencies } from './archive'
 import type { Sessions } from './index'
-import { isResuming, type ResumeDependencies } from './resume'
+import type { ResumeDependencies } from './resume'
 
 /** Was die Aktionen außer den Sessions-Daten brauchen. Kommt aus dem Zusammenbau. */
 interface ActionSources {
@@ -27,6 +27,8 @@ interface ActionSources {
   /** Meldungen ohne Fenster beim Beenden aus dem Fenster. */
   dialog: Pick<DialogHost, 'message'>
   scopeOf: ScopeOf
+  /** Der Zugang zu den Sessions (`terminal/terminals.ts`). */
+  terminals: Terminals
 }
 
 /** Die Bündel je Aktion, wie die Routen der Sessions sie nehmen (`ipc/routes/sessions.ts`). */
@@ -38,7 +40,7 @@ interface SessionActions {
 }
 
 export function sessionActions(sessions: Sessions, sources: ActionSources): SessionActions {
-  const { platform, cli, data, files, dialog, scopeOf } = sources
+  const { platform, cli, data, files, dialog, scopeOf, terminals } = sources
   const { continuationOf, listedAfresh, invalidateSessionMetadata } = sessions
   const sessionsOf = (path: string) => sessions.environmentSessions(path, { fresh: true })
 
@@ -50,7 +52,8 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
     continuationOf,
     pushNow: sessions.pushNow,
     forgetLocation: sessions.forgetLocation,
-    schedulePush: sessions.schedulePush
+    schedulePush: sessions.schedulePush,
+    terminals
   }
 
   return {
@@ -61,15 +64,17 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       cwdInEnvironment: sessions.cwdInEnvironment,
       sessionIdOf: sessions.sessionIdOfAttachId,
       continuationOf,
-      scopeOf
+      terminals
     },
     stop: { ...stop, dialog, scopeOf },
     rename: {
       sessionsOf,
       listedAfresh,
       continuationOf,
-      isChanging: (sessionId) => isResuming(sessionId) || isStopping(sessionId),
-      terminalOf: terminalForRenaming,
+      isChanging: terminals.isChanging,
+      terminalOf: terminals.terminalForRenaming,
+      beginRename: terminals.beginRename,
+      endRename: terminals.endRename,
       writeTitle: (sessionId, title, dir) => data.renameSession(sessionId, title, dir),
       schedulePush: invalidateSessionMetadata,
       pause: (milliseconds) => pause(milliseconds)

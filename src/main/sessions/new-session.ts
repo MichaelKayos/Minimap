@@ -8,7 +8,7 @@ import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
-import { cwdMatches, pathPlatformFor, type PathPlatform } from '../../shared/path-containment'
+import { pathPlatformFor } from '../../shared/path-containment'
 import { backgroundedAttachId, newSessionArguments } from '../../shared/claude/claude-cli'
 import { bypassDisclaimerArguments, commandNames } from '../adapters/claude-cli'
 import { resolveFolder } from '../environment/folders'
@@ -16,19 +16,8 @@ import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from 
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
-import { isAttached } from '../terminal/terminals'
-import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import type { Terminals } from '../terminal/terminals'
 import type { Page } from '../ports/page'
-
-/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat, seiner Umgebung und deren Pfadregeln. */
-const pending = new Map<Promise<StartSessionResult>, { owner: Page; environmentPath: string; platform: PathPlatform }>()
-/**
- * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
- * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
- * ID aus dem Start: `claude agents` nennt eine frische Session oft noch nicht.
- */
-const reserved = new Map<string, { owner: Page; attachId: AttachId }>()
 
 export type { StartInput }
 
@@ -41,8 +30,13 @@ export interface NewSessionDependencies {
   files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
   sessionIdOf(attachId: string): Promise<string | undefined>
-  /** Der Bereich des Fensters, dem die Reservierung gehört (`page/window-scope.ts`). */
-  scopeOf: ScopeOf
+  /**
+   * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Start läuft,
+   * warten Anhängen in seiner Umgebung; danach ist die neue Session seinem Fenster
+   * reserviert, mit der kurzen ID aus dem Start (`claude agents` nennt eine
+   * frische Session oft noch nicht).
+   */
+  terminals: Pick<Terminals, 'beginStart'>
 }
 
 /**
@@ -158,71 +152,15 @@ export function startNewSession(
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(dependencies, environmentPath, input, progress, viaTerminal)
-    .then(
-      ({ sessionId, attachId }): StartSessionResult => {
-        // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
-        if (!owner.isDestroyed() && !isAttached(sessionId)) {
-          reserved.set(sessionId, { owner, attachId })
-          reservedOfWindow.of(dependencies.scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
-        }
-        return { ok: true, sessionId }
-      },
-      (error: unknown): StartSessionResult => ({
-        ok: false,
-        failure: failureOf(error)
-      })
-    )
-    .finally(() => pending.delete(result))
-  pending.set(result, { owner, environmentPath, platform: pathPlatformFor(dependencies.platform.id) })
-  return result
-}
-
-/**
- * Kann eine Session aus einem Start in `started` auch zur Umgebung `asking`
- * gehören? Ja, wenn einer der Pfade den anderen enthält: Eine Session gehört
- * zu jeder Umgebung, in der ihr Arbeitsordner liegt (`cwdMatches`), und der
- * Startordner kann ein Unterordner sein.
- */
-function mayShareSessions(started: string, asking: string, platform: PathPlatform): boolean {
-  return cwdMatches(started, asking, platform) || cwdMatches(asking, started, platform)
-}
-
-/**
- * Darf `asking` die Session anhängen? Läuft gerade ein Start eines anderen
- * Fensters, dessen Session auch zur Umgebung von `asking` gehören kann
- * (dieselbe, ein Ober- oder Unterordner), wartet das darauf: Erst danach steht
- * fest, welche Session neu ist. Ein Start in einer fremden Umgebung hält es
- * nicht auf (sessions/46): Seine Session liegt dort nicht. Kennt der Aufrufer
- * die Umgebung von `asking` nicht, wartet es auf jeden Start, sicherheitshalber.
- * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
- */
-export async function mayAttach(
-  sessionId: string,
-  asking: Page,
-  environmentPath?: string
-): Promise<false | { attachId?: AttachId | undefined }> {
-  await Promise.all(
-    [...pending]
-      .filter(
-        ([, start]) =>
-          start.owner.id !== asking.id &&
-          (environmentPath === undefined || mayShareSessions(start.environmentPath, environmentPath, start.platform))
-      )
-      .map(([result]) => result)
+  const done = dependencies.terminals.beginStart(owner, environmentPath, pathPlatformFor(dependencies.platform.id))
+  return start(dependencies, environmentPath, input, progress, viaTerminal).then(
+    ({ sessionId, attachId }): StartSessionResult => {
+      done({ id: sessionId, attachId })
+      return { ok: true, sessionId }
+    },
+    (error: unknown): StartSessionResult => {
+      done()
+      return { ok: false, failure: failureOf(error) }
+    }
   )
-  const reservation = reserved.get(sessionId)
-  if (reservation && reservation.owner.id !== asking.id) return false
-  reserved.delete(sessionId)
-  return { attachId: reservation?.attachId }
-}
-
-/** Was ein Fenster reserviert hat, endet mit seinem Bereich. */
-const reservedOfWindow = new WindowPart<Disposable>()
-
-/** Gibt frei, was ein Fenster noch nicht angehängt hat. */
-export function releaseNewSessionsOf(owner: Page): void {
-  for (const [sessionId, reservation] of reserved) {
-    if (reservation.owner.id === owner.id) reserved.delete(sessionId)
-  }
 }

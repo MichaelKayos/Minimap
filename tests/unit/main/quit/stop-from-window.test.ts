@@ -6,7 +6,8 @@ import { useLanguage } from '../../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../../src/main/sessions/activity'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
 import { askStop } from '../../../../src/main/quit/stop-question'
-import { hasTerminalWork } from '../../../../src/main/terminal/terminals'
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 import { showNotice } from '../../../../src/main/windows/window-notice'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
@@ -18,11 +19,14 @@ const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
-vi.mock('../../../../src/main/terminal/terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
 vi.mock('../../../../src/main/windows/window-notice', () => ({
   showNotice: vi.fn(),
   detailOf: (error: unknown) => String(error)
 }))
+
+/** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
+const closeTerminal = vi.fn<(sessionId: string) => Promise<void>>()
+const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()
 
 const id = 'window-session'
 const owner = { id: pageId(), isDestroyed: () => false } as Page
@@ -44,7 +48,17 @@ function dependencies(host: 'win32' | 'darwin') {
     forgetLocation: vi.fn(),
     schedulePush: vi.fn(),
     dialog,
-    scopeOf: scopes.scopeOf
+    scopeOf: scopes.scopeOf,
+    terminals: {
+      ...createTerminals({
+        platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+        pty: fakePtyPort().port,
+        log: { info: vi.fn() },
+        scopeOf: scopes.scopeOf
+      }),
+      closeTerminal,
+      hasTerminalWork
+    }
   } satisfies StopFromWindowDependencies
 }
 

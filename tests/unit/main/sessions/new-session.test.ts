@@ -7,14 +7,12 @@ import { useLanguage } from '../../../../src/shared/i18n/current'
 import { claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { claudeData } from '../../../../src/main/adapters/claude-data'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import {
-  mayAttach,
-  releaseNewSessionsOf,
-  startNewSession,
-  type NewSessionDependencies
-} from '../../../../src/main/sessions/new-session'
+import { startNewSession, type NewSessionDependencies } from '../../../../src/main/sessions/new-session'
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import type { ClaudeProcess } from '../../../../src/main/ports/claude-cli'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -22,6 +20,39 @@ const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+
+/** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
+const terminals = createTerminals({
+  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+  pty: fakePtyPort().port,
+  log: { info: vi.fn() },
+  scopeOf: scopes.scopeOf
+})
+
+/**
+ * Was ein Anhängen von `asking` aus dem Start bekäme: `false`, wenn ein anderes
+ * Fenster die Session reserviert hat; sonst die kurze ID aus dem eigenen Start.
+ * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
+ */
+async function mayAttach(
+  sessionId: string,
+  asking: Page,
+  environment?: string
+): Promise<false | { attachId?: string | undefined }> {
+  let found: { attachId?: string | undefined } | undefined
+  await terminals.attachSession(sessionId, { cols: 80, rows: 24 }, asking, {
+    environment,
+    lookUp: async () => undefined,
+    check: async ({ attachId }) => {
+      found = { attachId }
+      return false
+    }
+  })
+  return found ?? false
+}
+
+/** Gibt frei, was das Fenster noch nicht angehängt hat: Sein Bereich endet. */
+const releaseNewSessionsOf = (owner: Page): void => scopes.endScopeOf(owner)
 
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
@@ -41,10 +72,10 @@ function dependencies(
   return {
     platform: { id: host },
     cli: claudeCli({ runClaude }),
-    data: claudeData(places, { error: vi.fn(), info: vi.fn() }),
+    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,
-    scopeOf: scopes.scopeOf
+    terminals
   }
 }
 

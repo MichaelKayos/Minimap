@@ -8,6 +8,7 @@ import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host/app-files'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
@@ -42,6 +43,8 @@ import { environmentPathIn } from './window'
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface WorkflowParts {
   files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`). */
+  watcher: FileWatcher
   appData: AppData
   appFiles: Pick<AppFiles, 'file'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
@@ -52,7 +55,7 @@ export interface WorkflowParts {
 }
 
 /** Was die Zuhörer des Boards brauchen (`followWorkflow`). */
-type FollowParts = Pick<WorkflowParts, 'files' | 'appData' | 'appFiles' | 'scopeOf' | 'log'>
+type FollowParts = Pick<WorkflowParts, 'files' | 'watcher' | 'appData' | 'appFiles' | 'scopeOf' | 'log'>
 
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
 const localTemplatesFolder = (parts: FollowParts): string => parts.appFiles.file(LOCAL_TEMPLATES_FOLDER)
@@ -122,7 +125,7 @@ function publishConfigTo(
 ): void {
   if (contents.isDestroyed()) return
   publish(contents, workflow.configChanged, state)
-  showWorkflow(parts.files, environmentPath, state.config.root, contents, parts.scopeOf, parts.log)
+  showWorkflow(parts.files, environmentPath, state.config.root, contents, parts.scopeOf, parts.log, parts.watcher)
 }
 
 /** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
@@ -169,7 +172,8 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
           (await configOf(parts, environment.path)).root,
           sender,
           parts.scopeOf,
-          parts.log
+          parts.log,
+          parts.watcher
         )
     },
     config: (_input, sender) => stateOf(parts, environmentPathOf(sender)),
@@ -279,7 +283,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const config = await configOf(parts, environmentPath)
       const result = await createFeature(files, environmentPath, config, input, processLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
-      showWorkflow(files, environmentPath, config.root, sender, parts.scopeOf, parts.log)
+      showWorkflow(files, environmentPath, config.root, sender, parts.scopeOf, parts.log, parts.watcher)
       refreshWorkflow(sender, parts.scopeOf)
       return result
     },

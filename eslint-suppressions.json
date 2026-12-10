@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "src/main/explorer/watch.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/ipc/sender.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -95,16 +90,6 @@
     }
   },
   "src/main/windows/windows.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/templates.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/watch.ts": {
     "no-restricted-imports": {
       "count": 1
     }

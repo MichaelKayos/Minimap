@@ -17,7 +17,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
 import { runInStartTerminal } from '../../terminal/start-terminal'
-import { closeStartTerminal, resizeStartTerminal, writeStartTerminal } from '../../terminal/terminals'
+import type { Terminals } from '../../terminal/terminals'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
@@ -60,13 +60,18 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   platform: NewSessionDependencies['platform'] & Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
   pty: PtyPort
+  terminals: NewSessionDependencies['terminals'] &
+    Pick<
+      Terminals,
+      'openStartTerminal' | 'stopStartTerminal' | 'writeStartTerminal' | 'resizeStartTerminal' | 'closeStartTerminal'
+    >
   appData: AppData
   registry: Pick<WindowRegistry, 'environmentOf'>
   log: Logger
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
-  const { platform, data, files, pty, appData, log } = dependencies
+  const { platform, data, files, pty, terminals, appData, log } = dependencies
   const environmentPathOf = environmentPathIn(dependencies.registry)
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
@@ -82,7 +87,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         const viaTerminal: RunInTerminal | undefined =
           terminal &&
           ((args, cwd, stop) =>
-            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, dependencies.scopeOf, stop))
+            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, terminals, stop))
         return startNewSession(
           dependencies,
           path,
@@ -115,8 +120,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       return data.claudeDefaults(startFolder, await shellVariables, model)
     },
     folders: (_input, sender) => listFolders(files, environmentPathOf(sender)),
-    writeTerminal: ({ requestId, data }, sender) => writeStartTerminal(sender, requestId, data),
-    resizeTerminal: ({ requestId, size }, sender) => resizeStartTerminal(sender, requestId, size),
-    closeTerminal: ({ requestId }, sender) => closeStartTerminal(sender, requestId)
+    writeTerminal: ({ requestId, data }, sender) => terminals.writeStartTerminal(sender, requestId, data),
+    resizeTerminal: ({ requestId, size }, sender) => terminals.resizeStartTerminal(sender, requestId, size),
+    closeTerminal: ({ requestId }, sender) => terminals.closeStartTerminal(sender, requestId)
   })
 }
