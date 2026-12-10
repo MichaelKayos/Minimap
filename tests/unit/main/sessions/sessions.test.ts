@@ -53,6 +53,7 @@ function sessionsWithFakes(
       attachments.add(listener)
       return { dispose: () => void attachments.delete(listener) }
     },
+    sessionCleared: vi.fn(),
     isStopping: () => false,
     recentEnvironments: () => [],
     log: { error: vi.fn() }
