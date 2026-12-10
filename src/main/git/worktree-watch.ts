@@ -411,10 +411,13 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     return result
   }
 
-  /** Entfernt die verwaisten Einträge, genau die bestätigten (worktree-management/11, Q30). */
+  /**
+   * Entfernt die verwaisten Einträge, genau die bestätigten (worktree-management/11, Q30).
+   * Lief `prune`, auch nur halb (`kept`, `unconfirmed`), ändern sich die Ordner.
+   */
   async function removeMissing(environmentPath: string, confirmed: readonly string[]) {
     const result = await removeEntries(environmentPath, confirmed, sources, memory)
-    if (result.ok) changed(environmentPath)
+    if (result.ok || result.reason === 'kept' || result.reason === 'unconfirmed') changed(environmentPath)
     return result
   }
 

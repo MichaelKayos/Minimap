@@ -11,7 +11,8 @@ import type { WorktreeState } from './worktrees'
 /**
  * Warum Aufräumen nicht geschah oder nur halb. Vor dem ersten Schritt:
  * `unknown` kein Worktree dieses Fensters, `changed` nicht mehr
- * zusammengeführt und sauber, `running` eine Session läuft darin, `unmerged`
+ * zusammengeführt und sauber, `running` eine Session läuft darin, `locked`
+ * fremd gesperrt (Minimap löst nur die eigene Sperre), `unmerged`
  * nicht im HEAD des Hauptordners enthalten (daran misst `branch -d`), `git`
  * Git sagte nichts Lesbares oder verweigerte das Entsperren. Danach:
  * `remove-refused` Git verweigerte `worktree remove` (der Worktree bleibt und
@@ -22,6 +23,7 @@ export const CLEAN_UP_REASONS = [
   'unknown',
   'changed',
   'running',
+  'locked',
   'unmerged',
   'git',
   'remove-refused',
@@ -31,12 +33,16 @@ export const CLEAN_UP_REASONS = [
 export type CleanUpReason = (typeof CLEAN_UP_REASONS)[number]
 
 /**
- * Warum „Eintrag entfernen …“ nicht geschah: `unknown` die Umgebung ist nicht
- * der Hauptordner eines Repos, `changed` die Einträge sind nicht mehr die
- * bestätigten (`prune` lässt sich nicht auf einzelne beschränken), `git` Git
- * sagte nichts Lesbares oder verweigerte Entsperren oder `prune`.
+ * Warum „Eintrag entfernen …“ nicht oder nur halb geschah: `unknown` die
+ * Umgebung ist nicht der Hauptordner eines Repos, `changed` die Einträge sind
+ * nicht mehr die bestätigten (`prune` lässt sich nicht auf einzelne
+ * beschränken), `git` Git sagte nichts Lesbares oder verweigerte Entsperren
+ * oder `prune` (was Minimap entsperrt hatte, ist wieder gesperrt), `kept`
+ * `prune` lief, ließ aber bestätigte Einträge stehen (etwa fremd gesperrte, die
+ * Git vor 2.31 nicht als gesperrt meldet), `unconfirmed` `prune` lief, danach
+ * sagte Git nichts Lesbares: Was entfernt ist, ist offen.
  */
-export const REMOVE_ENTRIES_REASONS = ['unknown', 'changed', 'git'] as const
+export const REMOVE_ENTRIES_REASONS = ['unknown', 'changed', 'git', 'kept', 'unconfirmed'] as const
 export type RemoveEntriesReason = (typeof REMOVE_ENTRIES_REASONS)[number]
 
 /**
@@ -54,6 +60,10 @@ export interface CleanUpFacts {
   state: WorktreeState | null
   /** Läuft eine Session darin? */
   running: boolean
+  /** Meldet Git ihn als gesperrt (ab 2.31)? */
+  locked: boolean
+  /** Hat Minimap ihn angelegt (und mit `--lock` gesperrt)? Nur dann löst sie seine Sperre. */
+  own: boolean
   /** Enthält der HEAD des Hauptordners den Branch (`merge-base --is-ancestor`)? `undefined`: nichts Lesbares. */
   mergedIntoMain: boolean | undefined
 }
@@ -61,12 +71,19 @@ export interface CleanUpFacts {
 /**
  * Warum nicht aufgeräumt werden darf; `undefined`: darf. Geprüft wird alles,
  * bevor sich etwas ändert: Scheitert ein Schritt erst danach, ist schon etwas
- * weg. Darum auch `unmerged`: `branch -d` misst am HEAD des Hauptordners (die
+ * weg. Eine fremde Sperre löst Minimap nie (`locked`). Darum auch `unmerged`: `branch -d` misst am HEAD des Hauptordners (die
  * Branches haben keinen Upstream), nicht an der gemerkten Basis.
  */
-export function cleanUpRefusal({ state, running, mergedIntoMain }: CleanUpFacts): CleanUpReason | undefined {
+export function cleanUpRefusal({
+  state,
+  running,
+  locked,
+  own,
+  mergedIntoMain
+}: CleanUpFacts): CleanUpReason | undefined {
   if (state?.kind !== 'merged') return 'changed'
   if (running) return 'running'
+  if (locked && !own) return 'locked'
   if (mergedIntoMain === undefined) return 'git'
   return mergedIntoMain ? undefined : 'unmerged'
 }
@@ -79,23 +96,29 @@ interface PruneInput extends Pick<WorktreeEntry, 'path' | 'branch' | 'locked'> {
   own: boolean
 }
 
-/** Ein Eintrag, den „Eintrag entfernen …“ entfernt; `unlock`: erst die eigene Sperre lösen. */
+/**
+ * Ein Eintrag, den „Eintrag entfernen …“ entfernt. `unlock`: erst die Sperre
+ * lösen versuchen; `locked`: Git meldet die Sperre, ein Nein beim Entsperren
+ * hält dann auf.
+ */
 export interface PruneCandidate {
   path: string
   branch: string | null
   unlock: boolean
+  locked: boolean
 }
 
 /**
  * Die Einträge, die nach dem Lösen der eigenen Sperren `git worktree prune`
  * entfernt (Q30): alle ohne Ordner, außer fremd gesperrten. Ein vorhandener
- * Ordner bleibt immer. Vor Git 2.31 meldet die Liste keine Sperre; ein fremd
- * gesperrter gilt dann als Kandidat, `prune` lässt ihn aber stehen.
+ * Ordner bleibt immer. Vor Git 2.31 meldet die Liste keine Sperre: Einen
+ * eigenen versucht Minimap dann trotzdem zu entsperren; ein fremd gesperrter
+ * gilt als Kandidat, `prune` lässt ihn aber stehen (das meldet `kept`).
  */
 export function pruneCandidates(entries: readonly PruneInput[]): PruneCandidate[] {
   return entries
     .filter(({ folder, locked, own }) => !folder && (!locked || own))
-    .map(({ path, branch, locked }) => ({ path, branch, unlock: locked }))
+    .map(({ path, branch, locked, own }) => ({ path, branch, unlock: locked || own, locked }))
 }
 
 /** Sind es genau die bestätigten Einträge, keiner mehr und keiner weniger? Ohne Eintrag nie. */

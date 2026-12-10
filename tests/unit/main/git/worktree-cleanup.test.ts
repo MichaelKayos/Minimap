@@ -104,6 +104,17 @@ describe('Aufräumen: Reihenfolge der Schritte', () => {
     expect(changes(cli)).toEqual(['removeWorktree', 'deleteBranch'])
   })
 
+  it('ein fremd gesperrter Worktree: keine fremde Sperre lösen, nichts geändert', async () => {
+    const cli = mergedGit()
+    const memory = memoryOf({ [WORKTREE]: { commitsOn: BRANCH } })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
+      ok: false,
+      reason: 'locked'
+    })
+    expect(changes(cli)).toEqual([])
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
   it('ein eigener, den die Liste nicht als gesperrt nennt (Git vor 2.31): Ein Nein beim Entsperren hält nicht auf', async () => {
     const cli = mergedGit({
       listWorktrees: listing([{ path: WORKTREE, branch: BRANCH }]),
@@ -293,6 +304,74 @@ describe('Eintrag entfernen (Q30)', () => {
       reason: 'changed'
     })
     expect(changes(cli)).toEqual([])
+  })
+
+  it('scheitert das zweite Entsperren, sperrt Minimap das erste wieder; kein prune', async () => {
+    const SECOND_OWN = '/repo.worktrees/board-10'
+    const both = [
+      { path: GONE_OWN, branch: 'minimap/board/09-x', locked: true },
+      { path: SECOND_OWN, branch: 'minimap/board/10-y', locked: true }
+    ]
+    const cli = fakeGitCli({
+      listWorktrees: listing(both),
+      unlockWorktree: (_repo: string, path: string) => gitOutput('', path === SECOND_OWN ? 128 : 0),
+      lockWorktree: gitOutput('')
+    })
+    const remembered = memoryOf({
+      [GONE_OWN]: { owner: { kind: 'none' }, base: 'main' },
+      [SECOND_OWN]: { owner: { kind: 'none' }, base: 'main' }
+    })
+    expect(await removeEntries('/repo', [GONE_OWN, SECOND_OWN], sourcesOf(cli), remembered)).toEqual({
+      ok: false,
+      reason: 'git'
+    })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'unlockWorktree', 'lockWorktree'])
+    expect(cli.calls.find(({ command }) => command === 'lockWorktree')?.args).toEqual(['/repo', GONE_OWN])
+    expect(remembered.removedOf('/repo')).toEqual([])
+  })
+
+  it('verweigert Git prune, sperrt Minimap wieder, was sie entsperrt hat', async () => {
+    const cli = fakeGitCli({
+      listWorktrees: listing(entries),
+      unlockWorktree: gitOutput(''),
+      lockWorktree: gitOutput(''),
+      pruneWorktrees: gitOutput('', 1)
+    })
+    await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(cli), memory())
+    expect(changes(cli)).toEqual(['unlockWorktree', 'pruneWorktrees', 'lockWorktree'])
+  })
+
+  it('Git vor 2.31: lässt prune einen Eintrag stehen, ist das kein Erfolg; der eigene wird trotzdem entsperrt', async () => {
+    // Ohne `locked` in der Liste; der eigene ist in Wahrheit gesperrt, `prune` lässt ihn stehen.
+    const unreported = entries.map(({ locked: _locked, ...entry }) => entry)
+    const cli = fakeGitCli({
+      listWorktrees: listing(unreported),
+      unlockWorktree: gitOutput('', 128),
+      pruneWorktrees: gitOutput('')
+    })
+    const remembered = memory()
+    const result = await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN, LOCKED_FOREIGN], sourcesOf(cli), remembered)
+    expect(result).toEqual({ ok: false, reason: 'kept' })
+    expect(cli.calls.find(({ command }) => command === 'unlockWorktree')?.args).toEqual(['/repo', GONE_OWN])
+    expect(remembered.removedOf('/repo')).toEqual([])
+  })
+
+  it('sagt Git nach prune nichts Lesbares, gilt nichts als entfernt, und das Ergebnis sagt es', async () => {
+    let pruned = false
+    const cli = fakeGitCli({
+      listWorktrees: () => (pruned ? ({ reason: 'failed' } as GitRun) : listing(entries)),
+      unlockWorktree: gitOutput(''),
+      pruneWorktrees: () => {
+        pruned = true
+        return gitOutput('')
+      }
+    })
+    const remembered = memory()
+    expect(await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(cli), remembered)).toEqual({
+      ok: false,
+      reason: 'unconfirmed'
+    })
+    expect(remembered.removedOf('/repo')).toEqual([])
   })
 
   it('verweigert Git prune, gilt nichts als entfernt', async () => {

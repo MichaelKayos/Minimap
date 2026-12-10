@@ -125,13 +125,16 @@ export async function cleanUpWorktree(
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { main, entry } = found
   const { cli } = sources
+  const own = memory.isOwn(environmentPath, entry.path)
   const refusal = cleanUpRefusal({
     state: await freshState(environmentPath, found, sources, memory),
     mergedIntoMain: await mergedIntoMain(environmentPath, entry.branch, main, cli),
+    locked: entry.locked,
+    own,
     running: await running(entry.path)
   })
   if (refusal) return { ok: false, reason: refusal }
-  const unlocked = await unlockFor(environmentPath, entry, cli, memory)
+  const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
   if (unlocked === 'failed') return { ok: false, reason: 'git' }
   const removed = await cli.removeWorktree(environmentPath, entry.path)
   if (!succeeded(removed)) {
@@ -145,20 +148,13 @@ export async function cleanUpWorktree(
 }
 
 /**
- * Löst die Sperre vor `worktree remove`: `true` entsperrt, `false` war nicht
- * gesperrt, `failed` Git verweigerte. Vor Git 2.31 meldet die Liste keine
- * Sperre; einen eigenen Worktree versucht Minimap dann trotzdem zu entsperren
- * und nimmt ein Nein als „war nicht gesperrt“.
+ * Löst die eigene Sperre vor `worktree remove`: `true` entsperrt, `false` war
+ * nicht gesperrt, `failed` Git verweigerte. Eine fremde Sperre erreicht diesen
+ * Schritt nie (`cleanUpRefusal`). Vor Git 2.31 meldet die Liste keine Sperre;
+ * Minimap versucht es dann trotzdem und nimmt ein Nein als „war nicht gesperrt“.
  */
-async function unlockFor(
-  environmentPath: string,
-  entry: WorktreeEntry,
-  cli: GitCli,
-  memory: WorktreeMemory
-): Promise<boolean | 'failed'> {
-  if (!entry.locked && !memory.isOwn(environmentPath, entry.path)) return false
-  const done = succeeded(await cli.unlockWorktree(environmentPath, entry.path))
-  if (done) return true
+async function unlockOwn(environmentPath: string, entry: WorktreeEntry, cli: GitCli): Promise<boolean | 'failed'> {
+  if (succeeded(await cli.unlockWorktree(environmentPath, entry.path))) return true
   return entry.locked ? 'failed' : false
 }
 
@@ -212,16 +208,50 @@ export async function removeEntries(
   const candidates = await candidatesOf(environmentPath, sources, memory)
   if ('reason' in candidates) return { ok: false, reason: candidates.reason }
   if (!sameEntries(confirmed, candidates)) return { ok: false, reason: 'changed' }
-  const { cli } = sources
-  for (const { path } of candidates.filter(({ unlock }) => unlock))
-    if (!succeeded(await cli.unlockWorktree(environmentPath, path))) return { ok: false, reason: 'git' }
-  if (!succeeded(await cli.pruneWorktrees(environmentPath))) return { ok: false, reason: 'git' }
+  const unlocked = await unlockCandidates(environmentPath, candidates, sources)
+  if (unlocked === undefined) return { ok: false, reason: 'git' }
+  if (!succeeded(await sources.cli.pruneWorktrees(environmentPath))) {
+    await lockAll(environmentPath, unlocked, sources)
+    return { ok: false, reason: 'git' }
+  }
   const after = await listOf(environmentPath, sources)
-  const still = typeof after === 'object' ? after.linked : []
-  const gone = candidates.filter(({ path }) => !still.some((entry) => sameFolder(entry.path, path, sources.platform)))
+  // Was Git danach nennt, weiß Minimap nicht: Nichts gilt als entfernt.
+  if (typeof after !== 'object') return { ok: false, reason: 'unconfirmed' }
+  const still = (path: string) => after.linked.some((entry) => sameFolder(entry.path, path, sources.platform))
+  const gone = candidates.filter(({ path }) => !still(path))
   memory.markRemoved(
     environmentPath,
     gone.map(({ path }) => path)
   )
-  return { ok: true }
+  if (gone.length === candidates.length) return { ok: true }
+  // Was blieb, sperrt Minimap wieder, wenn sie es entsperrt hatte.
+  await lockAll(environmentPath, unlocked.filter(still), sources)
+  return { ok: false, reason: 'kept' }
+}
+
+/**
+ * Löst die Sperren der Kandidaten, die es versuchen sollen; die Ordner, die
+ * entsperrt sind. Verweigert Git bei einem gemeldet gesperrten, sperrt Minimap
+ * die schon entsperrten wieder: `undefined`. Ein Nein bei einem eigenen, den
+ * Git nicht gesperrt nennt (vor 2.31), hält nicht auf.
+ */
+async function unlockCandidates(
+  environmentPath: string,
+  candidates: readonly PruneCandidate[],
+  sources: CleanUpSources
+): Promise<string[] | undefined> {
+  const unlocked: string[] = []
+  for (const { path, unlock, locked } of candidates) {
+    if (!unlock) continue
+    if (succeeded(await sources.cli.unlockWorktree(environmentPath, path))) unlocked.push(path)
+    else if (locked) {
+      await lockAll(environmentPath, unlocked, sources)
+      return undefined
+    }
+  }
+  return unlocked
+}
+
+async function lockAll(environmentPath: string, paths: readonly string[], sources: CleanUpSources): Promise<void> {
+  for (const path of paths) await lockAgain(environmentPath, path, sources)
 }

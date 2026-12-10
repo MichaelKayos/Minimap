@@ -42,6 +42,7 @@ export const sidebar: SidebarMessages = {
         unknown: 'Git no longer knows this worktree.',
         changed: 'No longer merged and clean. Nothing was removed.',
         running: 'A session is running in it. Nothing was removed.',
+        locked: 'Someone else locked this worktree. Nothing was removed.',
         unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
         git: "Git didn't answer. Nothing was removed.",
         'remove-refused': 'Git refused to remove it. The worktree stays.',
@@ -59,7 +60,9 @@ export const sidebar: SidebarMessages = {
       failed: {
         unknown: "This folder isn't the main folder of a repository.",
         changed: 'The entries have changed. Nothing was removed.',
-        git: "Git didn't answer. Nothing was removed."
+        git: "Git didn't answer. Nothing was removed.",
+        kept: "Git didn't remove every entry; locked ones stay.",
+        unconfirmed: "Git didn't answer afterwards. It's unclear which entries were removed."
       }
     }
   },
