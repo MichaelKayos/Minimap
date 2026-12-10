@@ -28,7 +28,7 @@ import { createLayoutStore, createLeave, type AppWindows, type WindowParts } fro
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
-import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
 import { quitFlow } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
@@ -97,8 +97,6 @@ interface LoggedParts extends SystemHost {
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
 
-/** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
-const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
 /** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
@@ -319,12 +317,12 @@ function build(
   // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
   own(guardEveryPage(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
-  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
+  // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
     pty,
     detachAll: terminals.detachAllTerminals,
     pendingExits: terminals.pendingTerminalExits,
-    waitMs: QUIT_WAIT_MS
+    waitMs: quitWaitMs(platform.id)
   })
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).

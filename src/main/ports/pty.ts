@@ -34,6 +34,14 @@ export interface PtyHandle {
   resize(cols: number, rows: number): void
   /**
    * hangup und terminate bitten den Prozess zu enden, force beendet ihn hart.
+   * macOS und Linux: Nach force lebt kein Prozess aus dem Terminal mehr, auch
+   * kein Kind und kein Hintergrund-Job, auch keiner, der SIGHUP ignoriert
+   * (terminal/54, Fall `tree` der Konformität): SIGKILL an den Prozess, SIGHUP
+   * an die Gruppen seiner Sitzung (node-pty startet jedes Terminal mit
+   * `setsid`), nach 1 s SIGKILL an jeden Prozess der Sitzung und jeden
+   * Nachfahren; das Ende des Terminals kann vor diesem letzten Schritt kommen.
+   * Windows: noch keine Zusage; force trifft nur den Prozess, ein Kind kann
+   * überleben (offen bis terminal/55, Job-Objekt im PTY-Helfer).
    * Der erste Aufruf je Art gilt, jeder weitere ist ohne Wirkung; force wartet
    * auf `started`.
    */
@@ -67,7 +75,7 @@ export interface PtyPort {
   spawn(request: PtySpawnRequest): PtyHandle
   /** Bereitet vor, was das erste Terminal sonst abwarten müsste. */
   warmUp(): void
-  /** Ob das Beenden der App auf das Ende der Terminals warten muss. */
+  /** Ob das Beenden der App auf das Ende der Terminals warten muss (Frist: `quitWaitMs` in `app/quit-drain.ts`). */
   readonly waitsForExitsOnQuit: boolean
   /**
    * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau

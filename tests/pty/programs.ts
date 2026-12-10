@@ -6,7 +6,7 @@
  * `fixtures/pty/conformance-cases.json`.
  */
 export type ConformanceProgram =
-  | { kind: 'sleep' | 'echo-input' | 'stubborn' | 'size-report' | 'missing' | 'unopenable' | 'never-starts' }
+  | { kind: 'sleep' | 'echo-input' | 'stubborn' | 'size-report' | 'missing' | 'unopenable' | 'never-starts' | 'tree' }
   | { kind: 'exit'; code: number }
   | { kind: 'print'; text: string; code: number }
   | { kind: 'repeat'; text: string; times: number }
@@ -17,6 +17,15 @@ export type ConformanceProgram =
 /** Was `show-launch` ausgibt: jedes Argument, dann Arbeitsordner und `MINIMAP_PROBE`, je in eckigen Klammern. */
 export function launchReport(args: readonly string[], cwd: string, probe: string): string {
   return [...args, cwd, probe].map((part) => `[${part}]`).join('')
+}
+
+/** Die Meldung von `tree`: seine PID und die seines Kinds, danach `ready`. */
+export const treeReport = (pid: number, child: number): string => `tree ${pid} ${child}\r\nready`
+
+/** Die PIDs aus der Meldung von `tree`, sonst keine. */
+export function treePids(output: string): number[] {
+  const match = /tree (\d+) (\d+)/.exec(output)
+  return match ? [Number(match[1]), Number(match[2])] : []
 }
 
 /** Der Text, den das Programm ausgibt, wenn es ungestört läuft; `undefined`, wenn das nicht feststeht. */
@@ -37,6 +46,7 @@ export function printed(program: ConformanceProgram, cwd: string): string | unde
     case 'size-report':
     case 'sleep':
     case 'stubborn':
+    case 'tree':
     case 'unopenable':
       return undefined
   }

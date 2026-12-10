@@ -3,7 +3,7 @@
  * von `npm run check`, sondern von `npm run test:pty` (`vitest.pty.config.ts`):
  * Sie startet echte Prozesse (`/bin/sh`, `/bin/cat`, `sleep`).
  */
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn as spawnNodePty } from 'node-pty'
@@ -50,10 +50,23 @@ const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
     return sh(`${printfBytes(first)}; sleep 0.1; ${printfBytes(rest)}`)
   },
   stubborn: () => sh("trap '' HUP TERM; printf ready; while :; do sleep 0.1; done"),
+  // Ein ignoriertes Signal bleibt über exec ignoriert: Das Kind ist `sleep` selbst.
+  tree: () => sh(`sh -c "trap '' HUP TERM; exec sleep 300" & printf 'tree %s %s\\r\\nready' "$$" "$!"; wait`),
   'size-report': () => sh('sleep 0.3; stty size'),
   'show-launch': (program) =>
     sh('for a; do printf "[%s]" "$a"; done; printf "[%s][%s]" "$(pwd -P)" "$MINIMAP_PROBE"', ...program.args),
   missing: () => ({ file: '/nonexistent/minimap-pty-test', args: [] })
+}
+
+/** Lebt der Prozess noch? Ein Zombie zählt als beendet (unter Linux aus /proc gelesen). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+  } catch {
+    return false
+  }
+  const stat = `/proc/${pid}/stat`
+  return !existsSync(stat) || readFileSync(stat, 'utf8').split(') ')[1]?.[0] !== 'Z'
 }
 
 const driver: ConformanceDriver = {
@@ -70,6 +83,7 @@ const driver: ConformanceDriver = {
       const raw = spawnNodePty(file, args, options)
       raws.push(raw)
       return {
+        pid: raw.pid,
         write: (data: string | Buffer) => raw.write(data),
         resize: (cols: number, rows: number) => raw.resize(cols, rows),
         kill(signal?: string) {
@@ -94,6 +108,7 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      alive,
       cleanup() {
         // Was der Fall nicht beendet hat, endet hier hart, auch nach host-lost.
         for (const raw of raws) {

@@ -1,6 +1,7 @@
 /**
  * PTY unter macOS und Linux: node-pty im Hauptprozess. hangup ist SIGHUP,
- * terminate SIGTERM, force SIGKILL. Ein Prozess, den node-pty angelegt hat,
+ * terminate SIGTERM an den Prozess des Terminals; force beendet seine ganze
+ * Sitzung (`endSession` in `session.ts`). Ein Prozess, den node-pty angelegt hat,
  * läuft schon: `started` ist sofort `true`. Die Ausgabe ist gebündelt wie
  * unter Windows (`outputBatcher`). `shutdown` schickt jedem lebenden Terminal
  * SIGHUP und beendet es mit `host-lost`.
@@ -10,22 +11,48 @@ import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal/termina
 import type { Logger } from '../../ports/logger'
 import type { PtyPort } from '../../ports/pty'
 import { openFailedPty, ptyHandle, type KillMode } from './handle'
+import { endSession, systemProcesses, type SessionProcesses } from './session'
 
 export type NodePtySpawn = (
   file: string,
   args: string[],
   options: IPtyForkOptions
-) => Pick<IPty, 'write' | 'resize' | 'kill' | 'onData' | 'onExit'>
+) => Pick<IPty, 'pid' | 'write' | 'resize' | 'kill' | 'onData' | 'onExit'>
 
-const UNIX_SIGNALS: Record<KillMode, string> = {
+const UNIX_SIGNALS: Record<Exclude<KillMode, 'force'>, string> = {
   hangup: 'SIGHUP',
-  terminate: 'SIGTERM',
-  force: 'SIGKILL'
+  terminate: 'SIGTERM'
 }
+
+/** Was die Sitzung beim harten Beenden braucht; im Test ersetzbar. */
+interface SessionEnvironment {
+  processes: SessionProcesses
+  wait(ms: number): Promise<void>
+}
+
+const realWait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
 
 type RawExit = Parameters<Parameters<IPty['onExit']>[0]>[0]
 
-export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPort {
+export function unixPty(
+  log: Logger,
+  spawn: NodePtySpawn = spawnNodePty,
+  session: SessionEnvironment = { processes: systemProcesses(log), wait: realWait }
+): PtyPort {
+  /** Das harte Beenden: die ganze Sitzung, auch nach dem Ende des Terminals zu Ende geführt. */
+  const force = (pty: ReturnType<NodePtySpawn>): void =>
+    void endSession({
+      leader: pty.pid,
+      self: process.pid,
+      killLeader() {
+        try {
+          pty.kill('SIGKILL')
+        } catch (error) {
+          log.error('Terminal beenden', error)
+        }
+      },
+      ...session
+    }).catch((error: unknown) => log.error('Sitzung des Terminals beenden', error))
   /** Die lebenden Terminals, je mit dem, was `shutdown` für sie tut. */
   const live = new Set<() => void>()
   return {
@@ -63,7 +90,7 @@ export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPor
         },
         {
           started: Promise.resolve(true),
-          kill: (mode) => pty.kill(UNIX_SIGNALS[mode]),
+          kill: (mode) => (mode === 'force' ? force(pty) : pty.kill(UNIX_SIGNALS[mode])),
           exitOf: ({ exitCode, signal }, facts) => ({
             kind: 'exited',
             code: exitCode,
@@ -82,7 +109,8 @@ export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPor
       return handle
     },
     warmUp() {},
-    waitsForExitsOnQuit: false,
+    // Seit terminal/54: Das Beenden der App wartet auf die Enden (höchstens `quitWaitMs`).
+    waitsForExitsOnQuit: true,
     shutdown() {
       for (const stop of [...live]) stop()
     }
