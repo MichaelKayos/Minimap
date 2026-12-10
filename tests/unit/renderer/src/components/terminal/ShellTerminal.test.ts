@@ -164,6 +164,32 @@ describe('ShellTerminal (terminal/42)', () => {
     wrapper.unmount()
   })
 
+  it('im verborgenen Fenster bestätigt es beim Empfang; beim Verbergen auch, was xterm noch zeichnet', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    try {
+      const { wrapper, api } = mountShell()
+      await flushPromises()
+      api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(70_000) })
+      await flushPromises()
+      expect(api.shell.ack).not.toHaveBeenCalled()
+      // Minimiert: xterm zeichnet nur noch gebremst, die Shell soll trotzdem weiterlaufen.
+      visibility.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 70_000 })
+      api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(6_000) })
+      await flushPromises()
+      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 6_000 })
+      // Was xterm später zeichnet, zählt nicht noch einmal.
+      xterm.instances[0]!.drawn()
+      expect(api.shell.ack).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(api.shell.ack).toHaveBeenCalledTimes(2)
+    } finally {
+      visibility.mockRestore()
+    }
+  })
+
   it('schickt Eingaben und neue Größen an seine Shell', async () => {
     const { wrapper, api } = mountShell()
     await flushPromises()

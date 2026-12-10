@@ -218,7 +218,7 @@ export type LifecycleEvent =
   | { readonly type: 'start-close'; readonly owner: number; readonly requestId: number }
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
   | { readonly type: 'start-stop'; readonly pty: number }
-  /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, geschieht nichts. */
+  /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, startet nichts, die Flusskontrolle beginnt neu. */
   | { readonly type: 'shell-open'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
   | { readonly type: 'shell-write'; readonly owner: number; readonly shellId: string; readonly data: string }
   | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
@@ -258,6 +258,8 @@ export type LifecycleEffect =
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
   /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
   | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number }
+  /** Das Fenster öffnet die laufende Shell erneut; was das alte Terminal nicht bestätigt hat, zählt nicht mehr. */
+  | { readonly kind: 'shell-reopened'; readonly pty: number }
 
 interface LifecycleStep {
   readonly state: Lifecycle
@@ -628,7 +630,8 @@ function openShell(
   state: Lifecycle,
   { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
 ): LifecycleStep {
-  if (liveShell(state, owner, shellId) !== undefined) return same(state)
+  const live = liveShell(state, owner, shellId)
+  if (live !== undefined) return { state, effects: [{ kind: 'shell-reopened', pty: live }] }
   const pty = state.nextId
   const shell: Shell = { owner, shellId, started: false }
   return {

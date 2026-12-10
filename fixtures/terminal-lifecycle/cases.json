@@ -2839,7 +2839,7 @@
       }
     },
     {
-      "note": "Shell: dieselbe Nummer im selben Fenster öffnet nur einmal; ein anderes Fenster hat eigene Nummern",
+      "note": "Shell: dieselbe Nummer im selben Fenster öffnet nur einmal; ein anderes Fenster hat eigene Nummern; öffnet das Fenster sie erneut (sein Terminal wurde neu aufgebaut), vergisst die Flusskontrolle das Unbestätigte des alten",
       "steps": [
         {
           "event": {
@@ -2872,7 +2872,12 @@
               "rows": 24
             }
           },
-          "effects": []
+          "effects": [
+            {
+              "kind": "shell-reopened",
+              "pty": 1
+            }
+          ]
         },
         {
           "event": {

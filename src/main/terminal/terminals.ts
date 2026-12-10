@@ -193,6 +193,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       if (own?.shellId !== undefined) publish(own.owner, shell.exit, { shellId: own.shellId, exit })
     },
     'shell-acked': ({ pty, chars }) => runtime(pty)?.flow?.acked(chars),
+    'shell-reopened': ({ pty }) => runtime(pty)?.flow?.reset(),
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
@@ -606,7 +607,8 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
 
     /**
      * Öffnet die Shell `shellId` des Fensters mit `command` in `cwd` (terminal/42).
-     * Läuft sie schon, geschieht nichts. Sie endet mit dem Bereich des Fensters.
+     * Läuft sie schon, startet nichts; ihre Flusskontrolle beginnt neu, denn das
+     * alte Terminal bestätigt nichts mehr. Sie endet mit dem Bereich des Fensters.
      * Ihre Ausgabe geht ohne Filter ans Fenster: Eine Shell zeigt alles von Anfang an.
      * Mit Flusskontrolle: Bestätigt das Fenster zu lange nichts, liest die PTY nicht weiter.
      */

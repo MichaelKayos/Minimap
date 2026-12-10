@@ -745,6 +745,21 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     shell.exit({ killed: true })
   })
 
+  it('öffnet das Fenster eine angehaltene Shell erneut, liest sie weiter: Das alte Terminal bestätigt nichts mehr', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'h', ptys.port)
+    const shell = ptys.last()
+    shell.output('x'.repeat(100_001))
+    expect(shell.paused).toBe(true)
+    openShell(owner, 'h', ptys.port)
+    expect(ptys.spawned).toHaveLength(1)
+    expect(shell.flow).toEqual(['pause', 'resume'])
+    // Die alten Zeichen zählen nicht mehr: Erst über 100 000 neuen hält sie wieder an.
+    shell.output('y'.repeat(100_000))
+    expect(shell.paused).toBe(false)
+  })
+
   it('dieselbe Nummer im selben Fenster startet keinen zweiten Prozess', () => {
     const ptys = fakePtyPort()
     const owner = page()

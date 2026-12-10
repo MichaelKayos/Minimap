@@ -5,7 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
-import { ackCounter } from '../../../../shared/terminal/output-flow'
+import { outputAcks } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { m } from '../../composables/use-i18n'
@@ -125,15 +125,22 @@ function bindKeys(found: NonNullable<typeof keys>, element: HTMLElement): void {
 /**
  * Hört auf Ausgabe und Ende, bevor die Shell startet. Was xterm gezeichnet hat,
  * bestätigt es dem Hauptprozess (Flusskontrolle, `output-flow.ts`): Bei
- * Ausgabe ohne Ende staut sich so nichts, und ^C kommt sofort an.
+ * Ausgabe ohne Ende staut sich so nichts, und ^C kommt sofort an. Im
+ * verborgenen Fenster schon beim Empfang: Ein Build im minimierten Fenster
+ * läuft so schnell wie im sichtbaren.
  */
 function listen(): void {
   const { shellId } = props
-  const processed = ackCounter((chars) => api.shell.ack({ shellId, chars }))
+  const acks = outputAcks((chars) => api.shell.ack({ shellId, chars }))
+  const visibility = (): void => {
+    if (document.visibilityState === 'hidden') acks.hidden()
+  }
+  document.addEventListener('visibilitychange', visibility)
   cleanups.push(
+    () => document.removeEventListener('visibilitychange', visibility),
     api.shell.onData(shellId, ({ data }) => {
       shells.connected(shellId)
-      terminal.write(data, () => processed(data.length))
+      terminal.write(data, acks.received(data.length, document.visibilityState !== 'hidden'))
     }),
     api.shell.onExit(shellId, ({ exit }) => {
       // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
