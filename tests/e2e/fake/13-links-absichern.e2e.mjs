@@ -221,7 +221,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    test('springt beim Klick auf pfad:zeile:spalte zu dieser Stelle im Editor (terminal/56)', async () => {
+    test('springt beim Klick auf pfad:zeile:spalte und pfad:zeile zu dieser Stelle im Editor (terminal/56)', async () => {
       const lines = Array.from({ length: 80 }, (_, index) => `export const zeile${index + 1} = ${index + 1}`)
       const file = join(project, 'src', 'zeilen.ts')
       await writeFile(file, lines.join('\n') + '\n')
@@ -230,7 +230,8 @@ nordlicht(({ openProject }) => {
         JSON.stringify([
           ...JSON.parse(agents),
           {
-            sessionId: '00000000-0000-4000-8000-000000000004',
+            // Wie die Fälle davor eine Session der Fixtures, die nicht archiviert ist (…0004 ist es: keine Kachel).
+            sessionId: '00000000-0000-4000-8000-000000000003',
             id: 'zeile56',
             kind: 'background',
             status: 'idle',
@@ -271,6 +272,17 @@ nordlicht(({ openProject }) => {
           expect(lineTop - top).toBeGreaterThanOrEqual(0)
           expect(lineTop - top).toBeLessThan(height / 3)
         }
+
+        // pfad:zeile ohne Spalte: Die Schreibmarke steht am Anfang der Zeile 20, im schon offenen Feld.
+        const line20 = await hoverFileLink('src/zeilen.ts:20')
+        expect(line20.linked).toBe(true)
+        await clickAt(line20.point)
+        const start = lines.slice(0, 19).join('\n').length + 1
+        await waitUntil(async () => {
+          const caret = await inPage(() => document.querySelector('.file-preview textarea')?.selectionStart)
+          return caret === start
+        })
+        expect(await inPage(() => document.querySelectorAll('.file-preview').length)).toBe(1)
       } finally {
         await writeFile(agentsFile, agents)
         await backToGrid()
