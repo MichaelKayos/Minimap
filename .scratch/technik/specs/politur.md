@@ -482,15 +482,15 @@ Zwei Stränge, die sich nicht berühren: der Hauptprozess (3.1 bis 3.7) und der 
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 3.1 | `update` lehnt schreibgeschützte Dateien ab; der Editor speichert mit einem Aufruf | `dateien` | task | S | – | `sonnet` |
-| 3.2 | Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau | `technik` | task | M | – | `opus` |
-| 3.3 | Die Sessionliste folgt über `follow`/`poll` | `sessions` | task | M | – | `opus` |
-| 3.4 | `terminals.ts` teilen; `followWorkflow` nach `workflow/`; `write-queue.ts` umbenennen; Bündel der Schreiber als Objekt | `technik` | task | M | – | `opus` |
-| 3.5 | `Failed('busy')` wird ein Ergebnis | `sessions` | task | S | 3.4 | `sonnet` |
-| 3.6 | Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot | `codebase-quality` | task | S | – | `sonnet` |
-| 3.7 | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
-| 3.8 | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | – | `opus` |
-| 3.9 | Ein Alias für `src` in Tests | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
+| 3.1 (`dateien/31`) | `update` lehnt schreibgeschützte Dateien ab; der Editor speichert mit einem Aufruf | `dateien` | task | S | – | `sonnet` |
+| 3.2 (`technik/174`) | Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau | `technik` | task | M | – | `opus` |
+| 3.3 (`sessions/49`) | Die Sessionliste folgt über `follow`/`poll` | `sessions` | task | M | – | `opus` |
+| 3.4 (`technik/175`) | `terminals.ts` teilen; `followWorkflow` nach `workflow/`; `write-queue.ts` umbenennen; Bündel der Schreiber als Objekt | `technik` | task | M | – | `opus` |
+| 3.5 (`sessions/50`) | `Failed('busy')` wird ein Ergebnis | `sessions` | task | S | 3.4 | `sonnet` |
+| 3.6 (`codebase-quality/78`) | Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot | `codebase-quality` | task | S | – | `sonnet` |
+| 3.7 (`codebase-quality/79`) | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
+| 3.8 (`codebase-quality/80`) | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | – | `opus` |
+| 3.9 (`codebase-quality/81`) | Ein Alias für `src` in Tests | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
 
 Reihenfolge: zuerst 3.2, 3.4 und 3.8 (je `opus`, getrennte Dateien bis auf `compose.ts`, siehe unten). Danach 3.3, 3.5, 3.1 und 3.6, zuletzt 3.7. Paket 3.9 läuft allein und als letztes: Es ändert Importe in fast jeder Testdatei, und jedes andere Paket würde damit in Konflikt geraten. 3.2 und 3.4 berühren beide `src/main/app/compose.ts`. Wer zweiter zusammenführt, holt den anderen nach.
 
