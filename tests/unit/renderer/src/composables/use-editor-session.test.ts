@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilePreview, FileSaveResult } from '../../../../../src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '../../../../../src/renderer/src/preview/auto-saver'
-import { createEditorSession, failedSave } from '../../../../../src/renderer/src/preview/editor-session'
+import { createEditorSession, failedSave } from '../../../../../src/renderer/src/composables/use-editor-session'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())

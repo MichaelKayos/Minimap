@@ -1,11 +1,11 @@
 /**
  * Der Editor einer Datei der Vorschau als Ganzes: der Stand (`edit-model`), das
  * automatische Speichern (`auto-saver`) und was beide verbindet. Die Ansicht
- * ruft nur noch auf, was der Nutzer tut. Reine Logik ohne Oberfläche.
+ * ruft nur noch auf, was der Nutzer tut. Ohne Oberfläche, aber reaktiv über das Modell aus `use-edit-model.ts`.
  */
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
-import { createEditModel } from '../composables/use-edit-model'
-import { createAutoSaver } from './auto-saver'
+import { createEditModel } from './use-edit-model'
+import { createAutoSaver } from '../preview/auto-saver'
 import type { EditGuard } from '../explorer/edit-guard'
 
 interface SaveRequest {

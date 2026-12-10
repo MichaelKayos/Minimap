@@ -5,7 +5,7 @@
  */
 import type { FilePreview } from '../../../shared/explorer'
 import type { Language } from '../../../shared/i18n'
-import type { CanvasMode } from '../composables/use-canvas-document'
+import type { CanvasMode } from '../canvas/notice'
 import { lineCount } from './line-count'
 import type { RenderJob } from './render-job'
 

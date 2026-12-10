@@ -14,8 +14,8 @@ import {
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { fileMention, visibleName } from '../../terminal/mention'
-import type { CanvasMode } from '../../composables/use-canvas-document'
-import { createEditorSession } from '../../preview/editor-session'
+import type { CanvasMode } from '../../canvas/notice'
+import { createEditorSession } from '../../composables/use-editor-session'
 import type { Notice } from '../../composables/use-edit-model'
 import { handlesEscape, leaveKind } from '../../preview/escape'
 import {
