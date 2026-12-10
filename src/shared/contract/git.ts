@@ -28,6 +28,7 @@ const worktrees = schemaOf<WorktreeView[]>()(
     v.object({
       path: v.string(),
       branch: v.nullable(v.string()),
+      base: v.optional(v.string()),
       owner: worktreeOwner,
       state: v.nullable(
         v.variant('kind', [

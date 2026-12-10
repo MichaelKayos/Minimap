@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import {
   type ClaudeDefaults,
   type Effort,
@@ -10,7 +10,7 @@ import {
   type WorktreeForm
 } from '../../../../shared/new-session'
 import { api } from '../../app/api'
-import { useMessages } from '../../composables/use-i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../../sessions/new-session-options'
 import {
   isStartShortcut,
@@ -28,7 +28,9 @@ import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../shell/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
-import { NO_WORKTREE, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import { NO_WORKTREE, worktreeNote, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
+import { placeWorktreeParagraph, type ParagraphState } from '../../../../shared/git/worktree-agent'
+import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
 
@@ -78,6 +80,28 @@ const startup = useStartupStore()
 const worktreeChoice = ref<WorktreeChoice>(NO_WORKTREE)
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()
+/**
+ * Der Absatz für den Agenten (worktree-management/07) steht sichtbar am Ende
+ * der ersten Nachricht und lässt sich dort bearbeiten. Wechselt der Worktree,
+ * tauscht der Dialog ihn aus, solange der Nutzer ihn nicht geändert hat.
+ */
+const worktrees = useWorktreesStore()
+const paragraph = shallowRef<ParagraphState>({ kind: 'none' })
+const note = computed(() =>
+  worktreeNote(
+    worktreeChoice.value,
+    worktreeInfo.value,
+    worktreeBase.value,
+    worktrees.worktrees,
+    props.preset?.ticket?.path,
+    currentLanguage()
+  )
+)
+watch(note, (next) => {
+  const placed = placeWorktreeParagraph(input.prompt, paragraph.value, next)
+  input.prompt = placed.text
+  paragraph.value = placed.state
+})
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 

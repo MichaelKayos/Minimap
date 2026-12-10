@@ -145,6 +145,12 @@ export interface WorktreeView {
   path: string
   /** Ohne Branch (detached) `null`. */
   branch: string | null
+  /**
+   * Wovon der Branch abzweigte: die gemerkte Basis, sonst der Branch des
+   * Hauptordners; fehlt, wenn keines bekannt ist. Für den Absatz an die erste
+   * Nachricht (worktree-management/07).
+   */
+  base?: string | undefined
   owner: WorktreeOwner
   /** `null`: nicht festgestellt, etwa weil keine Session darin arbeitet oder Git nichts Lesbares sagte. */
   state: WorktreeState | null

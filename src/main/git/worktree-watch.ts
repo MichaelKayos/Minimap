@@ -154,7 +154,7 @@ async function readWorktrees(
       const folder = (await files.kind(entry.path)) === 'directory'
       const base = known.base ?? list.main?.branch ?? null
       const state = folder && !used.has(entry.path) ? null : await stateOf(entry, folder, base, inputs)
-      return { path: entry.path, branch: entry.branch, owner, state }
+      return { path: entry.path, branch: entry.branch, ...(base !== null && { base }), owner, state }
     })
   )
 }

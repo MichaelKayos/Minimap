@@ -129,13 +129,21 @@ describe('watchWorktrees', () => {
       {
         path: '/repo.worktrees/board-12',
         branch: 'minimap/board/12-karte',
+        base: 'main',
         owner: { kind: 'ticket', feature: 'board', number: '12' },
         state: { kind: 'dirty' }
       },
-      { path: '/repo.worktrees/idle', branch: 'minimap/session-7f3a', owner: { kind: 'none' }, state: null },
+      {
+        path: '/repo.worktrees/idle',
+        branch: 'minimap/session-7f3a',
+        base: 'main',
+        owner: { kind: 'none' },
+        state: null
+      },
       {
         path: '/repo.worktrees/gone',
         branch: 'minimap/gone',
+        base: 'main',
         owner: { kind: 'feature', feature: 'gone' },
         state: { kind: 'missing' }
       }

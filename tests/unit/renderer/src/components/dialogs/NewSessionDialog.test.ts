@@ -351,3 +351,46 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
     wrapper.unmount()
   })
 })
+
+describe('NewSessionDialog: der Absatz für den Agenten (worktree-management/07)', () => {
+  const worktreeForm = {
+    base: 'main',
+    bases: ['main', 'develop'],
+    dirty: false,
+    short: '7f3a',
+    names: { name: 'alpha-02', branch: 'minimap/alpha/02-x', path: '/repo.worktrees/alpha-02' }
+  }
+  const choice = (wrapper: Mounted) => wrapper.get('select.worktree-choice')
+  const prompt = (wrapper: Mounted) => (wrapper.get('textarea').element as HTMLTextAreaElement).value
+  const paragraph = (base: string) =>
+    `Du arbeitest im Worktree alpha-02 (Branch minimap/alpha/02-x, Basis ${base}). ` +
+    'Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter .scratch/alpha/issues/02-x.md.'
+
+  it('steht mit Worktree sichtbar am Ende des Auftrags, folgt der Basis und fällt ohne Worktree weg', async () => {
+    const { wrapper } = await mountDialog(ticketPreset, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    expect(prompt(wrapper)).toBe('Bitte triagieren.')
+    await choice(wrapper).setValue('new')
+    expect(prompt(wrapper)).toBe(`Bitte triagieren.\n\n${paragraph('main')}`)
+    await wrapper.get('select.worktree-base').setValue('develop')
+    expect(prompt(wrapper)).toBe(`Bitte triagieren.\n\n${paragraph('develop')}`)
+    await choice(wrapper).setValue('none')
+    expect(prompt(wrapper)).toBe('Bitte triagieren.')
+    wrapper.unmount()
+  })
+
+  it('ist bearbeitbar: Der Start bekommt den geänderten Text, ein Wechsel überschreibt ihn nicht', async () => {
+    const { wrapper } = await mountDialog(ticketPreset, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    await choice(wrapper).setValue('new')
+    const edited = prompt(wrapper).replace('merge nicht selbst', 'merge nie selbst')
+    await wrapper.get('textarea').setValue(edited)
+    await wrapper.get('select.worktree-base').setValue('develop')
+    expect(prompt(wrapper)).toBe(edited)
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({ prompt: edited })
+    wrapper.unmount()
+  })
+})

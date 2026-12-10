@@ -3,6 +3,7 @@ import {
   choiceKind,
   dirtyWarning,
   worktreeField,
+  worktreeNote,
   worktreeRequest
 } from '../../../../../src/renderer/src/sessions/worktree-choice'
 import type { WorktreeView } from '../../../../../src/shared/git/worktrees'
@@ -81,5 +82,38 @@ describe('Das Feld „Worktree“ (worktree-management/04)', () => {
       path: '/repo.worktrees/idle'
     })
     expect(worktreeRequest('new', undefined, 'main', undefined)).toBeUndefined()
+  })
+})
+
+describe('Der Absatz für den Agenten im Auftrag (worktree-management/07)', () => {
+  const ticket = '.scratch/b/issues/12-k.md'
+  const known: WorktreeView[] = [{ ...worktrees[0]!, base: 'develop' }, worktrees[1]!]
+
+  it('ohne Worktree keiner', () => {
+    expect(worktreeNote('none', form, 'main', known, ticket, 'de')).toBeUndefined()
+  })
+
+  it('ein neuer: Name und Branch wie im Feld, die gewählte Basis, das Ticket', () => {
+    expect(worktreeNote('new', form, 'develop', known, ticket, 'de')).toBe(
+      'Du arbeitest im Worktree session-7f3a (Branch minimap/session-7f3a, Basis develop). ' +
+        'Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter .scratch/b/issues/12-k.md.'
+    )
+  })
+
+  it('ein vorhandener: sein Branch und seine Basis; ohne Basis fehlt sie', () => {
+    expect(worktreeNote('/repo.worktrees/board-12', form, 'main', known, undefined, 'en')).toBe(
+      'You are working in the worktree board-12 (branch minimap/board/12-karte, base develop). ' +
+        'Commit on this branch and do not merge it yourself.'
+    )
+    expect(worktreeNote('/repo.worktrees/idle', form, 'main', known, undefined, 'de')).toBe(
+      'Du arbeitest im Worktree idle (Branch minimap/session-1). Committe auf diesem Branch und merge nicht selbst.'
+    )
+  })
+
+  it('solange Antwort oder Namen fehlen, oder Git nicht taugt, keiner', () => {
+    expect(worktreeNote('new', undefined, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('new', { ...form, names: undefined }, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('new', { ...form, unavailable: 'no-git' }, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('/repo.worktrees/unbekannt', form, 'main', known, ticket, 'de')).toBeUndefined()
   })
 })
