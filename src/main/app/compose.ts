@@ -234,6 +234,7 @@ function build(
     registry,
     isAttached: terminals.isAttached,
     onAttachmentsChanged: terminals.onAttachmentsChanged,
+    sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     onFocus: (listener) => shell.on('browser-window-focus', listener),

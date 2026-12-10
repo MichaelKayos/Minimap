@@ -52,6 +52,8 @@ interface SessionSources {
    * sich sein `attach` von selbst beendet, kommt die ID mit. Der Abbau meldet ab.
    */
   onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable
+  /** Die Session läuft nach `/clear` unter der neuen ID `movedTo` (`clearedTerminal` in `terminals.ts`, terminal/32). */
+  sessionCleared(sessionId: string, movedTo: string): void
   /** Hält die App die Session gerade an? (`stop.ts`) */
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
@@ -71,6 +73,7 @@ export function createSessions({
   registry,
   isAttached,
   onAttachmentsChanged,
+  sessionCleared,
   isStopping,
   recentEnvironments,
   onFocus,
@@ -149,7 +152,8 @@ export function createSessions({
         schedulePush,
         isAttached,
         isStopping,
-        () => registry.focusedPage() !== null
+        () => registry.focusedPage() !== null,
+        sessionCleared
       )
       activity = created
       // Nach dem Abbau startet nichts mehr.

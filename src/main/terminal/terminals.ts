@@ -318,6 +318,10 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     detachTerminal(sessionId: string, owner: Page, movedTo?: string): void {
       dispatchTerminal({ type: 'detach', sessionId, owner: owner.id, ...(movedTo !== undefined && { movedTo }) })
     },
+    /** Nach `/clear` (`clearedFrom`): Das `attach` der alten ID endet, bevor eines für `movedTo` startet (terminal/32). */
+    clearedTerminal(sessionId: string, movedTo: string): void {
+      dispatchTerminal({ type: 'cleared', sessionId, movedTo })
+    },
     resizeTerminal(sessionId: string, size: TerminalSize, owner: Page): void {
       dispatchTerminal({ type: 'resize', sessionId, owner: owner.id, size })
     },

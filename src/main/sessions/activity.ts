@@ -88,7 +88,8 @@ export interface ActivityWatch {
  * Änderung an Status oder Ort. Die nächste Abfrage beginnt erst, wenn die
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*. Wie bald die
  * nächste folgt, entscheidet `nextPollInMs` nach `focused`, der letzten
- * Änderung und `wake()`.
+ * Änderung und `wake()`. `onCleared` hört, sobald eine Abfrage eine Session nach
+ * `/clear` unter neuer ID sieht (`clearedFrom`), noch bevor ein Fenster davon weiß.
  */
 export function watchActivity(
   sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'>; log: Pick<Logger, 'error'> },
@@ -96,7 +97,8 @@ export function watchActivity(
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
   isStopping: (sessionId: string) => boolean,
-  focused: () => boolean = () => true
+  focused: () => boolean = () => true,
+  onCleared: (sessionId: string, movedTo: string) => void = () => {}
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
   let sessions: Map<string, TrackedActivity> | undefined
@@ -184,6 +186,7 @@ export function watchActivity(
       if (!earlier || earlier === sessionId || found.has(earlier)) continue
       cleared.set(sessionId, earlier)
       clearedAway.add(earlier)
+      onCleared(earlier, sessionId)
     }
   }
 
