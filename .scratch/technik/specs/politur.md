@@ -1270,3 +1270,4 @@ Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruh
 - terminal/55 (`needs-info`): Job-Objekt unter Windows, damit `force` und `shutdown()` auch dort die ganze Sitzung beenden. Vorerst keine Zusage unter Windows; die drei Fälle mit `knownGap.win32` scheitern erwartet.
 - technik/192 (`needs-triage`): Startzeit seit `74df3844`, rund 50 ms langsamer bis `usable`; Ursache auf `feature/fundament` suchen. Davon hängt Kriterium 2 von technik/180 ab.
 - `check-mac-package.mjs` ist weiter ohne Mac ungeprüft (`technik/45`).
+- Wackliger Unit-Test unter Windows: `tests/unit/main/explorer/delete.test.ts`, „erkennt eine gesperrte Datei und einen Ordner mit ihr“, lief in der CI auf `f800dc9a` in die 30-s-Grenze (wartet ohne eigene Frist auf „bereit“ von PowerShell); beim Wiederholen grün ([Lauf](https://github.com/MichaelKayos/Minimap/actions/runs/48588816040)). Für das nächste Sammelticket.
