@@ -91,3 +91,10 @@
     animation: none !important;
   }
 }
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}

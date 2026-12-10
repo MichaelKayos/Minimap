@@ -38,7 +38,7 @@ export function placeWithoutAnchor(
   const above = anchorRect.top - GAP - height
   const fitsBelow = below + height <= window.innerHeight
   const viewportWidth = document.documentElement.clientWidth
-  box.style.margin = '0'
+  box.classList.add('anchor-fallback')
   box.style.top = `${fitsBelow || above < 0 ? below : above}px`
   if (placement.align === 'end') {
     box.style.right = `${viewportWidth - anchorRect.right}px`
