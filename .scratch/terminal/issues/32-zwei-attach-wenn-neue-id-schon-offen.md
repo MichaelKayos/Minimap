@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 32: Nach `/clear` laufen kurz zwei `claude attach`, wenn die neue ID schon offen ist
 
 **What to build:** Auch wenn die neue ID nach `/clear` schon als eigene Kachel offen ist, läuft zu keinem Zeitpunkt mehr als ein `claude attach` je Job.
@@ -20,9 +23,9 @@ Der Hauptprozess erkennt den Wechsel selbst (`clearedFrom` in `src/main/sessions
 
 ## Abnahmekriterien
 
-- [ ] Ein Fall in `fixtures/terminal-lifecycle/cases.json`: Die neue ID ist schon offen, dann kommt der Wechsel; zu keinem Zeitpunkt sind zwei Terminals desselben Jobs angehängt.
-- [ ] Ein Test hält fest, dass die Reihenfolge von `terminal.detach` und `terminal.attach` keine Rolle spielt.
-- [ ] `src/main/terminal/CLAUDE.md` nennt die Lücke nicht mehr.
+- [x] Ein Fall in `fixtures/terminal-lifecycle/cases.json`: Die neue ID ist schon offen, dann kommt der Wechsel; zu keinem Zeitpunkt sind zwei Terminals desselben Jobs angehängt.
+- [x] Ein Test hält fest, dass die Reihenfolge von `terminal.detach` und `terminal.attach` keine Rolle spielt.
+- [x] `src/main/terminal/CLAUDE.md` nennt die Lücke nicht mehr.
 
 ## Comments
 
@@ -36,3 +39,4 @@ Der Hauptprozess erkennt den Wechsel selbst (`clearedFrom` in `src/main/sessions
   - **Prüfungen:** Reihenfolge von `terminal.detach` und `terminal.attach`: neuer Test in `tests/unit/shared/sessions/session-access.test.ts`, die Meldung der Kachel an jeder der 5 Stellen zwischen Wechsel, Anhängen und Prüfung; der Ablauf spielt den Hauptprozess nach (`ready` startet sofort, ein gebetener Prozess endet zuletzt) und zählt die zugleich laufenden `claude attach`: immer höchstens 1, Ende jeweils nur `neu`. Gegenprobe mit `cleared` ohne Wirkung: der Fall „nach 4 weiteren Ereignissen“ (Abbau nach dem Start des neuen) scheitert mit `expected 2 to be 1`, ebenso der neue Fall der Zugangs-Tabelle. Dazu ein Test in `activity.test.ts`: Der Wechsel wird einmal gemeldet, in der Abfrage, die ihn sieht. `npm run typecheck` grün, `npm run check:fast` grün (16 Dateien, 248 Tests), gezielt `tests/unit/shared`, `tests/unit/main/{terminal,sessions,app,ipc}` (zusammen 86 + 43 Dateien grün), `npm run lint` (0 Fehler, 32 Warnungen), `npm run quality:change -- --base feature/fundament` (Exit 0; gemeldet nur Geerbtes: Dublette `attach`/`resize` in `terminal-lifecycle.ts`, CRAP geschätzt bei `activityOf`, beide unverändert), `npm run format`.
   - **Zahlen:** Codezeilen nach `max-lines` (ohne Leerzeilen und Kommentare): `terminal-lifecycle.ts` 415 → 415 (schon über 400, nicht gewachsen; ausgeglichen in `attachStarting` mit `same`), `terminals.ts` 285 → 288, `activity.ts` 238 → 240, `sessions.ts` 287 → 290, `compose.ts` 287 → 288, Tests `session-access.test.ts` 59 → 114, `activity.test.ts` 318 → 329. Warnungen `max-lines` in den berührten Dateien: 1 vorher, 1 nachher (`terminal-lifecycle.ts`).
   - **Nicht geprüft:** Mit echter App und echtem `claude` von Hand (Kachel der neuen ID offen, dann `/clear`); kein `npm run check`, keine E2E (laut Auftrag). Nicht abgedeckt: Ein Anhängen der alten ID, dessen PTY erst nach dem Wechsel startet, wird von `cleared` nicht erfasst (es war beim Wechsel noch nicht angehängt); der Abbau der Kachel mit `movedTo` beendet es wie bisher.
+- 2026-12-10, Koordinator, Abschluss Welle 5: alle Kriterien erfüllt. Verhaltensänderung (alte Kachel bis ~250 ms ohne Ausgabe) und die verbleibende Lücke (PTY der alten ID startet erst nach dem Wechsel) stehen oben unter Comments. In die Prüfspalte.

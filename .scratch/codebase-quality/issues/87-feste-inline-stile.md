@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 87: Keine festen Inline-Stile in der Oberfläche
 
 **What to build:** Eine Zeile in `allowedCalls` (`eslint.config.js`), die feste Inline-Stile in `src/renderer/src` meldet, nach dem Vorbild von `no-static-styles-assignment` aus `eslint-plugin-obsidianmd`, ohne das Plugin.
@@ -14,12 +17,13 @@ Gemeldet wird eine Zuweisung eines festen Werts (Literal oder Template ohne Ausd
 
 ## Abnahmekriterien
 
-- [ ] `npm run lint` meldet einen festen Inline-Stil in `src/renderer/src` als Fehler; berechnete Werte, Leeren und Custom Properties nicht (Lint-Test unter `tests/lint/`).
-- [ ] Der Treffer in `anchor-placement.ts` ist durch eine Klasse ersetzt.
-- [ ] `eslint.config.js` wächst nur um die Tabellenzeile.
+- [x] `npm run lint` meldet einen festen Inline-Stil in `src/renderer/src` als Fehler; berechnete Werte, Leeren und Custom Properties nicht (Lint-Test unter `tests/lint/`).
+- [x] Der Treffer in `anchor-placement.ts` ist durch eine Klasse ersetzt.
+- [x] `eslint.config.js` wächst nur um die Tabellenzeile.
 
 ## Comments
 
 - 2026-12-10, angelegt (Koordinator).
 - 2026-12-10, in den Plan Politur aufgenommen als Paket 5.13 (Welle 5).
 - 2026-12-10, umgesetzt (Paket 5.13): Zeile `staticStyle` in `allowedCalls` (`eslint.config.js`, nur diese Tabellenzeile) meldet in `src/renderer/src` feste Werte an `<x>.style.<prop>` und `setAttribute('style', …)` sowie `setProperty('<prop>', '<fest>')`; berechnete Werte, `''`, `null` und `--custom` bleiben erlaubt. Test: `tests/lint/feste-inline-stile.test.ts` (14 Fälle, grün). Der Treffer `anchor-placement.ts` setzt jetzt die Klasse `anchor-fallback` (`styles/utilities.css`, `margin: 0 !important`, weil die Komponenten-Stile gleich gewichtet einen eigenen `margin` setzen). Unit-Test `anchor-placement` angepasst und grün. Geprüft: `typecheck`, `eslint src/renderer/src` (0 Fehler; `max-lines`-Warnungen unverändert), Lint-Tests anker-mit-rueckfall, luecken-der-regeln, gestaltung. Nicht geprüft: vollständiges `npm run lint` (wegen Speicher abgebrochen), `npm run check`, E2E (das Verhalten im Browser ohne Anchor Positioning ist nur über den Unit-Test belegt; Chromium kennt Anchor Positioning, dort läuft der Rückfall nie).
+- 2026-12-10, Koordinator, Abschluss Welle 5: alle Kriterien erfüllt; nach dem Review meldet die Regel Templates mit mehreren Ausdrücken nicht mehr (Lint-Test ergänzt), und sie gilt für `src/renderer/**` (mit eigenem Ort griff eine Zeile fälschlich in App.vue). In die Prüfspalte.

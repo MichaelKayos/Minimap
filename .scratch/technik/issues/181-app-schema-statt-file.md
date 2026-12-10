@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 181: Die Oberfläche über `app://` statt `file://`
 
 **What to build:** Die Oberfläche über `app://` statt `file://`.
@@ -16,9 +19,9 @@ Bezug: Ausblick 4.1; Review 8.1. **Was:** `protocol.handle` für ein eigenes Sch
 
 ## Abnahmekriterien
 
-- [ ] E2E aller Stufen grün; ein Fall prüft, dass `app://…/../` nichts ausliefert.
-- [ ] Die Paketprüfung (`scripts/package/check-package.mjs`) liest die neue Fuse.
-- [ ] Bilder und Vorschauen laden weiter (`08-vorschau-und-canvas`).
+- [x] E2E aller Stufen grün; ein Fall prüft, dass `app://…/../` nichts ausliefert.
+- [x] Die Paketprüfung (`scripts/package/check-package.mjs`) liest die neue Fuse.
+- [x] Bilder und Vorschauen laden weiter (`08-vorschau-und-canvas`).
 
 ## Comments
 
@@ -36,3 +39,4 @@ Bezug: Ausblick 4.1; Review 8.1. **Was:** `protocol.handle` für ein eigenes Sch
   - Paketprüfung: `tests/unit/scripts/fuses.test.ts` prüft das Auswerten der Ausgabe von `electron-fuses read` und den Eintrag in `electron-builder.yml`. Nicht geprüft ist das an einem gebauten Paket, weil `check:full` nicht lief.
   - Bilder und Vorschauen: 08 ist grün (6/6), ebenso 10 mit SVG (2/2). Bilder kommen über `blob:` und sind von der Änderung nicht berührt.
 - **Geprüft:** `typecheck`, `format:check`, `check:fast`, die gezielten Unit-Tests (`app-protocol`, `app-page`, `windows`, `fuses`), der Lint-Test `pfade-im-buendel`, `build:e2e`. **Nicht geprüft:** `npm run check`, die volle E2E-Suite, das Paket, macOS (technik/184) und der Dev-Modus von Hand.
+- 2026-12-10, Koordinator, Abschluss Welle 5: alle Kriterien erfüllt; `npm run check` und die volle E2E-Suite (146 Fälle) grün auf dem Endstand der Welle (d0f3b42e), Fall 23 dabei. In die Prüfspalte.
