@@ -2193,6 +2193,166 @@
       }
     },
     {
+      "note": "nach /clear wartet das neue Terminal auch, wenn das alte schon vor dem ID-Wechsel getrennt wurde (terminal/28)",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "alt",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "cleared",
+            "sessionId": "alt",
+            "movedTo": "neu"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        }
+      ],
+      "left": {
+        "attached": [
+          "neu"
+        ],
+        "ending": []
+      }
+    },
+    {
       "note": "nach /clear, die neue ID ist schon offen (ihr Anhängen läuft): Der Hauptprozess meldet den Wechsel (cleared, aus clearedFrom); das alte attach endet, bevor das neue startet. Die Meldung der Kachel danach ändert nichts (terminal/32).",
       "steps": [
         {
