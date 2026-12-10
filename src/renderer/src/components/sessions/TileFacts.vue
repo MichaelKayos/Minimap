@@ -86,7 +86,8 @@ const t = useMessages()
   white-space: nowrap;
 }
 
-.with-worktree .status-word::before {
+/* Ohne Statuswort auch kein Punkt, wie ohne Worktree: Die Farbe steht nie allein. */
+.with-worktree .status-word:not(.empty)::before {
   display: inline-block;
   margin-inline-end: 5px;
   vertical-align: 1px;
