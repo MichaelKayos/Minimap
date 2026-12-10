@@ -8,6 +8,7 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { fileReasonText } from '../../../../shared/file-problem'
 import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
@@ -108,6 +109,13 @@ const configured = computed(() => configuredPlan(plan.value))
 const notice = computed(() => configuredNotice(plan.value, result.value))
 const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
+/** Der Satz zum Fehler: ein Grund des Datei-Ports übersetzt (technik/164), sonst der Text des Fehlers. */
+const failureText = computed(() => {
+  const found = failure.value
+  if (!found) return ''
+  const detail = found.fileReason ? fileReasonText(found.fileReason, t.value.failures.file) : found.message
+  return t.value.setup.dialog.failed(found.path, found.reason, detail)
+})
 const canSubmit = computed(() =>
   canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value })
 )
@@ -193,7 +201,7 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 
       <div v-if="failure" class="outcome failed">
         <!-- Nur der Grund ist eine Meldung; die Liste danach liest man selbst. -->
-        <p class="error" role="alert">{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
+        <p class="error" role="alert">{{ failureText }}</p>
         <p>{{ createdBefore }}</p>
         <CreatedPaths v-if="failure.created.length" :paths="failure.created" />
         <p>{{ t.setup.dialog.retry }}</p>

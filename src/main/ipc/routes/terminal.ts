@@ -17,6 +17,7 @@ import { undisturbedByStop } from '../../quit/stop'
 import {
   attachStarting,
   attachTerminal,
+  detachTerminal,
   resizeTerminal,
   terminalOwner,
   terminalsEnded,
@@ -26,8 +27,9 @@ import {
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'
-import type { Disposable, ScopeOf, WindowScope } from '../../page/window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf, WindowScope } from '../../page/window-scope'
+import { disposeAll } from '../../lifecycle/dispose-all'
 
 /**
  * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
@@ -64,7 +66,11 @@ async function attach(
   // Der Seitenaufruf, der fragt: Lädt die Seite beim Warten neu, ist er zu Ende (terminal/23).
   const scope = dependencies.scopeOf(asking)
   try {
-    const started = await mayAttach(sessionId, asking)
+    const started = await mayAttach(
+      sessionId,
+      asking,
+      asking.isDestroyed() ? undefined : dependencies.registry.environmentOf(asking)?.path
+    )
     if (!started) return false
     const claim = await resumeClaimFor(sessionId, asking)
     if (!claim) return false
@@ -147,15 +153,21 @@ export interface TerminalDependencies {
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
-  return disposeAll([
-    router.handle(terminal.showElsewhere, (sessionId, sender) =>
-      showTerminalElsewhere(sessionId, sender, dependencies)
-    ),
-    router.handle(terminal.attach, ({ sessionId, size }, sender) =>
-      timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
-    ),
-    router.on(terminal.write, ({ sessionId, data }, sender) => writeTerminal(sessionId, data, sender)),
-    router.on(terminal.resize, ({ sessionId, size }, sender) => resizeTerminal(sessionId, size, sender)),
-    router.on(terminal.sendScreen, ({ requestId, screen }, sender) => terminalScreenReceived(requestId, screen, sender))
-  ])
+  return disposeAll(
+    [
+      router.handle(terminal.showElsewhere, (sessionId, sender) =>
+        showTerminalElsewhere(sessionId, sender, dependencies)
+      ),
+      router.handle(terminal.attach, ({ sessionId, size }, sender) =>
+        timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
+      ),
+      router.on(terminal.write, ({ sessionId, data }, sender) => writeTerminal(sessionId, data, sender)),
+      router.on(terminal.resize, ({ sessionId, size }, sender) => resizeTerminal(sessionId, size, sender)),
+      router.on(terminal.detach, ({ sessionId, movedTo }, sender) => detachTerminal(sessionId, sender, movedTo)),
+      router.on(terminal.sendScreen, ({ requestId, screen }, sender) =>
+        terminalScreenReceived(requestId, screen, sender)
+      )
+    ],
+    dependencies.log
+  )
 }

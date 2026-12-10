@@ -32,7 +32,8 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
       transcriptChanged = changed
       return transcripts
     },
-    watchDesktopArchive: async () => archive
+    watchDesktopArchive: async () => archive,
+    watchJobs: async () => ({ close: vi.fn() })
   } as unknown as ClaudeData
   const sessions = createSessions({
     // Unter Windows gibt es auch den Zeitgeber für die Titel.
@@ -40,7 +41,8 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
     cli: { listAgents },
     data,
     appData: { read: () => undefined, setKey: vi.fn() } as unknown as AppData,
-    registry: { startPage: () => null, environmentPages, showAttention: vi.fn() },
+    registry: { startPage: () => null, environmentPages, showAttention: vi.fn(), focusedPage: () => null },
+    onFocus: () => ({ dispose: vi.fn() }),
     isAttached: () => false,
     isStopping: () => false,
     recentEnvironments: () => [],

@@ -10,11 +10,14 @@ import {
   type LifecycleEvent
 } from '../../../../src/shared/terminal/terminal-lifecycle'
 
-/** Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend. */
+/**
+ * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.
+ * Ein Terminal, das nach `/clear` zur neuen ID zog, zählt für beide IDs (terminal/28).
+ */
 function processesPerSession(state: Lifecycle): Record<string, number> {
   const sessions = new Set([
     ...Object.keys(state.attached),
-    ...Object.values(state.ending).map(({ sessionId }) => sessionId)
+    ...Object.values(state.ending).flatMap(({ sessionId, movedTo }) => [sessionId, ...(movedTo ? [movedTo] : [])])
   ])
   return Object.fromEntries(
     [...sessions].map((sessionId) => [
@@ -25,7 +28,7 @@ function processesPerSession(state: Lifecycle): Record<string, number> {
 }
 
 describe('Lebenszyklus der Terminals (fixtures/terminal-lifecycle)', () => {
-  it.each(table.cases)('$note', ({ steps }) => {
+  it.each(table.cases)('$note', ({ steps, left }) => {
     let state = noTerminals
     steps.forEach(({ event, effects }, index) => {
       const step = next(state, event as LifecycleEvent)
@@ -35,6 +38,11 @@ describe('Lebenszyklus der Terminals (fixtures/terminal-lifecycle)', () => {
         expect(count, `${table.invariant} (Schritt ${index + 1})`).toBeLessThanOrEqual(1)
       }
     })
+    // Was danach noch bekannt ist, wo der Fall es nennt: kein Eintrag bleibt zurück.
+    if (left) {
+      const known = { attached: Object.keys(state.attached), ending: Object.keys(state.ending) }
+      expect('starts' in left ? { ...known, starts: Object.keys(state.starts) } : known).toEqual(left)
+    }
   })
 })
 

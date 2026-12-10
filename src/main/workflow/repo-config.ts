@@ -6,6 +6,7 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
+import type { FileProblem } from '../../shared/file-problem'
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { configText, parsedJson, parseRepoConfig } from '../../shared/workflow/repo-config'
@@ -58,7 +59,7 @@ type RepoWriteResult =
   /** Beim Anlegen: Es gibt sie schon. */
   | { kind: 'exists' }
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /**
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das

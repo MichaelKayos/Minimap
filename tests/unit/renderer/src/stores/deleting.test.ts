@@ -104,7 +104,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
 
 describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/24)', () => {
   /** Das Ergebnis des Hauptprozesses je Pfad, solange es nicht „deleted“ ist. */
-  function outcomes(result: (path: string, permanent: boolean) => string, reason = 'EACCES: permission denied'): void {
+  function outcomes(result: (path: string, permanent: boolean) => string, reason = 'denied'): void {
     api.explorer.delete.mockImplementation(({ paths, permanent }: { paths: string[]; permanent: boolean }) =>
       Promise.resolve(paths.map((path) => ({ path, result: result(path, permanent), reason })))
     )
@@ -163,7 +163,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     expect(await run).toEqual([])
     expect(notices.notice).toEqual({
       text: 'Ein Eintrag ließ sich nicht löschen.',
-      detail: '.minimap: EACCES: permission denied'
+      detail: '.minimap: Dafür fehlen die Rechte.'
     })
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
   })
@@ -184,16 +184,18 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
 })
 
 describe('Ergebnis des Löschens (dateien/24)', () => {
-  type Outcome = { path: string; result: string; reason?: string }
+  type Outcome = { path: string; result: string; reason?: string; leftAs?: string }
   /** Antwortet je Pfad mit dem Ergebnis aus `trash` bzw. `permanent`; sonst „gelöscht“. */
   function answers(trash: Record<string, string>, permanent: Record<string, string> = {}): void {
     api.explorer.delete.mockImplementation(({ paths, permanent: final }: { paths: string[]; permanent: boolean }) =>
       Promise.resolve(
         paths.map((path): Outcome => {
           const result = (final ? permanent : trash)[path] ?? 'deleted'
-          return result === 'failed' || result === 'no-trash'
-            ? { path, result, reason: `Grund ${path}` }
-            : { path, result }
+          if (result !== 'failed') return { path, result }
+          // Der Grund des Ports als Daten (technik/164); bei c.md blieb die Probe liegen.
+          return path === 'c.md'
+            ? { path, result, reason: 'locked', leftAs: '.c.md.probe' }
+            : { path, result, reason: 'locked' }
         })
       )
     )
@@ -218,7 +220,8 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
     expect(notices.notice).toEqual({
       text: '2 Einträge ließen sich nicht löschen.',
-      detail: 'c.md: Grund c.md\nd.md: liegt außerhalb des Ordners'
+      detail:
+        'c.md: Ein anderes Programm hält die Datei. Er liegt jetzt unter dem Namen „.c.md.probe“.\nd.md: liegt außerhalb des Ordners'
     })
     expect(mainView.activeFile).toBeUndefined()
   })
@@ -235,7 +238,9 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     ask.resolve('delete')
     expect(await run).toEqual(['d.md', 'a.md'])
     expect(api.explorer.delete).toHaveBeenLastCalledWith({ paths: ['a.md', 'b.md'], permanent: true })
-    expect(notices.notice?.detail).toBe('c.md: Grund c.md\nb.md: Grund b.md')
+    expect(notices.notice?.detail).toBe(
+      'c.md: Ein anderes Programm hält die Datei. Er liegt jetzt unter dem Namen „.c.md.probe“.\nb.md: Ein anderes Programm hält die Datei.'
+    )
   })
 
   it('löscht ohne Zustimmung zum endgültigen Löschen nur, was in den Papierkorb ging, und meldet nichts', async () => {
@@ -252,7 +257,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     answers({ 'a.md': 'no-trash', 'd.md': 'deleted' })
     api.explorer.delete.mockImplementationOnce(({ paths }: { paths: string[] }) =>
       Promise.resolve(
-        paths.map((path) => (path === 'a.md' ? { path, result: 'no-trash', reason: 'x' } : { path, result: 'deleted' }))
+        paths.map((path) => (path === 'a.md' ? { path, result: 'no-trash' } : { path, result: 'deleted' }))
       )
     )
     api.explorer.delete.mockImplementationOnce(() => Promise.reject(new Error('weg')))

@@ -193,9 +193,9 @@ describe('Epic löschen', () => {
 
   it('bleibt offen, wenn der Eintrag nicht entfernt werden konnte, und fasst keine spec.md an', async () => {
     const { wrapper, api, workflow } = mountDialog({ kind: 'delete', id: 'welt' })
-    api.workflow.saveConfig.mockResolvedValue({ kind: 'failed', message: 'Platte voll' })
+    api.workflow.saveConfig.mockResolvedValue({ kind: 'failed', reason: 'no-space', entry: '.minimap/workflow.json' })
     await send(wrapper)
-    expect(wrapper.get('.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.error').text()).toContain('.minimap/workflow.json: Es ist kein Speicherplatz mehr frei.')
     expect(api.workflow.assignEpic).not.toHaveBeenCalled()
     expect(workflow.epicDialog).toEqual({ kind: 'delete', id: 'welt' })
     wrapper.unmount()

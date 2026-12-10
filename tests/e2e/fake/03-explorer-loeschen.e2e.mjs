@@ -1,4 +1,4 @@
-import { access, mkdir, rm, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, open, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canvasPlan, liveFilename } from '../fixtures/fixtures.mjs'
 import {
@@ -27,6 +27,21 @@ import {
   capture
 } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
+
+/**
+ * Hält `folder` an seinem Platz, bis die zurückgegebene Funktion es freigibt:
+ * Papierkorb und Probe des Datei-Ports scheitern daran. Unter Windows hält eine
+ * offene Datei darin den Ordner, sonst fehlen im Ordner darüber die Rechte.
+ */
+async function pinned(folder) {
+  if (process.platform === 'win32') {
+    const handle = await open(join(folder, 'test.json'), 'r')
+    return () => handle.close()
+  }
+  const { mode } = await stat(project)
+  await chmod(project, 0o555)
+  return () => chmod(project, mode)
+}
 
 nordlicht(({ openProject }) => {
   test('aktualisiert den Explorer und öffnet den Dialog für eine neue Session', async () => {
@@ -241,6 +256,7 @@ nordlicht(({ openProject }) => {
       await expect(dialog()).toBeVisible()
     }
     let trash
+    let unpin
     try {
       await openProject()
       // Ein aufgeklappter Ordner, eine Datei darin offen: eine Rückfrage, die sie nennt, keine zweite.
@@ -307,7 +323,10 @@ nordlicht(({ openProject }) => {
       expect(await onDisk(single)).toBe(false)
 
       // Andere Fehler: ein Hinweis, der den Eintrag und den Grund nennt; nichts wird endgültig gelöscht.
+      // Den Grund liefert die Probe des Datei-Ports, nicht die Meldung des Papierkorbs (technik/164):
+      // `.minimap` lässt sich wirklich nicht bewegen.
       await trash.rejectWith('EACCES: permission denied')
+      unpin = await pinned(settings)
       await deleteVia('.minimap')
       // Heikle Ordner an der Wurzel: eigene Warnung, „Abbrechen“ vorgewählt.
       await expect(find('#ask-warning', dialog())).toContainText('„.minimap“', innerText)
@@ -315,10 +334,15 @@ nordlicht(({ openProject }) => {
       await find('button=Löschen', dialog()).click()
       const notice = find('.window-notice')
       await expect(notice).toContainText('Ein Eintrag ließ sich nicht löschen.', innerText)
-      await expect(find('.notice-detail', notice)).toHaveText('.minimap: EACCES: permission denied', innerText)
+      await expect(find('.notice-detail', notice)).toHaveText(
+        /^\.minimap: (Dafür fehlen die Rechte\.|Ein anderes Programm hält die Datei\.)$/,
+        innerText
+      )
+      await expect(find('.notice-detail', notice)).not.toContainText('EACCES', innerText)
       await expect(dialog()).not.toBeAttached()
       expect(await onDisk(join(settings, 'test.json'))).toBe(true)
     } finally {
+      await unpin?.()
       await trash?.restore()
       await restoreMenus()
       await rm(folder, { recursive: true, force: true })

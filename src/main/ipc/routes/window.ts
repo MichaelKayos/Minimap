@@ -18,7 +18,5 @@ export function environmentPathIn(
 }
 
 export function reportSessionProgress(window: Page, progress: SessionProgress): void {
-  if (Number.isSafeInteger(progress.requestId) && !window.isDestroyed()) {
-    publish(window, sessions.progress, progress)
-  }
+  if (Number.isSafeInteger(progress.requestId)) publish(window, sessions.progress, progress)
 }

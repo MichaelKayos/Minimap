@@ -4,7 +4,7 @@ import { workflow } from '../../../../../src/shared/contract/workflow'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
+import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
 import type { AppData } from '../../../../../src/main/ports/app-data'
 import type { Page } from '../../../../../src/main/ports/page'
 import { memoryFiles } from '../../../../fakes/memory-files'
@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
   lists: { repo: [] as unknown[], local: [] as unknown[], invalid: [] as unknown[] },
   states: [] as unknown[],
   templatesListener: undefined as undefined | ((environmentPath: string, contents: unknown) => void),
-  localFolder: undefined as string | undefined
+  localFolder: undefined as string | undefined,
+  configListener: undefined as undefined | ((environmentPath: string, contents: unknown) => void),
+  /** Wie oft die Zuhörer freigegeben wurden. */
+  released: 0
 }))
 
 const mocks = vi.hoisted(() => ({
@@ -65,10 +68,14 @@ vi.mock('../../../../../src/main/workflow/templates', () => ({
   planBuiltinTemplates: vi.fn()
 }))
 vi.mock('../../../../../src/main/workflow/watch', () => ({
-  onRepoConfigChange: vi.fn(),
+  onRepoConfigChange: (listener: (environmentPath: string, contents: unknown) => void) => {
+    state.configListener = listener
+    return { dispose: () => void state.released++ }
+  },
   onTemplatesChange: (folder: string, listener: (environmentPath: string, contents: unknown) => void) => {
     state.localFolder = folder
     state.templatesListener = listener
+    return { dispose: () => void state.released++ }
   },
   refreshWorkflow: vi.fn(),
   showWorkflow: mocks.showWorkflow
@@ -119,6 +126,8 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
   contents.send.mock.calls.filter(([channel]) => channel === entry.channel).map(([, value]) => value)
 
+let following: { dispose(): void }
+
 beforeEach(() => {
   vi.clearAllMocks()
   handlers.clear()
@@ -128,6 +137,8 @@ beforeEach(() => {
   }
   state.windows = [windowOf('/ost', ost), windowOf('/ost', ost2), windowOf('/west', west)]
   state.templatesListener = undefined
+  state.configListener = undefined
+  state.released = 0
   mocks.readTemplateLists.mockImplementation((_files: unknown, path: string) =>
     Promise.resolve({ repo: [], local: [], invalid: [], path })
   )
@@ -135,24 +146,24 @@ beforeEach(() => {
     handlers.set(entry.channel, handler)
     return { dispose() {} }
   }
-  routeWorkflow(
-    { handle: register, on: register } as unknown as AppRouter,
-    {
-      files,
-      appData: {} as AppData,
-      appFiles: { file: (name: string) => `/profil/${name}` },
-      registry: {
-        // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
-        environmentOf: (sender: { environment?: string }) =>
-          sender.environment ? { path: sender.environment, name: '' } : null,
-        environmentPages: () =>
-          state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
-      },
-      backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
-      preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
-      log: mocks.log
-    } as unknown as WorkflowParts
-  )
+  const parts = {
+    files,
+    appData: {} as AppData,
+    appFiles: { file: (name: string) => `/profil/${name}` },
+    registry: {
+      // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
+      environmentOf: (sender: { environment?: string }) =>
+        sender.environment ? { path: sender.environment, name: '' } : null,
+      environmentPages: () =>
+        state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
+    },
+    backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
+    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
+    log: mocks.log
+  } as unknown as WorkflowParts
+  routeWorkflow({ handle: register, on: register } as unknown as AppRouter, parts)
+  // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
+  following = followWorkflow(parts)
 })
 
 describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
@@ -323,5 +334,46 @@ describe('Wächter der Vorlagen (Änderung von außen)', () => {
     state.templatesListener!('/ost', ost)
     await vi.waitFor(() => expect(mocks.log.error).toHaveBeenCalledWith('Vorlagen lesen', expect.any(Error)))
     expect(ost.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('Zuhörer des Boards (technik/165)', () => {
+  it('entstehen nicht in den Routen: routeWorkflow allein meldet nichts an', () => {
+    state.templatesListener = undefined
+    state.configListener = undefined
+    routeWorkflow(
+      { handle: () => ({ dispose() {} }), on: () => ({ dispose() {} }) } as unknown as AppRouter,
+      {
+        files,
+        appData: {} as AppData,
+        appFiles: { file: (name: string) => name },
+        registry: { environmentOf: () => null, environmentPages: () => [] },
+        log: mocks.log
+      } as unknown as WorkflowParts
+    )
+    expect(state.templatesListener).toBeUndefined()
+    expect(state.configListener).toBeUndefined()
+  })
+
+  it('werden mit dispose() beide freigegeben', () => {
+    expect(state.released).toBe(0)
+    following.dispose()
+    expect(state.released).toBe(2)
+  })
+
+  it('protokolliert eine Ablehnung beim Lesen der Konfiguration, statt sie offen zu lassen', async () => {
+    mocks.workflowConfigState.mockRejectedValue(new Error('kaputt'))
+    state.configListener!('/ost', ost)
+    await vi.waitFor(() =>
+      expect(mocks.log.error).toHaveBeenCalledWith('Konfiguration des Boards lesen', expect.any(Error))
+    )
+    expect(ost.send).not.toHaveBeenCalled()
+  })
+
+  it('melden bei geänderter Konfiguration den neuen Stand dem Fenster', async () => {
+    const after = config('repo')
+    mocks.workflowConfigState.mockResolvedValue(after)
+    state.configListener!('/ost', ost)
+    await vi.waitFor(() => expect(sentTo(ost, workflow.configChanged)).toEqual([after]))
   })
 })

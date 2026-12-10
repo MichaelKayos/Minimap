@@ -1,5 +1,6 @@
 /** Liest und schreibt die Datei einer Canvas. */
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
+import { fileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
@@ -36,10 +37,10 @@ export async function readCanvas(
   }
 }
 
-function failed(reason: FileReason, entry: string): CanvasSaveResult {
-  const shown = reason === 'missing' || reason === 'outside' || reason === 'locked' ? reason : 'unreadable'
-  return { kind: 'failed', reason: shown, message: `${reason}: ${entry}` }
-}
+const failed = (reason: FileReason, entry: string): CanvasSaveResult => ({
+  kind: 'failed',
+  ...fileProblem(reason, entry)
+})
 
 /**
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
@@ -57,7 +58,7 @@ export async function saveCanvas(
   text: string,
   create: boolean
 ): Promise<CanvasSaveResult> {
-  if (typeof entry !== 'string') return { kind: 'failed', reason: 'missing', message: 'missing: no path' }
+  if (typeof entry !== 'string') return failed('missing', '')
   const written = await files.writeText(environmentPath, entry, text, { version: baseHash })
   if ('version' in written) return { kind: 'saved', hash: written.version }
   if (written.reason !== 'changed') return failed(written.reason, entry)

@@ -14,10 +14,11 @@ import type { SidebarWidth } from '../../sidebar/sidebar-width'
 import type { SidebarTabs } from '../../sidebar/sidebar-tabs'
 import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../windows/window-guards'
 import type { AppRouter } from '../sender'
-import { WindowPart, type Disposable, type WindowScopes } from '../../page/window-scope'
+import type { Disposable } from '../../ports/disposable'
+import { WindowPart, type WindowScopes } from '../../page/window-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import { missingFiles, missingPaths, type LayoutStore, type LayoutWriter } from '../../windows/layout-store'
-import { disposeAll } from './dispose-all'
+import { disposeAll } from '../../lifecycle/dispose-all'
 
 /**
  * Was nur die Fenster von Electron können: die Startseite öffnen und das
@@ -46,7 +47,7 @@ export interface AppRouteDependencies {
   /** Ob die Dateien einer gemerkten Anordnung noch da sind. */
   files: Pick<EnvironmentFiles, 'kind'>
   /** Das Protokoll des Prozesses; dort landen auch die Fehler der Oberfläche (A15). */
-  log: Pick<FolderLog, 'info' | 'uiError'>
+  log: Pick<FolderLog, 'error' | 'info' | 'uiError'>
   /** Schreibt die Zeile `start` (technik/151). */
   startReport: Pick<StartReporter, 'rendered'>
 }
@@ -61,44 +62,47 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   const layoutWriters = new WindowPart<LayoutWriter>()
   const { layouts, files } = dependencies
 
-  return disposeAll([
-    router.handle(app.claudeStatus, () => claude.status()),
-    router.handle(app.recheckClaude, () => claude.recheck()),
-    router.handle(app.environment, (_input, sender) => registry.environmentOf(sender)),
-    router.handle(app.showStartPage, () => windows.showStartPage()),
-    router.handle(app.language, () => language.chosenLanguage()),
-    router.handle(app.sidebarWidth, () => sidebarWidth.sidebarWidth() ?? null),
-    router.on(app.setSidebarWidth, (width) => sidebarWidth.setSidebarWidth(width)),
-    router.handle(app.sidebarCollapsed, () => sidebarCollapsed.sidebarCollapsed()),
-    router.on(app.setSidebarCollapsed, (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed)),
-    router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
-    router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
-    router.handle(app.layout, async (_input, sender) => {
-      const environment = registry.environmentOf(sender)
-      const layout = environment && layouts.remembered(environment.path)
-      return environment && layout ? { layout, missing: await missingFiles(files, environment.path, layout) } : null
-    }),
-    router.handle(app.missingFiles, (paths, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? missingPaths(files, environment.path, paths) : [...paths]
-    }),
-    router.on(app.setLayout, (layout, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (environment)
-        layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer()).set(environment.path, layout)
-    }),
-    router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
-    router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
-    router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
-    router.on(app.openExternal, ({ url }, sender) =>
-      openOutside(
-        url,
-        (address) => void shell.openUrl(address),
-        () => linksOf(sender).take(Date.now()).allowed
-      )
-    ),
-    router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
-    router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),
-    router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
-  ])
+  return disposeAll(
+    [
+      router.handle(app.claudeStatus, () => claude.status()),
+      router.handle(app.recheckClaude, () => claude.recheck()),
+      router.handle(app.environment, (_input, sender) => registry.environmentOf(sender)),
+      router.handle(app.showStartPage, () => windows.showStartPage()),
+      router.handle(app.language, () => language.chosenLanguage()),
+      router.handle(app.sidebarWidth, () => sidebarWidth.sidebarWidth() ?? null),
+      router.on(app.setSidebarWidth, (width) => sidebarWidth.setSidebarWidth(width)),
+      router.handle(app.sidebarCollapsed, () => sidebarCollapsed.sidebarCollapsed()),
+      router.on(app.setSidebarCollapsed, (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed)),
+      router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
+      router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
+      router.handle(app.layout, async (_input, sender) => {
+        const environment = registry.environmentOf(sender)
+        const layout = environment && layouts.remembered(environment.path)
+        return environment && layout ? { layout, missing: await missingFiles(files, environment.path, layout) } : null
+      }),
+      router.handle(app.missingFiles, (paths, sender) => {
+        const environment = registry.environmentOf(sender)
+        return environment ? missingPaths(files, environment.path, paths) : [...paths]
+      }),
+      router.on(app.setLayout, (layout, sender) => {
+        const environment = registry.environmentOf(sender)
+        if (environment)
+          layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer()).set(environment.path, layout)
+      }),
+      router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
+      router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
+      router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
+      router.on(app.openExternal, ({ url }, sender) =>
+        openOutside(
+          url,
+          (address) => void shell.openUrl(address),
+          () => linksOf(sender).take(Date.now()).allowed
+        )
+      ),
+      router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
+      router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),
+      router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
+    ],
+    dependencies.log
+  )
 }

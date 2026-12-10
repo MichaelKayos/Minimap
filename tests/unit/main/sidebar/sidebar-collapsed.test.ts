@@ -34,7 +34,7 @@ describe('Seitenleiste eingeklappt merken (app-rahmen/31)', () => {
     writeFileSync(file, JSON.stringify({ anderes: 1 }))
     const first = await fresh()
     first.setSidebarCollapsed(true)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ anderes: 1, sidebarCollapsed: true })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, anderes: 1, sidebarCollapsed: true })
     expect(electron.sent).toEqual([true])
     const second = await fresh()
     expect(second.sidebarCollapsed()).toBe(true)

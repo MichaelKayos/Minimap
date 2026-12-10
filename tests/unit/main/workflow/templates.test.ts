@@ -241,6 +241,25 @@ describe('Vorlagen schreiben', () => {
   })
 })
 
+describe('deleteTemplate unter Wettlauf', () => {
+  it('löscht nicht, wenn ein anderes Programm die Vorlage nach dem Lesen ändert', async () => {
+    const store = { origin: 'repo' as const, environmentPath: environment }
+    const text = serializeTemplate(content('Weg'))
+    await putRepo('rennen.md', text)
+    const path = join(repoTemplatesFolder(environment), 'rennen.md')
+    // Zwischen Prüfen und Löschen schreibt jemand anders.
+    const racing = {
+      ...environmentFiles,
+      remove: async (...args: Parameters<typeof environmentFiles.remove>) => {
+        await writeFile(path, 'von außen')
+        return environmentFiles.remove(...args)
+      }
+    }
+    expect(await deleteTemplate(racing, store, 'rennen', sha256OfText(text))).toEqual({ kind: 'changed' })
+    expect(await readFile(path, 'utf8')).toBe('von außen')
+  })
+})
+
 describe('Vorlagen-Ordner beobachten', () => {
   const timing = { collectMs: 30 }
   const watcher = chokidarFileWatcher({ checkMs: 100 })

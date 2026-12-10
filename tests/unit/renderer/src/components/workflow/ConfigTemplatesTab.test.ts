@@ -389,12 +389,16 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
 
   it('zeigt, was nicht gespeichert werden konnte, und lässt den Entwurf stehen', async () => {
     const { wrapper, api } = mountTab(eigene)
-    api.workflow.saveTemplate.mockResolvedValueOnce({ kind: 'failed', message: 'Platte voll' })
+    api.workflow.saveTemplate.mockResolvedValueOnce({
+      kind: 'failed',
+      reason: 'no-space',
+      entry: '.minimap/templates/b.md'
+    })
     await itemNamed(wrapper, 'B').trigger('click')
     await prompt(wrapper).setValue('Geändert')
     await wrapper.vm.save()
     await settle()
-    expect(wrapper.get('.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.error').text()).toContain('Es ist kein Speicherplatz mehr frei.')
     expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Geändert')
     wrapper.unmount()
   })

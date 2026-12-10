@@ -4,6 +4,7 @@
  * erst), was das Ergebnis des Hauptprozesses für den Dialog heißt und wie die
  * Anfragen aussehen.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName } from '../../../../shared/workflow/paths'
@@ -82,7 +83,7 @@ type FeatureFailure =
 
 export function featureFailure(result: Exclude<CreateResult, { kind: 'created' }>): FeatureFailure {
   if (result.kind === 'exists') return { kind: 'exists' }
-  if (result.kind === 'failed') return { kind: 'partial', message: result.message, created: result.created }
+  if (result.kind === 'failed') return { kind: 'partial', message: fileProblemMessage(result), created: result.created }
   if (result.reason === 'reserved') return { kind: 'reserved' }
   return result.reason === 'root' ? { kind: 'invalidRoot' } : { kind: 'invalidName' }
 }

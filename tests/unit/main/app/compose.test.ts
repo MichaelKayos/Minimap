@@ -42,7 +42,8 @@ vi.mock('electron', async () => {
     },
     utilityProcess: {
       fork: () => {
-        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new Emitter() })
+        const kill = vi.fn(() => void started.order.push('pty.helfer.ende'))
+        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill, stderr: new Emitter() })
         host.helpers.push(helper)
         return helper
       }
@@ -268,6 +269,8 @@ describe('compose', () => {
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
+      'hülle.on:query-session-end',
+      'hülle.on:session-end',
       'hülle.on:second-instance',
       'hülle.on:window-all-closed',
       'hülle.bereit',
@@ -290,7 +293,7 @@ describe('compose', () => {
     const composed = compose(parts(), shell)
     await settle()
     expect(registered().ipc).toBeGreaterThan(0)
-    expect(registered().events).toHaveLength(7)
+    expect(registered().events).toHaveLength(9)
     expect(registered().events).toContain('browser-window-focus')
     expect(registered().permissions).toBe(1)
     expect(registered().attachments).toBe(1)
@@ -356,6 +359,32 @@ describe('compose', () => {
     expect(host.helpers).toHaveLength(1)
   })
 
+  it('gibt nach dem Beenden jede Ressource frei, die own() bekommen hat: erst die Bereiche der Fenster, dann den PTY-Port (technik/163)', async () => {
+    const before = processListeners()
+    const { shell, spy, emit, registered } = fakeShell()
+    compose(parts('win32'), shell)
+    await settle()
+    const [helper] = host.helpers
+    // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
+    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    emit('web-contents-created', {}, page)
+    host.scopes!.scopeOf(page).own({ dispose: () => void started.order.push('bereich.terminal') })
+    started.order.length = 0
+
+    // Wie Electron: `before-quit`, dann `will-quit`. Keine Umgebung offen: keine Rückfrage (app-rahmen/37).
+    const passed = vi.fn()
+    emit('before-quit', { preventDefault: passed })
+    emit('will-quit', { preventDefault: passed })
+
+    expect(passed).not.toHaveBeenCalled()
+    expect(spy.quit).not.toHaveBeenCalled()
+    expect(started.order).toEqual(['bereich.terminal', 'pty.helfer.ende'])
+    expect(helper!.kill).toHaveBeenCalledOnce()
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(host.languageListeners).toBe(0)
+    expect(processListeners()).toBe(before)
+  })
+
   it('meldet nach einem Abbau vor „bereit“ nichts mehr an', async () => {
     let ready = (): void => {}
     const { shell, registered } = fakeShell({ ready: new Promise<void>((resolve) => (ready = resolve)) })
@@ -401,6 +430,60 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(1)
     expect(printed).toHaveBeenCalledWith('Start der App:', expect.any(Error))
     printed.mockRestore()
+    composed.dispose()
+  })
+
+  it('ein Fehler im Zusammenbau vor „bereit“ endet mit Meldung, Abbau und exit(1) (app-rahmen/37)', async () => {
+    const before = processListeners()
+    const host = parts()
+    const { shell, spy, registered } = fakeShell()
+    spy.useDarkTheme.mockImplementation(() => {
+      throw new Error('Thema kaputt')
+    })
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(() => compose(host, shell)).not.toThrow()
+    await settle()
+
+    expect(host.system.dialog.fatal).toHaveBeenCalledWith(
+      'Minimap konnte nicht starten.',
+      expect.stringContaining('Thema kaputt')
+    )
+    expect(spy.exit).toHaveBeenCalledWith(1)
+    expect(printed).toHaveBeenCalledWith('Start der App:', new Error('Thema kaputt'))
+    // Abgebaut, was schon angemeldet war; kein Fenster entsteht.
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(processListeners()).toBe(before)
+    expect(started.order).not.toContain('fenster.start')
+    printed.mockRestore()
+  })
+
+  it('auch ein Fehler vor dem Protokoll endet mit exit(1), der Fehler steht auf der Konsole (app-rahmen/37)', () => {
+    const { shell, spy } = fakeShell()
+    spy.info.mockImplementation(() => {
+      throw new Error('kein Profil')
+    })
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    expect(() => compose(parts(), shell)).not.toThrow()
+
+    expect(spy.exit).toHaveBeenCalledWith(1)
+    expect(printed).toHaveBeenCalledWith('Start der App:', new Error('kein Profil'))
+    printed.mockRestore()
+  })
+
+  it('öffnet kein Fenster, solange das Beenden läuft: second-instance und activate bleiben still (app-rahmen/37)', async () => {
+    const { shell, emit } = fakeShell()
+    const composed = compose(parts(), shell)
+    await settle()
+    started.order.length = 0
+
+    // Beschlossen: Electron schließt jetzt die Fenster, `will-quit` steht noch aus.
+    emit('before-quit', { preventDefault: vi.fn() })
+    emit('second-instance')
+    emit('activate')
+
+    expect(started.order).toEqual([])
     composed.dispose()
   })
 

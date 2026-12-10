@@ -17,7 +17,8 @@ import type { PaneId } from '../../shared/pane'
 import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
 import type { Logger } from '../ports/logger'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei. */

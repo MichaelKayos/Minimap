@@ -81,14 +81,12 @@ describe('layouts.json (app-rahmen/43)', () => {
     expect(store.remembered(environment)).toBeUndefined()
   })
 
-  it('übergeht eine kaputte Datei, eine neuere oder unbekannte Fassung und einen kaputten Eintrag, ohne Meldung', () => {
+  it('übergeht eine kaputte Datei und einen kaputten Eintrag, ohne Meldung; ohne version gilt Fassung 1 (dateien/29)', () => {
     const store = createLayoutStore(data, log)
     writeFileSync(file, '{ kaputt')
     expect(store.remembered(environment)).toBeUndefined()
-    writeFileSync(file, JSON.stringify({ version: 2, [environment]: twoPanes }))
-    expect(store.remembered(environment)).toBeUndefined()
     writeFileSync(file, JSON.stringify({ [environment]: twoPanes }))
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toEqual(twoPanes)
     const broken = { ...twoPanes, root: { ...twoPanes.root, shares: [100] } }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: broken }))
     expect(store.remembered(environment)).toBeUndefined()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -386,6 +386,14 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
   }
 }
 
+/** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
+async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
+  // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
+  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
+  if (!attached) store.attachDone(turn)
+  await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+}
+
 async function attach(): Promise<void> {
   const { sessionId } = props
   listen(sessionId)
@@ -407,8 +415,7 @@ async function attach(): Promise<void> {
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
     resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
     const attached = await api.terminal.attach({ sessionId, size })
-    if (!attached) store.attachDone(turn)
-    await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+    await settleAttach(sessionId, attached)
   } catch (error) {
     store.attachDone(turn)
     if (attachFollowUp('failed', unmounted) === 'nothing') return
@@ -559,6 +566,8 @@ watch(
 
 onUnmounted(() => {
   unmounted = true
+  // Mit dem Terminal endet sein `claude attach` (terminal/28).
+  store.detach(props.sessionId)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)

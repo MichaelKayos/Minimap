@@ -155,6 +155,29 @@ describe('Router für Anfragen', () => {
     expect(remoteFailure(plain)).toEqual({ kind: 'unexpected', message: 'x ist kein Ordner.' })
   })
 
+  it('protokolliert einen Fehler eines Handlers ohne Art, einen mit Art nicht (technik/164)', async () => {
+    const { ipc, handlers } = fakeIpc()
+    const log = vi.fn()
+    const router = createRouter(ipc, isAppFrame, log)
+    const thrown = new Error("ENOENT: no such file or directory, open '/home/nutzer/projekt/.scratch/a.md'")
+    router.handle(open, () => {
+      throw thrown
+    })
+    router.handle(recent, () => {
+      throw new Failed('busy', 'Gerade nicht.')
+    })
+
+    const rejected: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, '/a')).catch((error) => error)
+    await Promise.resolve(handlers.get('test.recent')?.(fromApp)).catch(() => undefined)
+
+    // Im Protokoll steht der Fehler selbst; ein Fehler mit Art ist ein Ergebnis und steht dort nicht.
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith('Anfrage test.open', thrown)
+    // Über IPC geht er als `unexpected`; was die Oberfläche daraus zeigt, prüft
+    // `tests/unit/renderer/src/shell/readable-error.test.ts` mit demselben Text.
+    expect(remoteFailure(rejected)).toEqual({ kind: 'unexpected', message: thrown.message })
+  })
+
   it('lehnt auf Englisch ab, wenn die App Englisch spricht', async () => {
     const { ipc, handlers } = fakeIpc()
     createRouter(ipc, isAppFrame, vi.fn()).handle(open, vi.fn())

@@ -8,6 +8,8 @@
  * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (technik/123):
  * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer, dazu die
  * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (technik/148).
+ * Alles steht in einer Liste (`lifecycle.ts`, technik/163); das Beenden der App
+ * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { createAppFiles } from '../host/app-files'
@@ -24,7 +26,7 @@ import { createSidebarCollapsed } from '../sidebar/sidebar-collapsed'
 import { createSidebarTabs } from '../sidebar/sidebar-tabs'
 import { createLayoutStore } from '../windows/layout-store'
 import { createSidebarWidth } from '../sidebar/sidebar-width'
-import { isStopping, type StopDependencies } from '../quit/stop'
+import { anyStopping, isStopping, type StopDependencies } from '../quit/stop'
 import {
   detachAllTerminals,
   isAttached,
@@ -37,8 +39,9 @@ import { createWindows, showAppMenuOn } from '../windows/windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment/open-environment'
 import { broadcaster } from '../page/publish'
-import { terminalDrain } from './quit-drain'
-import { appQuitSteps, quitFlow } from './quit-flow'
+import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { quitFlow } from './quit-flow'
+import { createLifecycle } from './lifecycle'
 import { followWindowLifecycle } from './window-lifecycle'
 import { folderLog, logUncaught } from '../diagnostics/logger'
 import { createStartReport, processStartClock, type StartClock } from '../diagnostics/start-report'
@@ -59,10 +62,11 @@ import { ptyPortFor } from './pty-spawner'
 import { unixPty } from '../adapters/node-pty/unix'
 import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
+import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../windows/window-notice'
-import { createWindowScopes, type Disposable } from '../page/window-scope'
-import { disposeAll } from '../ipc/routes/dispose-all'
+import type { Disposable } from '../ports/disposable'
+import { createWindowScopes } from '../page/window-scope'
 import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
 
@@ -92,49 +96,89 @@ const APP_USER_MODEL_ID = 'local.minimap'
 const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
+/** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
+const QUIT_ALLOWED_LIMIT_MS = 10_000
+
+/** Was ein Fehler beim Start braucht; füllt sich, während der Zusammenbau läuft. */
+interface StartFailure {
+  log?: Pick<Logger, 'error'>
+  /** Die Meldung im Dialog, sobald es ihn gibt. */
+  report?: (reason: string) => void
+  lifecycle?: Disposable
+}
+
+/**
+ * Ein Fehler beim Start (app-rahmen/37): protokollieren, melden, abbauen, mit 1
+ * enden. Sonst bliebe ein Prozess ohne Fenster zurück, der die Instanz hält.
+ * Vor dem Protokoll steht der Fehler nur auf der Konsole, vor den Dialogen
+ * kommt keine Meldung.
+ */
+function failStart(error: unknown, at: StartFailure, shell: Pick<AppShell, 'exit'>): void {
+  const log = at.log ?? folderLog(undefined)
+  log.error('Start der App', error)
+  try {
+    at.report?.(error instanceof Error ? error.message : String(error))
+  } finally {
+    at.lifecycle?.dispose()
+    shell.exit(1)
+  }
+}
 
 /**
  * Baut den Hauptprozess und startet ihn, sobald die Hülle bereit ist. Einmal je
  * Prozess; der Abbau gibt frei, was der Zusammenbau angemeldet hat.
  */
-export function compose(
-  { platform, files, gitFiles, logged, startClock = processStartClock }: AppParts,
-  shell: AppShell<AppIpcEvent>
-): Disposable {
-  const owned: Disposable[] = []
-  const own = (resource: Disposable): void => void owned.push(resource)
-  let disposed = false
-  const teardown = disposeAll(owned)
-  const composed: Disposable = {
-    dispose() {
-      if (disposed) return
-      disposed = true
-      teardown.dispose()
-    }
+export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposable {
+  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
+  if (parts.platform.id === 'win32') shell.setAppUserModelId(APP_USER_MODEL_ID)
+  // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
+  // dieselben Sessions doppelt. Der zweite Start endet sofort.
+  if (!shell.requestSingleInstance()) {
+    shell.exit(0)
+    return { dispose() {} }
   }
+  const failure: StartFailure = {}
+  try {
+    return build(parts, shell, failure)
+  } catch (error) {
+    failStart(error, failure, shell)
+    return failure.lifecycle ?? { dispose() {} }
+  }
+}
+
+/** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
+function build(
+  { platform, files, gitFiles, logged, startClock = processStartClock }: AppParts,
+  shell: AppShell<AppIpcEvent>,
+  failure: StartFailure
+): Disposable {
+  // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
+  // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
+  const appFiles = createAppFiles(shell.info())
+  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
+  const log = folderLog(appFiles.logFolder())
+  failure.log = log
+  // Die eine Liste der Ressourcen: Abbau und Beenden entstehen daraus (technik/163).
+  const lifecycle = createLifecycle(log)
+  failure.lifecycle = lifecycle
+  const { own } = lifecycle
   /** Die Ereignisse der Hülle, so angemeldet, dass der Abbau sie wieder abmeldet. */
   const events = {
     on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): void {
       own(shell.on(event, listener))
     }
   }
-
-  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
-  if (platform.id === 'win32') shell.setAppUserModelId(APP_USER_MODEL_ID)
-  // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
-  // dieselben Sessions doppelt. Der zweite Start endet sofort.
-  if (!shell.requestSingleInstance()) {
-    shell.exit(0)
-    return composed
-  }
-  // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
-  // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
-  const appFiles = createAppFiles(shell.info())
-  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
-  const log = folderLog(appFiles.logFolder())
   own(logUncaught(process, log))
   const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
+  failure.report = (reason) =>
+    dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = createAppData(appFiles.file, log)
+  // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
+  // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal. Angemeldet vor
+  // den Bereichen der Fenster: Die Liste endet rückwärts, die Terminals darin
+  // enden so vor dem Port. Der Abbau beendet den Helfer und jedes Terminal darin.
+  const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
+  own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
   const scopes = createWindowScopes(log.error)
   own(scopes)
@@ -181,6 +225,7 @@ export function compose(
     isAttached,
     isStopping,
     recentEnvironments: opener.recentEnvironments,
+    onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
   own(sessions)
@@ -241,13 +286,6 @@ export function compose(
     pause: (milliseconds) => pause(milliseconds)
   }
 
-  // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
-  // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
-  const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
-  // Der Abbau beendet den Helfer und jedes Terminal darin, wie der letzte Schritt
-  // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
-  own({ dispose: () => pty.shutdown() })
-
   function handleRequests(): void {
     own(
       routeAll(router, {
@@ -295,6 +333,11 @@ export function compose(
     )
   }
 
+  /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
+  function followBoard(): void {
+    own(followWorkflow({ files, appData, appFiles, scopeOf, log }))
+  }
+
   /** Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions. */
   function followAttachments(): void {
     own(
@@ -310,13 +353,16 @@ export function compose(
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   own(scopes.track(shell))
-  // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
+  // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
+  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
   const terminals = terminalDrain({
     pty,
     detachAll: detachAllTerminals,
     pendingExits: pendingTerminalExits,
     waitMs: QUIT_WAIT_MS
   })
+  ownTerminalDrain(own, terminals, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
+  // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
   const quitting = quitFlow(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
@@ -329,29 +375,33 @@ export function compose(
           scopeOf,
           log
         }),
-      steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
+      // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
+      quiet: () => registry.environmentPages().length === 0 && !anyStopping(),
+      steps: lifecycle.quitSteps,
       log,
-      stepLimitMs: QUIT_STEP_LIMIT_MS
+      stepLimitMs: QUIT_STEP_LIMIT_MS,
+      allowedLimitMs: QUIT_ALLOWED_LIMIT_MS
     }
   )
 
-  const lifecycle = {
+  const windowLifecycle = {
     platform: platform.id,
     openWindowCount: () => registry.pages().length,
     showStartWindow: windows.showStartWindow,
-    requestQuit: quitting.request
+    requestQuit: quitting.request,
+    quitting: quitting.isQuitting
   }
 
-  // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2).
+  // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2), nicht während des Beendens.
   events.on('second-instance', () => {
-    if (shell.isReady()) windows.bringAppToFront()
+    if (shell.isReady() && !quitting.isQuitting()) windows.bringAppToFront()
   })
 
   shell
     .whenReady()
     .then(() => {
       // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-      if (disposed) return
+      if (lifecycle.disposed) return
       startReport.ready()
       // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
       own(shell.restrictPermissions(allowsPermission))
@@ -359,6 +409,7 @@ export function compose(
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()
       handleRequests()
+      followBoard()
       followAttachments()
       own(
         installMenu({
@@ -382,20 +433,11 @@ export function compose(
       startReport.window(registry.startPage()?.id)
       // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
       claudeStatus.start()
-      followWindowLifecycle(events, 'activate', lifecycle)
+      followWindowLifecycle(events, 'activate', windowLifecycle)
     })
-    .catch((error: unknown) => {
-      // Sonst bliebe ein Prozess ohne Fenster zurück.
-      log.error('Start der App', error)
-      const text = messages().dialogs.appStart
-      dialog.fatal(
-        text.failed,
-        text.detail(error instanceof Error ? error.message : String(error), appFiles.logFolder())
-      )
-      shell.exit(1)
-    })
+    .catch((error: unknown) => failStart(error, failure, shell))
 
   // Auf macOS bleibt die App ohne Fenster im Dock.
-  followWindowLifecycle(events, 'window-all-closed', lifecycle)
-  return composed
+  followWindowLifecycle(events, 'window-all-closed', windowLifecycle)
+  return lifecycle
 }

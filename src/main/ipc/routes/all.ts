@@ -24,11 +24,12 @@ import type { SystemHost } from '../../host/system-host'
 import type { BacklogSections } from '../../workflow/backlog-sections'
 import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
-import type { Disposable, WindowScopes } from '../../page/window-scope'
+import type { Disposable } from '../../ports/disposable'
+import type { WindowScopes } from '../../page/window-scope'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
-import { disposeAll } from './dispose-all'
+import { disposeAll } from '../../lifecycle/dispose-all'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
 import { routeGit } from './git'
@@ -97,28 +98,31 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
   } = parts
   const { scopeOf } = scopes
   const host = platform.id
-  return disposeAll([
-    routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
-    routeClipboard(router, system.clipboard, registry, log),
-    routeEnvironments(router, parts.opener),
-    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
-    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
-    routeGit(router, gitFiles, registry, scopeOf),
-    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
-    routeCanvas(router, files, registry, scopeOf, log),
-    routeSearch(router, files, registry, scopeOf, log),
-    routeWorkflow(router, {
-      files,
-      appData,
-      appFiles,
-      registry,
-      backlog: parts.backlog,
-      preferences: parts.preferences,
-      scopeOf,
-      log
-    }),
-    routeSetup(router, { files, appData, appFiles, registry, log }),
-    routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
-    routeSessions(router, { ...sessions, list, registry, log })
-  ])
+  return disposeAll(
+    [
+      routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
+      routeClipboard(router, system.clipboard, registry, log),
+      routeEnvironments(router, parts.opener, log),
+      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
+      routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
+      routeGit(router, gitFiles, registry, scopeOf, log),
+      routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
+      routeCanvas(router, files, registry, scopeOf, log),
+      routeSearch(router, files, registry, scopeOf, log),
+      routeWorkflow(router, {
+        files,
+        appData,
+        appFiles,
+        registry,
+        backlog: parts.backlog,
+        preferences: parts.preferences,
+        scopeOf,
+        log
+      }),
+      routeSetup(router, { files, appData, appFiles, registry, log }),
+      routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
+      routeSessions(router, { ...sessions, list, registry, log })
+    ],
+    log
+  )
 }

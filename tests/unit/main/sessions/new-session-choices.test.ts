@@ -80,6 +80,7 @@ describe('rememberChoices', () => {
     rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
 
     expect(stored()).toEqual({
+      version: 1,
       '/anderes': { folder: '', model: 'haiku' },
       [environment]: { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' }
     })
@@ -105,7 +106,7 @@ describe('forgetChoices', () => {
     rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
     rememberChoices(data, environment, { folder: 'app', model: 'opus' })
     forgetChoices(data, environment)
-    expect(stored()).toEqual({ '/anderes': { folder: '', model: 'haiku' } })
+    expect(stored()).toEqual({ version: 1, '/anderes': { folder: '', model: 'haiku' } })
     expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
   })
 })

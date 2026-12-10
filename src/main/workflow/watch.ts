@@ -12,7 +12,8 @@ import { collect, type Collector } from '../../shared/util/collect'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../page/publish'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
 import { readWorkflow, resolveRoot } from './read'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
@@ -25,8 +26,14 @@ const HOLD_MS = 1_000
 /** Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
 let repoConfigListener: ((environmentPath: string, contents: Page) => void) | undefined
 
-export function onRepoConfigChange(listener: (environmentPath: string, contents: Page) => void): void {
+/** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
+export function onRepoConfigChange(listener: (environmentPath: string, contents: Page) => void): Disposable {
   repoConfigListener = listener
+  return {
+    dispose() {
+      if (repoConfigListener === listener) repoConfigListener = undefined
+    }
+  }
 }
 
 /**
@@ -39,8 +46,14 @@ let templateWatch: { localFolder: string; listener: (environmentPath: string, co
 export function onTemplatesChange(
   localFolder: string,
   listener: (environmentPath: string, contents: Page) => void
-): void {
-  templateWatch = { localFolder, listener }
+): Disposable {
+  const own = { localFolder, listener }
+  templateWatch = own
+  return {
+    dispose() {
+      if (templateWatch === own) templateWatch = undefined
+    }
+  }
 }
 
 /**

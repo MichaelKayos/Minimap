@@ -91,7 +91,10 @@ describe('rememberEnvironment', () => {
     vi.setSystemTime(100)
     rememberEnvironment(data, '/a')
 
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([{ path: '/a', openedAt: 100 }])
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
+      entries: [{ path: '/a', openedAt: 100 }]
+    })
   })
 })
 

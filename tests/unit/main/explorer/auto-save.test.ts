@@ -44,16 +44,16 @@ describe('Schalter „Automatisch speichern“', () => {
     writeFileSync(file, JSON.stringify({ language: 'de', autoSave: false }))
     const { setAutoSave, autoSaveOn } = await load()
     setAutoSave(true)
-    expect(settings()).toEqual({ language: 'de', autoSave: true })
+    expect(settings()).toEqual({ version: 1, language: 'de', autoSave: true })
     expect(autoSaveOn()).toBe(true)
     setAutoSave(false)
-    expect(settings()).toEqual({ language: 'de', autoSave: false })
+    expect(settings()).toEqual({ version: 1, language: 'de', autoSave: false })
   })
 
   it('legt die Datei an, wenn es sie noch nicht gibt, und übersteht ein Neuladen', async () => {
     const first = await load()
     first.setAutoSave(true)
-    expect(settings()).toEqual({ autoSave: true })
+    expect(settings()).toEqual({ version: 1, autoSave: true })
     expect((await load()).autoSaveOn()).toBe(true)
   })
 

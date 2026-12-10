@@ -48,6 +48,12 @@ export const terminal = {
   attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: v.boolean() }),
   write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }) }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }) }),
+  /**
+   * Das Fenster baut das Terminal der Session ab; die App beendet ihr `claude attach`,
+   * die Session läuft weiter. `movedTo`: Das Terminal zog zu dieser neuen ID derselben
+   * Session (nach `/clear`); deren Anhängen wartet auf dieses Ende (terminal/28).
+   */
+  detach: message('terminal.detach', { in: v.object({ sessionId, movedTo: v.exactOptional(sessionId) }) }),
   /** Jedes Ende eines Terminals dieses Fensters. Je Session: `onSessionExit`. */
   exit: event('terminal.exit', terminalExit),
   /** Die Antwort auf `readScreen`. */

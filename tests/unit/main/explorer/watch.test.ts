@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WebContents } from 'electron'
@@ -37,6 +37,8 @@ import { showExplorerFolders as show } from '../../../../src/main/explorer/watch
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
+/** Ordnerverweise: unter Windows als Junction, die keine zusätzlichen Rechte braucht. */
+const folderLink = process.platform === 'win32' ? 'junction' : 'dir'
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
   show(environmentFiles, environmentPath, folders, target, scopes.scopeOf, log, files)
@@ -165,12 +167,39 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
       'a'
     )
     await vi.waitFor(() => expect(lastNames('a/b')).toEqual(['x.txt', 'y.txt']))
-    // Ein Verweis auf dem Weg kann nun woanders hinzeigen: `a/b` wird neu beobachtet, an derselben Stelle.
+    // Derselbe Ordner: kein neuer Wächter.
     expect(fake.watchers.map(({ path, closed }) => [path, closed])).toEqual([
       [environment, false],
-      [join(environment, 'a', 'b'), true],
       [join(environment, 'a', 'b'), false]
     ])
+  })
+
+  it('hängt den Wächter neu an, wenn ein Verweis auf dem Weg woanders hinzeigt (dateien/30)', async () => {
+    await mkdir(join(environment, 'one'))
+    await mkdir(join(environment, 'two'))
+    await symlink(join(environment, 'one'), join(environment, 'link'), folderLink)
+    showExplorerFolders(environment, ['', 'link'], contents)
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
+    await rm(join(environment, 'link'))
+    await symlink(join(environment, 'two'), join(environment, 'link'), folderLink)
+    touched(
+      fake.watchers.find((watcher) => watcher.path === environment),
+      'link'
+    )
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(3))
+    expect(fake.watchers.map(({ closed }) => closed)).toEqual([false, true, false])
+  })
+
+  it('100 Meldungen für einen aufgeklappten Ordner hängen den Wächter höchstens einmal neu an (dateien/30)', async () => {
+    await mkdir(join(environment, 'a', 'b'), { recursive: true })
+    showExplorerFolders(environment, ['', 'a/b'], contents)
+    await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
+    const parent = fake.watchers.find((watcher) => watcher.path === environment)
+    // Ein Agent schreibt unter `a`: Die Umgebung meldet den Eintrag `a` immer wieder.
+    for (let i = 0; i < 100; i++) touched(parent, 'a')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const attachments = fake.watchers.filter((watcher) => watcher.path === join(environment, 'a', 'b'))
+    expect(attachments.length - 1).toBeLessThanOrEqual(1)
   })
 
   it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {

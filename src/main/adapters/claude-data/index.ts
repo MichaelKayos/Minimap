@@ -10,6 +10,7 @@ import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
+import { watchJobs } from './job-watch'
 import { liveJobAttachId, startedSessionId } from './jobs'
 import { inProjectDirOrAnywhere } from './session-mutation'
 import {
@@ -72,6 +73,7 @@ export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: Sess
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
     archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),
     watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger),
+    watchJobs: (changed) => watchJobs(places.claudeDir(), changed, logger),
     watchDesktopArchive: (changed) => watchDesktopArchive(places.desktopSessionsDirs(), changed, logger),
     readHostApp: (pid, sessionId) => readHostApp(places.claudeDir(), pid, sessionId),
     startedSessionId: (attachId, cwd, launchedAt) => startedSessionId(places.claudeDir(), attachId, cwd, launchedAt),

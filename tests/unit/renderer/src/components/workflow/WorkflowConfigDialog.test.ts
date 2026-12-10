@@ -214,11 +214,11 @@ describe('WorkflowConfigDialog: Speichern', () => {
 
   it('zeigt einen Fehler im Fuß und bleibt offen', async () => {
     const { wrapper } = await mountDialog({
-      saveConfig: () => Promise.resolve({ kind: 'failed', message: 'Platte voll' })
+      saveConfig: () => Promise.resolve({ kind: 'failed', reason: 'no-space', entry: '.minimap/workflow.json' })
     })
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(wrapper.get('.footer-note.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.footer-note.error').text()).toContain('Es ist kein Speicherplatz mehr frei.')
     expect(wrapper.emitted('close')).toBeUndefined()
     wrapper.unmount()
   })

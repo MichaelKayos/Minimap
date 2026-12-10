@@ -186,7 +186,7 @@ describe('Schreiben', () => {
       'de'
     )
     // Der Grund und der Eintrag, keine Meldung des Systems (technik/109).
-    expect(result).toEqual({ kind: 'failed', message: `failed: ${path}` })
+    expect(result).toEqual({ kind: 'failed', reason: 'failed', entry: path })
     expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('ready-for-agent'))
     expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual(['01-eins.md'])
     // Nach dem Fehler geht dasselbe Speichern wieder.
@@ -712,7 +712,8 @@ describe('Archiv und eingestellte Features', () => {
     })
     expect(await setFeatureSunset(environmentFiles, environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({
       kind: 'failed',
-      message: '.scratch/a/spec.md',
+      reason: 'changed',
+      entry: '.scratch/a/spec.md',
       tickets: 0
     })
     expect(await readFile(spec, 'utf8')).toBe(`# Alpha\n\nText ${round}.\n`)

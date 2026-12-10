@@ -40,16 +40,12 @@ export async function showEntryMenu(
   }
   /** Gibt nur den Pfad an die Oberfläche zurück; was daraus wird, entscheidet sie. */
   const answer = (channel: typeof explorer.insertChosen): void =>
-    void withEntry(() => {
-      if (!contents.isDestroyed()) publish(contents, channel, entry)
-    })
+    void withEntry(() => publish(contents, channel, entry))
   /** „Feld aktivieren“: derselbe Weg. */
   const activate = (): void => answer(explorer.activateChosen)
   /** Ebenso für „Rechts daneben öffnen“ und „Darunter öffnen“, mit der Seite des neuen Feldes. */
   const beside = (edge: 'right' | 'bottom'): void =>
-    void withEntry(() => {
-      if (!contents.isDestroyed()) publish(contents, explorer.besideChosen, { path: entry, edge })
-    })
+    void withEntry(() => publish(contents, explorer.besideChosen, { path: entry, edge }))
 
   const text = messages().dialogs.entryMenu
   popupMenuOn(

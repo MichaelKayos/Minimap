@@ -514,7 +514,7 @@ describe('CanvasView', () => {
 
     it('zeigt einen Schreibfehler mit „Erneut versuchen“', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -522,7 +522,7 @@ describe('CanvasView', () => {
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       const banner = wrapper.get('[role=status]')
       expect(banner.classes()).toContain('is-saveFailed')
-      expect(banner.text()).toContain('gesperrt')
+      expect(banner.text()).toContain('a.canvas: Ein anderes Programm hält die Datei.')
       const before = api.canvas.save.mock.calls.length
       await banner.get('button').trigger('click')
       await flushPromises()
@@ -547,7 +547,7 @@ describe('CanvasView', () => {
 
     it('schreibt vor dem Schließen und fragt erst, wenn es dreimal scheitert', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -565,7 +565,7 @@ describe('CanvasView', () => {
 
     it('lässt nach „Verwerfen“ in der Rückfrage der App schließen', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()

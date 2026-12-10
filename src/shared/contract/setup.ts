@@ -1,5 +1,6 @@
 /** Vertrag für die Einrichtung eines Ordners (setup-onboarding/01). */
 import * as v from 'valibot'
+import { FILE_REASONS } from '../file-problem'
 import type { Language } from '../i18n'
 import { setupTemplateIds, type SetupPlan, type SetupResult, type SetupStatus } from '../setup/model'
 import { event, message, none, nothing, request, schemaOf } from './define'
@@ -57,6 +58,7 @@ const setupResult = schemaOf<SetupResult>()(
       kind: v.literal('failed'),
       path: v.string(),
       reason: v.picklist(['outside', 'changed', 'exists', 'error']),
+      fileReason: v.optional(v.picklist(FILE_REASONS)),
       message: v.optional(v.string()),
       created: v.array(v.string())
     })

@@ -1,8 +1,7 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
-import { isBlockedReason, type DeleteOutcome } from '../../shared/explorer-delete'
+import type { DeleteOutcome } from '../../shared/explorer-delete'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+import type { Logger } from '../ports/logger'
 
 /** Was der Datei-Port zum Löschen beiträgt. */
 type DeleteFiles = Pick<EnvironmentFiles, 'resolve' | 'remove' | 'probeMove' | 'kind'>
@@ -13,11 +12,17 @@ export interface DeleteOps {
   trash(path: string): Promise<void>
   /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. */
   files: DeleteFiles
+  /** Bekommt die Meldung, mit der der Papierkorb scheiterte; die Oberfläche sieht nur den Grund. */
+  log: Pick<Logger, 'error'>
 }
 
-/** Der Grund für die Oberfläche: `<Grund>: <Eintrag>`, wie beim Board (technik/109). */
-const reasonText = (refused: Refused & { leftAs?: string | undefined }, entry: string): string =>
-  `${refused.reason}: ${entry}${refused.leftAs === undefined ? '' : ` (${refused.leftAs})`}`
+/** Gescheitert, mit dem Grund des Ports als Daten (technik/164); die Oberfläche übersetzt ihn. */
+const failed = (entry: string, refused: Refused & { leftAs?: string | undefined }): DeleteOutcome => ({
+  path: entry,
+  result: 'failed',
+  reason: refused.reason,
+  ...(refused.leftAs === undefined ? {} : { leftAs: refused.leftAs })
+})
 
 /** Ist der Eintrag fort? Ein Verweis zählt als er selbst. */
 const isGone = async (files: DeleteFiles, environmentPath: string, entry: string): Promise<boolean> => {
@@ -59,27 +64,28 @@ async function deleteEntry(
     const removed = await files.remove(environmentPath, entry, { recursive: true })
     if (removed === 'removed' || (await isGone(files, environmentPath, entry)))
       return { path: entry, result: 'deleted' }
-    return { path: entry, result: 'failed', reason: reasonText(removed, entry) }
+    return failed(entry, removed)
   }
   try {
     await ops.trash(found.path)
     return { path: entry, result: 'deleted' }
   } catch (error) {
-    return notTrashed(files, environmentPath, entry, messageOf(error))
+    ops.log.error(`In den Papierkorb: ${entry}`, error)
+    return notTrashed(files, environmentPath, entry)
   }
 }
 
-/** Was es heißt, dass der Papierkorb scheiterte: doch fort, gesperrt oder „kein Papierkorb“. */
-async function notTrashed(
-  files: DeleteFiles,
-  environmentPath: string,
-  entry: string,
-  reason: string
-): Promise<DeleteOutcome> {
+/**
+ * Was es heißt, dass der Papierkorb scheiterte: doch fort, gesperrt oder „kein
+ * Papierkorb“. Die Meldung des Papierkorbs ist Text des Systems ohne Codes; den
+ * Grund liefert `probeMove` des Ports. Erst was sich bewegen lässt und trotzdem
+ * nicht in den Papierkorb ging, zählt als „kein Papierkorb“; dann fragt die
+ * Oberfläche eigens.
+ */
+async function notTrashed(files: DeleteFiles, environmentPath: string, entry: string): Promise<DeleteOutcome> {
   // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
   if (await isGone(files, environmentPath, entry)) return { path: entry, result: 'deleted' }
-  if (isBlockedReason(reason)) return { path: entry, result: 'failed', reason }
   const probe = await files.probeMove(environmentPath, entry)
-  if (probe !== 'movable') return { path: entry, result: 'failed', reason: reasonText(probe, entry) }
-  return { path: entry, result: 'no-trash', reason }
+  if (probe !== 'movable') return failed(entry, probe)
+  return { path: entry, result: 'no-trash' }
 }

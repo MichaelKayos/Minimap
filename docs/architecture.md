@@ -13,10 +13,11 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
 | `src/main/index.ts` | Einstieg: `compose(hostParts(), hostShell)` | alles (Zone app) |
-| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden | alles |
-| `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` | shared |
+| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
+| `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` (einmal definiert in `src/main/ports/disposable.ts`) | shared |
 | `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
 | `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
+| `src/main/lifecycle/` | `disposeAll` in `src/main/lifecycle/dispose-all.ts`: gibt viele frei, das Jüngste zuerst; fängt je Eintrag und protokolliert | wie Funktionen |
 | `src/main/page/` | Was der Hauptprozess von einer Seite weiß: `src/main/page/publish.ts` (`publish` an eine Seite, `broadcaster` an alle), `src/main/page/window-scope.ts` (Bereich je Fenster) | wie Funktionen |
 | Funktionen: alle übrigen Ordner, etwa `src/main/sessions/`, `src/main/explorer/`, `src/main/workflow/`, `src/main/sidebar/`, `src/main/menu/`, `src/main/windows/` | Lesen, Schreiben, Beobachten, Starten über Ports; Zustand als Objekt aus einer Funktion `create…`, die der Zusammenbau aufruft | ports, shared; Adapter nur als Typ; nichts aus `src/main/ipc/` |
 
@@ -87,9 +88,10 @@ Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein
 
 Heutiger Stand; das Muster legt Paket 2.12 fest.
 
-- Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` in `src/main/ports/environment-files.ts`, etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`.
+- Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` (Liste in `src/shared/file-problem.ts`, Bedeutung an `src/main/ports/environment-files.ts`), etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`.
+- Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/shell/readable-error.ts`). Seit technik/164.
 - Aktionen an Sessions liefern `{ ok: true, … }` oder `{ ok: false, failure }` mit `Failure` aus `src/shared/failure.ts` (`kind: FailureKind`, `message`).
-- Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`.
+- Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`; diesen protokolliert der Router. Die Oberfläche zeigt für `unexpected` einen allgemeinen Satz und den rohen Text nur unter „Details“ (`readableError`). Wer aus einem Fehler ein `Failure` braucht, nimmt `failureFrom` (in der Oberfläche `readableFailure`): Es behält die Art.
 - Daneben gibt es weitere `*Result`-Typen mit eigener Form (Review `docs/review/foundation-review-2.md`, Abschnitt 7).
 
 ## Tests

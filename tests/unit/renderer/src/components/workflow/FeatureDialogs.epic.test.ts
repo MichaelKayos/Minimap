@@ -224,13 +224,13 @@ describe('Neues Feature: Feld „Epic“', () => {
 
   it('legt das Feature nicht an, wenn das Epic nicht gespeichert werden konnte', async () => {
     const { wrapper, api } = mountNew()
-    api.workflow.saveConfig.mockResolvedValue({ kind: 'failed', message: 'Platte voll' })
+    api.workflow.saveConfig.mockResolvedValue({ kind: 'failed', reason: 'no-space', entry: '.minimap/workflow.json' })
     await wrapper.get('input[type="text"]').setValue('Neu')
     await select(wrapper).setValue('+new')
     await settle()
     await wrapper.get('.new-epic-fields input').setValue('Eigenes')
     await send(wrapper)
-    expect(wrapper.get('.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.error').text()).toContain('.minimap/workflow.json: Es ist kein Speicherplatz mehr frei.')
     expect(api.workflow.createFeature).not.toHaveBeenCalled()
     wrapper.unmount()
   })

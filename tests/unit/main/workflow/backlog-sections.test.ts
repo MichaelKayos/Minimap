@@ -34,6 +34,7 @@ describe('eingeklappte Abschnitte des Feature Backlogs je Umgebung merken (workf
     first.setBacklogCollapsed('/projekte/a', ['epics'])
     first.setBacklogCollapsed('/projekte/b', ['loose', 'epics'])
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
       anderes: 1,
       backlogCollapsed: { '/projekte/a': ['epics'], '/projekte/b': ['loose', 'epics'] }
     })

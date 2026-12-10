@@ -389,4 +389,17 @@ nordlicht(({ openProject, start, startPage }) => {
       await writeFile(agentsFile, agents)
     }
   })
+
+  test('bringt die Art eines gescheiterten Fortsetzens über das echte IPC in die Oberfläche (technik/164)', async () => {
+    await openProject()
+    await endedButton().click()
+    await expect(listEntry(sessionTitles.finished)).toBeVisible()
+    // Der Ersatz für Claude Code verlangt bei `--bg --resume` die Bestätigung des Ordners.
+    await find('button=Fortsetzen').click()
+    const alert = find('[role="alert"][data-failure-kind]')
+    await expect(alert).toHaveAttribute('data-failure-kind', 'workspace-trust')
+    await expect(alert).toContainText('Claude Code verlangt eine Bestätigung für diesen Ordner.', innerText)
+    await expect(alert).not.toContainText('Das hat nicht geklappt', innerText)
+    await listBack().click()
+  })
 })

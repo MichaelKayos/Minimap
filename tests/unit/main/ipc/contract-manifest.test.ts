@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { contractEntries, contractManifest } from '../../../support/contract-manifest'
 
 describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
-  // 131 zur Zeit des Reviews; seitdem kamen fünf Anfragen (Epics, workflow-board/50; technik/144), zwei Ereignisse (technik/128, app-rahmen/39) und eine Nachricht (technik/151) dazu.
-  it('entsteht für alle 142 Einträge, jeder Kanal einmal', () => {
+  // 131 zur Zeit des Reviews; seitdem kamen fünf Anfragen (Epics, workflow-board/50; technik/144), zwei Ereignisse (technik/128, app-rahmen/39) und zwei Nachrichten (technik/151, terminal/28) dazu.
+  it('entsteht für alle 143 Einträge, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
-    expect(contractEntries()).toHaveLength(142)
-    expect(Object.keys(manifest)).toHaveLength(142)
+    expect(contractEntries()).toHaveLength(143)
+    expect(Object.keys(manifest)).toHaveLength(143)
     for (const [channel, entry] of Object.entries(manifest)) {
       expect
         .soft(entry.kind === 'event' ? entry.input : entry.input?.$schema, channel)

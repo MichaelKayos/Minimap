@@ -3,10 +3,8 @@
  * teilen: Alle Fenster schreiben über diesen Prozess, je Eintrag nacheinander.
  */
 import { join } from 'node:path'
+import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason, Refused, TextVersion } from '../ports/environment-files'
-
-/** Die Meldung zu einem Grund des Datei-Ports: der Grund und der Eintrag, nie eine Meldung des Systems. */
-export const reasonText = (reason: FileReason, entry: string): string => `${reason}: ${entry}`
 
 /** Welche Gründe beim Schreiben einer Datei der App ein eigenes Ergebnis haben; die übrigen sind `failed`. */
 const WRITE_OUTCOMES: Partial<Record<FileReason, 'refused' | 'exists' | 'changed'>> = {
@@ -19,9 +17,9 @@ const WRITE_OUTCOMES: Partial<Record<FileReason, 'refused' | 'exists' | 'changed
 export function writeOutcome(
   reason: FileReason,
   entry: string
-): { kind: 'refused' | 'exists' | 'changed' } | { kind: 'failed'; message: string } {
+): { kind: 'refused' | 'exists' | 'changed' } | ({ kind: 'failed' } & FileProblem) {
   const kind = WRITE_OUTCOMES[reason]
-  return kind ? { kind } : { kind: 'failed', message: reasonText(reason, entry) }
+  return kind ? { kind } : { kind: 'failed', ...fileProblem(reason, entry) }
 }
 
 const queues = new Map<string, Promise<unknown>>()

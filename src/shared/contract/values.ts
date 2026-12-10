@@ -5,6 +5,7 @@
 import * as v from 'valibot'
 import type { Failure } from '../failure'
 import { MAX_PANE_ID, PANE_ID } from '../pane'
+import { FILE_REASONS } from '../file-problem'
 import type { TerminalSize } from '../terminal'
 
 /** So viele Zeichen gehen höchstens auf einmal in ein Terminal, auch beim Einfügen. */
@@ -64,6 +65,12 @@ export const failure = v.object({
   ]),
   message: v.string()
 }) satisfies v.GenericSchema<Failure>
+
+/**
+ * Die Felder eines Dateifehlers (`FileProblem` in `../file-problem`): Grund und
+ * Eintrag, nie ein Text des Systems (technik/164). Zum Einsetzen in ein `v.object`.
+ */
+export const fileProblemFields = { reason: v.picklist(FILE_REASONS), entry: v.string() }
 
 /**
  * Bytes in einem Ergebnis, etwa ein Bild. Erkannt am Typ-Kennzeichen, nicht

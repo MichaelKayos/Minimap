@@ -16,7 +16,8 @@ import { resolveFolder } from '../environment/folders'
 import { timeOperation } from '../../shared/util/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -34,6 +35,10 @@ class FolderView {
     () => Math.max(COLLECT_MS, PAUSE_PER_READ * this.readMs),
     () => void this.read()
   )
+  /** Bündelt die Meldungen aus dem Ordner darüber: Ein Schwall führt zu einer Prüfung. */
+  private readonly reattachCollector = collect(COLLECT_MS, () => void this.reattachIfReplaced())
+  /** Woran der Ordner zuletzt erkannt wurde, an dem der Wächter hängt. */
+  private attachedTo: Promise<string>
   private reading = false
   /** Während des Lesens hat sich vielleicht noch etwas geändert. */
   private stale = false
@@ -73,8 +78,21 @@ class FolderView {
     this.fileWatcher = fileWatcher
     this.log = log
 
+    this.attachedTo = this.identity()
     this.attach()
     void this.read()
+  }
+
+  /** Wohin der Ordner heute zeigt: der aufgelöste Pfad und seine Kennung (dev/ino). */
+  private async identity(): Promise<string> {
+    try {
+      const path = await resolveFolder(this.files, this.environmentPath, this.folder)
+      if (!path) return ''
+      const stat = await this.files.stat(this.environmentPath, this.folder)
+      return 'identity' in stat ? `${path}|${stat.identity}` : ''
+    } catch {
+      return ''
+    }
   }
 
   /**
@@ -110,12 +128,23 @@ class FolderView {
   /**
    * Im Ordner darüber hat sich der Eintrag dieses Ordners (oder eines darüber)
    * geändert. Zeigt ein Verweis nun woanders hin, merkt das der Wächter nicht
-   * von selbst: neu anhängen und neu lesen.
+   * von selbst. Die Meldungen sammelt `reattachCollector`; angehängt wird nur,
+   * wenn der Ordner ein anderer geworden ist (dateien/30).
    */
   reattach(): void {
     if (this.closed) return
-    this.watcher?.close()
-    this.attach()
+    this.reattachCollector.touch()
+  }
+
+  private async reattachIfReplaced(): Promise<void> {
+    const before = await this.attachedTo
+    this.attachedTo = this.identity()
+    const now = await this.attachedTo
+    if (this.closed) return
+    if (now !== before) {
+      this.watcher?.close()
+      this.attach()
+    }
     this.schedule()
   }
 
@@ -156,6 +185,7 @@ class FolderView {
   close(): void {
     this.closed = true
     this.collector.cancel()
+    this.reattachCollector.cancel()
     this.watcher?.close()
   }
 }

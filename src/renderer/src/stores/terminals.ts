@@ -4,12 +4,12 @@ import { attachLimitFor, attachQueue, type AttachRank } from '../sessions/attach
 import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
-import { unexpected, type Failure } from '../../../shared/failure'
+import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../shell/latest'
 import { readingOf } from '../shell/main-view'
 import { resolveWith } from '../shell/layout-memory'
-import { errorText } from '../shell/readable-error'
+import { readableFailure } from '../shell/readable-error'
 import { reconnects } from '../sessions/reconnect'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
@@ -84,6 +84,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const builds = shallowReactive(new Map<string, steps.Build>())
   /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
   const attempts = shallowReactive(new Map<string, number>())
+  /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
+  const movedTo = new Map<string, string>()
   /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
   const reconnectedAt = new Map<string, number>()
   let reconnectNoticeShown = false
@@ -144,8 +146,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const failed = new Set<string>()
   /** Sessions, die gerade fortgesetzt werden. */
   const resuming = shallowReactive(new Set<string>())
-  /** Nach der ID der Session, warum das Fortsetzen scheiterte. */
-  const resumeFailures = shallowReactive(new Map<string, string>())
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (technik/164). */
+  const resumeFailures = shallowReactive(new Map<string, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
   let following = false
@@ -281,7 +283,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /**
    * Hält offene Terminals bei ihrer Session, wenn diese eine neue ID bekommt,
    * etwa nach `/clear`. Kachel und Feld gehen an die neue ID über.
-   * Deren `attach` löst das alte ab. Dessen Ende zählt dann nicht mehr.
+   * Claude Code beendet das alte `attach` nicht (terminal/28): Das alte Terminal
+   * meldet beim Abbau die neue ID, und deren `attach` wartet auf sein Ende.
    */
   function followRenamed(sessions: Session[]): void {
     for (const old of openIds.value) {
@@ -292,6 +295,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function moveTerminal(old: string, next: string): void {
     const ids = openIds.value
+    movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
     view.dispatch({ type: 'follow', from: old, to: next })
@@ -540,13 +544,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resumeFailures.delete(sessionId)
     const result = await api.sessions
       .resume(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: readableFailure(error) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
       // Das Terminal hat für die Meldung keinen Platz: Sein Feld zeigt die Leseansicht.
       readIn(view.paneOfTerminal(sessionId), sessionId)
-      resumeFailures.set(sessionId, result.failure.message)
+      resumeFailures.set(sessionId, result.failure)
       return
     }
     // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu; sein Feld bleibt.
@@ -667,6 +671,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
   }
 
+  /**
+   * Das Terminal der Session ist abgebaut: Sein `claude attach` endet, die Session
+   * läuft weiter. Zog es zu einer neuen ID (nach `/clear`), nennt die Meldung diese;
+   * deren Anhängen wartet auf das Ende (terminal/28).
+   */
+  function detach(sessionId: string): void {
+    const next = movedTo.get(sessionId)
+    movedTo.delete(sessionId)
+    api.terminal.detach({ sessionId, ...(next !== undefined && { movedTo: next }) })
+  }
+
   function fail(sessionId: string): void {
     failed.add(sessionId)
   }
@@ -734,6 +749,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeEarly,
     buildEnded,
     retryAttach,
+    detach,
     open: guards.guardedAsync(open),
     back: backToGrid,
     releaseLeft,

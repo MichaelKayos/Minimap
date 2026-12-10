@@ -105,16 +105,16 @@ describe('Ergebnisse', () => {
     expect(featureFailure({ kind: 'invalid', reason: 'root' })).toEqual({ kind: 'invalidRoot' })
     expect(featureFailure({ kind: 'invalid', reason: 'name' })).toEqual({ kind: 'invalidName' })
     expect(featureFailure({ kind: 'invalid', reason: 'sunset' })).toEqual({ kind: 'invalidName' })
-    expect(featureFailure({ kind: 'failed', message: 'kaputt', created: ['a'] })).toEqual({
+    expect(featureFailure({ kind: 'failed', reason: 'denied', entry: 'a/issues', created: ['a'] })).toEqual({
       kind: 'partial',
-      message: 'kaputt',
+      message: 'a/issues: Dafür fehlen die Rechte.',
       created: ['a']
     })
   })
 
   it('bietet „Fehlendes ergänzen“ nur nach einem Teilzustand an', () => {
-    expect(offersComplete({ kind: 'failed', message: 'x', created: ['a'] })).toBe(true)
-    expect(offersComplete({ kind: 'failed', message: 'x', created: [] })).toBe(false)
+    expect(offersComplete({ kind: 'failed', reason: 'failed', entry: 'a', created: ['a'] })).toBe(true)
+    expect(offersComplete({ kind: 'failed', reason: 'failed', entry: 'a', created: [] })).toBe(false)
     expect(offersComplete({ kind: 'exists', path: 'x' })).toBe(false)
   })
 })

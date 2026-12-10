@@ -201,18 +201,18 @@ Kleine, voneinander unabhängige Änderungen. Jedes Paket der Art `bug` beginnt 
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 1.1 | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
-| 1.2 | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
-| 1.3 | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
-| 1.4 | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
-| 1.5 | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
-| 1.6 | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
-| 1.7 | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
-| 1.8 | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
-| 1.9 | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
-| 1.10 | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
-| 1.11 | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
-| 1.12 | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
+| 1.1 (`dateien/28`) | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
+| 1.2 (`technik/163`) | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
+| 1.3 (`app-rahmen/37`) | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
+| 1.4 (`sessions/46`) | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
+| 1.5 (`technik/164`) | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
+| 1.6 (`terminal/28`) | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
+| 1.7 (`terminal/29`) | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
+| 1.8 (`technik/165`) | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
+| 1.9 (`dateien/29`) | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
+| 1.10 (`dateien/30`) | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
+| 1.11 (`sessions/47`) | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
+| 1.12 (`terminal/30`) | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
 
 Nebeneinander: alle außer den genannten Abhängigkeiten. 1.4, 1.6 und 1.7 berühren `src/main/sessions` und `src/main/terminal`: nacheinander oder mit klarer Aufteilung der Dateien.
 

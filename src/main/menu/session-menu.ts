@@ -19,7 +19,7 @@ export function showSessionMenu(sessionId: string, entries: SessionMenuEntry[], 
         enabled,
         click: () => {
           const choice: SessionMenuChoice = { sessionId, action }
-          if (!contents.isDestroyed()) publish(contents, sessions.menuChosen, choice)
+          publish(contents, sessions.menuChosen, choice)
         }
       }))
     )

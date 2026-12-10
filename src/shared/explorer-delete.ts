@@ -2,6 +2,7 @@
  * Löschen im Explorer (dateien/24): was aus einer Auswahl gelöscht wird und wohin
  * der Fokus danach geht. Pfade wie im Baum, relativ zur Umgebung, mit `/`.
  */
+import type { FileReason } from './file-problem'
 
 /** Was das Löschen eines Eintrags ergab. */
 export type DeleteOutcome =
@@ -10,9 +11,13 @@ export type DeleteOutcome =
   | { path: string; result: 'gone' }
   /** Die Umgebung selbst oder etwas außerhalb: nie gelöscht. */
   | { path: string; result: 'refused' }
-  /** Kein Papierkorb: endgültig löschen nur nach eigener Rückfrage. */
-  | { path: string; result: 'no-trash'; reason: string }
-  | { path: string; result: 'failed'; reason: string }
+  /** Kein Papierkorb: endgültig löschen nur nach eigener Rückfrage. Die Meldung des Systems steht im Protokoll. */
+  | { path: string; result: 'no-trash' }
+  /**
+   * Der Grund des Datei-Ports, als Daten (technik/164). `leftAs`: Das
+   * Zurückbenennen nach der Probe ging schief; der Eintrag heißt jetzt so (Name im selben Ordner).
+   */
+  | { path: string; result: 'failed'; reason: FileReason; leftAs?: string | undefined }
 
 /** `path` ist `folder` oder liegt darin. */
 export function isWithin(path: string, folder: string): boolean {
@@ -70,16 +75,3 @@ export function rangeOf(rows: readonly string[], anchor: string, target: string)
   if (from < 0) return [target]
   return rows.slice(Math.min(from, to), Math.max(from, to) + 1)
 }
-
-/**
- * Gesperrt oder keine Rechte, nach der Meldung des Papierkorbs (Text des
- * Systems, keine Codes): Daran ändert auch endgültiges Löschen nichts. Sagt es
- * die Meldung nicht, prüft `probeMove` des Ports. Erst was sich bewegen lässt
- * und trotzdem nicht in den Papierkorb ging, zählt als „kein Papierkorb“; dann
- * fragt die Oberfläche eigens.
- */
-const BLOCKED =
-  /access is denied|zugriff verweigert|permission|berechtigung|being used by another process|von einem anderen prozess verwendet|in use|locked|gesperrt|read-only|schreibgeschützt|not permitted/i
-
-/** Sagt die Meldung des Papierkorbs, dass der Eintrag gesperrt ist oder die Rechte fehlen? */
-export const isBlockedReason = (reason: string): boolean => BLOCKED.test(reason)

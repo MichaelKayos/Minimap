@@ -5,9 +5,9 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal, unexpected } from '../../../shared/failure'
+import { confirmsInTerminal } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
-import { errorText } from '../shell/readable-error'
+import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
 import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
 import { useDialogsStore } from './dialogs'
@@ -98,7 +98,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
     const result = await api.newSession
       .start({ request: state.request, requestId: state.requestId, terminal })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
     const current = terminals.newSession?.requestId === state.requestId ? terminals.newSession : state
     // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
@@ -148,7 +148,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
     const result = await api.newSession
       .start({ request, requestId: state.requestId })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
     if (!result.ok) {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
