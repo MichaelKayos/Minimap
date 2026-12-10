@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 51: `EnvironmentView.vue` entlasten
 
 **What to build:** EnvironmentView.vue entlasten.
@@ -16,7 +19,7 @@ Bezug: Ausblick 3.5; Review 6. **Was:** „Gehe zu“-Befehle, Schublade und Fok
 
 ## Abnahmekriterien
 
-- [ ] Unter 500 Zeilen (heute 990); höchstens acht Stores (heute 17).
+- [x] Unter 500 Zeilen (heute 990); höchstens acht Stores (heute 17).
 
 ## Comments
 
@@ -57,3 +60,4 @@ Bezug: Ausblick 3.5; Review 6. **Was:** „Gehe zu“-Befehle, Schublade und Fok
     - `npm run build`, `npm run budget`, `npm run quality:change -- --base feature/fundament` (keine Befunde).
     - E2E `05-raster-und-terminal` (15 bestanden) und `14-datei-neben-vollbild` (41 bestanden) einzeln nach `npm run build:e2e`.
   - **Nicht geprüft:** `npm run check`, die übrige E2E-Suite (etwa `22-session-baum` und `15-tastatur`, die Seitenleiste und Schublade berühren), Coverage.
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte. 400 Zeilen (329 Codezeilen), 8 Stores, 0 weitergereichte Ereignisse.

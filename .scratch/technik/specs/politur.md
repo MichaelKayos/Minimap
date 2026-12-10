@@ -448,7 +448,7 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 ### Messlatte für die Wellen 3 bis 5
 
-Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 4“ zählt auf `a0b0ee84` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 4“ zählt auf `8052fc3a` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
 
 | Maß | Heute | Ziel | Paket | Nach Welle 3 | Nach Welle 4 |
 |---|---|---|---|---|---|
@@ -476,7 +476,7 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 4“ zäh
 | Oberfläche geladen über | `file://` | `app://` | 5.1 | – | – |
 | `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – | – |
 | Dateien über der Zeilengrenze (`max-lines`: 400 in `src/`, 450 in `tests/`) | – | 0, dann Fehler | codebase-quality/85 | – | 32 (15 `src/`, 17 `tests/`) |
-| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 41 (Deckel), lokal 40 |
+| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 40 (Deckel; CI Windows 37, macOS 40) |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
@@ -983,3 +983,35 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Aus dem Standards-Review nicht behoben: Die `create*Watch`-Fabriken bekommen `files`, `scopeOf` und `log` bei jedem Aufruf statt beim Bau (Datenklumpen, bis zu 8 Parameter). Das passt zu Welle 4.
 
 **Für die Release-Notes:** neuer Satz bei schreibgeschützten Dateien; die Sessionliste erreicht alle Fenster nach einem gemeinsamen Lesen.
+
+## Stand nach Welle 4 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** app-rahmen/49 (4.1), app-rahmen/50 (4.2), technik/178 (4.3), app-rahmen/51 (4.5), terminal/50 (4.6), app-rahmen/52 (4.7), codebase-quality/84 (4.10), codebase-quality/62 (4.12), dazu codebase-quality/83 (3.7; `eslint.config.js` von der Zeilengrenze ausgenommen, Entscheidung vom 10. Dezember) und codebase-quality/86 (Stryker). `npm run check` grün (534 Testdateien, 6010 Tests), `npm run test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund (nach `restoredCriterion` als reinem Helfer mit Test), Standards- und Spec-Review durch, harte Befunde behoben. CI auf PR 20 (Stand `49afee36`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48502330596), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48502330592) unter Windows und macOS.
+
+**In der Spalte geblieben, mit Notiz:**
+- workflow-board/55 (4.4): Die Workflow-Stores liegen bei höchstens 398 Zeilen; `stores/terminals.ts` hat 686, darum ist „keine Store-Datei über 500“ wörtlich verfehlt.
+- technik/179 (4.8): `App.vue` (`onNotice`, `onQuitQuestion`) und `use-i18n.ts` (`onLanguageChanged`) melden sich ohne Scope an.
+- technik/146 (4.9): Die Schreibregel gilt nur unter `components/**`; ein Composable kann selbst schreiben (`use-view-history.ts`, `showElsewhere`).
+- technik/180 (4.11): Startzeit nicht eindeutig gemessen (belastete Maschine); die zweite Sprache lädt nicht nach.
+- codebase-quality/85 (Zeilen je Datei): 32 Warnungen, fällt mit jeder Welle.
+
+**Neu während der Welle (Entscheidungen vom 10. Dezember):** `max-lines` als Warnung, 400 Codezeilen in `src/`, 450 in `tests/` (codebase-quality/85); Mutationstests mit Stryker nur von Hand (`npm run test:mutation`, codebase-quality/86); `eslint-plugin-obsidianmd` geprüft und nicht eingebunden, daraus codebase-quality/87 (feste Inline-Stile) und 88 (`v-html` absichern) für Welle 5. Der Deckel für Komplexität und CRAP scheitert nur darüber; darunter ein Hinweis, weil die Coverage je System verschieden ist (CI: Windows 37, macOS 40); gesenkt auf 40.
+
+**Behoben nach den Reviews:** `useDomEvent` meldete sich nie an, wenn der Aufruf aus einem `onMounted` kam (so startet `useFollowers` die Stores): Die Seitenleiste folgte der Fensterbreite nicht. Dazu Reste (`componentApiTemporary` in Doku und `eslint.config.d.ts`, `matches` → `matchesKeys` wegen eines doppelten Exports) und zwei Rezepte.
+
+**Was sich am Verhalten geändert hat:**
+- Einstellungen: Der Hauptprozess liest `settings.json` einmal; ein Wert außerhalb der Grenzen fällt auf die Vorgabe (vorher: auf die Grenze geklemmt); setzen zwei Fenster zugleich, gewinnt das letzte.
+- Dialoge: Ein Start aus dem Menü, das Raster-Popup und das Ziehen warten, solange irgendein Dialog außer der Suche offen ist; zwei Dialoge des Boards gleichzeitig gehen nicht mehr.
+- Navigation: ✕ an einem Feld macht es nicht mehr kurz aktiv; Wege, die von selbst geschehen (gelöschte Datei, beendete Session, `/clear`), fragen nicht nach ungespeicherten Änderungen.
+- Seitenleiste: „Alle Sessions“ im breiten Fenster lässt den Fokus auf dem Eintrag; eine Session aus der Schublade, deren Terminal noch anhängt, zeigt den Fokus kurz im Raster.
+- Startseite und Umgebung laden je Fenster nach: Einstieg 834 KB statt 1,89 MB.
+
+**Offen für das Gespräch nach Welle 5:**
+- Größte Store-Datei und Komponente über 500 (`terminals.ts` 686, `CanvasView.vue` 815, `SessionTree.vue` 745); `view.ts` gibt 52 Mitglieder heraus. Eigene Pakete oder über `max-lines` abbauen?
+- Schreibregel auch für Composables?
+- Anmeldungen in `App.vue` und `use-i18n.ts` ohne Scope: so lassen?
+- Zweite Sprache nachladen (neues Register über beide Prozesse, rund 75 KB)?
+- Deckel ohne Coverage: In CI scheitern statt still nicht prüfen?
+- Neuer Dialog mit eigener Komponente braucht 8 Dateien statt 6.
+- Sprachkataloge (`i18n/*/workflow.ts`, je etwa 930 Codezeilen) unter `max-lines`: teilen oder ausnehmen?
+- Weiche Befunde des Standards-Reviews (Feature Envy in `workflow-board.ts`, doppelte Starts, schreibbare Refs aus `view.ts` und `dialogs.ts`, halbes Register der Seiten).

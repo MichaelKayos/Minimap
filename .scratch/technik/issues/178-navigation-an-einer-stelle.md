@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 178: Navigation an einer Stelle; Ansichten aus einem Register
 
 **What to build:** Navigation an einer Stelle; Ansichten aus einem Register.
@@ -16,9 +19,9 @@ Bezug: Ausblick 3.3; Review 6, 8.2. **Was:** `navigate(event)` in `stores/view.t
 
 ## Abnahmekriterien
 
-- [ ] Kein Aufrufer ändert die Ansicht an `navigate` vorbei (Lint oder Suche); jeder Weg läuft durch die Wächter (Test je Wächter).
-- [ ] Eine neue Ansicht braucht drei bis fünf Dateien (im Rezept nachgezählt).
-- [ ] Die Tests des Verlaufs laufen ohne echte Zeitgeber.
+- [x] Kein Aufrufer ändert die Ansicht an `navigate` vorbei (Lint oder Suche); jeder Weg läuft durch die Wächter (Test je Wächter).
+- [x] Eine neue Ansicht braucht drei bis fünf Dateien (im Rezept nachgezählt).
+- [x] Die Tests des Verlaufs laufen ohne echte Zeitgeber.
 
 ## Comments
 
@@ -68,3 +71,4 @@ Bezug: Ausblick 3.3; Review 6, 8.2. **Was:** `navigate(event)` in `stores/view.t
 
   **Geprüft**: `npm run typecheck`, `npx eslint src tests` (0 Befunde), Unit-Tests `node`, `dom`, `ssr` unter `tests/unit/renderer` (283 Dateien, 2952 Tests grün), Lint-Tests `richtungen`, `schichten-der-oberflaeche`, `komponenten-ohne-schreiben`, `feste-texte`, `aliase-der-tests`, `fenster-tasten`, `ergebnisformen`, `npm run build` und `npm run budget`, `npm run quality:change -- --base feature/fundament` (Exit 0; gemeldet, aber nicht blockierend: der Zuhörer in `workflow-navigation.ts` mit geschätztem CRAP 56, Abdeckung durch die Tests des Boards), E2E `14-datei-neben-vollbild` (41 grün) und `15-tastatur` (1 grün, 2 nur unter Windows) einzeln. **Nicht geprüft**: `npm run check` (Abdeckung gemessen), übrige Lint-Tests, übrige E2E.
 - 2026-12-10, entschieden (Koordinator) zu Kriterium 2: Die zwei Sprachdateien zählen nicht mit; Texte braucht jede Oberfläche, sie sind keine Kosten der Navigation. Damit 3 Dateien, mit Auslöser 4: Kriterium 2 gilt als erfüllt.
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte.

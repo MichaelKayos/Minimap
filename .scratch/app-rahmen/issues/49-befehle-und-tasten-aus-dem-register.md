@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 49: Befehle ausführen und Tasten aus dem Register
 
 **What to build:** Befehle ausführen und Tasten aus dem Register.
@@ -16,10 +19,10 @@ Bezug: Ausblick 3.1; Review 6, 8.2, 4. **Was:** `execute(id, context)` und eine 
 
 ## Abnahmekriterien
 
-- [ ] Ein Test über alle Befehle mit Tasten: Die Taste aus dem Register löst den Handler aus. Kein Handler eines Befehls prüft `event.key` selbst (Lint). Eingabefelder, die eigene Tasten behandeln, sind ausgenommen und in der Regel benannt.
-- [ ] Ein Test: Keine zwei Befehle im selben Bereich teilen eine Taste.
-- [ ] Ein neuer Menübefehl braucht vier Dateien (im Rezept nachgezählt).
-- [ ] E2E `15-tastatur` und `09-diagnose-und-menue` unverändert grün.
+- [x] Ein Test über alle Befehle mit Tasten: Die Taste aus dem Register löst den Handler aus. Kein Handler eines Befehls prüft `event.key` selbst (Lint). Eingabefelder, die eigene Tasten behandeln, sind ausgenommen und in der Regel benannt.
+- [x] Ein Test: Keine zwei Befehle im selben Bereich teilen eine Taste.
+- [x] Ein neuer Menübefehl braucht vier Dateien (im Rezept nachgezählt).
+- [x] E2E `15-tastatur` und `09-diagnose-und-menue` unverändert grün.
 
 ## Comments
 
@@ -30,3 +33,4 @@ Bezug: Ausblick 3.1; Review 6, 8.2, 4. **Was:** `execute(id, context)` und eine 
   **Kriterien:** (1) Tests: `tests/unit/shared/commands.test.ts` „jede Taste aus dem Register trifft ihren Befehl in seinem Bereich, auf jedem System“ (alle Gruppen mit `scope`, drei Systeme) und `tests/unit/renderer/src/composables/use-keys.test.ts` „die Taste aus dem Register löst den Handler aus“ (alle `uiCommands` mit Taste, drei Systeme). Lint: `allowedCalls.commandKeyRead` (kein `.key`/`.code`/`.keyCode` in `useKeys(…)`) und `allowedCalls.ownWindowKeys` (`useWindowKey` nur in den benannten Eingabefeldern: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und Schublade, Alt allein), Test `tests/lint/tasten-aus-dem-register.test.ts`. Erfüllt für Kürzel am Fenster; Einschränkungen unter „Abweichungen“. (2) `commands.test.ts` „keine zwei Befehle im selben Bereich teilen eine Taste“, dazu „kein Kürzel der Oberfläche nimmt eine Taste des App-Menüs“: erfüllt. (3) Im Rezept nachgezählt: 4, erfüllt. (4) E2E unter Linux (xvfb) mit `MINIMAP_E2E_GREP`: `09-diagnose-und-menue` 5 von 5 grün; `15-tastatur` 1 grün, 2 Fälle laufen nur unter Windows (`isWindows ? test : test.skip`, wie vorher) und sind hier nicht geprüft.
   **Geprüft:** `npm run typecheck`, `oxlint`, ESLint über `src` und über `tests`/`scripts` (getrennt; `npm run lint` als Ganzes wurde wegen Speicher abgebrochen), `npm run check:fast` (322 Dateien, 3349 Tests grün), `npx vitest run --project ssr` (31 grün), Lint-Tests `fenster-tasten`, `tasten-aus-dem-register`, `grenzen`, `komponenten-ohne-schreiben`, `luecken-der-regeln`, `schichten-der-oberflaeche`, `ergebnisformen`, `feste-texte`, `npm run build` und `budget`, `npm run quality:change -- --base feature/fundament` (keine neuen Befunde). **Nicht geprüft:** `npm run check`, die übrigen Lint-Tests, die übrigen E2E-Fälle (etwa 04 Board-Tasten, 18 Datei suchen, 20 Projekt einrichten laufen über das neue Ereignis), die Windows-Fälle von 15.
   **Abweichungen:** `useKeys(handlers, options)` statt `useKeys(owner, …)`: Der Besitzer geht wie bei `useWindowKey` über `options.owner`. Ein Ereignis für alle Befehle ans Fenster statt eines je Befehl (sonst bliebe der Vertrag eine fünfte Datei). Das Statusmenü am Ticket rendert weiter seine Spalten: Seine Einträge sind Daten, keine Befehle; nur sein Titel kommt aus dem Register. Elemente, die ihre Taste selbst nehmen, decken Test und Lint nur teils: Alt+←/→ an der Karte geht über `commandForKey` (`keyMoveDirection`), „Ordner vergessen“ bleibt bei Vues `@keydown.delete` (Entf und Rücktaste, die Taste im Register nur für `aria-keyshortcuts`), Enter auf einer Zeile gehört dem Baum (`session-open` zeigt es nur). Ein Zeichen ohne Zusatztaste (`N`, `/`) gilt mit und ohne Umschalt wie bisher. AltGr zählt nur ohne Alt, weil happy-dom AltGraph mit jedem Alt meldet. Zoom-Kürzel heißen jetzt `Command+0`/`Control+0` statt `CommandOrControl+0` (dieselben Tasten). Das Häkchen „Seitenleiste“ gleicht `toWindow` weiter als einzigen Sonderfall ab. `eslint.config.js` wächst um 29 Zeilen (Messlatte 3.7 will unter 450).
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte. E2E 15 und 09 grün auf Windows und macOS (CI).

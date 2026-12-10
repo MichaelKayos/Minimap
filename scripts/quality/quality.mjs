@@ -33,10 +33,10 @@ import { judgeHealth } from '../lib/health-ceiling.mjs'
 
 /**
  * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
- * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026: 41.
+ * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026: 40 (größtes Ergebnis der CI: Windows 37, macOS 40; Linux lokal 40).
  * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
  */
-const MAX_HEALTH_FINDINGS = 41
+const MAX_HEALTH_FINDINGS = 40
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))

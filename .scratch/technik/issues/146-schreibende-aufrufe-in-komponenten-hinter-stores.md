@@ -20,10 +20,10 @@ Bezug: [138](138-aenderungen-nur-ueber-stores.md), Abschnitt "Nacharbeit". Plan:
 
 ## Abnahmekriterien
 
-- [ ] Keiner der acht Aufrufe steht noch in `src/renderer/src/components/**`; sie gehen über Stores.
-- [ ] `componentApiTemporary` und `temporary` im Lint-Test sind gestrichen, `npx eslint` meldet nichts.
-- [ ] Verhalten unverändert: die berührten Komponententests laufen ohne inhaltliche Änderung.
-- [ ] `npm run check` grün.
+- [x] Keiner der acht Aufrufe steht noch in `src/renderer/src/components/**`; sie gehen über Stores.
+- [x] `componentApiTemporary` und `temporary` im Lint-Test sind gestrichen, `npx eslint` meldet nichts.
+- [x] Verhalten unverändert: die berührten Komponententests laufen ohne inhaltliche Änderung.
+- [x] `npm run check` grün.
 - [ ] Probe: Ein ändernder Aufruf in einer Komponente, auch über ein Composable, scheitert am Lint (`tests/lint/komponenten-ohne-schreiben.test.ts`).
 
 ## Comments
@@ -34,3 +34,4 @@ Bezug: [138](138-aenderungen-nur-ueber-stores.md), Abschnitt "Nacharbeit". Plan:
   - Zahlen: `componentApiTemporary` 8 Einträge in 5 Bereichen vorher, 0 nachher; schreibende `api.*`-Aufrufe in `components/**` für die acht Einträge 8 vorher, 0 nachher.
   - Geprüft: `npm run typecheck`, `npx eslint` (Config, `stores/`, `components/`), `tests/lint/komponenten-ohne-schreiben.test.ts` (7 grün), die elf berührten Komponententests (157 grün, unverändert, auch Erwartungen: Sie prüfen weiter `api.…` über die Fake-API), `quality:change --base feature/fundament` ohne neues Finding. Nicht geprüft: `npm run check` (laut Regeln des Pakets nicht gelaufen), E2E.
   - Kriterien (nicht abgehakt): 1 erfüllt (Grep über `src/renderer/src/components` ohne Treffer); 2 erfüllt (Liste gelöscht, ESLint ohne Meldung); 3 erfüllt (Tests ohne Änderung); 4 offen (`check` steht aus); 5 erfüllt (Probe im Lint-Test).
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). Kriterium 5 nur teilweise: Die Regel `componentApi` gilt nur unter `components/**`; ein Composable, das selbst einen nicht lesenden Eintrag ruft, fällt nicht auf (etwa `composables/use-view-history.ts` mit `api.terminal.showElsewhere`). Bleibt in der Spalte; offen für das Gespräch nach Welle 5.
