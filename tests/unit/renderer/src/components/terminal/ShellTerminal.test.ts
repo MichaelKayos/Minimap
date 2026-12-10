@@ -331,6 +331,31 @@ describe('ShellTerminal (terminal/42)', () => {
       wrapper.unmount()
     })
 
+    it('ebenso, wenn eine Shell dieser Seite ein neues Terminal bekommt (neu eingehängt)', async () => {
+      const first = mountShell()
+      await flushPromises()
+      first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> ' })
+      first.wrapper.unmount()
+      first.api.shell.open.mockImplementation(() => {
+        first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> \x1b[6n' })
+        return Promise.resolve(opened)
+      })
+      const again = mountWithApp(ShellTerminal, {
+        props: { shellId: '1', fullscreen: true },
+        api: first.api,
+        pinia: first.pinia,
+        attach: true
+      })
+      await flushPromises()
+      const terminal = xterm.instances[1]!
+      terminal.type('\x1b[1;1R')
+      expect(first.api.shell.write).not.toHaveBeenCalled()
+      terminal.drawn()
+      terminal.type('dir\r')
+      expect(first.api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      again.wrapper.unmount()
+    })
+
     it('ohne Puffer antwortet es ab der Antwort auf `shell.open`', async () => {
       const { wrapper, api } = await mountKept('')
       xterm.instances[0]!.type('dir\r')

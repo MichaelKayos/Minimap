@@ -55,13 +55,16 @@ const cleanups: (() => void)[] = [() => fits.dispose(), () => resizes.dispose()]
 let unmounted = false
 
 /**
- * Nach dem Neuladen schreibt der Puffer der Shell in ein frisches Terminal. Was
- * darin eine Anfrage an das Terminal war (etwa nach Farben oder der Lage der
+ * Öffnet das Terminal eine Shell, die schon lief (nach dem Neuladen oder einem
+ * neuen Einhängen), schreibt ihr Puffer in ein frisches Terminal. Was darin
+ * eine Anfrage an das Terminal war (etwa nach Farben oder der Lage der
  * Schreibmarke), beantwortete xterm.js noch einmal, und die Antwort käme als
  * Eingabe in die Shell. Darum geht bis nach dem Puffer nichts aus dem Terminal
  * an die Shell; kommt keiner, ab der Antwort auf `shell.open`.
  */
 let replaying = false
+/** Ob schon Ausgabe kam, seit dieses Terminal die Shell öffnete. */
+let received = false
 
 /** Die Kopfzeile des Feldes, die Suche, ein Dialog oder das Fenster „Daneben“ hat die Tastatur und behält sie. */
 function keysHeldElsewhere(): boolean {
@@ -119,6 +122,7 @@ function listen(): void {
   acks = flow
   cleanups.push(
     api.shell.onData(shellId, ({ data }) => {
+      received = true
       shells.connected(shellId)
       terminal.write(data, afterReplay(flow.received(data.length, document.visibilityState !== 'hidden')))
     }),
@@ -143,7 +147,8 @@ function followTitle(): void {
 }
 
 async function start(): Promise<void> {
-  replaying = shells.byId(props.shellId)?.fromReload === true
+  const entry = shells.byId(props.shellId)
+  replaying = entry?.fromReload === true || entry?.connected === true
   listen()
   followTitle()
   const input = terminal.onData((data) => {
@@ -159,7 +164,7 @@ async function start(): Promise<void> {
     const size = { cols: terminal.cols, rows: terminal.rows }
     const result = await api.shell.open({ shellId: props.shellId, size, ...(folder ? { folder } : {}) })
     // Der Puffer kommt vor der Antwort; ohne Puffer (leer) antwortet das Terminal ab jetzt.
-    if (!shells.byId(props.shellId)?.connected) replaying = false
+    if (!received) replaying = false
     if (!unmounted) shells.opened(props.shellId, result)
   } catch (error) {
     reportError('Shell öffnen', error)
