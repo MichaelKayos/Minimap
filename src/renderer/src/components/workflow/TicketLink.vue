@@ -2,8 +2,9 @@
 /**
  * Die Brücke von einer Session zum Board, an Kachel und Kopf:
  * - verknüpft: der Chip „Alpha #02“ springt zum Ticket;
+ * - am Feature selbst (sessions/51): der Chip „Alpha“ öffnet sein Board;
  * - Verknüpfung gescheitert: „#04 nicht verknüpft“ mit „Erneut verknüpfen“, bis es klappt oder verworfen ist;
- * - sonst, wenn es offene Tickets gibt: „Verknüpfen …“ öffnet die Auswahl.
+ * - sonst, wenn es ein laufendes Feature gibt: „Verknüpfen …“ öffnet die Auswahl.
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -24,9 +25,10 @@ const picking = ref(false)
 
 const featureTitle = (id: string): string => titleOf(board.features, id)
 
-/** Verknüpft, gescheitert oder das Angebot (`sessionTicket`); verknüpfen lohnt nur mit offenem Ticket in aktivem Feature. */
+/** Verknüpft, am Feature, gescheitert oder das Angebot (`sessionTicket`); verknüpfen lohnt nur mit laufendem Feature. */
 const state = computed(() => sessionTicket(props.sessionId, board.tickets, board.features, writes.failedLinks))
 const ticket = computed(() => (state.value?.kind === 'linked' ? state.value.ticket : undefined))
+const feature = computed(() => (state.value?.kind === 'feature' ? state.value.feature : undefined))
 const failed = computed(() => (state.value?.kind === 'failed' ? state.value : undefined))
 const canLink = computed(() => state.value?.kind === 'offer')
 </script>
@@ -43,6 +45,17 @@ const canLink = computed(() => state.value?.kind === 'offer')
     <AppIcon name="board" />
     <span class="feature truncate">{{ featureTitle(ticket.feature) }}</span>
     <span class="number">#{{ ticket.number }}</span>
+  </button>
+  <button
+    v-else-if="feature"
+    type="button"
+    class="ticket-link"
+    :title="t.workflow.session.featureOf(feature.title)"
+    :aria-label="t.workflow.session.openFeature(feature.title)"
+    @click.stop="navigation.showBoard(feature.id)"
+  >
+    <AppIcon name="board" />
+    <span class="feature truncate">{{ feature.title }}</span>
   </button>
   <span
     v-else-if="failed && sessionId"
@@ -69,8 +82,8 @@ const canLink = computed(() => state.value?.kind === 'offer')
     v-else-if="canLink"
     type="button"
     class="link-offer"
-    :title="t.workflow.links.linkToTicket"
-    :aria-label="t.workflow.links.linkToTicket"
+    :title="t.workflow.links.linkTo"
+    :aria-label="t.workflow.links.linkTo"
     @click.stop="picking = true"
   >
     <AppIcon name="link" /> <span>{{ t.workflow.links.link }}</span>

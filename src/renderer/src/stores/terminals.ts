@@ -14,7 +14,7 @@ import { readableFailure } from '../errors/readable-error'
 import { reconnects } from '../sessions/reconnect'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
-import type { TicketLink } from '../sessions/dialog-preset'
+import type { SessionLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
@@ -53,8 +53,8 @@ export interface NewSessionState {
   inTerminal?: boolean
   /** Die Schritte bis hierher. Mit der ID gehen sie an `builds`. */
   build: steps.Build
-  /** Aus einem Ticket gestartet: Erst nach dem Start wird es verknüpft. */
-  ticket?: TicketLink | undefined
+  /** Aus einem Ticket oder Feature gestartet: Erst nach dem Start wird die Session verknüpft. */
+  ticket?: SessionLink | undefined
 }
 
 /**

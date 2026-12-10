@@ -4,6 +4,16 @@ export interface TicketLink {
   stage?: string | undefined
 }
 
+/** Das Feature, an das eine neue Session selbst kommt (sessions/51): seine ID. */
+interface FeatureLink {
+  feature: string
+}
+
+/** Womit eine neue Session nach dem Start verknüpft wird: ein Ticket oder ein Feature. */
+export type SessionLink = TicketLink | FeatureLink
+
+export const isFeatureLink = (link: SessionLink): link is FeatureLink => 'feature' in link
+
 /**
  * Womit der Dialog „Neue Session“ beginnt: für ein Ticket, oder nur mit einem
  * Prompt aus einer Vorlage ohne Feature (session-templates/07 und 08).
@@ -22,6 +32,10 @@ export interface DialogPreset {
     /** Was die Session tut (`sessionPhase`): Name des Starts („Triagieren“) und ein Satz dazu. */
     phase?: { action: string; explain: string } | undefined
   }
-  /** Ohne Ticket-Block mit einem Ticket verknüpfen, wie der Start aus „Neues Feature“ (session-templates/11). */
-  link?: TicketLink | undefined
+  /**
+   * Ohne Ticket-Block verknüpfen: mit einem Ticket, wie der Start aus „Neues
+   * Feature“ (session-templates/11), oder mit einem Feature, wie „Neue Session“
+   * im Board (sessions/51).
+   */
+  link?: SessionLink | undefined
 }

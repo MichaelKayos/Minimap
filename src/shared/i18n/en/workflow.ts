@@ -582,7 +582,9 @@ export const workflow: Messages['workflow'] = {
     ticket: (id, title) => `Ticket ${id}: ${title}`,
     openTicket: (id) => `Open ticket ${id} on the board`,
     ticketIn: (feature, id, title) => `${feature} · Ticket ${id}: ${title}`,
-    openTicketIn: (feature, id) => `Open ticket ${id} of ${feature} on the board`
+    openTicketIn: (feature, id) => `Open ticket ${id} of ${feature} on the board`,
+    featureOf: (feature) => `Feature ${feature}`,
+    openFeature: (feature) => `Open the board of ${feature}`
   },
   // Phase: what a session does with the ticket (`sessionPhase`). Name of the start and one sentence.
   phase: {
@@ -866,16 +868,18 @@ export const workflow: Messages['workflow'] = {
     }
   },
   links: {
-    linkToTicket: 'Link to ticket …',
+    linkTo: 'Link to ticket or feature …',
     linked: (id) => `The session is now linked to ${id}.`,
     pending: (count) => (count === 1 ? '1 link is still pending.' : `${count} links are still pending.`),
     discard: 'Discard',
     link: 'Link …',
-    pickTitle: 'Link to ticket',
-    pickHint: 'The session is added to the ticket; its column stays.',
-    filter: 'Filter tickets',
-    none: 'No open ticket in this folder.',
-    noMatch: (query) => `No ticket matches "${query}".`,
+    pickTitle: 'Link to ticket or feature',
+    pickHint: 'The session is added to the ticket or feature; a ticket keeps its column.',
+    filter: 'Filter tickets and features',
+    none: 'No active feature in this folder.',
+    noMatch: (query) => `Nothing matches "${query}".`,
+    wholeFeature: 'The feature itself',
+    linkFeature: (feature) => `Link to feature ${feature}`,
     failed: (id) => `${id} not linked`,
     failedTitle: (id) => `Linking to ${id} failed. The session keeps running.`
   },

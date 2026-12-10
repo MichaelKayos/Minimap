@@ -10,7 +10,7 @@ import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
-import { editFeatureSpec, ISSUE_FILE, ticketLocation } from './markdown'
+import { editFeatureSpec, featureInfo, ISSUE_FILE, setField, ticketLocation } from './markdown'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
 import { relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
@@ -171,4 +171,27 @@ export function featureShape(
   const hasMap = entries.files.includes('map.md')
   if (!hasSpec && !hasMap && !issueEntries) return undefined
   return { hasSpec, hasMap, issueEntries }
+}
+
+/**
+ * Die neue `spec.md`, wenn eine Session ans Feature selbst kommt (sessions/51):
+ * die ID in `sessions:`, sonst bleibt alles. Ohne Datei entsteht eine mit
+ * Titel, Beschreibung und der Liste. `undefined`, wenn die Session schon dort steht.
+ */
+export function linkedSessionSpec(
+  current: string | undefined,
+  feature: { title: string; description: string },
+  sessionId: string,
+  language: Language
+): string | undefined {
+  if (current === undefined) {
+    const created = featureSpecMarkdown({
+      title: feature.title,
+      description: feature.description,
+      ticketsHeading: fileHeadings[language].tickets
+    })
+    return setField(created, 'sessions', [sessionId])
+  }
+  const { sessions } = featureInfo('', current)
+  return sessions.includes(sessionId) ? undefined : setField(current, 'sessions', [...sessions, sessionId])
 }

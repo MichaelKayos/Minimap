@@ -28,14 +28,14 @@ import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
-import type { DialogPreset, TicketLink } from '../../sessions/dialog-preset'
+import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
  * Ticket vorbefüllt, oder nur mit dem Prompt einer Vorlage (Session ohne Feature).
  */
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
-const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
+const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
 const folderSearch = useTemplateRef('folderSearch')
 

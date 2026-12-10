@@ -177,14 +177,16 @@ describe('Start nach „Neues Ticket“', () => {
 describe('Start an Features', () => {
   it('„Neue Session“ im Board startet die Standard-Vorlage oder die gewählte', async () => {
     await useWorkflowBoardStore().startBoardSession('alpha')
+    // Danach hängt die Session am Feature selbst (sessions/51).
     expect(started).toHaveBeenLastCalledWith(
-      expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
+      expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' }),
+      { feature: 'alpha' }
     )
     await useWorkflowBoardStore().startBoardSession('alpha', {
       template: useWorkflowTemplatesStore().defaultTemplate('feature-session')!,
       text: 'eigener Text'
     })
-    expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'eigener Text' }))
+    expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'eigener Text' }), { feature: 'alpha' })
   })
 
   it('„Neues Feature“ füllt die Vorlage mit dem Ticket „Erstes Konzept“', async () => {
@@ -285,7 +287,11 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
       template: useWorkflowTemplatesStore().defaultTemplate('feature-session')!,
       withOptions: true
     })
-    expect(dialog).toHaveBeenLastCalledWith({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
+    expect(dialog).toHaveBeenLastCalledWith({
+      name: 'Alpha',
+      prompt: 'B Alpha .scratch/alpha',
+      link: { feature: 'alpha' }
+    })
     expect(started).not.toHaveBeenCalled()
   })
 })

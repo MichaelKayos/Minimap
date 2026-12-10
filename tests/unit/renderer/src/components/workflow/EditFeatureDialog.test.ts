@@ -21,6 +21,7 @@ function mountDialog(
           title: 'Alpha',
           description: 'Erstes Feature.',
           path: '.scratch/alpha',
+          sessions: [],
           specHash: 'h1',
           ...fields
         })

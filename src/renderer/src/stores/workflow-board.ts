@@ -317,7 +317,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
 
   /**
    * „Neue Session“ im Board: gleich eine Session im Rahmen des Features, ohne
-   * Ticket und ohne Dialog, mit den gemerkten Optionen und der Standard-Vorlage
+   * Ticket und ohne Dialog, danach am Feature selbst (sessions/51), mit den gemerkten Optionen und der Standard-Vorlage
    * für „Session im Feature“ oder der im Auswahldialog gewählten.
    */
   async function startBoardSession(id: string, choice?: TemplateChoice): Promise<void> {
@@ -327,9 +327,11 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     if (!owner || owner.sunset || !settings || !template) return
     try {
       const prompt = workflowTemplates.promptOf(choice ?? { template }, { kind: 'board', feature: owner })
-      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt })
+      // Nach dem Start hängt die Session am Feature selbst (sessions/51).
+      const link = { feature: owner.id }
+      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, link })
       const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
+      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt }, link)
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))

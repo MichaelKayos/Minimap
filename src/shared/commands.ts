@@ -291,7 +291,7 @@ export interface PaneMenuState {
 const inPane = (s: PaneMenuState): boolean => s.inPane
 
 /**
- * Was nur eine Session kann, zuerst; dann, was jedes Feld kann. Die Tasten sind
+ * Umbenennen zuerst; dann, was jedes Feld kann; Beenden ganz am Ende. Die Tasten sind
  * die der Befehle unter „Gehe zu“: Das App-Menü übernimmt sie von hier
  * (`app-menu-commands.ts`); im ⋯-Menü stehen sie nur zur Anzeige.
  */
@@ -302,13 +302,6 @@ export const paneMenuCommands = {
     enabled: (s) => !s.renameBlocked,
     reason: (_m, s) => s.renameBlocked,
     section: 'session'
-  },
-  'pane-stop': {
-    title: (m) => m.environment.sessionHeader.stop,
-    visible: (s) => s.stoppable,
-    enabled: (s) => !s.stopping,
-    section: 'session',
-    danger: true
   },
   'pane-beside': {
     title: (m) => m.environment.split.openBeside,
@@ -338,6 +331,13 @@ export const paneMenuCommands = {
     title: (m) => m.environment.pane.close,
     visible: (s) => s.inPane && s.closable,
     section: 'close'
+  },
+  'pane-stop': {
+    title: (m) => m.environment.sessionHeader.stop,
+    visible: (s) => s.stoppable,
+    enabled: (s) => !s.stopping,
+    section: 'stop',
+    danger: true
   }
 } as const satisfies Group<string, PaneMenuState>
 

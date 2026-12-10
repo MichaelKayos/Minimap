@@ -258,10 +258,24 @@ describe('sessionTicket', () => {
     })
   })
 
-  it('bietet Verknüpfen nur mit offenem Ticket in laufendem Feature an', () => {
+  it('bietet Verknüpfen an, sobald es ein laufendes Feature gibt, auch ohne offenes Ticket (sessions/51)', () => {
     expect(sessionTicket('s3', [ticket('02')], [alpha], [])).toEqual({ kind: 'offer' })
     expect(sessionTicket('s3', [ticket('02')], [feature({ sunset: true })], [])).toBeUndefined()
-    expect(sessionTicket('s3', [ticket('01', { status: 'resolved' })], [alpha], [])).toBeUndefined()
+    expect(sessionTicket('s3', [ticket('01', { status: 'resolved' })], [alpha], [])).toEqual({ kind: 'offer' })
+    expect(sessionTicket('s3', [], [], [])).toBeUndefined()
+  })
+
+  it('am Feature selbst: das Feature; ein Ticket geht vor (sessions/51)', () => {
+    const owner = feature({ sessions: ['s4'] })
+    expect(sessionTicket('s4', [], [owner], [])).toEqual({ kind: 'feature', feature: owner })
+    const both = ticket('05', { sessions: ['s4'] })
+    expect(sessionTicket('s4', [both], [owner], [])).toEqual({ kind: 'linked', ticket: both })
+  })
+
+  it('gescheitert am Feature: sein Name, oder der Ordner, wenn es fehlt (sessions/51)', () => {
+    const link = { sessionId: 's5', path: alpha.path, feature: true as const }
+    expect(sessionTicket('s5', [], [alpha], [link])).toEqual({ kind: 'failed', label: 'Alpha' })
+    expect(sessionTicket('s5', [], [], [link])).toEqual({ kind: 'failed', label: alpha.path })
   })
 
   it('nennt ein unbekanntes Feature bei seiner ID', () => {
