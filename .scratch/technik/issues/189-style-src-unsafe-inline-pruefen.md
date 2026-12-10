@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 189: `style-src 'unsafe-inline'` entfernen oder begründen
 
 **What to build:** Messen, wer Inline-Stile braucht, und die Erlaubnis `'unsafe-inline'` in `style-src` durch Hashes, Nonces oder Klassen ersetzen; geht das nicht, steht der Grund im Ticket und am CSP.
@@ -24,8 +27,8 @@ Bezug: Entscheidung 15 im Gespräch nach Welle 5; [codebase-quality/88](../../co
 
 ## Abnahmekriterien
 
-- [ ] Die Messung je Quelle steht im Ticket (Verstöße ohne `'unsafe-inline'`, mit Stand und System).
-- [ ] Entweder ist `'unsafe-inline'` aus beiden CSP-Stellen entfernt, und die E2E-Stufe `fake` ist grün (Terminal, Vorschau mit Code und Diagramm; der Agent prüft einzelne Fälle, die ganze Stufe läuft der Koordinator am Ende der Welle); oder es bleibt mit einem Kommentar an beiden Stellen, der die Quelle nennt, die es braucht.
+- [x] Die Messung je Quelle steht im Ticket (Verstöße ohne `'unsafe-inline'`, mit Stand und System).
+- [x] Entweder ist `'unsafe-inline'` aus beiden CSP-Stellen entfernt, und die E2E-Stufe `fake` ist grün (Terminal, Vorschau mit Code und Diagramm; der Agent prüft einzelne Fälle, die ganze Stufe läuft der Koordinator am Ende der Welle); oder es bleibt mit einem Kommentar an beiden Stellen, der die Quelle nennt, die es braucht.
 
 ## Comments
 
@@ -54,3 +57,4 @@ Bezug: Entscheidung 15 im Gespräch nach Welle 5; [codebase-quality/88](../../co
   - `'unsafe-inline'` entfernt oder begründet: zweiter Zweig erfüllt, Kommentar an beiden Stellen nennt xterm.js, Shiki, Pele und Vite. Die E2E-Stufe `fake` bleibt damit unberührt; nach dem Zurücksetzen ist der E2E-Build wieder mit `'unsafe-inline'` gebaut.
 
   **Geprüft:** `npx vitest run --project node tests/unit/main/adapters/electron/app-protocol.test.ts` (7 bestanden), `npm run check:fast` (4 Testdateien, 53 Tests bestanden), `npm run lint` (`max-lines`: 30 Treffer, unverändert; `app-protocol.ts` hat 69 Zeilen), `npm run quality:change -- --base feature/fundament` (keine Befunde in 4 geänderten Dateien). **Nicht geprüft:** Dev-Modus mit Messung, macOS und Windows, `npm run check`, die ganze E2E-Stufe.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 1 (Messung je Quelle) und der zweite Zweig von Kriterium 2 (begründet an beiden CSP-Stellen) wie oben belegt. Alle Kriterien abgehakt, in die Prüfspalte.

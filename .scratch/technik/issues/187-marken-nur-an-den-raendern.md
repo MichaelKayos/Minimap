@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 187: Marken für Pfade nur an den Rändern
 
 **What to build:** `entryPath()` und `absolutePath()` werden nur beim Lesen gespeicherter oder fremder Daten (Valibot-Schemas) und in Adaptern bzw. an Ports aufgerufen; eine Zeile in `allowedCalls` begrenzt die Aufrufe auf diese Orte.
@@ -29,9 +32,9 @@ Die meisten übrigen Aufrufe setzen einen Eintrag aus einem schon vorhandenen zu
 
 ## Abnahmekriterien
 
-- [ ] `npm run lint` meldet `entryPath(`/`absolutePath(` außerhalb der erlaubten Orte (Lint-Test unter `tests/lint/` mit einem Fall mitten im Hauptprozess und einem im Adapter).
-- [ ] An den fünf genannten Stellen (`sessions.ts` 2, `layout-store.ts` 1, `setup.ts` 2) entsteht die Marke beim Lesen oder am Port, nicht mehr dort; Zahl der Aufrufe vorher und nachher im Ticket.
-- [ ] `docs/architecture.md` sagt, dass `AbsolutePath` nicht normalisiert und Vergleiche über `containsPath`/`cwdMatches` laufen.
+- [x] `npm run lint` meldet `entryPath(`/`absolutePath(` außerhalb der erlaubten Orte (Lint-Test unter `tests/lint/` mit einem Fall mitten im Hauptprozess und einem im Adapter).
+- [x] An den fünf genannten Stellen (`sessions.ts` 2, `layout-store.ts` 1, `setup.ts` 2) entsteht die Marke beim Lesen oder am Port, nicht mehr dort; Zahl der Aufrufe vorher und nachher im Ticket.
+- [x] `docs/architecture.md` sagt, dass `AbsolutePath` nicht normalisiert und Vergleiche über `containsPath`/`cwdMatches` laufen.
 
 ## Comments
 
@@ -52,3 +55,4 @@ Die meisten übrigen Aufrufe setzen einen Eintrag aus einem schon vorhandenen zu
   - **Geprüft:** `npm run typecheck` grün; `oxlint` grün; ESLint auf allen geänderten Dateien ohne Fehler (nur die 4 `max-lines`-Warnungen von vorher); `vitest --changed` (node, dom, ssr): 392 Dateien, 4541 Tests grün; `vitest --project lint` ganz: 26 Dateien, 294 Tests grün; `npm run quality:change -- --base feature/fundament`: „No introduced issues in 73 changed files“, Grenzen ohne Befund (`agentSteps` in `setup/plan.ts` hätte durch einen zweiten Ternär die Komplexität überschritten, jetzt ein Ternär wie vorher). Einmal lief „liest alle Tracker-Dateien dieses Repos“ unter Last in die 5 s; allein grün (480 ms).
   - **Nicht geprüft:** `npm run check` (Coverage, CRAP gemessen), E2E, ESLint über das ganze Repository (Speicher), Windows und macOS.
 - 2026-12-10, Entscheidung Koordinator (Welle 6): `src/main/environment/open-environment.ts` (das `realpath` des gewählten Ordners, Rand laut technik/185) und `src/main/host/app-files.ts` (Ordner der App, wie die Hülle sie liefert) gelten als Rand: Dort treten Pfade von außen ein, wie an einem Adapter. Die Liste der erlaubten Orte in `eslint.config.js` bleibt so.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterien 1 bis 3 wie oben belegt; unter Windows durch die CI. Alle Kriterien abgehakt, in die Prüfspalte.

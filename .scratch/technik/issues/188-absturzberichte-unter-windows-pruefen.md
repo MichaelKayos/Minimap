@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 188: Absturzberichte unter Windows und macOS in der CI prüfen
 
 **What to build:** Ein E2E-Fall erzeugt unter Windows und macOS einen absichtlichen Absturz, findet den Bericht in der Ablage von Crashpad, und `pruneCrashReports` räumt genau diese Ablage auf.
@@ -23,8 +26,8 @@ Bezug: Entscheidung 14 im Gespräch nach Welle 5; [technik/183](183-absturzberic
 
 ## Abnahmekriterien
 
-- [ ] Der E2E-Fall findet nach dem absichtlichen Absturz einen Bericht, grün in der CI unter Windows und macOS (Links im Ticket).
-- [ ] `pruneCrashReports` behält je Ablage die 10 neuesten Berichte und löscht den Rest; Unit-Tests für jede gefundene Ablage.
+- [x] Der E2E-Fall findet nach dem absichtlichen Absturz einen Bericht, grün in der CI unter Windows und macOS (Links im Ticket).
+- [x] `pruneCrashReports` behält je Ablage die 10 neuesten Berichte und löscht den Rest; Unit-Tests für jede gefundene Ablage.
 
 ## Comments
 
@@ -39,3 +42,4 @@ Bezug: Entscheidung 14 im Gespräch nach Welle 5; [technik/183](183-absturzberic
   - win32: `[absturzberichte] win32: Ordner ["","reports"], Endungen ["metadata",".dmp",".dat"]`; Dateien `metadata`, `reports/<id>.dmp`, `settings.dat`.
   - darwin: `[absturzberichte] darwin: Ordner ["pending",""], Endungen [".dmp",".dat"]`; Dateien `pending/<id>.dmp`, `settings.dat` (ohne `.meta`).
   Die Ableitung in `CRASH_REPORT_FOLDERS` stimmt damit; nichts anzupassen.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 1 belegt durch die CI (Lauf 48571580169 und der grüne Lauf auf `7d9a0ed8`), Kriterium 2 durch die Unit-Tests je Ablage. Alle Kriterien abgehakt, in die Prüfspalte.

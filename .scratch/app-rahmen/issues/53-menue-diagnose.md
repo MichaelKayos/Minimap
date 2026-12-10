@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 53: Eigenes Menü „Diagnose“
 
 **What to build:** Die Diagnose-Einträge ziehen aus „Hilfe“ in ein eigenes Menü „Diagnose“, auf allen drei Systemen, mit Texten in `de` und `en`.
@@ -25,8 +28,8 @@ Bezug: Entscheidung 16 im Gespräch nach Welle 5; [technik/182](../../technik/is
 
 ## Abnahmekriterien
 
-- [ ] `tests/unit/main/adapters/electron/menu-template.test.ts`: Für `darwin`, `win32` und `linux` gibt es ein Menü „Diagnose“ mit den fünf Einträgen in der Reihenfolge oben, und „Hilfe“ enthält keinen davon.
-- [ ] Im ausgelieferten Paket öffnen sich die Entwicklerwerkzeuge weiter nur über „Diagnose › Entwicklerwerkzeuge öffnen“ (bestehender Test angepasst, grün).
+- [x] `tests/unit/main/adapters/electron/menu-template.test.ts`: Für `darwin`, `win32` und `linux` gibt es ein Menü „Diagnose“ mit den fünf Einträgen in der Reihenfolge oben, und „Hilfe“ enthält keinen davon.
+- [x] Im ausgelieferten Paket öffnen sich die Entwicklerwerkzeuge weiter nur über „Diagnose › Entwicklerwerkzeuge öffnen“ (bestehender Test angepasst, grün).
 
 ## Comments
 
@@ -34,3 +37,4 @@ Bezug: Entscheidung 16 im Gespräch nach Welle 5; [technik/182](../../technik/is
 
 - 2026-12-10, umgesetzt (Paket 6.10): `AppSubmenu` kennt `diagnostics`; die fünf Einträge `diagnostics-*` stehen mit `menu: 'diagnostics'` im Register, `menu-template.ts` baut daraus das Menü „Diagnose“/„Diagnostics“ (Titel `menu.diagnostics.label` in `de` und `en`). Stelle: nach „Gehe zu“, vor „Fenster“ und „Hilfe“, auf allen drei Systemen gleich. Begründung: Unter macOS stehen „Fenster“ und „Hilfe“ nach Konvention am Ende der Leiste, ein eigenes Menü gehört davor; auf Windows und Linux gilt dieselbe Reihenfolge, damit die Leiste auf allen Systemen gleich bleibt. „Hilfe“ enthält nur noch „Über Minimap“ (nicht macOS) und „Protokoll-Ordner öffnen“. Keine Rolle `toggleDevTools` und kein Kürzel im Paket. Das Rezept zählt die Untermenüs nicht auf, daher unverändert.
   - Tests: `menu-template.test.ts` (neuer Fall je darwin/win32/linux, Reihenfolge der Menüleiste, Hilfe angepasst); E2E `09-diagnose-und-menue` (Menüleiste mit „Diagnose“; sonst suchte kein E2E-Fall über „Hilfe“, die Diagnose-Einträge laufen über `clickId`).
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 1 belegt (`menu-template.test.ts` je System), Kriterium 2 durch den angepassten Test „öffnet paketiert die Entwicklerwerkzeuge nur über „Diagnose“, ohne Kürzel“. Die Stelle des Menüs (nach „Gehe zu“, vor „Fenster“) hat der Koordinator bestätigt. Alle Kriterien abgehakt, in die Prüfspalte.

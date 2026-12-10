@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 91: Deckel ohne Coverage scheitert in der CI
 
 **What to build:** Fehlt in der CI (`CI=true`) die Coverage für den Deckel von Komplexität und CRAP, endet `npm run quality` mit Fehler; lokal bleibt es ein Hinweis.
@@ -23,8 +26,8 @@ Bezug: Entscheidung 8 im Gespräch nach Welle 5; [codebase-quality/62](62-entsch
 
 ## Abnahmekriterien
 
-- [ ] Tests für `judgeHealth`: ohne Coverage mit `CI` Exit 1, ohne `CI` Exit 0; die übrigen Fälle unverändert.
-- [ ] Ein Lauf von `npm run quality` mit `CI=true` ohne `coverage/coverage-final.json` endet mit Exit 1 (im Ticket belegt).
+- [x] Tests für `judgeHealth`: ohne Coverage mit `CI` Exit 1, ohne `CI` Exit 0; die übrigen Fälle unverändert.
+- [x] Ein Lauf von `npm run quality` mit `CI=true` ohne `coverage/coverage-final.json` endet mit Exit 1 (im Ticket belegt).
 
 ## Comments
 
@@ -35,3 +38,4 @@ Bezug: Entscheidung 8 im Gespräch nach Welle 5; [codebase-quality/62](62-entsch
   - Kriterium 1 (Tests): `tests/unit/scripts/health-ceiling.test.ts` (CI Exit 1, ohne CI Exit 0, gemessen unverändert) und `max-lines-ceiling.test.ts`; `npx vitest run --project node` auf beide Dateien: 12 Tests grün.
   - Kriterium 2 (Lauf): ohne `coverage/coverage-final.json` und ohne Lint-Bericht: `CI=true npm run quality` endet mit Exit 1 (Meldungen „in der CI als Fehler gewertet. Erst `npm test` ausführen.“ bzw. `npm run lint`); ohne `CI` endet es mit Exit 0.
   - Nicht geprüft: `npm run check` (Speicherregel), echter CI-Lauf.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterien 1 und 2 wie oben belegt; in der CI liefen die Deckel mit gemessener Coverage (Ergebnisse 37, 34, 37, Deckel `MAX_HEALTH_FINDINGS` 39 → 37). Alle Kriterien abgehakt, in die Prüfspalte.
