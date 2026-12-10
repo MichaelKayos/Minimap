@@ -6,20 +6,15 @@
  * schon einmal Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei.
  */
 import * as v from 'valibot'
+import { worktreeOwner } from '../../shared/contract/git'
 import type { WorktreeOwner } from '../../shared/git/worktrees'
 import { asObject } from '../../shared/util/as-object'
 import { orUndefined } from '../../shared/util/lenient'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
 
-const owner = v.variant('kind', [
-  v.object({ kind: v.literal('ticket'), feature: v.string(), number: v.string() }),
-  v.object({ kind: v.literal('feature'), feature: v.string() }),
-  v.object({ kind: v.literal('none') })
-])
-
 const remembered = v.object({
-  owner: orUndefined(owner),
+  owner: orUndefined(worktreeOwner),
   base: orUndefined(v.string()),
   hadCommits: orUndefined(v.boolean())
 })

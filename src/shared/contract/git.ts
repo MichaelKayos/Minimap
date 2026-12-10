@@ -16,16 +16,19 @@ const checkout = schemaOf<CheckoutStatus>()(
   })
 )
 
+/** Der Besitzer eines Worktrees; auch das Gedächtnis im Benutzerdatenordner liest ihn so. */
+export const worktreeOwner = v.variant('kind', [
+  v.object({ kind: v.literal('ticket'), feature: v.string(), number: v.string() }),
+  v.object({ kind: v.literal('feature'), feature: v.string() }),
+  v.object({ kind: v.literal('none') })
+])
+
 const worktrees = schemaOf<WorktreeView[]>()(
   v.array(
     v.object({
       path: v.string(),
       branch: v.nullable(v.string()),
-      owner: v.variant('kind', [
-        v.object({ kind: v.literal('ticket'), feature: v.string(), number: v.string() }),
-        v.object({ kind: v.literal('feature'), feature: v.string() }),
-        v.object({ kind: v.literal('none') })
-      ]),
+      owner: worktreeOwner,
       state: v.nullable(
         v.variant('kind', [
           v.object({ kind: v.literal('clean') }),

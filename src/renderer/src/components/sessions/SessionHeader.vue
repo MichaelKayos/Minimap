@@ -24,6 +24,7 @@ import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import SessionWorktree from './SessionWorktree.vue'
 
 /**
  * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
@@ -107,17 +108,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </h1>
         <p class="facts">
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-          <template v-if="worktree">
-            <span class="fact worktree" :title="t.environment.worktree.label"
-              ><AppIcon name="branch" /><bdi>{{ worktree.name }}</bdi></span
-            >
-            <span v-if="worktree.state" class="fact worktree-state" :title="t.environment.worktree.state">{{
-              worktree.state
-            }}</span>
-            <span v-if="worktree.branch" class="fact worktree-branch" :title="t.environment.worktree.branch">{{
-              worktree.branch
-            }}</span>
-          </template>
+          <SessionWorktree v-if="worktree" class="fact" :worktree="worktree" />
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
@@ -264,30 +255,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   margin-inline-end: 6px;
   color: var(--muted);
   content: '·';
-}
-
-/* Das Zeichen sitzt auf der Grundlinie des Namens, wie auf der Kachel. */
-.worktree svg {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-inline-end: 4px;
-  vertical-align: -1px;
-}
-
-.worktree bdi,
-.worktree-branch {
-  font-family: var(--mono);
-}
-
-/* Der Zustand ist das Wort, auf das es ankommt (Q11). */
-.worktree-state {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.worktree-state::before {
-  font-weight: 400;
 }
 
 .actions {

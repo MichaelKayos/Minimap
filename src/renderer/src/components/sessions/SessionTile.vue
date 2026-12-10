@@ -28,6 +28,7 @@ import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
+import WorktreeName from './WorktreeName.vue'
 
 const props = defineProps<{
   session: Session
@@ -171,9 +172,7 @@ function retry(): void {
     </div>
     <p class="facts" :class="{ 'with-worktree': worktree }">
       <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-      <span v-if="worktree" class="worktree" :title="worktree"
-        ><AppIcon name="branch" /><span class="worktree-name">{{ worktree }}</span></span
-      >
+      <WorktreeName v-if="worktree" :name="worktree" :title="worktree" />
       <span class="model" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
@@ -391,18 +390,6 @@ function retry(): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.facts .worktree svg {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-inline-end: 4px;
-  vertical-align: -1px;
-}
-
-.facts .worktree-name {
-  font-family: var(--mono);
 }
 
 .facts time {
