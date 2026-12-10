@@ -13,15 +13,8 @@ import type { Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
 import type { StopSessionResult } from '../../shared/session'
-import {
-  isChanging,
-  isResuming,
-  nextAccess,
-  noAccess,
-  resumingOwner,
-  type AccessEffect,
-  type AccessEvent
-} from '../../shared/sessions/session-access'
+import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
+import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
 import { outputFlow } from '../../shared/terminal/output-flow'
 import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'

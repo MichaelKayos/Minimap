@@ -14,7 +14,7 @@
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import { appMenuKeys } from '../../../../shared/app-menu-commands'
-import { ariaKeys } from '../../../../shared/commands'
+import { ariaKeys } from '../../../../shared/command-keys'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'

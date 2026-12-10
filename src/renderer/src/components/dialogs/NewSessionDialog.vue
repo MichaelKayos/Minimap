@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import {
   type ClaudeDefaults,
   type Effort,
   type FolderList,
   type Model,
   type NewSessionRequest,
-  type PermissionMode,
-  type WorktreeForm
+  type PermissionMode
 } from '../../../../shared/new-session'
 import { api } from '../../app/api'
-import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../../sessions/new-session-options'
 import {
   isStartShortcut,
@@ -32,11 +31,9 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
-import { NO_WORKTREE, worktreeNote, worktreeRequest, type WorktreeChoice } from '../../sessions/worktree-choice'
-import { placeWorktreeParagraph, type ParagraphState } from '../../../../shared/git/worktree-agent'
-import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionWorktree from './NewSessionWorktree.vue'
-import { isFeatureLink, presetSubject, type DialogPreset, type SessionLink } from '../../sessions/dialog-preset'
+import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -82,44 +79,8 @@ const optionsOpen = ref(!props.preset?.ticket)
 const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
-/**
- * Worktree (worktree-management/04): Vorausgewählt ist, was der Schalter am
- * Einstieg zeigt (worktree-management/05): der Worktree des Tickets, sonst des
- * Features, sonst nach der Voreinstellung ein neuer oder keiner. Was zur Wahl
- * steht, sagt der Hauptprozess; die vorhandenen Worktrees kennt das Fenster schon.
- */
-const subject = presetSubject(props.preset)
-const worktrees = useWorktreesStore()
-// Ein Start, der nur mit einem Ticket verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue
-// Feature ist noch nicht committet. Aus der Ansicht eines Worktrees ist er gewählt.
-const onlyLinksTicket = !!props.preset?.link && !isFeatureLink(props.preset.link)
-const worktreeChoice = ref<WorktreeChoice>(
-  props.preset?.worktree ??
-    (onlyLinksTicket ? NO_WORKTREE : worktrees.choiceFor(subject, board.config?.worktreeDefault ?? false))
-)
-const worktreeBase = ref('')
-const worktreeInfo = ref<WorktreeForm>()
-/**
- * Der Absatz für den Agenten (worktree-management/07) steht sichtbar am Ende
- * der ersten Nachricht und lässt sich dort bearbeiten. Wechselt der Worktree,
- * tauscht der Dialog ihn aus, solange der Nutzer ihn nicht geändert hat.
- */
-const paragraph = shallowRef<ParagraphState>({ kind: 'none' })
-const note = computed(() =>
-  worktreeNote(
-    worktreeChoice.value,
-    worktreeInfo.value,
-    worktreeBase.value,
-    worktrees.worktrees,
-    props.preset?.ticket?.path,
-    currentLanguage()
-  )
-)
-watch(note, (next) => {
-  const placed = placeWorktreeParagraph(input.prompt, paragraph.value, next)
-  input.prompt = placed.text
-  paragraph.value = placed.state
-})
+// Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(props.preset, input)
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -153,13 +114,6 @@ onMounted(() => {
     .folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
-  api.newSession
-    .worktreeForm(subject)
-    .then((form) => {
-      worktreeInfo.value = form
-      worktreeBase.value = form.base ?? ''
-    })
-    .catch((error: unknown) => reportError('Worktrees für den Dialog lesen', error))
 })
 
 /** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
@@ -198,7 +152,7 @@ function submit(): void {
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
     return
   }
-  const worktree = worktreeRequest(worktreeChoice.value, worktreeInfo.value, worktreeBase.value, subject)
+  const worktree = requestedWorktree()
   emit(
     'start',
     { ...startRequest(input), ...(worktree && { worktree }) },

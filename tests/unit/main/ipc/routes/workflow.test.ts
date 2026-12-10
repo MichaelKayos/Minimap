@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutputOf } from '@src/shared/contract/define'
 import { workflow } from '@src/shared/contract/workflow'
 import { defaultConfig } from '@src/shared/workflow/config'
-import type { WorkflowConfigState } from '@src/shared/workflow/model'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
 import { followWorkflow } from '@src/main/workflow/follow'
 import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
@@ -15,12 +14,10 @@ import type { AppData } from '@src/main/ports/app-data'
 import type { Page } from '@src/main/ports/page'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
+import { config, content, contentsOf, saved, sentTo, settle, titles, windowOf, type FakeWindow } from './workflow-fakes'
 
 /** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
 const files = memoryFiles({})
-
-type FakeContents = { name: string; destroyed: boolean; isDestroyed: () => boolean; send: ReturnType<typeof vi.fn> }
-type FakeWindow = { environment: { path: string }; contents: FakeContents }
 
 const state = vi.hoisted(() => ({
   windows: [] as FakeWindow[],
@@ -97,12 +94,6 @@ const board = {
 
 let route: RouteHarness<Page>
 
-function contentsOf(name: string): FakeContents {
-  const contents: FakeContents = { name, destroyed: false, isDestroyed: () => contents.destroyed, send: vi.fn() }
-  return contents
-}
-const windowOf = (path: string, contents: FakeContents): FakeWindow => ({ environment: { path }, contents })
-
 const ost = contentsOf('ost-1')
 const ost2 = contentsOf('ost-2')
 const west = contentsOf('west')
@@ -113,31 +104,6 @@ const call = <E extends Parameters<RouteHarness<Page>['call']>[0]>(
   input: v.InferInput<E['input']>,
   folder = '/ost'
 ): Promise<OutputOf<E>> => route.call(entry, input, { environment: folder } as unknown as Page)
-
-const titles = {
-  inbox: 'Eingang',
-  clarify: 'Klären',
-  ready: 'Bereit',
-  build: 'Bauen',
-  verify: 'Nachprüfen',
-  closed: 'Geschlossen'
-}
-
-/** Ein vollständiger Stand: Was die Route meldet, prüft `publish` im Entwicklungs-Build gegen den Vertrag. */
-const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = {}): WorkflowConfigState => ({
-  config: defaultConfig(titles, 'p', 'f', 'b'),
-  source,
-  ...(source === 'repo' ? { hash: 'h1' } : {}),
-  ...extra
-})
-
-/** Eine Vorlage, wie die Oberfläche sie schickt, und wie die Route sie gespeichert meldet. */
-const content = { name: 'Bauen', description: '', entries: [], defaults: [], prompt: 'p' }
-const saved = { kind: 'saved', template: { id: 'a', origin: 'local', ...content } } as const
-
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
-const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
-  contents.send.mock.calls.filter(([channel]) => channel === entry.channel).map(([, value]) => value)
 
 let following: { dispose(): void }
 

@@ -15,7 +15,8 @@
  * darum öffnet Strg+Umschalt+O den Ordner. Unter macOS gilt Cmd, das xterm.js
  * nie anfasst.
  */
-import { acceleratorOf, paneMenuCommands, type Command, type Group, type KeySpec } from './commands'
+import { paneMenuCommands, type Command, type Group } from './commands'
+import { acceleratorOf, type KeySpec } from './command-keys'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
 

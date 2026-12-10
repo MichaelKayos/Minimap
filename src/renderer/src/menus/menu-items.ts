@@ -3,7 +3,8 @@
  * technik/140); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
  * hinein, ausgeführt über `execute` (app-rahmen/49).
  */
-import { execute, keyLabel, type CommandId, type MenuEntry } from '../../../shared/commands'
+import { execute, type CommandId, type MenuEntry } from '../../../shared/commands'
+import { keyLabel } from '../../../shared/command-keys'
 
 export interface MenuItem {
   /** Die Kennung im Register. */

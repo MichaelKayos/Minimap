@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { menuEntries, worktreeMenuCommands, type WorktreeMenuState } from '@src/shared/commands'
+import { messagesFor } from '@src/shared/i18n'
+
+const de = messagesFor('de')
+const en = messagesFor('en')
+const ids = <Id extends string>(entries: { id: Id }[]): Id[] => entries.map(({ id }) => id)
+
+describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
+  const none = { shell: false, merge: false, cleanUp: false, removeEntry: false }
+  const all = { shell: true, merge: true, cleanUp: true, removeEntry: true }
+  const worktree = (fields: Partial<WorktreeMenuState> = {}): WorktreeMenuState => ({
+    host: 'win32',
+    missing: false,
+    merged: false,
+    cleanable: false,
+    removable: true,
+    offers: all,
+    ...fields
+  })
+  const enabled = (state: WorktreeMenuState) =>
+    menuEntries(worktreeMenuCommands, de, state, state.host).flatMap(({ id, enabled }) => (enabled ? [id] : []))
+
+  it('Folge wie im Clickdummy, „Aufräumen“ zuletzt und gefährlich', () => {
+    const entries = menuEntries(worktreeMenuCommands, de, worktree(), 'win32')
+    expect(entries.map(({ label }) => label)).toEqual([
+      'Im Explorer öffnen',
+      'Im Terminal öffnen',
+      'Pfad kopieren',
+      'Zusammenführen …',
+      'Aufräumen'
+    ])
+    expect(entries.filter(({ separated }) => separated).map(({ id }) => id)).toEqual([
+      'worktree-copy-path',
+      'worktree-merge'
+    ])
+    expect(entries.at(-1)?.danger).toBe(true)
+  })
+
+  it('der Dateimanager heißt je System anders', () => {
+    const label = (host: WorktreeMenuState['host']) =>
+      menuEntries(worktreeMenuCommands, en, worktree({ host }), host)[0]?.label
+    expect([label('darwin'), label('win32'), label('linux')]).toEqual([
+      'Open in Finder',
+      'Open in Explorer',
+      'Open in file manager'
+    ])
+  })
+
+  it('Aufräumen nur zusammengeführt und sauber ohne laufende Session; Zusammenführen nicht mehr danach', () => {
+    expect(enabled(worktree())).not.toContain('worktree-clean-up')
+    expect(enabled(worktree({ merged: true, cleanable: true }))).toEqual([
+      'worktree-open-folder',
+      'worktree-open-terminal',
+      'worktree-copy-path',
+      'worktree-clean-up'
+    ])
+  })
+
+  it('fehlt der Ordner: nur „Pfad kopieren“ und „Eintrag entfernen …“', () => {
+    const state = worktree({ missing: true })
+    expect(ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))).toEqual([
+      'worktree-open-folder',
+      'worktree-open-terminal',
+      'worktree-copy-path',
+      'worktree-merge',
+      'worktree-remove-entry'
+    ])
+    expect(enabled(state)).toEqual(['worktree-copy-path', 'worktree-remove-entry'])
+  })
+
+  it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, wie in der Rückfrage', () => {
+    const state = worktree({ missing: true, removable: false })
+    expect(ids(menuEntries(worktreeMenuCommands, de, state, 'win32'))).not.toContain('worktree-remove-entry')
+  })
+
+  it('was spätere Tickets bringen, steht da und ist gesperrt, bis es sie gibt', () => {
+    expect(enabled(worktree({ offers: none, merged: true, cleanable: true }))).toEqual([
+      'worktree-open-folder',
+      'worktree-copy-path'
+    ])
+    expect(enabled(worktree({ offers: none, missing: true }))).toEqual(['worktree-copy-path'])
+  })
+})

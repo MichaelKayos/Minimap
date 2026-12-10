@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest'
 import table from '@fixtures/session-access/cases.json'
 import { attachIdFrom } from '@src/shared/claude/claude-cli'
 import {
-  isChanging,
   nextAccess,
   noAccess,
-  writersOf,
   type AccessEffect,
   type AccessEvent,
   type SessionAccess
 } from '@src/shared/sessions/session-access'
+import { isChanging, writersOf } from '@src/shared/sessions/session-access-queries'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
 

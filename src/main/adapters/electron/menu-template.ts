@@ -19,7 +19,7 @@ import {
   type MainCommandId,
   type WindowCommandId
 } from '../../../shared/app-menu-commands'
-import { acceleratorOf } from '../../../shared/commands'
+import { acceleratorOf } from '../../../shared/command-keys'
 import type { MenuActions, MenuState } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
 import type { PlatformId } from '../../ports/host-platform'
