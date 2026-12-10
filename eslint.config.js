@@ -271,9 +271,9 @@ const allowedCalls = {
           )
           .join('')
     ],
-    in: ['src/renderer/src/components/**'],
+    in: ['src/renderer/src/components/**', 'src/renderer/src/composables/**'],
     message:
-      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
+      'Eine Komponente und ein Composable ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
   },
   // Tests der Oberfläche ersetzen `app/api` nicht selbst: Die Vitest-Konfiguration tauscht es gegen die Fake-API, deren
   // Antworten (`answer`) gegen den Vertrag geprüft werden (technik/171).
