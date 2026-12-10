@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/session-access/cases.json'
+import table from '@fixtures/session-access/cases.json'
 import {
   isChanging,
   nextAccess,
@@ -7,7 +7,7 @@ import {
   writersOf,
   type AccessEvent,
   type SessionAccess
-} from '../../../../src/shared/sessions/session-access'
+} from '@src/shared/sessions/session-access'
 
 /** Jede Session, die irgendwo vorkommt: angehängt, endend (auch unter neuer ID) oder fortgesetzt. */
 function sessionsIn(state: SessionAccess): string[] {

@@ -1,8 +1,8 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
+import type { Ticket } from '@src/shared/workflow/model'
 import { renderHtml } from '../render.testutil'
-import TicketBrief from '../../../../../../src/renderer/src/components/workflow/TicketBrief.vue'
+import TicketBrief from '@src/renderer/src/components/workflow/TicketBrief.vue'
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
   return {

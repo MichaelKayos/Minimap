@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { treeKey, type KeyRow, type TreePress } from '../../../../../src/renderer/src/sessions/session-tree-keys'
+import { treeKey, type KeyRow, type TreePress } from '@src/renderer/src/sessions/session-tree-keys'
 
 const press = (key: string, more: Partial<TreePress> = {}): TreePress => ({
   key,

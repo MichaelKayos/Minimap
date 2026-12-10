@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NewTicket } from '../../../../src/shared/workflow/apply-change'
+import type { NewTicket } from '@src/shared/workflow/apply-change'
 import {
   assignedEpicSpec,
   editedFeatureSpec,
@@ -13,7 +13,7 @@ import {
   ticketTarget,
   usedNumbers,
   visibleEntries
-} from '../../../../src/shared/workflow/write-plan'
+} from '@src/shared/workflow/write-plan'
 
 /** Fixtures für das Anlegen eines Tickets: Namen, die es in `issues/` und `issues/assets` schon gibt, und was daraus folgt. */
 const numbering: Array<{ name: string; issues: string[]; assets: string[]; path: string }> = [

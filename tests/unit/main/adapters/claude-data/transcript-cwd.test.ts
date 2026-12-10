@@ -2,9 +2,9 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { claudeData } from '../../../../../src/main/adapters/claude-data'
-import { readTranscriptCwd, transcriptCwds } from '../../../../../src/main/adapters/claude-data/transcript-cwd'
-import { fakeFileWatcher } from '../../../../fakes/file-watcher'
+import { claudeData } from '@src/main/adapters/claude-data'
+import { readTranscriptCwd, transcriptCwds } from '@src/main/adapters/claude-data/transcript-cwd'
+import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 

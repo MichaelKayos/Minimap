@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FilePreview } from '../../../../../src/shared/explorer'
+import type { FilePreview } from '@src/shared/explorer'
 import {
   canOpenExternally,
   canvasBannerKey,
@@ -19,7 +19,7 @@ import {
   shownText,
   showsCanvas,
   showsModeSwitch
-} from '../../../../../src/renderer/src/preview/file-view'
+} from '@src/renderer/src/preview/file-view'
 
 const texts = {
   imageTooLarge: (size: string) => `Bild über ${size}`,

@@ -1,13 +1,13 @@
 import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { NewSessionRequest } from '../../../../src/shared/new-session'
-import type { TerminalScreen, TerminalSize } from '../../../../src/shared/terminal'
-import { contract } from '../../../../src/shared/contract/index'
-import type { OutputOf, ValueOf } from '../../../../src/shared/contract/define'
-import { explorer } from '../../../../src/shared/contract/explorer'
-import { newSession } from '../../../../src/shared/contract/new-session'
-import { sessions } from '../../../../src/shared/contract/sessions'
-import { terminal } from '../../../../src/shared/contract/terminal'
+import type { NewSessionRequest } from '@src/shared/new-session'
+import type { TerminalScreen, TerminalSize } from '@src/shared/terminal'
+import { contract } from '@src/shared/contract/index'
+import type { OutputOf, ValueOf } from '@src/shared/contract/define'
+import { explorer } from '@src/shared/contract/explorer'
+import { newSession } from '@src/shared/contract/new-session'
+import { sessions } from '@src/shared/contract/sessions'
+import { terminal } from '@src/shared/contract/terminal'
 import {
   MAX_NAME,
   MAX_PROMPT,
@@ -15,7 +15,7 @@ import {
   MAX_TERMINAL_TEXT,
   size,
   terminalText
-} from '../../../../src/shared/contract/values'
+} from '@src/shared/contract/values'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import AppIcon from '../../../../../../src/renderer/src/components/ui/AppIcon.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import AppIcon from '@src/renderer/src/components/ui/AppIcon.vue'
 
 describe('AppIcon', () => {
   it('zeichnet das Symbol mit seinem Pfad und versteckt es vor Bildschirmlesern', () => {

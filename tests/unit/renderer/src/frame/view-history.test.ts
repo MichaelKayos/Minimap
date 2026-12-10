@@ -10,7 +10,7 @@ import {
   historyView,
   type History,
   type View
-} from '../../../../../src/renderer/src/frame/view-history'
+} from '@src/renderer/src/frame/view-history'
 
 const grid: View = { kind: 'grid' }
 const session = (id: string): View => ({ kind: 'open', primary: { kind: 'session', id, reading: false } })

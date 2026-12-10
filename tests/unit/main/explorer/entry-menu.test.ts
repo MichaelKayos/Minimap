@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../../src/shared/i18n'
-import type { EntryMenuOffer } from '../../../../src/shared/entry-menu-commands'
-import { entryMenuItems } from '../../../../src/main/explorer/entry-menu'
+import { messagesFor } from '@src/shared/i18n'
+import type { EntryMenuOffer } from '@src/shared/entry-menu-commands'
+import { entryMenuItems } from '@src/main/explorer/entry-menu'
 
 const offer = (fields: Partial<EntryMenuOffer> = {}): EntryMenuOffer => ({
   canInsert: true,

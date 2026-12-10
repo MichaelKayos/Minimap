@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { contractEntries } from '../../../../src/shared/contract'
+import { contractEntries } from '@src/shared/contract'
 import { contractManifest } from '../../../support/contract-manifest'
 
 describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {

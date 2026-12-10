@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  assignGroups,
-  groupOpen,
-  matchesAssign,
-  shownInGroup
-} from '../../../../../src/renderer/src/workflow/assign-features'
+import { assignGroups, groupOpen, matchesAssign, shownInGroup } from '@src/renderer/src/workflow/assign-features'
 import {
   epicChanged,
   epicChoiceReady,
@@ -12,7 +7,7 @@ import {
   featureCountOf,
   NEW_EPIC,
   noEpicChoice
-} from '../../../../../src/renderer/src/workflow/epic-field'
+} from '@src/renderer/src/workflow/epic-field'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
 
 describe('assignGroups: „Ohne Epic“ zuerst, danach je anderes Epic (Entscheidung 21)', () => {

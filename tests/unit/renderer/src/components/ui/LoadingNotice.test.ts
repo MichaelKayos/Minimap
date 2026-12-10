@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import LoadingNotice from '../../../../../../src/renderer/src/components/ui/LoadingNotice.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import LoadingNotice from '@src/renderer/src/components/ui/LoadingNotice.vue'
 
 describe('LoadingNotice', () => {
   it('meldet den Text als Status, den Zeiger nur zum Schein', () => {

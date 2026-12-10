@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { rateLimit } from '../../../../src/main/diagnostics/rate-limit'
+import { rateLimit } from '@src/main/diagnostics/rate-limit'
 
 it('lässt je Zeitfenster nur die Grenze durch und nennt danach einmal, wie viele verworfen wurden', () => {
   const limit = rateLimit(2, 1000)

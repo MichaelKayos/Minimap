@@ -1,15 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type {
-  CreateResult,
-  FeatureEditResult,
-  WorkflowConfig,
-  WorkflowConfigState
-} from '../../../../../../src/shared/workflow/model'
-import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
-import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
+import type { CreateResult, FeatureEditResult, WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
+import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
+import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
-import { feature } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
+import { feature } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
 
 const epics = [
   { id: 'welt', title: 'Welt', description: '' },

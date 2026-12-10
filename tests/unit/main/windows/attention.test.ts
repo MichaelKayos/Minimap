@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
-import { attentionOf, signalsFor, windowTitle } from '../../../../src/main/windows/attention'
+import type { Session } from '@src/shared/session'
+import { attentionOf, signalsFor, windowTitle } from '@src/main/windows/attention'
 
 const session = (id: string, status?: Session['status'], archived = false): Session =>
   ({ id, status, archived }) as Session

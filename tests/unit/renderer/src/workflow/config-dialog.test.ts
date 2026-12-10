@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { WorkflowConfig } from '../../../../../src/shared/workflow/model'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { WorkflowConfig } from '@src/shared/workflow/model'
 import {
   addColumnTo,
   arrivalOf,
@@ -17,7 +17,7 @@ import {
   setMappingOf,
   tabAfterKey,
   usedStagesOf
-} from '../../../../../src/renderer/src/workflow/config-dialog'
+} from '@src/renderer/src/workflow/config-dialog'
 
 const titles = {
   inbox: 'Eingang',

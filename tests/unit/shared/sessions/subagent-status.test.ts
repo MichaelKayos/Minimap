@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { subagentStatus } from '../../../../src/shared/sessions/subagent-status'
+import { subagentStatus } from '@src/shared/sessions/subagent-status'
 
 describe('Subagent-Status', () => {
   const running = { ended: false }

@@ -5,16 +5,16 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { session } from '../../../../builders'
-import { createFakeApi, type FakeApi } from '../../../../fake-api'
-import { mountWithApp } from '../../../../mount'
-import ContextMenu from '../../../../../../src/renderer/src/components/ui/ContextMenu.vue'
-import FileSearch from '../../../../../../src/renderer/src/components/search/FileSearch.vue'
-import ReadingView from '../../../../../../src/renderer/src/components/sessions/ReadingView.vue'
-import StopQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/StopQuestionDialog.vue'
-import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
+import { session } from '@tests/unit/builders'
+import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
+import { mountWithApp } from '@tests/unit/mount'
+import ContextMenu from '@src/renderer/src/components/ui/ContextMenu.vue'
+import FileSearch from '@src/renderer/src/components/search/FileSearch.vue'
+import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
+import StopQuestionDialog from '@src/renderer/src/components/dialogs/StopQuestionDialog.vue'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
-vi.mock('../../../../../../src/renderer/src/preview/renderer', () => ({
+vi.mock('@src/renderer/src/preview/renderer', () => ({
   createRenderer: () => ({ render: () => undefined, close: () => undefined })
 }))
 

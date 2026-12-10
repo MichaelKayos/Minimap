@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inProjectDirOrAnywhere } from '../../../../../src/main/adapters/claude-data/session-mutation'
+import { inProjectDirOrAnywhere } from '@src/main/adapters/claude-data/session-mutation'
 
 const id = 'aaaaaaaa-0000-4000-8000-000000000001'
 const dir = '/Users/alice/code/demo'

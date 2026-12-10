@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { externalUrl } from '../../../../src/main/windows/external-url'
+import { externalUrl } from '@src/main/windows/external-url'
 
 describe('Adressen für den Browser (A2)', () => {
   it('lässt http und https durch', () => {

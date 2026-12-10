@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dialogKey, type DialogKeyEvent } from '../../../../../src/renderer/src/workflow/dialog-keys'
+import { dialogKey, type DialogKeyEvent } from '@src/renderer/src/workflow/dialog-keys'
 
 const press = (patch: Partial<DialogKeyEvent> = {}): DialogKeyEvent => ({
   key: 'Enter',

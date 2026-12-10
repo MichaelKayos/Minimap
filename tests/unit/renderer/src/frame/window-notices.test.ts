@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { onWindowNotice, receiveNotice } from '../../../../../src/renderer/src/frame/window-notices'
+import { onWindowNotice, receiveNotice } from '@src/renderer/src/frame/window-notices'
 
 it('hält Hinweise fest, solange keine Ansicht sie zeigt, und gibt sie der nächsten (Nachlauf 02)', () => {
   // Das Fenster zeigt „claude fehlt“: niemand zeigt Hinweise.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import ErrorDetails from '../../../../../../src/renderer/src/components/ui/ErrorDetails.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import ErrorDetails from '@src/renderer/src/components/ui/ErrorDetails.vue'
 
 describe('ErrorDetails', () => {
   it('zeigt den ganzen Text hinter „Details“', () => {

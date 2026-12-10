@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { placeWithoutAnchor } from '../../../../../src/renderer/src/terminal/anchor-placement'
+import { placeWithoutAnchor } from '@src/renderer/src/terminal/anchor-placement'
 
 const rect = (r: { top: number; bottom: number; left: number; right: number }) => () =>
   ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect

@@ -2,18 +2,18 @@
 // Karte, Standard-Vorlage je Einstieg, Füllen aus dem Text der Vorlage und
 // Zielspalte beim Start.
 import { describe, expect, it } from 'vitest'
-import { sessionMove } from '../../../../src/shared/workflow/board'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../src/shared/workflow/model'
-import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../../src/shared/workflow/prompt'
+import { sessionMove } from '@src/shared/workflow/board'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Ticket } from '@src/shared/workflow/model'
+import { fillPrompt, freeSessionPrompt, type PromptSubject } from '@src/shared/workflow/prompt'
 import {
   defaultFor,
   templatesFor,
   templateTarget,
   ticketEntry,
   type SessionTemplate
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
 
 const titles = {
   inbox: 'Eingang',

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { appPageMatcher } from '../../../../../src/main/adapters/electron/app-page'
+import { appPageMatcher } from '@src/main/adapters/electron/app-page'
 
 const index = join(process.cwd(), 'out', 'renderer', 'index.html')
 const page = pathToFileURL(index).href

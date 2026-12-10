@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { FolderList } from '../../../../../../src/shared/new-session'
-import FolderSearch from '../../../../../../src/renderer/src/components/search/FolderSearch.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FolderList } from '@src/shared/new-session'
+import FolderSearch from '@src/renderer/src/components/search/FolderSearch.vue'
 
 const LIST: FolderList = { folders: ['', 'docs', 'docs/alt', 'src', 'src/main'], truncated: false }
 

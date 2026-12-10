@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalScreen } from '../../../../src/shared/terminal'
-import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import { renameSession, type RenameDependencies } from '../../../../src/main/rename'
+import type { TerminalScreen } from '@src/shared/terminal'
+import type { ListedNow } from '@src/shared/sessions/listed-activity'
+import { useLanguage } from '@src/shared/i18n/current'
+import { renameSession, type RenameDependencies } from '@src/main/rename'
 
 const line = '─'.repeat(60)
 

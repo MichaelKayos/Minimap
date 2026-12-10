@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import TicketImageView from '../../../../../../src/renderer/src/components/workflow/TicketImageView.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import TicketImageView from '@src/renderer/src/components/workflow/TicketImageView.vue'
 
 const ticketPath = '.scratch/alpha/issues/04-bildfehler.md'
 const image = { kind: 'image', data: new Uint8Array([137, 80, 78, 71]), mimeType: 'image/png' }

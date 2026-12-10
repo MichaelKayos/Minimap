@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createSidebarTabs } from '../../../../src/main/sidebar/sidebar-tabs'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createSidebarTabs } from '@src/main/sidebar/sidebar-tabs'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
 /** Das Protokoll, das der Zusammenbau sonst reicht. */

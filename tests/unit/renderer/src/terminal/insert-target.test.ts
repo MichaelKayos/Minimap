@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { insertTarget } from '../../../../../src/renderer/src/terminal/insert-target'
-import type { SplitView } from '../../../../../src/renderer/src/sessions/split-view'
+import { insertTarget } from '@src/renderer/src/terminal/insert-target'
+import type { SplitView } from '@src/renderer/src/sessions/split-view'
 
 const whole: SplitView = { active: 'primary' }
 

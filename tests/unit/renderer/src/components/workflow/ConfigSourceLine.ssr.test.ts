@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import type { WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import type { WorkflowConfigState } from '@src/shared/workflow/model'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import ConfigSourceLine from '../../../../../../src/renderer/src/components/workflow/ConfigSourceLine.vue'
+import ConfigSourceLine from '@src/renderer/src/components/workflow/ConfigSourceLine.vue'
 
 interface Setup {
   source?: 'repo' | 'local'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asObject, isRecord } from '../../../../src/shared/util/as-object'
+import { asObject, isRecord } from '@src/shared/util/as-object'
 
 describe('asObject', () => {
   it('nimmt nur echte Objekte, alles andere gilt als leeres', () => {

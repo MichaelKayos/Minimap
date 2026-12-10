@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { deleteEntries, type DeleteOps } from '../../../../src/main/explorer/delete'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { deleteEntries, type DeleteOps } from '@src/main/explorer/delete'
 
 const windows = process.platform === 'win32'
 

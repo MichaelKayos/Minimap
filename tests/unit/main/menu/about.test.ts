@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claudeVersionOf } from '../../../../src/main/menu/about'
+import { claudeVersionOf } from '@src/main/menu/about'
 
 const result = (stdout: string, exitCode = 0) => ({ stdout, stderr: '', exitCode })
 

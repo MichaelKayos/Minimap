@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import {
-  codeParts,
-  firstLine,
-  footerNote,
-  isDirty,
-  keepReason
-} from '../../../../../src/renderer/src/workflow/config-form'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { codeParts, firstLine, footerNote, isDirty, keepReason } from '@src/renderer/src/workflow/config-form'
 
 const titles = {
   inbox: 'Eingang',

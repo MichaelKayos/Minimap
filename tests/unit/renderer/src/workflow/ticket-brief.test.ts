@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefSections, showsLead, splitImages } from '../../../../../src/renderer/src/workflow/ticket-brief'
+import { briefSections, showsLead, splitImages } from '@src/renderer/src/workflow/ticket-brief'
 
 describe('splitImages', () => {
   it('ohne Bilder nur der Text, getrimmt', () => {

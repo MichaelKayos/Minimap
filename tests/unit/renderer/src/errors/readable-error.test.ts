@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Failed, failureFrom, ipcError } from '../../../../../src/shared/failure'
-import { setLanguage } from '../../../../../src/renderer/src/composables/use-i18n'
-import { readableError, readableFailure } from '../../../../../src/renderer/src/errors/readable-error'
+import { Failed, failureFrom, ipcError } from '@src/shared/failure'
+import { setLanguage } from '@src/renderer/src/composables/use-i18n'
+import { readableError, readableFailure } from '@src/renderer/src/errors/readable-error'
 
 /** So kommt eine abgelehnte Anfrage vom Transport an: markiert, ohne Vorsatz. */
 const rejected = (message: string): Error => ipcError(new Error(message))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editorLines, lineCount, longestLine } from '../../../../../src/renderer/src/preview/line-count'
+import { editorLines, lineCount, longestLine } from '@src/renderer/src/preview/line-count'
 
 describe('lineCount', () => {
   it.each([

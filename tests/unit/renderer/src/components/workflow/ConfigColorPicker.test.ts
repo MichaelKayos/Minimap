@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { columnColors } from '../../../../../../src/shared/workflow/model'
-import ConfigColorPicker from '../../../../../../src/renderer/src/components/workflow/ConfigColorPicker.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { columnColors } from '@src/shared/workflow/model'
+import ConfigColorPicker from '@src/renderer/src/components/workflow/ConfigColorPicker.vue'
 
 function mountPicker(color: (typeof columnColors)[number] = 'slate') {
   return mountWithApp(ConfigColorPicker, {

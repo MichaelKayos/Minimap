@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../src/shared/session'
-import { rasterTiles, tileAction } from '../../../../../src/renderer/src/sessions/raster-tiles'
-import { continueWith, finish, reach, startBuild } from '../../../../../src/renderer/src/sessions/start-steps'
+import type { Session } from '@src/shared/session'
+import { rasterTiles, tileAction } from '@src/renderer/src/sessions/raster-tiles'
+import { continueWith, finish, reach, startBuild } from '@src/renderer/src/sessions/start-steps'
 
 const session = (id: string, status?: Session['status']): Session => ({
   id,

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { schemaOf } from '../../../../src/shared/contract/define'
+import { schemaOf } from '@src/shared/contract/define'
 
 interface Exit {
   code: number

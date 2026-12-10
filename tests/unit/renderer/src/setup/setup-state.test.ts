@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { de } from '../../../../../src/shared/i18n/de'
-import type { SetupPlan, SetupPlanItem, SetupResult, SetupStatus } from '../../../../../src/shared/setup/model'
+import { de } from '@src/shared/i18n/de'
+import type { SetupPlan, SetupPlanItem, SetupResult, SetupStatus } from '@src/shared/setup/model'
 import {
   canChooseLanguage,
   canSubmit,
@@ -22,7 +22,7 @@ import {
   shownPath,
   showHint,
   submitLabel
-} from '../../../../../src/renderer/src/setup/setup-state'
+} from '@src/renderer/src/setup/setup-state'
 
 const item = (
   path: string,

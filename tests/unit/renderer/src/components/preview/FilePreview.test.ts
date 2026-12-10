@@ -1,17 +1,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { mountWithApp } from '../../../../mount'
-import type { FilePreview as Preview } from '../../../../../../src/shared/explorer'
-import { AUTO_SAVE_DELAY_MS } from '../../../../../../src/renderer/src/preview/auto-saver'
-import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
-import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
-import FilePreview from '../../../../../../src/renderer/src/components/preview/FilePreview.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FilePreview as Preview } from '@src/shared/explorer'
+import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
 
 // Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
 // Ein Test kann ihm ein Ergebnis vorgeben, dann antwortet er sofort.
 const worker = vi.hoisted(() => ({ html: undefined as ((job: { kind: string }) => string) | undefined }))
-vi.mock('../../../../../../src/renderer/src/preview/renderer', () => ({
+vi.mock('@src/renderer/src/preview/renderer', () => ({
   createRenderer: (done: (job: { kind: string }, result: { html?: string }) => void) => ({
     render: (job: { kind: string }) => {
       if (worker.html) done(job, { html: worker.html(job) })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FileIndex, SHOWN_FILE_HITS } from '../../../../../src/renderer/src/search/file-index'
+import { FileIndex, SHOWN_FILE_HITS } from '@src/renderer/src/search/file-index'
 
 function search(files: string[], input: string): string[] {
   const index = new FileIndex()

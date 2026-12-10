@@ -4,7 +4,7 @@ import {
   directionOfKey,
   historyShortcut,
   keyBelongsToTerminal
-} from '../../../../../src/renderer/src/frame/history-keys'
+} from '@src/renderer/src/frame/history-keys'
 
 const key = (init: Partial<Parameters<typeof directionOfKey>[0]>): Parameters<typeof directionOfKey>[0] => ({
   key: '',

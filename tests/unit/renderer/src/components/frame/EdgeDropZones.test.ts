@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { startFileDrag, startSessionDrag } from '../../../../../../src/renderer/src/explorer/file-drag'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import EdgeDropZones from '../../../../../../src/renderer/src/components/frame/EdgeDropZones.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
 
 function zones() {
   const pinia = createPinia()

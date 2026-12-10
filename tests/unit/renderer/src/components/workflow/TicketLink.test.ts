@@ -1,11 +1,11 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { feature } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import TicketLink from '../../../../../../src/renderer/src/components/workflow/TicketLink.vue'
+import { feature } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ticket } from '@src/shared/workflow/model'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import TicketLink from '@src/renderer/src/components/workflow/TicketLink.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 let pinia: Pinia

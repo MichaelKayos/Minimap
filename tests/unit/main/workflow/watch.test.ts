@@ -1,9 +1,9 @@
 import type { WebContents } from 'electron'
-import type { Page } from '../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { workflow } from '../../../../src/shared/contract/workflow'
-import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '../../../../src/shared/workflow/model'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { workflow } from '@src/shared/contract/workflow'
+import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '@src/shared/workflow/model'
+import { createWindowScopes } from '@src/main/page/window-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
@@ -19,7 +19,7 @@ const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
 let current: WorkflowSnapshot
 let rootMissing = false
 
-vi.mock('../../../../src/main/workflow/read', () => ({
+vi.mock('@src/main/workflow/read', () => ({
   resolveRoot: async (_files: unknown, _environment: string, root: string) =>
     rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }
 }))
@@ -28,7 +28,7 @@ vi.mock('../../../../src/main/workflow/read', () => ({
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { createBoardWatch, type BoardWatch } from '../../../../src/main/workflow/watch'
+import { createBoardWatch, type BoardWatch } from '@src/main/workflow/watch'
 
 /** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
 let watch: BoardWatch

@@ -7,7 +7,7 @@ import {
   type Half,
   type Side,
   type SplitView
-} from '../../../../../src/renderer/src/sessions/split-view'
+} from '@src/renderer/src/sessions/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
 const whole: SplitView = { active: 'primary' }

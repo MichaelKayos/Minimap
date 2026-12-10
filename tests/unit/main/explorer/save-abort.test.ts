@@ -2,9 +2,9 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { readPreview } from '../../../../src/main/explorer/preview'
-import { saveFile } from '../../../../src/main/explorer/save'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { readPreview } from '@src/main/explorer/preview'
+import { saveFile } from '@src/main/explorer/save'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 /** Solange `on`, scheitert jedes Schreiben von Bytes mit `code`, wie bei einem Absturz mitten im Speichern. */
 const abort = vi.hoisted(() => ({ on: false, code: 'EIO' }))

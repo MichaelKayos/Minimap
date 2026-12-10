@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc } from '../../../../../src/shared/canvas/model'
-import { createPendingFileFixes } from '../../../../../src/renderer/src/canvas/file-fix'
+import type { CanvasDoc } from '@src/shared/canvas/model'
+import { createPendingFileFixes } from '@src/renderer/src/canvas/file-fix'
 
 const doc = (file: string | undefined): CanvasDoc => ({
   nodes: [{ id: 'f', type: 'file', x: 0, y: 0, width: 1, height: 1, ...(file === undefined ? {} : { file }) }],

@@ -4,12 +4,12 @@
  * das der Test des Zusammenbaus; seit technik/168 ist das Menü dort ersetzt.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { app as appContract } from '../../../../src/shared/contract/app'
-import type { Language } from '../../../../src/shared/i18n'
-import type { MenuParts } from '../../../../src/main/menu/menu'
+import { app as appContract } from '@src/shared/contract/app'
+import type { Language } from '@src/shared/i18n'
+import type { MenuParts } from '@src/main/menu/menu'
 
-import { installMenu } from '../../../../src/main/menu/menu'
-import type { MenuHost } from '../../../../src/main/ports/menu-host'
+import { installMenu } from '@src/main/menu/menu'
+import type { MenuHost } from '@src/main/ports/menu-host'
 
 /** Das native Menü ohne Electron (Port `MenuHost`): zählt, wie oft es gesetzt wurde, und merkt sich die Schalter. */
 function fakeMenus() {

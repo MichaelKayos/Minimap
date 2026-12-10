@@ -22,8 +22,7 @@ it('lädt die Schrift mit allen Stärken, damit Fett echt ist (T12)', async () =
     }
   )
   vi.stubGlobal('document', { fonts: { add: (face: unknown) => added.push(face) } })
-  const { loadTerminalFont, terminalFontReady } =
-    await import('../../../../../src/renderer/src/composables/use-terminal-font')
+  const { loadTerminalFont, terminalFontReady } = await import('@src/renderer/src/composables/use-terminal-font')
   expect(terminalFontReady.value).toBe(false)
   await loadTerminalFont({ family: 'Cascadia Mono', source: 'cascadia.woff2' })
   expect(faces).toEqual([['Cascadia Mono', 'url("cascadia.woff2")', { weight: '200 700' }]])
@@ -32,8 +31,7 @@ it('lädt die Schrift mit allen Stärken, damit Fett echt ist (T12)', async () =
 })
 
 it('ist ohne mitgelieferte Schrift gleich bereit (macOS)', async () => {
-  const { loadTerminalFont, terminalFontReady } =
-    await import('../../../../../src/renderer/src/composables/use-terminal-font')
+  const { loadTerminalFont, terminalFontReady } = await import('@src/renderer/src/composables/use-terminal-font')
   await loadTerminalFont(undefined)
   expect(terminalFontReady.value).toBe(true)
 })
@@ -48,8 +46,7 @@ it('gilt auch nach einem Fehler beim Laden als bereit: dann zeichnet die Schrift
     }
   )
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const { loadTerminalFont, terminalFontReady } =
-    await import('../../../../../src/renderer/src/composables/use-terminal-font')
+  const { loadTerminalFont, terminalFontReady } = await import('@src/renderer/src/composables/use-terminal-font')
   await loadTerminalFont({ family: 'Cascadia Mono', source: 'x' })
   expect(terminalFontReady.value).toBe(true)
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachLimitFor, attachQueue, type AttachRank } from '../../../../../src/renderer/src/sessions/attach-queue'
+import { attachLimitFor, attachQueue, type AttachRank } from '@src/renderer/src/sessions/attach-queue'
 
 /** Eine Warteschlange mit festen Rängen; `started` hält fest, wer in welcher Reihenfolge dran kam. */
 function setup(limit: number | undefined, ranks: Record<string, AttachRank>) {

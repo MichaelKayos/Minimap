@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import { questionId, questionSession } from '../../../../../src/renderer/src/workflow/start-question'
+import { questionId, questionSession } from '@src/renderer/src/workflow/start-question'
 
 describe('questionId', () => {
   const tickets = [

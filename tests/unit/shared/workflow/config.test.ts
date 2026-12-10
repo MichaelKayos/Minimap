@@ -7,7 +7,7 @@ import {
   MAX_PROMPT_TEMPLATE,
   normalizeConfig,
   withUnknownKeys
-} from '../../../../src/shared/workflow/config'
+} from '@src/shared/workflow/config'
 
 const titles = {
   inbox: 'Eingang',

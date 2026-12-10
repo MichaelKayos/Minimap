@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { TemplateLists } from '../../../../../src/shared/workflow/templates'
+import type { TemplateLists } from '@src/shared/workflow/templates'
 import { templateFile } from '../components/workflow/test-support'
-import { entryState, type TemplateDraft } from '../../../../../src/renderer/src/workflow/template-form'
+import { entryState, type TemplateDraft } from '@src/renderer/src/workflow/template-form'
 import {
   canSaveDraft,
   draftToOpen,
@@ -17,7 +17,7 @@ import {
   unknownTargetOf,
   withTarget,
   WORKFLOW_TARGET
-} from '../../../../../src/renderer/src/workflow/template-tab'
+} from '@src/renderer/src/workflow/template-tab'
 
 const lists = (more: Partial<TemplateLists> = {}): TemplateLists => ({ repo: [], local: [], invalid: [], ...more })
 const draft = (more: Partial<TemplateDraft> = {}): TemplateDraft => ({

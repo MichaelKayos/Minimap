@@ -1,13 +1,13 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import type { Session } from '@src/shared/session'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { Feature, Ticket } from '@src/shared/workflow/model'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
-import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
+import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 
 const titles = {
   inbox: 'Eingang',

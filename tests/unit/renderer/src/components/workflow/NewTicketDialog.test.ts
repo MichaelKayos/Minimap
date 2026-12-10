@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import type { CreateResult } from '../../../../../../src/shared/workflow/model'
-import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
+import { ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CreateResult } from '@src/shared/workflow/model'
+import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
 interface Options {

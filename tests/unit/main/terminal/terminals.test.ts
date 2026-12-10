@@ -1,14 +1,14 @@
-import type { Page } from '../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
-import { checkedAttachId } from '../../../../src/main/adapters/claude-cli'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { collectTimings, type TimedOperation } from '../../../../src/shared/util/timing'
-import { terminal } from '../../../../src/shared/contract/terminal'
+import { checkedAttachId } from '@src/main/adapters/claude-cli'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { collectTimings, type TimedOperation } from '@src/shared/util/timing'
+import { terminal } from '@src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createTerminals } from '../../../../src/main/terminal/terminals'
-import type { PtyPort } from '../../../../src/main/ports/pty'
-import type { HostPlatform } from '../../../../src/main/ports/host-platform'
-import type { AttachSessionResult } from '../../../../src/shared/terminal'
+import { createTerminals } from '@src/main/terminal/terminals'
+import type { PtyPort } from '@src/main/ports/pty'
+import type { HostPlatform } from '@src/main/ports/host-platform'
+import type { AttachSessionResult } from '@src/shared/terminal'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0

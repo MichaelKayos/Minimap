@@ -1,15 +1,15 @@
-import type { Page } from '../../../../src/main/ports/page'
+import type { Page } from '@src/main/ports/page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude-cli'
-import type { Failure } from '../../../../src/shared/failure'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
-import { createStopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
-import type { StopQuestions } from '../../../../src/main/quit/stop-question'
-import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import type { Failure } from '@src/shared/failure'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { ListedNow } from '@src/shared/sessions/listed-activity'
+import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main/quit/stop-from-window'
+import type { StopQuestions } from '@src/main/quit/stop-question'
+import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { showNotice } from '../../../../src/main/page/window-notice'
+import { showNotice } from '@src/main/page/window-notice'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -22,7 +22,7 @@ vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 /** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
 const askStop = vi.fn<StopQuestions['askStop']>()
 const stopFromWindow = createStopFromWindow({ askStop })
-vi.mock('../../../../src/main/page/window-notice', () => ({ showNotice: vi.fn() }))
+vi.mock('@src/main/page/window-notice', () => ({ showNotice: vi.fn() }))
 
 /** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
 const closeTerminal = vi.fn<(sessionId: string) => Promise<Failure | undefined>>()

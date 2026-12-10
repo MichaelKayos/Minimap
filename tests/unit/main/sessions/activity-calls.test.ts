@@ -3,8 +3,8 @@
  * Aufrufe mit falscher Uhr und misst keine Zeit. Die Zahlen stehen im Ticket.
  */
 import { afterEach, expect, it, vi } from 'vitest'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { watchActivity } from '../../../../src/main/sessions/activity'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import { watchActivity } from '@src/main/sessions/activity'
 
 const log = { error: vi.fn(), info: vi.fn() }
 const MINUTE = 60_000

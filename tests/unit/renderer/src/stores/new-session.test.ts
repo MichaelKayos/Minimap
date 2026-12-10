@@ -2,12 +2,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import { startBuild } from '../../../../../src/renderer/src/sessions/start-steps'
-import type { TicketLink } from '../../../../../src/renderer/src/sessions/dialog-preset'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { startBuild } from '@src/renderer/src/sessions/start-steps'
+import type { TicketLink } from '@src/renderer/src/sessions/dialog-preset'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi

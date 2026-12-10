@@ -12,8 +12,8 @@ import {
   type KeyPress,
   type NavigableRow,
   type TreeRow
-} from '../../../../../src/renderer/src/explorer/explorer-navigation'
-import { TYPE_AHEAD_MS } from '../../../../../src/renderer/src/terminal/typed-word'
+} from '@src/renderer/src/explorer/explorer-navigation'
+import { TYPE_AHEAD_MS } from '@src/renderer/src/terminal/typed-word'
 
 const entry = (name: string): NavigableRow => ({ kind: 'file', name })
 const note: NavigableRow = { kind: 'note' }

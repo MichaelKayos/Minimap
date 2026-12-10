@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc } from '../../../../../src/shared/canvas/model'
-import { noticeActions, noticeView, type NoticeTexts } from '../../../../../src/renderer/src/canvas/notice'
+import type { CanvasDoc } from '@src/shared/canvas/model'
+import { noticeActions, noticeView, type NoticeTexts } from '@src/renderer/src/canvas/notice'
 
 const texts: NoticeTexts = {
   overwritten: (what, more) => `überschrieben: ${what} +${more}`,

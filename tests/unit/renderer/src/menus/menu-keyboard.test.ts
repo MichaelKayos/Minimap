@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { menuKey, menuToggleKey } from '../../../../../src/renderer/src/menus/menu-keyboard'
+import { menuKey, menuToggleKey } from '@src/renderer/src/menus/menu-keyboard'
 
 const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({
   key,

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { watchPageHealth } from '../../../../src/main/page/page-health'
+import { watchPageHealth } from '@src/main/page/page-health'
 
 function page() {
   return Object.assign(new EventEmitter(), { reload: vi.fn(), isDestroyed: () => false })

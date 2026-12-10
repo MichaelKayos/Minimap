@@ -11,9 +11,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { Environment } from '../../../../src/shared/environment'
-import type { Page } from '../../../../src/main/ports/page'
+import { useLanguage } from '@src/shared/i18n/current'
+import type { Environment } from '@src/shared/environment'
+import type { Page } from '@src/main/ports/page'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
 import { fakeSystemHost } from '../../fake-system-host'
 
@@ -31,13 +31,13 @@ const windows = {
 }
 
 const showNotice = vi.hoisted(() => vi.fn())
-vi.mock('../../../../src/main/page/window-notice', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../src/main/page/window-notice')>()),
+vi.mock('@src/main/page/window-notice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@src/main/page/window-notice')>()),
   showNotice
 }))
 
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createEnvironmentOpener } from '../../../../src/main/environment/open-environment'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createEnvironmentOpener } from '@src/main/environment/open-environment'
 
 let root: string
 let target: FakeWindow

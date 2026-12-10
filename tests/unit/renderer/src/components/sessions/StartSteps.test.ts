@@ -1,10 +1,10 @@
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { de } from '../../../../../../src/shared/i18n/de'
-import { fail, finish, reach, startBuild, type Build } from '../../../../../../src/renderer/src/sessions/start-steps'
-import { terminalFontReady } from '../../../../../../src/renderer/src/composables/use-terminal-font'
-import StartSteps from '../../../../../../src/renderer/src/components/sessions/StartSteps.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { de } from '@src/shared/i18n/de'
+import { fail, finish, reach, startBuild, type Build } from '@src/renderer/src/sessions/start-steps'
+import { terminalFontReady } from '@src/renderer/src/composables/use-terminal-font'
+import StartSteps from '@src/renderer/src/components/sessions/StartSteps.vue'
 
 let clock = 0
 beforeEach(() => {

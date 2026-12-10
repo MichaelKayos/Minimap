@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { highlightCode } from '../../../../../src/renderer/src/preview/highlight'
-import { languageOf } from '../../../../../src/renderer/src/preview/language'
-import { renderMarkdown } from '../../../../../src/renderer/src/preview/markdown'
+import { highlightCode } from '@src/renderer/src/preview/highlight'
+import { languageOf } from '@src/renderer/src/preview/language'
+import { renderMarkdown } from '@src/renderer/src/preview/markdown'
 
 describe('languageOf', () => {
   it.each([

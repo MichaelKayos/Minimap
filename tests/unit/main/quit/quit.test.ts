@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../src/shared/session'
+import type { Session } from '@src/shared/session'
 
 import { fakeSystemHost } from '../../fake-system-host'
 
@@ -19,9 +19,9 @@ const stop = vi.hoisted(() => ({
   runningOf: vi.fn(),
   stopRunning: vi.fn()
 }))
-vi.mock('../../../../src/main/quit/stop', () => stop)
+vi.mock('@src/main/quit/stop', () => stop)
 
-const { mayQuit } = await import('../../../../src/main/quit/quit')
+const { mayQuit } = await import('@src/main/quit/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
   ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session

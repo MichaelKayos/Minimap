@@ -8,7 +8,7 @@ import {
   editEffect,
   restoresTickets,
   SHOWN_TICKETS
-} from '../../../../../src/renderer/src/workflow/feature-dialogs'
+} from '@src/renderer/src/workflow/feature-dialogs'
 
 const alpha = { title: 'Alpha', description: 'Erstes Feature.' }
 

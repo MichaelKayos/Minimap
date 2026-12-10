@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import LinkQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/LinkQuestionDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import LinkQuestionDialog from '@src/renderer/src/components/dialogs/LinkQuestionDialog.vue'
 
 function mountQuestion() {
   const onAnswer = vi.fn()

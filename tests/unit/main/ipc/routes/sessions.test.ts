@@ -3,15 +3,15 @@
  * wann die Liste neu geht. Das Fortsetzen selbst ist ersetzt (`sessions/resume.test.ts`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { sessions } from '../../../../../src/shared/contract/sessions'
-import type { ResumeSessionResult } from '../../../../../src/shared/session'
-import { routeSessions, type SessionsDependencies } from '../../../../../src/main/ipc/routes/sessions'
-import type { Page } from '../../../../../src/main/ports/page'
-import { routeHarness } from '../../../../support/route-harness'
+import { sessions } from '@src/shared/contract/sessions'
+import type { ResumeSessionResult } from '@src/shared/session'
+import { routeSessions, type SessionsDependencies } from '@src/main/ipc/routes/sessions'
+import type { Page } from '@src/main/ports/page'
+import { routeHarness } from '@tests/support/route-harness'
 
 const resumeSession = vi.hoisted(() => vi.fn())
-vi.mock('../../../../../src/main/sessions', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../../src/main/sessions')>()),
+vi.mock('@src/main/sessions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@src/main/sessions')>()),
   resumeSession
 }))
 

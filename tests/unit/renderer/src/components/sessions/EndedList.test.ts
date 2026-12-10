@@ -1,12 +1,12 @@
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { readableError } from '../../../../../../src/renderer/src/errors/readable-error'
-import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import EndedList from '../../../../../../src/renderer/src/components/sessions/EndedList.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { readableError } from '@src/renderer/src/errors/readable-error'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import EndedList from '@src/renderer/src/components/sessions/EndedList.vue'
 
 const ended = (id: string, fields: Parameters<typeof session>[0] = {}) =>
   session({ id, title: `Session ${id}`, status: 'ended', location: 'nowhere', lastActivity: Date.now(), ...fields })

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Content } from '../../../../../src/renderer/src/sessions/split-view'
-import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import type { Content } from '@src/renderer/src/sessions/split-view'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })

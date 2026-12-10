@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture.testutil'
-import { DEFAULT_LAYOUT } from '../../../../src/shared/canvas/model'
-import { parseCanvas } from '../../../../src/shared/canvas/parse'
-import { serializeCanvas } from '../../../../src/shared/canvas/serialize'
+import { DEFAULT_LAYOUT } from '@src/shared/canvas/model'
+import { parseCanvas } from '@src/shared/canvas/parse'
+import { serializeCanvas } from '@src/shared/canvas/serialize'
 
 /** Zeilen, die sich zwischen alt und neu unterscheiden (gleiche Zeilenzahl vorausgesetzt). */
 function diffLines(a: string, b: string): string[] {

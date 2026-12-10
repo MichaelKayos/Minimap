@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RecentEnvironment } from '../../../../../src/shared/environment'
+import type { RecentEnvironment } from '@src/shared/environment'
 import {
   ariaShortcut,
   indexAfterForget,
@@ -9,7 +9,7 @@ import {
   overviewFailed,
   startCards,
   UNDO_MS
-} from '../../../../../src/renderer/src/start/start-page'
+} from '@src/renderer/src/start/start-page'
 
 const env = (name: string, extra: Partial<RecentEnvironment> = {}): RecentEnvironment => ({
   name,

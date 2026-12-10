@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import ConfigDiscardConfirm from '../../../../../../src/renderer/src/components/workflow/ConfigDiscardConfirm.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import ConfigDiscardConfirm from '@src/renderer/src/components/workflow/ConfigDiscardConfirm.vue'
 
 describe('ConfigDiscardConfirm', () => {
   it('fragt als Hinweis und bietet „Weiter bearbeiten“ und „Verwerfen“ an', () => {

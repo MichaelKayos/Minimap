@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
+import { defaultConfig } from '@src/shared/workflow/config'
 import {
   defaultFor,
   isTemplateId,
@@ -13,7 +13,7 @@ import {
   type SessionTemplate,
   type TemplateEntry,
   type TemplateOrigin
-} from '../../../../src/shared/workflow/templates'
+} from '@src/shared/workflow/templates'
 
 const titles = {
   inbox: 'Eingang',

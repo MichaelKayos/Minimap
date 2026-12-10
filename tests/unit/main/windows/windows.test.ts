@@ -3,12 +3,12 @@
  * (`adapters/electron/windows.ts`) über einem nachgebauten `BrowserWindow`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '@src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { session } from '../../builders'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { PlatformId } from '../../../../src/main/ports/host-platform'
-import type { AppWindows } from '../../../../src/main/windows/windows'
+import type { AppData } from '@src/main/ports/app-data'
+import type { PlatformId } from '@src/main/ports/host-platform'
+import type { AppWindows } from '@src/main/windows/windows'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -56,11 +56,11 @@ vi.mock('electron', async () => {
   }
 })
 
-vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
+vi.mock('@src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
-vi.mock('../../../../src/main/windows/window-state-store', () => state)
+vi.mock('@src/main/windows/window-state-store', () => state)
 
-type Windows = typeof import('../../../../src/main/adapters/electron/windows') & AppWindows
+type Windows = typeof import('@src/main/adapters/electron/windows') & AppWindows
 let windows: Windows
 /** Hat der Ablauf zum Beenden die Rückfrage hinter sich (`app/quit-flow.ts`)? */
 let quitting = false
@@ -78,8 +78,8 @@ const workAreas = [{ x: 0, y: 0, width: 1920, height: 1040 }]
 
 /** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
 async function load(host: PlatformId = 'win32'): Promise<Windows> {
-  const adapter = await import('../../../../src/main/adapters/electron/windows')
-  const { createWindows } = await import('../../../../src/main/windows/windows')
+  const adapter = await import('@src/main/adapters/electron/windows')
+  const { createWindows } = await import('@src/main/windows/windows')
   const native = adapter.electronWindowHost({ host, packaged: electron.app.isPackaged, log })
   return {
     ...adapter,

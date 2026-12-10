@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ARROWS } from '../../../../../src/shared/canvas/model'
-import { markerRefX, markerShape, markerTip } from '../../../../../src/renderer/src/canvas/marker-shapes'
+import { ARROWS } from '@src/shared/canvas/model'
+import { markerRefX, markerShape, markerTip } from '@src/renderer/src/canvas/marker-shapes'
 
 describe('Pfeilspitzen', () => {
   it('kennt eine Form für jede Art', () => {

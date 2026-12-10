@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { archiveSession, type ArchiveDependencies } from '../../../../src/main/sessions/archive'
+import { archiveSession, type ArchiveDependencies } from '@src/main/sessions/archive'
 
 function deps(archive = vi.fn(async (_id: string, _dir: string) => {})) {
   const schedulePush = vi.fn((): void => {})

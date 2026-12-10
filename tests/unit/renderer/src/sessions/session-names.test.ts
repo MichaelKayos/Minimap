@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { titleOf } from '../../../../../src/renderer/src/sessions/status'
+import { titleOf } from '@src/renderer/src/sessions/status'
 
 it('nennt eine unbenannte Session nach ihrer ersten Nachricht (Feinschliff 10)', () => {
   const untitled = {

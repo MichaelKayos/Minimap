@@ -3,11 +3,11 @@
  * Board und Vorlagen, wie die App ihn nach dem Lesen hat.
  */
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import type { WorkflowConfig, WorkflowSnapshot } from '../../../../../../src/shared/workflow/model'
-import type { SessionTemplate, TemplateLists } from '../../../../../../src/shared/workflow/templates'
-import { snapshot as buildSnapshot } from '../../../../builders'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { WorkflowConfig, WorkflowSnapshot } from '@src/shared/workflow/model'
+import type { SessionTemplate, TemplateLists } from '@src/shared/workflow/templates'
+import { snapshot as buildSnapshot } from '@tests/unit/builders'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 
 // Umlaute als Zeichencodes: Der Wächter gegen festen Text (tests/lint/feste-texte.test.ts) sucht sie in Zeichenketten.
 const titles = {

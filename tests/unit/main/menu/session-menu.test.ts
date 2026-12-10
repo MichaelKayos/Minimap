@@ -1,10 +1,10 @@
 /** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (technik/169). */
 import { describe, expect, it, vi } from 'vitest'
-import { sessions } from '../../../../src/shared/contract/sessions'
-import type { SessionMenuEntry } from '../../../../src/shared/session'
-import { sessionMenuEntries, showSessionMenu } from '../../../../src/main/menu/session-menu'
-import type { MenuHost } from '../../../../src/main/ports/menu-host'
-import type { Page } from '../../../../src/main/ports/page'
+import { sessions } from '@src/shared/contract/sessions'
+import type { SessionMenuEntry } from '@src/shared/session'
+import { sessionMenuEntries, showSessionMenu } from '@src/main/menu/session-menu'
+import type { MenuHost } from '@src/main/ports/menu-host'
+import type { Page } from '@src/main/ports/page'
 
 const entries: SessionMenuEntry[] = [
   { action: 'session-rename', label: 'Umbenennen', enabled: true },

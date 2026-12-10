@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { SetupPlanItem } from '../../../../../../src/shared/setup/model'
-import CreatedPaths from '../../../../../../src/renderer/src/components/setup/CreatedPaths.vue'
-import { rowsOf } from '../../../../../../src/renderer/src/setup/plan-groups'
-import SetupActions from '../../../../../../src/renderer/src/components/setup/SetupActions.vue'
-import SetupPlanList from '../../../../../../src/renderer/src/components/setup/SetupPlanList.vue'
+import type { SetupPlanItem } from '@src/shared/setup/model'
+import CreatedPaths from '@src/renderer/src/components/setup/CreatedPaths.vue'
+import { rowsOf } from '@src/renderer/src/setup/plan-groups'
+import SetupActions from '@src/renderer/src/components/setup/SetupActions.vue'
+import SetupPlanList from '@src/renderer/src/components/setup/SetupPlanList.vue'
 import { renderHtml } from '../render.testutil'
 
 const keys = { cancel: 'Esc', submit: 'Ctrl+Enter' }

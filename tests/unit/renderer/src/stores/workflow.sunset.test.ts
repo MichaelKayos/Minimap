@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
-import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import type { WorkflowConfigState } from '@src/shared/workflow/model'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 
 const reported = vi.hoisted(() => vi.fn())
-vi.mock('../../../../../src/renderer/src/errors/report-error', () => ({ reportError: reported }))
+vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: reported }))
 
 const titles = {
   inbox: 'Eingang',

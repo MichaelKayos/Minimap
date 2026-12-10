@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasEdge, CanvasNode } from '../../../../src/shared/canvas/model'
-import { mergeCanvas } from '../../../../src/shared/canvas/merge'
+import type { CanvasDoc, CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
+import { mergeCanvas } from '@src/shared/canvas/merge'
 
 function node(id: string, extra: Record<string, unknown> = {}): CanvasNode {
   return { id, type: 'text', x: 0, y: 0, width: 100, height: 50, text: id, ...extra }

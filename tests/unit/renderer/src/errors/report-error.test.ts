@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { reportUncaught, uiErrorReport } from '../../../../../src/renderer/src/errors/report-error'
+import { reportUncaught, uiErrorReport } from '@src/renderer/src/errors/report-error'
 
 describe('Fehler der Oberfläche fürs Protokoll (A15)', () => {
   it('schickt Art, Meldung und gekürzte Aufrufstellen', () => {
