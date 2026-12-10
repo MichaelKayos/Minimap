@@ -320,6 +320,12 @@ async function checkTreeSurvives(session: ConformanceSession, seen: Observed): P
   expect(survivor.alive(), `Prozess ${survivor.pid} lebt ${SURVIVES_MS} ms nach dem Ende nicht mehr`).toBe(true)
 }
 
+/** `treeEnds` und `treeSurvives`: was das Beenden mit dem Prozess aus `survivor <PID>` tat. */
+async function checkTree(session: ConformanceSession, seen: Observed, want: Expectation): Promise<void> {
+  if (want.treeEnds) await checkTreeEnds(session, seen)
+  if (want.treeSurvives) await checkTreeSurvives(session, seen)
+}
+
 async function checkTerminal(seen: Observed, want: Expectation, whole: string | undefined): Promise<void> {
   await checkStarted(want.started, seen)
   checkExit(want, seen.exits)
@@ -347,8 +353,7 @@ async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promis
     await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
     await sleep(SETTLE_MS)
     await checkTerminal(main, test.expect, printed(test.program, session.workDir))
-    if (test.expect.treeEnds) await checkTreeEnds(session, main)
-    if (test.expect.treeSurvives) await checkTreeSurvives(session, main)
+    await checkTree(session, main, test.expect)
     if (other && test.alongside)
       await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
   } finally {
