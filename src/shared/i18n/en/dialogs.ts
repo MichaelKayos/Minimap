@@ -7,7 +7,8 @@ export const dialogs: DialogsMessages = {
   diagnostics: {
     startFailed: 'Could not start the recording.',
     stopFailed: 'Could not save the whole recording.',
-    folderFailed: 'Could not open the diagnostics folder.'
+    folderFailed: 'Could not open the diagnostics folder.',
+    crashFolderFailed: 'Could not open the crash reports folder.'
   },
   about: {
     message: 'Minimap',

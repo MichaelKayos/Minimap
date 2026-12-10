@@ -158,7 +158,8 @@ export const appMenuCommands = {
     menu: 'help',
     section: 'diagnostics'
   },
-  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' }
+  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' },
+  'diagnostics-crash-folder': { title: (m) => m.menu.diagnostics.openCrashFolder, menu: 'help', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands
