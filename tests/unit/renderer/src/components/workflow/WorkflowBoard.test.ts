@@ -77,12 +77,12 @@ describe('WorkflowBoard', () => {
     const box = wrapper.get('label.toggle input')
     expect(wrapper.get('label.toggle').text()).toBe('Nur offene')
     await box.setValue(true)
-    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ openOnly: true })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'workflowOpenOnly', value: true })
     expect(resultCount(wrapper)).toBe('2 von 3 Tickets · 1 geschlossen ausgeblendet')
     expect(wrapper.findAll('section.column h2').map((h) => h.text())).not.toContain('Geschlossen')
     expect(wrapper.findAll('.ticket-id').map((id) => id.text())).not.toContain('#01')
     await box.setValue(false)
-    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ openOnly: false })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'workflowOpenOnly', value: false })
     expect(resultCount(wrapper)).toBe('3 von 3 Tickets')
   })
 
@@ -103,7 +103,7 @@ describe('WorkflowBoard', () => {
       ['Liste', 'false']
     ])
     await layout[1]!.trigger('click')
-    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ layout: 'list' })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'workflowLayout', value: 'list' })
     expect(wrapper.find('.columns').exists()).toBe(false)
     const rows = wrapper.findAll('.ticket-list tbody tr').map((row) => {
       const select = row.find('select.column-select')
@@ -114,13 +114,13 @@ describe('WorkflowBoard', () => {
     })
     expect(rows).toEqual(['#03 Klären', '#02 Bereit', '#01 Geschlossen'])
     await wrapper.findAll('.layout button')[0]!.trigger('click')
-    expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ layout: 'board' })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'workflowLayout', value: 'board' })
     expect(wrapper.find('.columns').exists()).toBe(true)
   })
 
   it('bietet in der Liste nur erlaubte Spalten an: kein „Bauen“ für ein ungeklärtes Ticket', async () => {
     const { wrapper, workflow } = await mountBoard()
-    workflow.layout = 'list'
+    workflow.setLayout('list')
     await flushPromises()
     const options = (label: string) =>
       wrapper
@@ -138,7 +138,7 @@ describe('WorkflowBoard', () => {
       reason: 'denied',
       entry: '.scratch/alpha/issues/02-t.md'
     } as never)
-    useWorkflowStore().layout = 'list'
+    useWorkflowStore().setLayout('list')
     await flushPromises()
     const select = wrapper.get('select[aria-label="Spalte von #02"]')
     await select.setValue('build')
@@ -170,7 +170,7 @@ describe('WorkflowBoard', () => {
     ).toEqual(['#04'])
     // Die Archiv-Spalte hat keine Erklärung und nimmt nichts an.
     expect(wrapper.get('section.column.archive').find('button.info').exists()).toBe(false)
-    useWorkflowStore().layout = 'list'
+    useWorkflowStore().setLayout('list')
     await flushPromises()
     expect(wrapper.get('.ticket-list tbody tr:last-child .column-name').text()).toBe('Archiv')
     expect(wrapper.get('.ticket-list tbody tr:last-child .ticket-id').text()).toBe('#04')

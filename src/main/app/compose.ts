@@ -13,13 +13,7 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import {
-  createAutoSave,
-  createCanvasWatch,
-  createExplorerWatch,
-  createFileSearch,
-  createPreviewWatch
-} from '../explorer'
+import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
 import { createBranchWatch, createCheckoutWatch } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
@@ -27,7 +21,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
+import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
@@ -57,7 +51,7 @@ import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences, followWorkflow } from '../workflow'
+import { createBoard, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -202,7 +196,9 @@ function build(
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
-  const language = createLanguage(appData, log, () => shell.preferredLanguages())
+  // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
+  const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
+  const language = createLanguage(settings, () => shell.preferredLanguages())
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -227,8 +223,6 @@ function build(
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
-  const autoSave = createAutoSave({ appData, broadcast, log })
-  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
 
   const sessions = createSessions({
     platform,
@@ -301,13 +295,8 @@ function build(
         opener,
         language,
         claudeReady,
-        autoSave,
-        sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
-        sidebarCollapsed,
-        sidebarTabs: createSidebarTabs(appData, log),
+        settings,
         layouts: createLayoutStore(appData, log),
-        backlog: createBacklogSections(appData, log),
-        preferences: createBoardPreferences({ appData, broadcast, log }),
         log,
         startReport
       })
@@ -372,7 +361,7 @@ function build(
           shell,
           platform,
           appFiles,
-          autoSave,
+          settings,
           opener,
           broadcast,
           diagnostics,
@@ -381,7 +370,6 @@ function build(
           registry,
           language,
           claudeReady,
-          sidebar: sidebarCollapsed,
           log
         })
       )

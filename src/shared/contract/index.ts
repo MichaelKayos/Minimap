@@ -13,6 +13,7 @@ import { newSession } from './new-session'
 import { preview } from './preview'
 import { search } from './search'
 import { sessions } from './sessions'
+import { settings } from './settings'
 import { setup } from './setup'
 import { terminal } from './terminal'
 import { workflow } from './workflow'
@@ -31,7 +32,8 @@ export const contract = {
   go,
   git,
   workflow,
-  setup
+  setup,
+  settings
 }
 
 /** Jeder Eintrag des Vertrags, flach. */

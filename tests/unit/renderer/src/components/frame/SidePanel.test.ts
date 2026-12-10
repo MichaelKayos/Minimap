@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { settingDefaults } from '@src/shared/settings'
 import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
 
 let mounted: { unmount(): void } | undefined
@@ -14,7 +15,7 @@ async function panel() {
   const { wrapper } = mountWithApp(SidePanel, {
     props: { environmentName: 'demo', environmentPath: '/projekte/demo', narrow: false, place: 'grid' },
     api: {
-      app: { sidebarTabs: () => Promise.resolve({ '/projekte/demo': 'sessions' }) },
+      settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarTabs: { '/projekte/demo': 'sessions' } }) },
       newSession: { choices: () => Promise.resolve({ folder: '' }) }
     },
     stubs: { FileExplorer: true, SidebarResizer: true }
