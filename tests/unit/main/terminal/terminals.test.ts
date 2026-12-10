@@ -742,4 +742,27 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
     expect(terminals.pendingTerminalExits()).toHaveLength(before)
   })
+  it('nach dem Neuladen startet dieselbe Nummer eine neue Shell; die alte spricht nicht mehr hinein', async () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'e', ptys.port)
+    const old = ptys.last()
+    old.start()
+    await settle()
+    scopes.endScopeOf(owner)
+    // Das neu geladene Fenster zählt wieder ab 1: dieselbe Nummer, derselbe Besitzer.
+    openShell(owner, 'e', ptys.port)
+    expect(ptys.spawned).toHaveLength(2)
+    const fresh = ptys.last()
+    old.output('logout')
+    fresh.output('fake$ ')
+    expect(owner.send.mock.calls.filter(([channel]) => channel === 'shell.data')).toEqual([
+      ['shell.data', { shellId: 'e', data: 'fake$ ' }]
+    ])
+    old.exit({ killed: true })
+    expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
+    terminals.writeShell(owner, 'e', 'pwd\r')
+    expect(fresh.written).toEqual(['pwd\r'])
+    expect(old.written).toEqual([])
+  })
 })

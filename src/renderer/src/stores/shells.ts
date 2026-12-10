@@ -78,7 +78,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
   function opened(id: string, result: ShellOpened): void {
     if (result.ok) change(id, { shell: result.shell, folder: result.folder })
-    else change(id, { state: 'ended' })
+    else ended(id)
   }
 
   /** Die erste Ausgabe ist da: Die Shell ist verbunden. */

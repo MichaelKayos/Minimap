@@ -78,6 +78,6 @@ describe('Shells des Fensters (terminal/42)', () => {
   it('ohne Umgebung startet keine Shell: Sie gilt als beendet', () => {
     shells.openNew()
     shells.opened('1', { ok: false, reason: 'no-environment' })
-    expect(shells.byId('1')?.state).toBe('ended')
+    expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
   })
 })

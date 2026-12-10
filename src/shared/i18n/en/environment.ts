@@ -194,7 +194,6 @@ export const environment: EnvironmentMessages = {
     newTerminal: 'New terminal',
     /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
     title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
-    kind: 'Terminal',
     open: 'open',
     ended: 'exited',
     connecting: 'Connecting terminal',

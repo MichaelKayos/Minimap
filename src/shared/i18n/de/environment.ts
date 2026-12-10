@@ -212,7 +212,6 @@ export const environment = {
     newTerminal: 'Neues Terminal',
     /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
     title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
-    kind: 'Terminal',
     open: 'offen',
     ended: 'beendet',
     connecting: 'Terminal wird verbunden',
