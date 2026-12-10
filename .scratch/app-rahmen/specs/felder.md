@@ -54,6 +54,7 @@ Was geöffnet wird, ersetzt nie das aktive Feld (geändert mit `terminal/35`, Pl
 - Das neue Feld entsteht wie beim „Rechts teilen“ am aktiven Feld, nur mit dem Geöffneten statt leer, und wird aktiv. Das bisherige Feld bleibt, wie es war; nichts verlässt ein Feld, also fragt auch nichts, weder eine Datei mit ungespeicherten Änderungen noch eine Canvas.
 - Ist das aktive Feld schmaler als zwei Felder der Mindestbreite (2 × 240 px), kommt das neue Feld darunter, auch wenn dort ebenfalls kein Platz ist: Dann rollt die Anordnung wie unter „Mindestgröße“.
 - Scheitert eine neue Session, geht ihr neues Feld wieder, solange es leer ist.
+- Muss der Start ins Vollbild (Claude Code will eine Bestätigung, oder ein Start läuft dort schon), kommt die Anordnung hinter das Raster, ohne zu fragen, und die Session bekommt danach ein Feld darin. Geht man während des Starts ins Raster, kommt die Session in ihr Feld der behaltenen Anordnung.
 - Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Ist eine Anordnung hinter dem Raster behalten, öffnet sie sich und bekommt das neue Feld. Aus dem Board bleibt das Board darunter (`via`), so dass Zurück wie heute dorthin führt.
 - Ersetzt wird nur, was im Feld selbst gewählt wird (die Auswahl im leeren Feld) oder was einer Session folgt (neue ID nach `/clear`, Leseansicht wird Terminal und umgekehrt).
 
