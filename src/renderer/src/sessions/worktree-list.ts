@@ -54,7 +54,7 @@ export function sessionPreview(sessions: readonly Session[]): { shown: Session[]
 
 /**
  * Der Besitzer, wie der Reiter ihn nennt: das Feature mit seinem Titel, beim
- * Ticket dazu die Nummer. `undefined` ohne Besitzer (freie Session).
+ * Ticket dazu die Nummer wie am Board („#12“). `undefined` ohne Besitzer (freie Session).
  */
 export function ownerParts(
   owner: WorktreeOwner,
@@ -62,7 +62,7 @@ export function ownerParts(
 ): { feature: string; number?: string } | undefined {
   if (owner.kind === 'none') return undefined
   const feature = featureTitle(owner.feature) || owner.feature
-  return owner.kind === 'ticket' ? { feature, number: owner.number } : { feature }
+  return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
 }
 
 /** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */

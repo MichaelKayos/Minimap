@@ -91,10 +91,10 @@ describe('Reiter „Worktrees“ (worktree-management/09)', () => {
     const { wrapper } = await list()
     const item = wrapper.get(`[data-path="${board.path}"]`)
     expect(item.get('.state').text()).toBe('2 Commits voraus')
-    expect(item.get('.owner').text()).toBe('board 12')
+    expect(item.get('.owner').text()).toBe('board #12')
     expect(item.get('.branch-name').text()).toBe('minimap/board-12')
     expect(item.get('.base').text()).toBe('← main')
-    expect(item.attributes('aria-label')).toBe('board-12, 2 Commits voraus, board 12, minimap/board-12 ← main')
+    expect(item.attributes('aria-label')).toBe('board-12, 2 Commits voraus, board #12, minimap/board-12 ← main')
     expect(wrapper.get(`[data-path="${old.path}"] .owner`).text()).toBe('ohne Besitzer')
   })
 

@@ -105,7 +105,7 @@ describe('Besitzer im Reiter', () => {
   it('Ticket: Titel des Features und Nummer', () => {
     expect(ownerParts({ kind: 'ticket', feature: 'board', number: '12' }, title)).toEqual({
       feature: 'Workflow Board',
-      number: '12'
+      number: '#12'
     })
   })
 
