@@ -306,7 +306,7 @@ describe('Datei neben Datei', () => {
 describe('Der Hinweis nach dem Beenden unter der Maus', () => {
   it('bleibt länger als 5 s, solange die Maus darauf liegt, und „Fortsetzen“ geht noch', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))
@@ -323,7 +323,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
 
   it('geht die Maus weg, läuft die Zeit erst dann ab', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     notices.hold('pointer', true)
@@ -339,7 +339,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
 
   it('ohne Maus verschwindet er nach 5 s von selbst', async () => {
     vi.useFakeTimers()
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     vi.advanceTimersByTime(5_100)

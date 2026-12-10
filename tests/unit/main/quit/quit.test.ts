@@ -91,6 +91,22 @@ describe('Die Rückfrage beim Beenden der App', () => {
     ])
   })
 
+  it('nennt den Grund aus dem Ergebnis eines gescheiterten Beendens in der Meldung (sessions/50)', async () => {
+    sessions = [running('a', { title: 'Entwurf' } as never), running('b')]
+    question.askQuit.mockResolvedValue('stop')
+    stop.runningOf.mockImplementation(async (_deps: unknown, id: string) => ({ id }))
+    const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+    stop.stopRunning.mockImplementation(async (_deps: unknown, id: string) =>
+      id === 'a' ? { ok: false, failure: { kind: 'busy', message } } : { ok: true, stopped: true }
+    )
+    expect(await ask()).toBe(false)
+    expect(stop.stopRunning).toHaveBeenCalledTimes(2)
+    expect(host.dialog.message).toHaveBeenCalledOnce()
+    const [, notice] = vi.mocked(host.dialog.message).mock.calls[0]!
+    expect(notice.detail).toContain(message)
+    expect(notice.detail).toContain('Entwurf')
+  })
+
   it('fragt zuerst jedes Fenster nach ungespeicherten Änderungen; „nein“ lässt die Sessions in Ruhe', async () => {
     sessions = [running('a')]
     windows.environmentPages.mockReturnValue([{ page: 'p1' }, { page: 'p2' }])

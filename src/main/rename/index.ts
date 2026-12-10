@@ -10,7 +10,7 @@
 import type { RenameSessionResult, Session } from '../../shared/session'
 import { renameBlock, sessionByAnyId } from '../../shared/session'
 import { cleanSessionName } from '../../shared/session-name'
-import { Failed, failureOf } from '../../shared/failure'
+import { Failed, failureOf, type Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { TerminalScreen } from '../../shared/terminal'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
@@ -74,17 +74,17 @@ async function typeRename(
   terminal: RenameTerminal,
   sessionId: string,
   name: string
-): Promise<void> {
+): Promise<Failure | undefined> {
   const listed = await deps.listedAfresh(sessionId)
   if (!listed) throw new Failed('not-running', text().gone)
   // Beim Ort *App* hängt die App an einer Session im Hintergrund.
   const location = listed.location === 'background' ? 'app' : listed.location
   const blocked = renameBlock({ ...listed, location }, messages())
-  if (blocked) throw blockedBy({ location }, blocked)
+  if (blocked) return blockedBy({ location }, blocked)
   // Nach der Abfrage: So liegt zwischen diesem Blick und dem Tippen nichts.
   const before = await terminal.screen()
   if (!before || !showsEmptyPrompt(before, listed.name)) throw new Failed('not-ready', text().notReady)
-  if (deps.isChanging(sessionId)) throw new Failed('busy', text().changing)
+  if (deps.isChanging(sessionId)) return busy(text().changing)
   const command = `/rename ${name}`
   if (!terminal.write(command)) throw new Failed('not-running', text().gone)
   // Enter erst, wenn nichts als dieser Befehl in der Eingabe steht.
@@ -96,6 +96,7 @@ async function typeRename(
   // verschoben sein, etwa nach Emojis.
   const sent = await appears(deps, terminal, showsEmptyInput)
   if (!sent) throw new Failed('not-ready', text().unconfirmed)
+  return undefined
 }
 
 /** Läuft die Session, auch unter einer neuen ID? Dann mit ihrem Stand. */
@@ -111,21 +112,28 @@ async function runningNow(deps: RenameDependencies, sessionId: string): Promise<
   return undefined
 }
 
-async function renameEnded(deps: RenameDependencies, sessionId: string, folder: string, name: string): Promise<void> {
+async function renameEnded(
+  deps: RenameDependencies,
+  sessionId: string,
+  folder: string,
+  name: string
+): Promise<Failure | undefined> {
   const running = await runningNow(deps, sessionId)
-  if (running) {
-    throw blockedBy(running, renameBlock(running, messages()) ?? text().runsNow)
-  }
+  if (running) return blockedBy(running, renameBlock(running, messages()) ?? text().runsNow)
   // Während der Abfrage kann ein Fortsetzen oder Anhängen begonnen haben.
-  if (deps.isChanging(sessionId) || deps.terminalOf(sessionId)) throw new Failed('busy', text().changing)
+  if (deps.isChanging(sessionId) || deps.terminalOf(sessionId)) return busy(text().changing)
   await deps.writeTitle(sessionId, name, folder)
   deps.schedulePush()
+  return undefined
 }
 
 /** In einem Terminal außerhalb der App benennt man sie dort um; sonst später. */
-function blockedBy({ location }: { location?: string | undefined }, message: string): Failed {
-  return new Failed(location === 'terminal' ? 'elsewhere' : 'busy', message)
+function blockedBy({ location }: { location?: string | undefined }, message: string): Failure {
+  return { kind: location === 'terminal' ? 'elsewhere' : 'busy', message }
 }
+
+/** Gerade nicht: Die Session wird geändert oder umbenannt. Ein Ergebnis, keine Ausnahme. */
+const busy = (message: string): Failure => ({ kind: 'busy', message })
 
 /**
  * Gibt der Session den Namen. `requestedId` darf eine frühere ID sein: Nach
@@ -143,16 +151,17 @@ export async function renameSession(
     const sessions = await deps.sessionsOf(environmentPath)
     const session = sessionByAnyId(sessions, requestedId)
     if (!session) throw new Failed('gone', text().sessionGone)
-    if (!deps.beginRename(session.id)) throw new Failed('busy', text().renaming)
+    if (!deps.beginRename(session.id)) return { ok: false, failure: busy(text().renaming) }
+    let failure: Failure | undefined
     try {
       const terminal = deps.terminalOf(session.id)
-      if (!terminal) await renameEnded(deps, session.id, session.cwd, name)
-      else if (deps.isChanging(session.id)) throw new Failed('busy', text().changing)
-      else await typeRename(deps, terminal, session.id, name)
+      if (!terminal) failure = await renameEnded(deps, session.id, session.cwd, name)
+      else if (deps.isChanging(session.id)) failure = busy(text().changing)
+      else failure = await typeRename(deps, terminal, session.id, name)
     } finally {
       deps.endRename(session.id)
     }
-    return { ok: true }
+    return failure ? { ok: false, failure } : { ok: true }
   } catch (error) {
     return { ok: false, failure: failureOf(error) }
   }

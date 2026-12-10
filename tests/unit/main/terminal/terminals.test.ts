@@ -8,6 +8,7 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
 import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { HostPlatform } from '../../../../src/main/ports/host-platform'
+import type { AttachSessionResult } from '../../../../src/shared/terminal'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -19,6 +20,15 @@ const platform: Pick<HostPlatform, 'claudeTerminal'> = {
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+
+/** Die Ergebnisse von `attachTerminal`. */
+const attached: AttachSessionResult = { ok: true, attached: true }
+const notAttached: AttachSessionResult = { ok: true, attached: false }
+/** Neben einem endenden `claude attach` startet kein neues (sessions/50: Ergebnis statt Ausnahme). */
+const busy: AttachSessionResult = {
+  ok: false,
+  failure: { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
+}
 
 /** Das Protokoll, das die Route sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -57,7 +67,7 @@ function attachTerminal(
   port: PtyPort,
   withLog: Pick<typeof log, 'info'>,
   ..._scopeOf: unknown[]
-): boolean {
+): AttachSessionResult {
   current = { platform: withPlatform, port, log: withLog }
   return terminals.attachTerminal(session, size, owner)
 }
@@ -95,8 +105,9 @@ it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlo
     )
 
     const closed = closeTerminal(sessionId)
-    const timedOut = expect(closed).rejects.toMatchObject({
-      failure: { kind: 'busy', message: expect.stringContaining('nicht vollständig trennen') }
+    const timedOut = expect(closed).resolves.toEqual({
+      kind: 'busy',
+      message: expect.stringContaining('nicht vollständig trennen')
     })
     await vi.advanceTimersByTimeAsync(4_000)
     await timedOut
@@ -340,9 +351,15 @@ describe('Wem ein Terminal gehört', () => {
     const owner = window()
     const other = window()
     const session = { id: 'besitz-test', attachId: checkedAttachId('abc'), cwd: '' }
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, other, ptys.port, log, scopes.scopeOf)).toBe(false)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
+      attached
+    )
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
+      attached
+    )
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, other, ptys.port, log, scopes.scopeOf)).toEqual(
+      notAttached
+    )
     expect(ptys.spawned).toHaveLength(1)
     expect(terminalOwner('besitz-test')).toBe(owner)
     scopes.endScopeOf(owner)
@@ -355,8 +372,12 @@ describe('Wem ein Terminal gehört', () => {
     // Wie eine Hülle, die ein Host je Aufruf neu baut: anderes Objekt, dieselbe Seite.
     const same = { ...owner }
     const session = { id: 'gleiche-id-test', attachId: checkedAttachId('abc'), cwd: '' }
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
-    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log, scopes.scopeOf)).toBe(true)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toEqual(
+      attached
+    )
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log, scopes.scopeOf)).toEqual(
+      attached
+    )
     writeTerminal('gleiche-id-test', 'eigen', same)
     resizeTerminal('gleiche-id-test', { cols: 100, rows: 30 }, same)
 
@@ -434,7 +455,7 @@ describe('Wem ein Terminal gehört', () => {
           log,
           scopes.scopeOf
         )
-      ).toBe(true)
+      ).toEqual(attached)
       scopes.endScopeOf(other)
     } finally {
       listening.dispose()
@@ -567,7 +588,7 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
         scopes.scopeOf
       )
       const first = closeTerminal('verloren-test')
-      const rejected = expect(first).rejects.toMatchObject({ failure: { kind: 'busy' } })
+      const rejected = expect(first).resolves.toMatchObject({ kind: 'busy' })
       await vi.advanceTimersByTimeAsync(4_000)
       await rejected
       expect(hasTerminalWork('verloren-test')).toBe(true)
@@ -588,9 +609,9 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     try {
       attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
       void closeTerminal('neben-test').catch(() => {})
-      expect(() =>
+      expect(
         attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toThrow()
+      ).toEqual(busy)
       expect(ptys.spawned).toHaveLength(1)
       let ended = false
       void terminalsEnded('neben-test').then(() => (ended = true))
@@ -601,7 +622,7 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
       expect(ended).toBe(true)
       expect(
         attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toBe(true)
+      ).toEqual(attached)
       scopes.endScopeOf(window)
     } finally {
       vi.useRealTimers()
@@ -620,14 +641,14 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
       expect(ptys.last().kills).toEqual(['hangup'])
       expect(isAttached('clear-alt')).toBe(false)
       expect(hasTerminalWork('clear-neu')).toBe(true)
-      expect(() =>
+      expect(
         attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toThrow()
+      ).toEqual(busy)
       ptys.last().exit()
       await terminalsEnded('clear-neu')
       expect(
         attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
-      ).toBe(true)
+      ).toEqual(attached)
       expect(ptys.spawned).toHaveLength(2)
       expect(hasTerminalWork('clear-alt')).toBe(false)
       scopes.endScopeOf(window)

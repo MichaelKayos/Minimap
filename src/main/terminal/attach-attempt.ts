@@ -5,7 +5,9 @@
  * ausgeführt in `terminals.ts` (sessions/48). Hier steht nur, was jeder
  * Schritt an Ein- und Ausgabe tut und wie das Anhängen endet.
  */
+import type { Failure } from '../../shared/failure'
 import type { AccessEffect, AccessEvent } from '../../shared/sessions/session-access'
+import type { AttachSessionResult } from '../../shared/terminal'
 import type { AttachId } from '../adapters/claude-cli'
 import type { AttachTarget } from './terminal-runtime'
 
@@ -19,10 +21,10 @@ export interface AttachSteps {
   /** Die kurze ID, wenn kein eigener Start oder kein eigenes Fortsetzen sie schon nennt. */
   lookUp(): Promise<AttachId | undefined>
   /**
-   * Prüft vor dem Anhängen. `false`: ohne Fehler nicht anhängen; ein Fehler
+   * Prüft vor dem Anhängen. `false`: ohne Fehler nicht anhängen; ein `Failure`
    * wird das Ergebnis. `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt.
    */
-  check(found: { attachId?: AttachId | undefined; own: boolean }): Promise<AttachTarget | false>
+  check(found: { attachId?: AttachId | undefined; own: boolean }): Promise<AttachTarget | Failure | false>
 }
 
 /** Die Schritte eines Anhängens, ausgelöst durch die Wirkungen des Zugangs. */
@@ -40,20 +42,24 @@ interface AttemptParts {
   forget(): void
   /** Das Fenster, das fragt, ging beim Warten weg. */
   gone(): boolean
-  /** Startet die PTY (`attachTerminal`); `false`: Ein anderes Fenster hat die Session offen. */
-  attach(target: AttachTarget): boolean
+  /** Startet die PTY (`attachTerminal`); `attached: false`: Ein anderes Fenster hat die Session offen. */
+  attach(target: AttachTarget): AttachSessionResult
 }
 
+/** Ohne Fehler nicht angehängt. */
+const notAttached: AttachSessionResult = { ok: true, attached: false }
+
 /**
- * Die Schritte des Anhängens `attempt` und sein Ergebnis. `false`: ohne
- * Fehler nicht angehängt; ein Fehler eines Schritts wird das Ergebnis.
+ * Die Schritte des Anhängens `attempt` und sein Ergebnis. `attached: false`:
+ * ohne Fehler nicht angehängt; ein `Failure` eines Schritts wird das Ergebnis.
+ * Nur was nicht vorkommen darf (eine Ausnahme), lässt das Ergebnis scheitern.
  */
 export function attachAttempt({ attempt, steps, dispatch, forget, gone, attach }: AttemptParts): {
   run: AttemptRun
-  result: Promise<boolean>
+  result: Promise<AttachSessionResult>
 } {
   let run!: AttemptRun
-  const result = new Promise<boolean>((resolve, reject) => {
+  const result = new Promise<AttachSessionResult>((resolve, reject) => {
     let target: AttachTarget | undefined
     const finish = (outcome: () => void): void => {
       forget()
@@ -69,14 +75,15 @@ export function attachAttempt({ attempt, steps, dispatch, forget, gone, attach }
         ),
       check: ({ attachId, own }) =>
         void steps.check({ attachId: attachId as AttachId | undefined, own }).then((checked) => {
-          if (!checked) return finish(() => resolve(false))
+          if (!checked) return finish(() => resolve(notAttached))
+          if ('kind' in checked) return finish(() => resolve({ ok: false, failure: checked }))
           target = checked
           dispatch({ type: 'checked', attempt })
         }, fail),
       // Nach dem laufenden Schritt: Hier beginnt die PTY, das Ereignis kann noch Wirkungen haben.
       ready: () =>
         void Promise.resolve().then(() => {
-          if (gone()) return finish(() => resolve(false))
+          if (gone()) return finish(() => resolve(notAttached))
           try {
             const attached = attach(target!)
             finish(() => resolve(attached))
@@ -84,7 +91,7 @@ export function attachAttempt({ attempt, steps, dispatch, forget, gone, attach }
             fail(error)
           }
         }),
-      denied: () => finish(() => resolve(false))
+      denied: () => finish(() => resolve(notAttached))
     }
   })
   return { run, result }

@@ -209,7 +209,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(newSession.choices, same({ folder: '' }))
   answer(newSession.folders, same({ folders: ['.scratch', 'docs', 'src'], truncated: false }))
   answer(newSession.claudeDefaults, same({}))
-  answer(terminal.attach, same(true))
+  answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
   answer(preview.autoSave, same(false))
   answer(setup.status, same(status))
