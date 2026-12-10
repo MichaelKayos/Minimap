@@ -64,6 +64,7 @@ export const menu: MenuMessages = {
     logFolder: 'Open Log Folder'
   },
   diagnostics: {
+    label: 'Diagnostics',
     start: 'Start Performance Recording',
     stop: 'Save Recording',
     openFolder: 'Open Diagnostics Folder',
