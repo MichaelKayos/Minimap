@@ -42,12 +42,6 @@ function open(): void {
 </template>
 
 <style scoped>
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
 .session {
   display: inline-flex;
   flex: 1;

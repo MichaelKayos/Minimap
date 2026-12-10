@@ -380,10 +380,4 @@ h2:focus {
   overflow: auto;
   scrollbar-gutter: stable;
 }
-
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
 </style>

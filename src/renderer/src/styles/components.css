@@ -18,9 +18,8 @@
 
 /*
  * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
- * (workflow/BoardSummary.vue). Unter der Liste, damit die Regel so viel wiegt
- * wie zuvor die `scoped` Regel der Komponente. Hover, gedrückt und Abweichungen
- * stehen dort: So bleibt ihr Vorrang untereinander wie gehabt.
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
  */
 :is(.counts, .summary) .count-filter {
   display: flex;
@@ -34,6 +33,21 @@
   border: 1px solid transparent;
   border-radius: var(--radius-round);
   cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
 }
 
 /*

@@ -176,7 +176,7 @@ useWindowKey(onKey)
 </script>
 
 <template>
-  <section class="page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
+  <section class="page features" :class="{ 'epic-page has-back': openCard }" aria-labelledby="features-title">
     <header v-if="openCard">
       <button
         type="button"
@@ -498,12 +498,6 @@ useWindowKey(onKey)
 }
 
 /* Die Seite eines Epics: derselbe Kopf wie im Board eines Features, mit dem Weg zurück darüber. */
-.epic-page > header {
-  gap: 4px;
-  padding-top: var(--page-top-back);
-  padding-bottom: 10px;
-}
-
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;

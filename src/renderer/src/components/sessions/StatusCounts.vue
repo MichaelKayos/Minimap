@@ -66,20 +66,6 @@ function filterTitle(status: SessionStatus): string {
   font-size: var(--text-s);
 }
 
-.count-filter:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.count-filter[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--status-color, var(--line));
-}
-
-.count-filter:disabled {
-  cursor: default;
-}
-
 /* „Alle zeigen“: hinter den Zählern, ohne Punkt, im Ton des Texts. */
 .show-all .count-filter {
   color: var(--text);

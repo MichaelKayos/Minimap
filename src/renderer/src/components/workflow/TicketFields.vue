@@ -166,8 +166,7 @@ async function setColumn(event: Event): Promise<void> {
   overflow-wrap: anywhere;
 }
 
-.status-comment,
-.muted {
+.status-comment {
   color: var(--muted);
   font-size: var(--text-s);
   overflow-wrap: anywhere;

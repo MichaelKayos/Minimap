@@ -30,12 +30,6 @@ const t = useMessages()
 </template>
 
 <style scoped>
-.muted {
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
 /* Blocker: neutral, Schloss und Wort tragen die Bedeutung (kein Bernstein: das heißt „braucht dich“). */
 .blockers li > .ui-icon {
   margin-top: 3px;

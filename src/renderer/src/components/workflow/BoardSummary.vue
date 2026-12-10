@@ -98,17 +98,7 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
   font-variant-numeric: tabular-nums;
 }
 
-/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster. */
-.count-filter:hover {
-  background: var(--hover);
-}
-
-.count-filter[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--status-color, var(--line));
-}
-
+/* „braucht dich“ und „läuft“: Zähler, die filtern, wie im Raster (styles/components.css). */
 .count-filter .status-word {
   font-variant-numeric: tabular-nums;
 }

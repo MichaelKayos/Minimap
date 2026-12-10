@@ -160,7 +160,7 @@ useWindowKey(onKeydown)
 </script>
 
 <template>
-  <section ref="page" class="page board-page" aria-labelledby="board-title">
+  <section ref="page" class="page board-page has-back" aria-labelledby="board-title">
     <header>
       <!-- Aus einem Epic geöffnet, führt „zurück“ ins Epic; sonst ins Feature Backlog (workflow-board/49). -->
       <button
@@ -231,12 +231,6 @@ useWindowKey(onKeydown)
 }
 
 /* Kopf: kompakt, damit die Karten früh beginnen. */
-.board-page > header {
-  gap: 4px;
-  padding-top: var(--page-top-back);
-  padding-bottom: 10px;
-}
-
 /* Hinweise: eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.page .notice` in styles/pages.css. */
 .board-page .board-notice {
   margin: 0 var(--page-x) 12px;
