@@ -5,6 +5,7 @@
  * laufende Nachkommen fassen sich je Ebene zu „n beendet“ zusammen.
  * Sessions ohne Ticket, die gerade in der Claude-Desktop-App oder VS Code
  * laufen und sich hier nur lesen lassen, stehen getrennt unter „In anderer App“.
+ * Die Shells des Fensters stehen ganz unten unter „Terminals“ (terminal/45).
  *
  * Nur Daten: `sessionTree` baut die Knoten, `visibleRows` legt sie für die
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
@@ -44,9 +45,26 @@ interface TicketNode<S extends TreeSession = TreeSession> {
   children: TreeNode<S>[]
 }
 
+/** Was der Baum von einer Shell braucht (terminal/45): keine Session, ohne Status. */
+interface TreeShell {
+  id: string
+  title: string
+  /** Die Shell läuft nicht mehr: Ihre Zeile ist gedämpft. */
+  ended: boolean
+}
+
+interface ShellNode {
+  kind: 'shell'
+  key: string
+  shell: TreeShell
+  title: string
+  hit: boolean
+  children: []
+}
+
 interface GroupNode<S extends TreeSession = TreeSession> {
-  /** Ein Feature, „Ohne Ticket“ (`loose`) oder „In anderer App“ (`hosted`). */
-  kind: 'feature' | 'loose' | 'hosted'
+  /** Ein Feature, „Ohne Ticket“ (`loose`), „In anderer App“ (`hosted`) oder „Terminals“ (`terminals`). */
+  kind: 'feature' | 'loose' | 'hosted' | 'terminals'
   key: string
   title: string
   needsYou: boolean
@@ -54,13 +72,20 @@ interface GroupNode<S extends TreeSession = TreeSession> {
   children: TreeNode<S>[]
 }
 
-export type TreeNode<S extends TreeSession = TreeSession> = SessionNode<S> | FoldNode<S> | TicketNode<S> | GroupNode<S>
+export type TreeNode<S extends TreeSession = TreeSession> =
+  | SessionNode<S>
+  | FoldNode<S>
+  | TicketNode<S>
+  | GroupNode<S>
+  | ShellNode
 
 export interface TreeInput<S extends TreeSession> {
   sessions: readonly S[]
   tickets: readonly Pick<Ticket, 'path' | 'feature' | 'number' | 'title' | 'sessions'>[]
   features: readonly Pick<Feature, 'id' | 'title'>[]
   titleOf: (session: S) => string
+  /** Die Shells des Fensters in der Reihenfolge ihrer Erstellung, mit ihrem Titel (terminal/45). */
+  shells?: readonly TreeShell[] | undefined
   /** Die Suche, schon ohne Leerraum am Rand. Leer: keine Suche. */
   query?: string | undefined
   /** Jetzt, in Millisekunden. */
@@ -72,11 +97,16 @@ export const RECENT_ENDED_MS = 7 * 24 * 60 * 60 * 1000
 
 export const LOOSE_KEY = 'f:loose'
 export const HOSTED_KEY = 'f:hosted'
+export const TERMINALS_KEY = 'f:terminals'
+
+/** Der Schlüssel der Zeile einer Shell. */
+export const shellKey = (id: string): string => `sh:${id}`
 
 /** Die Überschriften der Gruppen ohne Ticket, in der Sprache der App. */
 interface GroupTitles {
   loose: string
   hosted: string
+  terminals: string
 }
 
 const isEnded = (session: TreeSession): boolean => session.status === 'ended'
@@ -247,6 +277,25 @@ function groupNode<S extends TreeSession>(
   return children.length ? [{ kind, key, title, needsYou: needsYouIn(children), hit: false, children }] : []
 }
 
+/**
+ * „Terminals“: jede Shell eine Zeile, in der Reihenfolge der Erstellung. Eine
+ * Suche zeigt nur die, deren Titel passt. Shells brauchen nie dich.
+ */
+function terminalsNode<S extends TreeSession>(
+  title: string,
+  shells: readonly TreeShell[],
+  query: string | undefined
+): GroupNode<S>[] {
+  const children = shells.flatMap((shell): ShellNode[] => {
+    const hit = matches(shell.title, query)
+    if (query && !hit) return []
+    return [{ kind: 'shell', key: shellKey(shell.id), shell, title: shell.title, hit, children: [] }]
+  })
+  return children.length
+    ? [{ kind: 'terminals', key: TERMINALS_KEY, title, needsYou: false, hit: false, children }]
+    : []
+}
+
 /** Der ganze Baum. */
 export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: GroupTitles): TreeNode<S>[] {
   const parentOf = parents(input.sessions)
@@ -265,7 +314,8 @@ export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: 
   return [
     ...featureNodes(byTicket, context),
     ...groupNode('loose', LOOSE_KEY, titles.loose, loose, context),
-    ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context)
+    ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context),
+    ...terminalsNode<S>(titles.terminals, input.shells ?? [], query)
   ]
 }
 
@@ -322,7 +372,6 @@ export function ancestorKeys(nodes: readonly TreeNode[], key: string): string[] 
   return undefined
 }
 
-/** Die erste Session in Baumfolge, etwa für Enter im Suchfeld. */
 /**
  * Alle Sessions unter einem Knoten, auch tiefer liegende. Für „Alle archivieren“
  * auf „n beendet“: Die Kinder einer archivierten Session tauchten sonst oben wieder auf.
@@ -333,8 +382,13 @@ export function sessionsUnder<S extends TreeSession>(node: TreeNode<S>): S[] {
   return [...own, ...children.flatMap((child) => sessionsUnder(child))]
 }
 
-export function firstSession<S extends TreeSession>(rows: readonly TreeRow<S>[]): SessionNode<S> | undefined {
-  return rows.find((row): row is TreeRow<S> & { node: SessionNode<S> } => row.node.kind === 'session')?.node
+/** Die erste Session oder Shell in Baumfolge, etwa für Enter im Suchfeld. */
+export function firstOpenable<S extends TreeSession>(
+  rows: readonly TreeRow<S>[]
+): SessionNode<S> | ShellNode | undefined {
+  return rows.find((row): row is TreeRow<S> & { node: SessionNode<S> | ShellNode } =>
+    ['session', 'shell'].includes(row.node.kind)
+  )?.node
 }
 
 /**

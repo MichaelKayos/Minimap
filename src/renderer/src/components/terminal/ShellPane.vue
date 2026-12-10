@@ -11,7 +11,7 @@ import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
-import { shellStateWord, shellTitle } from '../../terminal/shell-facts'
+import { shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../frame/AppIcon.vue'
 import PaneActions from '../frame/PaneActions.vue'
 
@@ -23,7 +23,9 @@ const handle = usePaneHandle(() => props.pane)
 const stage = useTemplateRef<HTMLElement>('stage')
 
 const shell = computed<Omit<ShellEntry, 'id' | 'connected'>>(() => shells.byId(props.shellId) ?? { state: 'ended' })
-const title = computed(() => shellTitle(shell.value, t.value.environment.shell))
+const title = computed(() => shells.titleOf(props.shellId))
+/** Der Startordner relativ zur Umgebung (terminal/47); der volle Pfad im Tooltip. */
+const folder = computed(() => shells.folderOf(props.shellId))
 const stateWord = computed(() => shellStateWord(shell.value, t.value.environment.shell))
 
 /** Die Stelle für das Terminal, an die EnvironmentView es hängt. */
@@ -41,7 +43,7 @@ defineExpose({ stage })
         <p class="facts">
           <span class="state-word" :class="shell.state">{{ stateWord }}</span>
           <span v-if="shell.shell" class="fact">{{ shell.shell }}</span>
-          <span v-if="shell.folder" class="fact folder" :title="shell.folder">{{ shell.folder }}</span>
+          <span v-if="folder" class="fact folder" :title="shell.folder">{{ folder }}</span>
         </p>
       </div>
       <PaneActions :pane="pane" beside />

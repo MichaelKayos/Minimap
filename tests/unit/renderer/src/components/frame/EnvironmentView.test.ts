@@ -237,9 +237,10 @@ describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
     await nextTick()
     const tiles = wrapper.findAll('.raster > article')
     expect(tiles.map((tile) => tile.classes('shell'))).toEqual([false, false, false, true, true])
+    // Gleiche Titel: die zweite mit Nummer (terminal/47, Entscheidung 19).
     expect(tiles.slice(3).map((tile) => tile.get('.open-session').text())).toEqual([
       'Terminal · demo',
-      'Terminal · demo'
+      'Terminal · demo (2)'
     ])
     const counts = wrapper.get('ul[aria-label="Sessions je Status"]')
     expect(counts.findAll('li').map((li) => li.text())).toEqual(['1 braucht dich', '2 frei', '0 laufen'])
@@ -438,6 +439,31 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     await flushPromises()
     expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+})
+
+describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/46)', () => {
+  const press = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    window.dispatchEvent(event)
+    return event
+  }
+
+  it('Strg+Umschalt an der Taste `Backquote` öffnet genau eine Shell, auch wenn sie ein anderes Zeichen trägt', async () => {
+    await view()
+    const event = press({ code: 'Backquote', key: 'Dead', ctrlKey: true, shiftKey: true })
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
+    press({ code: 'Equal', key: '`', ctrlKey: true, shiftKey: true })
+    press({ code: 'Backquote', ctrlKey: true })
+    expect(useShellsStore().shells).toHaveLength(1)
+  })
+
+  it('der Eintrag im Menü öffnet eine Shell', async () => {
+    const { api } = await view()
+    api.emit('shell.requested', undefined)
+    expect(useShellsStore().shells).toHaveLength(1)
   })
 })
 

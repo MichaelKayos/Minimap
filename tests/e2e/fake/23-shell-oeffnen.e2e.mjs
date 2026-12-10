@@ -41,7 +41,9 @@ nordlicht(({ openProject }) => {
     await expect(header.locator('h1')).toHaveText(`Terminal · ${projectName}`, innerText)
     await expect(header.locator('.state-word')).toHaveText('offen', innerText)
     await expect(header.locator('.facts')).toContainText('fake-shell', innerText)
-    await expect(header.locator('.facts')).toContainText(project, innerText)
+    // Der Startordner relativ zur Umgebung, der volle Pfad im Tooltip (terminal/47).
+    await expect(header.locator('.folder')).toHaveText(projectName, innerText)
+    await expect(header.locator('.folder')).toHaveAttribute('title', project)
     await waitUntil(async () => (await screenOf()).includes('fake$'), { timeoutMsg: 'Die Shell meldet sich nicht.' })
     await expect(find('.shell-pane .connecting')).not.toBeAttached()
     await waitUntil(keysInShell, { timeoutMsg: 'Die Schreibmarke steht nicht in der Shell.' })

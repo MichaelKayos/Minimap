@@ -81,6 +81,8 @@ export function menuTemplate(
     submenu: [
       ...item('new-session', onPage(actions.newSession)),
       ...item('new-session-dialog', onPage(actions.newSessionDialog)),
+      // Das Kürzel erkennt das Fenster an der Lage der Taste (terminal/46); das Menü zeigt es nur.
+      ...item('new-terminal', onPage(actions.newTerminal), { registerAccelerator: false }),
       ...item('file-search', onPage(actions.fileSearch)),
       ...item('open-folder', onPage(actions.openFolder)),
       ...item('project-setup', onPage(actions.setup)),

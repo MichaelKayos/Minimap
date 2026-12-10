@@ -7,6 +7,17 @@ import { api } from '../app/api'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
 import { useViewStore } from './view'
+import { m } from '../composables/use-i18n'
+import {
+  cleanTitle,
+  numberTitles,
+  shellTitleText,
+  startFolderLabel,
+  titleKey,
+  type TitleNumber
+} from '../terminal/shell-title'
+import { folderName } from '../terminal/shell-facts'
+import { useEnvironmentStore } from './environment'
 
 /**
  * Eine Shell dieses Fensters (terminal/42, Begriff **Shell** in GLOSSARY.md).
@@ -24,6 +35,10 @@ export interface ShellEntry {
   shell?: string
   /** Der Startordner, sobald der Hauptprozess ihn nennt. */
   folder?: string
+  /** „Terminal hier öffnen“: der gewünschte Ordner relativ zur Umgebung (terminal/46); ohne die Wurzel. */
+  startIn?: string
+  /** Der Titel aus der Titel-Sequenz, bereinigt (terminal/47); ohne: „Terminal · Ordner“. */
+  title?: string | undefined
 }
 
 /**
@@ -51,19 +66,29 @@ export const useShellsStore = defineStore('shells', () => {
     shells.value = shells.value.map((shell) => (shell.id === id ? { ...shell, ...update } : shell))
   }
 
-  function create(): string {
+  function create(startIn?: string): string {
     const id = String(++count)
-    shells.value = [...shells.value, { id, state: 'open', connected: false }]
+    shells.value = [...shells.value, { id, state: 'open', connected: false, ...(startIn ? { startIn } : {}) }]
     return id
   }
 
   /**
    * „Neues Terminal“: eine neue Shell in einem neuen Feld neben dem aktiven; ein
    * leeres aktives Feld füllt sie, ohne Anordnung steht sie im Vollbild
-   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst.
+   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst. `startIn`:
+   * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
    */
-  function openNew(): void {
-    view.open({ kind: 'shell', shell: create() })
+  function openNew(startIn?: string): void {
+    view.open({ kind: 'shell', shell: create(startIn) })
+  }
+
+  /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
+  let following = false
+  function follow(): void {
+    if (following) return
+    following = true
+    api.shell.onRequested(() => openNew())
+    api.explorer.onTerminalChosen((folder) => openNew(folder))
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
@@ -90,6 +115,42 @@ export const useShellsStore = defineStore('shells', () => {
 
   function ended(id: string): void {
     change(id, { state: 'ended', connected: true })
+  }
+
+  /**
+   * Die Nummern gleicher Titel (Entscheidung 19). Was eine Shell schon trug,
+   * merkt sich die Zuordnung; nur ein Wechsel ihres Titels gibt die Nummer frei.
+   */
+  let numbers: ReadonlyMap<string, TitleNumber> = new Map()
+  const environment = useEnvironmentStore()
+  /** Der Name der Umgebung: der Ordnername einer Shell in ihrer Wurzel. */
+  const rootName = computed(() => environment.environment?.name)
+  const numbered = computed(() => {
+    numbers = numberTitles(
+      numbers,
+      shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell, rootName.value) }))
+    )
+    return numbers
+  })
+
+  /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
+  function titleOf(id: string): string {
+    const texts = { title: m().environment.shell.title, numbered: m().environment.shellTitle.numbered }
+    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, texts)
+  }
+
+  /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */
+  function folderOf(id: string): string | undefined {
+    const shell = byId(id)
+    const name = rootName.value ?? (shell?.startIn ? undefined : folderName(shell?.folder))
+    return name ? startFolderLabel(name, shell?.startIn) : undefined
+  }
+
+  /** Die Shell setzt einen Titel (OSC 0/2); ein leerer oder nur der Pfad einer `.exe` fällt auf den Standard zurück. */
+  function retitled(id: string, raw: string): void {
+    const title = cleanTitle(raw)
+    if (byId(id)?.title === title) return
+    change(id, { title })
   }
 
   /** Das Feld der gezeigten Anordnung mit der Shell. */
@@ -122,7 +183,11 @@ export const useShellsStore = defineStore('shells', () => {
     ids,
     inArrangement,
     byId,
+    titleOf,
+    folderOf,
+    retitled,
     openNew,
+    follow,
     openInto,
     show,
     opened,

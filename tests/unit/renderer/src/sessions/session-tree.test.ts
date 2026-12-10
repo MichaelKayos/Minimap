@@ -3,10 +3,11 @@ import {
   canOpenBeside,
   ancestorKeys,
   carriedKeys,
-  firstSession,
+  firstOpenable,
   highlight,
   HOSTED_KEY,
   LOOSE_KEY,
+  TERMINALS_KEY,
   matches,
   RECENT_ENDED_MS,
   renamedKeys,
@@ -41,7 +42,8 @@ const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] 
     { sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input },
     {
       loose: 'Ohne Ticket',
-      hosted: 'In anderer App'
+      hosted: 'In anderer App',
+      terminals: 'Terminals'
     }
   )
 
@@ -597,6 +599,9 @@ describe('sichtbare Zeilen', () => {
   })
 })
 
+const sessionIdOf = (node: TreeNode<TestSession> | undefined): string | undefined =>
+  node?.kind === 'session' ? node.session.id : undefined
+
 describe('Vorfahren und erste Session', () => {
   const tree = build({
     sessions: [session('s1'), session('s2', { startedFrom: 's1' }), session('s3'), session('lose')],
@@ -621,19 +626,82 @@ describe('Vorfahren und erste Session', () => {
     expect(ancestorKeys([], 's:s1')).toBeUndefined()
   })
 
-  it('firstSession ist die erste Session in Baumfolge', () => {
-    expect(firstSession(visibleRows(tree, closed))?.session.id).toBe('s1')
+  it('firstOpenable ist die erste Session in Baumfolge', () => {
+    expect(sessionIdOf(firstOpenable(visibleRows(tree, closed)))).toBe('s1')
   })
 
-  it('firstSession überspringt Überschriften und zugeklappte Sessions bleiben sichtbar', () => {
+  it('firstOpenable überspringt Überschriften und zugeklappte Sessions bleiben sichtbar', () => {
     const rows = visibleRows(tree, { ...closed, collapsed: new Set(['f:a']) })
-    expect(firstSession(rows)?.session.id).toBe('lose')
+    expect(sessionIdOf(firstOpenable(rows))).toBe('lose')
   })
 
-  it('firstSession ist undefined ohne Sessions in den Zeilen', () => {
-    expect(firstSession([])).toBeUndefined()
+  it('firstOpenable ist undefined ohne Sessions in den Zeilen', () => {
+    expect(firstOpenable([])).toBeUndefined()
     const onlyHeading = visibleRows(tree, { ...closed, collapsed: new Set(['f:a', LOOSE_KEY]) })
-    expect(firstSession(onlyHeading)).toBeUndefined()
+    expect(firstOpenable(onlyHeading)).toBeUndefined()
+  })
+})
+
+describe('Gruppe „Terminals“ (terminal/45)', () => {
+  const shells = [
+    { id: '1', title: 'Terminal · Minimap', ended: false },
+    { id: '2', title: 'npm run dev', ended: true }
+  ]
+
+  it('ohne Shells gibt es die Gruppe nicht', () => {
+    expect(outline(build({ sessions: [session('a')] }))).toEqual([`loose:${LOOSE_KEY}`, '  session:s:a'])
+    expect(outline(build({ sessions: [session('a')], shells: [] }))).toEqual([`loose:${LOOSE_KEY}`, '  session:s:a'])
+  })
+
+  it('mit Shells steht sie ganz unten, auch nach „In anderer App“, die Shells in ihrer Reihenfolge', () => {
+    const tree = build({ sessions: [session('a'), session('b', { hostApp: 'desktop' })], shells })
+    expect(outline(tree)).toEqual([
+      `loose:${LOOSE_KEY}`,
+      '  session:s:a',
+      `hosted:${HOSTED_KEY}`,
+      '  session:s:b',
+      `terminals:${TERMINALS_KEY}`,
+      '  shell:sh:1',
+      '  shell:sh:2'
+    ])
+    const group = find(tree, TERMINALS_KEY)
+    expect(group?.kind === 'terminals' && group.title).toBe('Terminals')
+  })
+
+  it('auch ohne Sessions steht die Gruppe da, und sie braucht nie dich', () => {
+    const tree = build({ sessions: [session('w', { status: 'needs-you' })], shells })
+    const group = find(tree, TERMINALS_KEY)
+    expect(group?.kind === 'terminals' && group.needsYou).toBe(false)
+    expect(outline(build({ shells }))[0]).toBe(`terminals:${TERMINALS_KEY}`)
+  })
+
+  it('jede Zeile trägt den Titel ihrer Shell', () => {
+    const row = find(build({ shells }), 'sh:2')
+    expect(row?.kind === 'shell' && row.title).toBe('npm run dev')
+  })
+
+  it('die Suche findet Shells nach Titel, ohne Groß- und Kleinschreibung', () => {
+    const tree = build({ sessions: [session('a', { title: 'Etwas anderes' })], shells, query: 'NPM' })
+    expect(outline(tree)).toEqual([`terminals:${TERMINALS_KEY}`, '  shell:sh:2'])
+    const row = find(tree, 'sh:2')
+    expect(row?.kind === 'shell' && row.hit).toBe(true)
+  })
+
+  it('passt keine Shell, fehlt die Gruppe; ihr Name allein ist kein Treffer', () => {
+    expect(outline(build({ shells, query: 'Terminals' }))).toEqual([])
+    expect(outline(build({ shells, query: 'nichts' }))).toEqual([])
+  })
+
+  it('zuklappen wie die anderen Gruppen; firstOpenable findet auch eine Shell', () => {
+    const tree = build({ shells })
+    const open: Expansion = { collapsed: new Set(), openFolds: new Set(), searching: false }
+    expect(visibleRows(tree, open).map(({ node, expanded }) => [node.key, expanded])).toEqual([
+      [TERMINALS_KEY, true],
+      ['sh:1', undefined],
+      ['sh:2', undefined]
+    ])
+    expect(visibleRows(tree, { ...open, collapsed: new Set([TERMINALS_KEY]) })).toHaveLength(1)
+    expect(firstOpenable(visibleRows(tree, open))?.key).toBe('sh:1')
   })
 })
 

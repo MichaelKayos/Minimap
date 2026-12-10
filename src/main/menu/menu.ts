@@ -4,6 +4,7 @@
  */
 import type { EventEntry } from '../../shared/contract/define'
 import { newSession } from '../../shared/contract/new-session'
+import { shell as shellContract } from '../../shared/contract/shell'
 import { search } from '../../shared/contract/search'
 import { setup } from '../../shared/contract/setup'
 import { go } from '../../shared/contract/go'
@@ -162,6 +163,7 @@ export function installMenu(parts: MenuParts): Disposable {
       {
         newSession: (page) => request(page, newSession.requested),
         newSessionDialog: (page) => request(page, newSession.dialogRequested),
+        newTerminal: (page) => request(page, shellContract.requested),
         fileSearch: (page) => request(page, search.requested),
         save: (page) => request(page, preview.saveRequested),
         toggleSidebar: (page) => {

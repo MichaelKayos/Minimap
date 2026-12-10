@@ -3,7 +3,9 @@
  * Der Reiter „Sessions“ der Seitenleiste (sessions/42): ein Feld „Session
  * suchen“ und darunter die Sessions des Ordners als Baum. Zeilen zeigen nur
  * den Status-Punkt; das Wort steht im `aria-label` und im Tooltip. Ein Klick
- * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü.
+ * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü. Ganz
+ * unten stehen die Shells des Fensters unter „Terminals“ (terminal/45); ein
+ * Klick öffnet sie wie ihre Kachel.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
@@ -17,9 +19,10 @@ import { readableError } from '../../shell/readable-error'
 import {
   ancestorKeys,
   carriedKeys,
-  firstSession,
+  firstOpenable,
   renamedKeys,
   sessionTree,
+  shellKey,
   sessionsUnder,
   typeAheadIndex,
   visibleRows,
@@ -31,6 +34,8 @@ import { tipSpot, tipTop } from '../../sessions/session-tree-tip'
 import { TypedWord } from '../../terminal/typed-word'
 import { sessionStatusWord, titleOf, waitingWord } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
+import { shellStateWord } from '../../terminal/shell-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
@@ -50,6 +55,7 @@ import ContextMenu from '../frame/ContextMenu.vue'
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
 type SessionRow = TreeRow & { node: Extract<TreeNode, { kind: 'session' }> }
+type ShellNode = Extract<TreeNode, { kind: 'shell' }>
 
 const props = defineProps<{ currentId?: string | undefined }>()
 const emit = defineEmits<{
@@ -61,6 +67,8 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+/** Nur für die Gruppe „Terminals“: Shells zählen nirgends mit (Entscheidung 12). */
+const shells = useShellsStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const notices = useNoticesStore()
@@ -95,10 +103,11 @@ const nodes = computed(() =>
       tickets: workflow.tickets,
       features: workflow.features,
       titleOf,
+      shells: shells.shells.map(({ id, state }) => ({ id, title: shells.titleOf(id), ended: state !== 'open' })),
       query: query.value,
       now: now.value
     },
-    { loose: t.value.sidebar.loose, hosted: t.value.sidebar.hosted }
+    { loose: t.value.sidebar.loose, hosted: t.value.sidebar.hosted, terminals: t.value.sidebar.shells.group }
   )
 )
 
@@ -148,7 +157,38 @@ const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'sessi
 /** Steht die Session schon in einem Feld der Anordnung (app-rahmen/39)? */
 const inField = (session: Session): boolean => mainView.sessionsInPanes.has(session.id)
 
-const inFieldRow = (row: TreeRow): boolean => !!sessionOf(row.node) && inField(sessionOf(row.node)!)
+const shellOf = (node: TreeNode): ShellNode | undefined => (node.kind === 'shell' ? node : undefined)
+
+/** Wie bei Sessions: im Feld, wenn sie in einem Feld der gezeigten Anordnung steht. */
+const shellInField = (id: string): boolean => shells.paneOf(id) !== undefined
+
+const inFieldRow = (row: TreeRow): boolean => {
+  const shell = shellOf(row.node)
+  if (shell) return shellInField(shell.shell.id)
+  return !!sessionOf(row.node) && inField(sessionOf(row.node)!)
+}
+
+/** Die Shell im aktiven Feld ist hervorgehoben wie die aktuelle Session. */
+const currentRow = (row: TreeRow): boolean => {
+  const shell = shellOf(row.node)
+  return shell ? shells.hasKeys(shell.shell.id) : row.node.key === currentKey.value
+}
+
+/** Titel und Zustand als Wort, ohne Farbe allein (Entscheidung 8). */
+function shellWord(id: string): string {
+  return shellStateWord(shells.byId(id) ?? { state: 'ended' }, t.value.environment.shell)
+}
+
+function shellLabel(node: ShellNode): string {
+  const placed = shellInField(node.shell.id) ? t.value.sidebar.inField : ''
+  return [node.title, t.value.sidebar.shells.kind, shellWord(node.shell.id), placed].filter(Boolean).join(', ')
+}
+
+/** Der Tooltip einer Shell: Titel und Zustand, ohne Erklärtext (Entscheidung 20). */
+const shellTip = (row: TreeRow): string | undefined => {
+  const shell = shellOf(row.node)
+  return shell && `${shell.title} · ${shellWord(shell.shell.id)}`
+}
 
 /** Eine Session, die in keinem Feld steht und sich öffnen lässt, kann man an den Rand eines Feldes ziehen. */
 function draggableSession(row: TreeRow): boolean {
@@ -181,6 +221,7 @@ function labelOf(row: TreeRow): string {
   const { node } = row
   const words = t.value.sidebar
   if (node.kind === 'session') return sessionLabel(node.session, node.title)
+  if (node.kind === 'shell') return shellLabel(node)
   if (node.kind === 'fold') return words.endedLabel(node.children.length)
   const waiting = countNeeds(node)
   const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
@@ -263,6 +304,14 @@ function openSession(session: Session): void {
   emit('open', session)
 }
 
+/** Wie ein Klick auf ihre Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
+function openShell(id: string): void {
+  hideTip()
+  failedId.value = undefined
+  focusKey.value = shellKey(id)
+  shells.show(id)
+}
+
 /** „Erneut versuchen“: Kennt Minimap den Ort inzwischen, geht sie auf. */
 function retry(sessionId: string): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
@@ -272,7 +321,9 @@ function retry(sessionId: string): void {
 
 function activate(row: TreeRow): void {
   const session = sessionOf(row.node)
+  const shell = shellOf(row.node)
   if (session) openSession(session)
+  else if (shell) openShell(shell.shell.id)
   else toggle(row)
 }
 
@@ -280,6 +331,7 @@ function clicked(row: TreeRow, event: MouseEvent): void {
   focusKey.value = row.node.key
   const onChevron = (event.target as Element).closest('.chevron')
   if (row.node.kind === 'session' && !onChevron) openSession(row.node.session)
+  else if (row.node.kind === 'shell') openShell(row.node.shell.id)
   else toggle(row)
 }
 
@@ -290,7 +342,7 @@ const typed = new TypedWord()
 /** Womit eine Zeile sichtbar beginnt; bei Tickets auch Nummer und Titel allein. */
 function startsOf(row: TreeRow): string[] {
   const { node } = row
-  if (node.kind === 'session') return [node.title]
+  if (node.kind === 'session' || node.kind === 'shell') return [node.title]
   if (node.kind === 'ticket') return [node.featureTitle ?? '', node.ticket.number, node.ticket.title].filter(Boolean)
   if (node.kind === 'fold') return [t.value.sidebar.ended(node.children.length)]
   return [node.title]
@@ -348,20 +400,26 @@ function focusSearch(): void {
 function searchKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowDown') {
     event.preventDefault()
-    const first = firstSession(rows.value)
+    const first = firstOpenable(rows.value)
     focusRow(first?.key ?? rows.value[0]?.node.key)
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    const first = firstSession(rows.value)
-    if (!first) return
-    // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
-    if (event.target instanceof HTMLElement) event.target.blur()
-    openSession(first.session)
+    openFirst(event.target)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()
     query.value = ''
   }
+}
+
+/** Enter im Suchfeld: die erste Session oder Shell. */
+function openFirst(search: EventTarget | null): void {
+  const first = firstOpenable(rows.value)
+  if (!first) return
+  // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
+  if (search instanceof HTMLElement) search.blur()
+  if (first.kind === 'shell') openShell(first.shell.id)
+  else openSession(first.session)
 }
 
 function clearSearch(): void {
@@ -532,6 +590,8 @@ function headingItems(row: TreeRow): MenuItem[] {
 
 function showMenu(row: TreeRow, x: number, y: number): void {
   hideTip()
+  // Eine Shell hat kein Menü im Baum: Schließen kommt mit terminal/43.
+  if (row.node.kind === 'shell') return
   focusKey.value = row.node.key
   menu.value = { id: ++menuCount, key: row.node.key, x, y }
 }
@@ -625,10 +685,11 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :row="row"
             :query="query"
             :active="row.node.key === activeKey"
-            :current="row.node.key === currentKey"
+            :current="currentRow(row)"
             :in-field="inFieldRow(row)"
             :draggable="draggableRow(row)"
             :aria-label="labelOf(row)"
+            :title="shellTip(row)"
             :aria-describedby="describedBy(row)"
             @open-ticket="emit('open-ticket', $event)"
             @click="clicked(row, $event)"

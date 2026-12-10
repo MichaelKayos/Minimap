@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Eine Zeile im Session-Baum (sessions/42): Pfeil, Titel und Status-Punkt.
+ * Eine Zeile im Session-Baum (sessions/42): Pfeil, Titel und Status-Punkt;
+ * eine Shell trägt statt des Punkts vorn das Terminal-Zeichen (terminal/45).
  * Name, Beschreibung und Ereignisse gibt SessionTree.vue an das `<li>` weiter;
  * hier nur, was die Zeile selbst ausmacht. Ein Klick auf den Titel eines
  * Tickets öffnet das Ticket statt die Zeile auf- oder zuzuklappen.
@@ -11,6 +12,7 @@ import { useMessages } from '../../composables/use-i18n'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
 import MarkedText from '../explorer/MarkedText.vue'
+import AppIcon from '../frame/AppIcon.vue'
 
 const props = defineProps<{
   row: TreeRow<Session>
@@ -29,12 +31,20 @@ const node = computed(() => props.row.node)
 const kindClass = computed(() => [
   `kind-${node.value.kind}`,
   node.value.kind === 'session' && statusClass(node.value.session.status),
+  node.value.kind === 'shell' && node.value.shell.ended && 'shell-ended',
   { current: props.current, 'in-field': props.inField }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
-/** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
-const headingNeedsYou = computed(
-  () => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou
+/** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen, Shells keinen. */
+const dotClass = computed(() => {
+  const shown = node.value
+  if (shown.kind === 'session') return 'dot'
+  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.needsYou) return undefined
+  return 'dot status-needs-you'
+})
+/** Sessions und Shells zeigen ihren Titel mit dem Gesuchten markiert und „im Feld“. */
+const entryTitle = computed(() =>
+  node.value.kind === 'session' || node.value.kind === 'shell' ? node.value.title : undefined
 )
 
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
@@ -43,7 +53,9 @@ function headingTitle(node: TreeNode<Session>): string | undefined {
     const text = `${node.ticket.number} ${node.ticket.title}`
     return node.featureTitle ? `${node.featureTitle} › ${text}` : text
   }
-  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' ? node.title : undefined
+  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' || node.kind === 'terminals'
+    ? node.title
+    : undefined
 }
 
 function ticketClicked(event: MouseEvent): void {
@@ -73,9 +85,10 @@ function ticketClicked(event: MouseEvent): void {
         <path :d="chevronPath" />
       </svg>
     </span>
+    <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon" />
     <span class="title" :title="headingTitle(node)">
-      <template v-if="node.kind === 'session'">
-        <MarkedText :text="node.title" :query="query" />
+      <template v-if="entryTitle !== undefined">
+        <MarkedText :text="entryTitle" :query="query" />
         <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
@@ -89,8 +102,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="node.kind === 'session'" class="dot" aria-hidden="true"></span>
-    <span v-else-if="headingNeedsYou" class="dot status-needs-you" aria-hidden="true"></span>
+    <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
   </li>
 </template>
 
@@ -146,6 +158,7 @@ function ticketClicked(event: MouseEvent): void {
 .kind-feature,
 .kind-loose,
 .kind-hosted,
+.kind-terminals,
 .kind-ticket {
   color: var(--muted);
   font-size: var(--text-s);
@@ -191,7 +204,15 @@ function ticketClicked(event: MouseEvent): void {
   white-space: nowrap;
 }
 
-.status-ended .title {
+.status-ended .title,
+.shell-ended .title {
+  color: var(--hidden);
+}
+
+.shell-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
   color: var(--hidden);
 }
 

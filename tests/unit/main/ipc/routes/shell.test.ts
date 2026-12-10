@@ -1,13 +1,33 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { shell } from '../../../../../src/shared/contract/shell'
 import type { Page } from '../../../../../src/main/ports/page'
 import type { Environment } from '../../../../../src/shared/environment'
 import { routeShell } from '../../../../../src/main/ipc/routes/shell'
 import type { Terminals } from '../../../../../src/main/terminal'
+import { createWindowScopes } from '../../../../../src/main/page/window-scope'
+import type { EntryKind, Resolved } from '../../../../../src/main/ports/environment-files'
 import { routeHarness } from '../../../../support/route-harness'
 
 const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], env: {}, name: 'pwsh' }
 const environment = { name: 'Nordlicht', path: 'D:\\nordlicht' } as Environment
+
+/** Die Umgebung `D:\nordlicht`: Ordner `src` und `docs`, Datei `README.md`, Verweis `nach-src` auf `src`, `raus` nach draußen. */
+const entries: Record<string, { kind: EntryKind; target?: string }> = {
+  src: { kind: 'folder' },
+  docs: { kind: 'folder' },
+  'README.md': { kind: 'file' },
+  'nach-src': { kind: 'folder', target: 'D:\\nordlicht\\src' }
+}
+const files = {
+  resolve: vi.fn(async (_environment: string, entry: unknown): Promise<Resolved> => {
+    if (entry === 'raus') return { kind: 'link', path: 'D:\\nordlicht\\raus', to: 'outside' }
+    if (entry === '../anderswo') return { kind: 'outside' }
+    const found = entries[entry as string]
+    const path = `D:\\nordlicht\\${entry as string}`
+    return found ? { kind: 'entry', path, target: found.target ?? path } : { kind: 'absent', path }
+  }),
+  kind: vi.fn(async (_environment: string, entry: string) => entries[entry]?.kind ?? { reason: 'missing' as const })
+}
 
 function harness(environmentOf: (page: Page) => Environment | null) {
   const terminals = {
@@ -17,10 +37,17 @@ function harness(environmentOf: (page: Page) => Environment | null) {
     ackShell: vi.fn(),
     shellPrograms: vi.fn<Terminals['shellPrograms']>(async () => [])
   }
+  const scopes = createWindowScopes(vi.fn())
   const route = routeHarness<Page>((router) =>
-    routeShell(router, { platform: { shellTerminal: () => command }, terminals, registry: { environmentOf } })
+    routeShell(router, {
+      platform: { shellTerminal: () => command },
+      terminals,
+      registry: { environmentOf },
+      files,
+      scopeOf: scopes.scopeOf
+    })
   )
-  return { route, terminals }
+  return { route, terminals, scopes }
 }
 
 const page = { id: 7, isDestroyed: () => false } as Page
@@ -34,6 +61,52 @@ it('öffnet die Shell im Wurzelordner der Umgebung des Fensters und nennt Shell 
     folder: 'D:\\nordlicht'
   })
   expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, { command, cwd: 'D:\\nordlicht' })
+})
+
+describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', () => {
+  const size = { cols: 80, rows: 24 }
+
+  it('startet die Shell im Ordner und nennt ihn', async () => {
+    const { route, terminals } = harness(() => environment)
+    expect(await route.call(shell.open, { shellId: 's1', size, folder: 'src' }, page)).toEqual({
+      ok: true,
+      shell: 'pwsh',
+      folder: 'D:\\nordlicht\\src'
+    })
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
+      command,
+      cwd: 'D:\\nordlicht\\src'
+    })
+  })
+
+  it('folgt einem Verweis auf einen Ordner drinnen', async () => {
+    const { route, terminals } = harness(() => environment)
+    await route.call(shell.open, { shellId: 's1', size, folder: 'nach-src' }, page)
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
+      command,
+      cwd: 'D:\\nordlicht\\src'
+    })
+  })
+
+  it.each(['README.md', 'fehlt', 'raus', '../anderswo'])(
+    'lehnt „%s“ ab, ohne eine Shell zu starten',
+    async (folder) => {
+      const { route, terminals } = harness(() => environment)
+      expect(await route.call(shell.open, { shellId: 's1', size, folder }, page)).toEqual({
+        ok: false,
+        reason: 'no-folder'
+      })
+      expect(terminals.openShell).not.toHaveBeenCalled()
+    }
+  )
+
+  it('lädt die Seite beim Prüfen neu, startet für sie keine Shell', async () => {
+    const { route, terminals, scopes } = harness(() => environment)
+    const call = route.call(shell.open, { shellId: 's1', size, folder: 'src' }, page)
+    scopes.endScopeOf(page)
+    expect(await call).toEqual({ ok: false, reason: 'no-environment' })
+    expect(terminals.openShell).not.toHaveBeenCalled()
+  })
 })
 
 it('ohne Umgebung startet keine Shell, das Ergebnis nennt den Grund', async () => {
