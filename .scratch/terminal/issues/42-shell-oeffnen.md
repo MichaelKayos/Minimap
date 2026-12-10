@@ -20,9 +20,9 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 ## Abnahmekriterien
 
 - [ ] „Neues Terminal“ steht als ruhiger Knopf in der Karte und ist auch an, solange Claude Code nicht bereit oder nicht installiert ist.
-- [ ] Ein Klick öffnet eine Shell-Kachel im Raster (nach Reihenfolge der Erstellung), so wie eine neue Session sich öffnet; die Schreibmarke steht sofort in der Shell, ohne Start-Schritte.
+- [ ] Ein Klick öffnet eine Shell-Kachel im Raster (hinter den Sessions, nach Reihenfolge der Erstellung), so wie eine neue Session sich öffnet; die Schreibmarke steht sofort in der Shell, ohne Start-Schritte.
 - [ ] Die Shell startet im Wurzelordner der Umgebung mit der festen Shell je System als absolutem Pfad, mit den Rückfällen aus Entscheidung 5 (Test für die Wahl der Shell, auch `$SHELL` leer oder `/bin/false`).
-- [ ] Die Umgebung ist auf allen Systemen bereinigt wie in Entscheidung 13: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE`, fremde Terminal-Kennungen; mit `TERM`, `COLORTERM` und Locale-Rückfall (Test je System).
+- [ ] Die Umgebung ist auf allen Systemen bereinigt wie in Entscheidung 13: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE`, fremde Terminal-Kennungen; mit `TERM`, `COLORTERM` und Locale-Rückfall wie bei den Sessions (Test je System).
 - [ ] Die Ausgabe einer Shell unter Last (`yes`, große Datei ausgeben) lässt Fenster und andere Kacheln bedienbar; gemessen und im Ticket vermerkt, bei Bedarf mit Bestätigung der Ausgabe (100 000 / 5 000 Zeichen, siehe Research Nr. 5 und `terminal/21`).
 - [ ] Mit 20 Kacheln, darunter Shells, bleibt macOS unter der Grenze der WebGL-Kontexte (E2E, ADR 0003).
 - [ ] Die Kachel zeigt den Zustand *offen* als Wort und keinen Ort; sie ist sichtbar als Terminal gekennzeichnet, nicht als Session.
@@ -39,3 +39,4 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 - 2026-12-09, angelegt aus dem Grilling zur Shell. `terminal/25` ist Voraussetzung, weil eine Shell mit Dev-Server sonst beim Schließen Waisen hinterlässt.
 - 2026-12-10: `terminal/25` blockiert dieses Ticket nicht mehr, nur noch 43: Erst das Schließen braucht das Beenden des ganzen Baums.
 - 2026-12-10, Triage: Gebaut auf PR 20 (Stand `1edd67c4`, mit 35 und app-rahmen/39) im Zweig `feature/terminal-42-shell-oeffnen`. Alle Kriterien sind hier baubar; das Kriterium zu macOS prüft die E2E-Matrix der CI (`electron-e2e.yml`), nicht der lokale Lauf unter Windows. Bremse der Ausgabe nur, wenn die Messung sie verlangt; die Zielwerte entscheidet `terminal/21`. Neuladen beendet die Shell bis Ticket 48 (Fenster-Bereich).
+- 2026-12-10, entschieden in der Triage: Shell-Kacheln stehen als eigener Block hinter allen Sessions, untereinander nach Erstellung (Entscheidung 12). Locale-Rückfall wie bei den Sessions, `LC_CTYPE=UTF-8` bzw. `C.UTF-8` (Entscheidung 13).
