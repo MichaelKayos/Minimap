@@ -11,6 +11,7 @@ import { readableError, type ReadableError } from '../../errors/readable-error'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import {
+  type ActionFailure,
   ariaShortcut,
   indexAfterForget,
   needYouCount,
@@ -28,12 +29,13 @@ import BrandLogo from '../frame/BrandLogo.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
+import StartNotices from './StartNotices.vue'
 
 const environments = ref<RecentEnvironment[]>()
 /** Die Liste ließ sich nicht laden: Statt der Karten steht der Fehler da. */
 const failure = ref<ReadableError>()
 /** Öffnen, Entfernen oder Rückgängig scheiterte: ein Hinweis über der Liste, die Karten bleiben. */
-const actionFailure = ref<{ action: 'openFailed' | 'forgetFailed' | 'restoreFailed'; error: ReadableError }>()
+const actionFailure = ref<ActionFailure>()
 const overviews = ref<SessionOverviews>({})
 const overviewUnavailable = ref(false)
 const opening = ref<string>()
@@ -52,7 +54,7 @@ const shortcut = shortcutsFor(api.host)
 /** Eine Meldung des Hauptprozesses für dieses Fenster, etwa ein Ordner, der sich nicht öffnen ließ (U8). */
 const notice = ref<WindowNotice>()
 const list = useTemplateRef<HTMLUListElement>('list')
-const undoButton = useTemplateRef<HTMLButtonElement>('undoButton')
+const notices = useTemplateRef<InstanceType<typeof StartNotices>>('notices')
 /** Nach dem Entfernen bekommt der Eintrag an dieser Stelle den Fokus, sobald die neue Liste da ist. */
 let focusAfterForget: number | undefined
 
@@ -153,7 +155,7 @@ async function restoreFocus(): Promise<void> {
   focusAfterForget = undefined
   await nextTick()
   const items = entries()
-  const target = items[indexAfterForget(index, items.length)] ?? undoButton.value
+  const target = items[indexAfterForget(index, items.length)] ?? notices.value?.undoButton
   target?.focus()
 }
 
@@ -234,31 +236,18 @@ function moveFocus(event: KeyboardEvent): void {
     </header>
 
     <!-- Hinweise stehen über der Liste, nicht darunter: Bei vielen Ordnern blieben sie sonst unsichtbar. -->
-    <div class="notices">
-      <div v-if="notice" class="notice window-notice" role="alert">
-        <p>{{ notice.message }}</p>
-        <p v-if="notice.detail" class="notice-detail">{{ notice.detail }}</p>
-        <button type="button" class="button quiet" @click="notice = undefined">
-          {{ t.environment.view.closeNotice }}
-        </button>
-      </div>
-      <div v-if="actionFailure" class="notice error" role="alert">
-        <p>{{ t.start[actionFailure.action](actionFailure.error.text) }}</p>
-        <ErrorDetails :error="actionFailure.error" />
-        <button type="button" class="button quiet" @click="actionFailure = undefined">
-          {{ t.environment.view.closeNotice }}
-        </button>
-      </div>
-      <p v-if="forgotten" class="undo" role="status">
-        <span>{{ t.start.forgotten(forgotten.name) }}</span>
-        <button ref="undoButton" type="button" class="button quiet" @click="undoForget">{{ t.start.undo }}</button>
-      </p>
-      <p v-if="overviewFailed" class="overview-failed" role="status">
-        <span>{{ t.start.overviewFailed }}</span>
-        <button type="button" class="button quiet" @click="loadOverviews()">{{ t.start.retry }}</button>
-      </p>
-      <LoadingNotice v-if="busy" class="visually-hidden" :label="t.start.opening" />
-    </div>
+    <StartNotices
+      ref="notices"
+      :notice="notice"
+      :action-failure="actionFailure"
+      :forgotten="forgotten"
+      :overview-failed="overviewFailed"
+      :busy="busy"
+      @close-notice="notice = undefined"
+      @close-failure="actionFailure = undefined"
+      @undo="undoForget"
+      @retry="loadOverviews()"
+    />
 
     <div class="section-head">
       <h2 id="recent-heading">{{ t.start.recent }}</h2>
@@ -364,53 +353,6 @@ h1 {
   .open {
     justify-self: start;
   }
-}
-
-/* Hinweise: über der Liste, eng zum Kopf, mit Luft zur Überschrift darunter. */
-.notices {
-  display: grid;
-  gap: 8px;
-  margin-top: 24px;
-}
-
-.notices:empty {
-  display: none;
-}
-
-.notice {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  overflow-wrap: anywhere;
-}
-
-.notice.error {
-  border-color: var(--red-line);
-  background: var(--red-bg);
-}
-
-.notice p {
-  margin: 0;
-}
-
-.notice .notice-detail {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-s);
-}
-
-.undo,
-.overview-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 0;
-  color: var(--muted);
 }
 
 .section-head {
