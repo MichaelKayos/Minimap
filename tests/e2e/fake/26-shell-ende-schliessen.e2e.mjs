@@ -38,7 +38,7 @@ nordlicht(({ openProject }) => {
     expect(await kept()).toEqual([])
   })
 
-  test('`exit 3`: Kachel und Feld bleiben mit „beendet (Code 3)“ und lesbarer Ausgabe; „Neu öffnen“ an derselben Stelle, „Schließen“ entfernt', async () => {
+  test('`exit 3`: Kachel und Feld bleiben mit „beendet (Code 3)“ und lesbarer Ausgabe; „Neu öffnen“ an derselben Stelle, ✕ entfernt', async () => {
     await openProject()
     await newShell()
     const [first] = await kept()
