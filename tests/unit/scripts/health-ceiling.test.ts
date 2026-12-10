@@ -28,7 +28,18 @@ describe('judgeHealth', () => {
     expect(verdict.message).toContain('auf 39 senken')
   })
 
-  it('ohne gemessene Coverage wird nicht geprüft', () => {
+  it('ohne gemessene Coverage wird lokal nicht geprüft', () => {
     expect(judgeHealth(summary(93, 0), 41)).toMatchObject({ status: 'unmeasured', exit: 0 })
+    expect(judgeHealth(summary(93, 0), 41, false)).toMatchObject({ status: 'unmeasured', exit: 0 })
+  })
+
+  it('ohne gemessene Coverage scheitert es in der CI und verweist auf npm test', () => {
+    const verdict = judgeHealth(summary(93, 0), 41, true)
+    expect(verdict).toMatchObject({ status: 'unmeasured', exit: 1 })
+    expect(verdict.message).toContain('npm test')
+  })
+
+  it('mit gemessener Coverage ändert die CI nichts', () => {
+    expect(judgeHealth(summary(41), 41, true)).toMatchObject({ status: 'ok', exit: 0 })
   })
 })

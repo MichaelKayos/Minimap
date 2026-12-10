@@ -8,9 +8,9 @@
 //   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger meldet nur, dass der Deckel sinken soll. Kein Fehler,
 //   weil die Coverage je System verschieden ist (übersprungene Tests unter Windows, macOS, Linux).
 //   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
-//   (codebase-quality/62).
+//   (codebase-quality/62); mit CI=true ist das ein Fehler (codebase-quality/91).
 //   gegen einen zweiten Deckel: Dateien über der Zeilengrenze (`max-lines`), MAX_LONG_FILES, gezählt aus dem Bericht
-//   von `npm run lint` (codebase-quality/89); fehlt der Bericht, wird nicht geprüft.
+//   von `npm run lint` (codebase-quality/89); fehlt der Bericht, wird nicht geprüft (mit CI=true: Fehler; codebase-quality/91).
 //   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
 //   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
@@ -32,7 +32,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { judgeHealth } from '../lib/health-ceiling.mjs'
-import { judgeMaxLines } from '../lib/max-lines-ceiling.mjs'
+import { judgeMaxLines, judgeMissingMaxLinesReport } from '../lib/max-lines-ceiling.mjs'
 
 /**
  * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
@@ -54,6 +54,8 @@ const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
 const args = process.argv.slice(2)
 const env = { ...process.env }
+// GitHub Actions setzt CI=true. In der CI ist ein fehlender Messwert (Coverage, Lint-Bericht) ein Fehler, lokal ein Hinweis.
+const ci = env.CI === 'true' || env.CI === '1'
 
 if (!env.FALLOW_COVERAGE && !args.some((arg) => arg === '--coverage' || arg.startsWith('--coverage='))) {
   // Ohne Datei läuft fallow wie bisher; eine fehlende Datei in FALLOW_COVERAGE wäre für fallow ein Fehler.
@@ -115,7 +117,7 @@ function healthCeiling() {
     console.error('fallow health lieferte kein lesbares JSON.')
     return 2
   }
-  const verdict = judgeHealth(report, MAX_HEALTH_FINDINGS)
+  const verdict = judgeHealth(report, MAX_HEALTH_FINDINGS, ci)
   console.error(verdict.message)
   return verdict.exit
 }
@@ -125,10 +127,9 @@ function maxLinesCeiling() {
   console.error('\n> max-lines (Deckel)')
   const report = fileURLToPath(new URL('../../reports/eslint-max-lines.json', import.meta.url))
   if (!existsSync(report)) {
-    console.error(
-      'Kein Bericht von `npm run lint` (reports/eslint-max-lines.json): der Deckel wird nicht geprüft. Erst `npm run lint` ausführen.'
-    )
-    return 0
+    const missing = judgeMissingMaxLinesReport(ci)
+    console.error(missing.message)
+    return missing.exit
   }
   let files
   try {
