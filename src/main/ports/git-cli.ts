@@ -38,6 +38,8 @@ export interface GitCli {
   head(repo: string): Promise<GitRun>
   /** `git symbolic-ref --quiet --short HEAD`: der ausgecheckte Branch, die Basis eines neuen Worktrees; Exit 1 ohne Branch. */
   currentBranch(repo: string): Promise<GitRun>
+  /** `git for-each-ref --format=%(refname) refs/heads`: die lokalen Branches, zur Wahl der Basis. */
+  listBranches(repo: string): Promise<GitRun>
   /** `git worktree add --no-track --lock -b <branch> -- <path> <base>`: legt an, ohne Upstream in die Konfiguration zu schreiben, und sperrt gegen `worktree prune`. */
   addWorktree(repo: string, worktree: NewWorktree): Promise<GitRun>
   /** `git worktree list --porcelain`. */

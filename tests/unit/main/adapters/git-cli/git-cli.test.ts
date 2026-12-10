@@ -33,6 +33,7 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
   it.each([
     ['head', (cli) => cli.head('/repo'), ['rev-parse', '--verify', '--quiet', 'HEAD']],
     ['currentBranch', (cli) => cli.currentBranch('/repo'), ['symbolic-ref', '--quiet', '--short', 'HEAD']],
+    ['listBranches', (cli) => cli.listBranches('/repo'), ['for-each-ref', '--format=%(refname)', 'refs/heads']],
     ['listWorktrees', (cli) => cli.listWorktrees('/repo'), [...longPaths, 'list', '--porcelain']],
     [
       'countCommits',
@@ -89,6 +90,7 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     await Promise.all([
       cli.head('/r'),
       cli.currentBranch('/r'),
+      cli.listBranches('/r'),
       cli.addWorktree('/r', { path: '/w', branch: 'b', base: 'main' }),
       cli.listWorktrees('/r'),
       cli.countCommits('/r', 'main', 'b'),

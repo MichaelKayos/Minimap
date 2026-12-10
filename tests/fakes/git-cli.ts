@@ -23,6 +23,7 @@ export const gitOutput = (stdout: string, exitCode = 0): GitRun => ({ stdout, st
 const WORKTREE_COMMANDS = Object.keys({
   head: true,
   currentBranch: true,
+  listBranches: true,
   addWorktree: true,
   listWorktrees: true,
   countCommits: true,
