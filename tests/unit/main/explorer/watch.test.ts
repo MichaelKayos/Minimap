@@ -172,14 +172,15 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     ])
   })
 
+  // Unter Windows als Junction: Ordner-Verweise brauchen so keine zusätzlichen Rechte, anderswo zählt der Typ nicht.
   it('hängt den Wächter neu an, wenn ein Verweis auf dem Weg woanders hinzeigt (dateien/30)', async () => {
     await mkdir(join(environment, 'one'))
     await mkdir(join(environment, 'two'))
-    await symlink(join(environment, 'one'), join(environment, 'link'))
+    await symlink(join(environment, 'one'), join(environment, 'link'), 'junction')
     showExplorerFolders(environment, ['', 'link'], contents)
     await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
     await rm(join(environment, 'link'))
-    await symlink(join(environment, 'two'), join(environment, 'link'))
+    await symlink(join(environment, 'two'), join(environment, 'link'), 'junction')
     touched(
       fake.watchers.find((watcher) => watcher.path === environment),
       'link'
