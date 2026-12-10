@@ -1,5 +1,5 @@
 ---
-stage: "build"
+stage: "verify"
 ---
 
 # 56: Zur Zeile springen
@@ -30,14 +30,18 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q8, Q13 bis Q16).
 
 ## Abnahmekriterien
 
-- [ ] Unit-Test: `showFile` mit Zeile legt das Ziel am Feld ab; ein zweiter Aufruf für dieselbe Datei mit anderer Zeile setzt das neue Ziel im selben Feld.
-- [ ] Komponententest `FilePreviewCode`: Mit Ziel steht die Schreibmarke am Anfang der Zeile (oder an der Spalte) und die Zeile im oberen Drittel; Zeile hinter dem Ende geht zur letzten Zeile; ungespeicherte Änderungen bleiben.
-- [ ] Markdown in der Leseansicht und Bilder öffnen mit Ziel ohne Fehler und ohne Meldung.
-- [ ] Ein Klick auf `pfad:42` und `pfad:42-50` im Terminal springt zu Zeile 42, `pfad:42:7` an Spalte 7.
-- [ ] Die gespeicherte Anordnung enthält kein Ziel.
-- [ ] Ein E2E-Fall: Die Session gibt `pfad:zeile` aus, der Klick öffnet die Datei, die Schreibmarke steht in dieser Zeile.
+- [x] Unit-Test: `showFile` mit Zeile legt das Ziel am Feld ab; ein zweiter Aufruf für dieselbe Datei mit anderer Zeile setzt das neue Ziel im selben Feld.
+- [x] Komponententest `FilePreviewCode`: Mit Ziel steht die Schreibmarke am Anfang der Zeile (oder an der Spalte) und die Zeile im oberen Drittel; Zeile hinter dem Ende geht zur letzten Zeile; ungespeicherte Änderungen bleiben.
+- [x] Markdown in der Leseansicht und Bilder öffnen mit Ziel ohne Fehler und ohne Meldung.
+- [x] Ein Klick auf `pfad:42` und `pfad:42-50` im Terminal springt zu Zeile 42, `pfad:42:7` an Spalte 7.
+- [x] Die gespeicherte Anordnung enthält kein Ziel.
+- [x] Ein E2E-Fall: Die Session gibt `pfad:zeile` aus, der Klick öffnet die Datei, die Schreibmarke steht in dieser Zeile.
 
 ## Comments
 
 - 2026-12-10, angelegt aus dem Grilling „Dateipfade im Terminal anklickbar“.
 - 2026-12-10, gebaut in Welle 2, Prüfung am Ende: 5160a621, da152d81, 928f1134, 5a1e3966, 2c1aebb3, 7371843e. Abweichung von Entscheidung 1: Das Ziel steht nicht in `Content`, sondern als einmaliger Sprung je Feld im View-Store (`jumpOf`/`takeJump`); so bleiben Verlauf und gespeicherte Anordnung unberührt. Logik in `src/renderer/src/preview/line-target.ts`. OSC-8-Links mit `file://` öffnen ohne Zeile.
+- 2026-12-10, nach Review und Politur in die Prüfspalte: `LinePosition` und `LineTarget` sind ein Typ (`LineTarget`), `endLine` entfällt; Rechnung in `jumpScroll`/`scrollFor` (`line-target.ts`); offene Sprünge verfallen, wenn das Feld schließt oder eine andere Datei zeigt; Tests des Sprungs in `FilePreview.jump.test.ts`; E2E prüft `pfad:zeile:spalte` und `pfad:zeile`.
+  - Ergebnisse: wie terminal/55 (`check` grün, `quality:change` ohne neuen Befund, E2E 150 von 150).
+  - Bekannte Grenzen: Ein Tabulator zählt als eine Spalte für das seitliche Scrollen. Beim Sprung nimmt der Editor den Fokus. OSC-8-Links mit `file://` öffnen ohne Zeile.
+  - Von Hand prüfen: Sprung in einer langen Datei (Zeile im oberen Drittel), mit Spalte in einer langen Zeile.
