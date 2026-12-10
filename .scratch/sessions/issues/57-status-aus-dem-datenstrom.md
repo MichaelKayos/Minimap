@@ -1,7 +1,7 @@
 ---
 stage: verify
 ---
-# 54: Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet
+# 57: Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet
 
 **What to build:** Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet.
 
@@ -41,3 +41,4 @@ Bezug: Ausblick 5.3; Review 8.3. **Was:** Orca liest ein Statusprotokoll über O
 - 2026-12-10, Koordinator: von sessions/51 auf 54 umnummeriert, weil auf PR 20 zugleich `51-sessions-am-feature.md` entstand. Der Commit 83a4c9b5 nennt noch sessions/51.
 - 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium erfüllt. Ob OSC 7501 genutzt wird, entscheidet der Mensch. In die Prüfspalte.
 - 2026-12-10, Entscheidung im Gespräch nach Welle 5: OSC 7501 wird nicht genutzt. Minimap beantwortet die Anfrage `OSC 7501;?` nicht; der Status kommt weiter aus der Abfrage. Das Kriterium war schon erfüllt; kein Folgeticket.
+- 2026-12-10, Koordinator: von sessions/54 auf 57 umnummeriert, weil PR 20 sein `sessions-am-feature` auf 54 legte und `verknuepfung-aendern` auf 55. Aus demselben Grund heißen die neuen Tickets der Welle 6 sessions/58 („Status unbekannt“) und sessions/59 (Summe der Abweichungen).

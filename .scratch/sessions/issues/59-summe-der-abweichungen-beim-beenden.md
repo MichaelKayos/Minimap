@@ -1,4 +1,4 @@
-# 56: Summe der Abweichungen beim Beenden ins Protokoll
+# 59: Summe der Abweichungen beim Beenden ins Protokoll
 
 **What to build:** Beim Beenden der App schreibt das Protokoll der Abweichungen von Claude Code je Art einen Eintrag mit der Anzahl, ohne Inhalt, und nur, wenn es Abweichungen gab.
 

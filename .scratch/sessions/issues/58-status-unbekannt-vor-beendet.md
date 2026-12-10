@@ -1,4 +1,4 @@
-# 55: „Status unbekannt“ steht überall vor `ended`
+# 58: „Status unbekannt“ steht überall vor `ended`
 
 **What to build:** Umschalter und Board stellen eine Session ohne bekannten Status vor die beendeten, wie Raster und Store; der Rang dafür steht einmal neben `sessionRank`.
 

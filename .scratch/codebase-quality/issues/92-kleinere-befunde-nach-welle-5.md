@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** [sessions/55](../../sessions/issues/55-status-unbekannt-vor-beendet.md), [technik/186](../../technik/issues/186-marke-sessionid-in-einem-zug.md)
+**Blocked by:** [sessions/58](../../sessions/issues/58-status-unbekannt-vor-beendet.md), [technik/186](../../technik/issues/186-marke-sessionid-in-einem-zug.md)
 
 **Status:** ready-for-agent
 
@@ -20,7 +20,7 @@ Bezug: Entscheidung 19 im Gespräch nach Welle 5; „Offen für das Gespräch“
 3. Casts für Marken in Tests: `as AttachId` in `tests/unit/main/ipc/routes/terminal.test.ts:59` weicht `attachIdFrom`; `'s1' as SessionId` in `tests/unit/shared/sessions/listed-activity.test.ts:5` weicht dem Helfer aus technik/186 (darum blockiert).
 4. Die Wächter-Fabriken `createPreviewWatch` (`src/main/explorer/preview-watch.ts:94`, `showPreview` mit 7 Parametern), `createCanvasWatch` (`canvas-watch.ts:169`) und `createExplorerWatch` (`explorer/watch.ts:196`) bekommen `files`, `scopeOf` und `log` bei jedem Aufruf (Datenklumpen, bis zu 8 Parameter). Sie bekommen sie beim Bau, wie `createBoardWatch` (`src/main/workflow/watch.ts:256`).
 5. Weiche Befunde aus dem Standards-Review nach Welle 4: Feature Envy in `src/renderer/src/stores/workflow-board.ts`, doppelte Starts, schreibbare Refs aus `stores/view.ts` und `stores/dialogs.ts`, halbes Register der Seiten. Je Befund zuerst nachstellen; lässt er sich nicht nachstellen oder kostet die Behebung mehr Zeremonie als sie streicht, steht das im Ticket statt eines Umbaus.
-6. `urgency` in `src/shared/workflow/board.ts:267-268` setzt lückenlose Ränge voraus (`Object.keys(sessionRank).length`). Erledigt sich voraussichtlich mit sessions/55 (Rang für „unbekannt“ neben `sessionRank`); hier nachprüfen.
+6. `urgency` in `src/shared/workflow/board.ts:267-268` setzt lückenlose Ränge voraus (`Object.keys(sessionRank).length`). Erledigt sich voraussichtlich mit sessions/58 (Rang für „unbekannt“ neben `sessionRank`); hier nachprüfen.
 7. Die Ausnahme für `v-html` gilt je ganzer Datei (`allowed` der Zeile `vHtml` in `eslint.config.js:378-386`: `FilePreviewCode.vue`, `MarkdownView.vue`). Enger fassen, sodass ein weiteres `v-html` in derselben Datei auffällt (Lint-Test).
 8. Der Leistungsvertrag aus terminal/53 (`tests/unit/shared/terminal/terminal-output.performance.test.ts`) zählt die Weitergaben von `outputBatcher`, nicht die Sendungen `webContents.send`. Er zählt danach die Sendungen an der Grenze zur Oberfläche, mit falscher Uhr.
 

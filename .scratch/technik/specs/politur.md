@@ -732,7 +732,7 @@ Die früheren Wellen 4 und 5, dazu die Marken für IDs und Pfade. Die Pakete aus
 | 5.4 | technik/184 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
 | 5.5 | terminal/51 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
 | 5.6 | terminal/52 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
-| 5.7 | sessions/54 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
+| 5.7 | sessions/57 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
 | 5.8 | sessions/52 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
 | 5.9 | sessions/53 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
 | 5.10 | terminal/53 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
@@ -850,7 +850,7 @@ Die Pakete folgen aus den „Entscheidungen im Gespräch nach Welle 5“ am Ende
 |---|---|---|---|---|---|---|---|
 | 6.1 | terminal/54 | `force` beendet die ganze Sitzung des Terminals | `terminal` | task | M | – | `opus` |
 | 6.2 | technik/186 | Marke `SessionId` in einem Zug | `technik` | task | L | 6.7 | `opus` |
-| 6.3 | sessions/55 | „Status unbekannt“ steht überall vor `ended` | `sessions` | task | S | – | `sonnet` |
+| 6.3 | sessions/58 | „Status unbekannt“ steht überall vor `ended` | `sessions` | task | S | – | `sonnet` |
 | 6.4 | codebase-quality/89 | Ratsche für `max-lines` | `codebase-quality` | task | S | 6.5 | `sonnet` |
 | 6.5 | codebase-quality/90 | Workflow-Katalog nach Bereichen teilen | `codebase-quality` | task | M | – | `sonnet` |
 | 6.6 | codebase-quality/91 | Deckel ohne Coverage scheitert in der CI | `codebase-quality` | task | S | – | `sonnet` |
@@ -858,7 +858,7 @@ Die Pakete folgen aus den „Entscheidungen im Gespräch nach Welle 5“ am Ende
 | 6.8 | technik/188 | Absturzberichte unter Windows und macOS in der CI prüfen | `technik` | task | S | – | `sonnet` |
 | 6.9 | technik/189 | `style-src 'unsafe-inline'` entfernen oder begründen | `technik` | task | M | – | `opus` |
 | 6.10 | app-rahmen/53 | Eigenes Menü „Diagnose“ | `app-rahmen` | task | S | – | `sonnet` |
-| 6.11 | sessions/56 | Summe der Abweichungen beim Beenden ins Protokoll | `sessions` | task | S | – | `sonnet` |
+| 6.11 | sessions/59 | Summe der Abweichungen beim Beenden ins Protokoll | `sessions` | task | S | – | `sonnet` |
 | 6.12 | codebase-quality/92 | Kleinere Befunde nach Welle 5 | `codebase-quality` | task | M | 6.2, 6.3 | `sonnet` |
 | 6.13 | technik/190 | `check:fast` nimmt einen Ref | `technik` | task | S | – | `sonnet` |
 | 6.14 | dateien/32 | Konformitätsfall „schreibgeschützt“ auch unter Windows | `dateien` | task | S | – | `sonnet` |
@@ -1177,7 +1177,7 @@ Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruh
 
 ## Stand nach Welle 5 (10. Dezember 2026)
 
-**Fertig, in der Prüfspalte:** technik/181 (5.1, `app://`), technik/182 (5.2, Schutz an einer Stelle), technik/183 (5.3, Absturzberichte lokal), technik/184 (5.4, Electron 45.7.0, Fuses für macOS), terminal/53 (5.10), terminal/32 (5.12, nie zwei `claude attach` nach `/clear`), sessions/52 (5.8), sessions/53 (5.9), sessions/54 (5.7, früher sessions/51: umnummeriert, weil PR 20 zugleich `51-sessions-am-feature` anlegte), codebase-quality/87 (5.13) und 88 (5.14). `npm run check` grün (6165 Tests), `npm run test:e2e` grün (146 Fälle), `check:full` unter Linux grün (auf `411b2843`, vor 5.11), `quality:change` gegen PR 20 ohne neuen Befund im Code (nur der Stil-Hinweis zu `!important` in `.anchor-fallback`, siehe unten), Standards- und Spec-Review durch, neun Befunde behoben. CI auf PR 20 (Stand `64c589ff`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48528572629), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48528572632) unter Windows und macOS. Die erste CI (`d0f3b42e`) scheiterte unter Windows an drei Tests mit Pfaden (`/` gegen `\`) und unter macOS an der ungemessenen zsh-Erwartung beim Alias; beides behoben.
+**Fertig, in der Prüfspalte:** technik/181 (5.1, `app://`), technik/182 (5.2, Schutz an einer Stelle), technik/183 (5.3, Absturzberichte lokal), technik/184 (5.4, Electron 45.7.0, Fuses für macOS), terminal/53 (5.10), terminal/32 (5.12, nie zwei `claude attach` nach `/clear`), sessions/52 (5.8), sessions/53 (5.9), sessions/57 (5.7, erst sessions/51, dann 54: zweimal umnummeriert wegen gleicher Nummern auf PR 20), codebase-quality/87 (5.13) und 88 (5.14). `npm run check` grün (6165 Tests), `npm run test:e2e` grün (146 Fälle), `check:full` unter Linux grün (auf `411b2843`, vor 5.11), `quality:change` gegen PR 20 ohne neuen Befund im Code (nur der Stil-Hinweis zu `!important` in `.anchor-fallback`, siehe unten), Standards- und Spec-Review durch, neun Befunde behoben. CI auf PR 20 (Stand `64c589ff`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48528572629), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48528572632) unter Windows und macOS. Die erste CI (`d0f3b42e`) scheiterte unter Windows an drei Tests mit Pfaden (`/` gegen `\`) und unter macOS an der ungemessenen zsh-Erwartung beim Alias; beides behoben.
 
 **In der Spalte geblieben, mit Notiz:**
 - technik/185 (5.11): Dateien (`EntryPath`, `AbsolutePath`) und `AttachId` fertig; `SessionId` offen (255 Stellen in 67 Dateien, ein erster Versuch gab 167 Typfehler). Vorschlag: Sessions, Terminal und Board in einem eigenen Paket gemeinsam.
@@ -1197,7 +1197,7 @@ Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruh
 **Offen für das Gespräch (neu aus Welle 5, dazu die Punkte nach Welle 4):**
 - ~~Bremse für Terminal-Ausgabe über rund 25 MB/s (terminal/51)?~~ Entschieden am 10. Dezember 2026: keine Bremse, Punkt 1 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 - ~~Zusage zum Prozessbaum im Port: jetzt als ausdrückliche Nicht-Zusage oder erst mit dem Beenden der ganzen Sitzung (terminal/52, terminal/25)?~~ Entschieden am 10. Dezember 2026: ganze Sitzung beenden, terminal/54 in 6.1, Punkt 2 (siehe „Entscheidungen im Gespräch nach Welle 5“).
-- ~~OSC 7501 als zweite, schnellere Statusquelle (sessions/54)? Das Antwortformat ist nicht dokumentiert, und Claude Code lässt dann die Glyphen im Titel weg.~~ Entschieden am 10. Dezember 2026: nicht nutzen, Punkt 3 (siehe „Entscheidungen im Gespräch nach Welle 5“).
+- ~~OSC 7501 als zweite, schnellere Statusquelle (sessions/57)? Das Antwortformat ist nicht dokumentiert, und Claude Code lässt dann die Glyphen im Titel weg.~~ Entschieden am 10. Dezember 2026: nicht nutzen, Punkt 3 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 - ~~Wo steht „Status unbekannt“: vor (Raster, Store) oder hinter `ended` (Umschalter, Board)? (sessions/53)~~ Entschieden am 10. Dezember 2026: überall vor `ended`, 6.3, Punkt 5 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 - ~~Summe der Abweichungen von Claude Code auch ins Protokoll, etwa beim Beenden? (sessions/52)~~ Entschieden am 10. Dezember 2026: ja, beim Beenden, 6.11, Punkt 17 (siehe „Entscheidungen im Gespräch nach Welle 5“).
 - ~~`SessionId` als eigenes Paket; `AbsolutePath` ohne Normalisierung bestätigen; Marken entstehen auch mitten im Hauptprozess (`sessions.ts`, `layout-store.ts`, `setup.ts`), nicht nur an den Rändern (technik/185).~~ Entschieden am 10. Dezember 2026: `SessionId` in einem Zug (6.2); Marken nur an den Rändern, ohne Normalisieren (6.7), Punkte 4 und 13 (siehe „Entscheidungen im Gespräch nach Welle 5“).
@@ -1213,9 +1213,9 @@ Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruh
 
 1. **Terminal-Ausgabe: keine Bremse.** Satz im Port `src/main/ports/pty.ts` (Koordinator); terminal/51 danach erfüllt.
 2. **Prozessbaum: ganze Sitzung beenden.** Unix SIGHUP an Gruppe bzw. Sitzung, nach 1 s SIGKILL; Windows Job-Objekt; Zusage am Port, `waitsForExitsOnQuit: true` unter Unix (bis 3 s). Neu terminal/54 (6.1); terminal/52 Kriterien 1 und 2 gestrichen.
-3. **OSC 7501: nicht nutzen.** Kommentar in sessions/54.
+3. **OSC 7501: nicht nutzen.** Kommentar in sessions/57.
 4. **`SessionId`: eigenes Paket, alles auf einmal.** Neu technik/186 (6.2); Kriterium 2 von technik/185 zieht dorthin.
-5. **„Status unbekannt“: überall vor `ended`.** Neu sessions/55 (6.3); Verhaltensänderung für die Release-Notes.
+5. **„Status unbekannt“: überall vor `ended`.** Neu sessions/58 (6.3); Verhaltensänderung für die Release-Notes.
 6. **Große Dateien: über `max-lines` abbauen, keine eigenen Pakete.** Die Zahl der Warnungen wird ein Deckel (heute 32); jede Änderung an einer Datei über der Grenze teilt sie mit. Neu codebase-quality/89 (6.4).
 7. **Sprachkataloge `i18n/*/workflow.ts`: teilen.** Neu codebase-quality/90 (6.5).
 8. **Deckel ohne Coverage: in der CI scheitern**, lokal Hinweis. Neu codebase-quality/91 (6.6).
@@ -1227,7 +1227,7 @@ Bezug: technik/180, Kriterium 2; Nachtrag des Koordinators nach Welle 5: Auf ruh
 14. **Absturzberichte unter Windows (und macOS): in der CI prüfen.** Neu technik/188 (6.8).
 15. **`style-src 'unsafe-inline'`: Entfernen prüfen.** Neu technik/189 (6.9).
 16. **Eigenes Menü „Diagnose“** auf allen drei Systemen; die Knöpfe „Neu laden“/„Warten“ bleiben. Neu app-rahmen/53 (6.10).
-17. **Summe der Abweichungen beim Beenden ins Protokoll**, je Art mit Anzahl, nur wenn es welche gab. Neu sessions/56 (6.11).
+17. **Summe der Abweichungen beim Beenden ins Protokoll**, je Art mit Anzahl, nur wenn es welche gab. Neu sessions/59 (6.11).
 18. **Einstellungen: zwei Fenster, das letzte gewinnt; ein Wert außerhalb der Grenzen fällt auf die Vorgabe: passt.** Kein Ticket.
 19. **Kleinere Befunde: ein Sammelticket.** Neu codebase-quality/92 (6.12).
 20. **`check:fast` mit Ref: Skript reparieren**, `CLAUDE.md` korrigieren. Neu technik/190 (6.13).
