@@ -1,6 +1,6 @@
 /**
  * Zusammenbau der App: Aus den Bausteinen von außen (Plattform, Dateien, Wächter,
- * CLI, PTY, App-Daten, Fenster, Menü) und der Hülle (`ports/app-shell.ts`) entsteht
+ * CLI, PTY, App-Daten, Fenster, Menüs, Aufzeichnung) und der Hülle (`ports/app-shell.ts`) entsteht
  * der Hauptprozess. `compose` importiert keinen Adapter (technik/168): Die echten
  * Bausteine baut `app/host-parts.ts`; `main/index.ts` nimmt sie, der E2E-Einstieg
  * ersetzt einzelne davon, der Unit-Test alle. Kein anderes Modul holt sich ein
@@ -14,9 +14,10 @@
  */
 import { createAppFiles, type AppFiles } from '../host/app-files'
 import { createAutoSave } from '../explorer/auto-save'
-import { createDiagnostics } from '../diagnostics/diagnostics'
 import { createLanguage } from '../i18n/language'
 import type { MenuParts } from '../menu/menu'
+import type { Diagnostics } from '../ports/diagnostics'
+import type { MenuHost } from '../ports/menu-host'
 import { mayQuit } from '../quit/quit'
 import { createSessions } from '../sessions'
 import { sessionActions } from '../sessions/actions'
@@ -75,10 +76,14 @@ export interface AppParts {
   pty(log: Logger): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
-  /** Die Fenster der App (`windows/windows.ts`). */
+  /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
   windows(parts: WindowParts): AppWindows
+  /** Das native Menü und die Kontextmenüs (Port `MenuHost`, technik/169). */
+  menus: MenuHost
   /** Das Menü der App (`menu/menu.ts`); der Abbau nimmt seine Zuhörer ab. */
   menu(parts: MenuParts): Disposable
+  /** Die Performance-Aufzeichnung im Ordner `diagnostics` der App-Daten (Port `Diagnostics`). */
+  diagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log: Pick<Logger, 'error'>): Diagnostics
   /**
    * Die Teile, die ins Protokoll schreiben. Den Ordner der Protokolle kennt erst
    * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
@@ -202,6 +207,7 @@ function build(
     dialog,
     scopeOf,
     log,
+    workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
   })
@@ -214,7 +220,7 @@ function build(
     windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
   })
   const claudeReady = createClaudeReady()
-  const diagnostics = createDiagnostics(appFiles, log)
+  const diagnostics = parts.diagnostics(appFiles, log)
   const autoSave = createAutoSave({ appData, broadcast, log })
   const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
 
@@ -261,13 +267,17 @@ function build(
         pty,
         terminals,
         sessions: actions,
-        windows: { showStartPage: windows.showStartWindow, showMenu: windows.showAppMenu },
+        windows: {
+          showStartPage: windows.showStartWindow,
+          showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
+        },
         gitFiles,
         files,
         watcher,
         registry,
         scopes,
         system,
+        menus: parts.menus,
         appData,
         appFiles,
         list: sessions,
@@ -340,6 +350,7 @@ function build(
       followBoard()
       own(
         parts.menu({
+          menus: parts.menus,
           shell,
           platform,
           appFiles,

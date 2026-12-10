@@ -15,6 +15,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { MenuHost } from '../../ports/menu-host'
 import type { FolderLog } from '../../diagnostics/logger'
 import type { StartReporter } from '../../diagnostics/start-report'
 import type { PtyPort } from '../../ports/pty'
@@ -55,7 +56,7 @@ export interface RouteDependencies {
   pty: PtyPort
   /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
   terminals: Terminals
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'log'>
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log'>
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
@@ -65,6 +66,8 @@ export interface RouteDependencies {
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
   system: SystemHost
+  /** Kontextmenüs (Port `MenuHost`, technik/169). */
+  menus: MenuHost
   appData: AppData
   appFiles: AppFiles
   list: Sessions
@@ -119,6 +122,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         watcher,
         registry,
         system,
+        menus: parts.menus,
         claudeReady: parts.claudeReady.ready,
         scopeOf,
         log
@@ -140,7 +144,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeSetup(router, { files, appData, appFiles, registry, log }),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeSessions(router, { ...sessions, list, registry, terminals, log })
+      routeSessions(router, { ...sessions, list, registry, terminals, menus: parts.menus, log })
     ],
     log
   )

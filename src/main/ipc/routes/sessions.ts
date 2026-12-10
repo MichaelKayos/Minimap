@@ -9,6 +9,7 @@ import { showSessionMenu } from '../../menu/session-menu'
 import type { Sessions } from '../../sessions'
 import { historyInEnvironment } from '../../sessions/session-history'
 import type { Logger } from '../../ports/logger'
+import type { MenuHost } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../quit/stop-from-window'
 import { stopAnswerReceived } from '../../quit/stop-question'
@@ -35,6 +36,8 @@ export interface SessionsDependencies {
     | 'sessionInEnvironment'
   >
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
+  menus: Pick<MenuHost, 'popup'>
   terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
   log: Pick<Logger, 'error'>
 }
@@ -97,6 +100,6 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     rename: ({ sessionId, name }, sender) =>
       renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name),
     archive: (sessionId, sender) => archiveSession(dependencies.archive, environmentPathOf(sender), sessionId),
-    showMenu: ({ sessionId, entries }, sender) => showSessionMenu(sessionId, entries, sender)
+    showMenu: ({ sessionId, entries }, sender) => void showSessionMenu(dependencies.menus, sessionId, entries, sender)
   })
 }

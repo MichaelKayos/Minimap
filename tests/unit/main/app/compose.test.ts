@@ -1,6 +1,6 @@
 /**
  * Der Zusammenbau ohne Electron (technik/123), ohne `vi.mock` (technik/168): Alle
- * Teile kommen als `AppParts` und Hülle herein. Fenster, Menü und PTY sind hier
+ * Teile kommen als `AppParts` und Hülle herein. Fenster, Menüs, Aufzeichnung und PTY sind hier
  * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
  * Sessions und Routen sind die echten.
  */
@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import { compose, type AppParts } from '../../../../src/main/app/compose'
 import type { MenuParts } from '../../../../src/main/menu/menu'
+import type { Diagnostics } from '../../../../src/main/ports/diagnostics'
+import type { MenuHost } from '../../../../src/main/ports/menu-host'
 import type { AppShell, AppShellEvents } from '../../../../src/main/ports/app-shell'
 import type { ClaudeCli } from '../../../../src/main/ports/claude-cli'
 import type { ClaudeData } from '../../../../src/main/ports/claude-data'
@@ -64,6 +66,28 @@ function fakeMenu(_parts: MenuParts) {
   started.order.push('menü')
   host.menus++
   return { dispose: () => void host.menus-- }
+}
+
+/** Das native Menü und die Kontextmenüs (Port `MenuHost`): Hier geht kein Menü auf. */
+function fakeMenus(): MenuHost {
+  return {
+    popup: vi.fn(async () => undefined),
+    setAppMenu: vi.fn(),
+    setEnabled: vi.fn(),
+    setChecked: vi.fn(),
+    popupAppMenu: vi.fn()
+  }
+}
+
+/** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
+function fakeDiagnostics(): Diagnostics {
+  return {
+    diagnosticFolder: () => join(folder, 'diagnostics'),
+    diagnosticsRecording: () => false,
+    startDiagnostics: vi.fn(async () => {}),
+    stopDiagnostics: vi.fn(async () => {}),
+    finishDiagnostics: () => undefined
+  }
 }
 
 /** Der PTY-Port: Sein Ende steht in der Reihenfolge (technik/148, technik/163). */
@@ -135,6 +159,7 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
       return { dispose: () => void set.delete(listener) }
     },
     useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
+    workAreas: () => [{ x: 0, y: 0, width: 1920, height: 1040 }],
     preferredLanguages: vi.fn(() => {
       order.push('sprache')
       return ['de-DE']
@@ -192,7 +217,9 @@ function parts(id: PlatformId = 'linux') {
     cli: fakeCli(),
     appData: createAppData,
     windows: fakeWindows,
+    menus: fakeMenus(),
     menu: fakeMenu,
+    diagnostics: fakeDiagnostics,
     logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
   } satisfies AppParts & { system: unknown }
 }

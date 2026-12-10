@@ -2,12 +2,13 @@
  * Port „Hülle der App“ (technik/123): was der Zusammenbau (`app/compose.ts`)
  * von der Laufzeit braucht, um den Hauptprozess zu starten. Eine Instanz je
  * Profil, Pfade und Angaben der App, „bereit“, IPC, Rechte der Seiten, die
- * Ereignisse des Lebenszyklus, das Thema und die Sprachen des Systems. Fenster und Menüs gehören nicht
- * dazu: Das bleibt bei `windows.ts` und `menu.ts`.
+ * Ereignisse des Lebenszyklus, das Thema, die Sprachen und die Bildschirme des Systems. Fenster und
+ * Menüs gehören nicht dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts`.
  *
  * Was etwas anmeldet, gibt ein `Disposable` zurück; so baut `compose` alles,
  * was es angemeldet hat, wieder ab. Umgesetzt in `adapters/electron/app-shell.ts`.
  */
+import type { Rectangle } from './app-windows'
 import type { Disposable } from './disposable'
 import type { Page } from './page'
 
@@ -88,6 +89,8 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
   useDarkTheme(): void
   /** Die Sprachen des Systems, die bevorzugte zuerst; erst nach „bereit“ verlässlich (`i18n/language.ts`). */
   preferredLanguages(): readonly string[]
+  /** Die Arbeitsflächen aller Bildschirme, ohne Taskleiste und Dock; erst nach „bereit“ (`windows/window-state-store.ts`). */
+  workAreas(): Rectangle[]
   /** Nur über den Ablauf zum Beenden (`app/quit-flow.ts`). */
   quit(): void
   /** Endet sofort, ohne `before-quit` und ohne Rückfrage. */

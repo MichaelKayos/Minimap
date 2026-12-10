@@ -66,7 +66,8 @@ export const allowedModules = {
     tests: true,
     message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
   },
-  // Auch als Typ (technik/65). Heutige Dateien stehen in eslint-suppressions.json.
+  // Auch als Typ (technik/65). Fenster, Menüs und Aufzeichnung sind Ports (technik/169); die einzige Ausnahme, der
+  // PTY-Helfer unter Windows (`utilityProcess`), steht in eslint-suppressions.json.
   electron: {
     paths: ['electron'],
     patterns: ['electron/*'],

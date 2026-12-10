@@ -1,9 +1,16 @@
 /** Wer eine Anfrage schicken darf: nur der Hauptrahmen eines Fensters der App. */
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { Page } from '../ports/page'
 import type { Router } from './router'
 
-export type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
+/**
+ * Was ein Absender über IPC mitschickt, so weit der Router es prüft. Die
+ * Ereignisse von `ipcMain` erfüllen es (technik/169: ohne Import von Electron).
+ */
+export interface AppIpcEvent {
+  readonly sender: Page & { readonly mainFrame: unknown }
+  /** Der Rahmen, aus dem die Anfrage kam; `null`, wenn er schon weg ist. */
+  readonly senderFrame: { readonly url: string } | null
+}
 
 /**
  * Der Router der App: Absender sind Seiten der App. Die Routen kennen nur den

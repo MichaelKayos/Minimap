@@ -8,6 +8,7 @@ import {
   attachIdFrom,
   backgroundedAttachId,
   backgroundFailure,
+  commandNames,
   newSessionArguments,
   parseAgents
 } from '../../../shared/claude/claude-cli'
@@ -31,15 +32,6 @@ export function checkedAttachId(value: string): AttachId {
   if (!attachId) throw new Failed('invalid-input', messages().failures.common.unexpectedId(value))
   return attachId
 }
-
-/** So nennen Meldungen die Befehle. */
-export const commandNames = {
-  list: 'claude agents --json',
-  attachHelp: 'claude attach --help',
-  start: 'claude --bg',
-  resume: 'claude --bg --resume',
-  stop: 'claude stop'
-} as const
 
 export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli {
   async function listAgents({ includeStopped = false } = {}): Promise<ListedAgent[]> {
@@ -71,12 +63,6 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
 export function attachCommand(platform: Pick<ClaudeProcess, 'claudeTerminal'>, attachId: AttachId): TerminalCommand {
   return platform.claudeTerminal(['attach', checkedAttachId(attachId)])
 }
-
-/**
- * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
- * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
- */
-export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
 
 /** Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name` nennt den Befehl in der Fehlermeldung. */
 async function runInBackground(

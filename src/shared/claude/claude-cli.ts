@@ -41,6 +41,21 @@ export interface ListedAgent {
 /** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
 export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
+/** So nennen Meldungen die Befehle. */
+export const commandNames = {
+  list: 'claude agents --json',
+  attachHelp: 'claude attach --help',
+  start: 'claude --bg',
+  resume: 'claude --bg --resume',
+  stop: 'claude stop'
+} as const
+
+/**
+ * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
+ * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
+ */
+export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
+
 /**
  * Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen und
  * beginnt nicht mit „-“: Sonst wäre sie ein Schalter.

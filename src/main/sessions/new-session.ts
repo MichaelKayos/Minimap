@@ -9,8 +9,12 @@ import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
 import { pathPlatformFor } from '../../shared/path-containment'
-import { backgroundedAttachId, newSessionArguments } from '../../shared/claude/claude-cli'
-import { bypassDisclaimerArguments, commandNames } from '../adapters/claude-cli'
+import {
+  backgroundedAttachId,
+  bypassDisclaimerArguments,
+  commandNames,
+  newSessionArguments
+} from '../../shared/claude/claude-cli'
 import { resolveFolder } from '../environment/folders'
 import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'

@@ -92,9 +92,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(calls.filter((file) => !matchesGlob(file, 'main/{app,adapters/electron}/**'))).toEqual([])
   })
 
-  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur in der Fensterhülle und den Menüs (technik/75, technik/118)', () => {
-    // Die nativen Menüs bleiben vorerst bei Electron; sie bekommen die Seite, nicht das Fenster.
-    const shell = ['main/windows/**', 'main/menu/**', 'main/**/*-menu.ts']
+  it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur im Zusammenbau und im Electron-Adapter (technik/75, technik/118, technik/169)', () => {
     const code = (text: string): string =>
       text
         .split('\n')
@@ -103,13 +101,8 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
       .map((file) => `main/${file.split(sep).join('/')}`)
-      // Der Electron-Adapter (technik/84) sucht das Fenster eines Dialogs selbst.
-      .filter(
-        (file) =>
-          !file.startsWith('main/app/') &&
-          !file.startsWith('main/adapters/electron/') &&
-          !shell.some((glob) => matchesGlob(file, glob))
-      )
+      // Fenster und Menüs sind Ports (`app-windows.ts`, `menu-host.ts`); nur ihr Adapter kennt die Objekte von Electron.
+      .filter((file) => !file.startsWith('main/app/') && !file.startsWith('main/adapters/electron/'))
       .filter((file) =>
         /\b(WebContents|BrowserWindow|BaseWindow|WindowRef)\b/.test(code(readFileSync(join('src', file), 'utf8')))
       )
@@ -288,7 +281,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       ])
     }
     expect(await findings(probe.app, named)).toEqual([])
-    // Die IPC-Schicht darf ipcMain; electron selbst steht dort nur noch als Ausnahme (technik/65).
+    // Die IPC-Schicht darf ipcMain, electron selbst aber nicht (technik/65, ohne Ausnahme seit technik/169).
     expect(await findings(probe.ipc, named)).toEqual([electronImport])
     // Die Hülle der App reicht ipcMain an den Zusammenbau (technik/123); die übrigen Electron-Adapter nicht.
     expect(await findings(appShellAdapter, named)).toEqual([])
