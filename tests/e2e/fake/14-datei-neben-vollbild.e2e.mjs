@@ -470,9 +470,11 @@ nordlicht(({ openProject }) => {
 
       // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
       await find('button.choose-session', empty()).click()
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).toBeVisible()
+      await expect(find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')).toBeVisible()
       await keys(Key.Escape)
-      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).not.toBeAttached()
+      await expect(
+        find('//*[@role="dialog"][.//h1[normalize-space(.)="Session für das leere Feld"]]')
+      ).not.toBeAttached()
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
 
       // Datei wählen: die Dateisuche; die gewählte Datei kommt in dieses Feld.

@@ -448,33 +448,35 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 ### Messlatte für die Wellen 3 bis 5
 
-Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 4“ zählt auf `a0b0ee84` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
 
-| Maß | Heute | Ziel | Paket | Nach Welle 3 |
-|---|---|---|---|---|
-| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 | 0 |
-| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 | 1 (`Scope`), 234 Zeilen |
-| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 | 0 |
-| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 | 399 Zeilen (größte unter `terminal/`) |
-| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 | 0 |
-| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 | 26, davon 18 Abweichler mit Namen im Lint-Test |
-| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) |
-| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 |
-| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) |
-| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) |
-| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` |
-| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) |
-| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) |
-| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | 17 |
-| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | 2 |
-| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | 4 |
-| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | 18 |
-| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | 8 Einträge |
-| `.ssr.test.ts` | 31 | fällt nur | 4.10 | 31 |
-| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | Budget jetzt 1.804.628 Bytes (vom PR-Zweig angehoben) |
-| Oberfläche geladen über | `file://` | `app://` | 5.1 | – |
-| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – |
+| Maß | Heute | Ziel | Paket | Nach Welle 3 | Nach Welle 4 |
+|---|---|---|---|---|---|
+| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 | 0 | 0 |
+| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 | 1 (`Scope`), 234 Zeilen | 1 |
+| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 | 0 | 0 |
+| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 | 399 Zeilen (größte unter `terminal/`) | 399 Zeilen |
+| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 | 0 | 0 |
+| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 | 26, davon 18 Abweichler mit Namen im Lint-Test | 26 |
+| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) | 504 (von der Grenze ausgenommen, Entscheidung vom 10.12., codebase-quality/83) |
+| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 | 0 |
+| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) | 0, als Regel |
+| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) | 4 (Rezept `menuebefehl-mit-kuerzel.md`) |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` |
+| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` | 2 bis 3; 1 Modul |
+| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) | 3, mit Auslöser 4 (Texte zählen nicht, Entscheidung in technik/178) |
+| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) | 686 (`stores/terminals.ts`) / 815 Zeilen (`CanvasView.vue`): Ziel verfehlt; Workflow-Stores höchstens 398, `EnvironmentView.vue` 400 |
+| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | 17 | 8 |
+| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | 2 | 1 (`use-xterm.ts`) |
+| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | 4 | 0, als Regel |
+| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | 18 | 0 außerhalb der Helfer, als Regel |
+| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | 8 Einträge | gelöscht |
+| `.ssr.test.ts` | 31 | fällt nur | 4.10 | 31 | 31, Ratsche (Lint-Test) |
+| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | Budget jetzt 1.804.628 Bytes (vom PR-Zweig angehoben) | 834.412 Bytes (Budget gesenkt, technik/180) |
+| Oberfläche geladen über | `file://` | `app://` | 5.1 | – | – |
+| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – | – |
+| Dateien über der Zeilengrenze (`max-lines`: 400 in `src/`, 450 in `tests/`) | – | 0, dann Fehler | codebase-quality/85 | – | 32 (15 `src/`, 17 `tests/`) |
+| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 41 (Deckel), lokal 40 |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
