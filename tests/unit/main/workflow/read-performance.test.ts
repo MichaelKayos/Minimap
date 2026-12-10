@@ -109,14 +109,16 @@ describe('Leistungsvertrag des Boards: Aufrufe am Port der Dateien', () => {
     port.reset()
     const hash = read.tickets.find(({ path }) => path === first)!.hash
     const result = await updateTicket(
-      { readWorkflow, serially: createSerially() },
-      port.files,
-      '/env',
-      config,
+      {
+        board: { readWorkflow, serially: createSerially() },
+        files: port.files,
+        environmentPath: '/env',
+        config,
+        language: 'de'
+      },
       first,
       hash,
-      { kind: 'resolve' },
-      'de'
+      { kind: 'resolve' }
     )
     expect(result.kind).toBe('saved')
     // Aufrufe nur für die Auflistungen, nicht für die 400 Tickets.

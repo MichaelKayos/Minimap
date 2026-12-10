@@ -3,16 +3,14 @@
  * auf `wontfix` und zurück, dazu der Status in `spec.md`.
  */
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
-import type { Language } from '../../shared/i18n'
 import type { Change } from '../../shared/workflow/apply-change'
 import { isOpenWork, restorableTickets } from '../../shared/workflow/board'
 import { featureMarkdown, setSunset } from '../../shared/workflow/markdown'
-import { type Feature, type SunsetResult, type Ticket, type WorkflowConfig } from '../../shared/workflow/model'
+import { type Feature, type SunsetResult, type Ticket } from '../../shared/workflow/model'
 import { joinPath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
-import type { EnvironmentFiles } from '../ports/environment-files'
-import type { BoardState, BoardWrite } from './board'
+import type { BoardWrite } from './board'
 import { findFeature } from './write-spec'
 import { writeTicket } from './write-ticket'
 
@@ -29,15 +27,10 @@ import { writeTicket } from './write-ticket'
  * mit den übrigen weiter.
  */
 export async function setFeatureSunset(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: { feature: string; reason?: string | undefined; restoreTickets?: boolean | undefined },
-  language: Language
+  write: BoardWrite,
+  input: { feature: string; reason?: string | undefined; restoreTickets?: boolean | undefined }
 ): Promise<SunsetResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
-  const write = { board, files, environmentPath, config, language }
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const sunset = { ...write, ...found }
@@ -122,14 +115,14 @@ function wontfix(
  * das gespeicherte Ticket die Änderung trägt; sonst war nichts zu tun.
  */
 async function rewrite(
-  { board, files, environmentPath, config, language }: BoardWrite,
+  write: BoardWrite,
   path: string,
   change: Change,
   changed: (ticket: Ticket) => boolean
 ): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
-  const entry = ticketTarget(config.root, path)
-  if (!entry || typeof (await files.kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
-  const result = await writeTicket(board, files, environmentPath, config, entry, undefined, change, language)
+  const entry = ticketTarget(write.config.root, path)
+  if (!entry || typeof (await write.files.kind(write.environmentPath, entry)) === 'object') return { kind: 'skipped' }
+  const result = await writeTicket(write, entry, undefined, change)
   switch (result.kind) {
     case 'saved':
       return { kind: changed(result.ticket) ? 'saved' : 'skipped' }

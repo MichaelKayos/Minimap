@@ -2,18 +2,10 @@
  * Schreibt `spec.md` der Features: bearbeiten und Epics zuordnen. Jede
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
-import type { Language } from '../../shared/i18n'
-import {
-  type EpicAssignment,
-  type Feature,
-  type FeatureEditResult,
-  type Ticket,
-  type WorkflowConfig
-} from '../../shared/workflow/model'
+import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
 import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
-import type { EnvironmentFiles } from '../ports/environment-files'
-import type { BoardState, BoardWrite } from './board'
+import type { BoardWrite } from './board'
 import { writeOutcome, type WriteOutcome } from './entries'
 
 /** Das Feature samt allen Tickets, oder warum es nicht geht. */
@@ -36,20 +28,15 @@ export async function findFeature(
  * `''` entfernt sie, eine ID setzt sie.
  */
 export async function editFeature(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: { feature: string; hash: string; title: string; description: string; epic?: string | undefined },
-  language: Language
+  write: BoardWrite,
+  input: { feature: string; hash: string; title: string; description: string; epic?: string | undefined }
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'refused', reason: 'outside' }
-  const write = { board, files, environmentPath, config, language }
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
   return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
-    editedFeatureSpec(current, feature, input, language)
+    editedFeatureSpec(current, feature, input, write.language)
   )
 }
 
@@ -97,14 +84,10 @@ function featureOutcome(outcome: WriteOutcome): FeatureEditResult {
  * Feature hält die anderen nicht auf.
  */
 export async function assignEpic(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: { epic: string; features: readonly { feature: string; hash: string }[] },
-  language: Language
+  write: BoardWrite,
+  input: { epic: string; features: readonly { feature: string; hash: string }[] }
 ): Promise<EpicAssignment[]> {
-  const write = { board, files, environmentPath, config, language }
+  const { board, files, environmentPath, config } = write
   const { features } = await board.readWorkflow(files, environmentPath, config.root)
   const results: EpicAssignment[] = []
   for (const { feature: id, hash } of input.features) {

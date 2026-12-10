@@ -17,6 +17,7 @@ import {
   resolveRoot,
   writeRepoConfig,
   type Board,
+  type BoardWrite,
   type BacklogSections,
   type BoardPreferencesStore,
   deleteTemplate,
@@ -81,6 +82,15 @@ async function hasFileTemplates(parts: WorkflowParts, environmentPath: string): 
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
   return lists.repo.length + lists.local.length > 0
 }
+
+/** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (technik/176). */
+const boardWriteOf = async (parts: WorkflowParts, environmentPath: string): Promise<BoardWrite> => ({
+  board: parts.board.state,
+  files: parts.files,
+  environmentPath,
+  config: await configOf(parts, environmentPath),
+  language: processLanguage()
+})
 
 const configOf = async (parts: WorkflowParts, environmentPath: string): Promise<WorkflowConfigState['config']> =>
   (await workflowState(parts, environmentPath)).config
@@ -178,36 +188,21 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     ticketImage: ({ ticket, src }, sender) => readTicketImage(files, environmentPathOf(sender), ticket, src),
     update: async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await updateTicket(
-        parts.board.state,
-        files,
-        environmentPath,
-        await configOf(parts, environmentPath),
-        path,
-        hash,
-        change,
-        processLanguage()
-      )
+      const result = await updateTicket(await boardWriteOf(parts, environmentPath), path, hash, change)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
     createTicket: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await createTicket(
-        parts.board.state,
-        files,
-        environmentPath,
-        await configOf(parts, environmentPath),
-        input,
-        processLanguage()
-      )
+      const result = await createTicket(await boardWriteOf(parts, environmentPath), input)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
     createFeature: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const config = await configOf(parts, environmentPath)
-      const result = await createFeature(parts.board.state, files, environmentPath, config, input, processLanguage())
+      const write = await boardWriteOf(parts, environmentPath)
+      const config = write.config
+      const result = await createFeature(write, input)
       // Ein eben angelegter Basisordner braucht einen Wächter.
       parts.board.watch.showWorkflow(environmentPath, config.root, sender)
       parts.board.watch.refreshWorkflow(sender)
@@ -215,40 +210,19 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     },
     editFeature: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await editFeature(
-        parts.board.state,
-        files,
-        environmentPath,
-        await configOf(parts, environmentPath),
-        input,
-        processLanguage()
-      )
+      const result = await editFeature(await boardWriteOf(parts, environmentPath), input)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
     assignEpic: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await assignEpic(
-        parts.board.state,
-        files,
-        environmentPath,
-        await configOf(parts, environmentPath),
-        input,
-        processLanguage()
-      )
+      const result = await assignEpic(await boardWriteOf(parts, environmentPath), input)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },
     sunsetFeature: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await setFeatureSunset(
-        parts.board.state,
-        files,
-        environmentPath,
-        await configOf(parts, environmentPath),
-        input,
-        processLanguage()
-      )
+      const result = await setFeatureSunset(await boardWriteOf(parts, environmentPath), input)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },

@@ -5,7 +5,7 @@
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { featureSpecMarkdown, setSpecEpic } from '../../shared/workflow/epics'
-import { type CreateResult, type WorkflowConfig } from '../../shared/workflow/model'
+import { type CreateResult } from '../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName, joinPath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { featureFolderTaken, firstTicketInput } from '../../shared/workflow/write-plan'
@@ -13,7 +13,7 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { checkRoot } from './read'
 import { namesIn } from './entries'
 import { createTicket } from './write-ticket'
-import type { BoardState } from './board'
+import type { BoardWrite } from './board'
 
 /**
  * Mit `featureSession` bekommt ein neues Feature das Ticket „Erstes Konzept“,
@@ -21,19 +21,12 @@ import type { BoardState } from './board'
  * Beim Ergänzen eines Teilzustands entsteht kein zweites. Scheitert es, bleibt
  * das Feature trotzdem angelegt.
  */
-async function firstTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  feature: string,
-  language: Language,
-  startSession: boolean
-): Promise<string | undefined> {
+async function firstTicket(write: BoardWrite, feature: string, startSession: boolean): Promise<string | undefined> {
+  const { files, environmentPath, config, language } = write
   const names = await namesIn(files, environmentPath, joinPath(config.root, feature, 'issues'))
   const input = firstTicketInput(feature, Array.isArray(names) ? names : undefined, startSession, language)
   if (!input) return undefined
-  const result = await createTicket(board, files, environmentPath, config, input, language)
+  const result = await createTicket(write, input)
   return result.kind === 'created' ? result.path : undefined
 }
 
@@ -44,14 +37,8 @@ async function firstTicket(
  * überschreibt nichts (der Weg aus einem Teilzustand). `startSession` ersetzt
  * für dieses eine Feature die Einstellung `featureSession`.
  */
-export async function createFeature(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: NewFeature,
-  language: Language
-): Promise<CreateResult> {
+export async function createFeature(write: BoardWrite, input: NewFeature): Promise<CreateResult> {
+  const { files, environmentPath, config, language } = write
   if (!FEATURE_SLUG.test(input.slug) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (isReservedName(input.slug)) return { kind: 'invalid', reason: 'reserved' }
   const folder = joinPath(config.root, input.slug)
@@ -65,15 +52,7 @@ export async function createFeature(
   return {
     kind: 'created',
     path: folder,
-    ticket: await firstTicket(
-      board,
-      files,
-      environmentPath,
-      config,
-      input.slug,
-      language,
-      input.startSession ?? config.featureSession
-    )
+    ticket: await firstTicket(write, input.slug, input.startSession ?? config.featureSession)
   }
 }
 
