@@ -5,7 +5,7 @@
  * Ohne Import von Electron, damit es sich prüfen lässt; `windows.ts` meldet
  * das Schema an und liefert die Dateien aus.
  */
-import { join } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { containsPath, type PathPlatform } from '../../../shared/path-containment'
 
 export const APP_SCHEME = 'app'
@@ -56,7 +56,8 @@ export function appFileOf(url: string, root: string, platform: PathPlatform): st
     return null
   }
   if (path.includes('\0')) return null
-  const file = join(root, path)
+  // Zusammenfügen nach den Regeln des Systems, für das `platform` steht, nicht des Systems, auf dem es läuft.
+  const file = (platform === 'win32' ? win32 : posix).join(root, path)
   // Der Ordner selbst ist keine Datei der Oberfläche.
   if (!containsPath(root, file, platform) || containsPath(file, root, platform)) return null
   return file
