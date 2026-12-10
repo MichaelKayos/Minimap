@@ -7,7 +7,7 @@
 import type { GitAnswer } from './git-availability'
 
 /** Ein Eintrag aus `git worktree list --porcelain`. */
-export interface WorktreeEntry {
+interface WorktreeEntry {
   /** Der Ordner, wie Git ihn führt (unter Windows mit `/`). */
   path: string
   /** Der Commit; `null` im nackten Repo. */
