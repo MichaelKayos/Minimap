@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { worktreeName } from '../../../../shared/git/worktrees'
+import { tileWorktree } from '../../sessions/worktree-facts'
 import { formatTime, formatWhen } from '../../shell/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
@@ -126,10 +126,8 @@ const modelText = computed(() => shortModel(props.session.model))
 const summary = computed(() => tileSummary(props.session))
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
-/** Nur der Name des Worktrees, direkt nach dem Status (Q27); leer im Hauptordner und ohne Git. */
-const worktree = computed(() =>
-  props.session.worktree && !props.withoutWorktree ? worktreeName(props.session.worktree) : ''
-)
+/** Nur der Name des Worktrees, direkt nach dem Status (Q27), oder „Worktree entfernt“; leer im Hauptordner und ohne Git. */
+const worktree = computed(() => (props.withoutWorktree ? '' : tileWorktree(props.session)))
 
 const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
 const openLabel = computed(() =>

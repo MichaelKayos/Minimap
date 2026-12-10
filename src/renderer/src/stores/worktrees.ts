@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
+import type { CleanUpReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
 import { m } from '../composables/use-i18n'
 import { reportError } from '../shell/report-error'
@@ -11,16 +12,16 @@ import { useNoticesStore } from './notices'
 /**
  * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
  * stehen im Menü ⋯ und in der Ansicht, gesperrt, bis ihr Ticket sie bringt:
- * Shell im Worktree (terminal/29), Zusammenführen (worktree-management/10),
- * Aufräumen und Eintrag entfernen (worktree-management/11). Neue Session im
+ * Shell im Worktree (terminal/29), Zusammenführen (worktree-management/10);
+ * Aufräumen und Eintrag entfernen kamen mit worktree-management/11. Neue Session im
  * Worktree geht über den Start aus worktree-management/04. Jedes Ticket schaltet seinen Schalter ein
  * und füllt seine Funktion unten.
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   shell: false,
   merge: false,
-  cleanUp: false,
-  removeEntry: false,
+  cleanUp: true,
+  removeEntry: true,
   startIn: true
 }
 
@@ -68,11 +69,55 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   /** „Zusammenführen …“ (Q16): die Vorlage „Worktree zusammenführen“; kommt mit worktree-management/10. */
   function merge(_path: string): void {}
 
-  /** „Aufräumen“ mit Rückfrage (Q17, Q25); kommt mit worktree-management/11. */
-  function cleanUp(_path: string): void {}
+  /** Der Worktree, dessen Rückfrage „Aufräumen“ offen ist (worktree-management/11). */
+  const cleaning = ref<string>()
+  /** Die Rückfrage „Eintrag entfernen …“ ist offen. */
+  const removingEntries = ref(false)
 
-  /** „Eintrag entfernen …“ bei „fehlt“ (Q30); kommt mit worktree-management/11. */
-  function removeEntry(_path: string): void {}
+  /** „Aufräumen“ (Q17, Q25): erst die Rückfrage; Minimap fragt nie von selbst. */
+  function cleanUp(path: string): void {
+    cleaning.value = path
+  }
+
+  function closeCleanUp(): void {
+    cleaning.value = undefined
+  }
+
+  /**
+   * Nach der Rückfrage: Worktree und Branch entfernen. `undefined`: erledigt,
+   * die Rückfrage schließt; sonst der Grund für die Rückfrage.
+   */
+  async function confirmCleanUp(path: string): Promise<CleanUpReason | undefined> {
+    try {
+      const done = await api.git.cleanUp({ path })
+      if (done.ok) closeCleanUp()
+      return done.ok ? undefined : done.reason
+    } catch (error) {
+      reportError('Worktree aufräumen', error)
+      return 'git'
+    }
+  }
+
+  /** „Eintrag entfernen …“ bei „fehlt“ (Q30): Die Rückfrage nennt alle verwaisten Einträge, nicht nur diesen. */
+  function removeEntry(_path: string): void {
+    removingEntries.value = true
+  }
+
+  function closeRemoveEntries(): void {
+    removingEntries.value = false
+  }
+
+  /** Nach der Rückfrage: genau die genannten Einträge entfernen; sonst der Grund für die Rückfrage. */
+  async function confirmRemoveEntries(paths: string[]): Promise<RemoveEntriesReason | undefined> {
+    try {
+      const done = await api.git.removeEntries({ paths })
+      if (done.ok) closeRemoveEntries()
+      return done.ok ? undefined : done.reason
+    } catch (error) {
+      reportError('Verwaiste Worktree-Einträge entfernen', error)
+      return 'git'
+    }
+  }
 
   /**
    * „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart mit
@@ -102,7 +147,13 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     openShell,
     merge,
     cleanUp,
+    cleaning,
+    closeCleanUp,
+    confirmCleanUp,
     removeEntry,
+    removingEntries,
+    closeRemoveEntries,
+    confirmRemoveEntries,
     startSessionIn
   }
 })

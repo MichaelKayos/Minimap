@@ -2,7 +2,8 @@
 /**
  * Die modalen Dialoge über dem Hauptbereich (EnvironmentView.vue): Vorlage für
  * eine Session mit Datei, „Neue Session“, Umbenennen, Rückfrage beim Beenden,
- * Fragen beim Bearbeiten und die Dateisuche. Jeder ist ein `<dialog>` in der
+ * Fragen beim Bearbeiten, die Dateisuche und die Rückfragen beim Aufräumen
+ * eines Worktrees (worktree-management/11). Jeder ist ein `<dialog>` in der
  * obersten Ebene; darum stehen sie ohne Hülle nebeneinander.
  */
 import { computed, defineAsyncComponent } from 'vue'
@@ -12,6 +13,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorktreesStore } from '../../stores/worktrees'
 import { fileSessionContext } from '../../shell/workspace-view'
 import AskDialog from './AskDialog.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
@@ -21,6 +23,9 @@ import TemplatePicker from '../workflow/TemplatePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
 const FileSearch = defineAsyncComponent(() => import('../explorer/FileSearch.vue'))
+// Ebenso die Rückfragen beim Aufräumen eines Worktrees: selten und nie im ersten Bild.
+const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
+const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 
@@ -29,6 +34,7 @@ const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
 const edits = useEditingStore()
+const worktrees = useWorktreesStore()
 const t = useMessages()
 
 const sessions = computed(() => store.sessions ?? [])
@@ -79,5 +85,12 @@ function continueWithFile(choice: TemplateChoice): void {
     @answer="dialogs.answerStop"
   />
   <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
+  <WorktreeCleanUpDialog
+    v-if="worktrees.cleaning"
+    :key="worktrees.cleaning"
+    :path="worktrees.cleaning"
+    @close="worktrees.closeCleanUp"
+  />
+  <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
   <FileSearch v-if="dialogs.searchOpen" @close="dialogs.closeSearch" @open="(path) => emit('openFound', path)" />
 </template>

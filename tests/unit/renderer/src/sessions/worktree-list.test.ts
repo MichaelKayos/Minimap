@@ -62,6 +62,11 @@ describe('Sessions eines Worktrees', () => {
     expect(sessionsIn(sessions, null).map(({ id }) => id)).toEqual(['main'])
   })
 
+  it('im Hauptordner nicht die aus entfernten Worktrees (worktree-management/11)', () => {
+    const removed = session({ id: 'weg', worktreeRemoved: true })
+    expect(sessionsIn([...sessions, removed], null).map(({ id }) => id)).toEqual(['main'])
+  })
+
   it('ohne bekannten Stand keine', () => {
     expect(sessionsIn(undefined, null)).toEqual([])
   })

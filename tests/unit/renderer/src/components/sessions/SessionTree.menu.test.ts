@@ -69,3 +69,17 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
     expect(useNoticesStore().notice?.text).toBe('1 von 3 Sessions ließen sich nicht archivieren: gesperrt')
   })
 })
+
+describe('SessionTree: Sessions eines entfernten Worktrees (worktree-management/11, Q18)', () => {
+  it('stehen unter „n beendet“ mit „Worktree entfernt“; „Fortsetzen“ ist gesperrt', async () => {
+    const { wrapper } = await tree([session('weg', { worktreeRemoved: true })], () => Promise.resolve({ ok: true }))
+    const fold = await openFoldMenu(wrapper)
+    await fold.find((item) => item.text() === 'Aufklappen')!.trigger('click')
+    await flushPromises()
+    const row = wrapper.get('[data-key="s:weg"]')
+    expect(row.text()).toContain('Worktree entfernt')
+    await row.trigger('contextmenu')
+    const resume = wrapper.findAll('[role="menuitem"]').find((item) => item.text().startsWith('Fortsetzen'))!
+    expect(resume.attributes('aria-disabled')).toBe('true')
+  })
+})

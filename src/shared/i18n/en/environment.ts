@@ -115,6 +115,7 @@ export const environment: EnvironmentMessages = {
       merged: 'merged',
       missing: 'missing'
     },
+    removed: 'Worktree removed',
     view: {
       newSession: 'New session',
       ended: (count) => `${count} ended`

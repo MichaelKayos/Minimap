@@ -7,9 +7,9 @@
  * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
  * `form-dialog` in forms.css.
  *
- * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`) und
- * Antworten, etwa vor dem Beenden einer Session oder der App. Die Breite setzt
- * jede selbst.
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
  */
 .modal-dialog {
   max-height: calc(100vh - 32px);
@@ -74,4 +74,41 @@
   margin: 0;
   padding: 14px 16px;
   color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
 }

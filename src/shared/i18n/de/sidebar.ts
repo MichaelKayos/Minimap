@@ -27,7 +27,42 @@ export const sidebar = {
       cleanUp: 'Aufräumen',
       removeEntry: 'Eintrag entfernen …'
     },
-    openFailed: 'Der Ordner ließ sich nicht öffnen.'
+    openFailed: 'Der Ordner ließ sich nicht öffnen.',
+    /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
+    cleanUpDialog: {
+      title: (name: string) => `${name} aufräumen?`,
+      folder: 'Ordner',
+      branch: 'Branch',
+      sessions: 'Nicht mehr fortsetzbar',
+      ignored: 'Geht verloren',
+      moreIgnored: (count: number) => `und ${count} weitere`,
+      reading: 'Wird gelesen …',
+      confirm: 'Aufräumen',
+      failed: {
+        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
+        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
+        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
+        'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+      }
+    },
+    /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */
+    removeEntryDialog: {
+      title: (count: number) => (count === 1 ? 'Eintrag entfernen?' : `${count} Einträge entfernen?`),
+      missing: 'Ordner fehlen',
+      kept: 'Bleibt',
+      none: 'Kein Eintrag zu entfernen.',
+      reading: 'Wird gelesen …',
+      confirm: 'Entfernen',
+      failed: {
+        unknown: 'Dieser Ordner ist nicht der Hauptordner eines Repos.',
+        changed: 'Die Einträge haben sich geändert. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.'
+      }
+    }
   },
   nav: {
     label: 'Ansichten',

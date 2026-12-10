@@ -29,9 +29,14 @@ export function worktreeSections(worktrees: readonly WorktreeView[]): {
   }
 }
 
-/** Die Sessions, die im Worktree `path` arbeiten, ohne archivierte; `null` heißt Hauptordner. */
+/**
+ * Die Sessions, die im Worktree `path` arbeiten, ohne archivierte; `null` heißt
+ * Hauptordner, ohne die aus entfernten Worktrees (worktree-management/11).
+ */
 export function sessionsIn(sessions: readonly Session[] | undefined, path: string | null): Session[] {
-  return (sessions ?? []).filter((session) => !session.archived && (session.worktree ?? null) === path)
+  return (sessions ?? []).filter(
+    (session) => !session.archived && !session.worktreeRemoved && (session.worktree ?? null) === path
+  )
 }
 
 /**

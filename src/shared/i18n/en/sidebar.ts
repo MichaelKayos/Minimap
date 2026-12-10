@@ -28,7 +28,40 @@ export const sidebar: SidebarMessages = {
       cleanUp: 'Clean up',
       removeEntry: 'Remove entry …'
     },
-    openFailed: 'The folder could not be opened.'
+    openFailed: 'The folder could not be opened.',
+    cleanUpDialog: {
+      title: (name) => `Clean up ${name}?`,
+      folder: 'Folder',
+      branch: 'Branch',
+      sessions: 'Can no longer be resumed',
+      ignored: 'Will be lost',
+      moreIgnored: (count) => `and ${count} more`,
+      reading: 'Reading …',
+      confirm: 'Clean up',
+      failed: {
+        unknown: 'Git no longer knows this worktree.',
+        changed: 'No longer merged and clean. Nothing was removed.',
+        running: 'A session is running in it. Nothing was removed.',
+        unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
+        git: "Git didn't answer. Nothing was removed.",
+        'remove-refused': 'Git refused to remove it. The worktree stays.',
+        timeout: 'Removing took too long and was stopped. The folder may be partly deleted.',
+        'branch-kept': 'The worktree is removed, the branch stayed.'
+      }
+    },
+    removeEntryDialog: {
+      title: (count) => (count === 1 ? 'Remove entry?' : `Remove ${count} entries?`),
+      missing: 'Folders missing',
+      kept: 'Stays',
+      none: 'No entry to remove.',
+      reading: 'Reading …',
+      confirm: 'Remove',
+      failed: {
+        unknown: "This folder isn't the main folder of a repository.",
+        changed: 'The entries have changed. Nothing was removed.',
+        git: "Git didn't answer. Nothing was removed."
+      }
+    }
   },
   nav: {
     label: 'Views',

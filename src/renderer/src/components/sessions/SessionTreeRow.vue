@@ -77,6 +77,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-if="node.kind === 'session'">
         <MarkedText :text="node.title" :query="query" />
         <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
+        <span v-if="node.session.worktreeRemoved" class="place"> · {{ t.environment.worktree.removed }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
@@ -186,7 +187,8 @@ function ticketClicked(event: MouseEvent): void {
   opacity: 0.6;
 }
 
-.in-field-label {
+.in-field-label,
+.place {
   color: var(--hidden);
   white-space: nowrap;
 }

@@ -133,6 +133,8 @@ export const environment = {
       merged: 'zusammengeführt',
       missing: 'fehlt'
     },
+    /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
+    removed: 'Worktree entfernt',
     /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
     view: {
       newSession: 'Neue Session',

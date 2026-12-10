@@ -204,11 +204,10 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(api.clipboard.writeText).toHaveBeenCalledWith(old.path)
   })
 
-  it('Terminal, Zusammenführen und Aufräumen stehen da, gesperrt, bis ihre Tickets sie bringen', async () => {
+  it('Terminal und Zusammenführen stehen da, gesperrt, bis ihre Tickets sie bringen', async () => {
     const { item } = await menuOf(done.path)
     expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBe('true')
     expect(item('Zusammenführen …').attributes('aria-disabled')).toBe('true')
-    expect(item('Aufräumen').attributes('aria-disabled')).toBe('true')
     expect(item('Pfad kopieren').attributes('aria-disabled')).toBeUndefined()
   })
 
@@ -221,5 +220,44 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(items.map((one) => one.text())).toContain('Eintrag entfernen …')
     expect(items.map((one) => one.text())).not.toContain('Aufräumen')
     expect(items.find((one) => one.text() === 'Im Explorer öffnen')?.attributes('aria-disabled')).toBe('true')
+  })
+})
+
+describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
+  it('der Knopf „Aufräumen“ steht nur am zusammengeführten ohne laufende Session; er öffnet die Rückfrage', async () => {
+    const { wrapper } = await list()
+    expect(wrapper.findAll('.offer button').length).toBe(1)
+    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
+    expect(offer.text()).toBe('Aufräumen')
+    await offer.trigger('click')
+    expect(useWorktreesStore().cleaning).toBe(done.path)
+    expect(wrapper.emitted('open-worktree')).toBeUndefined()
+  })
+
+  it('im Menü ⋯ dasselbe; läuft eine Session darin, gesperrt und ohne Knopf', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
+    useSessionsStore().sessions = [...sessions, session({ id: 'f1', status: 'running', worktree: done.path })]
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+  })
+
+  it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {
+    const gone = worktree('weg', 4, { kind: 'missing' })
+    const { wrapper } = await list({ worktrees: [gone] })
+    await wrapper.get(`[data-path="${gone.path}"]`).trigger('contextmenu')
+    const entry = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Eintrag entfernen …')!
+    expect(entry.attributes('aria-disabled')).toBeUndefined()
+    await entry.trigger('click')
+    expect(useWorktreesStore().removingEntries).toBe(true)
+  })
+
+  it('keine Sammelaktion: kein „Alle aufräumen“ (Q31)', async () => {
+    const { wrapper } = await list({ worktrees: [done, worktree('auch-fertig', 5, { kind: 'merged' })] })
+    expect(wrapper.text()).not.toMatch(/Alle aufräumen/)
+    expect(wrapper.findAll('.offer button').length).toBe(2)
   })
 })

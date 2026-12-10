@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { sessionWorktree, worktreeStateWord } from '../../../../../src/renderer/src/sessions/worktree-facts'
+import {
+  sessionWorktree,
+  tileWorktree,
+  worktreeStateWord
+} from '../../../../../src/renderer/src/sessions/worktree-facts'
 import type { WorktreeView } from '../../../../../src/shared/git/worktrees'
 
 describe('Zustand eines Worktrees als Wort (Q11)', () => {
@@ -37,6 +41,17 @@ describe('Worktree einer Session', () => {
       state: 'ungespeicherte Änderungen',
       branch: 'minimap/a'
     })
+  })
+
+  it('ist er entfernt, nur „Worktree entfernt“, auf Kachel und Kopfzeile (worktree-management/11)', () => {
+    expect(sessionWorktree({ worktreeRemoved: true }, [view])).toEqual({
+      name: 'Worktree entfernt',
+      state: '',
+      branch: ''
+    })
+    expect(tileWorktree({ worktreeRemoved: true })).toBe('Worktree entfernt')
+    expect(tileWorktree({ worktree: '/repo.worktrees/a' })).toBe('a')
+    expect(tileWorktree({})).toBe('')
   })
 
   it('noch ohne Stand der Worktrees nur der Name', () => {
