@@ -195,6 +195,8 @@ nordlicht(({ openProject }) => {
     await pause(2_500)
     await projectWindow.waitForLoadState('domcontentloaded')
     const reloaded = Date.now()
+    // Neu geladen: Die alte Shell ist weg, sonst prüfte der Rest nichts.
+    await expect(find('.shell-pane')).not.toBeAttached({ timeout: 15_000 })
     const button = find('.new-actions button.new-terminal')
     await expect(button).toBeEnabled({ timeout: 15_000 })
     await button.click()

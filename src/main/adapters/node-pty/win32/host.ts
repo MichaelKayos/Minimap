@@ -226,23 +226,35 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
     terminal.pty.resume()
   }
 
+  /** Je Art einer Nachricht an ein laufendes Terminal, was der Helfer tut. */
+  const actions: {
+    [K in Exclude<PtyRequest['kind'], 'start'>]: (terminal: Running, request: Extract<PtyRequest, { kind: K }>) => void
+  } = {
+    write: (terminal, request) => terminal.pty.write(request.data),
+    resize: (terminal, request) => terminal.pty.resize(request.cols, request.rows),
+    pause: (terminal) => flow(terminal, 'pause'),
+    resume: (terminal) => flow(terminal, 'resume'),
+    kill(terminal, request) {
+      terminal.killed = true
+      killOnce(request.id, terminal)
+    },
+    force(terminal, request) {
+      terminal.killed = true
+      // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
+      // träfe den Helfer selbst und mit ihm alle Terminals.
+      if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
+      else killOnce(request.id, terminal)
+    }
+  }
+
   return {
     handle(request) {
       if (request.kind === 'start') return start(request)
       const terminal = running.get(request.id)
       if (!terminal) return
       try {
-        if (request.kind === 'write') terminal.pty.write(request.data)
-        else if (request.kind === 'resize') terminal.pty.resize(request.cols, request.rows)
-        else if (request.kind === 'pause' || request.kind === 'resume') flow(terminal, request.kind)
-        else {
-          terminal.killed = true
-          if (request.kind === 'kill') killOnce(request.id, terminal)
-          // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
-          // träfe den Helfer selbst und mit ihm alle Terminals.
-          else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
-          else killOnce(request.id, terminal)
-        }
+        const act = actions[request.kind] as (terminal: Running, request: PtyRequest) => void
+        act(terminal, request)
       } catch {
         // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein.
         terminal.swallowed[request.kind] = (terminal.swallowed[request.kind] ?? 0) + 1

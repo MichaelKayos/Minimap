@@ -68,7 +68,7 @@ export function outputFlow(
 }
 
 /** Im Fenster: wann es Ausgabe bestätigt. */
-export interface OutputAcks {
+interface OutputAcks {
   /**
    * Ein Stück kam an und geht an xterm. Der Rückruf gehört an `write`: Er
    * meldet, dass xterm es verarbeitet hat. Sichtbar bestätigt erst er.
