@@ -4,6 +4,7 @@
  * Reihenfolge der Worktrees, die Sessions eines Worktrees und welche davon im
  * Reiter stehen. Reine Funktionen.
  */
+import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
 import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
 import type { Session } from '../../../shared/session'
 import { rasterRank } from '../shell/raster-tiles'
@@ -59,7 +60,7 @@ export function ownerParts(
   return owner.kind === 'ticket' ? { feature, number: owner.number } : { feature }
 }
 
-/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin. */
+/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */
 export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
-  return worktree.state?.kind === 'merged' && running.length === 0
+  return cleanUpOffered(worktree.state, running.length)
 }

@@ -29,9 +29,11 @@ const WORKTREE_COMMANDS = Object.keys({
   countCommits: true,
   isMerged: true,
   unlockWorktree: true,
+  lockWorktree: true,
   removeWorktree: true,
   deleteBranch: true,
-  pruneWorktrees: true
+  pruneWorktrees: true,
+  listIgnored: true
 } satisfies Record<WorktreeCommand, true>) as WorktreeCommand[]
 
 export function fakeGitCli(
