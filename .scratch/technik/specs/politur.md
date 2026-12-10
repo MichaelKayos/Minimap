@@ -973,7 +973,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Anhängen und Beenden melden „beschäftigt“ als Ergebnis; an der Oberfläche derselbe Text (sessions/50).
 
 **Offen für das Interview nach Welle 5:**
-- `eslint.config.js`: Ziel 450 aufgeben, auf 470 setzen, oder weiter verdichten?
+- ~~`eslint.config.js`: Ziel 450 aufgeben, auf 470 setzen, oder weiter verdichten?~~ Entschieden am 10. Dezember 2026: `eslint.config.js` ist von der 450-Zeilen-Grenze ausgenommen (codebase-quality/83 in der Prüfspalte).
 - dateien/31: Gilt der neue gemeinsame Satz für `read-only`?
 - Unter Windows ist der Fall „schreibgeschützt“ der Konformität übersprungen und nicht geprüft.
 - Soll die E2E-Suite das Fenster fest auf das CI-Maß (1024 × 684) setzen, damit solche Fehler schon lokal auffallen?
