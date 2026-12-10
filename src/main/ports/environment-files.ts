@@ -52,7 +52,7 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * - `exists`: Es gibt dort schon etwas.
  * - `denied`: Der App fehlen die Rechte, an der Datei oder an ihrem Ordner.
  * - `no-space`: Auf dem Laufwerk ist kein Platz mehr.
- * - `read-only`: Das Laufwerk ist nur lesbar.
+ * - `read-only`: Das Laufwerk ist nur lesbar, oder die Datei selbst ist schreibgeschützt (`update`).
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
  * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
  * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund

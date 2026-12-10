@@ -5,7 +5,7 @@
 import { MEMORY_FILES_METHODS, memoryFiles } from '../../../../fakes/memory-files'
 import { memoryFilesConformance } from '../../../../files/conformance'
 
-memoryFilesConformance('memoryFiles', MEMORY_FILES_METHODS, (entries) => {
-  const files = memoryFiles(entries)
+memoryFilesConformance('memoryFiles', MEMORY_FILES_METHODS, (entries, readOnly) => {
+  const files = memoryFiles(entries, readOnly)
   return { files, contents: files.contents }
 })

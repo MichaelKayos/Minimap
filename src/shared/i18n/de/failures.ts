@@ -116,7 +116,7 @@ export const failures = {
     invalidPath: 'Der Pfad ist ungültig.',
     folderGone: 'Der Ordner dieser Datei gibt es nicht mehr.',
     noPermission: 'Dafür fehlen die Rechte.',
-    readOnly: 'Das Laufwerk ist nur lesbar.',
+    readOnly: 'Die Datei oder das Laufwerk ist schreibgeschützt.',
     diskFull: 'Es ist kein Speicherplatz mehr frei.',
     notSaved: 'Die Datei ließ sich nicht speichern.',
     isFolder: 'Das ist ein Ordner.',

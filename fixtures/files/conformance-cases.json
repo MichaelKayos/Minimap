@@ -249,6 +249,12 @@
       ]
     },
     {
+      "name": "update lehnt eine schreibgeschützte Datei ab, ohne change aufzurufen",
+      "tree": [{ "path": "env/lesen.md", "kind": "file", "text": "nur lesen", "mode": "444" }],
+      "skipOn": ["win32"],
+      "steps": [{ "call": "update", "args": ["lesen.md"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "read-only" } }]
+    },
+    {
       "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (technik/166)",
       "tree": [
         { "path": "env/a.md", "kind": "file", "text": "eins" },
