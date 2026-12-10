@@ -36,7 +36,7 @@ describe('Absturzberichte begrenzen', () => {
     if (folder) await rm(folder, { recursive: true, force: true })
   })
 
-  it('behält je Unterordner die neuesten Berichte samt .meta und lässt Fremdes stehen', async () => {
+  it('räumt unter Linux pending/ und completed/ auf: behält die neuesten Berichte samt .meta und lässt Fremdes stehen', async () => {
     folder = await mkdtemp(join(tmpdir(), 'minimap-crash-'))
     for (const sub of ['pending', 'completed']) {
       await mkdir(join(folder, sub))
@@ -58,6 +58,43 @@ describe('Absturzberichte begrenzen', () => {
         'bericht-4.meta'
       ])
     }
+    expect(await readdir(folder)).toContain('settings.dat')
+  })
+
+  /** Legt `count` Berichte in `sub` an, der Index 0 ist der älteste; `extensions` je Bericht. */
+  async function fillReports(root: string, sub: string, count: number, extensions: string[]): Promise<void> {
+    await mkdir(join(root, sub), { recursive: true })
+    for (let i = 0; i < count; i++) {
+      for (const ext of extensions) await writeFile(join(root, sub, `bericht-${i}.${ext}`), 'x')
+      const when = new Date(2026, 11, i + 1)
+      await utimes(join(root, sub, `bericht-${i}.dmp`), when, when)
+    }
+  }
+
+  it('räumt unter Windows reports/ auf und lässt metadata, settings.dat und new/ stehen', async () => {
+    folder = await mkdtemp(join(tmpdir(), 'minimap-crash-'))
+    await fillReports(folder, 'reports', 5, ['dmp'])
+    await fillReports(folder, 'new', 3, ['dmp'])
+    await writeFile(join(folder, 'metadata'), 'alle Berichte')
+    await writeFile(join(folder, 'settings.dat'), 'bleibt')
+
+    await pruneCrashReports(folder, 2)
+
+    expect((await readdir(join(folder, 'reports'))).sort()).toEqual(['bericht-3.dmp', 'bericht-4.dmp'])
+    expect(await readdir(join(folder, 'new'))).toHaveLength(3)
+    expect((await readdir(folder)).sort()).toEqual(['metadata', 'new', 'reports', 'settings.dat'])
+  })
+
+  it('räumt unter macOS pending/ und completed/ ohne .meta auf', async () => {
+    folder = await mkdtemp(join(tmpdir(), 'minimap-crash-'))
+    await fillReports(folder, 'pending', 4, ['dmp'])
+    await fillReports(folder, 'completed', 3, ['dmp'])
+    await writeFile(join(folder, 'settings.dat'), 'bleibt')
+
+    await pruneCrashReports(folder, 2)
+
+    expect((await readdir(join(folder, 'pending'))).sort()).toEqual(['bericht-2.dmp', 'bericht-3.dmp'])
+    expect((await readdir(join(folder, 'completed'))).sort()).toEqual(['bericht-1.dmp', 'bericht-2.dmp'])
     expect(await readdir(folder)).toContain('settings.dat')
   })
 

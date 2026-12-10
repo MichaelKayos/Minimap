@@ -1,0 +1,46 @@
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { e2eRoot, expect, restartApp, test, waitUntil } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
+
+/** Alle Dateien unter `folder`, relativ, mit `/` getrennt; ein fehlender Ordner ist leer. */
+async function filesUnder(folder, prefix = '') {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => [])
+  const found = []
+  for (const entry of entries) {
+    const name = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) found.push(...(await filesUnder(join(folder, entry.name), name)))
+    else found.push(name)
+  }
+  return found
+}
+
+// Absturzberichte liegen lokal in der Ablage von Crashpad (technik/183, 188). Der Fall
+// zeigt, wo sie je System liegen; `pruneCrashReports` muss genau diese Ablage kennen.
+test.describe('Absturzberichte', () => {
+  test('legt nach einem Absturz des Hauptprozesses einen Bericht in der Ablage von Crashpad ab', async () => {
+    const crashpad = join(e2eRoot, 'profile', 'Crashpad')
+    await host.process.crashMain()
+    const dumps = () => filesUnder(crashpad).then((files) => files.filter((file) => file.endsWith('.dmp')))
+    try {
+      await waitUntil(async () => (await dumps()).length > 0, {
+        timeout: 30_000,
+        timeoutMsg: 'Nach dem Absturz liegt kein Bericht (.dmp) unter Crashpad.'
+      })
+      const files = await filesUnder(crashpad)
+      const extensions = [
+        ...new Set(files.map((file) => (file.includes('.') ? file.slice(file.lastIndexOf('.')) : file)))
+      ]
+      const folders = [...new Set(files.map((file) => file.split('/').slice(0, -1).join('/')))]
+      // Für das Ticket und die CI: So sieht die Ablage auf diesem System aus.
+      console.log(
+        `[absturzberichte] ${process.platform}: Ordner ${JSON.stringify(folders)}, Endungen ${JSON.stringify(extensions)}`
+      )
+      console.log(`[absturzberichte] Dateien: ${JSON.stringify(files)}`)
+      expect((await dumps()).length).toBeGreaterThan(0)
+    } finally {
+      // Die App ist tot; die nächsten Dateien brauchen eine laufende.
+      await restartApp()
+    }
+  })
+})
