@@ -1,0 +1,198 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, type PropType } from 'vue'
+import { session } from '../../../../builders'
+import { mountWithApp } from '../../../../mount'
+import type { Environment } from '../../../../../../src/shared/environment'
+import type { WorktreeView } from '../../../../../../src/shared/git/worktrees'
+import type { Session } from '../../../../../../src/shared/session'
+import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
+import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+
+// Die Ansicht eines Worktrees in der Arbeitsfläche (worktree-management/09, Q28, Q29).
+
+vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+  default: { render: () => null }
+}))
+
+/** Die Kachel nur mit Titel; ob sie den Worktree nennt, sagt ein Attribut. */
+const TileStub = defineComponent({
+  props: {
+    session: { type: Object as PropType<Session>, required: true },
+    provisional: Boolean,
+    withoutWorktree: Boolean
+  },
+  setup(props) {
+    return () =>
+      h('article', { 'data-without-worktree': String(props.withoutWorktree) }, [h('h2', props.session.title)])
+  }
+})
+
+/** Die Seitenleiste meldet den Klick im Reiter „Worktrees“. */
+const SidePanelStub = defineComponent({
+  emits: ['open-worktree'],
+  setup(_props, { expose }) {
+    expose({ show: () => Promise.resolve(), focusCurrent: () => Promise.resolve(), reveal: () => {} })
+    return () => h('div', { class: 'side-panel-stub' })
+  }
+})
+
+const stubs = {
+  SessionTile: TileStub,
+  TerminalPane: true,
+  FileExplorer: true,
+  WorkflowView: true,
+  TemplateSplitButton: true,
+  SessionPicker: true,
+  NewSessionDialog: true,
+  EdgeDropZones: true,
+  SidePanel: SidePanelStub
+}
+
+const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
+const board: WorktreeView = {
+  path: '/projekte/demo.worktrees/board-12',
+  branch: 'minimap/board/12-karte',
+  base: 'main',
+  owner: { kind: 'ticket', feature: 'board', number: '12' },
+  state: { kind: 'ahead', commits: 2 },
+  since: 1
+}
+
+const inMain = session({ id: 'm', title: 'Im Hauptordner', status: 'running', location: 'background' })
+const inBoard = session({
+  id: 'w',
+  title: 'Im Worktree',
+  status: 'needs-you',
+  location: 'background',
+  worktree: board.path
+})
+const endedInBoard = session({
+  id: 'e',
+  title: 'Früher im Worktree',
+  status: 'ended',
+  location: 'nowhere',
+  worktree: board.path
+})
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+})
+
+async function view() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+  const { wrapper, api } = mountWithApp(EnvironmentView, {
+    props: { environment },
+    api: {
+      host: { id: 'win32' },
+      sessions: { list: () => Promise.resolve({ revision: 1, sessions: [inMain, inBoard, endedInBoard] }) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    },
+    pinia,
+    stubs,
+    attach: true
+  })
+  mounted = wrapper
+  api.emit('git.worktreeSupport', 'git')
+  api.emit('git.worktrees', [board])
+  api.emit('git.branch', 'main')
+  await flushPromises()
+  const open = async (path: string | null) => {
+    wrapper.findComponent(SidePanelStub).vm.$emit('open-worktree', path)
+    await flushPromises()
+  }
+  const visibleTiles = () =>
+    wrapper.findAll('.raster > article:not(.filtered-out)').map((tile) => tile.get('h2').text())
+  return { wrapper, api, open, visibleTiles }
+}
+
+describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', () => {
+  it('zeigt nur seine Sessions, Kopf mit Zustand, Besitzer und Branch ← Basis, ohne den Worktree auf der Kachel', async () => {
+    const { wrapper, open, visibleTiles } = await view()
+    expect(visibleTiles()).toEqual(['Im Worktree', 'Im Hauptordner'])
+    await open(board.path)
+    expect(useViewStore().view).toEqual({ kind: 'worktree', path: board.path })
+    const top = wrapper.get('.worktree-top')
+    expect(top.get('h1').text()).toBe('board-12')
+    expect(top.get('.meta').text()).toContain('2 Commits voraus')
+    expect(top.get('.meta .branch').text()).toBe('minimap/board/12-karte')
+    expect(top.get('.meta .base').text()).toBe('main')
+    expect(visibleTiles()).toEqual(['Im Worktree'])
+    expect(wrapper.get('.raster > article:not(.filtered-out)').attributes('data-without-worktree')).toBe('true')
+    // Die anderen Kacheln bleiben im Raster, nur unsichtbar: Ihre Terminals bleiben angehängt.
+    expect(wrapper.findAll('.raster > article')).toHaveLength(2)
+  })
+
+  it('Aktionen im Kopf: Explorer öffnet den Worktree; Zusammenführen und Terminal warten auf ihre Tickets', async () => {
+    const { wrapper, api, open } = await view()
+    await open(board.path)
+    api.git.openFolder.mockResolvedValue({ ok: true })
+    const buttons = wrapper.findAll('.worktree-top .list-buttons button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Zusammenführen …',
+      'Im Explorer öffnen',
+      'Im Terminal öffnen'
+    ])
+    expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([true, false, true])
+    await buttons[1]!.trigger('click')
+    expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
+  })
+
+  it('„Neue Session“ startet im Worktree, nicht im Hauptordner: bis worktree-management/05 gesperrt', async () => {
+    const { wrapper, open } = await view()
+    await open(board.path)
+    expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(false)
+    const start = wrapper.get('.raster .new-card .new-session')
+    expect(start.text()).toBe('Neue Session')
+    expect(start.attributes('disabled')).toBeDefined()
+  })
+
+  it('die beendeten Sessions des Worktrees stehen unter dem Raster und öffnen sich per Klick', async () => {
+    const { wrapper, open } = await view()
+    await open(board.path)
+    const ended = wrapper.get('.worktree-ended')
+    expect(ended.get('h2').text()).toBe('1 beendet')
+    const row = ended.get('.session-row')
+    expect(row.attributes('aria-label')).toBe('Früher im Worktree, beendet')
+  })
+
+  it('der Hauptordner: seine Sessions, sein Branch, die gewohnte Karte, ohne „Zusammenführen …“ (Q29)', async () => {
+    const { wrapper, open, visibleTiles } = await view()
+    await open(null)
+    const top = wrapper.get('.worktree-top')
+    expect(top.get('h1').text()).toBe('Hauptordner')
+    expect(top.get('.meta').text()).toBe('main')
+    expect(top.findAll('.list-buttons button').map((button) => button.text())).toEqual([
+      'Im Explorer öffnen',
+      'Im Terminal öffnen'
+    ])
+    expect(visibleTiles()).toEqual(['Im Hauptordner'])
+    expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(true)
+  })
+
+  it('„Raster“ führt zurück zu allen Sessions', async () => {
+    const { wrapper, open, visibleTiles } = await view()
+    await open(board.path)
+    await wrapper.get('.worktree-top .back-link').trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toEqual({ kind: 'grid' })
+    expect(wrapper.find('.worktree-top').exists()).toBe(false)
+    expect(visibleTiles()).toEqual(['Im Worktree', 'Im Hauptordner'])
+  })
+
+  it('verschwindet der Worktree, zeigt sie wieder alle Sessions', async () => {
+    const { api, open } = await view()
+    await open(board.path)
+    api.emit('git.worktrees', [])
+    await flushPromises()
+    expect(useViewStore().view).toEqual({ kind: 'grid' })
+    expect(useWorktreesStore().worktrees).toEqual([])
+  })
+})

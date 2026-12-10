@@ -39,6 +39,7 @@ import type { SidebarTab } from '../../../../shared/contract/app'
 import type { Session } from '../../../../shared/session'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
+import { sessionsIn } from '../../sessions/worktree-list'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useSessionMenuStore } from '../../stores/session-menu'
@@ -67,6 +68,9 @@ import SidePanel from './SidePanel.vue'
 import SessionTile from '../sessions/SessionTile.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
+import WorktreeEnded from '../sessions/WorktreeEnded.vue'
+import WorktreeNewSession from '../sessions/WorktreeNewSession.vue'
+import WorktreeTop from '../sessions/WorktreeTop.vue'
 
 // Erst beim Öffnen des Boards.
 const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
@@ -105,11 +109,14 @@ const sidebarClosed = computed(() => !drawer.narrow && sidebarWidth.collapsed)
 const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
+const worktreeTop = useTemplateRef('worktreeTop')
 let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = computed(() => mainView.list)
 /** Die neue Session beim Start, mit der Stelle für ihr Terminal; sie hat noch kein Feld. */
 const baseTerminal = useTemplateRef('baseTerminal')
+/** Statt aller Sessions die eines Worktrees oder des Hauptordners, im selben Raster (worktree-management/09). */
+const worktreeShown = computed(() => mainView.worktree)
 const sessions = computed(() => store.sessions ?? [])
 const rasterSessions = computed(() => store.inRaster ?? [])
 
@@ -184,6 +191,39 @@ const tiles = computed(() =>
         builds: terminals.builds
       })
 )
+
+/** In der Ansicht eines Worktrees bleiben die Kacheln der anderen nur unsichtbar, samt Terminal. */
+function outsideWorktree(session: Session): boolean {
+  const shown = worktreeShown.value
+  return !!shown && (session.worktree ?? null) !== shown.path
+}
+
+/** Die beendeten Sessions des gezeigten Worktrees, unter seinem Raster. */
+const endedInWorktree = computed(() => (worktreeShown.value ? sessionsIn(store.ended, worktreeShown.value.path) : []))
+
+/**
+ * Ein Worktree oder, mit `null`, der Hauptordner aus dem Reiter „Worktrees“
+ * (Q28, Q29): seine Sessions im Raster, auch aus dem Vollbild; eine Canvas mit
+ * Änderungen fragt erst.
+ */
+async function openWorktree(path: string | null): Promise<void> {
+  closeSidebar()
+  drag.closePicker()
+  await terminals.back()
+  if (fullscreen.value) return
+  workflow.close()
+  mainView.dispatch({ type: 'worktree', path })
+}
+
+/** Aus der Ansicht eines Worktrees ins ganze Raster. */
+function leaveWorktree(): void {
+  if (worktreeShown.value) mainView.dispatch({ type: 'grid' })
+}
+
+// Wird der gezeigte Worktree aufgeräumt oder taugt Git nicht mehr, bleibt das ganze Raster.
+watch([() => worktrees.worktrees, () => worktreeShown.value?.path], ([now, path]) => {
+  if (path && worktrees.support !== undefined && !now.some((one) => one.path === path)) leaveWorktree()
+})
 
 /** Was im Raster den Fokus trägt: „Neue Session“ und je sichtbare Kachel ihr Titel. */
 const tileTargets = '.new-session, .raster > article:not(.filtered-out) .open-session'
@@ -404,7 +444,7 @@ async function showFeaturesFromMenu(): Promise<boolean> {
 
 /** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
 const place = computed(() => {
-  if (fullscreen.value || list.value) return undefined
+  if (fullscreen.value || list.value || worktreeShown.value) return undefined
   return workflow.view ? 'features' : 'grid'
 })
 
@@ -570,6 +610,7 @@ async function backToGrid(): Promise<void> {
   if (!fullscreen.value) {
     workflow.close()
     leaveList()
+    leaveWorktree()
   }
   // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
   await terminals.back()
@@ -577,7 +618,7 @@ async function backToGrid(): Promise<void> {
   if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
-  } else overviewTop.value?.focusHeading()
+  } else (overviewTop.value ?? worktreeTop.value)?.focusHeading()
 }
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
@@ -658,9 +699,13 @@ onBeforeUnmount(() => {
   stopSidebarToggle?.()
 })
 
+/** Was das Raster zeigt: alle laufenden Sessions oder die des gezeigten Worktrees. */
+const rasterShown = computed(() =>
+  worktreeShown.value && store.inRaster ? sessionsIn(store.inRaster, worktreeShown.value.path) : store.inRaster
+)
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */
-const counts = computed(() => statusCounts(store.sessions, store.inRaster))
-const showCounts = computed(() => countsShown(store.inRaster, counts.value))
+const counts = computed(() => statusCounts(store.sessions, rasterShown.value))
+const showCounts = computed(() => countsShown(rasterShown.value, counts.value))
 /** Die Zähler filtern das Raster, je Fenster (U6). */
 const {
   filter: statusFilter,
@@ -716,6 +761,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         @features="showFeaturesFromTree"
         @new-session-dialog="newSessionDialogFromTree"
         @new-feature="newFeatureFromTree"
+        @open-worktree="openWorktree"
       />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
@@ -731,7 +777,21 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           @focusin="rememberOverviewFocus"
           @keydown="clearFilterOnEscape"
         >
+          <WorktreeTop
+            v-if="worktreeShown"
+            :key="worktreeShown.path ?? ''"
+            ref="worktreeTop"
+            :path="worktreeShown.path"
+            :environment-path="environment.path"
+            :counts="counts"
+            :show-counts="showCounts"
+            :status-filter="statusFilter"
+            @back="backToGrid"
+            @toggle="toggleFilter"
+            @show-all="showAll"
+          />
           <OverviewTop
+            v-else
             ref="overviewTop"
             :counts="counts"
             :show-counts="showCounts"
@@ -742,19 +802,22 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             @show-all="showAll"
           />
           <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
-            <NewSessionCard />
-            <RasterNotice :empty="!tiles.length" />
+            <WorktreeNewSession v-if="worktreeShown?.path" :path="worktreeShown.path" />
+            <NewSessionCard v-else />
+            <RasterNotice :empty="!worktreeShown && !tiles.length" />
             <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
             <SessionTile
               v-for="tile in tiles"
               :key="tile.key"
-              :class="{ 'filtered-out': filteredOut(tile.session) }"
+              :class="{ 'filtered-out': filteredOut(tile.session) || outsideWorktree(tile.session) }"
               :session="tile.session"
+              :without-worktree="!!worktreeShown"
               :provisional="tile.provisional"
               @open="openTile(tile)"
               @slot="setTileSlot"
             />
           </div>
+          <WorktreeEnded v-if="worktreeShown" :sessions="endedInWorktree" @open="openFromTree" />
         </div>
         <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
         <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
