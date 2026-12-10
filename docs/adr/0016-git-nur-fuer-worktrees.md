@@ -22,4 +22,14 @@ Entscheidung aus dem Grilling zu [Worktree Management](../../.scratch/worktree-m
 - Die Umsetzung ohne Git (Kopie) bekommt denselben Port mit eigener Umsetzung, damit Oberfläche und Modell Git nur als eine Umsetzung behandeln.
 - Die Variante „Minimap legt an, `claude --worktree <name>` übernimmt“ für die Isolation, die Claude Code erzwingt, wird erst geprüft (`worktree-management/13`).
 
+**Umsetzung** (`worktree-management/03`, keine neue Entscheidung). Die Liste oben als Befehle des Ports `GitCli` ([`src/main/ports/git-cli.ts`](../../src/main/ports/git-cli.ts)), alle im Hauptordner gestartet:
+
+- anlegen `worktree add --lock -b <branch> -- <pfad> <basis>`; auflisten `worktree list --porcelain` (ohne `-z`, das es erst ab Git 2.36 gibt);
+- Zustand `status` wie in ADR 0017, `rev-list --count <basis>..<branch> --`, zusammengeführt `merge-base --is-ancestor <branch> <basis>` (nur der Exit-Code zählt);
+- aufräumen `worktree remove -- <pfad>` und `branch -d -- <branch>`; weil Minimap mit `--lock` anlegt, geht dem Entfernen `worktree unlock -- <pfad>` voraus;
+- verwaiste Einträge `worktree unlock -- <pfad>`, dann `worktree prune`;
+- Basis `symbolic-ref --quiet --short HEAD` (der ausgecheckte Branch), dazu `rev-parse --verify --quiet HEAD`: Exit 1 heißt Repo ohne Commit, 128 kein Repo.
+
+`-c core.longpaths=true` geht an jeden `worktree`-Befehl. Was die Ausgaben bedeuten, liegt in [`src/shared/git/worktree-output.ts`](../../src/shared/git/worktree-output.ts) und [`src/shared/git/git-availability.ts`](../../src/shared/git/git-availability.ts), mit Aufzeichnungen in `fixtures/git/worktree.json`.
+
 Entschieden am 10. Dezember 2026.
