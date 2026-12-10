@@ -14,7 +14,7 @@ it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticke
   }))
   const dependencies = {
     registry: { environmentOf: () => ({ path: '/repo' }) },
-    worktrees: { form, rootsOf: () => [], create: vi.fn() }
+    worktrees: { form, expectsSetup: async () => false, rootsOf: () => [], create: vi.fn() }
   } as unknown as NewSessionRouteDependencies
   const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
   const answer = await route.call(newSession.worktreeForm, { ticket: '.scratch/board/issues/12-karte.md' }, {

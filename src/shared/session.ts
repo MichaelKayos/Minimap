@@ -140,6 +140,8 @@ interface StartSessionFailure {
   failure: Failure
   /** Der Worktree, den dieser Start schon angelegt hat: Ein neuer Versuch startet darin, statt noch einen anzulegen. */
   worktree?: string | undefined
+  /** Die Befehle der Vorbereitung, nach denen der Start fragt (Fehler `setup-approval`, Q34). */
+  setup?: string[] | undefined
 }
 
 /**

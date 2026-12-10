@@ -57,6 +57,20 @@ const releaseNewSessionsOf = (owner: Page): void => scopes.endScopeOf(owner)
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
 
+/**
+ * Worktrees wie in einem Ordner ohne Git: keine vorhandenen, kein neuer.
+ * Was der Agent über einen Worktree erfährt, nennt nur seinen Namen.
+ */
+function noWorktrees(): NewSessionDependencies['worktrees'] {
+  return {
+    rootsOf: () => [],
+    locationFolderOf: () => undefined,
+    create: vi.fn(async () => ({ reason: 'unavailable' as const })),
+    prepare: vi.fn(async () => ({ ok: true as const })),
+    agentWorktreeOf: async (_environment, path) => ({ name: basename(path), branch: '', base: '' })
+  }
+}
+
 /** Ein Start mit diesem `runClaude`. Die Jobs von `claude --bg` liegen unter `claudeDir`. */
 function dependencies(
   runClaude: ClaudeProcess['runClaude'],
@@ -75,7 +89,8 @@ function dependencies(
     data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,
-    terminals
+    terminals,
+    worktrees: noWorktrees()
   }
 }
 
@@ -350,7 +365,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder, undefined, undefined)
       expect(runClaude).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -464,7 +479,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
         ['--dangerously-skip-permissions'],
         cwd,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
+        undefined
       )
     }))
 
@@ -504,7 +520,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd, undefined, undefined)
     }))
 })
 
@@ -522,7 +538,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     create: NonNullable<NewSessionDependencies['worktrees']>['create'],
     roots: string[] = []
   ): NewSessionDependencies {
-    return { ...dependencies(runClaude, lookup), worktrees: { rootsOf: () => roots, create } }
+    return { ...dependencies(runClaude, lookup), worktrees: { ...noWorktrees(), rootsOf: () => roots, create } }
   }
 
   it('legt den Worktree an und startet claude --bg mit ihm als Startordner', async () => {
@@ -544,7 +560,11 @@ describe('Start im Worktree (worktree-management/04)', () => {
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(create).toHaveBeenCalledWith(import.meta.dirname, request)
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path, undefined, {
+        MINIMAP_WORKTREE: basename(path),
+        MINIMAP_WORKTREE_BRANCH: '',
+        MINIMAP_WORKTREE_BASE: ''
+      })
       expect(phases).toEqual(['worktree', 'launching', 'discovering'])
     } finally {
       releaseNewSessionsOf(owner)
@@ -609,7 +629,12 @@ describe('Start im Worktree (worktree-management/04)', () => {
         { kind: 'existing', path }
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledWith(['--bg'], path)
+      expect(viaTerminal).toHaveBeenCalledWith(
+        ['--bg'],
+        path,
+        undefined,
+        expect.objectContaining({ MINIMAP_WORKTREE: basename(path) })
+      )
       expect(create).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -656,7 +681,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       try {
         const dependencies = {
           ...withWorktrees(async () => facts(path)),
-          worktrees: { rootsOf: () => [path], create: async () => facts(path), prepare }
+          worktrees: { ...noWorktrees(), rootsOf: () => [path], create: async () => facts(path), prepare }
         }
         const result = await startNewSession(
           dependencies,
@@ -669,12 +694,12 @@ describe('Start im Worktree (worktree-management/04)', () => {
           (text) => output.push(text)
         )
         expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-        // Ohne `agentWorktreeOf` Name, Branch und Basis aus dem Anlegen, ohne Port-Block.
+        // Was der Agent erfährt, hier nur der Name; ein neuer Worktree ohne Zustimmung vorher.
         expect(prepare).toHaveBeenCalledWith(
           import.meta.dirname,
           path,
-          { name: basename(path), branch: 'minimap/session-7f3a', base: 'main' },
-          expect.anything()
+          { name: basename(path), branch: '', base: '' },
+          expect.objectContaining({ approved: undefined })
         )
         expect(phases).toEqual(['worktree', 'copying', 'setup', 'launching', 'discovering'])
         expect(output).toEqual(['> npm ci\n'])
@@ -706,7 +731,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         {
           ...withWorktrees(async () => facts('/repo.worktrees/session-7f3a')),
           worktrees: {
-            rootsOf: () => [],
+            ...noWorktrees(),
             create: async () => facts('/repo.worktrees/session-7f3a'),
             prepare: async () => ({ ...prepared }) as never
           }
@@ -725,6 +750,93 @@ describe('Start im Worktree (worktree-management/04)', () => {
       })
       expect(viaTerminal).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
+  const commands = ['npm ci', 'npm run gen']
+
+  it('fragt der neue Worktree nach seinen Befehlen, endet der Start mit ihnen, und das Anhängen wartet nicht mehr', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const viaTerminal = vi.fn(started)
+    const path = '/repo.worktrees/session-7f3a'
+    const result = await startNewSession(
+      {
+        ...dependencies(vi.fn(), lookup),
+        worktrees: {
+          ...noWorktrees(),
+          create: async () => ({ path, branch: 'minimap/session-7f3a', base: 'main' }),
+          prepare: async () => ({ ok: false, step: 'setup', approval: commands })
+        }
+      },
+      import.meta.dirname,
+      { folder: '' },
+      owner,
+      () => {},
+      viaTerminal,
+      { kind: 'new', base: 'main', short: '7f3a' }
+    )
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'setup-approval', message: 'npm ci\nnpm run gen' },
+      worktree: path,
+      setup: commands
+    })
+    expect(viaTerminal).not.toHaveBeenCalled()
+    // Kein offener Start hält ein anderes Fenster auf, während der Nutzer überlegt.
+    const other = { id: pageId(), isDestroyed: () => false } as Page
+    expect(await mayAttach('andere-session', other, import.meta.dirname)).toEqual({ attachId: undefined })
+  })
+
+  it('„Ausführen“: der vorhandene Worktree wird mit genau den zugelassenen Befehlen vorbereitet, dann startet claude', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+    const prepare = vi.fn<NewSessionDependencies['worktrees']['prepare']>(async () => ({ ok: true }))
+    const viaTerminal = vi.fn(started)
+    try {
+      const result = await startNewSession(
+        { ...dependencies(vi.fn(), lookup), worktrees: { ...noWorktrees(), rootsOf: () => [path], prepare } },
+        import.meta.dirname,
+        { folder: '' },
+        owner,
+        () => {},
+        viaTerminal,
+        { kind: 'existing', path, setup: commands }
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(prepare).toHaveBeenCalledExactlyOnceWith(
+        import.meta.dirname,
+        path,
+        expect.anything(),
+        expect.objectContaining({ approved: commands })
+      )
+      expect(viaTerminal).toHaveBeenCalledOnce()
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => {
+  it('meldet vor dem ersten await den eingestellten Ort, nicht den ab Werk', async () => {
+    const beginStart = vi.fn(() => () => {})
+    await startNewSession(
+      {
+        ...dependencies(vi.fn()),
+        terminals: { beginStart },
+        worktrees: { ...noWorktrees(), locationFolderOf: () => '/ssd/worktrees' }
+      },
+      '/repo',
+      { folder: '' },
+      { id: pageId(), isDestroyed: () => false } as Page,
+      () => {},
+      undefined,
+      { kind: 'new', base: 'main', short: '7f3a' }
+    )
+    expect(beginStart).toHaveBeenCalledWith(expect.anything(), '/repo', expect.any(String), ['/ssd/worktrees'])
   })
 })
 
@@ -752,7 +864,7 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   ): NewSessionDependencies {
     return {
       ...dependencies(run, lookup),
-      worktrees: { rootsOf: () => [path], create, agentWorktreeOf }
+      worktrees: { ...noWorktrees(), rootsOf: () => [path], create, agentWorktreeOf }
     }
   }
 
@@ -867,7 +979,12 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--', 'Los\n'], import.meta.dirname)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
+        ['--bg', '--', 'Los\n'],
+        import.meta.dirname,
+        undefined,
+        undefined
+      )
     } finally {
       releaseNewSessionsOf(owner)
     }

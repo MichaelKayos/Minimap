@@ -56,7 +56,16 @@ export type WorktreeRequest =
       /** Der Aufbau zeigt „Worktree wird vorbereitet“ (aus `WorktreeForm.prepares`, worktree-management/06). */
       prepares?: boolean | undefined
     }
-  | { kind: 'existing'; path: string }
+  | {
+      kind: 'existing'
+      path: string
+      /**
+       * „Ausführen“ (Q34): genau diese Befehle der Vorbereitung hat der Nutzer
+       * gerade zugelassen; der Start führt sie im Worktree aus, wenn er noch
+       * genau diese nennt, sonst fragt er neu.
+       */
+      setup?: string[] | undefined
+    }
 
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
 export interface NewSessionRequest extends NewSessionChoices {

@@ -104,7 +104,14 @@ function world() {
           data: { startedSessionId: async () => undefined, bypassDisclaimerAccepted: () => false },
           files,
           sessionIdOf: async (attachId) => started.get(attachId),
-          terminals
+          terminals,
+          worktrees: {
+            rootsOf: () => [],
+            locationFolderOf: () => undefined,
+            create: async () => ({ reason: 'unavailable' }),
+            prepare: async () => ({ ok: true }),
+            agentWorktreeOf: async () => ({ name: '', branch: '', base: '' })
+          }
         },
         environment,
         { folder: '' },

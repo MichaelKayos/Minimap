@@ -20,13 +20,15 @@ export type SetupRunReason = 'missing' | 'timeout' | 'cancelled' | 'failed'
 
 /**
  * Wie die Vorbereitung scheiterte: beim Kopieren (`ignored`: Git nannte die
- * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren) oder an
- * einem Befehl (Exit-Code oder Grund).
+ * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren), an
+ * einem Befehl (Exit-Code oder Grund) oder weil der Nutzer die Befehle für
+ * diesen Ordner noch nicht zugelassen hat (`approval`: genau diese, Q34).
  */
 type PrepareFailure =
   | { step: 'copy'; ignored: true }
   | { step: 'copy'; files: string[] }
   | { step: 'setup'; command: string; exitCode: number }
   | { step: 'setup'; command: string; reason: SetupRunReason }
+  | { step: 'setup'; approval: string[] }
 
 export type PrepareResult = { ok: true } | ({ ok: false } & PrepareFailure)
