@@ -1582,6 +1582,11 @@ nordlicht(({ openProject }) => {
       await chooseInEntryMenu('Rechts daneben öffnen')
       await expect(fields()).toHaveCount(2)
       await goTo('maximize')
+      // Erst vergrößert, dann Esc: Das Menü kommt über den Hauptprozess, die Taste direkt.
+      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute(
+        'aria-label',
+        'Anordnung wiederherstellen'
+      )
       await keys(Key.Escape)
       await expect(find('button.maximize-pane[aria-label="Anordnung wiederherstellen"]')).not.toBeAttached()
       await expect(fields()).toHaveCount(2)
