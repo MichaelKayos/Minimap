@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { showEntryMenu, deleteEntries, type ExplorerWatch } from '../../explorer'
+import { showEntryMenu, deleteEntries, existingFiles, type ExplorerWatch } from '../../explorer'
 import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -56,6 +56,11 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         { canInsert, insertTitle, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
+    // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `false`, kein Fehler.
+    filesExist: async (entries, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? existingFiles(files, environment.path, entries) : entries.map(() => false)
+    },
     delete: ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, {
         trash: (path) => system.shell.trash(path),
