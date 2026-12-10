@@ -2,7 +2,9 @@
 // `pwd` und `env NAME` zeigen Ordner und Umgebung, `flut` gibt 5 MB in farbigen
 // Zeilen aus (Last wie eine große Datei), `endlos` schreibt wie `yes` ohne Ende,
 // bis ^C kommt, `ticken` schreibt alle 100 ms `tick n` wie ein Dev-Server, bis ^C
-// (terminal/48), `exit [n]` endet mit dem Code.
+// (terminal/48), `warten` startet ein Kindprogramm, das bis ^C läuft (Rückfragen, terminal/44),
+// `exit [n]` endet mit dem Code.
+const { spawn } = require('node:child_process')
 const prompt = () => process.stdout.write('\r\nfake$ ')
 let line = ''
 
@@ -36,6 +38,9 @@ function yes() {
   pump()
 }
 
+/** Das Kindprogramm von `warten`, bis ^C. */
+let waiting
+
 /** Wie ein Dev-Server: alle 100 ms eine Zeile, bis ^C. */
 let ticking
 function tick() {
@@ -49,7 +54,12 @@ function run(command) {
   if (name === 'exit') return process.exit(Number(args[0] ?? 0))
   if (name === 'pwd') process.stdout.write(`\r\n${process.cwd()}`)
   else if (name === 'env') process.stdout.write(`\r\n${args[0]}=${process.env[args[0]] ?? '(leer)'}`)
-  else if (name === 'ticken') {
+  else if (name === 'warten') {
+    // Ein echter Kindprozess: Nur so sieht Minimap ein laufendes Programm (terminal/49).
+    waiting = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    process.stdout.write('\r\nWARTEN')
+    return
+  } else if (name === 'ticken') {
     process.stdout.write('\r\n')
     return tick()
   } else if (name === 'endlos') {
@@ -79,6 +89,11 @@ process.stdin.on('data', (data) => {
       if (endless) {
         endless = false
         process.stdout.write('\r\nENDLOS ENDE')
+      }
+      if (waiting) {
+        waiting.kill()
+        waiting = undefined
+        process.stdout.write('\r\nWARTEN ENDE')
       }
       if (ticking) {
         clearInterval(ticking)

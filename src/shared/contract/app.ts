@@ -34,10 +34,14 @@ export type QuitChoice = (typeof QUIT_CHOICES)[number]
 export interface QuitQuestion {
   requestId: number
   message: string
-  detail: string
+  /** Fehlt, wenn keine Session läuft: Dann nennt der Titel nur Terminals (terminal/44). */
+  detail?: string
   keep: string
-  stop: string
+  /** Fehlt ohne laufende Session; dann gibt es nur `keep` (beenden bzw. schließen) und `cancel`. */
+  stop?: string
   cancel: string
+  /** Der Fokus liegt auf „Abbrechen“: Die Antwort schließt Terminals, in denen ein Programm läuft (terminal/44). */
+  focusCancel?: boolean
 }
 
 /** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer oder Sessions. */
@@ -74,10 +78,11 @@ const quitQuestion = schemaOf<QuitQuestion>()(
   v.object({
     requestId: v.number(),
     message: v.string(),
-    detail: v.string(),
+    detail: v.exactOptional(v.string()),
     keep: v.string(),
-    stop: v.string(),
-    cancel: v.string()
+    stop: v.exactOptional(v.string()),
+    cancel: v.string(),
+    focusCancel: v.exactOptional(v.boolean())
   })
 )
 

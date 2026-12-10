@@ -31,6 +31,15 @@ export const dialogs: DialogsMessages = {
     stopFailedItem: (title, reason) => `"${title}": ${reason}`,
     staysOpen: 'Minimap stays open.'
   },
+  shells: {
+    closing: (count) => (count === 1 ? '1 terminal will be closed.' : `${count} terminals will be closed.`),
+    quit: (count) =>
+      count === 1 ? 'Quit Minimap? 1 terminal will be closed.' : `Quit Minimap? ${count} terminals will be closed.`,
+    quitButton: 'Quit Minimap',
+    closeWindow: (count) =>
+      count === 1 ? 'Close window? 1 terminal will be closed.' : `Close window? ${count} terminals will be closed.`,
+    closeButton: 'Close window'
+  },
   stop: {
     question: (title) => `End "${title}"?`,
     stillRunning: (title) => `"${title}" is still running. End it?`,

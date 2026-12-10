@@ -36,6 +36,11 @@ export interface WindowParts {
   scopeOf: ScopeOf
   /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
   leave: Pick<Leave, 'askToLeave'>
+  /**
+   * Nach der Frage nach ungespeicherten Änderungen: `true`, wenn das Fenster schließen darf,
+   * obwohl in seinen Shells Programme laufen; ohne solche ohne Frage (terminal/44).
+   */
+  mayCloseShells(page: Page): Promise<boolean>
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -49,7 +54,7 @@ export interface WindowParts {
 
 export function createWindows(
   native: WindowHost,
-  { host, appFiles, appData, language, dialog, scopeOf, leave, log, workAreas, quitting }: WindowParts
+  { host, appFiles, appData, language, dialog, scopeOf, leave, mayCloseShells, log, workAreas, quitting }: WindowParts
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
@@ -60,8 +65,9 @@ export function createWindows(
 
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
-   * Änderungen nach. Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt
-   * es offen.
+   * Änderungen nach, danach bei Shells, in denen ein Programm läuft (terminal/44).
+   * Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt es offen.
+   * Auch ein Wechsel der Umgebung schließt so (`closePage`, Entscheidung 18).
    */
   function askBeforeClosing(window: AppWindow): void {
     let confirmed = false
@@ -75,8 +81,11 @@ export function createWindows(
         .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
-          confirmed = true
-          window.close()
+          return mayCloseShells(window.page).then((shellsAllowed) => {
+            if (!shellsAllowed || window.isDestroyed()) return
+            confirmed = true
+            window.close()
+          })
         })
         .catch((error: unknown) => log.error('Fenster schließen', error))
         .finally(() => (asking = false))
