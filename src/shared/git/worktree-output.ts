@@ -32,6 +32,10 @@ const HEADS = 'refs/heads/'
  * Leerzeile danach. Ohne `-z`, das es erst ab Git 2.36 gibt; Pfade stehen dort
  * ungequotet bis zum Zeilenende. Unbekannte Angaben späterer Versionen zählen
  * nicht. Beginnt ein Eintrag nicht mit `worktree`, ist es keine solche Ausgabe.
+ *
+ * Grenze: Ein Pfad mit Zeilenumbruch ist ohne `-z` nicht eindeutig zu lesen;
+ * er zerfällt in falsche Angaben oder macht die Ausgabe unlesbar. Minimap legt
+ * solche Pfade nicht an; ein Umschalten auf `-z` ab 2.36 gibt es bewusst nicht.
  */
 export function parseWorktreeList(output: string): WorktreeEntry[] | undefined {
   const entries: WorktreeEntry[] = []

@@ -1,5 +1,5 @@
 {
-  "comment": "Aufzeichnungen der Worktree-Befehle aus ADR 0016 (git 2.48.1 unter Windows) und was sie bedeuten. Die Pfade sind gekürzt: Der Ordner der Aufnahme ist durch C:/repos ersetzt. Fälle mit „(von Hand)“ sind nicht aufgezeichnet, sondern nach der Dokumentation gebaut. `expected: null`: keine lesbare Ausgabe.",
+  "comment": "Aufzeichnungen der Worktree-Befehle aus ADR 0016 (git 2.48.1 unter Windows) und was sie bedeuten. Die Pfade sind gekürzt: Der Ordner der Aufnahme ist durch C:/repos ersetzt. Fälle mit „(von Hand)“ sind nicht aufgezeichnet, sondern nach der Dokumentation gebaut. `expected: null`: keine lesbare Ausgabe. Ein Lauf trägt nur stdout und Exit-Code: stderr zählt nie, Git übersetzt es.",
   "worktrees": [
     {
       "name": "Hauptordner, gesperrt mit Leerzeichen, ohne Branch, gelöscht und gesperrt, gelöscht ohne Sperre, Umlaut",
@@ -71,7 +71,7 @@
       ]
     },
     {
-      "name": "Sperrgrund mit Zeilenumbruch steht in Anführungszeichen",
+      "name": "Sperrgrund mit Zeilenumbruch steht in Anführungszeichen (von Hand zusammengesetzt, die Zeile `locked` aufgezeichnet)",
       "output": "worktree C:/repos/haupt repo\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\nworktree C:/repos/wt-ümlaut\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/feat/02-b\nlocked \"zeile1\\nzeile2\"\n\n",
       "expected": [
         {
@@ -128,29 +128,28 @@
         }
       ]
     },
-    { "name": "leere Ausgabe", "output": "", "expected": null },
     { "name": "Eintrag ohne Pfad (von Hand)", "output": "HEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\n", "expected": null },
-    { "name": "Fehlermeldung statt Liste", "output": "fatal: not a git repository (or any of the parent directories): .git\n", "expected": null }
+    { "name": "kein Repo: die Meldung steht auf stderr, stdout bleibt leer (Exit 128)", "output": "", "expected": null }
   ],
   "commitCounts": [
     { "name": "zwei Commits voraus", "run": { "stdout": "2\n", "exitCode": 0 }, "expected": 2 },
     { "name": "nichts voraus", "run": { "stdout": "0\n", "exitCode": 0 }, "expected": 0 },
     { "name": "unbekannte Basis", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
-    { "name": "keine Zahl", "run": { "stdout": "zwei\n", "exitCode": 0 }, "expected": null },
-    { "name": "ohne git", "run": { "reason": "missing" }, "expected": null }
+    { "name": "keine Zahl (von Hand)", "run": { "stdout": "zwei\n", "exitCode": 0 }, "expected": null },
+    { "name": "ohne git (von Hand)", "run": { "reason": "missing" }, "expected": null }
   ],
   "merged": [
     { "name": "in der Basis enthalten", "run": { "stdout": "", "exitCode": 0 }, "expected": true },
     { "name": "eigene Commits", "run": { "stdout": "", "exitCode": 1 }, "expected": false },
     { "name": "unbekannter Branch", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
-    { "name": "Zeitlimit", "run": { "reason": "timeout" }, "expected": null }
+    { "name": "Zeitlimit (von Hand)", "run": { "reason": "timeout" }, "expected": null }
   ],
   "currentBranches": [
     { "name": "auf einem Branch", "run": { "stdout": "main\n", "exitCode": 0 }, "expected": "main" },
     { "name": "Branch mit Schrägstrich", "run": { "stdout": "minimap/feat/01-a\n", "exitCode": 0 }, "expected": "minimap/feat/01-a" },
     { "name": "ohne Branch (detached)", "run": { "stdout": "", "exitCode": 1 }, "expected": null },
     { "name": "kein Repo", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
-    { "name": "ohne git", "run": { "reason": "missing" }, "expected": null }
+    { "name": "ohne git (von Hand)", "run": { "reason": "missing" }, "expected": null }
   ],
   "availability": [
     {
@@ -160,26 +159,26 @@
       "expected": "present"
     },
     {
-      "name": "genau die Mindestversion",
+      "name": "genau die Mindestversion (von Hand)",
       "version": { "stdout": "git version 2.17.0\n", "exitCode": 0 },
       "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
       "expected": "present"
     },
-    { "name": "git fehlt", "version": { "reason": "missing" }, "head": { "reason": "missing" }, "expected": "missing" },
+    { "name": "git fehlt (von Hand)", "version": { "reason": "missing" }, "head": { "reason": "missing" }, "expected": "missing" },
     {
-      "name": "git antwortet nicht",
+      "name": "git antwortet nicht (von Hand)",
       "version": { "reason": "timeout" },
       "head": { "reason": "missing" },
       "expected": "missing"
     },
     {
-      "name": "macOS ohne Command Line Tools",
+      "name": "macOS ohne Command Line Tools (von Hand)",
       "version": { "stdout": "xcrun: error: invalid active developer path\n", "exitCode": 1 },
       "head": { "stdout": "", "exitCode": 1 },
       "expected": "missing"
     },
     {
-      "name": "zu alt",
+      "name": "zu alt (von Hand)",
       "version": { "stdout": "git version 2.16.4\n", "exitCode": 0 },
       "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
       "expected": "too-old"
@@ -197,7 +196,7 @@
       "expected": "no-commits"
     },
     {
-      "name": "Prüfung des Repos lief nicht zu Ende",
+      "name": "Prüfung des Repos lief nicht zu Ende (von Hand)",
       "version": { "stdout": "git version 2.48.1.windows.1\n", "exitCode": 0 },
       "head": { "reason": "failed" },
       "expected": "missing"

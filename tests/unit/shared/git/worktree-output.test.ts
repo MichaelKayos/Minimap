@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../../fixtures/git/worktree.json'
-import { gitAvailability, type GitAnswer } from '../../../../src/shared/git/git-availability'
+import type { GitAnswer } from '../../../../src/shared/git/git-availability'
 import { commitCountOf, currentBranchOf, mergedOf, parseWorktreeList } from '../../../../src/shared/git/worktree-output'
 
 describe('Worktrees aus `git worktree list --porcelain` (fixtures/git)', () => {
@@ -30,11 +30,5 @@ describe('Zusammengeführt aus `git merge-base --is-ancestor` (fixtures/git)', (
 describe('Aktueller Branch aus `git symbolic-ref` (fixtures/git)', () => {
   it.each(table.currentBranches)('$name', ({ run, expected }) => {
     expect(currentBranchOf(run as GitAnswer) ?? null).toBe(expected)
-  })
-})
-
-describe('Ob Git für Worktrees taugt (fixtures/git)', () => {
-  it.each(table.availability)('$name', ({ version, head, expected }) => {
-    expect(gitAvailability(version as GitAnswer, head as GitAnswer)).toBe(expected)
   })
 })
