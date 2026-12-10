@@ -1,0 +1,206 @@
+{
+  "comment": "Aufzeichnungen der Worktree-Befehle aus ADR 0016 (git 2.48.1 unter Windows) und was sie bedeuten. Die Pfade sind gekürzt: Der Ordner der Aufnahme ist durch C:/repos ersetzt. Fälle mit „(von Hand)“ sind nicht aufgezeichnet, sondern nach der Dokumentation gebaut. `expected: null`: keine lesbare Ausgabe.",
+  "worktrees": [
+    {
+      "name": "Hauptordner, gesperrt mit Leerzeichen, ohne Branch, gelöscht und gesperrt, gelöscht ohne Sperre, Umlaut",
+      "output": "worktree C:/repos/haupt repo\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\nworktree C:/repos/wt mit leer\nHEAD 377c20281d20c83962c231448ad7eb097258f316\nbranch refs/heads/minimap/feat/01-a\nlocked added with --lock\n\nworktree C:/repos/wt-detached\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\ndetached\nlocked Grund mit Leerzeichen\n\nworktree C:/repos/wt-gone\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/gone\nlocked added with --lock\n\nworktree C:/repos/wt-gone2\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/gone2\nprunable gitdir file points to non-existent location\n\nworktree C:/repos/wt-ümlaut\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/feat/02-b\n\n",
+      "expected": [
+        {
+          "path": "C:/repos/haupt repo",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "main",
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        },
+        {
+          "path": "C:/repos/wt mit leer",
+          "head": "377c20281d20c83962c231448ad7eb097258f316",
+          "branch": "minimap/feat/01-a",
+          "bare": false,
+          "locked": true,
+          "prunable": false
+        },
+        {
+          "path": "C:/repos/wt-detached",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": null,
+          "bare": false,
+          "locked": true,
+          "prunable": false
+        },
+        {
+          "path": "C:/repos/wt-gone",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "minimap/gone",
+          "bare": false,
+          "locked": true,
+          "prunable": false
+        },
+        {
+          "path": "C:/repos/wt-gone2",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "minimap/gone2",
+          "bare": false,
+          "locked": false,
+          "prunable": true
+        },
+        {
+          "path": "C:/repos/wt-ümlaut",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "minimap/feat/02-b",
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        }
+      ]
+    },
+    {
+      "name": "nacktes Repo als Haupteintrag",
+      "output": "worktree C:/repos/nackt.git\nbare\n\nworktree C:/repos/wt-aus-nackt\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/session-abc\nlocked added with --lock\n\n",
+      "expected": [
+        { "path": "C:/repos/nackt.git", "head": null, "branch": null, "bare": true, "locked": false, "prunable": false },
+        {
+          "path": "C:/repos/wt-aus-nackt",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "minimap/session-abc",
+          "bare": false,
+          "locked": true,
+          "prunable": false
+        }
+      ]
+    },
+    {
+      "name": "Sperrgrund mit Zeilenumbruch steht in Anführungszeichen",
+      "output": "worktree C:/repos/haupt repo\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\nworktree C:/repos/wt-ümlaut\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/minimap/feat/02-b\nlocked \"zeile1\\nzeile2\"\n\n",
+      "expected": [
+        {
+          "path": "C:/repos/haupt repo",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "main",
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        },
+        {
+          "path": "C:/repos/wt-ümlaut",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "minimap/feat/02-b",
+          "bare": false,
+          "locked": true,
+          "prunable": false
+        }
+      ]
+    },
+    {
+      "name": "vor git 2.31 ohne `locked` und `prunable` (von Hand)",
+      "output": "worktree /home/a/repo\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\nworktree /home/a/wt\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\ndetached\n\n",
+      "expected": [
+        {
+          "path": "/home/a/repo",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "main",
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        },
+        {
+          "path": "/home/a/wt",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": null,
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        }
+      ]
+    },
+    {
+      "name": "unbekannte Angabe einer späteren Version zählt nicht (von Hand)",
+      "output": "worktree /home/a/repo\nHEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\nkuenftig wert\n\n",
+      "expected": [
+        {
+          "path": "/home/a/repo",
+          "head": "d7d5b1d2bdd3804e9bdae2c103695137a670671a",
+          "branch": "main",
+          "bare": false,
+          "locked": false,
+          "prunable": false
+        }
+      ]
+    },
+    { "name": "leere Ausgabe", "output": "", "expected": null },
+    { "name": "Eintrag ohne Pfad (von Hand)", "output": "HEAD d7d5b1d2bdd3804e9bdae2c103695137a670671a\nbranch refs/heads/main\n\n", "expected": null },
+    { "name": "Fehlermeldung statt Liste", "output": "fatal: not a git repository (or any of the parent directories): .git\n", "expected": null }
+  ],
+  "commitCounts": [
+    { "name": "zwei Commits voraus", "run": { "stdout": "2\n", "exitCode": 0 }, "expected": 2 },
+    { "name": "nichts voraus", "run": { "stdout": "0\n", "exitCode": 0 }, "expected": 0 },
+    { "name": "unbekannte Basis", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
+    { "name": "keine Zahl", "run": { "stdout": "zwei\n", "exitCode": 0 }, "expected": null },
+    { "name": "ohne git", "run": { "reason": "missing" }, "expected": null }
+  ],
+  "merged": [
+    { "name": "in der Basis enthalten", "run": { "stdout": "", "exitCode": 0 }, "expected": true },
+    { "name": "eigene Commits", "run": { "stdout": "", "exitCode": 1 }, "expected": false },
+    { "name": "unbekannter Branch", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
+    { "name": "Zeitlimit", "run": { "reason": "timeout" }, "expected": null }
+  ],
+  "currentBranches": [
+    { "name": "auf einem Branch", "run": { "stdout": "main\n", "exitCode": 0 }, "expected": "main" },
+    { "name": "Branch mit Schrägstrich", "run": { "stdout": "minimap/feat/01-a\n", "exitCode": 0 }, "expected": "minimap/feat/01-a" },
+    { "name": "ohne Branch (detached)", "run": { "stdout": "", "exitCode": 1 }, "expected": null },
+    { "name": "kein Repo", "run": { "stdout": "", "exitCode": 128 }, "expected": null },
+    { "name": "ohne git", "run": { "reason": "missing" }, "expected": null }
+  ],
+  "availability": [
+    {
+      "name": "vorhanden",
+      "version": { "stdout": "git version 2.48.1.windows.1\n", "exitCode": 0 },
+      "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
+      "expected": "present"
+    },
+    {
+      "name": "genau die Mindestversion",
+      "version": { "stdout": "git version 2.17.0\n", "exitCode": 0 },
+      "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
+      "expected": "present"
+    },
+    { "name": "git fehlt", "version": { "reason": "missing" }, "head": { "reason": "missing" }, "expected": "missing" },
+    {
+      "name": "git antwortet nicht",
+      "version": { "reason": "timeout" },
+      "head": { "reason": "missing" },
+      "expected": "missing"
+    },
+    {
+      "name": "macOS ohne Command Line Tools",
+      "version": { "stdout": "xcrun: error: invalid active developer path\n", "exitCode": 1 },
+      "head": { "stdout": "", "exitCode": 1 },
+      "expected": "missing"
+    },
+    {
+      "name": "zu alt",
+      "version": { "stdout": "git version 2.16.4\n", "exitCode": 0 },
+      "head": { "stdout": "d7d5b1d2bdd3804e9bdae2c103695137a670671a\n", "exitCode": 0 },
+      "expected": "too-old"
+    },
+    {
+      "name": "kein Repo",
+      "version": { "stdout": "git version 2.48.1.windows.1\n", "exitCode": 0 },
+      "head": { "stdout": "", "exitCode": 128 },
+      "expected": "no-repo"
+    },
+    {
+      "name": "Repo ohne Commit",
+      "version": { "stdout": "git version 2.48.1.windows.1\n", "exitCode": 0 },
+      "head": { "stdout": "", "exitCode": 1 },
+      "expected": "no-commits"
+    },
+    {
+      "name": "Prüfung des Repos lief nicht zu Ende",
+      "version": { "stdout": "git version 2.48.1.windows.1\n", "exitCode": 0 },
+      "head": { "reason": "failed" },
+      "expected": "missing"
+    }
+  ]
+}
