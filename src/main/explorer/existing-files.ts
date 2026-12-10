@@ -1,16 +1,51 @@
 /** Welche Einträge vorhandene Dateien der Umgebung sind, für Dateipfade im Terminal (terminal/55). */
-import type { AbsolutePath, EntryPath } from '../../shared/brands'
+import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { entryInside, type PathPlatform } from '../../shared/path-containment'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
+type Files = Pick<EnvironmentFiles, 'kind' | 'resolve'>
+
+/** Ob zwei Einträge dieselbe Stelle meinen, nur anders geschrieben; unter Linux nur gleich geschrieben. */
+function samePlace(asked: string, found: string, platform: PathPlatform): boolean {
+  const loose = (entry: string): string => (platform === 'posix' ? entry : entry.normalize('NFC').toLowerCase())
+  return loose(asked) === loose(found)
+}
+
 /**
- * Je Eintrag `true` nur für eine Datei in der Umgebung, auch über einen
- * Verweis, dessen Ziel darin liegt (`EnvironmentFiles.kind`). Ein Ordner, ein
- * fehlender Eintrag und jeder Grund des Ports sind `false`.
+ * Der Eintrag einer vorhandenen Datei in der Schreibung der Platte, sonst
+ * `null`. Einem Verweis am Ende folgt die Schreibung nicht (sein Ziel ist ein
+ * anderer Eintrag); führt ein Verweis in einem Ordner des Pfads woandershin,
+ * bleibt der Eintrag, wie er gefragt war.
+ */
+async function existingFile(
+  files: Files,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
+  platform: PathPlatform
+): Promise<EntryPath | null> {
+  if ((await files.kind(environmentPath, entry)) !== 'file') return null
+  const resolved = await files.resolve(environmentPath, entry)
+  if (resolved.kind !== 'entry') return null
+  const isLink = (await files.kind(environmentPath, entry, { follow: false })) === 'link'
+  const found = entryInside(environmentPath, isLink ? resolved.path : resolved.target, platform)
+  // Wie gefragt, nur mit aufgelöstem `.` und `..`.
+  const asked = entryInside(environmentPath, `${environmentPath}/${entry}`, platform)
+  if (!asked) return null
+  return entryPath(found !== undefined && samePlace(asked, found, platform) ? found : asked)
+}
+
+/**
+ * Je Eintrag der Eintrag einer Datei in der Umgebung, so geschrieben wie auf
+ * der Platte (`Src/Foo.ts` wird unter Windows `src/foo.ts`, damit dieselbe
+ * Datei nicht in zwei Feldern aufgeht), auch über einen Verweis, dessen Ziel
+ * darin liegt (`EnvironmentFiles.kind`). Ein Ordner, ein fehlender Eintrag
+ * und jeder Grund des Ports sind `null`.
  */
 export function existingFiles(
-  files: Pick<EnvironmentFiles, 'kind'>,
+  files: Files,
   environmentPath: AbsolutePath,
-  entries: readonly EntryPath[]
-): Promise<boolean[]> {
-  return Promise.all(entries.map(async (entry) => (await files.kind(environmentPath, entry)) === 'file'))
+  entries: readonly EntryPath[],
+  platform: PathPlatform
+): Promise<(EntryPath | null)[]> {
+  return Promise.all(entries.map((entry) => existingFile(files, environmentPath, entry, platform)))
 }

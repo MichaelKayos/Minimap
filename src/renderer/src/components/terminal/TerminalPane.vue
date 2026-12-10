@@ -75,7 +75,7 @@ const fileLinks: FileLinkSetup = {
     if (!props.fullscreen || !root) return undefined
     return { root, cwd: store.known(props.sessionId)?.cwd, platform: pathPlatformFor(api.host.id) }
   },
-  exists: (entries) => api.explorer.filesExist(entries),
+  existing: (entries) => api.explorer.existingFiles(entries),
   open: openFile
 }
 

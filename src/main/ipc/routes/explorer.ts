@@ -11,6 +11,7 @@ import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
+import { pathPlatformFor } from '../../../shared/path-containment'
 import { environmentPathIn } from './window'
 
 /** Was die Routen des Explorers brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -56,10 +57,12 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         { canInsert, insertTitle, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
-    // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `false`, kein Fehler.
-    filesExist: async (entries, sender) => {
+    // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `null`, kein Fehler.
+    existingFiles: async (entries, sender) => {
       const environment = registry.environmentOf(sender)
-      return environment ? existingFiles(files, environment.path, entries) : entries.map(() => false)
+      return environment
+        ? existingFiles(files, environment.path, entries, pathPlatformFor(parts.host))
+        : entries.map(() => null)
     },
     delete: ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, {

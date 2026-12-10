@@ -36,13 +36,19 @@ function bufferOf(...rows: (string | { text: string; wrapped: true })[]): Buffer
 
 const context: PathContext = { root: '/app', cwd: '/app/web', platform: 'posix' }
 
-/** Die Links mit Dateien im Speicher: `files` sind die vorhandenen Einträge. */
+/**
+ * Die Links mit Dateien im Speicher: `files` sind die vorhandenen Einträge.
+ * Wie unter Windows findet die Anfrage sie auch in anderer Schreibung und
+ * antwortet mit der Schreibung der Platte.
+ */
 function setupWith(buffer: BufferReader, files: string[], overrides: Partial<FileLinkSetup> = {}) {
-  const existing = new Set(files)
-  const exists = vi.fn(async (entries: EntryPath[]) => entries.map((entry) => existing.has(entry)))
+  const present = new Set(files)
+  const onDisk = (entry: EntryPath): EntryPath | null =>
+    ([...present].find((file) => file.toLowerCase() === entry.toLowerCase()) as EntryPath | undefined) ?? null
+  const existing = vi.fn(async (entries: EntryPath[]) => entries.map(onDisk))
   const open = vi.fn()
-  const setup: FileLinkSetup = { buffer: () => buffer, context: () => context, exists, open, ...overrides }
-  return { setup, exists, open, existing }
+  const setup: FileLinkSetup = { buffer: () => buffer, context: () => context, existing, open, ...overrides }
+  return { setup, existing, open, present }
 }
 
 function linksOf(setup: FileLinkSetup, y: number): Promise<ILink[] | undefined> {
@@ -68,13 +74,13 @@ describe('joinedLine', () => {
 
 describe('fileLinkProvider', () => {
   it('macht nur aus vorhandenen Dateien Links, mit einer Anfrage für die ganze Zeile', async () => {
-    const { setup, exists } = setupWith(bufferOf('Update(src/a.ts) und src/weg.ts und src'), ['src/a.ts', 'src'])
+    const { setup, existing } = setupWith(bufferOf('Update(src/a.ts) und src/weg.ts und src'), ['src/a.ts', 'src'])
     const links = await linksOf(setup, 1)
     expect(links?.map(({ text, range }) => ({ text, range }))).toEqual([
       { text: 'src/a.ts', range: { start: { x: 8, y: 1 }, end: { x: 15, y: 1 } } }
     ])
     expect(links?.[0]?.decorations).toEqual({ underline: true, pointerCursor: true })
-    expect(exists).toHaveBeenCalledExactlyOnceWith(['web/src/a.ts', 'src/a.ts', 'web/src/weg.ts', 'src/weg.ts'])
+    expect(existing).toHaveBeenCalledExactlyOnceWith(['web/src/a.ts', 'src/a.ts', 'web/src/weg.ts', 'src/weg.ts'])
   })
 
   it('nimmt die Datei im Arbeitsordner vor der in der Wurzel', async () => {
@@ -105,31 +111,39 @@ describe('fileLinkProvider', () => {
   it('fragt nicht, wenn die Zeile keinen Kandidaten hat oder keine Links gelten', async () => {
     const plain = setupWith(bufferOf('nichts hier, e.g. v1.2'), [])
     expect(await linksOf(plain.setup, 1)).toBeUndefined()
-    expect(plain.exists).not.toHaveBeenCalled()
+    expect(plain.existing).not.toHaveBeenCalled()
     const tile = setupWith(bufferOf('src/a.ts'), ['src/a.ts'], { context: () => undefined })
     expect(await linksOf(tile.setup, 1)).toBeUndefined()
-    expect(tile.exists).not.toHaveBeenCalled()
+    expect(tile.existing).not.toHaveBeenCalled()
   })
 
   it('macht keinen Link aus einem Pfad außerhalb der Umgebung', async () => {
-    const { setup, exists } = setupWith(bufferOf('/etc/hosts ../../x.ts /app-2/a.ts'), [])
+    const { setup, existing } = setupWith(bufferOf('/etc/hosts ../../x.ts /app-2/a.ts'), [])
     expect(await linksOf(setup, 1)).toBeUndefined()
-    expect(exists).not.toHaveBeenCalled()
+    expect(existing).not.toHaveBeenCalled()
   })
 
   it('zeigt keine Links, wenn die Anfrage scheitert', async () => {
-    const { setup } = setupWith(bufferOf('src/a.ts'), [], { exists: () => Promise.reject(new Error('weg')) })
+    const { setup } = setupWith(bufferOf('src/a.ts'), [], { existing: () => Promise.reject(new Error('weg')) })
     expect(await linksOf(setup, 1)).toBeUndefined()
   })
 
   it('prüft beim Klick noch einmal: Ist die Datei weg, geschieht nichts', async () => {
-    const { setup, open, existing, exists } = setupWith(bufferOf('src/a.ts'), ['src/a.ts'])
+    const { setup, open, present, existing } = setupWith(bufferOf('src/a.ts'), ['src/a.ts'])
     const [link] = (await linksOf(setup, 1)) ?? []
-    existing.clear()
+    present.clear()
     link?.activate(new MouseEvent('click'), link.text)
     await settle()
-    expect(exists).toHaveBeenLastCalledWith(['src/a.ts'])
+    expect(existing).toHaveBeenLastCalledWith(['src/a.ts'])
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('öffnet die Datei in der Schreibung der Platte: Src/A.ts geht ins Feld von src/a.ts', async () => {
+    const { setup, open } = setupWith(bufferOf('/app/Src/A.ts:3'), ['src/a.ts'])
+    const [link] = (await linksOf(setup, 1)) ?? []
+    link?.activate(new MouseEvent('click'), link.text)
+    await settle()
+    expect(open).toHaveBeenCalledExactlyOnceWith({ entry: 'src/a.ts', position: { line: 3 } })
   })
 
   it('öffnet nichts, wenn die Links beim Klick nicht mehr gelten', async () => {
@@ -153,9 +167,9 @@ describe('openFileUri', () => {
   })
 
   it('tut nichts außerhalb der Umgebung und ohne Datei', async () => {
-    const { setup, open, exists } = setupWith(bufferOf(''), [])
+    const { setup, open, existing } = setupWith(bufferOf(''), [])
     await openFileUri(setup, 'file:///etc/hosts')
-    expect(exists).not.toHaveBeenCalled()
+    expect(existing).not.toHaveBeenCalled()
     await openFileUri(setup, 'file:///app/fehlt.md')
     expect(open).not.toHaveBeenCalled()
   })

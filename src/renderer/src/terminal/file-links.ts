@@ -76,16 +76,19 @@ export interface FileLinkSetup {
   buffer(): BufferReader
   /** Wogegen Pfade gelten. `undefined`: keine Links, etwa in der Kachel oder ohne Umgebung. */
   context(): PathContext | undefined
-  /** Je Eintrag, ob er eine Datei der Umgebung ist (`explorer.filesExist`). */
-  exists(entries: EntryPath[]): Promise<boolean[]>
+  /** Je Eintrag der Eintrag der Datei, wie er auf der Platte steht, sonst `null` (`explorer.existingFiles`). */
+  existing(entries: EntryPath[]): Promise<(EntryPath | null)[]>
   open(link: FileLink): void
 }
 
-/** Öffnet die Datei, wenn sie jetzt noch da ist und die Links noch gelten; sonst geschieht nichts. */
+/**
+ * Öffnet die Datei, wenn sie jetzt noch da ist und die Links noch gelten,
+ * unter dem Eintrag, wie er auf der Platte steht; sonst geschieht nichts.
+ */
 async function openIfFile(setup: FileLinkSetup, link: FileLink): Promise<void> {
   if (!setup.context()) return
-  const [isFile] = await setup.exists([link.entry]).catch(() => [false])
-  if (isFile && setup.context()) setup.open(link)
+  const [entry] = await setup.existing([link.entry]).catch(() => [null])
+  if (entry && setup.context()) setup.open({ ...link, entry })
 }
 
 /** Eine Adresse `file://` aus einem Link des Programms (OSC 8): nach derselben Regel, sonst nichts. */
@@ -118,7 +121,7 @@ async function linksAt(setup: FileLinkSetup, y: number): Promise<ILink[] | undef
   const found = foundAt(line, y, context)
   const asked = [...new Set(found.flatMap(({ entries }) => entries))].slice(0, MAX_CHECKED_FILES)
   if (!asked.length) return undefined
-  const answers = await setup.exists(asked)
+  const answers = await setup.existing(asked)
   const files = new Set(asked.filter((_, index) => answers[index]))
   const links = found.flatMap(({ candidate, range, entries }): ILink[] => {
     const entry = entries.find((each) => files.has(each))

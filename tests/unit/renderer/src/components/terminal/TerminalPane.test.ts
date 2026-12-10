@@ -181,7 +181,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
   /** Ein Terminal der Session `a` in der Umgebung `C:\\umgebung` (Windows); `files` sind die vorhandenen Dateien. */
   async function mounted(fullscreen: boolean, files: string[] = ['src/foo.ts']) {
     const api = createFakeApi()
-    api.answer(explorer.filesExist, (entries) => entries.map((entry) => files.includes(entry)))
+    api.answer(explorer.existingFiles, (entries) => entries.map((entry) => (files.includes(entry) ? entry : null)))
     const result = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen }, attach: true, api })
     useEnvironmentStore().environment = { name: 'umgebung', path: 'C:\\umgebung' }
     const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
@@ -240,7 +240,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     expect(await linksAt(1)).toBeUndefined()
     await terminal.init.linkHandler!.activate(click, 'file:///C:/umgebung/src/foo.ts', range)
     await flushPromises()
-    expect(api.explorer.filesExist).not.toHaveBeenCalled()
+    expect(api.explorer.existingFiles).not.toHaveBeenCalled()
     expect(showFile).not.toHaveBeenCalled()
     wrapper.unmount()
   })
