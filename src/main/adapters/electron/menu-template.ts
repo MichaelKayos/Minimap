@@ -161,6 +161,11 @@ export function menuTemplate(
   }
   // Unter macOS steht „Über Minimap“ im App-Menü (`visible` im Register).
   const help: MenuItemConstructorOptions = { role: 'help', label: m.help.label, submenu: joined(sectionsOf('help')) }
+  // Vor „Fenster“ und „Hilfe“: unter macOS bleiben diese beiden am Ende der Leiste, auf den anderen Systemen gleich.
+  const diagnostics: MenuItemConstructorOptions = {
+    label: m.diagnostics.label,
+    submenu: joined(sectionsOf('diagnostics'))
+  }
   const window: MenuItemConstructorOptions = {
     role: 'windowMenu',
     label: m.window.label,
@@ -175,5 +180,5 @@ export function menuTemplate(
         : [])
     ]
   }
-  return [...(mac ? [appMenu] : []), file, edit, view, go, window, help]
+  return [...(mac ? [appMenu] : []), file, edit, view, go, diagnostics, window, help]
 }

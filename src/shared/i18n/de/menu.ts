@@ -75,6 +75,7 @@ export const menu = {
     logFolder: 'Protokoll-Ordner öffnen'
   },
   diagnostics: {
+    label: 'Diagnose',
     start: 'Performance-Aufzeichnung starten',
     stop: 'Aufzeichnung speichern',
     openFolder: 'Diagnoseordner öffnen',
