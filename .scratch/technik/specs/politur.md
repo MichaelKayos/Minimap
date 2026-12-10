@@ -454,6 +454,8 @@ Bezug: Review 7. **Was:** `SessionId`, `AttachId`, `EntryPath` (relativ zur Umge
 - [ ] `sessionId: string` kommt in `src` nicht mehr vor, außer an den Stellen, die eine Marke erzeugen.
 - [ ] Kein neues `as` für Marken außerhalb der erzeugenden Funktionen.
 
+**Geprüft am 10. Dezember 2026: Effect** ([Bewertung](../research/effect-bewertung.md)). Keine Bibliothek; drei Ideen ohne Abhängigkeit als Kandidaten für den Neuzuschnitt: (A) Ratsche für die alten Ergebnisformen, `remoteFailure` mit Valibot; (B) ein Besitz-Primitiv `createScope` für Lebenszyklus und Fensterbereich, nur wenn ein Paket die Dateien ohnehin berührt; (C) 3.8 auf Vues `effectScope`/`onScopeDispose`.
+
 ## Welle 3 (Ausblick): Oberfläche: eine Liste statt vieler
 
 Vorlauf, allein und zuerst: 3.10 (Umzüge) und der Alias aus 3.11, weil sie fast jede Datei berühren. Danach nebeneinander, soweit die Tabelle es erlaubt.
