@@ -10,9 +10,9 @@ import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../shell/readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from './epic-field'
+import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
-import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from './feature-dialogs'
+import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from '../../workflow/feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()

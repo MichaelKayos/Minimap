@@ -13,7 +13,8 @@ import { useCreateStart } from '../../composables/use-create-start'
 import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../shell/readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../frame/AppIcon.vue'
 import {
   createProblem,
@@ -22,7 +23,7 @@ import {
   startedTyping,
   submitLabelKind,
   ticketResultPath
-} from './new-ticket-form'
+} from '../../workflow/new-ticket-form'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'

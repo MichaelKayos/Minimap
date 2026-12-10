@@ -15,7 +15,7 @@ import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { ticketImageOf } from '../../workflow/workflow-images'
 import AppIcon from '../frame/AppIcon.vue'
-import { carriesFiles, focusAfterRemove, pastedImages } from './ticket-images'
+import { carriesFiles, focusAfterRemove, pastedImages } from '../../workflow/ticket-images'
 
 export interface NewTicketImage {
   key: number

@@ -12,10 +12,11 @@ import { firstTickets, type PromptSubject } from '../../../../shared/workflow/pr
 import { useCreateStart } from '../../composables/use-create-start'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../shell/readable-error'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../frame/AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
-import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from './epic-field'
+import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
 import {
   canCreateFeature,
@@ -27,7 +28,7 @@ import {
   shownSlug as slugOf,
   slugProblemOf,
   typedAnything
-} from './new-feature-form'
+} from '../../workflow/new-feature-form'
 import StartSessionToggle from './StartSessionToggle.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'

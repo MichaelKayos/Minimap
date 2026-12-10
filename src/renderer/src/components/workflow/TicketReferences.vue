@@ -16,7 +16,7 @@ import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import FileSearch from '../explorer/FileSearch.vue'
-import { referenceToAdd } from './ticket-view'
+import { referenceToAdd } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
 /** Ob die Dateisuche offen ist: Esc gehört dann ihr, nicht den Details. */

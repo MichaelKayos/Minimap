@@ -6,7 +6,8 @@
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../frame/AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'

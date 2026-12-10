@@ -40,7 +40,7 @@ import {
   shownFeatures,
   sunsetCount as sunsetCountOf,
   visibleFeatures
-} from './feature-list'
+} from '../../workflow/feature-list'
 import FeatureFilters from './FeatureFilters.vue'
 import FeatureListEmpty from './FeatureListEmpty.vue'
 import FeatureProblems from './FeatureProblems.vue'

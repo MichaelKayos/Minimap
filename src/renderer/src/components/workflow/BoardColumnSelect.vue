@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import { columnChoices } from './board-view'
+import { columnChoices } from '../../workflow/board-view'
 
 const props = defineProps<{ ticket: Ticket; column: string }>()
 const workflow = useWorkflowStore()

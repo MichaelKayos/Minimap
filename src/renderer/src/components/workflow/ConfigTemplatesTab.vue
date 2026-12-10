@@ -44,8 +44,8 @@ import {
   toggleEntry,
   type SeedChoice,
   type TemplateDraft
-} from './template-form'
-import { filePathOf } from './template-picker'
+} from '../../workflow/template-form'
+import { filePathOf } from '../../workflow/template-picker'
 import {
   canSaveDraft,
   draftToOpen,
@@ -58,7 +58,7 @@ import {
   seedCounts,
   shadowKind,
   withTarget
-} from './template-tab'
+} from '../../workflow/template-tab'
 import TemplateEntryRow from './TemplateEntryRow.vue'
 import TemplateFileRow from './TemplateFileRow.vue'
 import TemplateInvalidFiles from './TemplateInvalidFiles.vue'

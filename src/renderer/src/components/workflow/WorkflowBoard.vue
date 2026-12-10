@@ -31,7 +31,7 @@ import {
   listRows,
   moveRefusalText,
   type Attention
-} from './board-view'
+} from '../../workflow/board-view'
 
 const workflow = useWorkflowStore()
 const t = useMessages()

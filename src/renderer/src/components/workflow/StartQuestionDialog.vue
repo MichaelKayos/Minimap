@@ -12,7 +12,7 @@ import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import { questionId, questionSession } from './start-question'
+import { questionId, questionSession } from '../../workflow/start-question'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ question: StartQuestion }>()

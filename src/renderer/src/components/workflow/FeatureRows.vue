@@ -16,7 +16,7 @@ import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import ContextMenu from '../frame/ContextMenu.vue'
-import { NO_STATS, type FeatureStats } from './feature-list'
+import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
 import FeatureRow from './FeatureRow.vue'
 
 const props = defineProps<{

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Die Beschreibung eines Tickets unter dem Titel, auf der Karte in einer Zeile, ohne Markdown-Zeichen. */
 import { computed } from 'vue'
-import { plainDescription } from './board-view'
+import { plainDescription } from '../../workflow/board-view'
 
 const props = defineProps<{ text: string }>()
 const plain = computed(() => plainDescription(props.text))

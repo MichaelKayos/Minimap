@@ -13,8 +13,8 @@ import { shortcutsFor } from '../../shell/shortcuts'
 import { useWorkflowStore } from '../../stores/workflow'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../frame/AppIcon.vue'
-import { useTicketNextStep } from './ticket-next-step'
-import { archiveNeedsConfirmation } from './ticket-view'
+import { useTicketNextStep } from '../../composables/use-ticket-next-step'
+import { archiveNeedsConfirmation } from '../../workflow/ticket-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()

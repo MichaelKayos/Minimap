@@ -9,7 +9,7 @@ import type { Feature } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import type { FeatureStats } from './feature-list'
+import type { FeatureStats } from '../../workflow/feature-list'
 
 /** `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). */
 const props = defineProps<{ feature: Feature; stats: FeatureStats; epic?: string | undefined }>()

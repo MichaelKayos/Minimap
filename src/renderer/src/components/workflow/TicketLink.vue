@@ -10,7 +10,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'
-import { featureTitle as titleOf, sessionTicket } from './ticket-view'
+import { featureTitle as titleOf, sessionTicket } from '../../workflow/ticket-view'
 
 const props = defineProps<{ sessionId: string | undefined }>()
 

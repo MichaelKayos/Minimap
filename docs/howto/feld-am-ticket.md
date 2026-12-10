@@ -9,7 +9,7 @@ Beispiele: `sunsetFrom` aus dem Frontmatter `sunset_from` (vorhandene Stelle: Ty
 1. Typ: Feld in `Ticket` in `src/shared/workflow/model.ts`.
 2. Leser: `readTicket` in `src/shared/workflow/markdown.ts`, aus dem Frontmatter mit `field('schluessel')`, alte Form im Text mit `legacyField`.
 3. Vertrag: Feld im Schema `ticket` in `src/shared/contract/workflow.ts`. Fehlt es, meldet der Übersetzer es über `schemaOf<PublishedWorkflowSnapshot>`.
-4. Anzeige: die Komponente unter `src/renderer/src/components/workflow/`, etwa `src/renderer/src/components/workflow/TicketState.vue`; Logik dazu in die `.ts` daneben (etwa `src/renderer/src/components/workflow/ticket-state.ts`).
+4. Anzeige: die Komponente unter `src/renderer/src/components/workflow/`, etwa `src/renderer/src/components/workflow/TicketState.vue`; Logik dazu in die `.ts` daneben (etwa `src/renderer/src/workflow/ticket-state.ts`).
 5. Texte: `src/shared/i18n/de/workflow.ts` und `src/shared/i18n/en/workflow.ts`.
 6. Soll das Feld in den Prompt einer Session: `src/shared/workflow/prompt.ts`.
 

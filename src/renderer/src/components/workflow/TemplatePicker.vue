@@ -28,7 +28,8 @@ import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../frame/AppIcon.vue'
 import {
   closesPicker,
@@ -46,7 +47,7 @@ import {
   withEdit,
   withoutEdit,
   type TemplateChip
-} from './template-picker'
+} from '../../workflow/template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{

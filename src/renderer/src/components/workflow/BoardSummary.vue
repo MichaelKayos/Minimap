@@ -8,7 +8,11 @@ import type { countTickets } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import { attentionItems as attentionItemsOf, closedHidden as closedHiddenOf, type Attention } from './board-view'
+import {
+  attentionItems as attentionItemsOf,
+  closedHidden as closedHiddenOf,
+  type Attention
+} from '../../workflow/board-view'
 
 const props = defineProps<{
   attention: Attention | undefined

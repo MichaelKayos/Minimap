@@ -15,7 +15,7 @@ import { nextTick, ref, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import type { TemplateChoice } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../frame/AppIcon.vue'
 import TemplatePicker from './TemplatePicker.vue'
 
