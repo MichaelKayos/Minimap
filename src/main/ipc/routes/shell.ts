@@ -14,7 +14,14 @@ interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
   terminals: Pick<
     Terminals,
-    'openShell' | 'writeShell' | 'resizeShell' | 'ackShell' | 'shellPrograms' | 'shellsOf' | 'forgetShell'
+    | 'openShell'
+    | 'writeShell'
+    | 'resizeShell'
+    | 'ackShell'
+    | 'shellPrograms'
+    | 'shellsOf'
+    | 'forgetShell'
+    | 'closeShell'
   >
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
@@ -58,6 +65,7 @@ export function routeShell(
     },
     kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
     forget: ({ shellId }, sender) => terminals.forgetShell(sender, shellId),
+    close: ({ shellId }, sender) => terminals.closeShell(sender, shellId),
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),
     resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size),
     ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars),

@@ -60,6 +60,11 @@ export const shell = {
   }),
   /** Das Fenster braucht die beendete Shell nicht mehr (etwa nach „Schließen“, terminal/43). */
   forget: message('shell.forget', { in: v.object({ shellId }), reads: true }),
+  /**
+   * Das Fenster schließt die Shell (terminal/43): Eine offene endet mit allem,
+   * was in ihr läuft, ohne `exit` zu melden; eine beendete vergisst es wie mit `forget`.
+   */
+  close: message('shell.close', { in: v.object({ shellId }), reads: true }),
   write: message('shell.write', { in: v.object({ shellId, data: terminalText }), reads: true }),
   resize: message('shell.resize', { in: v.object({ shellId, size }), reads: true }),
   /** Das Terminal hat so viele Zeichen von `data` verarbeitet (Flusskontrolle, `output-flow.ts`). */

@@ -709,6 +709,14 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })
     },
     /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
+    /**
+     * Das Fenster schließt seine Shell (terminal/43): Eine offene endet wie beim
+     * Schließen des Fensters, mit ihrem ganzen Prozessbaum (Zusage am PTY-Port,
+     * ADR 0018); ihr Ende meldet niemandem etwas. Eine beendete fällt heraus.
+     */
+    closeShell(owner: Page, shellId: string): void {
+      dispatchTerminal({ type: 'shell-close', owner: owner.id, shellId })
+    },
     writeShell(owner: Page, shellId: string, data: string): void {
       dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
     },

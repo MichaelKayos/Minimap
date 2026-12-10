@@ -789,6 +789,43 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
     expect(terminals.pendingTerminalExits()).toHaveLength(before)
   })
+  it('Schließen (terminal/43): hangup an die offene Shell, nur aus ihrem Fenster; ihr Ende meldet niemandem etwas, das Beenden der App wartet darauf', async () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'k', ptys.port)
+    const shell = ptys.last()
+    shell.start()
+    await settle()
+    const before = terminals.pendingTerminalExits().length
+    terminals.closeShell(page(), 'k')
+    expect(shell.kills).toEqual([])
+    terminals.closeShell(owner, 'k')
+    // Den ganzen Prozessbaum beendet der Adapter ab diesem ersten Kill (ADR 0018, terminal/25).
+    expect(shell.kills).toEqual(['hangup'])
+    const pending = terminals.pendingTerminalExits()
+    expect(pending).toHaveLength(before + 1)
+    terminals.writeShell(owner, 'k', 'ls\r')
+    expect(shell.written).toEqual([])
+    shell.exit({ killed: true })
+    await expect(pending.at(-1)).resolves.toBeUndefined()
+    expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
+    expect(terminals.shellsOf(owner)).toEqual([])
+  })
+
+  it('Schließen einer beendeten Shell vergisst sie, ohne Kill; dieselbe Nummer startet danach neu (terminal/43)', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'l', ptys.port)
+    const shell = ptys.last()
+    shell.exit({ code: 1 })
+    expect(terminals.shellsOf(owner)).toEqual([{ shellId: 'l', shell: 'zsh', folder: '/projekt', ended: true }])
+    terminals.closeShell(owner, 'l')
+    expect(shell.kills).toEqual([])
+    expect(terminals.shellsOf(owner)).toEqual([])
+    openShell(owner, 'l', ptys.port)
+    expect(ptys.spawned).toHaveLength(2)
+  })
+
   it('nach dem Schließen oder Absturz startet dieselbe Nummer eine neue Shell; die alte spricht nicht mehr hinein', async () => {
     const ptys = fakePtyPort()
     const owner = page()
