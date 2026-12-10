@@ -2,7 +2,9 @@
  * Fenster-Bereich: alles, was eine Seite im Hauptprozess belegt, etwa
  * Terminals, Datei-Wächter, die Vorschau und die Dateiliste der Suche. Ist die
  * Seite weg, weil das Fenster schließt, neu lädt oder abstürzt, endet ihr
- * Bereich und mit ihm alles darin. Lädt sie neu, beginnt ein neuer Bereich.
+ * Bereich und mit ihm alles darin. Lädt sie neu, beginnt ein neuer Bereich;
+ * was das Neuladen überstehen soll (die Shells, terminal/48), liest am Ende
+ * `reloading` und hängt sich an den neuen.
  */
 
 import type { Disposable } from '../ports/disposable'
@@ -14,6 +16,20 @@ import { Scope, type ParentScope } from '../lifecycle'
 export class WindowScope extends Scope {
   constructor(log: (operation: string, error: unknown) => void, parent?: ParentScope) {
     super({ error: log }, 'Fenster-Bereich beenden', parent)
+  }
+
+  private reloaded = false
+
+  /** Der Bereich endet, weil seine Seite neu lädt, nicht weil das Fenster schließt oder abstürzt. */
+  get reloading(): boolean {
+    return this.reloaded
+  }
+
+  /** Endet, weil die Seite neu lädt (`reloading`). */
+  reload(): void {
+    if (!this.alive) return
+    this.reloaded = true
+    this.dispose()
   }
 }
 
@@ -51,7 +67,8 @@ interface ScopedApp {
 export interface WindowScopes extends Disposable {
   /** Der Bereich der Seite, wie sie gerade ist. */
   scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope
-  endScopeOf(page: Pick<Page, 'id'>): void
+  /** `reload`: Die Seite lädt neu (`WindowScope.reloading`). */
+  endScopeOf(page: Pick<Page, 'id'>, how?: 'reload'): void
   /**
    * Eine eigene Grenze je Seite (etwa Links je Fenster); sie endet mit dem
    * Bereich der Seite und zählt nach dem Neuladen von vorn.
@@ -86,9 +103,12 @@ export function createWindowScopes(
     return scope
   }
 
-  function endScopeOf(page: Pick<Page, 'id'>): void {
-    scopes.get(page.id)?.dispose()
+  /** Erst austragen, dann beenden: Wer beim Ende schon den neuen Bereich braucht, bekommt ihn (terminal/48). */
+  function endScopeOf(page: Pick<Page, 'id'>, how?: 'reload'): void {
+    const scope = scopes.get(page.id)
     scopes.delete(page.id)
+    if (how === 'reload') scope?.reload()
+    else scope?.dispose()
   }
 
   return {
@@ -104,8 +124,9 @@ export function createWindowScopes(
         page.on('destroyed', end)
         page.on('render-process-gone', end)
         // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
-        // bei einer Navigation, die das Fenster gleich verhindert.
-        page.on('did-navigate', end)
+        // bei einer Navigation, die das Fenster gleich verhindert. Nach einem Absturz
+        // ist der Bereich schon zu Ende; das Neuladen danach findet keinen mehr.
+        page.on('did-navigate', () => endScopeOf(page, 'reload'))
       })
     },
     dispose() {

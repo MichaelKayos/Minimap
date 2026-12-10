@@ -33,7 +33,8 @@ interface TreeCase {
 }
 
 const WAIT_MS = 10_000
-const SETTLE_MS = 300
+/** Länger als die Sekunde bis zum SIGKILL an die Sitzung (terminal/54). */
+const SETTLE_MS = 1_500
 const SYSTEM_PATH = '/usr/bin:/bin'
 const log = { error: () => {}, info: () => {} }
 
@@ -130,7 +131,7 @@ async function measure(test: TreeCase, shellPath: string): Promise<void> {
   }
   let pids: Record<string, number> = {}
   try {
-    const pty = unixPty(log).spawn({ file, args: [...args], cwd: root, env, cols: 80, rows: 24 })
+    const pty = unixPty(log).spawn({ file, args: [...args], cwd: root, env, cols: 80, rows: 24, tree: 'descendants' })
     let output = ''
     const exits: PtyExit[] = []
     pty.onData((text) => (output += text))

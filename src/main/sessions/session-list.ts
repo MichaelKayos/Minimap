@@ -8,7 +8,7 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
@@ -88,7 +88,7 @@ const sessionsInside = (
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
 export function isSessionInside(
   environmentPath: AbsolutePath,
-  sessionId: string,
+  sessionId: SessionId,
   all: LocatedSession[],
   activity: ActivityWatch
 ): boolean {
@@ -101,16 +101,16 @@ export function isSessionInside(
  * Darum gilt jede Runde als fortgesetzt in der nächsten, nach ihrem Start.
  */
 function clearedRounds(
-  jobRounds: Map<string, string[]>,
+  jobRounds: Map<string, SessionId[]>,
   all: LocatedSession[],
   transcripts: TranscriptIndex
-): Map<string, string> {
+): Map<SessionId, SessionId> {
   const byId = new Map(all.map((info) => [info.sessionId, info]))
-  const startOf = (sessionId: string): number => {
+  const startOf = (sessionId: SessionId): number => {
     const info = byId.get(sessionId)
     return info?.createdAt ?? info?.lastModified ?? transcripts.modifiedAt(sessionId) ?? 0
   }
-  const links = new Map<string, string>()
+  const links = new Map<SessionId, SessionId>()
   for (const rounds of jobRounds.values()) {
     rounds.sort((a, b) => startOf(a) - startOf(b) || a.localeCompare(b))
     rounds.slice(0, -1).forEach((sessionId, index) => links.set(sessionId, rounds[index + 1]!))
@@ -120,7 +120,7 @@ function clearedRounds(
 
 interface CurrentSessions {
   sessions: LocatedSession[]
-  predecessors: Map<string, string[]>
+  predecessors: Map<SessionId, SessionId[]>
 }
 
 /** Die Sessions der Umgebung ohne die IDs, unter denen sie früher liefen. */
@@ -134,7 +134,7 @@ async function currentSessions(
   const shown = inside.map((info) => info.sessionId)
   const neighbours = transcripts.neighboursOf(shown)
   /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
-  const jobRounds = new Map<string, string[]>()
+  const jobRounds = new Map<string, SessionId[]>()
   const links = await Promise.all(
     [...new Set([...shown, ...neighbours])].map(async (sessionId) => {
       const [{ continuedIn, background }, clearedFrom] = await Promise.all([
@@ -179,7 +179,7 @@ export async function overviewOf(
 
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
 async function summaryOfIds(
-  ids: string[],
+  ids: SessionId[],
   transcripts: TranscriptIndex
 ): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
@@ -204,7 +204,7 @@ export async function sessionsOf(
   startedFrom?: StartedFromSource
 ): Promise<Session[]> {
   const current = await currentSessions(environmentPath, all, transcripts, activity)
-  const idsOf = (sessionId: string): string[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
+  const idsOf = (sessionId: SessionId): SessionId[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
   const sorted = sortByStart(
     current.sessions,

@@ -36,6 +36,7 @@ import { pageOf } from '../frame/pages'
 import type { View } from '../frame/view-history'
 import { sideFor } from '../sessions/split-view'
 import { useLeaveGuardsStore } from './leave-guards'
+import type { SessionId } from '../../../shared/brands'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {
@@ -217,7 +218,7 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Das Feld mit der Session, als Terminal oder Leseansicht. */
-  function paneOfSession(sessionId: string): PaneId | undefined {
+  function paneOfSession(sessionId: SessionId): PaneId | undefined {
     return layout.value && findSessionPane(layout.value, sessionId)?.id
   }
 
@@ -236,12 +237,12 @@ export const useViewStore = defineStore('view', () => {
   )
 
   /** Das Feld mit dem Terminal der Session. */
-  function paneOfTerminal(sessionId: string): PaneId | undefined {
+  function paneOfTerminal(sessionId: SessionId): PaneId | undefined {
     return panes.value.find(({ content }) => terminalOf(content) === sessionId)?.id
   }
 
   /** Ob das Terminal der Session die Tastatur bekommt: wenn es im aktiven Feld steht. */
-  function hasKeys(sessionId: string): boolean {
+  function hasKeys(sessionId: SessionId): boolean {
     const pane = paneOfTerminal(sessionId)
     return pane !== undefined && pane === activePane.value
   }
@@ -339,10 +340,18 @@ export const useViewStore = defineStore('view', () => {
     void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
   }
 
-  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
-  function splitAt(target: DropTarget, content: Content): void {
+  /**
+   * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
+   * äußeren Rand, mit `content` oder leer (terminal/56). Es wird aktiv. Gibt
+   * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
+   * offene Anordnung, oder `content` stand schon in einem Feld).
+   */
+  function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
+    const before = new Set(panes.value.map(({ id }) => id))
     if (target.pane === 'root') void navigate({ type: 'splitRoot', edge: target.edge, content })
     else void navigate({ type: 'split', pane: target.pane, edge: target.edge, content })
+    const pane = activePane.value
+    return pane !== undefined && !before.has(pane) ? pane : undefined
   }
 
   /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
@@ -375,7 +384,8 @@ export const useViewStore = defineStore('view', () => {
     view: computed(() => view.value),
     navigate,
     onNavigated,
-    restorations,
+    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    restorations: computed(() => restorations.value),
     layout,
     /** Nur zum Lesen: Die behaltene Anordnung ändern `navigate`, `refreshParked` und `offerRemembered`. */
     parked: computed(() => parked.value),
@@ -398,7 +408,8 @@ export const useViewStore = defineStore('view', () => {
     page,
     workflowView,
     epic,
-    hovering,
+    /** Nur zum Lesen: Ändern geht über `hover`. */
+    hovering: computed(() => hovering.value),
     contentOf,
     paneOfSession,
     paneOfFile,
@@ -416,10 +427,12 @@ export const useViewStore = defineStore('view', () => {
     closeDeletedFiles,
     side,
     measured,
-    maximized,
+    /** Nur zum Lesen: Ändern gehen `toggleMaximized` und `restore`. */
+    maximized: computed(() => maximized.value),
     toggleMaximized,
     restore,
-    dividerMoving,
+    /** Nur zum Lesen: Ändern geht über `setDividerMoving`. */
+    dividerMoving: computed(() => dividerMoving.value),
     moveDivider,
     takeShares,
     setDividerMoving,

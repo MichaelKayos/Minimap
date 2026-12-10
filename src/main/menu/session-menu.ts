@@ -8,6 +8,7 @@ import { publish } from '../page/publish'
 import type { MenuHost, PopupEntry } from '../ports/menu-host'
 import type { Page } from '../ports/page'
 import type { SessionMenuChoice, SessionMenuEntry } from '../../shared/session'
+import type { SessionId } from '../../shared/brands'
 
 /** Die Einträge des Menüs; die Kennung ist die Aktion. */
 export function sessionMenuEntries(entries: readonly SessionMenuEntry[]): PopupEntry<SessionMenuEntry['action']>[] {
@@ -17,7 +18,7 @@ export function sessionMenuEntries(entries: readonly SessionMenuEntry[]): PopupE
 /** Zeigt das Menü im Fenster der Seite; die Wahl geht an die Seite zurück. */
 export async function showSessionMenu(
   menus: Pick<MenuHost, 'popup'>,
-  sessionId: string,
+  sessionId: SessionId,
   entries: readonly SessionMenuEntry[],
   page: Page
 ): Promise<void> {

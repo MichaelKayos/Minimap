@@ -100,6 +100,10 @@ export async function lockTicket(file) {
  * Einträge. Danach `restoreMenus` aufrufen.
  */
 export const insertLabel = 'In Session einfügen'
+/** Mit einem Ziel nennt der Eintrag die Session: „In „…“ einfügen“ (app-rahmen/39). */
+const isInsertLabel = (label) => label === insertLabel || /^In „.+“ einfügen$/.test(label)
+/** Der wählbare Eintrag „In … einfügen“ in den Einträgen eines Menüs, sonst `undefined`. */
+export const enabledInsert = (items) => items.find(([label, enabled]) => isInsertLabel(label) && enabled)?.[0]
 export async function menuOf(row) {
   await host.contextMenu.capture()
   // Eine ausgegraute Zeile (aria-disabled) lässt Playwright sonst nicht anklicken; die Maus kann es.

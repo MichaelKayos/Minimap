@@ -44,6 +44,33 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
     ])
   })
 
+  it('bietet „Terminal hier öffnen“ nur an Ordnern, auch ohne Claude Code (terminal/46)', () => {
+    expect(labels({ folder: true, canOpenBeside: false, canStartSession: false })).toEqual([
+      'In Session einfügen',
+      'Terminal hier öffnen',
+      'Rechts daneben öffnen',
+      'Darunter öffnen',
+      'Im Standardprogramm öffnen',
+      'Im Datei-Explorer zeigen',
+      'Pfad kopieren',
+      '',
+      'Löschen …'
+    ])
+    expect(labels({ folder: true }, 'en')).toContain('Open Terminal Here')
+    const item = entryMenuItems(messagesFor('de'), 'win32', offer({ folder: true, canStartSession: false })).find(
+      ({ id }) => id === 'entry-terminal-here'
+    )
+    expect(item?.enabled).toBe(true)
+    expect(labels({ newSession: true }).join()).not.toContain('Terminal hier öffnen')
+    expect(labels({}).join()).not.toContain('Terminal hier öffnen')
+  })
+
+  it('nennt die aktive Session, in die eingefügt wird (app-rahmen/39)', () => {
+    expect(labels({ insertTitle: 'Startseite entwerfen' })[0]).toBe('In „Startseite entwerfen“ einfügen')
+    expect(labels({ insertTitle: 'Startseite entwerfen' }, 'en')[0]).toBe('Insert into “Startseite entwerfen”')
+    expect(labels({})[0]).toBe('In Session einfügen')
+  })
+
   it('nennt bei mehreren markierten Dateien deren Zahl (session-templates/10)', () => {
     expect(labels({ newSession: true, newSessionFiles: 3 })[1]).toBe('Neue Session mit 3 Dateien…')
     expect(labels({ newSession: true, newSessionFiles: 3 }, 'en')[1]).toBe('New Session with 3 Files…')

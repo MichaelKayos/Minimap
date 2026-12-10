@@ -1,6 +1,7 @@
 ---
 title: "Sessions"
 description: "Sessions finden, starten, im Raster und im Vollbild bedienen, fortsetzen, übernehmen, umbenennen und beenden."
+sessions: ["9ff3ff21-b488-4329-a84e-d303a528d8d9","72636722-ac44-4bb7-a074-2c69e949b0c9","c7947b76-2476-48d9-8f20-f6924a777ee6"]
 ---
 
 # Sessions

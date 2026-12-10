@@ -22,6 +22,14 @@ export interface ScriptedProcess {
   readonly pid: number
   write(data: string): void
   resize(cols: number, rows: number): void
+  /**
+   * Wie node-pty: Angehalten bleibt Ausgabe liegen, bis `resume`. Wie bei einem
+   * Socket kommt sie erst später, nicht im Aufruf von `resume`.
+   */
+  pause(): void
+  resume(): void
+  /** Ob Ausgabe in der Leitung liegt, die niemand liest: angehalten oder noch nicht abgeholt. */
+  holding(): boolean
   signal(signal: ProgramSignal): void
   onData(listener: (data: string) => void): void
   onExit(listener: (exit: { exitCode: number; signal?: number }) => void): void
@@ -44,12 +52,20 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
   const exitListeners: Array<(exit: { exitCode: number; signal?: number }) => void> = []
   let size: [number, number] = [launch.cols, launch.rows]
   let ended = false
+  /** Angehalten: was das Programm schrieb, bis `resume`. */
+  let held: string[] | undefined
+  let pendingExit: (() => void) | undefined
+  /** Ein `resume`, dessen Ausgabe noch nicht abgeholt ist. */
+  let drain: object | undefined
 
   const emit = (data: string): void => {
-    if (!ended) for (const listener of dataListeners) listener(data)
+    if (held) held.push(data)
+    else if (!ended) for (const listener of dataListeners) listener(data)
   }
   const exit = (exitCode: number, signal?: ProgramSignal): void => {
     if (ended) return
+    // Angehalten käme das Ende nicht durch (wie ein Socket, der nicht gelesen wird).
+    if (held) return void (pendingExit = () => exit(exitCode, signal))
     ended = true
     const result = signal ? { exitCode: 0, signal: SIGNAL_NUMBERS[signal] } : { exitCode }
     for (const listener of exitListeners) listener(result)
@@ -67,6 +83,27 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
       if (!(cols > 0 && rows > 0)) throw new Error('resizing must be done using positive cols and rows')
       size = [cols, rows]
     },
+    pause() {
+      drain = undefined
+      held ??= []
+    },
+    resume() {
+      if (!held || drain) return
+      const token = {}
+      drain = token
+      later(() => {
+        // Inzwischen wieder angehalten: Was wartete, wartet weiter.
+        if (drain !== token) return
+        drain = undefined
+        const waiting = held ?? []
+        held = undefined
+        waiting.forEach(emit)
+        const finish = pendingExit
+        pendingExit = undefined
+        finish?.()
+      })
+    },
+    holding: () => !!held?.length,
     signal(signal) {
       if (program.kind === 'stubborn' && signal !== 'force') return
       later(() => exit(0, signal))
@@ -102,6 +139,8 @@ const programs: ProgramHandlers<[Script], void> = {
     later(() => (emit(text.slice(at)), exit(0)), 20)
   },
   stubborn: (_program, { emit }) => later(() => emit('ready')),
+  // Nur für Treiber mit echten Prozessen (`needs: processes`); hier still wie sleep.
+  tree: still,
   'size-report': (_program, { emit, exit, size }) =>
     later(() => {
       const [cols, rows] = size()

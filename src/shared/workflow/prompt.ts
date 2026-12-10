@@ -116,13 +116,24 @@ function taskFor(
   return build ? task + reviewReturns[language](build.title, build.id) : task
 }
 
-const labels: Record<Language, { references: string; featureDocs: string; description: string }> = {
+const labels: Record<
+  Language,
+  { references: string; featureDocs: string; description: string; epicDescription: string; noFeatures: string }
+> = {
   de: {
     references: 'Dateireferenzen:',
     featureDocs: 'die Dokumentation zum Feature',
-    description: 'Bisherige Beschreibung:'
+    description: 'Bisherige Beschreibung:',
+    epicDescription: 'Beschreibung:',
+    noFeatures: 'noch keine Features'
   },
-  en: { references: 'File references:', featureDocs: 'the feature documentation', description: 'Description so far:' }
+  en: {
+    references: 'File references:',
+    featureDocs: 'the feature documentation',
+    description: 'Description so far:',
+    epicDescription: 'Description:',
+    noFeatures: 'no features yet'
+  }
 }
 
 /** Das erste Ticket eines neuen Features, wenn dazu eine Session startet. Text der Datei, nicht der Oberfläche. */
@@ -252,7 +263,8 @@ const fill = (text: string, values: Record<string, string>): string =>
   text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
 
 /** Was ein Ticket zum Füllen beiträgt; ein eben angelegtes gibt es so schon vor seiner Datei (Vorschau). */
-type PromptTicket = Pick<Ticket, 'path' | 'type' | 'status' | 'stage' | 'references'>
+/** `path` als Text: Die Vorschau im Dialog „Neues Ticket“ kennt nur den Pfad, den es bekommen wird. */
+type PromptTicket = Pick<Ticket, 'type' | 'status' | 'stage' | 'references'> & { path: string }
 
 /**
  * Füllt den Text einer Vorlage für ein Ticket. `{{auftrag}}` folgt erst der Phase aus Status und
@@ -312,6 +324,38 @@ export function featureSessionPrompt(text: string, feature: PromptFeature, langu
   return fill(text, values)
 }
 
+/** Ein Epic als Gegenstand des Prompts (workflow-board/57): `features` sind die nicht eingestellten. */
+export interface PromptEpic {
+  id: string
+  title: string
+  description: string
+  features: readonly Pick<Feature, 'title' | 'path' | 'hasSpec'>[]
+}
+
+/**
+ * Füllt den Text einer Vorlage für eine Session im Epic (Einstieg `epic-session`,
+ * workflow-board/57). Platzhalter: `{{name}}`, `{{epic}}` (die ID aus `epic:`),
+ * `{{beschreibung}}`/`{{description}}` (leer ohne Beschreibung) und `{{features}}`,
+ * je Feature eine Zeile mit Titel und Spezifikation, sonst Ordner.
+ */
+function epicSessionPrompt(text: string, epic: PromptEpic, language: Language): string {
+  const words = labels[language]
+  const description = epic.description.trim() ? `${words.epicDescription} ${epic.description.trim()}\n\n` : ''
+  const features = epic.features.length
+    ? epic.features
+        .map(({ title, path, hasSpec }) => `- ${title}: ${hasSpec ? `${path}/spec.md` : `${path}/`}`)
+        .join('\n')
+    : `- (${words.noFeatures})`
+  const values: Record<string, string> = {
+    name: epic.title,
+    epic: epic.id,
+    beschreibung: description,
+    description,
+    features
+  }
+  return fill(text, values)
+}
+
 /** Ein neues Feature, wie es „Neues Feature“ anlegt; `ticket` ist der Pfad von „Erstes Konzept“. */
 export interface PromptFeature {
   title: string
@@ -343,14 +387,16 @@ export function freeSessionPrompt(text: string, file?: string): string {
 /**
  * Wofür eine Vorlage gefüllt wird: ein Ticket (Karte, „Neues Ticket“, „Neuer
  * Bug“), ein neues Feature („Neues Feature“), das Board eines Features
- * („Neue Session“) oder eine Session ohne Feature, mit oder ohne Datei. Je
- * nach Art gelten die Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
- * `boardSessionPrompt` oder `freeSessionPrompt`.
+ * („Neue Session“), ein Epic („Neue Session in diesem Epic“) oder eine
+ * Session ohne Feature, mit oder ohne Datei. Je nach Art gelten die
+ * Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
+ * `boardSessionPrompt`, `epicSessionPrompt` oder `freeSessionPrompt`.
  */
 export type PromptSubject =
   | { kind: 'ticket'; ticket: PromptTicket; feature: Pick<Feature, 'path' | 'hasSpec'> | undefined }
   | { kind: 'feature'; feature: PromptFeature }
   | { kind: 'board'; feature: Pick<Feature, 'title' | 'path' | 'hasSpec'> }
+  | { kind: 'epic'; epic: PromptEpic }
   | { kind: 'session'; file?: string | undefined }
 
 /** Füllt den Text einer Vorlage für ihren Einstieg (session-templates/05). */
@@ -358,6 +404,7 @@ export function fillPrompt(text: string, subject: PromptSubject, config: Workflo
   if (subject.kind === 'ticket') return sessionPrompt(text, subject.ticket, subject.feature, config, language)
   if (subject.kind === 'feature') return featureSessionPrompt(text, subject.feature, language)
   if (subject.kind === 'session') return freeSessionPrompt(text, subject.file)
+  if (subject.kind === 'epic') return epicSessionPrompt(text, subject.epic, language)
   return boardSessionPrompt(text, subject.feature, language)
 }
 

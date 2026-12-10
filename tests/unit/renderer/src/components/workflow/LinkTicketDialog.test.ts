@@ -6,6 +6,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import LinkTicketDialog from '@src/renderer/src/components/workflow/LinkTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
+import { sid } from '@tests/fakes/session-id'
 
 const t = (featureId: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>
   ticket({
@@ -28,7 +29,11 @@ function mountDialog(
   const seeded = seedWorkflow({ snapshot: { features, tickets } })
   const writes = useWorkflowWritesStore(seeded.pinia)
   const relink = vi.spyOn(writes, 'relinkSession').mockResolvedValue(true)
-  const mounted = mountWithApp(LinkTicketDialog, { props: { sessionId: 's-1' }, pinia: seeded.pinia, attach: true })
+  const mounted = mountWithApp(LinkTicketDialog, {
+    props: { sessionId: sid('s-1') },
+    pinia: seeded.pinia,
+    attach: true
+  })
   return { ...mounted, ...seeded, relink }
 }
 
@@ -36,22 +41,22 @@ const picks = (wrapper: ReturnType<typeof mountDialog>['wrapper']) =>
   wrapper.findAll('button.pick').map((b) => b.text())
 
 describe('LinkTicketDialog', () => {
-  it('zeigt je Feature das Feature selbst und die offenen Tickets, ohne die der Session und ohne geschlossene', () => {
+  it('zeigt je Feature das Feature als wählbare Überschrift und die offenen Tickets, ohne die der Session und ohne geschlossene', () => {
     const { wrapper } = mountDialog()
     expect(wrapper.get('h1').text()).toBe('Verknüpfung ändern')
     expect(wrapper.get('.current').text()).toBe('Jetzt: Alpha #01')
     expect(wrapper.findAll('section.group h2').map((h) => h.text())).toEqual(['Alpha', 'Beta'])
+    expect(wrapper.findAll('section.group h2 button.pick')).toHaveLength(2)
     expect(picks(wrapper)).toHaveLength(4)
-    expect(picks(wrapper)[0]).toBe('Feature selbst')
-    expect(wrapper.findAll('button.pick')[0]!.attributes('aria-label')).toBe('Mit Feature Alpha verknüpfen')
+    expect(picks(wrapper)[0]).toBe('Alpha')
     expect(picks(wrapper)[1]).toContain('#02')
     expect(picks(wrapper)[1]).toContain('Titel 02')
-    expect(picks(wrapper)[2]).toBe('Feature selbst')
+    expect(picks(wrapper)[2]).toBe('Beta')
     expect(picks(wrapper)[3]).toContain('#01')
     wrapper.unmount()
   })
 
-  it('verknüpft mit dem Feature selbst (sessions/54)', async () => {
+  it('verknüpft mit einem Klick auf die Überschrift des Features (sessions/54)', async () => {
     const { wrapper, relink } = mountDialog()
     await wrapper.findAll('button.pick')[2]!.trigger('click')
     await settle()
@@ -71,7 +76,7 @@ describe('LinkTicketDialog', () => {
 
   it('bietet ohne offene Tickets die Features selbst an', () => {
     const { wrapper } = mountDialog([t('alpha', '01', { status: 'resolved' })])
-    expect(picks(wrapper)).toEqual(['Feature selbst', 'Feature selbst'])
+    expect(picks(wrapper)).toEqual(['Alpha', 'Beta'])
     wrapper.unmount()
   })
 

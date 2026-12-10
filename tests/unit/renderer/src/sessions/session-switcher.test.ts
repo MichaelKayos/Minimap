@@ -12,6 +12,7 @@ import {
   shortcutLabel,
   startsFresh
 } from '@src/renderer/src/sessions/session-switcher'
+import { sid } from '@tests/fakes/session-id'
 
 const build = (fields: Partial<Build> = {}): Build =>
   ({
@@ -36,7 +37,7 @@ describe('Was der Umschalter anbietet', () => {
 })
 
 describe('Gruppen nach Status', () => {
-  it('ordnet wie das Raster: braucht dich, frei, läuft, beendet, unbekannt', () => {
+  it('ordnet wie das Raster: braucht dich, frei, läuft, unbekannt, beendet', () => {
     const list = [
       session({ id: 'u' }),
       session({ id: 'e', status: 'ended' }),
@@ -48,8 +49,8 @@ describe('Gruppen nach Status', () => {
       'needs-you',
       'free',
       'running',
-      'ended',
-      undefined
+      undefined,
+      'ended'
     ])
   })
 
@@ -145,10 +146,10 @@ describe('Beschriftung und Namen', () => {
   })
 
   it('markiert die aktive und die nebenan geöffnete Session, sonst nichts', () => {
-    expect(openMarker('a', 'a', 'b')).toBe('current')
-    expect(openMarker('b', 'a', 'b')).toBe('beside')
-    expect(openMarker('c', 'a', 'b')).toBeUndefined()
-    expect(openMarker('a', 'a', 'a')).toBe('current')
+    expect(openMarker(sid('a'), 'a', 'b')).toBe('current')
+    expect(openMarker(sid('b'), 'a', 'b')).toBe('beside')
+    expect(openMarker(sid('c'), 'a', 'b')).toBeUndefined()
+    expect(openMarker(sid('a'), 'a', 'a')).toBe('current')
   })
 })
 

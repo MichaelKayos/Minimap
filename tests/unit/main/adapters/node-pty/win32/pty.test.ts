@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PtyExit, PtyHandle, PtyPort } from '@src/main/ports/pty'
+import { PROCESSES_LIMIT_MS, jobObjectAddon } from '@src/main/adapters/node-pty/win32/pty'
 
 type Helper = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>
@@ -9,16 +10,18 @@ type Helper = EventEmitter & {
 }
 const forks = vi.hoisted(() => [] as unknown[])
 const forkOptions = vi.hoisted(() => [] as unknown[])
+const forkArgs = vi.hoisted(() => [] as string[][])
 /** Lässt den nächsten Start des Helfers scheitern. */
 const forkFails = vi.hoisted(() => ({ next: false }))
 vi.mock('electron', () => ({
   utilityProcess: {
-    fork: (_path: string, _args: string[], options: unknown) => {
+    fork: (_path: string, args: string[], options: unknown) => {
       if (forkFails.next) {
         forkFails.next = false
         throw new Error('fork kaputt')
       }
       forkOptions.push(options)
+      forkArgs.push(args)
       const process = Object.assign(new EventEmitter(), {
         postMessage: vi.fn(),
         kill: vi.fn(),
@@ -42,7 +45,7 @@ beforeEach(async () => {
   log.info.mockClear()
   vi.resetModules()
   const { windowsPty } = await import('@src/main/adapters/node-pty/win32/pty')
-  port = windowsPty(log)
+  port = windowsPty(log, '/app/job_object.node')
 })
 
 const request = {
@@ -51,7 +54,8 @@ const request = {
   cwd: 'C:\\projekt',
   env: { TERM: 'xterm-256color' },
   cols: 80,
-  rows: 24
+  rows: 24,
+  tree: 'descendants' as const
 }
 const spawn = (): PtyHandle => port.spawn(request)
 
@@ -224,10 +228,16 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
 
   it('schreibt Version und ConPTY, Absturz-Stack, open-failed und verschluckte Fehler ins Protokoll', () => {
     port.warmUp()
-    helper().emit('message', { kind: 'hello', nodePty: '1.2.0-beta.19', conpty: { present: true, path: 'conpty.dll' } })
+    helper().emit('message', {
+      kind: 'hello',
+      nodePty: '1.2.0-beta.19',
+      conpty: { present: true, path: 'conpty.dll' },
+      jobs: { loaded: true }
+    })
     expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
       nodePty: '1.2.0-beta.19',
-      conpty: 'mitgeliefert'
+      conpty: 'mitgeliefert',
+      jobObject: 'geladen'
     })
     helper().emit('message', { kind: 'fatal', stack: 'Error: kaputt\n    at x' })
     expect(log.error).toHaveBeenCalledWith('ConPTY-Helfer: Ausnahme', 'Error: kaputt\n    at x')
@@ -255,12 +265,14 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     helper().emit('message', {
       kind: 'hello',
       nodePty: '1.2.0-beta.19',
-      conpty: { present: false, path: 'conpty.dll' }
+      conpty: { present: false, path: 'conpty.dll' },
+      jobs: { loaded: true }
     })
     expect(log.info).toHaveBeenCalledWith('ConPTY-Helfer gestartet', {
       nodePty: '1.2.0-beta.19',
       conpty: 'eingebaut',
-      missing: 'conpty.dll'
+      missing: 'conpty.dll',
+      jobObject: 'geladen'
     })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
     helper().emit('message', { kind: 'conpty-missing', path: 'conpty.dll' })
@@ -268,6 +280,36 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
       ([name]) => name === 'Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten'
     )
     expect(missing).toEqual([['Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', 'conpty.dll']])
+  })
+
+  it('gibt dem Helfer den Pfad zum Addon des Job-Objekts mit; fehlt es, steht das im Protokoll (terminal/25)', () => {
+    port.warmUp()
+    expect(forkArgs.at(-1)).toEqual(['/app/job_object.node'])
+    helper().emit('message', {
+      kind: 'hello',
+      nodePty: '1.2.0-beta.19',
+      conpty: { present: true, path: 'conpty.dll' },
+      jobs: { loaded: false, reason: 'unloadable', detail: 'job_object.node: kaputt' }
+    })
+    expect(log.info).toHaveBeenCalledWith(
+      'ConPTY-Helfer gestartet',
+      expect.objectContaining({ jobObject: 'unloadable' })
+    )
+    expect(log.error).toHaveBeenCalledWith('Job-Objekt fehlt, Prozessbäume enden nicht ganz', 'job_object.node: kaputt')
+  })
+
+  it('der Pfad zum Addon beim Entwickeln: der Prebuild im Repository', () => {
+    const bundled = (...parts: string[]) => ['/app', ...parts].join('/')
+    const prebuild = '/app/native/job-object/prebuilds/win32-x64/job_object.node'
+    expect(jobObjectAddon({ packaged: false, bundled }, (path) => path === prebuild)).toBe(prebuild)
+    // Fehlt er überall, der erste Pfad, damit das Protokoll ihn nennt.
+    expect(jobObjectAddon({ packaged: false, bundled }, () => false)).toBe(prebuild)
+  })
+
+  it('der Pfad zum Addon in den Builds für E2E: Der Ordner der App ist `out-e2e/main`, das Repository zwei Ebenen darüber', () => {
+    const bundled = (...parts: string[]) => ['/repo/out-e2e/main', ...parts].join('/')
+    const prebuild = '/repo/out-e2e/main/../../native/job-object/prebuilds/win32-x64/job_object.node'
+    expect(jobObjectAddon({ packaged: false, bundled }, (path) => path === prebuild)).toBe(prebuild)
   })
 
   it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {
@@ -389,5 +431,53 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
     // Das Ende des Helfers danach meldet nichts ein zweites Mal.
     helper().emit('exit', 0)
     expect(living.exits).toHaveLength(1)
+  })
+})
+
+describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (terminal/25)', () => {
+  const lastQuestion = () =>
+    helper()
+      .postMessage.mock.calls.map(([message]) => message)
+      .filter((message) => message.kind === 'processes')
+      .at(-1) as { id: number; request: number } | undefined
+
+  it('fragt den Helfer mit der Nummer des Terminals und gibt die Nachkommen zurück', async () => {
+    const pty = spawn()
+    const asked = pty.processes()
+    const question = lastQuestion()
+    expect(question?.id).toBe(lastId())
+    const processes = [{ command: 'node.exe' }]
+    helper().emit('message', { kind: 'processes', request: question!.request, processes })
+    await expect(asked).resolves.toEqual(processes)
+  })
+
+  it('ohne Job-Objekt antwortet der Helfer ohne Liste: nicht feststellbar', async () => {
+    const pty = spawn()
+    const asked = pty.processes()
+    helper().emit('message', { kind: 'processes', request: lastQuestion()!.request })
+    await expect(asked).resolves.toBeUndefined()
+  })
+
+  it('nach dem Ende keine, ohne Frage an den Helfer', async () => {
+    const pty = spawn()
+    helper().emit('message', { ...exited(0), id: lastId() })
+    const before = helper().postMessage.mock.calls.length
+    expect(await pty.processes()).toEqual([])
+    expect(helper().postMessage.mock.calls).toHaveLength(before)
+  })
+
+  it('ohne Antwort binnen 2 s und nach dem Ende des Helfers: nicht feststellbar', async () => {
+    vi.useFakeTimers()
+    try {
+      const pty = spawn()
+      const late = pty.processes()
+      await vi.advanceTimersByTimeAsync(PROCESSES_LIMIT_MS)
+      await expect(late).resolves.toBeUndefined()
+      const lost = pty.processes()
+      helper().emit('exit', 1)
+      await expect(lost).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

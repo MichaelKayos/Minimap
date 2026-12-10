@@ -7,7 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
-import { sessionsWithFakes, type EnvironmentPage } from './sessions-fakes'
+import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
+import { sid } from '@tests/fakes/session-id'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -17,7 +18,7 @@ it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Ti
   vi.useFakeTimers()
   const { sessions, transcripts, archive, listAgents, changed } = sessionsWithFakes()
   // Startet die Abfrage des Status und die Wächter.
-  await sessions.continuationOf('s1')
+  await sessions.continuationOf(sid('s1'))
   await sessions.sessionOverviews()
   changed('append')
   await vi.advanceTimersByTimeAsync(0)
@@ -42,7 +43,7 @@ it('eine Abfrage, die erst nach dem Abbau verlangt wird, fragt nicht laufend ab'
   const { sessions, listAgents } = sessionsWithFakes()
 
   sessions.dispose()
-  sessions.forgetLocation('s1')
+  sessions.forgetLocation(sid('s1'))
   await vi.advanceTimersByTimeAsync(10_000)
 
   expect(vi.getTimerCount()).toBe(0)
@@ -86,7 +87,7 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
   const { sessions, attachments } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
   expect(attachments.size).toBe(1)
 
-  for (const listener of attachments) listener('s1')
+  for (const listener of attachments) listener(sid('s1'))
   await vi.advanceTimersByTimeAsync(1_000)
   expect(sent).toHaveLength(1)
 

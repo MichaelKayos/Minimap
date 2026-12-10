@@ -4,6 +4,7 @@
  * Ticket-Ordner gewählt ist und welche Schritte der Plan zeigt. Der
  * Hauptprozess liest, ruft diese Funktionen und schreibt (`src/main/setup/setup.ts`).
  */
+import { childEntry, type EntryPath } from '../brands'
 import type { Language } from '../i18n'
 import { stripBom } from '../text-shape'
 import { pathProblem, relativePath } from '../workflow/paths'
@@ -56,10 +57,10 @@ export function resolveTemplates(
  * sich nicht lesen lässt, `'new'`, wenn er erst angelegt wird (dann ist er leer).
  */
 export function firstFeatureFiles(
-  root: string,
+  root: EntryPath,
   entries: readonly { name: string; kind: string }[] | 'new' | undefined,
   language: Language
-): Array<readonly [string, SetupTemplateId]> {
+): Array<readonly [EntryPath, SetupTemplateId]> {
   const names = firstFeature[language]
   if (entries === undefined) return []
   if (entries !== 'new') {
@@ -68,10 +69,12 @@ export function firstFeatureFiles(
     )
     if (others.length) return []
   }
-  const feature = `${root}/${names.folder}`
+  const feature = childEntry(root, names.folder)
+  const ticket = feature && childEntry(feature, 'issues', names.ticket)
+  if (!feature || !ticket) return []
   return [
-    [`${feature}/spec.md`, 'feature-spec'],
-    [`${feature}/issues/${names.ticket}`, 'feature-ticket']
+    [childEntry(feature, 'spec.md'), 'feature-spec'],
+    [ticket, 'feature-ticket']
   ]
 }
 
@@ -83,7 +86,7 @@ export function firstFeatureFiles(
 export function wantedRoot(
   locked: string | undefined,
   wanted: string | undefined
-): { root: string } | { problem: SetupRootProblem } {
+): { root: EntryPath } | { problem: SetupRootProblem } {
   const value = locked ?? wanted ?? DEFAULT_TICKET_ROOT
   const root = relativePath(value)
   if (root === undefined) return { problem: value.trim() ? (pathProblem(value) ?? 'invalid') : 'invalid' }

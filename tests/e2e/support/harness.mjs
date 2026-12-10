@@ -6,8 +6,10 @@
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
 import { appendFileSync } from 'node:fs'
-import { appendFile, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { saveTexts, watchTexts } from './seen-texts.mjs'
+import { fixWindowSize } from './window-size.mjs'
 
 export { expect }
 
@@ -47,6 +49,7 @@ async function launch() {
   })
   forwardLogs(app)
   session.app = app
+  await fixWindowSize(app)
   const first = await app.firstWindow()
   session.current = first
   await first.bringToFront()
@@ -132,7 +135,7 @@ function forwardLogs(app) {
 /**
  * Die laufende Electron-App (Playwright `ElectronApplication`). Nicht exportiert:
  * Der Treiber (`driver.mjs`) greift nur über `evaluateMain`, `nextWindow` und
- * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/e2e-treiber.test.ts`).
+ * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/harnessRestriction in eslint.config.js`).
  */
 function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
@@ -216,7 +219,6 @@ export async function restartApp() {
 export function evaluateMain(fn, arg) {
   return electronApp().evaluate(fn, arg)
 }
-const main = evaluateMain
 
 /** Das nächste neue Fenster, auf das `predicate` passt. Ohne `async`, damit kein Fenster verpasst wird. */
 export function nextWindow({ predicate, timeout }) {
@@ -542,9 +544,9 @@ export const test = base.extend(
     minimapTest: [
       // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
       async ({}, use, testInfo) => {
-        if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
+        if (process.env.MINIMAP_E2E_SEEN) await watchTexts(session.app).catch(() => {})
         await use()
-        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})
+        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(session.app, stage, testInfo.title).catch(() => {})
         if (testInfo.status === testInfo.expectedStatus) return
         const name = testInfo.title
           .toLowerCase()
@@ -561,89 +563,3 @@ export const test = base.extend(
     ]
   })
 )
-
-/** Sammelt sichtbare Texte, `title` und `aria-label` jeder Seite und Menüs, Dialoge und Titel im Hauptprozess. */
-async function watchTexts() {
-  await main((electron) => {
-    if (globalThis.__minimapSeen) return
-    const seen = (globalThis.__minimapSeen = new Set())
-    const marker = '__minimap_seen__'
-    const observer = `(() => {
-      if (window.__minimapSeen) return
-      const seen = (window.__minimapSeen = new Set())
-      const add = (text) => {
-        const clean = text?.replace(/\\s+/g, ' ').trim()
-        if (!clean || clean.length > 400 || seen.has(clean)) return
-        seen.add(clean)
-        console.debug('${marker}' + clean)
-      }
-      const walk = (node) => {
-        if (node.nodeType === 3) return add(node.textContent)
-        if (node.nodeType !== 1) return
-        add(node.getAttribute('title'))
-        add(node.getAttribute('aria-label'))
-        add(node.getAttribute('placeholder'))
-        node.childNodes.forEach(walk)
-      }
-      walk(document.body)
-      new MutationObserver((records) => records.forEach((record) => {
-        if (record.type === 'characterData') add(record.target.textContent)
-        else if (record.type === 'attributes') add(record.target.getAttribute(record.attributeName))
-        record.addedNodes.forEach(walk)
-        if (record.target.nodeType === 1) add(record.target.innerText)
-      })).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] })
-    })()`
-    const follow = (contents) => {
-      contents.on('console-message', (...args) => {
-        const message = typeof args[0]?.message === 'string' ? args[0].message : args[2]
-        if (typeof message === 'string' && message.startsWith(marker)) seen.add(message.slice(marker.length))
-      })
-      const inject = () => contents.executeJavaScript(observer).catch(() => {})
-      contents.on('dom-ready', inject)
-      if (!contents.isLoading()) inject()
-    }
-    electron.webContents.getAllWebContents().forEach(follow)
-    electron.app.on('web-contents-created', (_event, contents) => follow(contents))
-    const labels = (items) =>
-      items.forEach((item) => {
-        if (item.label) seen.add(item.label)
-        if (item.submenu) labels(item.submenu.items)
-      })
-    const popup = electron.Menu.prototype.popup
-    electron.Menu.prototype.popup = function (...args) {
-      labels(this.items)
-      return popup.apply(this, args)
-    }
-    // Meldungen über den Port `DialogHost` (`tests/fakes/system-host.ts`), nicht über Electron.
-    const dialog = globalThis.__minimapHost.dialog
-    const message = dialog.message
-    dialog.message = function (page, options) {
-      if (options)
-        [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
-      return message.call(this, page, options)
-    }
-    const setTitle = electron.BrowserWindow.prototype.setTitle
-    electron.BrowserWindow.prototype.setTitle = function (title) {
-      seen.add(title)
-      return setTitle.call(this, title)
-    }
-  })
-}
-
-async function saveTexts(title) {
-  const texts = await main((electron) => {
-    const seen = globalThis.__minimapSeen ?? new Set()
-    const labels = (items) =>
-      items.forEach((item) => {
-        if (item.label) seen.add(item.label)
-        if (item.submenu) labels(item.submenu.items)
-      })
-    const menu = electron.Menu.getApplicationMenu()
-    if (menu) labels(menu.items)
-    electron.BrowserWindow.getAllWindows().forEach((window) => seen.add(window.getTitle()))
-    const all = [...seen]
-    seen.clear()
-    return all
-  }).catch(() => [])
-  await appendFile(process.env.MINIMAP_E2E_SEEN ?? '', JSON.stringify({ stage, title, texts }) + '\n')
-}

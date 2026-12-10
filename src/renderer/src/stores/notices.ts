@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
 import type { StopPhase } from '../../../shared/session-progress'
+import type { SessionId } from '../../../shared/brands'
 
 /** Ein Beenden, das noch läuft: mit seiner Anfrage, damit nur deren Fortschritt zählt. */
 export interface PendingStop {
@@ -31,7 +32,7 @@ interface NoticeSpec {
   detail?: string | undefined
   action?: NoticeAction | undefined
   /** Worauf sich der Hinweis bezieht, etwa die Session-ID bei „Session beendet“. */
-  subject?: string | undefined
+  subject?: SessionId | undefined
   ttl: number
 }
 
@@ -126,12 +127,12 @@ export const useNoticesStore = defineStore('notices', () => {
   }
 
   /** Das Beenden ist durch: Erfolg oder Fehler, für eine Weile. */
-  function showStopped(sessionId: string, title: string, success: boolean): void {
+  function showStopped(sessionId: SessionId, title: string, success: boolean): void {
     show({ kind: 'stop', tone: success ? 'success' : 'error', text: title, subject: sessionId, ttl: NOTICE_TTL.stop })
   }
 
   /** „Fortsetzen“ im Hinweis „Session beendet“: Er geht, die Session kommt zurück (`undefined`: keine). */
-  function takeUndo(): string | undefined {
+  function takeUndo(): SessionId | undefined {
     const shown = ofKind('stop')
     if (shown?.tone !== 'success') return undefined
     close(shown.id)
@@ -144,7 +145,7 @@ export const useNoticesStore = defineStore('notices', () => {
   })
   const stopNotice = computed(() => {
     const found = ofKind('stop')
-    return found && { sessionId: found.subject ?? '', title: found.text, success: found.tone === 'success' }
+    return found?.subject && { sessionId: found.subject, title: found.text, success: found.tone === 'success' }
   })
 
   return {

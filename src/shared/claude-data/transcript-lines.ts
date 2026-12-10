@@ -5,6 +5,7 @@
  */
 
 import { isRecord } from '../util/as-object'
+import { type SessionId, sessionIdFrom } from '../brands'
 
 export type Json = Record<string, unknown>
 
@@ -66,13 +67,12 @@ function isHidden(entry: Json): boolean {
  * Die ID, unter der die Unterhaltung weitergeführt wird, wenn die Zeile das
  * sagt. `/bg` und `←` hängen so eine Zeile an das alte Transkript.
  */
-export function continuationLine(line: string): string | undefined {
+export function continuationLine(line: string): SessionId | undefined {
   // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
   if (!line.includes('"continued-in"')) return undefined
   const entry = parseLine(line)
   if (entry?.['type'] !== 'continued-in') return undefined
-  const id = entry['continuedInSessionId']
-  return typeof id === 'string' && id ? id : undefined
+  return sessionIdFrom(entry['continuedInSessionId'])
 }
 
 /** Alle Texte in einem Wert, auch verschachtelt. */

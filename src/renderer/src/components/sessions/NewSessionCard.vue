@@ -14,12 +14,14 @@ import { measureAfterPaint } from '../../util/performance'
 import { reportError } from '../../errors/report-error'
 import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
+import { useShellsStore } from '../../stores/shells'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 
 const newSessions = useNewSessionStore()
+const shells = useShellsStore()
 const workflowTemplates = useWorkflowTemplatesStore()
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
@@ -101,6 +103,11 @@ onBeforeUnmount(() => stopChoices?.())
         :disabled="!!startup.sessionBlock"
         @start="continueWithTemplate"
       />
+      <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42). -->
+      <button type="button" class="button quiet new-options new-terminal" @click="shells.openNew()">
+        <AppIcon name="terminal" />
+        {{ t.environment.shell.newTerminal }}
+      </button>
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
@@ -193,6 +200,17 @@ onBeforeUnmount(() => stopChoices?.())
 
 .new-options {
   padding: 3px 10px;
+}
+
+.new-terminal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.new-terminal :deep(svg) {
+  width: 13px;
+  height: 13px;
 }
 
 @container (max-width: 560px) {

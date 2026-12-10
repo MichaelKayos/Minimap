@@ -3,7 +3,7 @@
  * (.scratch/workflow-board/issues/02-markdown-tracker-einlesen.md). Gelesen wird
  * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
  */
-import { type AbsolutePath, entryPath, type EntryPath } from '../../shared/brands'
+import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
@@ -113,12 +113,13 @@ async function entriesOf(
 async function readFeature(
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
-  root: string,
+  root: EntryPath,
   id: string,
   snapshot: WorkflowSnapshot,
   memo: Remembering
 ): Promise<void> {
-  const folder = entryPath(root, id)
+  const folder = childEntry(root, id)
+  if (folder === undefined) return
   const contents = await featureContents(files, environmentPath, folder)
   if (!contents) return
   const { entries, hasSpec, hasMap, issueEntries } = contents
@@ -147,7 +148,7 @@ async function featureContents(
   const entries = await entriesOf(files, environmentPath, folder)
   if (!entries) return undefined
   const issueEntries = entries.folders.includes('issues')
-    ? await entriesOf(files, environmentPath, entryPath(folder, 'issues'))
+    ? await entriesOf(files, environmentPath, childEntry(folder, 'issues'))
     : undefined
   const shape = featureShape(entries, issueEntries)
   return shape && { entries, hasSpec: shape.hasSpec, hasMap: shape.hasMap, issueEntries }
@@ -157,12 +158,12 @@ async function featureContents(
 async function readSpec(
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
-  folder: string,
+  folder: EntryPath,
   stamps: ReadonlyMap<string, string>,
   snapshot: WorkflowSnapshot,
   { before, after }: Remembering
 ): Promise<TextVersion | undefined> {
-  const path = entryPath(folder, 'spec.md')
+  const path = childEntry(folder, 'spec.md')
   const stamp = stamps.get('spec.md')
   const known = before.specs.get(path)
   const spec =
@@ -176,19 +177,24 @@ async function readSpec(
 async function readTickets(
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
-  folder: string,
+  folder: EntryPath,
   issueEntries: Entries | undefined,
   snapshot: WorkflowSnapshot,
   { before, after }: Remembering
 ): Promise<void> {
-  const issueFiles = (issueEntries?.files ?? []).filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
+  const issueFiles = (issueEntries?.files ?? [])
+    .filter((name) => ISSUE_FILE.test(name))
+    .slice(0, MAX_TICKETS)
+    .flatMap((name) => {
+      const path = childEntry(folder, 'issues', name)
+      return path === undefined ? [] : [{ name, path }]
+    })
   const stamps = issueEntries?.stamps ?? new Map<string, string>()
   const tickets: (Ticket | string)[] = []
   for (let next = 0; next < issueFiles.length; next += PARALLEL_READS) {
     tickets.push(
       ...(await Promise.all(
-        issueFiles.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
-          const path = entryPath(folder, 'issues', name)
+        issueFiles.slice(next, next + PARALLEL_READS).map(async ({ name, path }): Promise<Ticket | string> => {
           const stamp = stamps.get(name)
           const known = before.tickets.get(path)
           if (stamp !== undefined && known?.stamp === stamp) {

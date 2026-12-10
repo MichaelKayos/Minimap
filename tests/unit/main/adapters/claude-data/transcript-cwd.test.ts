@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { claudeData } from '@src/main/adapters/claude-data'
 import { readTranscriptCwd, transcriptCwds } from '@src/main/adapters/claude-data/transcript-cwd'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -57,10 +58,10 @@ describe('Arbeitsordner aus dem Transkript', () => {
     writeFileSync(file, `${derived}\n`)
     const cwdOf = transcriptCwds(home)
 
-    expect(await cwdOf('neu')).toBeUndefined()
+    expect(await cwdOf(sid('neu'))).toBeUndefined()
     appendFileSync(file, `${withImage(windowsPath, 100 * 1024)}\n`)
-    expect(await cwdOf('neu')).toBe(windowsPath)
-    expect(await cwdOf('fehlt')).toBeUndefined()
+    expect(await cwdOf(sid('neu'))).toBe(windowsPath)
+    expect(await cwdOf(sid('fehlt'))).toBeUndefined()
   })
 
   it('ergänzt den Arbeitsordner, wenn das SDK keinen nennt, und lässt Sessions ohne Fund weg', async () => {

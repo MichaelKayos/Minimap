@@ -1,4 +1,5 @@
 import type { Failure } from './failure'
+import type { SessionId } from './brands'
 
 /** Größe eines Terminals in Zeichen. */
 export interface TerminalSize {
@@ -24,7 +25,7 @@ export type AttachSessionResult = { ok: true; attached: boolean } | { ok: false;
 
 /** Ausgabe aus dem Terminal einer Session. */
 export interface TerminalData {
-  sessionId: string
+  sessionId: SessionId
   data: string
 }
 
@@ -68,7 +69,7 @@ export interface StartTerminalExit {
  * Session läuft weiter. Den Hinweis dazu schreibt die Oberfläche (`terminalNotice`).
  */
 export interface TerminalExit {
-  sessionId: string
+  sessionId: SessionId
   exit: PtyExit
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
@@ -77,7 +78,7 @@ export interface TerminalExit {
 /** Der Hauptprozess fragt, was das Terminal einer Session gerade zeigt. */
 export interface TerminalScreenRequest {
   requestId: number
-  sessionId: string
+  sessionId: SessionId
 }
 
 /** Eine Zeile auf dem Bildschirm eines Terminals. */
@@ -93,4 +94,44 @@ export interface TerminalScreen {
   /** Zeile und Spalte der Schreibmarke, von 0 an. */
   cursorRow: number
   cursorColumn: number
+}
+
+/** Ausgabe aus einer Shell (terminal/42); `shellId` ist die Nummer, die das Fenster vergab. */
+export interface ShellData {
+  shellId: string
+  data: string
+}
+
+/** Das Ende einer Shell, die von selbst endete. */
+export interface ShellExit {
+  shellId: string
+  exit: PtyExit
+}
+
+/**
+ * Das Ergebnis von „Neues Terminal“: welche Shell in welchem Ordner läuft, oder
+ * warum keine startet (`no-environment`: Das Fenster zeigt keine Umgebung).
+ */
+export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: false; reason: ShellRefusal }
+
+/**
+ * Warum keine Shell startet: `no-environment` (das Fenster zeigt keine Umgebung)
+ * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
+ */
+type ShellRefusal = 'no-environment' | 'no-folder'
+
+/**
+ * Eine Shell, die das Neuladen ihres Fensters überstand (terminal/48): Die
+ * neue Seite zeigt sie wieder und öffnet sie mit `shell.open`. `ended`: Sie
+ * endete von selbst; ihr Ende kommt beim Öffnen nach dem Puffer.
+ */
+export interface ShellKept {
+  shellId: string
+  shell: string
+  folder: string
+  ended: boolean
+  /** Die Nummer gleicher Titel, die das Fenster vor dem Neuladen meldete (`shell.numbered`, Entscheidung 19). */
+  number?: number
+  /** Der letzte Titel (OSC 0 und 2), roh: Mit ihm gilt die Nummer für denselben Titel wie vorher. */
+  title?: string
 }

@@ -8,6 +8,7 @@ import { followOnce } from '../composables/use-followers'
 import { resolveWith, toStored } from '../frame/layout-memory'
 import { reportError } from '../errors/report-error'
 import { useSessionsStore } from './sessions'
+import { useShellsStore } from './shells'
 import { isReadOnly } from './terminals'
 import { useViewStore } from './view'
 
@@ -21,6 +22,7 @@ import { useViewStore } from './view'
 export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   const view = useViewStore()
   const sessions = useSessionsStore()
+  const shells = useShellsStore()
   let loaded = false
   /** Was zuletzt an den Hauptprozess ging oder in der Datei steht, als JSON: Gleiches geht nicht noch einmal. */
   let sent = JSON.stringify(null)
@@ -65,7 +67,9 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     // Fällt beim Laden alles weg, verschwindet auch der Eintrag in der Datei.
     sent = JSON.stringify(found.layout)
     const list = await sessionList()
-    view.offerRemembered(found.layout, resolveWith(list, isReadOnly, { missing: new Set(found.missing) }))
+    // Felder mit Shells kommen nach dem Neuladen zurück, wenn das Fenster die Shell noch hat (terminal/48).
+    const kept = await shells.restore()
+    view.offerRemembered(found.layout, resolveWith(list, isReadOnly, { missing: new Set(found.missing), shells: kept }))
   }
 
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */

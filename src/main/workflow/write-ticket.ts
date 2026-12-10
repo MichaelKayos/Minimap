@@ -2,7 +2,7 @@
  * Schreibt Tickets des Boards: ändern und anlegen (mit Bildern). Die
  * Warteschlange der Nummern steht in `board.ts`, das Lesen eines Eintrags in `entries.ts`.
  */
-import { type AbsolutePath, entryPath, type EntryPath } from '../../shared/brands'
+import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import {
@@ -21,6 +21,7 @@ import {
   type TicketWriteResult,
   type WorkflowConfig
 } from '../../shared/workflow/model'
+import { relativePath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot } from './read'
@@ -37,7 +38,9 @@ async function isFeatureSunset(
   config: WorkflowConfig,
   feature: string
 ): Promise<boolean> {
-  const spec = await readEntry(files, environmentPath, entryPath(config.root, feature, 'spec.md'))
+  const root = relativePath(config.root)
+  const path = root && childEntry(root, feature, 'spec.md')
+  const spec = path && (await readEntry(files, environmentPath, path))
   return !!spec && featureInfo(feature, spec.text).sunset
 }
 
@@ -137,11 +140,12 @@ export async function createTicket(write: BoardWrite, input: NewTicket): Promise
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(files, environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-  const feature = entryPath(config.root, input.feature)
+  const feature = childEntry(root.root, input.feature)
+  if (feature === undefined) return { kind: 'invalid', reason: 'name' }
   if (typeof (await files.kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
   if (await isFeatureSunset(files, environmentPath, config, input.feature)) return { kind: 'invalid', reason: 'sunset' }
-  const issues = entryPath(feature, 'issues')
+  const issues = childEntry(feature, 'issues')
   const created: string[] = []
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
@@ -223,6 +227,7 @@ async function writeNewTicket(
     const names = await namesFor(files, environmentPath, issues, assets)
     if (!('issues' in names)) return failed(fileProblem(names.reason, issues))
     const ticket = newTicketFiles(input, slug, issues, assets, names, language)
+    if (ticket === undefined) return { kind: 'invalid', reason: 'name' }
     const result = await writeTicketFiles(files, environmentPath, ticket.path, ticket.text, ticket.images)
     if (result === 'written') return { kind: 'created', path: ticket.path }
     if (result !== 'taken') return failed(result.problem)

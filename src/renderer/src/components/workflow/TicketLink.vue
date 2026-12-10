@@ -14,8 +14,9 @@ import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'
 import { featureTitle as titleOf, sessionTicket } from '../../workflow/ticket-view'
+import type { SessionId } from '../../../../shared/brands'
 
-const props = defineProps<{ sessionId: string | undefined }>()
+const props = defineProps<{ sessionId: SessionId | undefined }>()
 
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()

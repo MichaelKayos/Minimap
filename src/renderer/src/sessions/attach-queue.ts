@@ -1,3 +1,4 @@
+import { sessionIdFrom, type SessionId } from '../../../shared/brands'
 import type { HostInfo } from '../../../shared/host'
 
 /**
@@ -25,15 +26,16 @@ function before(a: AttachRank, b: AttachRank): boolean {
   return false
 }
 
+/** Je Anhängen ein Schlüssel, nicht die ID der Session: `turnKey` zählt die Versuche mit. */
 interface AttachQueue {
   /** Die Session will anhängen. `start` läuft, sobald sie dran ist. */
-  request(sessionId: string, start: () => void): void
+  request(key: string, start: () => void): void
   /** Angehängt (erstes Stück Ausgabe), gescheitert oder weg: Der Platz wird frei. */
-  release(sessionId: string): void
+  release(key: string): void
   /** Die Reihenfolge hat sich geändert, etwa weil eine Session geöffnet wurde. */
   update(): void
   /** Wartet die Session noch? */
-  waiting(sessionId: string): boolean
+  waiting(key: string): boolean
 }
 
 /**
@@ -43,46 +45,101 @@ interface AttachQueue {
  */
 export function attachQueue(
   limit: number | undefined,
-  rankOf: (sessionId: string) => AttachRank,
-  onWaitingChange: (sessionId: string, waiting: boolean) => void = () => {}
+  rankOf: (key: string) => AttachRank,
+  onWaitingChange: (key: string, waiting: boolean) => void = () => {}
 ): AttachQueue {
   const waiting = new Map<string, () => void>()
   const running = new Set<string>()
 
-  function begin(sessionId: string): void {
-    const start = waiting.get(sessionId)
+  function begin(key: string): void {
+    const start = waiting.get(key)
     if (!start) return
-    waiting.delete(sessionId)
-    running.add(sessionId)
-    onWaitingChange(sessionId, false)
+    waiting.delete(key)
+    running.add(key)
+    onWaitingChange(key, false)
     start()
   }
 
   function next(): void {
-    for (const sessionId of [...waiting.keys()]) {
-      if (rankOf(sessionId)[0] === 0) begin(sessionId)
+    for (const key of [...waiting.keys()]) {
+      if (rankOf(key)[0] === 0) begin(key)
     }
     while (waiting.size && (limit === undefined || running.size < limit)) {
       let best: string | undefined
-      for (const sessionId of waiting.keys()) {
-        if (best === undefined || before(rankOf(sessionId), rankOf(best))) best = sessionId
+      for (const key of waiting.keys()) {
+        if (best === undefined || before(rankOf(key), rankOf(best))) best = key
       }
       begin(best!)
     }
   }
 
   return {
-    request(sessionId, start) {
-      if (running.has(sessionId) || waiting.has(sessionId)) return
-      waiting.set(sessionId, start)
-      onWaitingChange(sessionId, true)
+    request(key, start) {
+      if (running.has(key) || waiting.has(key)) return
+      waiting.set(key, start)
+      onWaitingChange(key, true)
       next()
     },
-    release(sessionId) {
-      if (waiting.delete(sessionId)) onWaitingChange(sessionId, false)
-      if (running.delete(sessionId)) next()
+    release(key) {
+      if (waiting.delete(key)) onWaitingChange(key, false)
+      if (running.delete(key)) next()
     },
     update: next,
-    waiting: (sessionId) => waiting.has(sessionId)
+    waiting: (key) => waiting.has(key)
+  }
+}
+
+/** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. Ein neu verbundenes Terminal ist ein anderes als das alte. */
+export function turnKey(sessionId: SessionId, attempt: number): string {
+  return `${sessionId}#${attempt}`
+}
+
+/** Wo die Sessions des Fensters gerade stehen: in Feldern, im Raster und davon sichtbar. */
+interface AttachPlaces {
+  fields: readonly SessionId[]
+  tileOrder: readonly SessionId[]
+  visibleTiles: ReadonlySet<SessionId>
+}
+
+/** Die Felder zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
+export function attachRankOf(key: string, { fields, tileOrder, visibleTiles }: AttachPlaces): AttachRank {
+  // Die ID einmal am Rand aus dem Schlüssel lesen, danach nur noch nachschlagen.
+  const id = sessionIdFrom(key.slice(0, key.lastIndexOf('#')))
+  if (id !== undefined && fields.includes(id)) return [0]
+  const index = id === undefined ? -1 : tileOrder.indexOf(id)
+  const place = index < 0 ? tileOrder.length : index
+  return id !== undefined && visibleTiles.has(id) ? [1, place] : [2, place]
+}
+
+/** Die Warteschlange eines Fensters, wie der Store der Terminals sie anbietet. */
+interface AttachTurns {
+  /** Das Terminal darf anhängen, sobald es dran ist. */
+  attachTurn(key: string): Promise<void>
+  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
+  attachDone(key: string): void
+  /** Wartet das Terminal dieses Versuchs der Session noch aufs Anhängen? */
+  waitsForTurn(sessionId: SessionId, attempt: number): boolean
+  /** Felder oder Raster haben sich geändert. */
+  update(): void
+}
+
+/**
+ * Hängt die Terminals eines Fensters nach `attachRankOf` an. `waiting` hält die
+ * wartenden Schlüssel; der Store gibt eine reaktive Menge, damit Kacheln es zeigen.
+ */
+export function attachTurns(limit: number | undefined, places: () => AttachPlaces, waiting: Set<string>): AttachTurns {
+  const queue = attachQueue(
+    limit,
+    (key) => attachRankOf(key, places()),
+    (key, waits) => {
+      if (waits) waiting.add(key)
+      else waiting.delete(key)
+    }
+  )
+  return {
+    attachTurn: (key) => new Promise((start) => queue.request(key, start)),
+    attachDone: (key) => queue.release(key),
+    waitsForTurn: (sessionId, attempt) => waiting.has(turnKey(sessionId, attempt)),
+    update: () => queue.update()
   }
 }

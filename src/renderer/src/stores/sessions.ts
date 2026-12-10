@@ -6,6 +6,7 @@ import { rasterRank } from '../sessions/raster-tiles'
 import { readableError, type ReadableError } from '../errors/readable-error'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import type { SessionId } from '../../../shared/brands'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */
 function isEnded({ status, location }: Session): boolean {
@@ -49,7 +50,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   ])
 
   /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
-  function archive(sessionId: string): ReturnType<typeof api.sessions.archive> {
+  function archive(sessionId: SessionId): ReturnType<typeof api.sessions.archive> {
     return api.sessions.archive(sessionId)
   }
 

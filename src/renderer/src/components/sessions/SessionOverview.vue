@@ -8,27 +8,33 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
-import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
+import { hasId, rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import NewSessionCard from './NewSessionCard.vue'
 import OverviewTop from './OverviewTop.vue'
 import RasterNotice from '../frame/RasterNotice.vue'
 import SessionTile from './SessionTile.vue'
+import ShellTile from '../terminal/ShellTile.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 defineProps<{ hidden: boolean }>()
 const emit = defineEmits<{
   /** „Anordnung öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
   openLayout: []
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
-  slot: [sessionId: string, element: HTMLElement | undefined]
+  slot: [sessionId: SessionId, element: HTMLElement | undefined]
+  /** Die Stelle einer Shell-Kachel für ihr Terminal (`ShellTile.vue`, terminal/42). */
+  shellSlot: [shellId: string, element: HTMLElement | undefined]
 }>()
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
 const overview = ref<HTMLElement>()
@@ -72,9 +78,8 @@ function moveInRaster(event: KeyboardEvent): void {
 }
 
 function openTile(tile: RasterTile): void {
-  const action = tileAction(tile)
-  if (action === 'starting') newSessions.showStarting()
-  else if (action === 'show') terminals.show(tile.session.id)
+  if (!hasId(tile.session)) newSessions.showStarting()
+  else if (tileAction(tile) === 'show') terminals.show(tile.session.id)
   else void terminals.openSession(tile.session)
 }
 
@@ -128,7 +133,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 defineExpose({
   restoreFocus,
   /** Die Sessions der Kacheln in der Reihenfolge des Rasters, für „Gehe zu“. */
-  tileSessions: () => tiles.value.map(({ session }) => session)
+  tileSessions: () => tiles.value.flatMap(({ session }) => (hasId(session) ? [session] : []))
 })
 </script>
 
@@ -150,7 +155,11 @@ defineExpose({
       @toggle="toggleFilter"
       @show-all="showAll"
     />
-    <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
+    <div
+      class="raster"
+      :class="{ empty: store.sessions && !tiles.length && !shells.shells.length }"
+      @keydown="moveInRaster"
+    >
       <NewSessionCard />
       <RasterNotice :empty="!tiles.length" />
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -162,6 +171,14 @@ defineExpose({
         :provisional="tile.provisional"
         @open="openTile(tile)"
         @slot="(id, slot) => emit('slot', id, slot)"
+      />
+      <!-- Die Shells als eigener Block hinter allen Sessions, nach Erstellung; kein Status, also kein Filter (terminal/42). -->
+      <ShellTile
+        v-for="shell in shells.shells"
+        :key="`shell:${shell.id}`"
+        :class="{ 'filtered-out': !!statusFilter }"
+        :shell="shell"
+        @slot="(id, slot) => emit('shellSlot', id, slot)"
       />
     </div>
   </div>

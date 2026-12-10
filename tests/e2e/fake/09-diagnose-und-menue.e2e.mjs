@@ -143,11 +143,11 @@ nordlicht(({ openProject }) => {
 
   test('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
     const menu = await host.menu.labels()
-    // Feinschliff 15: Wörter je System, die Diagnose steht unter „Hilfe“.
+    // Feinschliff 15: Wörter je System, die Diagnose hat ein eigenes Menü (app-rahmen/53).
     expect(menu).toEqual(
       process.platform === 'darwin'
-        ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
-        : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe']
+        ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Diagnose', 'Fenster', 'Hilfe']
+        : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Diagnose', 'Fenster', 'Hilfe']
     )
 
     const preferences = await host.window.webPreferences()
@@ -193,7 +193,7 @@ nordlicht(({ openProject }) => {
     await host.language.unset()
     try {
       await chooseLanguage('English')
-      const own = ['File', 'Edit', 'View', 'Go', 'Window', 'Help']
+      const own = ['File', 'Edit', 'View', 'Go', 'Diagnostics', 'Window', 'Help']
       expect(await menuLabels()).toEqual(process.platform === 'darwin' ? ['Minimap', ...own] : own)
       // Das offene Fenster folgt ohne Neuladen.
       await switchTo(projectWindow)

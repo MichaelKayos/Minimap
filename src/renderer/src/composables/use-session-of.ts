@@ -1,5 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import type { Session } from '../../../shared/session'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Die Session zur ID aus den Props einer Komponente, gesucht in der Liste, die
@@ -8,7 +9,7 @@ import type { Session } from '../../../shared/session'
  */
 export function useSessionOf(props: {
   readonly sessions: Session[]
-  readonly sessionId?: string | undefined
+  readonly sessionId?: SessionId | undefined
 }): ComputedRef<Session | undefined> {
   return computed(() => props.sessions.find(({ id }) => id === props.sessionId))
 }

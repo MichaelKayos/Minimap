@@ -9,6 +9,7 @@ import {
   type Lifecycle,
   type LifecycleEvent
 } from '@src/shared/terminal/terminal-lifecycle'
+import { sid } from '@tests/fakes/session-id'
 
 /**
  * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.
@@ -16,7 +17,7 @@ import {
  */
 function processesPerSession(state: Lifecycle): Record<string, number> {
   const sessions = new Set([
-    ...Object.keys(state.attached),
+    ...Object.keys(state.attached).map(sid),
     ...Object.values(state.ending).flatMap(({ sessionId, movedTo }) => [sessionId, ...(movedTo ? [movedTo] : [])])
   ])
   return Object.fromEntries(
@@ -40,8 +41,13 @@ describe('Lebenszyklus der Terminals (fixtures/terminal-lifecycle)', () => {
     })
     // Was danach noch bekannt ist, wo der Fall es nennt: kein Eintrag bleibt zurück.
     if (left) {
-      const known = { attached: Object.keys(state.attached), ending: Object.keys(state.ending) }
-      expect('starts' in left ? { ...known, starts: Object.keys(state.starts) } : known).toEqual(left)
+      const known = {
+        attached: Object.keys(state.attached),
+        ending: Object.keys(state.ending),
+        ...('starts' in left && { starts: Object.keys(state.starts) }),
+        ...('shells' in left && { shells: Object.keys(state.shells) })
+      }
+      expect(known).toEqual(left)
     }
   })
 })

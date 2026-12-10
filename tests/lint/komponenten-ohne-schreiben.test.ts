@@ -11,6 +11,7 @@ const eslint = eslintWithoutTypes()
 
 const component = probe.vue
 const store = probe.renderer
+const composable = probe.composable
 
 async function flagged(filePath: string, expression: string): Promise<boolean> {
   const code = filePath.endsWith('.vue')
@@ -18,7 +19,7 @@ async function flagged(filePath: string, expression: string): Promise<boolean> {
     : `export const x = ${expression}\n`
   const [result] = await eslint.lintText(code, { filePath })
   return (result?.messages ?? []).some(
-    (message) => message.ruleId === 'no-restricted-syntax' && /ändert nichts am Backend/.test(message.message)
+    (message) => message.ruleId === 'no-restricted-syntax' && /nichts am Backend/.test(message.message)
   )
 }
 
@@ -87,7 +88,12 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
     }
   })
 
-  it('gilt nur für Komponenten: Ein Store darf ändern', async () => {
+  it('meldet einen ändernden Aufruf in einem Composable und lässt einen lesenden durch', async () => {
+    expect(await flagged(composable, 'api.terminal.showElsewhere(id)')).toBe(true)
+    expect(await flagged(composable, 'api.app.missingFiles(paths)')).toBe(false)
+  })
+
+  it('gilt nur für Komponenten und Composables: Ein Store darf ändern', async () => {
     expect(await flagged(store, 'api.sessions.archive(id)')).toBe(false)
   })
 })

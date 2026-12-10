@@ -9,6 +9,8 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { renderHtml } from '../render.testutil'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -22,7 +24,7 @@ const titles = {
 function feature(id: string, fields: Partial<Feature> = {}): Feature {
   return {
     id,
-    path: `.scratch/${id}`,
+    path: entryPath(`.scratch/${id}`),
     title: id.toUpperCase(),
     description: '',
     hasSpec: true,
@@ -158,7 +160,7 @@ describe('FeatureList: Zeilen', () => {
     const html = await render({
       snapshot: {
         features: [feature('ruhig'), feature('wartet'), feature('laeuft')],
-        tickets: [ticket('wartet', '01', { sessions: ['s1'] }), ticket('laeuft', '01', { sessions: ['s2'] })]
+        tickets: [ticket('wartet', '01', { sessions: sids('s1') }), ticket('laeuft', '01', { sessions: sids('s2') })]
       },
       sessions: [session('s1', 'needs-you'), session('s2', 'running')]
     })

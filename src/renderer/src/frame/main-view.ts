@@ -12,6 +12,7 @@ import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
 import type { SimplePage } from './pages'
 import type { View } from './view-history'
+import type { SessionId } from '../../../shared/brands'
 
 type OpenView = Extract<View, { kind: 'open' }>
 type Via = NonNullable<OpenView['via']>
@@ -35,8 +36,11 @@ export type ViewEvent =
    * ein neues Feld mit `content` (ohne: leer), das die Tastatur bekommt.
    */
   | { type: 'split'; edge: Edge; pane?: PaneId | undefined; content?: Content | undefined }
-  /** Der äußere Rand des Hauptbereichs: `content` als Spalte oder Zeile über die ganze Höhe oder Breite. */
-  | { type: 'splitRoot'; edge: Edge; content: Content }
+  /**
+   * Der äußere Rand des Hauptbereichs: `content` (ohne: leer, für einen Start,
+   * terminal/56) als Spalte oder Zeile über die ganze Höhe oder Breite.
+   */
+  | { type: 'splitRoot'; edge: Edge; content?: Content | undefined }
   /**
    * Das Feld `pane` zieht an die Seite `edge` des Feldes `target` oder, mit
    * `'root'`, an den äußeren Rand (app-rahmen/40): derselbe Inhalt, dieselbe ID.
@@ -49,7 +53,7 @@ export type ViewEvent =
   /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das letzte Feld schließt so nicht. */
   | { type: 'close'; pane: PaneId }
   /** Die Session hat eine neue ID (`/clear`): Ihr Feld folgt ihr. */
-  | { type: 'follow'; from: string; to: string }
+  | { type: 'follow'; from: SessionId; to: SessionId }
   /**
    * Die behaltene Anordnung kommt zurück (app-rahmen/43), so wie sie war; ein
    * Board darunter bleibt darunter.
@@ -111,12 +115,16 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
 }
 
 /**
- * Das Feld, in dem `content` schon steht: dieselbe Datei oder dieselbe Session,
- * als Terminal oder Leseansicht. Jede Session und jede Datei steht in höchstens
- * einem Feld (app-rahmen/39).
+ * Das Feld, in dem `content` schon steht: dieselbe Datei, dieselbe Shell oder
+ * dieselbe Session, als Terminal oder Leseansicht. Jede Session, Shell und Datei
+ * steht in höchstens einem Feld (app-rahmen/39, terminal/42). Ohne Inhalt (ein
+ * leeres neues Feld) keines.
  */
-function paneWith(layout: Layout, content: Content): Pane | undefined {
-  return content.kind === 'file' ? layouts.paneOfFile(layout, content.path) : layouts.paneOfSession(layout, content.id)
+function paneWith(layout: Layout, content: Content | undefined): Pane | undefined {
+  if (!content) return undefined
+  if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
+  if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
+  return layouts.paneOfSession(layout, content.id)
 }
 
 /** Das Feld der offenen Ansicht, in dem `content` schon steht. */
@@ -171,7 +179,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'split':
       return inLayout(view, (layout) => {
         // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
-        const existing = event.content && paneWith(layout, event.content)
+        const existing = paneWith(layout, event.content)
         return existing
           ? layouts.activate(layout, existing.id)
           : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
@@ -326,13 +334,18 @@ export function leftContents(before: Layout | undefined, after: Layout | undefin
 }
 
 /** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */
-export function terminalOf(content: Content | undefined): string | undefined {
+export function terminalOf(content: Content | undefined): SessionId | undefined {
   return content?.kind === 'session' && !content.reading ? content.id : undefined
 }
 
 /** Die Session in der Leseansicht eines Feldes. */
-export function readingOf(content: Content | undefined): string | undefined {
+export function readingOf(content: Content | undefined): SessionId | undefined {
   return content?.kind === 'session' && content.reading ? content.id : undefined
+}
+
+/** Die Shell eines Feldes (terminal/42). */
+export function shellOf(content: Content | undefined): string | undefined {
+  return content?.kind === 'shell' ? content.shell : undefined
 }
 
 /** Die Datei eines Feldes. */

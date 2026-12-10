@@ -145,6 +145,60 @@ describe('FolderSwitcher (app-rahmen/29)', () => {
     expect(api.app.showStartPage).toHaveBeenCalledOnce()
   })
 
+  describe('Öffnen im Gang', () => {
+    const mountBeside = (environments: { openBeside?: () => Promise<void>; chooseBeside?: () => Promise<void> }) => {
+      const result = mountWithApp(FolderSwitcher, {
+        props: { environment: current },
+        attach: true,
+        api: { environments: { recent: () => Promise.resolve(recent), ...environments } }
+      })
+      mounted.push(result.wrapper)
+      return result
+    }
+    const pick = async (wrapper: VueWrapper, selector: string, index: number) => {
+      await wrapper.get('button.switch').trigger('click')
+      await flushPromises()
+      await wrapper.findAll(selector)[index]!.trigger('click')
+    }
+
+    it('zeigt am Knopf Kreis und Wort, bis der andere Ordner geöffnet ist', async () => {
+      let finish!: () => void
+      const { wrapper } = mountBeside({ openBeside: () => new Promise<void>((resolve) => (finish = resolve)) })
+      await pick(wrapper, '[role="menuitemradio"]', 0)
+      const button = wrapper.get('button.switch')
+      expect(button.attributes('aria-busy')).toBe('true')
+      expect(button.get('.busy-word').text()).toBe('Ordner wird geöffnet …')
+      expect(button.find('.spinner').exists()).toBe(true)
+      finish()
+      await flushPromises()
+      expect(button.attributes('aria-busy')).toBe('false')
+      expect(button.find('.busy-word').exists()).toBe(false)
+      expect(wrapper.find('.failure').exists()).toBe(false)
+    })
+
+    it('„Ordner öffnen …“ zeigt es auch, und ein Abbruch im Dialog räumt es sofort weg', async () => {
+      let cancel!: () => void
+      const { wrapper } = mountBeside({ chooseBeside: () => new Promise<void>((resolve) => (cancel = resolve)) })
+      await pick(wrapper, '[role="menuitem"]', 0)
+      expect(wrapper.get('button.switch').attributes('aria-busy')).toBe('true')
+      cancel()
+      await flushPromises()
+      expect(wrapper.get('button.switch').attributes('aria-busy')).toBe('false')
+      expect(wrapper.find('.failure').exists()).toBe(false)
+    })
+
+    it('zeigt einen Hinweis, wenn das Öffnen scheitert, und schließt ihn auf Wunsch', async () => {
+      const { wrapper } = mountBeside({ openBeside: () => Promise.reject(new Error('nein')) })
+      await pick(wrapper, '[role="menuitemradio"]', 0)
+      await flushPromises()
+      expect(wrapper.get('button.switch').attributes('aria-busy')).toBe('false')
+      expect(wrapper.get('.failure').attributes('role')).toBe('alert')
+      expect(wrapper.get('.failure').text()).toContain('Der Ordner ließ sich nicht öffnen')
+      await wrapper.get('.failure button').trigger('click')
+      expect(wrapper.find('.failure').exists()).toBe(false)
+    })
+  })
+
   it('ein Klick daneben schließt das Menü', async () => {
     const { wrapper } = mountSwitcher()
     await wrapper.get('button.switch').trigger('click')

@@ -7,6 +7,7 @@ import { terminal } from '../../shared/contract/terminal'
 import type { TerminalScreen, TerminalScreenRequest } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
+import type { SessionId } from '../../shared/brands'
 
 /** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
 const SCREEN_TIMEOUT_MS = 1_000
@@ -23,7 +24,7 @@ export function createScreenRequests() {
 
   return {
     /** Fragt `owner`, was das Terminal der Session zeigt; ohne Antwort `undefined`. */
-    ask(owner: Page, sessionId: string): Promise<TerminalScreen | undefined> {
+    ask(owner: Page, sessionId: SessionId): Promise<TerminalScreen | undefined> {
       if (owner.isDestroyed()) return Promise.resolve(undefined)
       const requestId = ++lastId
       return new Promise((resolve) => {

@@ -19,7 +19,7 @@ import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { createQuit } from '../quit'
+import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
@@ -28,7 +28,7 @@ import { createLayoutStore, createLeave, type AppWindows, type WindowParts } fro
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
-import { ownTerminalDrain, terminalDrain } from './quit-drain'
+import { ownTerminalDrain, quitWaitMs, terminalDrain } from './quit-drain'
 import { quitFlow } from './quit-flow'
 import { createLifecycle } from './lifecycle'
 import { quitsWhenAllClosed, showsStartOnActivate } from './window-lifecycle'
@@ -50,6 +50,7 @@ import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
+import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
 import { guardEveryPage } from '../page/page-guards'
 import { createBoard, followWorkflow } from '../workflow'
@@ -69,7 +70,7 @@ export interface AppParts {
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
    */
-  pty(log: Logger): PtyPort
+  pty(log: Logger, appFiles: AppFiles): PtyPort
   /** Die Dateien der App im Ordner `userData`; den Ordner kennt erst die Hülle. */
   appData(file: AppFiles['file'], log: Logger): AppData
   /** Die Fenster der App (`windows/windows.ts` über den Port `WindowHost`). */
@@ -97,8 +98,6 @@ interface LoggedParts extends SystemHost {
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
 const APP_USER_MODEL_ID = 'local.minimap'
 
-/** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
-const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
 /** So lange wartet ein beschlossenes Beenden auf `will-quit`; danach gilt es als abgebrochen (app-rahmen/37). */
@@ -181,7 +180,7 @@ function build(
   // Angemeldet vor den Bereichen der Fenster: Die Liste endet rückwärts, die
   // Terminals darin enden so vor dem Port. Der Abbau beendet jedes Terminal (und
   // unter Windows den Helfer).
-  const pty = parts.pty(log)
+  const pty = parts.pty(log, appFiles)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
@@ -200,6 +199,11 @@ function build(
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
+  // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
+  const mayCloseShells = async (page: Page): Promise<boolean> => {
+    const count = await runningShells(terminals, page)
+    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+  }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -209,6 +213,7 @@ function build(
     dialog,
     scopeOf,
     leave,
+    mayCloseShells,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -220,7 +225,8 @@ function build(
     appData,
     dialog,
     registry,
-    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
+    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
+    mayCloseShells
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
@@ -285,9 +291,9 @@ function build(
         quit,
         registry,
         scopes,
-        explorers: createExplorerWatch(),
-        previews: createPreviewWatch(),
-        canvases: createCanvasWatch(),
+        explorers: createExplorerWatch({ files, watcher, scopeOf, log }),
+        previews: createPreviewWatch({ files, scopeOf, log }),
+        canvases: createCanvasWatch({ files, scopeOf, log }),
         searches: createFileSearch(),
         branches: createBranchWatch(checkouts),
         checkouts,
@@ -319,12 +325,12 @@ function build(
   // Kein Weg weg von der App, kein neues Fenster, kein `webview`: für jede Seite an einer Stelle (technik/182).
   own(guardEveryPage(shell))
   // Beim Beenden: Terminals trennen, währenddessen die Aufzeichnung speichern,
-  // dann höchstens `QUIT_WAIT_MS` auf die Terminals warten.
+  // dann höchstens `quitWaitMs` auf die Terminals warten.
   const drain = terminalDrain({
     pty,
     detachAll: terminals.detachAllTerminals,
     pendingExits: terminals.pendingTerminalExits,
-    waitMs: QUIT_WAIT_MS
+    waitMs: quitWaitMs(platform.id)
   })
   ownTerminalDrain(own, drain, [{ name: 'diagnostics.stop', shutdown: diagnostics.finishDiagnostics }])
   // Ein Ablauf für das Beenden: Rückfrage, Schritte aus der Liste, genau ein app.quit() (technik/120).
@@ -332,7 +338,14 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({
+          ...actions.stop,
+          openSessions: sessions.openWindowSessions,
+          runningShells: () => runningShells(terminals),
+          dialog,
+          windows: registry,
+          log
+        }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,

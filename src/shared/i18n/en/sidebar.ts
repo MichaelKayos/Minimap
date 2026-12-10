@@ -20,6 +20,7 @@ export const sidebar: SidebarMessages = {
   newSession: 'New session',
   loose: 'No ticket',
   hosted: 'In another app',
+  shells: { group: 'Terminals', kind: 'Terminal' },
   ended: (count) => `${count} ended`,
   endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),
@@ -27,6 +28,8 @@ export const sidebar: SidebarMessages = {
   subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
   /** After the title of a session that already stands in a pane of the arrangement (app-rahmen/39). */
   inField: 'in a pane',
+  archiving: 'archiving …',
+  resuming: 'resuming …',
   tipHint: 'Click opens full screen · right-click for more',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
   retry: 'Try again',

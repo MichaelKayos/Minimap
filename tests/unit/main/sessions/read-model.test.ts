@@ -12,6 +12,7 @@ import { watchActivity, type ActivityWatch } from '@src/main/sessions/activity'
 import { overviewOf, sessionsOf } from '@src/main/sessions/session-list'
 import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -19,13 +20,18 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = absolutePath(resolve('/demo'))
-const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
-const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
+const drafted = sid('aaaaaaaa-0000-4000-8000-000000000001')
+const archived = sid('bbbbbbbb-0000-4000-8000-000000000002')
 
 const listed: LocatedSession[] = [
   { sessionId: drafted, cwd: environment, summary: 'Entwurf', createdAt: 1, lastModified: 1 },
   { sessionId: archived, cwd: environment, summary: 'Alt', createdAt: 2, lastModified: 2 },
-  { sessionId: 'cccccccc-0000-4000-8000-000000000003', cwd: resolve('/anderswo'), summary: 'Fremd', lastModified: 3 }
+  {
+    sessionId: sid('cccccccc-0000-4000-8000-000000000003'),
+    cwd: absolutePath(resolve('/anderswo')),
+    summary: 'Fremd',
+    lastModified: 3
+  }
 ]
 
 const ended = {
@@ -156,9 +162,9 @@ describe('Lesemodell aus Beispieldateien', () => {
     // Jedes `/clear` führt den Job unter neuer ID weiter. Die alten Transkripte
     // bleiben mit demselben Namen liegen und nennen die neue ID nicht; die App
     // hat den Wechsel nicht miterlebt (`clearedFrom` der Abfragen fehlt).
-    const first = '1a2b3c4d-0000-4000-8000-000000000011'
-    const second = '2b3c4d5e-0000-4000-8000-000000000012'
-    const current = '3c4d5e6f-0000-4000-8000-000000000013'
+    const first = sid('1a2b3c4d-0000-4000-8000-000000000011')
+    const second = sid('2b3c4d5e-0000-4000-8000-000000000012')
+    const current = sid('3c4d5e6f-0000-4000-8000-000000000013')
     const rounds: LocatedSession[] = [first, second, current].map((sessionId, index) => ({
       sessionId,
       cwd: environment,

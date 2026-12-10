@@ -4,5 +4,6 @@ export declare function judgeHealth(
     summary: { functions_above_threshold: number; istanbul_matched: number }
     findings: { path: string; line: number; name: string }[]
   },
-  max: number
+  max: number,
+  ci?: boolean
 ): { status: 'ok' | 'unmeasured' | 'lower' | 'over'; exit: 0 | 1; message: string }

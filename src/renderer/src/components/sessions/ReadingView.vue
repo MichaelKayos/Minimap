@@ -28,11 +28,12 @@ import HandoverPanel from './HandoverPanel.vue'
 import { api } from '../../app/api'
 import type { PaneId } from '../../../../shared/pane'
 import { useWindowKey } from '../../composables/use-window-key'
+import type { SessionId } from '../../../../shared/brands'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = withDefaults(
   defineProps<{
-    sessionId: string
+    sessionId: SessionId
     sessions: Session[]
     /** In welchem Feld der Verlauf steht. */
     pane?: PaneId | undefined

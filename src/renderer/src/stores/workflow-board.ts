@@ -13,8 +13,8 @@
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
-import type { Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
-import { sessionName, type PromptFeature } from '../../../shared/workflow/prompt'
+import type { Ticket, WorkflowEpic, WorkflowSnapshot } from '../../../shared/workflow/model'
+import { sessionName, type PromptEpic, type PromptFeature } from '../../../shared/workflow/prompt'
 import { ticketEntry, type SessionTemplate } from '../../../shared/workflow/templates'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
@@ -23,6 +23,7 @@ import { errorText } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
 import type { TemplateChoice, TicketStart } from '../workflow/template-picker'
 import { phaseAction, phaseExplain } from '../workflow/ticket-words'
+import type { SessionLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
@@ -32,11 +33,12 @@ import { useWorkflowSessionsStore } from './workflow-sessions'
 import { useWorkflowStateStore } from './workflow-state'
 import { useWorkflowTemplatesStore } from './workflow-templates'
 import { useWorkflowWritesStore } from './workflow-writes'
+import type { SessionId } from '../../../shared/brands'
 
 /** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
 export interface StartQuestion {
   path: string
-  sessionId: string
+  sessionId: SessionId
   /** Alt+Klick: „Trotzdem neue starten“ öffnet den Dialog „Neue Session“ statt gleich zu starten. */
   withOptions?: boolean | undefined
 }
@@ -204,6 +206,12 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     })
   }
 
+  /** Startet gleich eine Session mit den gemerkten Optionen des Formulars, im Ordner der Umgebung, ohne Dialog. */
+  async function startFromForm(name: string, prompt: string, link?: SessionLink): Promise<void> {
+    const { choices } = await api.newSession.form()
+    await newSessions.startNewSession({ ...choices, folder: '', name, prompt }, link)
+  }
+
   /**
    * Eine Session am Ticket, ohne Dialog: mit der Vorlage aus `start` (sonst
    * der Standard-Vorlage des Einstiegs) und den gemerkten Optionen, im Ordner
@@ -227,8 +235,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       return
     }
     try {
-      const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
+      await startFromForm(sessionName(found), prompt, { path, stage })
     } catch (error) {
       reportError('Session zum Ticket starten', error)
       notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
@@ -246,11 +253,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     wait = 5000
   ): Promise<void> {
     const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
-    const { choices } = await api.newSession.form()
-    await newSessions.startNewSession(
-      { ...choices, folder: '', name: start.name, prompt: start.prompt },
-      linked ? { path: start.ticket! } : undefined
-    )
+    await startFromForm(start.name, start.prompt, linked ? { path: start.ticket! } : undefined)
   }
 
   /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
@@ -330,12 +333,40 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       // Nach dem Start hängt die Session am Feature selbst (sessions/54).
       const link = { feature: owner.id }
       if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, link })
-      const { choices } = await api.newSession.form()
-      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt }, link)
+      await startFromForm(owner.title, prompt, link)
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
     }
+  }
+
+  /**
+   * „Neue Session in diesem Epic“ (workflow-board/57): gleich eine Session mit
+   * dem Epic und seinen nicht eingestellten Features im Prompt, ohne Dialog,
+   * mit den gemerkten Optionen und der Standard-Vorlage für „Session im Epic“.
+   * Sie hängt an nichts: Der Sessions-Reiter kennt keine Epics (Entscheidung 14).
+   * Ein nicht eingetragenes Epic hat die ID als Titel und keine Beschreibung.
+   */
+  async function startEpicSession(id: string, choice?: TemplateChoice): Promise<void> {
+    const template = choice?.template ?? workflowTemplates.defaultTemplate('epic-session')
+    if (!state.config || !template) return
+    const epic = epicSubject(id, state.config.epics)
+    try {
+      const prompt = workflowTemplates.promptOf(choice ?? { template }, { kind: 'epic', epic })
+      if (choice?.withOptions) return newSessions.openDialog({ name: epic.title, prompt })
+      const { choices } = await api.newSession.form()
+      await newSessions.startNewSession({ ...choices, folder: '', name: epic.title, prompt })
+    } catch (error) {
+      reportError('Session im Epic starten', error)
+      notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
+    }
+  }
+
+  /** Das Epic mit seinen nicht eingestellten Features; ohne Eintrag mit der ID als Titel. */
+  function epicSubject(id: string, epics: readonly WorkflowEpic[]): PromptEpic {
+    const listed = epics.find((one) => one.id === id) ?? { title: id, description: '' }
+    const features = state.features.filter((one) => one.epic === id && !one.sunset)
+    return { id, title: listed.title, description: listed.description, features }
   }
 
   return {
@@ -347,6 +378,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     startTicketSession,
     startFeatureSession,
     startBoardSession,
+    startEpicSession,
     startSetupSession,
     openCreated
   }

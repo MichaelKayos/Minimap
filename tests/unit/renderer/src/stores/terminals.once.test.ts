@@ -9,6 +9,7 @@ import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { session as buildSession } from '../../../builders'
+import { sid } from '@tests/fakes/session-id'
 
 // Jede Session und Datei steht in höchstens einem Feld (app-rahmen/39).
 
@@ -42,7 +43,7 @@ beforeEach(() => {
 /** Die Datei `a.md` links, daneben die Session `a`; das rechte Feld ist aktiv. */
 async function arrange(): Promise<void> {
   await mainView.showFile('a.md')
-  store.openSessionBeside('a')
+  store.openSessionBeside(sid('a'))
   expect(mainView.panes).toHaveLength(2)
 }
 
@@ -61,7 +62,7 @@ describe('Dateien', () => {
     mainView.showFileBeside('a.md', 'bottom')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.activePane).toBe('p1')
-    store.openSessionBeside('b')
+    store.openSessionBeside(sid('b'))
     mainView.showFileAt({ pane: 'root', edge: 'top' }, 'a.md')
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.activePane).toBe('p1')
@@ -148,7 +149,7 @@ describe('Sessions', () => {
   it('eine Session, die schon in einem Feld steht, wird dort aktiv', async () => {
     await arrange()
     mainView.activate('p1')
-    await store.open('a')
+    await store.open(sid('a'))
     expect(mainView.activePane).toBe('p2')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
@@ -169,7 +170,7 @@ describe('Sessions', () => {
 
   it('ein Klick auf eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld (terminal/35)', async () => {
     await arrange()
-    await store.open('b')
+    await store.open(sid('b'))
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.activePane).toBe('p3')
     expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'b', reading: false })
@@ -180,7 +181,7 @@ describe('Sessions', () => {
     await arrange()
     await store.back()
     expect(mainView.layout).toBeUndefined()
-    store.show('b')
+    store.show(sid('b'))
     expect(mainView.panes.map(({ content }) => content)).toEqual([
       { kind: 'file', path: 'a.md' },
       { kind: 'session', id: 'a', reading: false },
@@ -212,7 +213,7 @@ describe('Sessions', () => {
   })
 
   it('der Klick auf eine Kachel im Raster bleibt beim Vollbild', () => {
-    store.show('a')
+    store.show(sid('a'))
     expect(mainView.panes).toHaveLength(1)
     expect(mainView.activeTerminal).toBe('a')
   })
@@ -224,14 +225,14 @@ describe('Sessions', () => {
       drag.treeSessionDragStarted()
       vi.advanceTimersByTime(1)
       expect(drag.zonesShown).toBe(true)
-      drag.dropAtEdge({ pane: 'p1', edge: 'right' }, { sessionId: 'b' })
+      drag.dropAtEdge({ pane: 'p1', edge: 'right' }, { sessionId: sid('b') })
       expect(mainView.panes).toHaveLength(2)
       expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'b' })
       // Dieselbe Session noch einmal: Ihr Feld wird aktiv, es entsteht kein zweites.
       mainView.activate('p1')
       drag.treeSessionDragStarted()
       vi.advanceTimersByTime(1)
-      drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { sessionId: 'b' })
+      drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { sessionId: sid('b') })
       expect(mainView.panes).toHaveLength(2)
       expect(mainView.activePane).toBe('p2')
       expect(drag.dragging).toBeUndefined()

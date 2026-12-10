@@ -10,6 +10,7 @@ import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { measureAfterPaint } from '../util/performance'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Öffnet eine Session aus jeder Ansicht: im Vollbild wechselt die gemeinsame Leiste die
@@ -20,7 +21,7 @@ export function useOpenSession(): (session: Session) => void {
   const terminals = useTerminalsStore()
   const mainView = useViewStore()
 
-  async function switchTo(sessionId: string): Promise<void> {
+  async function switchTo(sessionId: SessionId): Promise<void> {
     const session = sessions.sessions?.find(({ id }) => id === sessionId)
     if (!session) return
     const startedAt = performance.now()

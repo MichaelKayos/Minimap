@@ -144,25 +144,36 @@ export function findClaudeLaunch(pathValue: string, home: string): ClaudeLaunch 
  * xterm.js kann OSC 8, die Oberfläche öffnet Links selbst.
  */
 export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+  const env = withoutForeignTerminal(base, (upper) => ONLY_FOR_CLAUDE.has(upper))
+  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
+}
+
+/**
+ * Die Umgebung ohne die Kennung eines fremden Terminals, ohne `VSCODE_*`, ohne
+ * das `GIT_ASKPASS` von VS Code und ohne alles, worauf `drop` (mit dem Namen in
+ * Großbuchstaben) zutrifft. Für `claude` wie für die Shell (terminal/42).
+ */
+export function withoutForeignTerminal(
+  base: NodeJS.ProcessEnv,
+  drop: (upper: string) => boolean
+): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {}
   // Das `GIT_ASKPASS` von VS Code fragt über dessen Fenster nach Zugangsdaten
   // und scheitert ohne es (B11). Ein eigenes bleibt.
   const fromVsCodeGit = Object.keys(base).some((name) => name.toUpperCase().startsWith('VSCODE_GIT_'))
   for (const [name, value] of Object.entries(base)) {
     const upper = name.toUpperCase()
-    if (REPLACED_FOR_CLAUDE.has(upper) || upper.startsWith('VSCODE_')) continue
+    if (FOREIGN_TERMINAL.has(upper) || upper.startsWith('VSCODE_') || drop(upper)) continue
     if (upper === 'GIT_ASKPASS' && fromVsCodeGit) continue
     env[name] = value
   }
-  return { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1' }
+  return env
 }
 
-const REPLACED_FOR_CLAUDE = new Set([
-  'NO_COLOR',
-  'FORCE_COLOR',
+/** Was Minimap als Terminal selbst setzt oder was ein fremdes Terminal und Claude Code beschreibt. */
+const FOREIGN_TERMINAL = new Set([
   'TERM',
   'COLORTERM',
-  'FORCE_HYPERLINK',
   'TERM_PROGRAM',
   'TERM_PROGRAM_VERSION',
   'WT_SESSION',
@@ -175,3 +186,6 @@ const REPLACED_FOR_CLAUDE = new Set([
   // Kennung der Terminals von JetBrains.
   'TERMINAL_EMULATOR'
 ])
+
+/** Nur für `claude`: Farben erzwingt bzw. verbietet niemand, Links setzt die App selbst. */
+const ONLY_FOR_CLAUDE = new Set(['NO_COLOR', 'FORCE_COLOR', 'FORCE_HYPERLINK'])
