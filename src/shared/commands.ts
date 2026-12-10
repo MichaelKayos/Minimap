@@ -128,6 +128,10 @@ export interface SessionMenuState {
   stop: { blocked?: string | undefined } | undefined
   stopping: boolean
   ticket: boolean
+  /** Hängt an einem Ticket oder Feature (sessions/55). */
+  linked: boolean
+  /** Es gibt ein laufendes Feature, an das sie kommen könnte. */
+  linkable: boolean
 }
 
 const inTree = ({ place }: SessionMenuState): boolean => place === 'tree'
@@ -150,6 +154,11 @@ export const sessionMenuCommands = {
   },
   'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'edit' },
   'session-ticket': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => inTree(s) && s.ticket, section: 'edit' },
+  'session-link': {
+    title: (m, s) => (s.linked ? m.sidebar.menu.changeLink : m.sidebar.menu.link),
+    visible: (s) => inTree(s) && (s.linked || s.linkable),
+    section: 'edit'
+  },
   'session-resume': {
     title: (m) => m.sidebar.menu.resume,
     visible: (s) => s.ended,

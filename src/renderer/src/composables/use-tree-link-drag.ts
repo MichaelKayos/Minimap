@@ -1,7 +1,8 @@
 /**
- * Verknüpfen durch Ziehen im Session-Baum (sessions/51): Eine Session, die
- * noch an nichts hängt, kommt beim Loslassen auf der Überschrift eines
- * Features an das Feature, auf der Zeile eines Tickets an das Ticket. Welche
+ * Verknüpfen durch Ziehen im Session-Baum (sessions/54, sessions/55): Eine
+ * oberste Session kommt beim Loslassen auf der Überschrift eines Features an
+ * das Feature, auf der Zeile eines Tickets an das Ticket, auf „Ohne Ticket“
+ * an nichts mehr; eine bisherige Verknüpfung geht dabei. Welche
  * Zeilen das dürfen, sagt `session-tree-link.ts`; hier nur der Zug selbst.
  * Unabhängig davon bleibt das Ziehen an den Rand eines Feldes.
  */
@@ -50,8 +51,9 @@ export function useTreeLinkDrag() {
     end()
     if (!target || !sessionId) return
     event.preventDefault()
-    if (target.kind === 'ticket') void writes.linkSession(target.path, sessionId)
-    else void writes.linkFeatureSession(target.id, sessionId)
+    if (target.kind === 'ticket') void writes.relinkSession(sessionId, { path: target.path })
+    else if (target.kind === 'feature') void writes.relinkSession(sessionId, { feature: target.id })
+    else void writes.relinkSession(sessionId)
   }
 
   return { dragged, dropKey, start, over, leave, drop, end }

@@ -39,6 +39,8 @@ export const sidebar: SidebarMessages = {
     archive: 'Archive',
     archiveAll: (count) => (count === 1 ? 'Archive 1 session' : `Archive all ${count}`),
     openTicket: 'Open ticket',
+    link: 'Link …',
+    changeLink: 'Change link …',
     stop: 'Stop …',
     resume: 'Resume',
     newSession: 'New session for ticket …',

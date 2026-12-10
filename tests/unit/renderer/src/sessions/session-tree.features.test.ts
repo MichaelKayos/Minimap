@@ -33,7 +33,7 @@ const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] 
 const outline = (nodes: readonly TreeNode<TestSession>[], depth = 0): string[] =>
   nodes.flatMap((node) => [`${'  '.repeat(depth)}${node.kind}:${node.key}`, ...outline(node.children, depth + 1)])
 
-describe('Sessions am Feature im Session-Baum (sessions/51)', () => {
+describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
   it('stehen direkt unter der Überschrift des Features, vor seinen Tickets', () => {
     const nodes = build({
       sessions: [session('a'), session('b'), session('c'), session('d')],
@@ -147,7 +147,7 @@ describe('Sessions am Feature im Session-Baum (sessions/51)', () => {
   })
 })
 
-describe('Verknüpfen durch Ziehen (sessions/51)', () => {
+describe('Verknüpfen durch Ziehen (sessions/54, sessions/55)', () => {
   const nodes = build({
     sessions: [
       session('frei'),
@@ -163,19 +163,19 @@ describe('Verknüpfen durch Ziehen (sessions/51)', () => {
   const rows = visibleRows(nodes, { collapsed: new Set(), openFolds: new Set([`fold:${LOOSE_KEY}`]), searching: false })
   const row = (key: string) => rows.find(({ node }) => node.key === key)!
 
-  it('ziehen lassen sich nur oberste Sessions ohne Ticket und Feature, auch beendete und die in anderer App', () => {
+  it('ziehen lassen sich alle obersten Sessions, auch verknüpfte, beendete und die in anderer App', () => {
     expect(linkableRow(row('s:frei'))).toBe(true)
     expect(linkableRow(row('s:fertig'))).toBe(true)
     expect(linkableRow(row('s:app'))).toBe(true)
+    expect(linkableRow(row('s:am-ticket'))).toBe(true)
     expect(linkableRow(row('s:kind'))).toBe(false)
-    expect(linkableRow(row('s:am-ticket'))).toBe(false)
     expect(linkableRow(row(LOOSE_KEY))).toBe(false)
   })
 
-  it('aufnehmen: Ticket-Zeilen ans Ticket, Feature-Überschriften ans Feature, sonst nichts', () => {
+  it('aufnehmen: Ticket-Zeilen ans Ticket, Feature-Überschriften ans Feature, „Ohne Ticket“ löst, sonst nichts', () => {
     expect(linkTargetOf(row('t:tickets/alpha/01.md').node)).toEqual({ kind: 'ticket', path: 'tickets/alpha/01.md' })
     expect(linkTargetOf(row('f:alpha').node)).toEqual({ kind: 'feature', id: 'alpha' })
-    expect(linkTargetOf(row(LOOSE_KEY).node)).toBeUndefined()
+    expect(linkTargetOf(row(LOOSE_KEY).node)).toEqual({ kind: 'none' })
     expect(linkTargetOf(row('s:frei').node)).toBeUndefined()
   })
 })

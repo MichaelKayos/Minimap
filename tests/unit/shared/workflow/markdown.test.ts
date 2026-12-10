@@ -309,7 +309,7 @@ describe('Neue Dateien', () => {
     })
   })
 
-  it('liest Sessions am Feature aus sessions: im Frontmatter, ohne Doppelte (sessions/51)', () => {
+  it('liest Sessions am Feature aus sessions: im Frontmatter, ohne Doppelte (sessions/54)', () => {
     expect(featureInfo('x', '---\nsessions: ["a", "b", "a"]\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
     expect(featureInfo('x', '---\nsessions:\n  - a\n  - b\n---\n# Titel\n').sessions).toEqual(['a', 'b'])
     expect(featureInfo('x', '# Titel\n\nsessions: ["a"]\n').sessions).toEqual([])

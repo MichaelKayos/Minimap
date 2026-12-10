@@ -9,6 +9,7 @@ import {
   imagesValid,
   isFolderName,
   linkedSessionSpec,
+  unlinkedSessionSpec,
   newTicketFiles,
   sunsetNote,
   ticketTarget,
@@ -169,7 +170,7 @@ describe('Vermerk und Spezifikation', () => {
   })
 })
 
-describe('linkedSessionSpec (sessions/51)', () => {
+describe('linkedSessionSpec (sessions/54)', () => {
   const alpha = { title: 'Alpha', description: 'Kurz.' }
 
   it('ergänzt die Session in sessions: und lässt den Rest der Datei', () => {
@@ -191,5 +192,18 @@ describe('linkedSessionSpec (sessions/51)', () => {
     expect(created).toContain('description: "Kurz."')
     expect(created).toContain('sessions: ["s-1"]')
     expect(created).toContain('# Alpha')
+  })
+})
+
+describe('unlinkedSessionSpec (sessions/55)', () => {
+  it('nimmt die IDs aus sessions: und lässt den Rest; die letzte nimmt die Zeile mit', () => {
+    const spec = '---\ntitle: "Alpha"\nsessions: ["s-1","alt"]\n---\n\n# Alpha\n'
+    expect(unlinkedSessionSpec(spec, ['s-1'])).toBe('---\ntitle: "Alpha"\nsessions: ["alt"]\n---\n\n# Alpha\n')
+    expect(unlinkedSessionSpec(spec, ['neu', 's-1', 'alt'])).toBe('---\ntitle: "Alpha"\n---\n\n# Alpha\n')
+  })
+
+  it('ändert nichts ohne Datei oder ohne die IDs', () => {
+    expect(unlinkedSessionSpec(undefined, ['s-1'])).toBeUndefined()
+    expect(unlinkedSessionSpec('---\nsessions: ["s-2"]\n---\n# Alpha\n', ['s-1'])).toBeUndefined()
   })
 })

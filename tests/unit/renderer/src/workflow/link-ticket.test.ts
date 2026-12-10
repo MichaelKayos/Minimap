@@ -45,7 +45,7 @@ describe('linkGroups', () => {
     expect(linkGroups([alpha, beta], linked, 'andere', '').map(({ tickets: found }) => found.length)).toEqual([1, 1])
   })
 
-  it('bietet ein Feature ohne offenes Ticket an, eines mit der Session daran nicht (sessions/51)', () => {
+  it('bietet ein Feature ohne offenes Ticket an, eines mit der Session daran nicht (sessions/54)', () => {
     const leer = feature({ id: 'leer', title: 'Leer' })
     expect(linkGroups([leer], [], 's', '').map(({ feature: f }) => f.id)).toEqual(['leer'])
     const daran = feature({ id: 'leer', title: 'Leer', sessions: ['s'] })

@@ -4,7 +4,13 @@
  */
 import { entryPath, type EntryPath } from '../../shared/brands'
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
-import { assignedEpicSpec, editedFeatureSpec, isFolderName, linkedSessionSpec } from '../../shared/workflow/write-plan'
+import {
+  assignedEpicSpec,
+  editedFeatureSpec,
+  isFolderName,
+  linkedSessionSpec,
+  unlinkedSessionSpec
+} from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
 import { writeOutcome, type WriteOutcome } from './entries'
 
@@ -119,7 +125,7 @@ async function assignEpicTo(
 }
 
 /**
- * „Mit Feature verknüpfen“ (sessions/51): die Session in `sessions:` der
+ * „Mit Feature verknüpfen“ (sessions/54): die Session in `sessions:` der
  * `spec.md`, ohne `spec.md` in einer neuen. Die Verknüpfung ergänzt nur;
  * darum gilt sie für den Stand, den die Datei beim Schreiben hat, nicht für
  * den gelesenen der Oberfläche. Steht die Session schon dort, bleibt die Datei.
@@ -139,5 +145,25 @@ export async function linkFeatureSession(
     (current) => linkedSessionSpec(current, feature, input.sessionId, write.language),
     { create: true }
   )
+  return featureOutcome(writeOutcome(result, spec))
+}
+
+/**
+ * „Verknüpfung lösen“ oder Umhängen (sessions/55): entfernt die IDs aus
+ * `sessions:` der `spec.md`, auf dem Stand beim Schreiben. Ohne `spec.md` oder
+ * ohne die IDs bleibt alles, wie es ist.
+ */
+export async function unlinkFeatureSession(
+  write: BoardWrite,
+  input: { feature: string; sessionIds: readonly string[] }
+): Promise<FeatureEditResult> {
+  if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(write, input.feature)
+  if ('kind' in found) return found
+  const spec = entryPath(found.feature.path, 'spec.md')
+  const result = await write.files.update(write.environmentPath, spec, (current) =>
+    unlinkedSessionSpec(current, input.sessionIds)
+  )
+  if ('reason' in result && result.reason === 'missing') return { kind: 'saved' }
   return featureOutcome(writeOutcome(result, spec))
 }

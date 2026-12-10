@@ -28,6 +28,7 @@ import {
   assignEpic,
   editFeature,
   linkFeatureSession,
+  unlinkFeatureSession,
   checkReference,
   existingEntries,
   createFeature,
@@ -217,6 +218,12 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     linkFeatureSession: async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await linkFeatureSession(await boardWriteOf(parts, environmentPath), input)
+      parts.board.watch.refreshWorkflow(sender)
+      return result
+    },
+    unlinkFeatureSession: async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await unlinkFeatureSession(await boardWriteOf(parts, environmentPath), input)
       parts.board.watch.refreshWorkflow(sender)
       return result
     },

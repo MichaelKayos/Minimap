@@ -53,6 +53,8 @@ export function describeChange(change: TicketChange, columnTitle: (id: string) =
       return text.removeReference(change.path)
     case 'linkSession':
       return text.linkSession
+    case 'unlinkSession':
+      return text.unlinkSession
     case 'status':
       return text.status(statusLabel(change.status))
   }
