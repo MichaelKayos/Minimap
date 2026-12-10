@@ -32,14 +32,24 @@ export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void
       onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
     ])
   }
-  useFollowers([
+  useFollowers([...firstFollowers(), ...laterFollowers(), windowCommands])
+}
+
+/** Die Stores in der Folge, in der sie folgen; geteilt nur, damit keine Funktion zu viele Hooks ruft. */
+function firstFollowers() {
+  return [
     useShellsStore(),
     useEditingStore(),
     useDeletingStore(),
     useTerminalsStore(),
     useNewSessionStore(),
     useDialogsStore(),
-    useSessionMenuStore(),
+    useSessionMenuStore()
+  ]
+}
+
+function laterFollowers() {
+  return [
     useEntryMenuStore(),
     useWorkflowBoardStore(),
     // Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08).
@@ -47,7 +57,6 @@ export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void
     useSessionsStore(),
     useExplorerStore(),
     useLayoutMemoryStore(),
-    useSidebarStore(),
-    windowCommands
-  ])
+    useSidebarStore()
+  ]
 }

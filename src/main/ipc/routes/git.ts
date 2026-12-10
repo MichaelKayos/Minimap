@@ -12,7 +12,7 @@ import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 
 /** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11). */
-export interface WorktreeRouteParts {
+interface WorktreeRouteParts {
   worktrees: Pick<
     Worktrees,
     'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
