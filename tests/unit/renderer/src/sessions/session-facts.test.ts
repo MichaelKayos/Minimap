@@ -39,6 +39,8 @@ describe('isStarting und hasFailed', () => {
   it('wartet die Vorbereitung auf Zustimmung, ist der Aufbau nicht gescheitert', () => {
     const asking = ask(startBuild(0), ['npm ci'], 1)
     expect(hasFailed(asking, false)).toBe(false)
+    // Die neue Session ohne ID trägt die Frage auch als Fehler ihres Starts.
+    expect(hasFailed(asking, true)).toBe(false)
     expect(startStatusText(undefined, asking, { starting: true, failed: hasFailed(asking, false) })).toBe('startet')
   })
 })

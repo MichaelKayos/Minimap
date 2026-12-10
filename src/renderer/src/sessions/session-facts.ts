@@ -23,11 +23,12 @@ export function isStarting(build: Build | undefined): boolean {
 /**
  * Der Aufbau scheiterte. `startFailed`: Die neue Session ohne ID scheiterte
  * schon beim Start, bevor es einen Aufbau mit ID gab. Wartet die Vorbereitung
- * auf Zustimmung (Q34), stehen ihre Befehle in `failure`; gescheitert ist sie nicht.
+ * auf Zustimmung (Q34), steht das wie ein Fehler im Aufbau und im Start („setup-approval“);
+ * gescheitert ist sie nicht.
  */
 export function hasFailed(build: Build | undefined, startFailed: boolean): boolean {
-  if (startFailed) return true
-  return build?.failure !== undefined && !build.steps.some((step) => step.state === 'asking')
+  if (build?.steps.some((step) => step.state === 'asking')) return false
+  return build?.failure !== undefined || startFailed
 }
 
 /**
