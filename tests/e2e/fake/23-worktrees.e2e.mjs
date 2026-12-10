@@ -146,5 +146,43 @@ nordlicht(({ openProject }) => {
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })
+
+    test('hängt mit einem Worktree den Absatz für den Agenten sichtbar an den Auftrag (worktree-management/07)', async () => {
+      const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          { args: ['--version'], stdout: 'git version 2.48.1\n' },
+          { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+          { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+          {
+            args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+            cwd: project,
+            stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+          },
+          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean }
+        ])
+      )
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const prompt = find('textarea', form)
+      await prompt.fill('Baue die Karte.')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await expect(prompt).toHaveValue(
+        /^Baue die Karte\.\n\nDu arbeitest im Worktree session-[0-9a-f]{4} \(Branch minimap\/session-[0-9a-f]{4}, Basis main\)\. Committe auf diesem Branch und merge nicht selbst\.$/
+      )
+      await choice.selectOption({ value: 'none' })
+      await expect(prompt).toHaveValue('Baue die Karte.')
+      await find('button*=Abbrechen', form).click()
+    })
   })
 })
