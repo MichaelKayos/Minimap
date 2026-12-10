@@ -22,7 +22,6 @@ import {
   type AccessEffect,
   type AccessEvent
 } from '../../shared/sessions/session-access'
-import { shellProgram, type ShellProgram } from '../../shared/terminal/shell-program'
 import { outputFlow } from '../../shared/terminal/output-flow'
 import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
@@ -34,6 +33,7 @@ import type { ShellCommand } from '../ports/host-platform'
 import type { PtyHandle } from '../ports/pty'
 import { ptyEnvironment } from './terminal-pty'
 import { shellReplay } from './shell-replay'
+import { keptShellsOf, openShellInfo, shellProgramsOf, type ShellProgramOf, type ShellQuery } from './shell-queries'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
@@ -65,24 +65,6 @@ interface ResumeRun {
 interface TerminalParts extends PtyParts {
   /** Der Bereich eines Fensters: Was es hält, endet mit ihm (`page/window-scope.ts`). */
   scopeOf: ScopeOf
-}
-
-/** Ob in einer offenen Shell gerade ein Programm läuft, mit ihrem Fenster (terminal/49). */
-interface ShellProgramOf {
-  owner: Page
-  shellId: string
-  program: ShellProgram
-}
-
-/**
- * Die Prozesse unter einer Shell, höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
- * Antwort aus, `undefined`: Das gilt wie jedes Nicht-Wissen als laufendes Programm.
- */
-function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['processes']> {
-  if (limitMs === undefined) return pty.processes()
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, limitMs, undefined)))
-  return Promise.race([pty.processes(), late]).finally(() => clearTimeout(timer))
 }
 
 export type Terminals = ReturnType<typeof createTerminals>
@@ -297,32 +279,7 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     return result
   }
 
-  /**
-   * Die Shells des Fensters, die die neue Seite nach dem Neuladen wieder öffnen
-   * kann (terminal/48), in der Reihenfolge ihrer Erstellung: offene und
-   * beendete, keine endende.
-   */
-  function keptShells(owner: Page): ShellKept[] {
-    const shells = state.terminals.shells
-    return Object.keys(shells)
-      .map(Number)
-      .sort((a, b) => a - b)
-      .flatMap((pty) => {
-        const entry = shells[pty]!
-        const runtime = runtimes.get(pty)
-        const info = runtime?.shellInfo
-        if (entry.owner !== owner.id || entry.ending || !info) return []
-        const title = runtime?.replay?.title()
-        return [
-          {
-            shellId: entry.shellId,
-            ...info,
-            ended: entry.exited !== undefined,
-            ...(title === undefined ? {} : { title })
-          }
-        ]
-      })
-  }
+  const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
 
   return {
     attachTerminal,
@@ -522,11 +479,7 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
      * Fenster, das sie geöffnet hat; eine unbekannte oder endende Shell bleibt ohne.
      */
     numberShell(owner: Page, shellId: string, number: number): void {
-      const shells = state.terminals.shells
-      const pty = Object.keys(shells)
-        .map(Number)
-        .find((key) => shells[key]!.owner === owner.id && shells[key]!.shellId === shellId && !shells[key]!.ending)
-      const info = pty === undefined ? undefined : runtimes.get(pty)?.shellInfo
+      const info = openShellInfo(state.terminals.shells, runtimes, owner, shellId)
       if (info) info.number = number
     },
     /** Das Fenster braucht die beendete Shell nicht mehr; nach dem Neuladen kommt sie nicht wieder. */
@@ -559,25 +512,8 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
      * beendete Shells (terminal/48) fehlen. Was sich nicht feststellen lässt, gilt als laufend,
      * mit `limitMs` auch, was bis dahin nicht feststeht (Rückfragen, terminal/44).
      */
-    shellPrograms(which: { owner?: Page; shellId?: string; limitMs?: number } = {}): Promise<ShellProgramOf[]> {
-      const open = Object.entries(state.terminals.shells).filter(
-        ([, { owner, shellId, ending, exited }]) =>
-          !ending &&
-          !exited &&
-          (which.owner === undefined || owner === which.owner.id) &&
-          (which.shellId === undefined || shellId === which.shellId)
-      )
-      return Promise.all(
-        open.flatMap(([pty, { shellId }]) => {
-          const own = runtimes.get(Number(pty))
-          if (!own) return []
-          return processesWithin(own.pty, which.limitMs).then((below) => ({
-            owner: own.owner,
-            shellId,
-            program: shellProgram(below)
-          }))
-        })
-      )
+    shellPrograms(which: ShellQuery = {}): Promise<ShellProgramOf[]> {
+      return shellProgramsOf(state.terminals.shells, runtimes, which)
     }
   }
 }
