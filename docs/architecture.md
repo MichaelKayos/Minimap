@@ -136,7 +136,7 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | Toter Code, Import-Zyklen | fallow, blockiert | – |
 | Budget des Einstiegs | `npm run budget` nach `npm run build` | `tests/unit/scripts/entry-budget.test.ts` |
 
-`npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen und Grenzen (beide Läufe); Duplikate, Komplexität und CRAP berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis und danach jeden Befund des Laufs mit `.fallowrc.main.jsonc`.
+`npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen und Grenzen (beide Läufe); bei Komplexität und CRAP blockiert es gegen einen Deckel als Zahl (`MAX_HEALTH_FINDINGS` in `scripts/quality/quality.mjs`, Funktionen über einer Schwelle, gemessen mit der Coverage aus `npm test`; mehr scheitert, weniger verlangt, die Zahl zu senken; ohne gemessene Coverage wird nicht geprüft; codebase-quality/62); Duplikate berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis und danach jeden Befund des Laufs mit `.fallowrc.main.jsonc`.
 
 Zwei Maße nur als Hinweis, sie blockieren nicht und werden nach und nach abgebaut: ESLint warnt bei mehr als 400 Codezeilen je Datei unter `src/` und 450 unter `tests/` (`max-lines` ohne Leer- und Kommentarzeilen, codebase-quality/85; `eslint.config.js` ist ausgenommen). Mutationstests mit Stryker laufen nur von Hand: `npm run test:mutation -- --mutate "src/shared/workflow/**/*.ts"` (`stryker.config.mjs`, Vitest über `vitest.mutation.config.ts` ohne die Lint-Tests; Bericht unter `reports/mutation/`; nicht in `check` und nicht in der CI, codebase-quality/86).
 
