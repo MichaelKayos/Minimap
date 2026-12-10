@@ -448,7 +448,7 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 ### Messlatte für die Wellen 3 bis 5
 
-Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
 
 | Maß | Heute | Ziel | Paket | Nach Welle 3 |
 |---|---|---|---|---|
@@ -461,18 +461,18 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Zeilen mit Werten aus dem Revi
 | `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) |
 | Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 |
 | Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) |
-| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – |
-| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | – |
-| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – |
-| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | – |
-| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | – |
-| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | – |
-| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | – |
-| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | – |
-| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | – |
-| `.ssr.test.ts` | 31 | fällt nur | 4.10 | – |
-| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | – |
+| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) |
+| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` |
+| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) |
+| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) |
+| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | 17 |
+| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | 2 |
+| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | 4 |
+| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | 18 |
+| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | 8 Einträge |
+| `.ssr.test.ts` | 31 | fällt nur | 4.10 | 31 |
+| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | Budget jetzt 1.804.628 Bytes (vom PR-Zweig angehoben) |
 | Oberfläche geladen über | `file://` | `app://` | 5.1 | – |
 | `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – |
 
@@ -596,20 +596,20 @@ Bezug: technik/175, Abweichung 1; entschieden am 10. Dezember 2026. **Was:** Pak
 
 Der frühere Ausblick „Welle 3“. Die Ordnerregel und der Alias kommen aus Welle 3. Die Pakete führen Register ein und streichen dafür einzelne Zuordnungen.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
-|---|---|---|---|---|---|---|
-| 4.1 | Befehle ausführen und Tasten aus dem Register | `app-rahmen` | task | L | – | `opus` |
-| 4.2 | Ein Schema für Einstellungen | `app-rahmen` | task | M | – | `opus` |
-| 4.3 | Navigation an einer Stelle; Ansichten aus einem Register | `technik` | task | L | – | `opus` |
-| 4.4 | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | – | `opus` |
-| 4.5 | `EnvironmentView.vue` entlasten | `app-rahmen` | task | M | 4.1, 4.3, 4.8 | `opus` |
-| 4.6 | `useXterm`: ein Aufbau für Kachel und Start-Terminal | `terminal` | task | M | – | `opus` |
-| 4.7 | Overlays: ein Zustand für den offenen Dialog; eine Rückfrage | `app-rahmen` | task | M | 4.1 | `opus` |
-| 4.8 | Besitz in der Oberfläche über Vues Scope | `technik` | task | M | – | `opus` |
-| 4.9 | Schreibregel dicht: `componentApiTemporary` leer | `technik` | task | S | 4.4 | `sonnet` |
-| 4.10 | Tests der Oberfläche: ein Stil, gemeinsame Bausteine | `codebase-quality` | task | M | 4.3, 4.7 | `sonnet` |
-| 4.11 | Einstieg: Ansichten und zweite Sprache nachladen | `technik` | task | M | 4.3 | `opus` |
-| 4.12 | Komplexität und CRAP gegen eine Baseline blockieren (`codebase-quality/62`) | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
+| Paket | Ticket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|---|
+| 4.1 | `app-rahmen/49` | Befehle ausführen und Tasten aus dem Register | `app-rahmen` | task | L | – | `opus` |
+| 4.2 | `app-rahmen/50` | Ein Schema für Einstellungen | `app-rahmen` | task | M | – | `opus` |
+| 4.3 | `technik/178` | Navigation an einer Stelle; Ansichten aus einem Register | `technik` | task | L | – | `opus` |
+| 4.4 | `workflow-board/55` | `stores/workflow.ts` nach Aufgabe teilen | `workflow-board` | task | L | – | `opus` |
+| 4.5 | `app-rahmen/51` | `EnvironmentView.vue` entlasten | `app-rahmen` | task | M | 4.1, 4.3, 4.8 | `opus` |
+| 4.6 | `terminal/50` | `useXterm`: ein Aufbau für Kachel und Start-Terminal | `terminal` | task | M | – | `opus` |
+| 4.7 | `app-rahmen/52` | Overlays: ein Zustand für den offenen Dialog; eine Rückfrage | `app-rahmen` | task | M | 4.1 | `opus` |
+| 4.8 | `technik/179` | Besitz in der Oberfläche über Vues Scope | `technik` | task | M | – | `opus` |
+| 4.9 | `technik/146` | Schreibregel dicht: `componentApiTemporary` leer | `technik` | task | S | 4.4 | `sonnet` |
+| 4.10 | `codebase-quality/84` | Tests der Oberfläche: ein Stil, gemeinsame Bausteine | `codebase-quality` | task | M | 4.3, 4.7 | `sonnet` |
+| 4.11 | `technik/180` | Einstieg: Ansichten und zweite Sprache nachladen | `technik` | task | M | 4.3 | `opus` |
+| 4.12 | `codebase-quality/62` | Komplexität und CRAP gegen eine Baseline blockieren (`codebase-quality/62`) | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
 
 Reihenfolge: zuerst 4.1, 4.3 und 4.4. Danach 4.2, 4.6 und 4.8. Dann 4.7, 4.9 und 4.11. Dann 4.5 und 4.10. Zuletzt 4.12.
 
