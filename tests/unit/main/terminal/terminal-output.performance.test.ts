@@ -47,7 +47,11 @@ function counting() {
   const scopes = createWindowScopes(vi.fn())
   const terminals = createTerminals({
     platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
-    pty: unixPty(log, node.spawn),
+    // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
+    pty: unixPty(log, node.spawn, {
+      processes: { list: () => Promise.resolve([]), signal: () => {} },
+      wait: () => Promise.resolve()
+    }),
     log,
     scopeOf: scopes.scopeOf
   })

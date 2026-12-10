@@ -54,7 +54,12 @@ describe('Ende der App mit hängenden Terminals', () => {
     expect(quitWaitMs('darwin')).toBe(3_000)
     vi.useFakeTimers()
     try {
-      const unix = unixPty({ error: vi.fn(), info: vi.fn() })
+      // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
+      const session = {
+        processes: { list: () => Promise.resolve([]), signal: () => {} },
+        wait: () => Promise.resolve()
+      }
+      const unix = unixPty({ error: vi.fn(), info: vi.fn() }, undefined, session)
       const deps = { pty: unix, detachAll: vi.fn(), pendingExits: () => [new Promise<void>(() => {})] }
       const drain = terminalDrain({ ...deps, waitMs: quitWaitMs('linux') })
       drain.detach()
