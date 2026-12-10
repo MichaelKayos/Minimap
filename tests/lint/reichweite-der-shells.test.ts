@@ -30,6 +30,8 @@ it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells', () => {
     'components/terminal/ShellTerminal.vue',
     'components/terminal/ShellTile.vue',
     'composables/use-view-history.ts',
+    // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/50).
+    'stores/drag.ts',
     'stores/terminals.ts'
   ])
 })

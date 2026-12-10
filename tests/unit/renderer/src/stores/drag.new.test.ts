@@ -6,6 +6,7 @@ import type { FakeApi } from '../../../fake-api'
 import type { ClaudeStatus } from '../../../../../src/shared/claude-check'
 import type { Content, Edge, LayoutNode } from '../../../../../src/renderer/src/shell/layout'
 import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
 import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
@@ -152,6 +153,14 @@ describe('An einen Rand gezogen: wie gewählt und mit einer Seite bestätigt', (
     drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { fresh: 'shell' })
     expect(shells.shells).toEqual([])
     expect(view.panes).toHaveLength(2)
+  })
+})
+
+describe('Neue Session an einer Seite (newSessions.startAt)', () => {
+  it('ohne dieses Feld startet nichts und kein Feld wird gefüllt', async () => {
+    await useNewSessionStore().startAt({ pane: 'p9', edge: 'left' })
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(view.panes.map(({ content }) => content)).toEqual([file('a.md'), file('b.md')])
   })
 })
 
