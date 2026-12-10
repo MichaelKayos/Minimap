@@ -1,8 +1,11 @@
 /**
- * Die echten Bausteine für `compose`: Plattform des laufenden Systems, Agent SDK,
- * Dateien von Claude Code, Dateien der Umgebung, Dialoge, Shell und Zwischenablage von Electron,
- * dazu die Hülle der App (`hostShell`).
+ * Die echten Bausteine für `compose`: Plattform des laufenden Systems, CLI, Agent SDK,
+ * Dateien von Claude Code und der Umgebung, PTY, App-Daten, Fenster und Menü, Dialoge,
+ * Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
+ * Nur hier werden Adapter für den Zusammenbau gewählt (technik/168).
  */
+import { createAppData } from '../adapters/app-data'
+import { claudeCli } from '../adapters/claude-cli'
 import { electronAppShell } from '../adapters/electron/app-shell'
 import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
@@ -10,17 +13,32 @@ import { electronShell } from '../adapters/electron/shell'
 import { claudeData } from '../adapters/claude-data'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
 import { environmentFiles } from '../adapters/node-files/text-files'
-import { platform } from '../adapters/platform'
+import { unixPty } from '../adapters/node-pty/unix'
+import { windowsPty } from '../adapters/node-pty/win32/pty'
+import { platform as systemPlatform } from '../adapters/platform'
 import type { AppIpcEvent } from '../ipc/sender'
+import { installMenu } from '../menu/menu'
 import type { AppShell } from '../ports/app-shell'
-import { windowOfPage } from '../windows/windows'
+import type { HostPlatform } from '../ports/host-platform'
+import { createWindows, windowOfPage } from '../windows/windows'
 import type { AppParts } from './compose'
 
-export function hostParts(): AppParts {
+/**
+ * `platform`: das System, nach dem sich CLI, Dateien von Claude Code und PTY
+ * richten. Der E2E-Einstieg gibt einen Ersatz (`tests/fakes/platform.ts`).
+ */
+export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
   return {
     platform,
     files: environmentFiles,
     gitFiles: nodeGitFiles,
+    cli: claudeCli(platform),
+    // Unter Windows laufen alle Terminals im PTY-Helfer (`adapters/node-pty/win32/`),
+    // unter macOS und Linux im Hauptprozess.
+    pty: (log) => (platform.id === 'win32' ? windowsPty(log) : unixPty(log)),
+    appData: createAppData,
+    windows: createWindows,
+    menu: installMenu,
     logged: (log) => ({
       claudeData: claudeData(platform, log),
       dialog: electronDialog(windowOfPage),

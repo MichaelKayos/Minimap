@@ -13,7 +13,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
 | `src/main/index.ts` | Einstieg: `compose(hostParts(), hostShell)` | alles (Zone app) |
-| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
+| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`: Plattform, Dateien, CLI, PTY, App-Daten, Fenster, Menü; importiert keinen Adapter, technik/168; gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts` (`hostParts(platform)`, der E2E-Einstieg ersetzt die Plattform), Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
 | `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` (einmal definiert in `src/main/ports/disposable.ts`) | shared |
 | `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
 | `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |

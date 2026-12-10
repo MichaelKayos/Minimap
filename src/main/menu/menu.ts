@@ -34,7 +34,7 @@ function request(page: Page | null, entry: EventEntry<void>): void {
 }
 
 /** Was das Menü der App von außen braucht. Kommt aus dem Zusammenbau (`app/compose.ts`). */
-interface MenuParts {
+export interface MenuParts {
   platform: HostPlatform
   appFiles: Pick<AppFiles, 'info' | 'logFolder'>
   autoSave: AutoSave

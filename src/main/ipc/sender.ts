@@ -1,7 +1,6 @@
 /** Wer eine Anfrage schicken darf: nur der Hauptrahmen eines Fensters der App. */
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { Page } from '../ports/page'
-import { hasAppWindow } from '../windows/windows'
 import type { Router } from './router'
 
 export type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
@@ -12,8 +11,15 @@ export type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
  */
 export type AppRouter = Router<{ sender: Page }>
 
-/** `isAppPage`: Zeigt ein Rahmen die Seite der App? Weiß nur `windows.ts`, das der Zusammenbau anlegt. */
-export function fromAppWindow(isAppPage: (url: string) => boolean): (event: AppIpcEvent) => boolean {
+/**
+ * `isAppPage`: Zeigt ein Rahmen die Seite der App? `hasAppWindow`: Gehört der
+ * Absender zu einem Fenster? Beides weiß nur `windows.ts`, das der Zusammenbau anlegt.
+ */
+export function fromAppWindow(windows: {
+  isAppPage(url: string): boolean
+  hasAppWindow(sender: AppIpcEvent['sender']): boolean
+}): (event: AppIpcEvent) => boolean {
+  const { isAppPage, hasAppWindow } = windows
   return (event) => {
     // Ein eingebetteter Rahmen, etwa aus einer Vorschau, fragt nie selbst.
     if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) return false

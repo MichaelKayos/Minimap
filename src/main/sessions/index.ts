@@ -36,6 +36,11 @@ interface SessionSources {
   onFocus(listener: () => void): Disposable
   /** Hat die App ein Terminal der Session offen? (`terminals.ts`) */
   isAttached(sessionId: string): boolean
+  /**
+   * Ein Terminal geht auf oder zu (`onAttachmentsChanged` in `terminals.ts`); hat
+   * sich sein `attach` von selbst beendet, kommt die ID mit. Der Abbau meldet ab.
+   */
+  onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable
   /** Hält die App die Session gerade an? (`stop.ts`) */
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
@@ -54,6 +59,7 @@ export function createSessions({
   appData,
   registry,
   isAttached,
+  onAttachmentsChanged,
   isStopping,
   recentEnvironments,
   onFocus,
@@ -339,7 +345,15 @@ export function createSessions({
     desktopArchive?.then((archive) => archive.close()).catch(closed)
     jobs?.then((watching) => watching.close()).catch(closed)
     focusListener?.dispose()
+    attachments.dispose()
   }
+
+  // Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions.
+  const attachments = onAttachmentsChanged((exitedId) => {
+    // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
+    if (exitedId) forgetLocation(exitedId)
+    schedulePush()
+  })
 
   return {
     dispose,

@@ -3,15 +3,17 @@
  * `userData/settings.json`, sonst wie das System. `MINIMAP_LANGUAGE` nagelt sie
  * für Tests und Screenshots fest (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.2).
  */
-import { app } from 'electron'
 import { asObject } from '../../shared/util/as-object'
 import { resolveLanguage, toLanguageSetting, type Language, type LanguageSetting } from '../../shared/i18n'
 import type { Logger } from '../ports/logger'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import { useLanguage } from '../../shared/i18n/current'
 
-/** Die Sprache, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createLanguage(appData: AppData, log: Pick<Logger, 'error'>) {
+/**
+ * Die Sprache, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt.
+ * `systemLanguages`: die Sprachen des Systems, bevorzugte zuerst (`AppShell.preferredLanguages`).
+ */
+export function createLanguage(appData: AppData, log: Pick<Logger, 'error'>, systemLanguages: () => readonly string[]) {
   let setting: LanguageSetting | undefined
   const listeners = new Set<(language: Language) => void>()
 
@@ -31,7 +33,7 @@ export function createLanguage(appData: AppData, log: Pick<Logger, 'error'>) {
   }
 
   function chosenLanguage(): Language {
-    return resolveLanguage(languageSetting(), app.getPreferredSystemLanguages(), process.env['MINIMAP_LANGUAGE'])
+    return resolveLanguage(languageSetting(), systemLanguages(), process.env['MINIMAP_LANGUAGE'])
   }
 
   /** Sobald die App bereit ist: Ab dann liefert `messages()` die richtige Sprache. */
