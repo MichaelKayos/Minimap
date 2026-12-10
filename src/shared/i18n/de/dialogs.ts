@@ -34,6 +34,21 @@ export const dialogs = {
     stopFailedItem: (title: string, reason: string) => `„${title}“: ${reason}`,
     staysOpen: 'Minimap bleibt offen.'
   },
+  // Shells, in denen ein Programm läuft, enden mit dem Fenster und mit der App (terminal/44).
+  shells: {
+    closing: (count: number) =>
+      count === 1 ? '1 Terminal wird geschlossen.' : `${count} Terminals werden geschlossen.`,
+    quit: (count: number) =>
+      count === 1
+        ? 'Minimap beenden? 1 Terminal wird geschlossen.'
+        : `Minimap beenden? ${count} Terminals werden geschlossen.`,
+    quitButton: 'Beenden',
+    closeWindow: (count: number) =>
+      count === 1
+        ? 'Fenster schließen? 1 Terminal wird geschlossen.'
+        : `Fenster schließen? ${count} Terminals werden geschlossen.`,
+    closeButton: 'Schließen'
+  },
   stop: {
     question: (title: string) => `„${title}“ beenden?`,
     stillRunning: (title: string) => `„${title}“ läuft noch. Beenden?`,

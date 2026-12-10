@@ -847,6 +847,27 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(all.filter(({ owner: of }) => of === owner || of === other)).toHaveLength(4)
   })
 
+  it('mit Zeitgrenze zählt eine Shell, deren Prozesse nicht rechtzeitig feststehen, als laufend (terminal/44)', async () => {
+    vi.useFakeTimers()
+    try {
+      const ptys = fakePtyPort()
+      const owner = page()
+      openShell(owner, 'l1', ptys.port)
+      const slow = ptys.last()
+      slow.processes = () => new Promise(() => {})
+      openShell(owner, 'l2', ptys.port)
+      ptys.last().below = []
+      const answer = terminals.shellPrograms({ owner, limitMs: 1500 })
+      await vi.advanceTimersByTimeAsync(1500)
+      expect((await answer).map(({ shellId, program }) => ({ shellId, program }))).toEqual([
+        { shellId: 'l1', program: { running: true } },
+        { shellId: 'l2', program: { running: false } }
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('eine endende oder beendete Shell fehlt in der Antwort', async () => {
     const ptys = fakePtyPort()
     const owner = page()

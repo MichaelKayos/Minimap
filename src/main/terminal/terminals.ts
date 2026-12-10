@@ -149,6 +149,17 @@ interface ShellProgramOf {
   program: ShellProgram
 }
 
+/**
+ * Die Prozesse unter einer Shell, höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
+ * Antwort aus, `undefined`: Das gilt wie jedes Nicht-Wissen als laufendes Programm.
+ */
+function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['processes']> {
+  if (limitMs === undefined) return pty.processes()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, limitMs, undefined)))
+  return Promise.race([pty.processes(), late]).finally(() => clearTimeout(timer))
+}
+
 export type Terminals = ReturnType<typeof createTerminals>
 
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
@@ -723,9 +734,10 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
      * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf
      * Anfrage, nie laufend; alle zugleich. Ohne `owner` die Shells aller Fenster
      * (Beenden der App, terminal/44), mit `shellId` nur diese. Endende und
-     * beendete Shells (terminal/48) fehlen. Was sich nicht feststellen lässt, gilt als laufend.
+     * beendete Shells (terminal/48) fehlen. Was sich nicht feststellen lässt, gilt als laufend,
+     * mit `limitMs` auch, was bis dahin nicht feststeht (Rückfragen, terminal/44).
      */
-    shellPrograms(which: { owner?: Page; shellId?: string } = {}): Promise<ShellProgramOf[]> {
+    shellPrograms(which: { owner?: Page; shellId?: string; limitMs?: number } = {}): Promise<ShellProgramOf[]> {
       const open = Object.entries(state.terminals.shells).filter(
         ([, { owner, shellId, ending, exited }]) =>
           !ending &&
@@ -737,7 +749,11 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
         open.flatMap(([pty, { shellId }]) => {
           const own = runtime(Number(pty))
           if (!own) return []
-          return own.pty.processes().then((below) => ({ owner: own.owner, shellId, program: shellProgram(below) }))
+          return processesWithin(own.pty, which.limitMs).then((below) => ({
+            owner: own.owner,
+            shellId,
+            program: shellProgram(below)
+          }))
         })
       )
     }

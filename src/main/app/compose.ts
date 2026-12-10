@@ -18,7 +18,7 @@ import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { createQuit } from '../quit'
+import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
@@ -206,6 +206,11 @@ function build(
     dialog,
     scopeOf,
     leave,
+    // Erst beim Schließen gelesen; `registry` steht dann längst (terminal/44).
+    mayCloseShells: async (page) => {
+      const count = await runningShells(terminals, page)
+      return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+    },
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -324,7 +329,14 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({
+          ...actions.stop,
+          openSessions: sessions.openWindowSessions,
+          runningShells: () => runningShells(terminals),
+          dialog,
+          windows: registry,
+          log
+        }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,

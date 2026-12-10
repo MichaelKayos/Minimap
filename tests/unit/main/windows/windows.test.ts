@@ -68,6 +68,8 @@ const appData = {} as AppData
 const dialog = { message: vi.fn() }
 /** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
 const leave = { askToLeave: vi.fn() }
+/** Die Rückfrage nach Shells mit laufendem Programm (terminal/44), ersetzt; ohne solche `true`. */
+const mayCloseShells = vi.fn(async (_page: unknown) => true)
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
@@ -94,6 +96,7 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       dialog,
       scopeOf: scopes.scopeOf,
       leave,
+      mayCloseShells,
       log,
       workAreas: () => workAreas,
       quitting: () => quitting
@@ -119,6 +122,7 @@ beforeEach(async () => {
   electron.zoomFactor = 1
   electron.app.isPackaged = true
   quitting = false
+  mayCloseShells.mockResolvedValue(true)
   windows = await load()
 })
 afterEach(() => vi.useRealTimers())
@@ -302,6 +306,53 @@ describe('Rückfrage beim Schließen', () => {
     expect(window.close).not.toHaveBeenCalled()
   })
 
+  it('fragt nach den ungespeicherten Änderungen nach den Shells und schließt bei „Schließen“ (terminal/44)', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
+    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents)
+  })
+
+  it('lässt das Fenster offen, wenn die Rückfrage nach den Shells abgelehnt wird, und fragt danach wieder', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(window.close).not.toHaveBeenCalled()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledTimes(2))
+  })
+
+  it('fragt nicht nach Shells, wenn schon die Frage nach ungespeicherten Änderungen abgelehnt wurde', async () => {
+    leave.askToLeave.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('ein Wechsel der Umgebung, der das Fenster schließt (`closePage`), stellt dieselbe Frage (Entscheidung 18)', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    // Wie Electron: `close()` meldet `close`, das sich anhalten lässt.
+    const event = closeEvent()
+    window.close.mockImplementationOnce(() => void window.emit('close', event))
+    windows.registry.closePage(window.webContents.id)
+    expect(event.preventDefault).toHaveBeenCalled()
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(window.isDestroyed()).toBe(false)
+  })
+
   it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
     const window = openWindow(environment)
     quitting = true
@@ -309,6 +360,7 @@ describe('Rückfrage beim Schließen', () => {
     window.emit('close', event)
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
   })
 
   it('die Startseite fragt nie', () => {

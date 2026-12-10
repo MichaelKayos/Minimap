@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuitQuestion } from '../../../../src/shared/contract/app'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import type { Page } from '../../../../src/main/ports/page'
@@ -33,9 +33,11 @@ const host = {
   }
 } as unknown as QuitQuestionHost
 
-const { createQuitQuestion, questionPage } = await import('../../../../src/main/quit/quit-question')
+const { createQuitQuestion, questionPage, questionText, closeWindowText } =
+  await import('../../../../src/main/quit/quit-question')
+const { useLanguage } = await import('../../../../src/shared/i18n/current')
 /** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
-const { askQuit, quitAnswerReceived } = createQuitQuestion()
+const { askQuit, askCloseWindow, quitAnswerReceived } = createQuitQuestion()
 const { QUESTION_TIMEOUT_MS } = await import('../../../../src/main/page/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }
@@ -174,5 +176,185 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
       vi.useRealTimers()
       scopes.endScopeOf(window())
     }
+  })
+})
+
+describe('Texte der Rückfragen mit Terminals (terminal/44)', () => {
+  afterEach(() => useLanguage('de'))
+
+  it.each([
+    ['de', 1, 0, { message: 'Minimap beenden? 1 Session arbeitet noch.', stop: '1 laufende beenden' }],
+    [
+      'de',
+      2,
+      1,
+      { message: 'Minimap beenden? 2 Sessions arbeiten noch. 1 Terminal wird geschlossen.', focusCancel: true }
+    ],
+    [
+      'de',
+      1,
+      2,
+      { message: 'Minimap beenden? 1 Session arbeitet noch. 2 Terminals werden geschlossen.', focusCancel: true }
+    ],
+    ['en', 2, 0, { message: 'Quit Minimap? 2 sessions are still working.', stop: 'End 2 Sessions' }],
+    [
+      'en',
+      1,
+      1,
+      { message: 'Quit Minimap? 1 session is still working. 1 terminal will be closed.', focusCancel: true }
+    ],
+    [
+      'en',
+      1,
+      2,
+      { message: 'Quit Minimap? 1 session is still working. 2 terminals will be closed.', focusCancel: true }
+    ]
+  ] as const)('%s: %i Sessions, %i Terminals', (language, sessions, shells, expected) => {
+    useLanguage(language)
+    const text = questionText(sessions, shells)
+    expect(text).toMatchObject(expected)
+    // Mit Sessions bleiben Erklärung und alle drei Antworten.
+    expect(text.detail).toBeTruthy()
+    expect(text.stop).toBeTruthy()
+  })
+
+  it('ohne Terminals genau wie vor terminal/44', () => {
+    expect(questionText(2, 0)).toEqual({
+      message: 'Minimap beenden? 2 Sessions arbeiten noch.',
+      detail:
+        'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
+      keep: 'Im Hintergrund weiterlaufen lassen',
+      stop: '2 laufende beenden',
+      cancel: 'Abbrechen'
+    })
+  })
+
+  it.each([
+    ['de', 1, 'Minimap beenden? 1 Terminal wird geschlossen.', 'Beenden', 'Abbrechen'],
+    ['de', 2, 'Minimap beenden? 2 Terminals werden geschlossen.', 'Beenden', 'Abbrechen'],
+    ['en', 1, 'Quit Minimap? 1 terminal will be closed.', 'Quit', 'Cancel'],
+    ['en', 2, 'Quit Minimap? 2 terminals will be closed.', 'Quit', 'Cancel']
+  ] as const)('%s: ohne Session nur die Terminals, %i, ohne Erklärsatz', (language, shells, message, keep, cancel) => {
+    useLanguage(language)
+    expect(questionText(0, shells)).toEqual({ message, keep, cancel, focusCancel: true })
+  })
+
+  it.each([
+    ['de', 1, 'Fenster schließen? 1 Terminal wird geschlossen.', 'Schließen', 'Abbrechen'],
+    ['de', 2, 'Fenster schließen? 2 Terminals werden geschlossen.', 'Schließen', 'Abbrechen'],
+    ['en', 1, 'Close window? 1 terminal will be closed.', 'Close', 'Cancel'],
+    ['en', 2, 'Close window? 2 terminals will be closed.', 'Close', 'Cancel']
+  ] as const)('%s: Fenster schließen mit %i Terminals', (language, shells, message, keep, cancel) => {
+    useLanguage(language)
+    expect(closeWindowText(shells)).toEqual({ message, keep, cancel, focusCancel: true })
+  })
+})
+
+describe('Rückfrage beim Beenden mit Terminals (terminal/44)', () => {
+  beforeEach(() => {
+    electron.focused = null
+    electron.all = []
+    electron.environments = new Set()
+    electron.focusedContents = []
+    electron.nativeCalls = []
+    electron.nativeResponse = 0
+  })
+
+  it('schickt ohne Session nur „Beenden“ und „Abbrechen“ ans Fenster', async () => {
+    const project = window()
+    electron.focused = project
+    electron.all = [project]
+    const answer = askQuit(0, host, 2)
+    const [sent] = project.sent
+    expect(sent).toEqual({
+      requestId: expect.any(Number),
+      message: 'Minimap beenden? 2 Terminals werden geschlossen.',
+      keep: 'Beenden',
+      cancel: 'Abbrechen',
+      focusCancel: true
+    })
+    quitAnswerReceived(sent!.requestId, 'keep', project)
+    await expect(answer).resolves.toBe('keep')
+    scopes.endScopeOf(project)
+  })
+
+  it.each([
+    [0, 'keep'],
+    [1, 'cancel']
+  ] as const)(
+    'fragt ohne Fenster das System mit zwei Knöpfen, „Abbrechen“ vorgewählt; Knopf %i heißt %s',
+    async (response, choice) => {
+      electron.nativeResponse = response
+      await expect(askQuit(0, host, 1)).resolves.toBe(choice)
+      expect(electron.nativeCalls).toEqual([
+        expect.objectContaining({
+          message: 'Minimap beenden? 1 Terminal wird geschlossen.',
+          buttons: ['Beenden', 'Abbrechen'],
+          defaultId: 1,
+          cancelId: 1
+        })
+      ])
+      expect(electron.nativeCalls[0]).not.toHaveProperty('detail')
+    }
+  )
+
+  it('mit Sessions und Terminals liegt auch beim System „Abbrechen“ vor', async () => {
+    electron.nativeResponse = 2
+    await expect(askQuit(1, host, 1)).resolves.toBe('cancel')
+    expect(electron.nativeCalls).toEqual([expect.objectContaining({ defaultId: 2, cancelId: 2 })])
+  })
+})
+
+describe('Rückfrage beim Schließen eines Fensters mit Terminals (terminal/44)', () => {
+  const closeHost = () => ({ dialog: host.dialog, scopeOf: host.scopeOf, windows: host.windows })
+
+  beforeEach(() => {
+    electron.focusedContents = []
+    electron.nativeCalls = []
+    electron.nativeResponse = 0
+  })
+
+  it('fragt im Fenster selbst, holt es nach vorn und schließt nur bei „Schließen“', async () => {
+    const project = window()
+    const answer = askCloseWindow(project, 2, closeHost())
+    const [sent] = project.sent
+    expect(sent).toMatchObject({ message: 'Fenster schließen? 2 Terminals werden geschlossen.', keep: 'Schließen' })
+    expect(sent).not.toHaveProperty('stop')
+    expect(electron.focusedContents).toEqual([project.id])
+    quitAnswerReceived(sent!.requestId, 'keep', project)
+    await expect(answer).resolves.toBe(true)
+    scopes.endScopeOf(project)
+  })
+
+  it('bleibt bei „Abbrechen“ offen', async () => {
+    const project = window()
+    const answer = askCloseWindow(project, 1, closeHost())
+    quitAnswerReceived(project.sent[0]!.requestId, 'cancel', project)
+    await expect(answer).resolves.toBe(false)
+    scopes.endScopeOf(project)
+  })
+
+  it('bleibt offen, wenn das Fenster neu lädt, solange die Frage offen ist', async () => {
+    const project = window()
+    const answer = askCloseWindow(project, 1, closeHost())
+    scopes.endScopeOf(project, 'reload')
+    await expect(answer).resolves.toBe(false)
+  })
+
+  it('fragt bei abgestürzter oder ladender Oberfläche gleich das System', async () => {
+    const crashed = window({ crashed: true })
+    electron.nativeResponse = 0
+    await expect(askCloseWindow(crashed, 1, closeHost())).resolves.toBe(true)
+    expect(crashed.sent).toEqual([])
+    expect(electron.nativeCalls).toEqual([
+      expect.objectContaining({
+        message: 'Fenster schließen? 1 Terminal wird geschlossen.',
+        buttons: ['Schließen', 'Abbrechen'],
+        defaultId: 1,
+        cancelId: 1
+      })
+    ])
+    electron.nativeResponse = 1
+    await expect(askCloseWindow(window({ loading: true }), 1, closeHost())).resolves.toBe(false)
   })
 })
