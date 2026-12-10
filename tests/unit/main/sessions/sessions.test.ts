@@ -25,7 +25,11 @@ afterEach(() => {
 
 function sessionsWithFakes(
   environmentPages: () => EnvironmentPage[] = () => [],
-  { listed = [], roots = [] }: { listed?: LocatedSession[]; roots?: string[] } = {}
+  {
+    listed = [],
+    roots = [],
+    sessionCwdsChanged
+  }: { listed?: LocatedSession[]; roots?: string[]; sessionCwdsChanged?: (path: string) => void } = {}
 ) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
   const transcripts = {
@@ -67,6 +71,7 @@ function sessionsWithFakes(
     isStopping: () => false,
     recentEnvironments: () => [],
     worktreeRootsOf: () => roots,
+    ...(sessionCwdsChanged && { sessionCwdsChanged }),
     log: { error: vi.fn() }
   })
   return {
@@ -179,20 +184,25 @@ it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhän
   }
 })
 
-it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung, ohne die Liste neu zu bauen', async () => {
+it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meldet nur, wenn sie andere sind', async () => {
   const environment = { path: resolve('/demo'), name: 'demo' }
   const cwd = resolve('/demo.worktrees/board-12/src')
   const listed = [{ sessionId: 'wt', cwd, summary: 'Im Worktree', lastModified: 1 }]
   const page = { id: 1, send: vi.fn(), isDestroyed: () => false } as unknown as Page
+  const sessionCwdsChanged = vi.fn()
   const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage], {
     listed,
-    roots: [resolve('/demo.worktrees/board-12')]
+    roots: [resolve('/demo.worktrees/board-12')],
+    sessionCwdsChanged
   })
   try {
     expect(sessions.pushedCwdsOf(environment.path)).toEqual([])
     await sessions.pushNow()
     expect(sessions.pushedCwdsOf(environment.path)).toEqual([cwd])
     expect(sessions.pushedCwdsOf(resolve('/anderswo'))).toEqual([])
+    expect(sessionCwdsChanged).toHaveBeenCalledWith(environment.path)
+    await sessions.pushNow()
+    expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)
   } finally {
     sessions.dispose()
   }

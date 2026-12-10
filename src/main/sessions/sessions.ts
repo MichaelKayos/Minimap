@@ -59,8 +59,14 @@ interface SessionSources {
    * Fenster der Umgebung sie beobachtet. Ändern sie sich, ruft der Zusammenbau `schedulePush`.
    */
   worktreeRootsOf(environmentPath: string): readonly string[]
+  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere (`pushedCwdsOf`). */
+  sessionCwdsChanged?(environmentPath: string): void
   log: Pick<Logger, 'error'>
 }
+
+/** Dieselben Einträge in derselben Reihenfolge. */
+const sameList = (a: readonly string[] | undefined, b: readonly string[]): boolean =>
+  a !== undefined && a.length === b.length && a.every((entry, index) => entry === b[index])
 
 /**
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
@@ -77,6 +83,7 @@ export function createSessions({
   isStopping,
   recentEnvironments,
   worktreeRootsOf,
+  sessionCwdsChanged = () => {},
   onFocus,
   log
 }: SessionSources) {
@@ -351,7 +358,9 @@ export function createSessions({
         publish(page, contract.changed, { revision: counted, sessions })
         registry.showAttention(page.id, environment.name, sessions)
       }
+      const before = pushedCwds
       pushedCwds = cwds
+      for (const [path, now] of cwds) if (!sameList(before.get(path), now)) sessionCwdsChanged(path)
       const start = registry.startPage()
       if (start && !start.isDestroyed()) {
         const overviews = await overviewsOf(all, watched, desktop)

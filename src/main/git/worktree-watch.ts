@@ -108,8 +108,10 @@ async function aheadOf(
 
 /**
  * Die Worktrees der Umgebung mit Besitzer und, wo eine Session darin arbeitet,
- * Zustand. `roots` erfährt die Ordner, bevor nach den Sessions gefragt wird:
- * So zählen schon die Sessions in Worktrees neben dem Ordner.
+ * Zustand. `roots` erfährt die Ordner vor dem Blick auf die Sessions; deren
+ * Arbeitsordner stammen aus der letzten Meldung an die Fenster. Ändern neue
+ * Ordner die Zuordnung, kommt die nächste Meldung später: Dann sieht der
+ * Beobachter gleich noch einmal nach (`sessionsChanged` in `createWorktrees`).
  */
 async function readWorktrees(
   environmentPath: string,
@@ -161,6 +163,8 @@ async function usable(environmentPath: string, { cli, files }: Pick<WorktreeSour
 }
 
 interface WorktreeWatch {
+  /** Gleich nachsehen, nicht erst im nächsten Abstand. */
+  now(): void
   close(): void
 }
 
@@ -235,6 +239,7 @@ export function watchWorktrees(
   }
   check()
   return {
+    now: () => poller?.now(),
     close() {
       closed = true
       clearTimeout(retry)
@@ -306,7 +311,12 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     )
   }
 
-  return { rootsOf, show }
+  /** Die Arbeitsordner der Sessions der Umgebung haben sich geändert: Ihre Beobachter sehen gleich nach. */
+  function sessionsChanged(environmentPath: string): void {
+    for (const [owner, entry] of watched) if (entry.environmentPath === environmentPath) owner.watch?.now()
+  }
+
+  return { rootsOf, show, sessionsChanged }
 }
 
 /** Die Worktrees, wie `createWorktrees` sie anlegt. */

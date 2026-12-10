@@ -255,6 +255,7 @@ function build(
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     worktreeRootsOf: worktrees.rootsOf,
+    sessionCwdsChanged: worktrees.sessionsChanged,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })

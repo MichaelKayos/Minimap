@@ -401,4 +401,37 @@ describe('createWorktrees', () => {
     scopes.endScopeOf(one)
     scopes.endScopeOf(two)
   })
+
+  it('kommen neue Arbeitsordner der Sessions, sieht er gleich nach, nicht erst im nächsten Abstand', async () => {
+    let cwds: string[] = []
+    const scopes = createWindowScopes(vi.fn())
+    const window = page(6)
+    const worktrees = createWorktrees({
+      cli: fakeGitCli({
+        version: VERSION,
+        head: HEAD,
+        listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+        status: CLEAN,
+        countCommits: gitOutput('2\n')
+      }),
+      files: folders('/repo', '/repo.worktrees/a'),
+      platform: 'posix',
+      // Wie die letzte Meldung an die Fenster: Erst nach den Ordnern stehen die Sessions darin.
+      sessionCwdsOf: () => cwds,
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      // Die Meldung an die Fenster kommt später, wie `schedulePush`.
+      rootsChanged: () =>
+        setTimeout(() => {
+          cwds = ['/repo.worktrees/a/src']
+          worktrees.sessionsChanged('/repo')
+        }, 0)
+    })
+    const send = (window as unknown as { send: ReturnType<typeof vi.fn> }).send
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() =>
+      expect(send.mock.calls.at(-1)?.[1]).toEqual([expect.objectContaining({ state: { kind: 'ahead', commits: 2 } })])
+    )
+    scopes.endScopeOf(window)
+  })
 })
