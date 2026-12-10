@@ -4,6 +4,8 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { CreateResult } from '@src/shared/workflow/model'
 import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 
 interface Options {
   bug?: boolean
@@ -18,8 +20,8 @@ function mountDialog({ bug, config, choice, createTicket }: Options = {}) {
     featureId: 'alpha',
     snapshot: { tickets: [ticket({ number: '01' }), ticket({ number: '03', path: '.scratch/alpha/issues/03-x.md' })] }
   })
-  seeded.workflow.sessionChoice = { ticket: choice?.ticket, bug: choice?.bug }
-  const opened = vi.spyOn(seeded.workflow, 'openCreated').mockImplementation(() => undefined)
+  useWorkflowDialogsStore(seeded.pinia).sessionChoice = { ticket: choice?.ticket, bug: choice?.bug }
+  const opened = vi.spyOn(useWorkflowStore(seeded.pinia), 'openCreated').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewTicketDialog, {
     props: bug === undefined ? {} : { bug },
     pinia: seeded.pinia,
@@ -167,24 +169,24 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
   })
 
   it('merkt sich die Wahl erst beim Anlegen, für alle Fenster', async () => {
-    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    const { wrapper, api } = mountDialog({ config: { ticketSession: true } })
     await titleInput(wrapper).setValue('Ohne')
     await startBox(wrapper).setValue(false)
     expect(api.workflow.setPreferences).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(api.workflow.setPreferences).toHaveBeenCalledWith({ ticketSession: false })
-    expect(workflow.sessionDefault('ticket')).toBe(false)
+    expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(false)
     wrapper.unmount()
   })
 
   it('merkt beim Abbrechen nichts', async () => {
-    const { wrapper, api, workflow } = mountDialog({ config: { ticketSession: true } })
+    const { wrapper, api } = mountDialog({ config: { ticketSession: true } })
     await startBox(wrapper).setValue(false)
     await wrapper.get('button.quiet:not(.close)').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(api.workflow.setPreferences).not.toHaveBeenCalled()
-    expect(workflow.sessionDefault('ticket')).toBe(true)
+    expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(true)
     wrapper.unmount()
   })
 

@@ -11,7 +11,8 @@ import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
@@ -464,7 +465,7 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     panel.vm.$emit('new-feature')
     await flushPromises()
     expect(workflow.view).toBe('features')
-    expect(workflow.newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newFeatureOpen).toBe(true)
   })
 
   it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 
@@ -26,7 +26,7 @@ function tag(name: string, ...attributes: string[]): RegExp {
 function render(session: boolean | undefined): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = { root: 'docs/features', features: [], tickets: [], unreadable: [] }
   if (session !== undefined)
     workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), root: 'plan', featureSession: session }

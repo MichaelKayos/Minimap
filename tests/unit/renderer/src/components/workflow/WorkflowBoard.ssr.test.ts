@@ -2,7 +2,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 
@@ -65,7 +66,7 @@ function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
 }
 
 let pinia: ReturnType<typeof createPinia>
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 function setup(tickets: Ticket[], feature: Partial<Feature> | null = {}): void {
   workflow.snapshot = { root: '.scratch', features: feature ? [{ ...alpha, ...feature }] : [], unreadable: [], tickets }
@@ -81,7 +82,7 @@ const column = (html: string, id: string): string =>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
 })
 
@@ -166,7 +167,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
       ticket('05', { status: 'archived', archivedFrom: 'needs-info' }),
       ticket('06', { blockedBy: ['02'] })
     ])
-    workflow.openOnly = true
+    useWorkflowNavigationStore().openOnly = true
     const html = await render()
     expect(html).toContain('<div class="summary-row">')
     expect(html).toMatch(/<strong>4<\/strong> offen/)
@@ -187,7 +188,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 
   it('hängt mit „Archiv zeigen“ die Archiv-Spalte ohne Info-Knopf an', async () => {
     setup([...tickets(), ticket('05', { status: 'archived', archivedFrom: 'needs-info' })])
-    workflow.showArchived = true
+    useWorkflowNavigationStore().showArchived = true
     const html = await render()
     const archive = column(html, '_archive')
     expect(html).toMatch(/<section class="(archive column|column archive)" aria-labelledby="column-_archive">/)
@@ -198,7 +199,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 
   it('sagt, wenn die Suche nichts findet, und bietet das Zurücksetzen an', async () => {
     setup(tickets())
-    workflow.query = 'nichts passt hierzu'
+    useWorkflowNavigationStore().query = 'nichts passt hierzu'
     const html = await render()
     expect(html).toContain('<p class="notice board-notice no-match">')
     expect(html).toContain('<button type="button" class="text-button reset">')
@@ -209,7 +210,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
 describe('WorkflowBoard: Liste', () => {
   it('zeigt dieselben Tickets als Zeilen mit Typ und Spalte', async () => {
     setup([ticket('01'), ticket('02', { type: 'bug', description: 'Kaputt' }), ticket('03', { status: 'resolved' })])
-    workflow.layout = 'list'
+    useWorkflowNavigationStore().layout = 'list'
     const html = await render()
     expect(html).not.toContain('class="columns')
     expect(html).toContain('<div class="list-wrap">')

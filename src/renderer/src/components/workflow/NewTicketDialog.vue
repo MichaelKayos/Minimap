@@ -13,7 +13,10 @@ import { useCreateStart } from '../../composables/use-create-start'
 import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../errors/readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import {
@@ -31,6 +34,9 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const props = defineProps<{ bug?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
@@ -66,13 +72,13 @@ const started = computed(() => startedTyping(fields.value))
 const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
-const startSession = ref(workflow.sessionDefault(sessionKind))
+const startSession = ref(workflowDialogs.sessionDefault(sessionKind))
 const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
 const result = computed(() =>
   ticketResultPath(
-    workflow.feature?.path,
-    workflow.featureTickets.map((ticket) => ticket.number),
+    board.feature?.path,
+    board.featureTickets.map((ticket) => ticket.number),
     title.value
   )
 )
@@ -110,7 +116,7 @@ const subject = (): PromptSubject => ({
     stage: '',
     references: []
   },
-  feature: workflow.feature
+  feature: board.feature
 })
 
 /**
@@ -120,18 +126,18 @@ const subject = (): PromptSubject => ({
  */
 async function create(picked?: TemplateChoice): Promise<void> {
   const choice = choiceOf(picked)
-  const feature = workflow.featureId
+  const feature = board.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true
   problem.value = undefined
-  workflow.rememberSessionChoice(sessionKind, startSession.value)
+  workflowDialogs.rememberSessionChoice(sessionKind, startSession.value)
   try {
     // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
     const pictures = images.value.map(({ image }) => ({
       type: image.type,
       data: image.data as Uint8Array<ArrayBuffer>
     }))
-    const result = await workflow.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
+    const result = await writes.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
@@ -189,7 +195,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
       <label class="field">
         <span class="caption">{{ t.workflow.newTicket.type }}</span>
         <select v-model="type" aria-describedby="new-ticket-type-hint">
-          <option v-for="value in types" :key="value" :value="value">{{ workflow.typeName(value) }}</option>
+          <option v-for="value in types" :key="value" :value="value">{{ board.typeName(value) }}</option>
         </select>
         <small id="new-ticket-type-hint">{{ t.workflow.newTicket.typeHints[type] }}</small>
       </label>
@@ -200,7 +206,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
         <textarea v-model="description" rows="4" maxlength="5000"></textarea>
       </label>
     </template>
-    <p class="hint">{{ text.hint(workflow.columnTitle(workflow.inboxColumn ?? '')) }}</p>
+    <p class="hint">{{ text.hint(board.columnTitle(board.inboxColumn ?? '')) }}</p>
     <label class="toggle">
       <input v-model="startNow" type="checkbox" :disabled="!!startup.sessionBlock" />
       {{ t.workflow.newTicket.startSession }}

@@ -14,7 +14,9 @@ import { useMessages } from '../../composables/use-i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { useWorkflowStore } from '../../stores/workflow-board'
+import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
@@ -29,6 +31,7 @@ const props = defineProps<{
   accent: boolean
 }>()
 
+const workflowTemplates = useWorkflowTemplatesStore()
 const workflow = useWorkflowStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
@@ -36,7 +39,7 @@ const t = useMessages()
 const id = computed(() => `#${props.ticket.number}`)
 const entry = computed(() => ticketEntry(props.ticket))
 /** Die Vorlage des Starts, wenn es einen gibt. */
-const template = computed(() => (props.canStart ? workflow.defaultTemplate(entry.value) : undefined))
+const template = computed(() => (props.canStart ? workflowTemplates.defaultTemplate(entry.value) : undefined))
 const arrowClass = computed(() => (props.accent ? 'state-button accent' : 'state-button'))
 /** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
@@ -45,7 +48,7 @@ const startTitle = computed(() => {
   const current = props.next
   const picker = t.value.workflow.templates.picker
   return current && template.value
-    ? `${picker.startWith(template.value.name)}. ${workflow.phaseExplain(current.phase)}. ${picker.altHint}`
+    ? `${picker.startWith(template.value.name)}. ${phaseExplain(current.phase)}. ${picker.altHint}`
     : undefined
 })
 
@@ -70,7 +73,7 @@ function openSession(): void {
     <TemplateSplitButton
       v-if="template"
       :entry="entry"
-      :subject="() => workflow.ticketSubject(ticket)"
+      :subject="() => workflowTemplates.ticketSubject(ticket)"
       :arrow-class="arrowClass"
       :context="t.workflow.templates.picker.forTicket(id, ticket.title)"
       :disabled="!!startup.sessionBlock"

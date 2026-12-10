@@ -7,17 +7,17 @@
 import { computed } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import AppIcon from '../ui/AppIcon.vue'
 import type { FeatureStats } from '../../workflow/feature-list'
 
 /** `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). */
 const props = defineProps<{ feature: Feature; stats: FeatureStats; epic?: string | undefined }>()
 
-const workflow = useWorkflowStore()
+const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
 
-const attention = computed(() => workflow.attentionOf(props.feature.id))
+const attention = computed(() => boardSessions.attentionOf(props.feature.id))
 const attentionShown = computed(() => !!attention.value.needsYou || !!attention.value.running)
 </script>
 

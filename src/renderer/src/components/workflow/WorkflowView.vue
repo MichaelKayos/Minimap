@@ -5,7 +5,10 @@
  * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
  */
 import { defineAsyncComponent, nextTick, watch } from 'vue'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import EditFeatureDialog from './EditFeatureDialog.vue'
 import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
@@ -21,6 +24,9 @@ defineProps<{ environmentPath?: string | undefined }>()
 // Erst beim Öffnen der Konfiguration.
 const WorkflowConfigDialog = defineAsyncComponent(() => import('./WorkflowConfigDialog.vue'))
 
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const workflow = useWorkflowStore()
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
@@ -28,13 +34,13 @@ const workflow = useWorkflowStore()
 // Das Öffnen und Verlassen eines Epics ist ein Wechsel (ein Epic ist eine eigene Seite).
 watch(
   () => [
-    workflow.view,
-    workflow.view === 'board' ? workflow.featureId : undefined,
-    workflow.view === 'features' ? workflow.backEpic?.id : undefined
+    board.view,
+    board.view === 'board' ? board.featureId : undefined,
+    board.view === 'features' ? navigation.backEpic?.id : undefined
   ],
   async () => {
     await nextTick()
-    const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
+    const heading = document.querySelector<HTMLElement>(board.view === 'board' ? '#board-title' : '#features-title')
     heading?.focus({ preventScroll: true })
   },
   { immediate: true }
@@ -42,18 +48,18 @@ watch(
 </script>
 
 <template>
-  <div class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
-    <FeatureList v-if="workflow.view === 'features'" :environment-path="environmentPath" />
-    <template v-else-if="workflow.view === 'board'">
+  <div class="workflow" :class="{ 'with-details': board.view === 'board' && !!board.ticketPath }">
+    <FeatureList v-if="board.view === 'features'" :environment-path="environmentPath" />
+    <template v-else-if="board.view === 'board'">
       <WorkflowBoard />
       <TicketDetails />
     </template>
-    <WorkflowConfigDialog v-if="workflow.configOpen" @close="workflow.configOpen = false" />
-    <NewFeatureDialog v-if="workflow.newFeatureOpen" @close="workflow.newFeatureOpen = false" />
-    <NewTicketDialog v-if="workflow.newTicketOpen" @close="workflow.newTicketOpen = false" />
-    <NewTicketDialog v-if="workflow.newBugOpen" bug @close="workflow.newBugOpen = false" />
-    <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
-    <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
+    <WorkflowConfigDialog v-if="workflowDialogs.configOpen" @close="workflowDialogs.configOpen = false" />
+    <NewFeatureDialog v-if="workflowDialogs.newFeatureOpen" @close="workflowDialogs.newFeatureOpen = false" />
+    <NewTicketDialog v-if="workflowDialogs.newTicketOpen" @close="workflowDialogs.newTicketOpen = false" />
+    <NewTicketDialog v-if="workflowDialogs.newBugOpen" bug @close="workflowDialogs.newBugOpen = false" />
+    <SunsetFeatureDialog v-if="workflowDialogs.sunsetOpen" @close="workflowDialogs.sunsetOpen = false" />
+    <EditFeatureDialog v-if="workflowDialogs.editFeatureOpen" @close="workflowDialogs.editFeatureOpen = false" />
     <EpicDialogs />
     <StartQuestionDialog
       v-if="workflow.startQuestion"

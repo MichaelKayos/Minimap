@@ -7,21 +7,23 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ epicId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
 const t = useMessages()
 
-const entry = computed(() => workflow.config?.epics.find(({ id }) => id === props.epicId))
+const entry = computed(() => board.config?.epics.find(({ id }) => id === props.epicId))
 /** Der Titel, wie er beim Öffnen war: Nach dem Löschen gibt es den Eintrag nicht mehr. */
 const title = entry.value?.title ?? props.epicId
 /** Das Feature steht in der Liste, solange das Epic noch gilt; danach nicht mehr. */
 const members = ref(
-  workflow.features.filter((one) => one.epic === props.epicId).map(({ id, title: name }) => ({ id, title: name }))
+  board.features.filter((one) => one.epic === props.epicId).map(({ id, title: name }) => ({ id, title: name }))
 )
 const busy = ref(false)
 const problem = ref<string>()
@@ -33,13 +35,13 @@ async function remove(): Promise<void> {
   busy.value = true
   problem.value = undefined
   try {
-    const result = await workflow.epicWork.removeEpic(props.epicId)
+    const result = await board.epicWork.removeEpic(props.epicId)
     if (!result.ok) {
       problem.value = result.message
       return
     }
     emit('close')
-    workflow.notifyPage(
+    boardNotices.notifyPage(
       result.failed.length ? words.value.partial(title, result.failed) : words.value.deleted(title, result.members)
     )
     // Die Seite des Epics ist weg: Der Fokus gehört auf die Überschrift der Übersicht.

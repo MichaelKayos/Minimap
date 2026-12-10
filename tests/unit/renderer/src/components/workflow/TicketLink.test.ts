@@ -7,6 +7,8 @@ import type { Ticket } from '@src/shared/workflow/model'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import TicketLink from '@src/renderer/src/components/workflow/TicketLink.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 
 let pinia: Pinia
 beforeEach(() => {
@@ -20,7 +22,7 @@ async function mountLink(
   setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined
 ) {
   const workflow = openBoard({ tickets })
-  workflow.close()
+  useWorkflowNavigationStore().close()
   setup(workflow)
   const mounted = mountWithApp(TicketLink, { props: { sessionId }, pinia, stubs: { LinkTicketDialog: true } })
   await flushPromises()
@@ -40,15 +42,15 @@ describe('TicketLink', () => {
   })
 
   it('gescheitert: „Erneut verknüpfen“ und Verwerfen', async () => {
-    const { wrapper, api, workflow } = await mountLink('s2', standardTickets(), (store) => {
-      store.failedLinks = [{ sessionId: 's2', path: '.scratch/alpha/issues/02-t.md' }]
+    const { wrapper, api } = await mountLink('s2', standardTickets(), () => {
+      useWorkflowWritesStore().failedLinks = [{ sessionId: 's2', path: '.scratch/alpha/issues/02-t.md' }]
     })
     const failed = wrapper.get('.link-failed')
     expect(failed.attributes('role')).toBe('status')
     expect(failed.get('.failed-word').text()).toContain('Alpha #02')
     await failed.get('button.icon').trigger('click')
     expect(api.workflow.forgetLink).toHaveBeenCalledWith({ sessionId: 's2' })
-    expect(workflow.failedLinks).toEqual([])
+    expect(useWorkflowWritesStore().failedLinks).toEqual([])
     await flushPromises()
     expect(wrapper.find('.link-failed').exists()).toBe(false)
   })

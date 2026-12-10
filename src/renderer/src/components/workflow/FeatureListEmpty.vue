@@ -4,7 +4,8 @@
  * alle Features eingestellt, oder noch gar keins (mit dem Weg hinein).
  */
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import AppIcon from '../ui/AppIcon.vue'
 
 /**
@@ -22,11 +23,12 @@ defineProps<{
   epicId?: string | undefined
 }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 
 function assignInto(id: string): void {
-  if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
+  if (board.config) workflowDialogs.epicDialog = { kind: 'assign', id }
 }
 </script>
 
@@ -37,10 +39,10 @@ function assignInto(id: string): void {
   <div v-else-if="kind === 'epic'" class="empty">
     <p>{{ t.workflow.features.epics.pageEmpty }}</p>
     <div v-if="epicId" class="empty-actions">
-      <button type="button" class="button primary" @click="workflow.openNewFeature(epicId)">
+      <button type="button" class="button primary" @click="workflowDialogs.openNewFeature(epicId)">
         <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
       </button>
-      <button type="button" class="button quiet" :aria-disabled="!workflow.config" @click="assignInto(epicId)">
+      <button type="button" class="button quiet" :aria-disabled="!board.config" @click="assignInto(epicId)">
         {{ t.workflow.features.epics.assignExisting }}
       </button>
     </div>
@@ -57,7 +59,7 @@ function assignInto(id: string): void {
       <template v-else>{{ t.workflow.features.emptyHint(root) }}</template>
     </p>
     <!-- Der eine helle Knopf der Ansicht: Ohne Features ist das der Weg hinein. -->
-    <button type="button" class="button primary empty-action" @click="workflow.newFeatureOpen = true">
+    <button type="button" class="button primary empty-action" @click="workflowDialogs.newFeatureOpen = true">
       <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
     </button>
   </div>

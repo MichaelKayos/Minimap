@@ -16,7 +16,7 @@ import { useNoticesStore, type PendingStop } from './notices'
 import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
-import { useWorkflowStore } from './workflow'
+import { useWorkflowStateStore } from './workflow-state'
 import { canOpen } from '../sessions/session-facts'
 import { canOpenBeside } from '../sessions/session-tree'
 
@@ -32,7 +32,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const notices = useNoticesStore()
   const dialogs = useDialogsStore()
   const startup = useStartupStore()
-  const workflow = useWorkflowStore()
+  const board = useWorkflowStateStore()
   const view = useViewStore()
   let requestId = 0
 
@@ -67,7 +67,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   /** Das Ticket, das sie nennt. */
   function ticketOf(session: Session): string | undefined {
     const ids = [session.id, ...(session.replaces ?? [])]
-    return workflow.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
+    return board.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
   }
 
   /** Das Menü einer Session nach dem heutigen Stand. */
