@@ -85,7 +85,7 @@ export function useViewHistory(): void {
   async function shownElsewhere(view: View): Promise<boolean> {
     for (const content of contentsOf(view)) {
       const id = terminalOf(content)
-      if (id && !terminals.openIds.includes(id) && (await api.terminal.showElsewhere(id))) return true
+      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id))) return true
     }
     return false
   }

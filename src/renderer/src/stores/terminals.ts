@@ -360,6 +360,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (wanted) await api.terminal.showElsewhere(sessionId)
   }
 
+  /** Zeigt die Session in dem anderen Fenster, in dem sie läuft; `false`, wenn keines sie hat (Antwort unverändert). */
+  const showElsewhere = (sessionId: string): Promise<boolean> => api.terminal.showElsewhere(sessionId)
+
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: string, stillWanted = (): boolean => true): Promise<void> {
     const here = openIds.value.includes(sessionId)
@@ -675,6 +678,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     follow,
     syncWithSessions,
     leaveToOtherWindow,
+    showElsewhere,
     show,
     turnKey,
     waitsForTurn,
