@@ -46,8 +46,13 @@ export interface ClaudeCli {
   probeList(): Promise<ShellResult>
   /** `claude attach --help` ungelesen, für die Prüfung beim Start. */
   probeAttach(): Promise<ShellResult>
-  /** Die laufenden Sessions; mit `includeStopped` auch gestoppte im Hintergrund. */
-  listAgents(options?: { includeStopped?: boolean }): Promise<ListedAgent[]>
+  /** `claude --version`: die Nummer, oder `undefined`, wenn sie sich nicht lesen ließ. Fragt kein Modell an. */
+  version(): Promise<string | undefined>
+  /**
+   * Die laufenden Sessions; mit `includeStopped` auch gestoppte im Hintergrund.
+   * `onUnreadable` hört die Zahl der Einträge, die sich nicht lesen ließen.
+   */
+  listAgents(options?: { includeStopped?: boolean; onUnreadable?: (count: number) => void }): Promise<ListedAgent[]>
   startInBackground(input: StartInput, cwd: string): Promise<Backgrounded>
   /** `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet. */
   resumeInBackground(sessionId: string, cwd: string): Promise<Backgrounded & { copy: boolean }>

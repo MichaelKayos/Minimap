@@ -58,7 +58,7 @@ interface SessionSources {
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: string }[]
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error' | 'info'>
 }
 
 /**

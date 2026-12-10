@@ -116,7 +116,12 @@ function fakePty(): PtyPort {
 /** Die CLI: Die Prüfung von Claude Code bekommt Antworten, die nicht passen; das genügt hier. */
 const fakeCli = (): ClaudeCli => {
   const empty = async () => ({ stdout: '', stderr: '', exitCode: 0 })
-  return { probeList: empty, probeAttach: empty, listAgents: async () => [] } as unknown as ClaudeCli
+  return {
+    probeList: empty,
+    probeAttach: empty,
+    version: async () => undefined,
+    listAgents: async () => []
+  } as unknown as ClaudeCli
 }
 
 type Listener = (...args: never[]) => void

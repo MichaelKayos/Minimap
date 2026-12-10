@@ -15,6 +15,7 @@
     "scripts/measure/*.mjs",
     "scripts/quality/*.mjs",
     "scripts/install/*.mjs",
+    "scripts/fixtures/*.mjs",
     // E2E: Läufer, Playwright-Spezifikationen (testMatch steht in einer Variablen, die das
     // Playwright-Plugin nicht liest), Einstiege der E2E-Builds und die Programme, die die Tests
     // als Kindprozess starten. playwright.config.mjs liegt nicht im Wurzelordner, darum findet
