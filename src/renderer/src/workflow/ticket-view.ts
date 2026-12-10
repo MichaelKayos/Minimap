@@ -76,6 +76,11 @@ export function criterionChecked(ticket: Ticket | undefined, index: number, labe
   return !!ticket?.criteria.find((criterion, at) => at === index && criterion.label === label)?.checked
 }
 
+/** Die Stelle des zuletzt angefügten Kriteriums `label` im Ticket `path`, nach „Rückgängig“; -1, wenn es fehlt. */
+export function restoredCriterion(tickets: readonly Ticket[], path: string, label: string): number {
+  return tickets.find((one) => one.path === path)?.criteria.findLastIndex((one) => one.label === label) ?? -1
+}
+
 /** Die verknüpfte Session, die der nächste Schritt nennt, als volle Session; `undefined`, wenn es sie nicht mehr gibt. */
 export function nextSession(
   next: NextStart | undefined,

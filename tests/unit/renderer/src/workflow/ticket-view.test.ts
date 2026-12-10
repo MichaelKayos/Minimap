@@ -12,6 +12,7 @@ import {
   nextSession,
   pendingText,
   referenceToAdd,
+  restoredCriterion,
   sessionTicket,
   statusComment,
   ticketAccess
@@ -104,6 +105,19 @@ describe('criteriaProgress und criterionChecked', () => {
     expect(criterionChecked(one, 1, 'b')).toBe(false)
     expect(criterionChecked(one, 1, 'a')).toBe(false)
     expect(criterionChecked(undefined, 0, 'a')).toBe(false)
+  })
+
+  it('findet das wieder angefügte Kriterium als letztes mit seinem Text, sonst -1', () => {
+    const one = ticket('02', {
+      criteria: [
+        { label: 'a', checked: false },
+        { label: 'b', checked: false },
+        { label: 'a', checked: false }
+      ]
+    })
+    expect(restoredCriterion([one], one.path, 'a')).toBe(2)
+    expect(restoredCriterion([one], one.path, 'c')).toBe(-1)
+    expect(restoredCriterion([one], 'anderes.md', 'a')).toBe(-1)
   })
 })
 

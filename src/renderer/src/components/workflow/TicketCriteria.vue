@@ -11,7 +11,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
-import { criteriaProgress, criterionChecked } from '../../workflow/ticket-view'
+import { criteriaProgress, criterionChecked, restoredCriterion } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
 const board = useWorkflowStateStore()
@@ -51,8 +51,7 @@ function removeCriterion(index: number, criterion: Criterion): void {
         run: () => {
           boardNotices.dismissNotice()
           void writes.update(path, { kind: 'addCriterion', label }).then((done) => {
-            const at =
-              board.tickets.find((one) => one.path === path)?.criteria.findLastIndex((one) => one.label === label) ?? -1
+            const at = restoredCriterion(board.tickets, path, label)
             if (done && checked && at >= 0)
               void writes.update(path, { kind: 'criterion', index: at, label, checked: true })
           })
