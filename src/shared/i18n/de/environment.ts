@@ -121,6 +121,19 @@ export const environment = {
     stop: 'Beenden',
     closePane: 'Feld schließen'
   },
+  /** Der Worktree einer Session auf Kachel und Kopfzeile (worktree-management/08), der Zustand als Wort (Q11). */
+  worktree: {
+    label: 'Worktree',
+    branch: 'Branch',
+    state: 'Zustand',
+    states: {
+      clean: 'sauber',
+      dirty: 'ungespeicherte Änderungen',
+      ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
+      merged: 'zusammengeführt',
+      missing: 'fehlt'
+    }
+  },
   tile: {
     open: 'Session öffnen',
     openNamed: (title: string) => `Session öffnen: ${title}`,

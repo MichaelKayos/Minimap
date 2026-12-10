@@ -47,6 +47,7 @@ import { useViewStore } from '../../stores/view'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
+import { useWorktreesStore } from '../../stores/worktrees'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useLayoutMemoryStore } from '../../stores/layout-memory'
 import type { GoCommand } from '../../../../shared/contract/go'
@@ -86,6 +87,8 @@ const newSessions = useNewSessionStore()
 const notices = useNoticesStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
+/** Die Worktrees der Umgebung: Erst mit ihnen gehören Sessions neben dem Ordner dazu (worktree-management/08). */
+const worktrees = useWorktreesStore()
 const overlays = useOverlaysStore()
 const layoutMemory = useLayoutMemoryStore()
 const t = useMessages()
@@ -634,6 +637,7 @@ onMounted(() => {
   sessionMenu.follow()
   entryMenu.follow()
   workflow.follow()
+  worktrees.follow()
   store.follow()
   layoutMemory.follow()
   sidebarWidth.follow()

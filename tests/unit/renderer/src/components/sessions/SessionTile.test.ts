@@ -36,6 +36,26 @@ const running = session({
 })
 
 describe('SessionTile', () => {
+  it('zeigt den Namen des Worktrees direkt nach dem Status, ohne Worktree nichts (worktree-management/08)', () => {
+    const inWorktree = tile({ ...running, worktree: 'C:/repos/app.worktrees/board-12' }).wrapper
+    const facts = inWorktree.get('.facts')
+    expect(facts.classes()).toContain('with-worktree')
+    expect(facts.findAll(':scope > *').map((child) => child.classes()[0])).toEqual([
+      'status-word',
+      'worktree',
+      'model',
+      undefined
+    ])
+    expect(inWorktree.get('.worktree').text()).toBe('board-12')
+    expect(inWorktree.find('.worktree svg').exists()).toBe(true)
+    // Die Fußzeile bleibt: Herkunft, kein Worktree dort.
+    expect(inWorktree.get('.tile-meta').text()).not.toContain('board-12')
+
+    const plain = tile(running).wrapper
+    expect(plain.get('.facts').classes()).not.toContain('with-worktree')
+    expect(plain.find('.worktree').exists()).toBe(false)
+  })
+
   it('zeigt das Model kurz, ganz im Tooltip (sessions/40)', () => {
     const { wrapper } = tile(
       session({ title: 'Review', status: 'needs-you', location: 'background', model: 'claude-sonnet-5-5' })

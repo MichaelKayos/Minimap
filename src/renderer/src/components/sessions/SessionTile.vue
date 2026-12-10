@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
+import { worktreeName } from '../../../../shared/git/worktrees'
 import { formatTime, formatWhen } from '../../shell/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
@@ -122,6 +123,8 @@ const modelText = computed(() => shortModel(props.session.model))
 const summary = computed(() => tileSummary(props.session))
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
+/** Nur der Name des Worktrees, direkt nach dem Status (Q27); leer im Hauptordner und ohne Git. */
+const worktree = computed(() => (props.session.worktree ? worktreeName(props.session.worktree) : ''))
 
 const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
 const openLabel = computed(() =>
@@ -166,8 +169,11 @@ function retry(): void {
         <StopButton :session="session" />
       </div>
     </div>
-    <p class="facts">
+    <p class="facts" :class="{ 'with-worktree': worktree }">
       <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
+      <span v-if="worktree" class="worktree" :title="worktree"
+        ><AppIcon name="branch" /><span class="worktree-name">{{ worktree }}</span></span
+      >
       <span class="model" :title="session.model">{{ modelText }}</span>
       <time
         v-if="!provisional"
@@ -351,10 +357,19 @@ function retry(): void {
   font-size: var(--text-s);
 }
 
+/* Mit Worktree eine Spalte mehr, direkt nach dem Status; ohne bleibt die Zeile wie zuvor. */
+.facts.with-worktree {
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+/*
+ * Inline statt Flex: So teilen alle Angaben die Grundlinie. Ein Flex-Element mit
+ * dem Punkt als erstem Kind nähme dessen Unterkante als Grundlinie, dann stünde
+ * das Statuswort tiefer als der Name des Worktrees. Punkt und Zeichen sitzen per `vertical-align`.
+ */
 .facts .status-word {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
+  display: inline;
+  white-space: nowrap;
 }
 
 .facts .status-word.empty::before {
@@ -362,12 +377,32 @@ function retry(): void {
 }
 
 .facts .status-word::before {
+  display: inline-block;
   width: 7px;
   height: 7px;
-  flex: none;
+  margin-inline-end: 5px;
   background: currentColor;
   border-radius: 50%;
   content: '';
+  vertical-align: 1px;
+}
+
+.facts .worktree {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facts .worktree svg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+
+.facts .worktree-name {
+  font-family: var(--mono);
 }
 
 .facts time {

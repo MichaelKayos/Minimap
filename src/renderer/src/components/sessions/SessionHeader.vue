@@ -16,6 +16,8 @@ import type { PaneId } from '../../../../shared/pane'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
+import { useWorktreesStore } from '../../stores/worktrees'
+import { sessionWorktree } from '../../sessions/worktree-facts'
 import AppIcon from '../frame/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
@@ -44,6 +46,7 @@ defineEmits<{ 'take-over': [] }>()
 const terminals = useTerminalsStore()
 
 const mainView = useViewStore()
+const worktrees = useWorktreesStore()
 const t = useMessages()
 const session = useSessionOf(props)
 const handle = usePaneHandle(() => props.pane)
@@ -84,6 +87,8 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
+/** Der Worktree der Session: Name, Zustand als Wort und Branch (worktree-management/08). */
+const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees))
 /** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
 const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
 </script>
@@ -102,6 +107,17 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </h1>
         <p class="facts">
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
+          <template v-if="worktree">
+            <span class="fact worktree" :title="t.environment.worktree.label"
+              ><AppIcon name="branch" /><bdi>{{ worktree.name }}</bdi></span
+            >
+            <span v-if="worktree.state" class="fact worktree-state" :title="t.environment.worktree.state">{{
+              worktree.state
+            }}</span>
+            <span v-if="worktree.branch" class="fact worktree-branch" :title="t.environment.worktree.branch">{{
+              worktree.branch
+            }}</span>
+          </template>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
@@ -248,6 +264,30 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   margin-inline-end: 6px;
   color: var(--muted);
   content: '·';
+}
+
+/* Das Zeichen sitzt auf der Grundlinie des Namens, wie auf der Kachel. */
+.worktree svg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+
+.worktree bdi,
+.worktree-branch {
+  font-family: var(--mono);
+}
+
+/* Der Zustand ist das Wort, auf das es ankommt (Q11). */
+.worktree-state {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.worktree-state::before {
+  font-weight: 400;
 }
 
 .actions {
