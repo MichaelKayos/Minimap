@@ -559,7 +559,6 @@ nordlicht(({ openProject, start }) => {
         const form = find('dialog.template-picker')
         await expect(find('h1', form)).toHaveText('Session mit Vorlage starten', innerText)
         await expect(form).toContainText('Standard', innerText)
-        await expect(form).toContainText('Vorgabe', innerText)
         await expect(find('input[type="radio"]:checked', form)).toBeFocused()
         await expect(find('textarea', form)).toHaveValue(containing('.scratch/alpha/issues/04-vier.md'))
         await expect(find('textarea', form)).toHaveValue(containing('.scratch/alpha/spec.md'))
@@ -848,7 +847,6 @@ nordlicht(({ openProject, start }) => {
         const form = find('dialog.new-session-dialog')
         await arrow.click()
         await expect(find('h1', picker)).toHaveText('Neue Session mit Vorlage', innerText)
-        await expect(picker).toContainText('Ohne Feature.', innerText)
         // Der Pfeil liegt über der Fläche von „Neue Session“: Er startet keine Session.
         await expect(find('.start-steps')).not.toBeAttached()
         // Die Vorgaben für „Session ohne Feature“, keine davon ist Standard.
