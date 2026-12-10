@@ -6,19 +6,25 @@
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
+const board = useWorkflowStateStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
-const boardTemplate = computed(() => workflow.defaultTemplate('feature-session'))
+const boardTemplate = computed(() => workflowTemplates.defaultTemplate('feature-session'))
 const picker = computed(() => t.value.workflow.templates.picker)
-const context = computed(() => picker.value.forFeature(workflow.feature?.title ?? ''))
+const context = computed(() => picker.value.forFeature(board.feature?.title ?? ''))
 /** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const sessionTitle = computed(
@@ -29,14 +35,14 @@ const sessionTitle = computed(
       .join('. ')
 )
 
-const subject = () => workflow.feature && { kind: 'board' as const, feature: workflow.feature }
+const subject = () => board.feature && { kind: 'board' as const, feature: board.feature }
 
 function start(choice?: TemplateChoice): void {
-  if (workflow.featureId) void workflow.startBoardSession(workflow.featureId, choice)
+  if (board.featureId) void workflow.startBoardSession(board.featureId, choice)
 }
 
 function startFromButton(event: MouseEvent): void {
-  start(event.altKey ? workflow.optionsChoice('feature-session') : undefined)
+  start(event.altKey ? workflowTemplates.optionsChoice('feature-session') : undefined)
 }
 </script>
 
@@ -62,10 +68,10 @@ function startFromButton(event: MouseEvent): void {
       </button>
     </TemplateSplitButton>
     <BoardNewMenu
-      :light="!workflow.ticketPath"
+      :light="!board.ticketPath"
       :disabled="false"
-      @ticket="workflow.newTicketOpen = true"
-      @bug="workflow.newBugOpen = true"
+      @ticket="workflowDialogs.newTicketOpen = true"
+      @bug="workflowDialogs.newBugOpen = true"
     />
   </div>
 </template>

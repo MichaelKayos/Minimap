@@ -30,7 +30,7 @@ import { latest } from '../../util/latest'
 import { errorText } from '../../errors/readable-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import ConfigColumnList from './ConfigColumnList.vue'
@@ -61,13 +61,13 @@ import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const notices = useNoticesStore()
 const t = useMessages()
 
-const draft = shallowRef<WorkflowConfig | undefined>(workflow.config && structuredClone(workflow.config))
+const draft = shallowRef<WorkflowConfig | undefined>(board.config && structuredClone(board.config))
 /** Der Stand, von dem der Entwurf ausging: Gegen ihn zählt „geändert“. */
-const base = shallowRef<WorkflowConfig | undefined>(workflow.config)
+const base = shallowRef<WorkflowConfig | undefined>(board.config)
 const environmentName = ref('')
 void useEnvironmentStore()
   .load()
@@ -89,7 +89,7 @@ const dirty = computed(() => isDirty(draft.value, base.value))
 /* Ein neuer Stand, während der Dialog offen ist. */
 const conflict = ref<'save' | 'outside'>()
 watch(
-  () => workflow.config,
+  () => board.config,
   (next) => {
     const arrival = arrivalOf(next, base.value, dirty.value)
     if (!next || arrival === 'ignore') return
@@ -106,9 +106,9 @@ watch(
 
 /** „Neu laden“: der neue Stand, die Änderungen im Entwurf sind verworfen. */
 function reload(): void {
-  if (!workflow.config) return
-  draft.value = structuredClone(workflow.config)
-  base.value = workflow.config
+  if (!board.config) return
+  draft.value = structuredClone(board.config)
+  base.value = board.config
   conflict.value = undefined
   confirming.value = false
   failure.value = undefined
@@ -116,7 +116,7 @@ function reload(): void {
 
 /** „Weiter bearbeiten“: Der Entwurf bleibt und gilt als Änderung am neuen Stand. */
 function keepEditing(): void {
-  base.value = workflow.config
+  base.value = board.config
   conflict.value = undefined
 }
 
@@ -174,7 +174,7 @@ function addColumn(): void {
     change(
       addColumnTo(
         draft.value,
-        workflow.tickets.map(({ stage }) => stage),
+        board.tickets.map(({ stage }) => stage),
         t.value.workflow.config.newColumn
       )
     )
@@ -238,10 +238,10 @@ async function save(): Promise<void> {
   if (conflict.value) keepEditing()
   try {
     const effect = saveEffect(
-      await workflow.saveConfig({
+      await board.saveConfig({
         ...draft.value,
         root: savedRoot(draft.value.root),
-        epics: workflow.config?.epics ?? draft.value.epics
+        epics: board.config?.epics ?? draft.value.epics
       })
     )
     if (effect.kind === 'rootProblem') {

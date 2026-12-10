@@ -3,6 +3,7 @@ import { feature, ticket } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import LinkTicketDialog from '@src/renderer/src/components/workflow/LinkTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 
 const t = (featureId: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>
   ticket({
@@ -24,7 +25,7 @@ function mountDialog(
   const seeded = seedWorkflow({
     snapshot: { features: [feature({ id: 'alpha', title: 'Alpha' }), feature({ id: 'beta', title: 'Beta' })], tickets }
   })
-  const link = vi.spyOn(seeded.workflow, 'linkSession').mockResolvedValue(true)
+  const link = vi.spyOn(useWorkflowWritesStore(seeded.pinia), 'linkSession').mockResolvedValue(true)
   const mounted = mountWithApp(LinkTicketDialog, { props: { sessionId: 's-1' }, pinia: seeded.pinia, attach: true })
   return { ...mounted, ...seeded, link }
 }

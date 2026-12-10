@@ -11,8 +11,8 @@
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import type { Session } from '../../../../shared/session'
+import { appMenuKeys } from '../../../../shared/app-menu-commands'
 import { ariaKeys } from '../../../../shared/commands'
-import { acceleratorOf } from '../../../../shared/menu-keys'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
@@ -127,8 +127,8 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           :aria-selected="tab === one"
           :aria-controls="`sidebar-panel-${one}`"
           :tabindex="tab === one ? 0 : -1"
-          :title="shortcut.titled(t.sidebar[one], one)"
-          :aria-keyshortcuts="ariaKeys(acceleratorOf(api.host.id, one))"
+          :title="shortcut.titled(t.sidebar[one], `go-${one}`)"
+          :aria-keyshortcuts="ariaKeys(appMenuKeys(api.host.id, `go-${one}`))"
           @click="show(one)"
         >
           {{ t.sidebar[one] }}

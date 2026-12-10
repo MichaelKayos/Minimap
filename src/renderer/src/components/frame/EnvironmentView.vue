@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../../frame/window-notices'
-import { appShortcut as shortcut } from '../../app/shortcut'
 import {
   computed,
   defineAsyncComponent,
@@ -14,7 +13,6 @@ import {
 } from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
-import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { measureAfterPaint } from '../../util/performance'
 import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
@@ -46,13 +44,15 @@ import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useLayoutMemoryStore } from '../../stores/layout-memory'
-import type { GoCommand } from '../../../../shared/contract/go'
-import { planGo, type PaneAction } from '../../frame/go-commands'
+import type { GoCommand } from '../../../../shared/app-menu-commands'
+import { goHandlers, planGo, type PaneAction } from '../../frame/go-commands'
+import { followCommands } from '../../menus/window-commands'
 import { useViewHistory } from '../../composables/use-view-history'
 import { useWindowKey } from '../../composables/use-window-key'
+import { useKeys, type KeyContext } from '../../composables/use-keys'
 import ArchiveList from '../sessions/ArchiveList.vue'
 import EndedList from '../sessions/EndedList.vue'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
@@ -280,11 +280,11 @@ async function searchSessions(): Promise<void> {
  * Strg+F sucht überall Sessions, wie Strg+P Dateien. Nur die Feature-Übersicht hat eine eigene Suche
  * unter Strg+F; mit dem Fokus in der Seitenleiste gilt aber auch dort die Session-Suche.
  */
-function searchesSessions(event: KeyboardEvent): boolean {
-  if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
-  const inSidebar =
-    event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
-  return inSidebar || workflow.view !== 'features'
+function searchesSessions({ target }: KeyContext): boolean {
+  const inSidebar = target instanceof Node && !!document.getElementById('environment-explorer')?.contains(target)
+  if (!inSidebar && workflow.view === 'features') return false
+  void searchSessions()
+  return true
 }
 
 /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
@@ -497,14 +497,8 @@ function updateDrawerLayout(event: MediaQueryListEvent): void {
   if (!event.matches) drawer.open = false
 }
 
-/** Strg+F und Esc für die Schublade, im Erfassen; unter einem Overlay kommen sie nicht an (`useWindowKey`). */
+/** Esc für die Schublade, im Erfassen; unter einem Overlay kommt sie nicht an (`useWindowKey`). */
 function onKeydown(event: KeyboardEvent): void {
-  if (searchesSessions(event)) {
-    event.preventDefault()
-    event.stopPropagation()
-    void searchSessions()
-    return
-  }
   if (!closesDrawerOn(event, drawerVisible.value)) return
   event.preventDefault()
   closeSidebar(true)
@@ -607,6 +601,8 @@ watch(
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => drag.fileDragEnded()
 useWindowKey(onKeydown, { capture: true })
+// Strg+F im Erfassen: vor dem Terminal und vor der Suche der Feature-Übersicht.
+useKeys({ 'sessions-search': searchesSessions }, { capture: true })
 let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
@@ -622,9 +618,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('drop', endFileDrag)
 })
 
-let stopGo: (() => void) | undefined
+let stopCommands: (() => void) | undefined
 let stopNotices: (() => void) | undefined
-let stopSidebarToggle: (() => void) | undefined
 onMounted(() => {
   edits.follow()
   deleting.follow()
@@ -637,8 +632,7 @@ onMounted(() => {
   store.follow()
   layoutMemory.follow()
   sidebarWidth.follow()
-  stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
-  stopGo = api.go.onRequested(goTo)
+  stopCommands = followCommands({ 'sidebar-toggle': () => void toggleSidebar(), ...goHandlers(goTo) })
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
 })
@@ -649,9 +643,8 @@ watch(
 )
 onBeforeUnmount(() => {
   workflow.withoutEpic()
-  stopGo?.()
+  stopCommands?.()
   stopNotices?.()
-  stopSidebarToggle?.()
 })
 
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createLanguage } from '@src/main/i18n'
+import { createSettings } from '@src/main/settings'
 
 /** Ordner der App-Daten und die Sprachen des Systems, wie die Hülle sie meldet. */
 const profile = { userData: '', system: ['de-DE'] }
@@ -13,8 +14,7 @@ const log = { error: vi.fn(), info: vi.fn() }
 /** Ein frisches Objekt: wie ein neuer Start der App. */
 const fresh = async () =>
   createLanguage(
-    createAppData((name) => `${profile.userData}/${name}`),
-    log,
+    createSettings({ appData: createAppData((name) => `${profile.userData}/${name}`), broadcast: vi.fn(), log }),
     () => profile.system
   )
 

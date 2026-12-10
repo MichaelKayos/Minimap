@@ -115,7 +115,7 @@ const theme: CanvasTheme = 'dark'
 const uid = `canvas-${Math.random().toString(36).slice(2, 10)}`
 
 const canvas = createCanvasDocument({
-  save: (text, baseHash, create) => api.canvas.save({ path: props.path, baseHash, text, create }),
+  save: (text, baseHash, create) => editing.saveCanvas({ path: props.path, baseHash, text, create }),
   setTimer: (fn, ms) => {
     const id = setTimeout(fn, ms)
     return () => clearTimeout(id)

@@ -30,6 +30,12 @@ export interface TemplateChoice {
   withOptions?: boolean | undefined
 }
 
+/** Der Start an einem Ticket: Einstieg (sonst der der Karte) und die Wahl im Auswahldialog. */
+export interface TicketStart {
+  entry?: TemplateEntry | undefined
+  choice?: TemplateChoice | undefined
+}
+
 /** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. `name` und `description` kommen als Text der Sprache. */
 export function noTemplateOf(entry: TemplateEntry, name: string, description: string): SessionTemplate {
   return { id: NO_TEMPLATE_ID, origin: 'builtin', name, description, entries: [entry], defaults: [], prompt: '' }

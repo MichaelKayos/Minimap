@@ -4,7 +4,8 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Session } from '@src/shared/session'
 import type { Feature, Ticket, WorkflowEpic } from '@src/shared/workflow/model'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { feature, ticket } from '@tests/unit/builders'
 import { gameAttention, gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
@@ -61,7 +62,7 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = {
     root: '.scratch',
     features: setup.features ?? gameFeatures,
@@ -70,10 +71,10 @@ function render(setup: Setup = {}): Promise<string> {
   }
   if (setup.config !== false)
     workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), epics: setup.epics ?? gameEpics }
-  if (setup.epicId) workflow.showEpic(setup.epicId)
-  else workflow.showFeatures()
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  if (setup.epicId) useWorkflowNavigationStore().showEpic(setup.epicId)
+  else useWorkflowNavigationStore().showFeatures()
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   // Ein Tag je Zeile macht der Helfer; hier zusammengezogen, damit Muster über Tags hinweg lesbar bleiben.
   return renderHtml(FeatureList, {}, (app) => app.use(pinia)).then((html) => html.replace(/\n/g, ''))

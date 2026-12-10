@@ -32,6 +32,20 @@ export const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
 export const platformChoice = 'src/main/adapters/platform/index.ts'
 /** Tasten am Fenster nur über `useWindowKey` (technik/137): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
 export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
+/**
+ * Kürzel von Befehlen nur über `useKeys` (app-rahmen/49): Die Taste steht im Register. Eigene Tasten am Fenster
+ * behalten nur diese Eingabefelder und Ansichten: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und
+ * Schublade, Alt allein für das Menü der App.
+ */
+export const commandKeysFile = 'src/renderer/src/composables/use-keys.ts'
+export const ownWindowKeys = [
+  'src/renderer/src/components/canvas/CanvasView.vue',
+  'src/renderer/src/components/sessions/SessionPicker.vue',
+  'src/renderer/src/components/preview/FilePreview.vue',
+  'src/renderer/src/components/sessions/ReadingView.vue',
+  'src/renderer/src/components/frame/EnvironmentView.vue',
+  'src/renderer/src/components/frame/TitleBar.vue'
+]
 const board = ['src/main/workflow/**', 'src/main/setup/**']
 const environmentFilesMessage =
   'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
@@ -170,19 +184,9 @@ export const allowedModules = {
  */
 const contractFile = resolve(import.meta.dirname, 'src/shared/contract/index.ts')
 const { contract } = (await runnerImport(contractFile, { configFile: false, logLevel: 'silent' })).module
-/** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
-export const componentApiTemporary = {
-  preview: ['save'],
-  canvas: ['save'],
-  setup: ['run', 'markOffered', 'dismissHint'],
-  environments: ['forget', 'restore'],
-  newSession: ['resetChoices']
-}
-/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert, und die vorläufigen. */
-const componentApiNames = (area) => [
-  ...Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads),
-  ...(componentApiTemporary[area] ?? [])
-]
+/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
+const componentApiNames = (area) =>
+  Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads)
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
 const collections = '/^(Map|Set|WeakMap|WeakSet|WindowPart)$/'
 const setterNames = '/^(provide|init)[A-Z]/'
@@ -289,6 +293,21 @@ const allowedCalls = {
     allowed: [windowKeyFile],
     message:
       'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+  },
+  // Kürzel von Befehlen gehen über useKeys aus dem Register; useWindowKey bleibt den genannten Eingabefeldern.
+  ownWindowKeys: {
+    selectors: ["CallExpression[callee.name='useWindowKey']"],
+    in: ['src/renderer/**'],
+    allowed: [commandKeysFile, ...ownWindowKeys],
+    message:
+      'Kürzel eines Befehls über useKeys (composables/use-keys.ts): Die Taste steht im Register (src/shared/commands.ts). useWindowKey nur in den Eingabefeldern aus ownWindowKeys (eslint.config.js).'
+  },
+  // Ein Handler in useKeys bekommt nur den Ort der Taste; welche es war, sagt das Register.
+  commandKeyRead: {
+    selectors: ["CallExpression[callee.name='useKeys'] MemberExpression[property.name=/^(key|code|keyCode)$/]"],
+    in: ['src/renderer/**'],
+    message:
+      'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matches.'
   },
   // Die einzige Datei, die das System liest; das Preload-Skript braucht es sofort, ohne auf den Hauptprozess zu warten.
   platform: {

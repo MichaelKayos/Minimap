@@ -8,12 +8,12 @@ import { computed, useTemplateRef } from 'vue'
 import { ariaKeys, commandKeys, keyLabel } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 
 const props = defineProps<{ sunsetCount: number; placeholder?: string | undefined }>()
 const emit = defineEmits<{ submit: [] }>()
 
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 const input = useTemplateRef('input')
 
@@ -32,7 +32,7 @@ defineExpose({
     <span class="search-field">
       <input
         ref="input"
-        v-model="workflow.featureQuery"
+        v-model="navigation.featureQuery"
         type="search"
         class="search"
         :placeholder="label"
@@ -42,7 +42,7 @@ defineExpose({
         @keydown.enter.prevent="emit('submit')"
       />
       <kbd
-        v-if="!workflow.featureQuery"
+        v-if="!navigation.featureQuery"
         class="key-hint"
         aria-hidden="true"
         :title="t.workflow.features.searchShortcut(searchKey)"
@@ -50,7 +50,8 @@ defineExpose({
       >
     </span>
     <label v-if="sunsetCount" class="toggle"
-      ><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label
+      ><input v-model="navigation.showSunset" type="checkbox" />
+      {{ t.workflow.features.showSunset(sunsetCount) }}</label
     >
   </div>
 </template>

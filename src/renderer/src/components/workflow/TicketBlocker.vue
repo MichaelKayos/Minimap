@@ -6,10 +6,10 @@
  */
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 
 defineProps<{ label: string; ticket?: Ticket | undefined }>()
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 </script>
 
@@ -20,7 +20,7 @@ const t = useMessages()
     class="blocker"
     :aria-label="t.workflow.board.blockerOpen(label)"
     :title="ticket.title"
-    @click="workflow.openTicket(ticket.path)"
+    @click="navigation.openTicket(ticket.path)"
   >
     {{ label }}
   </button>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { settingDefaults, type SettingValues } from '@src/shared/settings'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -11,19 +12,15 @@ beforeEach(() => {
 })
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
+/** Was der Hauptprozess gemerkt hat. */
+const stored = (values: Partial<SettingValues>) =>
+  api.settings.all.mockResolvedValue({ ...settingDefaults(), ...values })
+
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.stubGlobal('window', { innerWidth: 1600, addEventListener: vi.fn() })
     setActivePinia(createPinia())
-    api.app.sidebarWidth.mockReset().mockResolvedValue(null)
-    api.app.setSidebarWidth.mockReset()
-    api.app.onSidebarWidthChanged.mockReset()
-    api.app.sidebarCollapsed.mockReset().mockResolvedValue(false)
-    api.app.setSidebarCollapsed.mockReset()
-    api.app.onSidebarCollapsedChanged.mockReset()
-    api.app.sidebarTabs.mockReset().mockResolvedValue({})
-    api.app.setSidebarTab.mockReset()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -38,12 +35,13 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
   })
 
   it('lädt die gemerkte Breite und folgt Änderungen', async () => {
-    api.app.sidebarWidth.mockResolvedValue(320)
+    stored({ sidebarWidth: 320 })
     const sidebar = useSidebarStore()
     sidebar.follow()
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.width).toBe(320)
-    api.app.onSidebarWidthChanged.mock.calls[0]![0](400)
+    api.emit('settings.changed', { key: 'sidebarWidth', value: 400 })
+    await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.width).toBe(400)
   })
 
@@ -51,9 +49,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     const sidebar = useSidebarStore()
     sidebar.preview(300)
     expect(sidebar.shown).toBe(300)
-    expect(api.app.setSidebarWidth).not.toHaveBeenCalled()
+    expect(api.settings.set).not.toHaveBeenCalled()
     sidebar.save(310)
-    expect(api.app.setSidebarWidth).toHaveBeenCalledExactlyOnceWith(310)
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'sidebarWidth', value: 310 })
   })
 
   it('fasst Tastenschritte zusammen und speichert einmal nach der Pause', () => {
@@ -61,9 +59,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     sidebar.saveSoon(268)
     sidebar.saveSoon(284)
     vi.advanceTimersByTime(399)
-    expect(api.app.setSidebarWidth).not.toHaveBeenCalled()
+    expect(api.settings.set).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
-    expect(api.app.setSidebarWidth).toHaveBeenCalledExactlyOnceWith(284)
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'sidebarWidth', value: 284 })
   })
 
   it('kürzt in einem schmalen Fenster nur die Anzeige', () => {
@@ -82,20 +80,20 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     expect(sidebar.collapsed).toBe(false)
 
     setActivePinia(createPinia())
-    api.app.sidebarCollapsed.mockResolvedValue(true)
+    stored({ sidebarCollapsed: true })
     const again = useSidebarStore()
     again.follow()
     await vi.advanceTimersByTimeAsync(0)
     expect(again.collapsed).toBe(true)
-    api.app.onSidebarCollapsedChanged.mock.calls.at(-1)![0](false)
+    api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
     expect(again.collapsed).toBe(false)
   })
 
   it('eine Meldung vor der Antwort gewinnt gegen den gelesenen Stand', async () => {
-    api.app.sidebarCollapsed.mockResolvedValue(true)
+    stored({ sidebarCollapsed: true })
     const sidebar = useSidebarStore()
     sidebar.follow()
-    api.app.onSidebarCollapsedChanged.mock.calls[0]![0](false)
+    api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.collapsed).toBe(false)
   })
@@ -104,12 +102,12 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     const sidebar = useSidebarStore()
     sidebar.setCollapsed(true)
     expect(sidebar.collapsed).toBe(true)
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: true })
     sidebar.setCollapsed(false)
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
   })
   it('merkt den Reiter je Ordner über den Hauptprozess und lädt ihn nach dem Neustart (technik/144)', async () => {
-    api.app.sidebarTabs.mockResolvedValue({ '/projekte/a': 'sessions' })
+    stored({ sidebarTabs: { '/projekte/a': 'sessions' } })
     const sidebar = useSidebarStore()
     sidebar.follow()
     await vi.advanceTimersByTimeAsync(0)
@@ -117,10 +115,13 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     expect(sidebar.tabOf('/projekte/b')).toBe('explorer')
     sidebar.setTab('/projekte/b', 'sessions')
     expect(sidebar.tabOf('/projekte/b')).toBe('sessions')
-    expect(api.app.setSidebarTab).toHaveBeenCalledExactlyOnceWith({ folder: '/projekte/b', tab: 'sessions' })
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({
+      key: 'sidebarTabs',
+      value: { '/projekte/a': 'sessions', '/projekte/b': 'sessions' }
+    })
     // Ein neuer Start: Der Hauptprozess liefert, was er gemerkt hat.
     setActivePinia(createPinia())
-    api.app.sidebarTabs.mockResolvedValue({ '/projekte/a': 'sessions', '/projekte/b': 'sessions' })
+    stored({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'sessions' } })
     const restarted = useSidebarStore()
     restarted.follow()
     await vi.advanceTimersByTimeAsync(0)

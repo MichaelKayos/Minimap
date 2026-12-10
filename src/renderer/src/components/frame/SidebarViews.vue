@@ -10,7 +10,9 @@ import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 import { visibleFeatures } from '../../workflow/feature-list'
 
@@ -29,13 +31,15 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const sessions = useSessionsStore()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
+const navigation = useWorkflowNavigationStore()
 /** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 
 const sessionCount = computed(() => sessions.inRaster?.length)
-const featureCount = computed(() => visibleFeatures(workflow.features, workflow.showSunset).length)
-const needsYou = computed(() => workflow.needsYouTotal)
+const featureCount = computed(() => visibleFeatures(board.features, navigation.showSunset).length)
+const needsYou = computed(() => boardSessions.needsYouTotal)
 </script>
 
 <template>
@@ -55,7 +59,7 @@ const needsYou = computed(() => workflow.needsYouTotal)
         class="view-add add-session"
         :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
-        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
+        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'new-session-dialog')"
         @click="emit('new-session-dialog')"
       >
         <AppIcon name="plus" />
@@ -73,7 +77,7 @@ const needsYou = computed(() => workflow.needsYouTotal)
         <span v-if="needsYou" class="count status-needs-you status-word">{{
           t.workflow.needsYou.count(needsYou)
         }}</span>
-        <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
+        <span v-else-if="board.features.length" class="count">{{ featureCount }}</span>
       </button>
       <button
         type="button"

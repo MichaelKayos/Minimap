@@ -10,8 +10,11 @@ import { statusLineWord as trackerStatus } from '../../../../shared/workflow/mar
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import { useStartupStore } from '../../stores/startup'
+import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
 import { archiveNeedsConfirmation } from '../../workflow/ticket-view'
@@ -19,6 +22,8 @@ import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()
 const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
+const workflowTemplates = useWorkflowTemplatesStore()
+const writes = useWorkflowWritesStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
@@ -46,27 +51,21 @@ const startTitle = computed(() => {
   if (!current?.step.canStart)
     return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
   const picker = t.value.workflow.templates.picker
-  return `${picker.startWith(current.template.name)}. ${workflow.phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
+  return `${picker.startWith(current.template.name)}. ${phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
 })
 /** „Wieder öffnen“ sagt im Tooltip, welchen Status es zurückholt. */
 const reopenTitle = computed(() => t.value.workflow.reopen.hint(trackerStatus(props.ticket.resolvedFrom)))
 
 function archive(): void {
   if (archiveNeedsConfirmation(props.ticket)) return emit('ask', 'archive')
-  void workflow.archiveTicket(props.ticket.path)
+  void writes.archiveTicket(props.ticket.path)
 }
 </script>
 
 <template>
   <footer>
     <div class="actions">
-      <button
-        v-if="archived"
-        type="button"
-        class="button"
-        :disabled="busy"
-        @click="workflow.restoreTicket(ticket.path)"
-      >
+      <button v-if="archived" type="button" class="button" :disabled="busy" @click="writes.restoreTicket(ticket.path)">
         <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
       </button>
       <button
@@ -85,7 +84,7 @@ function archive(): void {
         class="button"
         :title="reopenTitle"
         :disabled="busy"
-        @click="workflow.reopenTicket(ticket.path)"
+        @click="writes.reopenTicket(ticket.path)"
       >
         <AppIcon name="history" /> {{ t.workflow.reopen.action }}
       </button>
@@ -115,7 +114,7 @@ function archive(): void {
       <TemplateSplitButton
         v-else-if="start"
         :entry="entry"
-        :subject="() => workflow.ticketSubject(ticket)"
+        :subject="() => workflowTemplates.ticketSubject(ticket)"
         arrow-class="button primary"
         :disabled="startDisabled"
         :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"

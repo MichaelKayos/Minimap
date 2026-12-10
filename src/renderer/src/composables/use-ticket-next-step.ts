@@ -11,7 +11,10 @@ import { ticketEntry } from '../../../shared/workflow/templates'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
 import { canOpen } from '../sessions/session-facts'
-import { useWorkflowStore } from '../stores/workflow'
+import { useWorkflowStateStore } from '../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../stores/workflow-sessions'
+import { useWorkflowTemplatesStore } from '../stores/workflow-templates'
+import { useWorkflowStore } from '../stores/workflow-board'
 import { nextSession } from '../workflow/ticket-view'
 
 interface TicketFlags {
@@ -25,25 +28,27 @@ interface TicketFlags {
  * `off` (nur Details): Es gibt keinen, etwa weil das Ticket nur zu lesen ist.
  */
 export function useNextSession(ticket: Ref<Ticket | undefined>, off?: Ref<boolean>) {
-  const workflow = useWorkflowStore()
+  const boardSessions = useWorkflowSessionsStore()
   const sessions = useSessionsStore()
-  const next = computed(() => (ticket.value && !off?.value ? workflow.nextStart(ticket.value) : undefined))
+  const next = computed(() => (ticket.value && !off?.value ? boardSessions.nextStart(ticket.value) : undefined))
   const session = computed(() => nextSession(next.value, sessions.sessions))
   return { next, session }
 }
 
 export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, busy }: TicketFlags) {
+  const board = useWorkflowStateStore()
+  const workflowTemplates = useWorkflowTemplatesStore()
   const workflow = useWorkflowStore()
   const terminals = useTerminalsStore()
 
-  const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
+  const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, board.tickets) : 'closed'))
   const { next, session } = useNextSession(ticket, closed)
   const openFirst = computed(() =>
     next.value?.preferOpen && session.value && canOpen(session.value) ? session.value : undefined
   )
   /* Der Start mit der Standard-Vorlage der Karte; der Pfeil daneben wählt eine andere. */
   const entry = computed(() => (ticket.value ? ticketEntry(ticket.value) : 'ticket'))
-  const template = computed(() => workflow.defaultTemplate(entry.value))
+  const template = computed(() => workflowTemplates.defaultTemplate(entry.value))
   /** `withOptions`: Alt+Klick auf den Start, in den Dialog „Neue Session“ (session-templates/11). */
   function primary(withOptions = false): void {
     const current = ticket.value

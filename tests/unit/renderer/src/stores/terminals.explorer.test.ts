@@ -50,7 +50,7 @@ describe('Datei suchen über Dialogen (dateien/23)', () => {
 
   it('„Datei suchen“ aus dem Menü des Hauptprozesses folgt derselben Regel', () => {
     dialogs.follow()
-    const request = api.search.onRequested.mock.calls[0]![0] as () => void
+    const request = (): void => api.emit('app.commandRequested', 'file-search')
     newSessions.openDialog()
     request()
     expect(dialogs.searchOpen).toBe(false)

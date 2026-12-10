@@ -45,7 +45,7 @@
       { "name": "rename", "patterns": ["src/main/rename/**"], "publicFiles": ["src/main/rename/index.ts"] },
       { "name": "sessions", "patterns": ["src/main/sessions/**"], "publicFiles": ["src/main/sessions/index.ts"] },
       { "name": "setup", "patterns": ["src/main/setup/**"], "publicFiles": ["src/main/setup/index.ts"] },
-      { "name": "sidebar", "patterns": ["src/main/sidebar/**"], "publicFiles": ["src/main/sidebar/index.ts"] },
+      { "name": "settings", "patterns": ["src/main/settings/**"], "publicFiles": ["src/main/settings/index.ts"] },
       { "name": "terminal", "patterns": ["src/main/terminal/**"], "publicFiles": ["src/main/terminal/index.ts"] },
       { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
       { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
@@ -59,13 +59,13 @@
       { "from": "claude-check", "allow": [] },
       { "from": "diagnostics", "allow": [] },
       { "from": "host", "allow": [] },
-      { "from": "i18n", "allow": [] },
       { "from": "lifecycle", "allow": [] },
       { "from": "rename", "allow": [] },
       { "from": "page", "allow": ["diagnostics", "lifecycle"] },
       { "from": "environment", "allow": ["page"] },
       { "from": "git", "allow": ["page"] },
-      { "from": "sidebar", "allow": ["page"] },
+      { "from": "settings", "allow": ["page"] },
+      { "from": "i18n", "allow": ["settings"] },
       { "from": "workflow", "allow": ["lifecycle", "page"] },
       // Board und Einrichtung nichts aus dem Explorer (technik/71): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
@@ -76,7 +76,7 @@
       { "from": "sessions", "allow": ["environment", "page", "quit", "rename", "terminal"] },
       {
         "from": "menu",
-        "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "sidebar", "windows"]
+        "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "settings", "windows"]
       },
       {
         "from": "assembly",
@@ -93,8 +93,8 @@
           "quit",
           "rename",
           "sessions",
+          "settings",
           "setup",
-          "sidebar",
           "terminal",
           "windows",
           "workflow",

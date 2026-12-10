@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
 
@@ -51,7 +51,7 @@ function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
 function render(own: Feature, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.snapshot = { root: '.scratch', features: [own], tickets, unreadable: [] }
   workflow.featureId = own.id
   return renderHtml(EditFeatureDialog, {}, (app) => app.use(pinia))

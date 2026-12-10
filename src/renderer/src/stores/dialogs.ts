@@ -5,6 +5,7 @@ import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import type { DialogPreset } from '../sessions/dialog-preset'
 import { useOverlaysStore } from './overlays'
+import { followCommands } from '../menus/window-commands'
 
 /**
  * Was über dem Hauptbereich liegt: die Dialoge „Neue Session“ und
@@ -88,7 +89,7 @@ export const useDialogsStore = defineStore('dialogs', () => {
   function follow(): void {
     if (following) return
     following = true
-    api.search.onRequested(openSearch)
+    followCommands({ 'file-search': openSearch })
     api.sessions.onStopQuestion((question) => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]

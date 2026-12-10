@@ -14,13 +14,13 @@ import { measureAfterPaint } from '../../util/performance'
 import { reportError } from '../../errors/report-error'
 import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 
 const newSessions = useNewSessionStore()
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const t = useMessages()
@@ -44,7 +44,7 @@ function newSessionClicked(event: MouseEvent): void {
  * Ordner, Worktree und Modell wählt man dort.
  */
 function continueWithTemplate(choice: TemplateChoice): void {
-  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+  newSessions.openDialog({ name: '', prompt: workflowTemplates.promptOf(choice, { kind: 'session' }) })
 }
 
 onMounted(() => {
@@ -66,7 +66,7 @@ onBeforeUnmount(() => stopChoices?.())
       :disabled="!!startup.sessionBlock"
       :title="
         startup.sessionBlockText ??
-        t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))
+        t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
       "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
@@ -104,7 +104,7 @@ onBeforeUnmount(() => stopChoices?.())
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
-      {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+      {{ t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')) }}
     </span>
   </div>
 </template>

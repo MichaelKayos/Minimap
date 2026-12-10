@@ -4,7 +4,8 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Session } from '@src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '@src/shared/workflow/model'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 
@@ -74,12 +75,12 @@ interface Setup {
 function render(setup: Setup = {}): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   if (setup.snapshot)
     workflow.snapshot = { root: '.scratch', features: [], tickets: [], unreadable: [], ...setup.snapshot }
   if (setup.config) workflow.config = defaultConfig(titles, 'P', 'F', 'B')
-  workflow.featureQuery = setup.query ?? ''
-  workflow.showSunset = setup.showSunset ?? false
+  useWorkflowNavigationStore().featureQuery = setup.query ?? ''
+  useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
   return renderHtml(FeatureList, {}, (app) => app.use(pinia))
 }

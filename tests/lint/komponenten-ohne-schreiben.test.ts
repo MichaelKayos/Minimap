@@ -1,9 +1,8 @@
 // Komponenten ändern nichts am Backend (technik/138): Jeder `api.<Bereich>.<Name>` in
 // einer Komponente ist verboten, außer den Einträgen, die der Vertrag als lesend
-// markiert (`reads: true`, technik/172), und der vorläufigen Liste in eslint.config.js.
+// markiert (`reads: true`, technik/172). Es gibt keine Ausnahmeliste (technik/146).
 // Die Fälle kommen aus dem Vertrag, damit ein neuer Eintrag nicht unbemerkt durchgeht.
 import { describe, expect, it } from 'vitest'
-import { componentApiTemporary } from '../../eslint.config.js'
 import { contract } from '../../src/shared/contract'
 import { eslintWithoutTypes } from './ohne-typen'
 import { probe } from './proben'
@@ -32,11 +31,7 @@ const entries = Object.entries(contract as Record<string, Area>).flatMap(([area,
 
 /** Lesend nach der Marke im Vertrag: Lesen, Fenster, eigene Fläche. */
 const reading = entries.filter((entry) => entry.reads).map(({ area, name }) => `${area}.${name}`)
-/** Vorläufig: ändern Daten und stehen noch in Komponenten (technik/146). Die Liste wird nur kürzer. */
-const temporary = Object.entries(componentApiTemporary).flatMap(([area, names]) =>
-  names.map((name) => `${area}.${name}`)
-)
-const tolerated = [...reading, ...temporary]
+const tolerated = reading
 
 describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_000 }, () => {
   it('meldet einen ändernden Aufruf in einer Komponente', async () => {
@@ -44,7 +39,7 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
     expect(await flagged(component, 'api.sessions.archive(id)')).toBe(true)
   })
 
-  it('meldet jeden Eintrag des Vertrags, der nicht lesend markiert und nicht vorläufig ist', async () => {
+  it('meldet jeden Eintrag des Vertrags, der nicht lesend markiert ist', async () => {
     const shouldFlag = entries.filter(({ area, name }) => !tolerated.includes(`${area}.${name}`))
     expect(shouldFlag.length).toBeGreaterThan(25)
     for (const { call } of shouldFlag) expect([call, await flagged(component, call)]).toEqual([call, true])
@@ -61,10 +56,14 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
     }
   })
 
-  it('nennt vorläufig nur ändernde Einträge, die der Vertrag kennt, und keinen doppelt', () => {
-    const changing = entries.filter((entry) => !entry.reads).map(({ area, name }) => `${area}.${name}`)
-    expect(temporary.filter((entry) => !changing.includes(entry))).toEqual([])
-    expect(new Set(temporary).size).toBe(temporary.length)
+  it('meldet einen ändernden Aufruf auch im Rückruf, den eine Komponente einem Composable oder einer Fabrik übergibt', async () => {
+    for (const expression of [
+      'createCanvasDocument({ save: (text) => api.canvas.save({ text }) })',
+      'useThing(() => api.setup.run({}))',
+      'useThing(async function () { await api.environments.forget(path) })'
+    ]) {
+      expect([expression, await flagged(component, expression)]).toEqual([expression, true])
+    }
   })
 
   it('liest die Marke aus dem Vertrag: ein lesender Eintrag geht durch, ein ändernder desselben Bereichs nicht', async () => {
@@ -73,7 +72,7 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
     expect(await flagged(component, 'api.sessions.rename({})')).toBe(true)
   })
 
-  it('lässt die lesenden und die vorläufigen Einträge, Ereignisse und den Host durch', async () => {
+  it('lässt die lesenden Einträge, Ereignisse und den Host durch', async () => {
     for (const entry of tolerated) {
       const call = `api.${entry}()`
       expect([call, await flagged(component, call)]).toEqual([call, false])

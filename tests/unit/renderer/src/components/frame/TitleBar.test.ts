@@ -110,7 +110,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     const toggle = wrapper.get('.sidebar-toggle')
     expect(wrapper.get('header').classes()).not.toContain('side-closed')
 
-    sidebar.collapsed = true
+    sidebar.setCollapsed(true)
     await nextTick()
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('header').classes()).toContain('side-closed')

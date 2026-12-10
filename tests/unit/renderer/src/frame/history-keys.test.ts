@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  directionOfButton,
-  directionOfKey,
-  historyShortcut,
-  keyBelongsToTerminal
-} from '@src/renderer/src/frame/history-keys'
+import { commandForKey, uiCommands, type KeyPress } from '@src/shared/commands'
+import { directionOfButton, historyShortcut, keyBelongsToTerminal } from '@src/renderer/src/frame/history-keys'
 
-const key = (init: Partial<Parameters<typeof directionOfKey>[0]>): Parameters<typeof directionOfKey>[0] => ({
+const key = (init: Partial<KeyPress>): KeyPress => ({
   key: '',
   altKey: false,
   ctrlKey: false,
@@ -17,6 +13,9 @@ const key = (init: Partial<Parameters<typeof directionOfKey>[0]>): Parameters<ty
 })
 const win = { id: 'win32' } as const
 const mac = { id: 'darwin' } as const
+/** Welchen der beiden Befehle die Taste trifft; die Taste steht im Register (app-rahmen/49). */
+const directionOfKey = (event: KeyPress, host: { id: 'win32' | 'linux' | 'darwin' }) =>
+  commandForKey(event, uiCommands, ['history-back', 'history-forward'], host.id)?.replace('history-', '')
 
 describe('Kürzel für Zurück und Vor (app-rahmen/30)', () => {
   it('Alt+← und Alt+→ unter Windows und Linux', () => {

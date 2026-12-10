@@ -3,7 +3,7 @@
  * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
  */
 import type { AppFiles, SystemHost } from '../../host'
-import type { AutoSave, CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
+import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
@@ -21,8 +21,8 @@ import type { FolderLog, StartReporter } from '../../diagnostics'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
-import type { SidebarCollapsed, SidebarTabs, SidebarWidth } from '../../sidebar'
-import type { BacklogSections, Board, BoardPreferencesStore } from '../../workflow'
+import type { Settings } from '../../settings'
+import type { Board } from '../../workflow'
 import type { LayoutStore, Leave } from '../../windows'
 import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
@@ -40,6 +40,7 @@ import { routeNewSession, type NewSessionRouteDependencies } from './new-session
 import { routePreview } from './preview'
 import { routeSearch } from './search'
 import { routeSessions, type SessionsDependencies } from './sessions'
+import { routeSettings } from './settings'
 import { routeSetup } from './setup'
 import { routeTerminal } from './terminal'
 import { routeWorkflow } from './workflow'
@@ -86,14 +87,10 @@ export interface RouteDependencies {
   opener: EnvironmentOpener
   language: AppLanguage
   claudeReady: ClaudeReady
-  autoSave: AutoSave
-  sidebarWidth: SidebarWidth
-  sidebarCollapsed: SidebarCollapsed
-  sidebarTabs: SidebarTabs
+  /** Die Einstellungen der App (app-rahmen/50). */
+  settings: Settings
   /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
-  backlog: BacklogSections
-  preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
   /** Die Zeile `start` im Protokoll (technik/151). */
@@ -149,7 +146,6 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         files,
         registry,
         system,
-        autoSave: parts.autoSave,
         scopeOf,
         previews: parts.previews,
         log
@@ -162,12 +158,11 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         appData,
         appFiles,
         registry,
-        backlog: parts.backlog,
-        preferences: parts.preferences,
         scopeOf,
         log
       }),
-      routeSetup(router, { files, appData, appFiles, registry, log }),
+      routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
+      routeSettings(router, parts.settings),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
       routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
     ],

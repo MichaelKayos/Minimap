@@ -26,7 +26,7 @@ import {
 } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import {
@@ -66,13 +66,13 @@ import TemplateList from './TemplateList.vue'
 import TemplateSeedSection from './TemplateSeedSection.vue'
 import TemplateTargetField from './TemplateTargetField.vue'
 
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 const notices = useNoticesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
-const lists = computed(() => workflow.templateLists)
-const builtin = computed(() => workflow.builtinTemplates)
+const lists = computed(() => workflowTemplates.templateLists)
+const builtin = computed(() => workflowTemplates.builtinTemplates)
 const items = computed(() => templateList(lists.value, builtin.value))
 const hasFiles = computed(() => lists.value.repo.length + lists.value.local.length > 0)
 
@@ -276,11 +276,11 @@ async function save(choice?: SeedChoice): Promise<void> {
     const { outcome, seeded } = await runSave(
       savePlan(current, source.value, lists.value),
       {
-        write: (origin, id, content, hash) => workflow.saveTemplate(origin, id, content, hash),
-        remove: (origin, id, hash) => workflow.deleteTemplate(origin, id, hash)
+        write: (origin, id, content, hash) => workflowTemplates.saveTemplate(origin, id, content, hash),
+        remove: (origin, id, hash) => workflowTemplates.deleteTemplate(origin, id, hash)
       },
       choice,
-      () => workflow.seedTemplates(current.origin)
+      () => workflowTemplates.seedTemplates(current.origin)
     )
     // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
     if (outcome.kind === 'conflict') return void (conflict.value = 'save')
@@ -347,7 +347,7 @@ async function remove(): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.deleteTemplate(from.origin, from.id, from.hash)
+    const result = await workflowTemplates.deleteTemplate(from.origin, from.id, from.hash)
     if (result.kind === 'changed') {
       confirmingRemove.value = false
       conflict.value = 'save'
@@ -406,7 +406,7 @@ async function planSeed(origin: TemplateFileOrigin): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.planTemplates(origin)
+    const result = await workflowTemplates.planTemplates(origin)
     if (!result.ok) failure.value = words.value.seedFailed(result.message)
     else seedPlan.value = { origin, entries: result.entries }
   } finally {
@@ -420,7 +420,7 @@ async function seed(): Promise<void> {
   busy.value = true
   failure.value = undefined
   try {
-    const result = await workflow.seedTemplates(plan.origin)
+    const result = await workflowTemplates.seedTemplates(plan.origin)
     if (!result.ok) {
       failure.value = words.value.seedFailed(result.message)
       return

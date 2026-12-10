@@ -49,6 +49,7 @@ import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 import { api } from '../../app/api'
 import { useWindowKey } from '../../composables/use-window-key'
+import { followCommands } from '../../menus/window-commands'
 
 /**
  * Eine Datei der Umgebung. Text, den die Vorschau ganz lesen kann, ist selbst der
@@ -95,7 +96,7 @@ const openFailure = ref('')
 const session = createEditorSession({
   path: props.path,
   name: label,
-  save: (request) => api.preview.save(request),
+  save: (request) => edits.savePreview(request),
   confirmOverwrite: () => edits.askOverwrite(label),
   show(shown) {
     preview.value = shown
@@ -225,8 +226,10 @@ onMounted(() => {
     received(update.preview)
   })
   // Nur das aktive Feld reagiert auf Cmd+S.
-  unsubscribeSave = api.preview.onSaveRequested(() => {
-    if (savesOnRequest(props.active, editable.value)) void saveNow()
+  unsubscribeSave = followCommands({
+    save: () => {
+      if (savesOnRequest(props.active, editable.value)) void saveNow()
+    }
   })
   previewSlots.claim(props.pane, guard)
   api.preview.show({ slot: props.pane, path: props.path })
@@ -250,7 +253,7 @@ onBeforeUnmount(() => {
         v-if="!sharedToolbar"
         type="button"
         class="button back"
-        :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')"
+        :title="shortcut.titled(t.files.preview.backTitle, 'go-backToGrid')"
         @click="leave('back')"
       >
         {{ t.files.preview.back }}

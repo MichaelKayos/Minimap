@@ -13,7 +13,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { reportError } from '../../errors/report-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import FileSearch from '../search/FileSearch.vue'
 import { referenceToAdd } from '../../workflow/ticket-view'
@@ -22,7 +23,8 @@ const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>(
 /** Ob die Dateisuche offen ist: Esc gehört dann ihr, nicht den Details. */
 const choosing = defineModel<boolean>('choosing', { default: false })
 
-const workflow = useWorkflowStore()
+const boardNotices = useWorkflowNoticesStore()
+const writes = useWorkflowWritesStore()
 const terminals = useTerminalsStore()
 const drag = useDragStore()
 const t = useMessages()
@@ -50,15 +52,15 @@ function addReference(path: string): void {
   const text = t.value.workflow.ticket
   const result = referenceToAdd(path, props.ticket.references)
   // Ein Hinweis zur Eingabe, kein Fehler (workflow-board/26).
-  if ('problem' in result) return workflow.notifyHint(text[result.problem])
-  if ('already' in result) return workflow.notify(text.alreadyLinked)
-  void workflow.update(props.ticket.path, { kind: 'addReference', path: result.add }, text.linked)
+  if ('problem' in result) return boardNotices.notifyHint(text[result.problem])
+  if ('already' in result) return boardNotices.notify(text.alreadyLinked)
+  void writes.update(props.ticket.path, { kind: 'addReference', path: result.add }, text.linked)
 }
 
 /** Entfernen schreibt sofort; der Hinweis danach bietet „Rückgängig“ an. */
 function removeReference(path: string): void {
   const ticketPath = props.ticket.path
-  void workflow.update(
+  void writes.update(
     ticketPath,
     { kind: 'removeReference', path },
     {
@@ -68,8 +70,8 @@ function removeReference(path: string): void {
         kind: 'undoRemove',
         label: t.value.workflow.undo.action,
         run: () => {
-          workflow.dismissNotice()
-          void workflow.update(ticketPath, { kind: 'addReference', path }, t.value.workflow.ticket.linked)
+          boardNotices.dismissNotice()
+          void writes.update(ticketPath, { kind: 'addReference', path }, t.value.workflow.ticket.linked)
         }
       }
     }
@@ -94,7 +96,7 @@ function drop(event: DragEvent): void {
   if (!isFileDrag(event.dataTransfer) || props.readOnly) return
   event.preventDefault()
   const path = droppedPath(event.dataTransfer)
-  if (path === undefined) return workflow.notifyHint(t.value.workflow.ticket.folderNotFile)
+  if (path === undefined) return boardNotices.notifyHint(t.value.workflow.ticket.folderNotFile)
   addReference(path)
 }
 

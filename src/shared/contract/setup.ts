@@ -3,7 +3,7 @@ import * as v from 'valibot'
 import { FILE_REASONS } from '../file-problem'
 import type { Language } from '../i18n'
 import { setupTemplateIds, type SetupPlan, type SetupResult, type SetupStatus } from '../setup/model'
-import { event, message, none, nothing, request, schemaOf } from './define'
+import { event, message, none, request, schemaOf } from './define'
 import { path } from './values'
 
 /**
@@ -76,8 +76,6 @@ export const setup = {
   dismissHint: message('setup.dismiss-hint', { in: none }),
   /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (setup-onboarding/02). */
   markOffered: message('setup.mark-offered', { in: none }),
-  /** Im Menü wurde „Projekt einrichten …“ gewählt. */
-  requested: event('setup.requested', nothing),
   /** Der Stand hat sich geändert, etwa nach dem Einrichten in einem anderen Fenster. */
   statusChanged: event('setup.status-changed', setupStatus)
 }
