@@ -26,7 +26,7 @@ export function popupTemplate<Id extends string>(
  * je nach System auch vor dem Klick; darum erst eine Runde später, und ein Klick
  * in derselben Runde gewinnt (ein `Promise` nimmt nur den ersten Wert).
  */
-export function closedWithout(resolve: (id: undefined) => void): () => void {
+function closedWithout(resolve: (id: undefined) => void): () => void {
   return () => void setTimeout(() => resolve(undefined), 0)
 }
 
