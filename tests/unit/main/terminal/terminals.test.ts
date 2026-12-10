@@ -653,3 +653,59 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     }
   })
 })
+
+describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)', () => {
+  /** Eigene Terminals mit den Worktrees von `/repo`, wie der Zusammenbau sie reicht. */
+  const withWorktrees = createTerminals({
+    platform,
+    pty: fakePtyPort().port,
+    log,
+    scopeOf: scopes.scopeOf,
+    worktreeRootsOf: (environment) => (environment === '/repo' ? ['/repo.worktrees/x'] : [])
+  })
+
+  /** Hängt an und meldet, ob schon nachgeschlagen wurde (also kein Start mehr aufhält). */
+  function attachFrom(environment: string, owner: Page) {
+    const looked = { up: false }
+    void withWorktrees.attachSession('s', { cols: 80, rows: 24 }, owner, {
+      environment,
+      lookUp: async () => {
+        looked.up = true
+        return undefined
+      },
+      check: async () => false
+    })
+    return looked
+  }
+
+  it('ein Start im Worktree eines anderen Fensters hält das Anhängen im Hauptordner auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/repo.worktrees/x', 'posix')
+    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+
+  it('und umgekehrt: ein Start im Hauptordner hält das Anhängen im Worktree auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/repo', 'posix')
+    const looked = attachFrom('/repo.worktrees/x', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+
+  it('ein Start in einer fremden Umgebung hält nicht auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/anderswo', 'posix')
+    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(true)
+    done()
+  })
+})

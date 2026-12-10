@@ -33,6 +33,8 @@ import {
 interface Start {
   readonly owner: number
   readonly environment: string
+  /** Die Worktrees der Umgebung, wo sie auch liegen (worktree-management/08): Auch dort kann die Session arbeiten. */
+  readonly folders?: readonly string[]
   readonly platform: PathPlatform
 }
 
@@ -120,6 +122,8 @@ export type AccessEvent =
       readonly start: number
       readonly owner: number
       readonly environment: string
+      /** Die Ordner der Worktrees der Umgebung; fehlt ohne Git. */
+      readonly folders?: readonly string[]
       readonly platform: PathPlatform
     }
   /** Ohne `session`: gescheitert, oder ihr Fenster ist schon zu. */
@@ -141,13 +145,14 @@ export type AccessEvent =
   | { readonly type: 'stop-done'; readonly sessionId: string }
   | { readonly type: 'rename-begin'; readonly sessionId: string }
   | { readonly type: 'rename-done'; readonly sessionId: string }
-  /** `environment`: die Umgebung des Fensters, wenn bekannt. */
+  /** `environment`: die Umgebung des Fensters, wenn bekannt; `folders`: die Ordner ihrer Worktrees. */
   | {
       readonly type: 'attach-begin'
       readonly attempt: number
       readonly sessionId: string
       readonly owner: number
       readonly environment?: string
+      readonly folders?: readonly string[]
     }
   /** Die kurze ID ist nachgeschlagen (auch: nicht gefunden). */
   | { readonly type: 'looked-up'; readonly attempt: number; readonly attachId?: string }
@@ -230,12 +235,16 @@ export function writersOf(state: SessionAccess, sessionId: string): number {
 // --- Das Anhängen in Stufen ---
 
 /**
- * Kann eine Session aus einem Start in `started` auch zur Umgebung `asking`
- * gehören? Ja, wenn einer der Pfade den anderen enthält (`cwdMatches`): Der
- * Startordner kann ein Unterordner sein.
+ * Kann eine Session aus einem Start in den Ordnern `started` auch zur Umgebung
+ * mit den Ordnern `asking` gehören? Ja, wenn ein Ordner der einen Seite einen
+ * der anderen enthält (`cwdMatches`): Der Startordner kann ein Unterordner
+ * sein, und eine Umgebung zählt die Sessions ihrer Worktrees mit, wo diese auch
+ * liegen (worktree-management/08). Zu den Ordnern gehört je Seite die Umgebung selbst.
  */
-function mayShareSessions(started: string, asking: string, platform: PathPlatform): boolean {
-  return cwdMatches(started, asking, platform) || cwdMatches(asking, started, platform)
+function mayShareSessions(started: readonly string[], asking: readonly string[], platform: PathPlatform): boolean {
+  return started.some((one) =>
+    asking.some((other) => cwdMatches(one, other, platform) || cwdMatches(other, one, platform))
+  )
 }
 
 const withAttempt = (state: SessionAccess, id: number, attempt: Attempt): SessionAccess => ({
@@ -336,7 +345,7 @@ function advanceAll(state: SessionAccess, phase: AttemptPhase): AccessStep {
 
 function attachBegin(
   state: SessionAccess,
-  { attempt: id, sessionId, owner, environment }: Extract<AccessEvent, { type: 'attach-begin' }>
+  { attempt: id, sessionId, owner, environment, folders = [] }: Extract<AccessEvent, { type: 'attach-begin' }>
 ): AccessStep {
   // Die Größe, die während des Wartens kommt, gilt beim Start der PTY.
   const starting = nextTerminals(state.terminals, { type: 'attach-starting', sessionId, owner })
@@ -344,9 +353,10 @@ function attachBegin(
   const starts = Object.keys(state.starts)
     .map(Number)
     .filter((start) => {
-      const { owner: starter, environment: path, platform } = state.starts[start]!
+      const { owner: starter, environment: path, folders: started = [], platform } = state.starts[start]!
       // Ohne bekannte Umgebung wartet es sicherheitshalber auf jeden Start.
-      return starter !== owner && (environment === undefined || mayShareSessions(path, environment, platform))
+      if (starter === owner) return false
+      return environment === undefined || mayShareSessions([path, ...started], [environment, ...folders], platform)
     })
   const attempt: Attempt = { sessionId, owner, token, phase: 'starts', starts, resumes: [], ending: [] }
   return advance(withAttempt({ ...state, terminals: starting.state }, id, attempt), id)
@@ -533,8 +543,11 @@ type Handlers = {
 
 const handlers: Handlers = {
   terminal: (state, { event }) => terminal(state, event),
-  'start-begin': (state, { start, owner, environment, platform }) =>
-    same({ ...state, starts: { ...state.starts, [start]: { owner, environment, platform } } }),
+  'start-begin': (state, { start, owner, environment, folders, platform }) =>
+    same({
+      ...state,
+      starts: { ...state.starts, [start]: { owner, environment, platform, ...(folders && { folders }) } }
+    }),
   'start-done': startDone,
   'resume-begin': resumeBegin,
   'resume-done': resumeDone,

@@ -120,6 +120,11 @@ interface TerminalParts {
   log: Pick<Logger, 'info'>
   /** Der Bereich eines Fensters: Was es hält, endet mit ihm (`page/window-scope.ts`). */
   scopeOf: ScopeOf
+  /**
+   * Die Ordner der Worktrees einer Umgebung (worktree-management/08): Ein Start
+   * dort hält das Anhängen in der Umgebung auf und umgekehrt. Ohne Angabe keine.
+   */
+  worktreeRootsOf?(environmentPath: string): readonly string[]
 }
 
 /** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
@@ -133,7 +138,7 @@ interface ScreenRequest {
 export type Terminals = ReturnType<typeof createTerminals>
 
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
-export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: TerminalParts) {
+export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktreeRootsOf = () => [] }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
   let state = noAccess
   /** Die PTYs, die der Lebenszyklus kennt, nach ihrer Nummer. */
@@ -351,7 +356,10 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
         attempt,
         sessionId,
         owner: asking.id,
-        ...(steps.environment !== undefined && { environment: steps.environment })
+        ...(steps.environment !== undefined && {
+          environment: steps.environment,
+          folders: worktreeRootsOf(steps.environment)
+        })
       })
       // Nach dem Eintrag: Ist der Bereich schon zu Ende, gilt das sofort auch für dieses Anhängen.
       endWithWindow(asking, scope)
@@ -368,7 +376,14 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     pathPlatform: PathPlatform
   ): (session?: { id: string; attachId: AttachId }) => void {
     const start = ++lastId
-    dispatch({ type: 'start-begin', start, owner: owner.id, environment, platform: pathPlatform })
+    dispatch({
+      type: 'start-begin',
+      start,
+      owner: owner.id,
+      environment,
+      folders: worktreeRootsOf(environment),
+      platform: pathPlatform
+    })
     return (session) => {
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })

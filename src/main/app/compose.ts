@@ -189,7 +189,14 @@ function build(
   own(scopes)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
-  const terminals = createTerminals({ platform, pty, log, scopeOf })
+  const terminals = createTerminals({
+    platform,
+    pty,
+    log,
+    scopeOf,
+    // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
+    worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
+  })
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
