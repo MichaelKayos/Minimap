@@ -135,7 +135,7 @@ function forwardLogs(app) {
 /**
  * Die laufende Electron-App (Playwright `ElectronApplication`). Nicht exportiert:
  * Der Treiber (`driver.mjs`) greift nur über `evaluateMain`, `nextWindow` und
- * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/e2e-treiber.test.ts`).
+ * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/harnessRestriction in eslint.config.js`).
  */
 function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')

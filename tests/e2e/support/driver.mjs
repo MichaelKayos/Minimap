@@ -1,7 +1,7 @@
 // Treiber der E2E-Suite (technik/83): alles, was ein Fall im Hauptprozess braucht,
 // hinter benannten Aufrufen. Die Fälle rufen `host.*` und nie den Hauptprozess
 // selbst; bei einem anderen Backend wird nur diese Datei neu geschrieben.
-// `tests/lint/e2e-treiber.test.ts` hält die Fälle davon frei.
+// `tests/lint/harnessRestriction in eslint.config.js` hält die Fälle davon frei.
 // Die Form von `host` steht in `host.d.ts`; `npm run typecheck` prüft beides gegeneinander.
 import { cdp, evaluateMain, nextWindow, page, windowIdOf } from './harness.mjs'
 
