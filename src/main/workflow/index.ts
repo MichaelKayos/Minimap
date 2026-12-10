@@ -23,7 +23,7 @@ export {
   type TemplateStore
 } from './templates'
 export { createFeature } from './write-feature'
-export { checkReference, existingEntries } from './write-queue'
+export { checkReference, existingEntries } from './entries'
 export { assignEpic, editFeature } from './write-spec'
 export { setFeatureSunset } from './write-sunset'
 export { createTicket, updateTicket } from './write-ticket'

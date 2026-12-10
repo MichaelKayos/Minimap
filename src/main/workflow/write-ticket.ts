@@ -1,6 +1,6 @@
 /**
  * Schreibt Tickets des Boards: ändern und anlegen (mit Bildern). Die
- * Warteschlange und das Lesen eines Eintrags liegen in `write-queue.ts`.
+ * Warteschlange der Nummern steht in `board.ts`, das Lesen eines Eintrags in `entries.ts`.
  */
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
@@ -24,7 +24,8 @@ import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot } from './read'
-import { checkReference, namesIn, queueKey, readEntry, writeOutcome, type BoardState } from './write-queue'
+import { queueKey, type BoardState } from './board'
+import { checkReference, namesIn, readEntry, writeOutcome } from './entries'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20

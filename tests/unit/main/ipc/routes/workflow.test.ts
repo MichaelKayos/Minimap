@@ -8,7 +8,7 @@ import { routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/r
 import { followWorkflow } from '../../../../../src/main/workflow/follow'
 import { saveWorkflowConfig, workflowDefaults } from '../../../../../src/main/workflow/config-store'
 import { resolveRoot } from '../../../../../src/main/workflow/read'
-import { checkReference } from '../../../../../src/main/workflow/write-queue'
+import { checkReference } from '../../../../../src/main/workflow/entries'
 import type { AppData } from '../../../../../src/main/ports/app-data'
 import type { Page } from '../../../../../src/main/ports/page'
 import { memoryFiles } from '../../../../fakes/memory-files'
@@ -56,7 +56,7 @@ vi.mock('../../../../../src/shared/workflow/pending-links', () => ({
   pendingLinks: vi.fn(),
   rememberLink: vi.fn()
 }))
-vi.mock('../../../../../src/main/workflow/write-queue', () => ({ checkReference: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/entries', () => ({ checkReference: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-feature', () => ({ createFeature: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-spec', () => ({ assignEpic: vi.fn(), editFeature: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-sunset', () => ({ setFeatureSunset: vi.fn() }))

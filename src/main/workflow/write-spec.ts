@@ -13,7 +13,8 @@ import {
 import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { writeOutcome, type BoardState, type WriteOutcome } from './write-queue'
+import type { BoardState } from './board'
+import { writeOutcome, type WriteOutcome } from './entries'
 
 /** Das Feature samt allen Tickets, oder warum es nicht geht. */
 export async function findFeature(

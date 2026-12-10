@@ -12,7 +12,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { BoardState } from './write-queue'
+import type { BoardState } from './board'
 import { findFeature } from './write-spec'
 import { writeTicket } from './write-ticket'
 
