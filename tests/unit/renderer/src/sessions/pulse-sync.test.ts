@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOT_PULSE, keepDotPulsesInStep } from '../../../../../src/renderer/src/sessions/pulse-sync'
+import { DOT_PULSE, keepDotPulsesInStep } from '@src/renderer/src/sessions/pulse-sync'
 
 function dotWith(...names: string[]): {
   dot: HTMLElement
