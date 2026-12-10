@@ -1,7 +1,6 @@
 /** Job-Objekt je Terminal im Helfer (terminal/25). */
 import { describe, expect, it, vi } from 'vitest'
 import { DRAIN_LIMIT_MS, descendants, TREE_KILL_AFTER_MS } from '@src/main/adapters/node-pty/win32/host'
-import type { JobProcess } from '@src/main/adapters/node-pty/win32/job-object'
 import { fakeJobs, setupHost as setup } from './host-fakes'
 
 describe('Job-Objekt je Terminal (terminal/25)', () => {
