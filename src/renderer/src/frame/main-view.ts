@@ -17,11 +17,14 @@ type Via = NonNullable<OpenView['via']>
 
 /** Was im Hauptbereich geschieht. */
 export type ViewEvent =
+  /** Das Vollbild zeigt `content`: eine Anordnung mit einem Feld, das das aktive ersetzt. */
+  | { type: 'show'; content: Content }
   /**
-   * Das aktive Feld zeigt `content`; ohne Anordnung entsteht eine mit einem
-   * Feld. Ohne `keepSplit` schließen alle anderen Felder.
+   * Was geöffnet wird (terminal/35): Steht es schon in einem Feld, wird dieses
+   * aktiv; ein leeres aktives Feld zeigt es; sonst bekommt es ein neues Feld an
+   * der Seite `edge` des aktiven, das aktiv wird. Ohne Anordnung das Vollbild.
    */
-  | { type: 'show'; content: Content; keepSplit?: boolean }
+  | { type: 'open'; content: Content; edge: Edge }
   /** Aus dem Vollbild: zurück zum Board darunter, sonst ins Raster. */
   | { type: 'leave' }
   /** Die neue Session ohne ID im Vollbild. */
@@ -136,6 +139,13 @@ function show(view: View, content: Content, keepSplit: boolean, id: PaneId): Vie
   return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
 }
 
+/** Öffnen, ohne zu ersetzen (terminal/35): Nur wenn das aktive Feld etwas zeigt, entsteht ein neues daneben. */
+function open(view: View, content: Content, edge: Edge, id: PaneId): View {
+  const active = activePaneOf(view)
+  if (view.kind !== 'open' || !active?.content || paneIn(view, content)) return show(view, content, true, id)
+  return { ...view, layout: layouts.split(view.layout, active.id, edge, id, content) }
+}
+
 /** ✕ eines Feldes: nur, wenn es mehr als eins gibt. */
 function closePane(view: View, pane: PaneId): View {
   return inLayout(view, (layout) => layouts.close(layout, pane) ?? layout)
@@ -149,7 +159,9 @@ function closePane(view: View, pane: PaneId): View {
 export function next(view: View, event: ViewEvent, id: PaneId): View {
   switch (event.type) {
     case 'show':
-      return show(view, event.content, event.keepSplit ?? false, id)
+      return show(view, event.content, false, id)
+    case 'open':
+      return open(view, event.content, event.edge, id)
     case 'leave':
       return view.kind === 'open' || view.kind === 'starting' ? viewOfVia(view.via) : view
     case 'starting':

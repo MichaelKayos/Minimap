@@ -227,7 +227,7 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
   dialogs.closeSearch()
-  // Eine Canvas mit Änderungen fragt erst; der Fokus folgt der neuen Vorschau.
+  // Der Fokus folgt der neuen Vorschau.
   await terminals.showFile(path)
   explorer.reveal(path)
   closeSidebar()

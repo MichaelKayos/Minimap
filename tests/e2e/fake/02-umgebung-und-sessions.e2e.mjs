@@ -185,7 +185,11 @@ nordlicht(({ openProject, start, startPage }) => {
     await expect(find('h1=Archiv')).toBeVisible()
     await find('button.title', listEntry(sessionTitles.archived)).click()
     await expect(find(`h1=${sessionTitles.archived}`)).toBeVisible()
-    await expect(find('[aria-label="Verlauf"]')).toContainText('Die Skizze hält die Ansichten', innerText)
+    // Sie kommt in ein neues Feld neben der Leseansicht von eben (terminal/35).
+    await expect(find('section.field.active [aria-label="Verlauf"]')).toContainText(
+      'Die Skizze hält die Ansichten',
+      innerText
+    )
     await backToGrid()
     await expect(sessionHeading(sessionTitles.active)).toBeVisible()
   })

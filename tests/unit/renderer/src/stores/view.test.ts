@@ -112,7 +112,9 @@ describe('Teiler verschieben', () => {
     view.dispatch({ type: 'replace', pane: 'p2', content: file('c.md') })
     view.dispatch({ type: 'replace', pane: 'p2', content: session('s2') })
     view.activate('p1')
-    view.dispatch({ type: 'show', content: file('d.md'), keepSplit: true })
+    // Steht es schon im Feld, wird nur dieses aktiv.
+    view.dispatch({ type: 'open', content: session('s2'), edge: 'right' })
+    expect(view.activePane).toBe('p2')
     expect(sharesOf(view.layout)).toEqual([30, 70])
   })
 
@@ -261,12 +263,20 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
     }
   })
 
-  it('eine Datei im vergrößerten Feld öffnen lässt es vergrößert', () => {
+  it('die Datei des vergrößerten Feldes noch einmal öffnen lässt es vergrößert', () => {
     view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
     view.toggleMaximized()
-    view.dispatch({ type: 'show', content: file('c.md'), keepSplit: true })
+    view.dispatch({ type: 'open', content: file('b.md'), edge: 'right' })
     expect(view.maximized).toBe('p2')
+  })
+
+  it('eine andere Datei bekommt ein neues Feld: Das Vergrößern endet (terminal/35)', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.toggleMaximized()
+    view.dispatch({ type: 'open', content: file('c.md'), edge: 'right' })
+    expect(view.maximized).toBeUndefined()
     expect(view.activeFile).toBe('c.md')
+    expect(view.panes).toHaveLength(3)
   })
 
   it('Zurück und Vor heben es auf', () => {

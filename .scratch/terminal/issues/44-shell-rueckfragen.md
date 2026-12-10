@@ -1,10 +1,10 @@
-# 31: Shell: Rückfragen beim Beenden, Neuladen und Schließen des Fensters
+# 44: Shell: Rückfragen beim Beenden, Neuladen und Schließen des Fensters
 
 **What to build:** Die Dialoge beim Beenden der App und beim Neuladen nennen offene Shells eigens („2 Terminals werden geschlossen“), weil diese anders als Sessions nicht weiterlaufen; ein Fenster, das sonst ohne Rückfrage schließt, fragt bei offenen Shells.
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 42, 48, 49
 
 **Status:** needs-triage
 
@@ -18,9 +18,9 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 3, 9, 18.
 
 ## Abnahmekriterien
 
-- [ ] Beenden mit offenen Shells: Der Dialog nennt ihre Zahl und dass sie geschlossen werden, auch wenn keine Session mehr arbeitet. Ohne offene Shell bleibt der Dialog wie heute.
-- [ ] Neuladen mit offenen Shells: Die Rückfrage nennt sie; ohne offene Shell bleibt alles wie heute.
-- [ ] Schließen des Fensters und ein Wechsel der Umgebung, der das Fenster schließt, fragen bei offenen Shells; der Umschalter der Titelzeile fragt nicht, die Shells bleiben.
+- [ ] Beenden mit Shells, in denen ein Programm läuft (Ticket 49): Der Dialog nennt ihre Zahl und dass sie geschlossen werden, auch wenn keine Session mehr arbeitet. Sonst bleibt der Dialog wie heute.
+- [ ] Neuladen fragt nicht nach Shells; sie überstehen es (Ticket 48).
+- [ ] Schließen des Fensters und ein Wechsel der Umgebung, der das Fenster schließt, fragen bei Shells, in denen ein Programm läuft; der Umschalter der Titelzeile fragt nicht, die Shells bleiben.
 - [ ] Ablehnen lässt Fenster und Shells unverändert.
 - [ ] Tests für die Texte mit 0, 1 und 2 Shells; Texte auf Deutsch und Englisch.
 - [ ] `npm run check` und `npm run quality:change` grün.

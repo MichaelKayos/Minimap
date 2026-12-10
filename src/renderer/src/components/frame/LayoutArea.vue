@@ -71,7 +71,10 @@ function boxOf(id: string): Box {
 
 function measure(): void {
   const box = scroller.value
-  if (box) viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  if (!box) return
+  viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  // Wohin ein neues Feld kommt, hängt an der Größe (terminal/35).
+  mainView.measured(viewport.value)
 }
 
 let observer: ResizeObserver | undefined

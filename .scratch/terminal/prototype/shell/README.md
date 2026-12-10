@@ -1,6 +1,6 @@
 # Shell („Neues Terminal“) ausprobieren
 
-[Clickdummy öffnen](clickdummy.html). Eine Datei, läuft direkt im Desktop-Browser. Farben, Knöpfe, Kacheln, Seitenleiste, Baum, Kontextmenü und Dialoge sind aus der App kopiert (`App.vue`, `NewSessionCard.vue`, `SessionTile.vue`, `SidePanel.vue`, `SidebarViews.vue`, `SessionTree*.vue`, `ContextMenu.vue`, `shell/dialog.css`, `QuitQuestionDialog.vue`). Grundlage sind die Entscheidungen in [`../../specs/shell.md`](../../specs/shell.md) und die Tickets 28 bis 34.
+[Clickdummy öffnen](clickdummy.html). Eine Datei, läuft direkt im Desktop-Browser. Farben, Knöpfe, Kacheln, Seitenleiste, Baum, Kontextmenü und Dialoge sind aus der App kopiert (`App.vue`, `NewSessionCard.vue`, `SessionTile.vue`, `SidePanel.vue`, `SidebarViews.vue`, `SessionTree*.vue`, `ContextMenu.vue`, `shell/dialog.css`, `QuitQuestionDialog.vue`). Grundlage sind die Entscheidungen in [`../../specs/shell.md`](../../specs/shell.md) und die Tickets 41 bis 47.
 
 Die Sessions und Tickets sind an dieses Repo angelehnt (Stand 9. Dezember 2026). Die Shells und ihre Ausgabe sind erfunden. Nichts wird gespeichert.
 

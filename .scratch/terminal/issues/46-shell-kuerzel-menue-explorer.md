@@ -1,10 +1,10 @@
-# 33: Shell: Kürzel, Menüeintrag und „Terminal hier öffnen“
+# 46: Shell: Kürzel, Menüeintrag und „Terminal hier öffnen“
 
 **What to build:** „Neues Terminal“ gibt es auch als Tastenkürzel (`Strg+Umschalt+`` / `⌘+Umschalt+``) und als Menüeintrag unter „Neue Session“; im Datei-Explorer öffnet „Terminal hier öffnen“ eine Shell im gewählten Ordner.
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 42
 
 **Status:** needs-triage
 
@@ -18,7 +18,7 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 4, 6, 17.
 
 ## Abnahmekriterien
 
-- [ ] Das Kürzel öffnet eine Shell, auf macOS und Windows, auch mit deutscher Tastatur (von Hand geprüft, im Ticket vermerkt).
+- [ ] Das Kürzel ist `Strg+Umschalt+`` unter Windows und Linux, `⌃⇧`` unter macOS (Entscheidung 17), erkannt an der Taste `Backquote`, nicht am Zeichen. Es öffnet eine Shell, auch mit deutscher Tastatur (von Hand geprüft, im Ticket vermerkt).
 - [ ] Der Menüeintrag „Neues Terminal“ steht unter „Neue Session“ und zeigt das Kürzel; er ist auch ohne Claude Code an.
 - [ ] Rechtsklick auf einen Ordner im Explorer bietet „Terminal hier öffnen“; die Shell startet in diesem Ordner. An Dateien gibt es den Eintrag nicht.
 - [ ] Texte auf Deutsch und Englisch.

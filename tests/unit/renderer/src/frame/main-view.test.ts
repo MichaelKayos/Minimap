@@ -53,12 +53,6 @@ const transitions: [string, View, ViewEvent, View][] = [
     { kind: 'open', layout: single('p2', terminal('b')) }
   ],
   [
-    'andere Session in der ersten Hälfte: Die Teilung bleibt',
-    split(terminal('a'), file('x.md'), 'base'),
-    { type: 'show', content: reading('b'), keepSplit: true },
-    split(reading('b'), file('x.md'), 'base')
-  ],
-  [
     'aus dem Start: das Board darunter bleibt',
     { kind: 'starting', ...viaBoard },
     { type: 'show', content: terminal('n') },
@@ -68,25 +62,25 @@ const transitions: [string, View, ViewEvent, View][] = [
   [
     'Datei, die schon im anderen Feld steht: Es wird aktiv, nichts wird ersetzt',
     split(terminal('a'), file('x.md'), 'base'),
-    { type: 'show', content: file('x.md'), keepSplit: true },
+    { type: 'open', content: file('x.md'), edge: 'right' },
     split(terminal('a'), file('x.md'))
   ],
   [
     'Session, die schon im anderen Feld steht: Es wird aktiv',
     split(terminal('a'), terminal('b')),
-    { type: 'show', content: terminal('a'), keepSplit: true },
+    { type: 'open', content: terminal('a'), edge: 'right' },
     split(terminal('a'), terminal('b'), 'base')
   ],
   [
     'Session im Feld als Leseansicht, jetzt als Terminal: Das Feld wechselt und wird aktiv',
     split(reading('a'), file('x.md'), 'beside'),
-    { type: 'show', content: terminal('a'), keepSplit: true },
+    { type: 'open', content: terminal('a'), edge: 'right' },
     split(terminal('a'), file('x.md'), 'base')
   ],
   [
     'dieselbe Datei im aktiven Feld: nichts',
     split(terminal('a'), file('x.md')),
-    { type: 'show', content: file('x.md'), keepSplit: true },
+    { type: 'open', content: file('x.md'), edge: 'bottom' },
     split(terminal('a'), file('x.md'))
   ],
   [
@@ -106,6 +100,73 @@ const transitions: [string, View, ViewEvent, View][] = [
     split(file('x.md'), terminal('a'), 'beside'),
     { type: 'splitRoot', edge: 'bottom', content: file('x.md') },
     split(file('x.md'), terminal('a'), 'base')
+  ],
+  // Öffnen: neues Feld statt Ersetzen (terminal/35, Entscheidung 22)
+  [
+    'öffnen ohne Anordnung: Vollbild, das Board bleibt darunter',
+    board,
+    { type: 'open', content: file('x.md'), edge: 'right' },
+    open(file('x.md'), viaBoard)
+  ],
+  [
+    'öffnen aus dem Start: Vollbild',
+    starting,
+    { type: 'open', content: terminal('n'), edge: 'right' },
+    open(terminal('n'))
+  ],
+  [
+    'öffnen, was schon im anderen Feld steht: Es wird aktiv',
+    split(terminal('a'), file('x.md'), 'base'),
+    { type: 'open', content: file('x.md'), edge: 'right' },
+    split(terminal('a'), file('x.md'))
+  ],
+  [
+    'öffnen als Leseansicht, was als Terminal im Feld steht: Das Feld wechselt und wird aktiv',
+    split(terminal('a'), file('x.md')),
+    { type: 'open', content: reading('a'), edge: 'right' },
+    split(reading('a'), file('x.md'), 'base')
+  ],
+  [
+    'öffnen ins leere aktive Feld: Es wird gefüllt',
+    { kind: 'open', layout: splitLayout(single('p1', terminal('a')), 'p1', 'right', 'p2') },
+    { type: 'open', content: file('x.md'), edge: 'right' },
+    split(terminal('a'), file('x.md'))
+  ],
+  [
+    'öffnen im Vollbild: ein neues Feld rechts, das aktiv wird',
+    open(terminal('a')),
+    { type: 'open', content: terminal('b'), edge: 'right' },
+    split(terminal('a'), terminal('b'))
+  ],
+  [
+    'öffnen geteilt: rechts neben dem aktiven Feld, das bisherige bleibt',
+    split(terminal('a'), file('x.md'), 'base'),
+    { type: 'open', content: reading('b'), edge: 'right' },
+    {
+      kind: 'open',
+      layout: splitLayout(
+        splitLayout(single('p1', terminal('a')), 'p1', 'right', 'p2', file('x.md')),
+        'p1',
+        'right',
+        'p3',
+        reading('b')
+      )
+    }
+  ],
+  [
+    'öffnen ohne Platz rechts: darunter',
+    split(terminal('a'), file('x.md')),
+    { type: 'open', content: file('y.md'), edge: 'bottom' },
+    {
+      kind: 'open',
+      layout: splitLayout(
+        splitLayout(single('p1', terminal('a')), 'p1', 'right', 'p2', file('x.md')),
+        'p2',
+        'bottom',
+        'p3',
+        file('y.md')
+      )
+    }
   ],
   // Vollbild verlassen
   ['zurück ins Raster', open(terminal('a')), { type: 'leave' }, grid],

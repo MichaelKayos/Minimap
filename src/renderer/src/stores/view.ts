@@ -3,9 +3,11 @@ import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, type PaneId } from '../../../shared/pane'
 import {
   adoptIds,
+  close as closePaneOf,
   followSession,
   neighbour,
   paneById,
+  replace as replacePane,
   paneOfFile as findFilePane,
   paneOfSession as findSessionPane,
   panes as panesOf,
@@ -22,6 +24,7 @@ import { fromStored, refresh, storedPaneCount, type Resolve } from '../frame/lay
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../frame/main-view'
 import type { View } from '../frame/view-history'
+import { sideFor } from '../sessions/split-view'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {
@@ -58,6 +61,8 @@ export const useViewStore = defineStore('view', () => {
    * (`layout`) oder behalten (`parked`).
    */
   const parked = shallowRef<Layout>()
+  /** Wie groß der Hauptbereich zuletzt war (`LayoutArea.vue`); 0 × 0, bis er gemessen ist. */
+  const viewport = shallowRef({ width: 0, height: 0 })
   /**
    * Zählt jedes Wiederherstellen durch Zurück und Vor (app-rahmen/44): Danach
    * rollt der Hauptbereich das aktive Feld ins Bild, auch wenn es dieselbe ID hat.
@@ -100,10 +105,14 @@ export const useViewStore = defineStore('view', () => {
   function dispatch(event: ViewEvent): void {
     // Auch die behaltene Anordnung folgt einer Session auf ihre neue ID.
     if (event.type === 'follow' && parked.value) parked.value = followSession(parked.value, event.from, event.to)
+    // Ebenso Ersetzen und Schließen, etwa wenn eine neue Session ihr Feld bekommt, während das Raster vorn liegt (terminal/35).
+    if (event.type === 'replace' && parked.value) parked.value = replacePane(parked.value, event.pane, event.content)
+    if (event.type === 'close' && parked.value) parked.value = closePaneOf(parked.value, event.pane) ?? parked.value
     // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
-    if (event.type === 'show' && parked.value && !layoutOf(view.value)) unpark()
+    const shows = event.type === 'show' || event.type === 'open'
+    if (shows && parked.value && !layoutOf(view.value)) unpark()
     // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
-    if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate')
+    if (!shows && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate')
       maximized.value = undefined
     const after = next(view.value, event, paneIdOf(paneCount + 1))
     if (after === view.value) return
@@ -275,6 +284,26 @@ export const useViewStore = defineStore('view', () => {
     dividerMoving.value = moving
   }
 
+  /** Der Hauptbereich hat seine Größe gemessen. */
+  function measured(size: { width: number; height: number }): void {
+    viewport.value = size
+  }
+
+  /**
+   * Öffnet `content` ohne zu ersetzen (terminal/35): ein neues Feld rechts neben
+   * dem aktiven oder, wenn dort kein Platz ist, darunter (`sideFor`). Eine
+   * behaltene Anordnung kommt dabei zurück.
+   */
+  function open(content: Content): void {
+    unpark()
+    dispatch({ type: 'open', content, edge: side() })
+  }
+
+  /** Die Seite, an der ein neues Feld neben dem aktiven entsteht; ohne Anordnung rechts. */
+  function side(): Edge {
+    return layout.value ? sideFor(layout.value, viewport.value) : 'right'
+  }
+
   /** Etwas schwebt über einer Randzone, oder mit `undefined` nicht mehr. */
   function hover(target: DropTarget | undefined): void {
     hovering.value = target
@@ -316,6 +345,9 @@ export const useViewStore = defineStore('view', () => {
     hasKeys,
     activate,
     activateNeighbour,
+    open,
+    side,
+    measured,
     maximized,
     toggleMaximized,
     restore,
