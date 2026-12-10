@@ -5,7 +5,7 @@ Je Rezept die Dateien in der Reihenfolge, in der man sie ändert, mit einem Beis
 | Rezept | Dateien ohne Tests (gezählt) |
 |---|---|
 | [Anfrage oder Ereignis hinzufügen](anfrage-oder-ereignis.md) | 4 bis 10 |
-| [Port mit Adapter](port-mit-adapter.md) | 4 bis 10 |
+| [Port mit Adapter](port-mit-adapter.md) | 5 bis 8 |
 | [Ansicht im Hauptbereich](ansicht-im-hauptbereich.md) | 5 bis 8, mit „Gehe zu“ 12 bis 15 |
 | [Gespeicherte Einstellung](gespeicherte-einstellung.md) | 8 bis 9 |
 | [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md) | 8, dazu 1 bis 2 Tests mit festen Listen |

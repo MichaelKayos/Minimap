@@ -44,11 +44,6 @@
       "count": 1
     }
   },
-  "src/main/i18n/language.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/diagnostics/logger.ts": {
     "no-restricted-imports": {
       "count": 1

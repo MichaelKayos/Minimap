@@ -82,7 +82,7 @@ export function showAppMenuOn(host: PlatformId, page: Pick<Page, 'id'>, point: {
 }
 
 /** Was die Fenster von außen brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
-interface WindowParts {
+export interface WindowParts {
   /** Das System, für den Rahmen der Fenster (app-rahmen/28). */
   host: PlatformId
   appFiles: Pick<AppFiles, 'info' | 'bundled'>
@@ -313,6 +313,9 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
   return {
     registry,
     isAppPage,
+    hasAppWindow,
+    /** Das App-Menü an einer Stelle der Seite (☰ oder Alt allein, app-rahmen/28). */
+    showAppMenu: (page: Pick<Page, 'id'>, point: { x: number; y: number }) => showAppMenuOn(host, page, point),
     bringAppToFront,
     showStartWindow,
     showEnvironmentWindow,

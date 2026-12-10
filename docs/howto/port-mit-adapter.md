@@ -4,26 +4,24 @@ Ein Port nur an einer echten Grenze zu Fremdem oder Langsamem (Dateisystem, PTY,
 
 Beispiele: `GitFiles` (Commit 7390eeaf, technik/110); `FileWatcher` mit chokidar (Commit 3d39e55e, technik/80); Dialog, Shell und Zwischenablage mit Ersatz für E2E (Commit 43b70eee, technik/84). Die Pfade in den alten Commits sind seitdem verschoben; die Dateien unten sind der heutige Stand.
 
-Heute gibt es zwei Wege, einen Adapter einzusetzen. Weg A lässt sich im E2E ersetzen und ist die Richtung des Plans (Politur, Paket 2.4: `compose` importiert keinen Adapter).
+Der Zusammenbau `src/main/app/compose.ts` importiert keinen Adapter (technik/168): Jeder Adapter kommt als Feld von `AppParts`, die echten wählt `src/main/app/host-parts.ts`. So lässt sich jeder Teil in E2E und Unit-Test ersetzen.
 
-## Weg A: als Teil von `AppParts` (wie `gitFiles`)
+## Dateien (wie `gitFiles`)
 
 1. Port: `src/main/ports/git-files.ts`. Nur Typen; Daten rein, Daten raus. Fehler als geschlossene Menge von Gründen, siehe `FileReason` in `src/main/ports/environment-files.ts`. Importiert nur aus `src/shared`.
 2. Adapter: `src/main/adapters/node-files/git-files.ts` (Ordner nach Bibliothek). Importiert nur Port und `src/shared`.
-3. Zusammenbau: Feld in `AppParts` in `src/main/app/compose.ts`, dort an die Stelle weiterreichen, die ihn braucht.
-4. Echte Teile: `src/main/app/host-parts.ts`.
-5. E2E-Einstieg: `tests/e2e/build/main.ts` (`tests/e2e/build/main-real.ts` nimmt `hostParts()` und braucht nichts).
-6. Nutzer: die Funktion, etwa `src/main/git/branch.ts` und `src/main/git/branch-watch.ts`. Den Port als Parameter oder Feld nehmen, nie per Import des Adapters.
-7. Erreicht eine Route den Nutzer: Feld in `RouteDependencies` in `src/main/ipc/routes/all.ts` und Parameter der Route, etwa `src/main/ipc/routes/git.ts`.
+3. Zusammenbau: Feld in `AppParts` in `src/main/app/compose.ts` (als Port-Typ, nie als Adapter), dort an die Stelle weiterreichen, die ihn braucht. Braucht der Adapter das Protokoll oder die App-Daten, ist das Feld eine Funktion (wie `pty(log)`, `appData(file, log)`).
+4. Echte Teile: `src/main/app/host-parts.ts`. Hängt der Adapter von der Plattform ab, nimmt er das `platform` von `hostParts(platform)` (wie `cli`, `pty`); dann folgt er auch dem Ersatz im E2E.
+5. Nutzer: die Funktion, etwa `src/main/git/branch.ts` und `src/main/git/branch-watch.ts`. Den Port als Parameter oder Feld nehmen, nie per Import des Adapters.
 
-## Weg B: Adapter direkt im Zusammenbau importiert
+Der E2E-Einstieg `tests/e2e/build/main.ts` nimmt `hostParts(platform)` und braucht für einen neuen Port nichts. Der Unit-Test `tests/unit/main/app/compose.test.ts` gibt jedes Feld selbst (ohne `vi.mock`); dort kommt ein Ersatz dazu.
 
-So heute `createAppData`, `claudeCli`, `unixPty`, `windowsPty` in `src/main/app/compose.ts`. Dateien: Port, Adapter, `src/main/app/compose.ts`, Nutzer. E2E kann ihn dann nicht ersetzen.
+Erreicht eine Route den Nutzer: Feld in `RouteDependencies` in `src/main/ipc/routes/all.ts` und Parameter der Route, etwa `src/main/ipc/routes/git.ts`.
 
 ## Je nach Fall
 
 - Bibliothek nur im Adapter erlauben (wie `chokidar`, `node-pty`): Zeile in `allowedModules` in `eslint.config.js` (Modul → erlaubte Globs), Fall in `tests/lint/grenzen.test.ts`.
-- E2E soll den Port ersetzen (wie Dialog und Shell): Ersatz in `tests/fakes/system-host.ts`, Aufrufe in `tests/e2e/support/driver.mjs` und Typ in `tests/e2e/support/host.d.ts`.
+- Ersatz für Tests und E2E (Fake): `tests/fakes/`, etwa `tests/fakes/memory-files.ts`. Soll E2E den Port ersetzen (wie Dialog und Shell): in `tests/e2e/build/main.ts` das Feld von `hostParts(platform)` überschreiben, Ersatz in `tests/fakes/system-host.ts`, Aufrufe in `tests/e2e/support/driver.mjs` und Typ in `tests/e2e/support/host.d.ts`.
 - Zweite Umsetzung denkbar (Rust): Konformitätssuite wie `tests/files/conformance.ts`, Fälle als JSON unter `fixtures/`, Ordner nach Port (etwa `fixtures/files/`).
 
 ## Tests
@@ -31,4 +29,4 @@ So heute `createAppData`, `claudeCli`, `unixPty`, `windowsPty` in `src/main/app/
 - Adapter: `tests/unit/main/adapters/`; Nutzer mit einem Ersatz aus `tests/fakes/` (etwa `tests/fakes/memory-files.ts`) statt `vi.mock`.
 - Kein Zustand auf Modulebene, kein `provide…`/`init…`: `tests/lint/zustand-auf-modulebene.test.ts`.
 
-Dateien ohne Tests: Weg A 6 (Schritte 1 bis 6), mit Route 8, mit Lint-Regel 10. Weg B 4.
+Dateien ohne Tests (nachgezählt mit technik/168): 5 (Schritte 1 bis 5), mit Fake 6, mit Route 7, mit Lint-Regel 8. Vorher: 6 (der E2E-Einstieg wiederholte die Verdrahtung), Weg B ohne Ersatz im E2E 4.

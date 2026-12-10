@@ -60,6 +60,7 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
   useDarkTheme: () => {
     nativeTheme.themeSource = 'dark'
   },
+  preferredLanguages: () => app.getPreferredSystemLanguages(),
   // Der einzige Aufrufer ist der Ablauf zum Beenden (`app/quit-flow.ts`).
   quit: () => app.quit(),
   exit: (code) => app.exit(code)

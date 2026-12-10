@@ -3,45 +3,41 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
+import { createLanguage } from '../../../../src/main/i18n/language'
 
-const electron = vi.hoisted(() => ({ userData: '', system: ['de-DE'] }))
-vi.mock('electron', () => ({
-  app: {
-    getPreferredSystemLanguages: () => electron.system
-  }
-}))
+/** Ordner der App-Daten und die Sprachen des Systems, wie die Hülle sie meldet. */
+const profile = { userData: '', system: ['de-DE'] }
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Objekt: wie ein neuer Start der App. */
-const fresh = async () => {
-  const { createLanguage } = await import('../../../../src/main/i18n/language')
-  return createLanguage(
-    createAppData((name) => `${electron.userData}/${name}`),
-    log
+const fresh = async () =>
+  createLanguage(
+    createAppData((name) => `${profile.userData}/${name}`),
+    log,
+    () => profile.system
   )
-}
 
 describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
   beforeEach(() => {
-    electron.userData = mkdtempSync(join(tmpdir(), 'minimap-sprache-'))
-    electron.system = ['de-DE']
+    profile.userData = mkdtempSync(join(tmpdir(), 'minimap-sprache-'))
+    profile.system = ['de-DE']
     vi.stubEnv('MINIMAP_LANGUAGE', '')
   })
   afterEach(() => {
     vi.unstubAllEnvs()
-    rmSync(electron.userData, { recursive: true, force: true })
+    rmSync(profile.userData, { recursive: true, force: true })
   })
 
   it('folgt ohne Wahl dem System', async () => {
-    electron.system = ['en-US', 'de-DE']
+    profile.system = ['en-US', 'de-DE']
     const language = await fresh()
     expect(language.languageSetting()).toBe('system')
     expect(language.chosenLanguage()).toBe('en')
   })
 
   it('merkt die Wahl in settings.json, ohne andere Einträge zu verlieren, und liest sie nach dem Neustart', async () => {
-    const file = join(electron.userData, 'settings.json')
+    const file = join(profile.userData, 'settings.json')
     writeFileSync(file, JSON.stringify({ anderes: 1 }))
     const first = await fresh()
     const heard: string[] = []
@@ -56,15 +52,15 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
   })
 
   it('MINIMAP_LANGUAGE geht vor', async () => {
-    writeFileSync(join(electron.userData, 'settings.json'), JSON.stringify({ language: 'de' }))
+    writeFileSync(join(profile.userData, 'settings.json'), JSON.stringify({ language: 'de' }))
     vi.stubEnv('MINIMAP_LANGUAGE', 'en')
     expect((await fresh()).chosenLanguage()).toBe('en')
   })
 
   it('nimmt bei kaputter Datei oder fremdem Wert das System', async () => {
-    writeFileSync(join(electron.userData, 'settings.json'), '{ kaputt')
+    writeFileSync(join(profile.userData, 'settings.json'), '{ kaputt')
     expect((await fresh()).languageSetting()).toBe('system')
-    writeFileSync(join(electron.userData, 'settings.json'), JSON.stringify({ language: 'fr' }))
+    writeFileSync(join(profile.userData, 'settings.json'), JSON.stringify({ language: 'fr' }))
     expect((await fresh()).languageSetting()).toBe('system')
   })
 
@@ -83,7 +79,7 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
   })
 
   it('"system" meldet die Sprache des Systems', async () => {
-    electron.system = ['en-GB']
+    profile.system = ['en-GB']
     const language = await fresh()
     const heard: string[] = []
     language.onLanguageChanged((next) => heard.push(next))
