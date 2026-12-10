@@ -51,14 +51,15 @@ import {
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
  * vorigen; ohne Änderung nach fünf Sekunden alle zehn, nach dreißig alle
  * zwanzig (`poll`). Ruhiger als die Statusleiste (zwei Sekunden): Ein Blick
- * startet bis zu zwei `git` je Worktree mit Session.
+ * startet bis zu zwei `git` je Worktree mit Session, beim Worktree eines
+ * Features nach einem neuen Commit drei.
  */
 const CHECK_MS = 5_000
 
 /** Taugt `git` nicht, sieht es so selten wieder nach, ob es inzwischen taugt (etwa nach `git init`). */
 const RECHECK_MS = 60_000
 
-/** So viele Worktrees sieht ein Blick zugleich an, je bis zu zwei `git`. */
+/** So viele Worktrees sieht ein Blick zugleich an, je bis zu zwei `git` (drei nach einem Commit im Worktree eines Features). */
 const PARALLEL = 4
 
 interface WorktreeSources {

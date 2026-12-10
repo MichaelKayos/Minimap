@@ -217,6 +217,7 @@ export const workflow: Messages['workflow'] = {
     close: 'Hide details (Esc)',
     openFile: (path) => `Open ticket file: ${path}`,
     openAsFile: 'Open as file',
+    openFileFailed: 'The ticket file could not be opened.',
     column: 'Workflow column',
     fromStage: 'Column set in the ticket (stage)',
     fromStatus: 'Column follows the ticket status',

@@ -56,7 +56,7 @@ async function ticketText(files: EnvironmentFiles, base: string, entry: string):
  * Der Worktree, in den die App das Ticket `entry` (relativ zur Umgebung)
  * schreibt; `undefined`: der Hauptordner. Nach derselben Regel wie die Anzeige
  * (`ticketSource`), aus den Dateien, wie sie jetzt sind, und dem letzten
- * `git status` je Worktree, nie aus einem Pfad der Oberfläche. Zeigte die Karte
+ * `git status` und den committeten Tickets je Worktree, nie aus einem Pfad der Oberfläche. Zeigte die Karte
  * eine andere Fassung, passt ihr `hash` nicht, und das Schreiben endet mit `changed`.
  */
 export async function ticketCopy(

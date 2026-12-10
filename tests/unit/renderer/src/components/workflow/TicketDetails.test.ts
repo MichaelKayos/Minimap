@@ -4,6 +4,7 @@ import { feature } from '../../../../builders'
 import type { FakeApi } from '../../../../fake-api'
 import { mountWithApp } from '../../../../mount'
 import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
@@ -298,6 +299,14 @@ describe('TicketDetails', () => {
     await wrapper.get('button.open-file').trigger('click')
     await flushPromises()
     expect(show).toHaveBeenCalledWith(path('02'))
+    // Öffnet das System sie nicht, sagt es ein Hinweis, und die Vorschau zeigt nicht die falsche Datei.
+    show.mockClear()
+    const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'failed' })
+    await wrapper.get('button.open-file').trigger('click')
+    await flushPromises()
+    expect(notice).toHaveBeenCalledWith('Die Ticketdatei ließ sich nicht öffnen.')
+    expect(show).not.toHaveBeenCalled()
   })
 
   it('„Datei öffnen“ im Hauptordner fragt den Hauptprozess nicht', async () => {

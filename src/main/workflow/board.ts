@@ -18,8 +18,8 @@ interface BoardParts {
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
   /**
-   * Die Worktrees einer Umgebung aus der letzten Meldung, mit den Pfaden aus `git status` darin
-   * (worktree-management/12). Erst beim Lesen gefragt; ohne liest das Board nur den Hauptordner.
+   * Die Worktrees einer Umgebung aus der letzten Meldung, mit den Pfaden aus `git status` darin und den committeten
+   * Tickets eines Features (worktree-management/12). Erst beim Lesen gefragt; ohne liest das Board nur den Hauptordner.
    */
   worktreesOf?: ((environmentPath: string) => readonly ViewWithChanges[]) | undefined
 }

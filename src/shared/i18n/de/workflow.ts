@@ -230,6 +230,7 @@ export const workflow = {
     close: 'Details ausblenden (Esc)',
     openFile: (path: string) => `Ticketdatei öffnen: ${path}`,
     openAsFile: 'Als Datei öffnen',
+    openFileFailed: 'Die Ticketdatei ließ sich nicht öffnen.',
     column: 'Workflow-Spalte',
     fromStage: 'Spalte im Ticket festgelegt (stage)',
     fromStatus: 'Spalte folgt dem Status des Tickets',
