@@ -491,8 +491,9 @@ Zwei Stränge, die sich nicht berühren: der Hauptprozess (3.1 bis 3.7) und der 
 | 3.7 (`codebase-quality/79`) | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
 | 3.8 (`codebase-quality/80`) | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | – | `opus` |
 | 3.9 (`codebase-quality/81`) | Ein Alias für `src` in Tests | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
+| 3.10 (`technik/176`) | `BoardWrite` für alle Schreiber des Boards und die Route | `technik` | task | S | 3.4 | `sonnet` |
 
-Reihenfolge: zuerst 3.2, 3.4 und 3.8 (je `opus`, getrennte Dateien bis auf `compose.ts`, siehe unten). Danach 3.3, 3.5, 3.1 und 3.6, zuletzt 3.7. Paket 3.9 läuft allein und als letztes: Es ändert Importe in fast jeder Testdatei, und jedes andere Paket würde damit in Konflikt geraten. 3.2 und 3.4 berühren beide `src/main/app/compose.ts`. Wer zweiter zusammenführt, holt den anderen nach.
+Reihenfolge: zuerst 3.2, 3.4 und 3.8 (je `opus`, getrennte Dateien bis auf `compose.ts`, siehe unten). Danach 3.3, 3.5, 3.1, 3.6 und 3.10, zuletzt 3.7. Paket 3.9 läuft allein und als letztes: Es ändert Importe in fast jeder Testdatei, und jedes andere Paket würde damit in Konflikt geraten. 3.2 und 3.4 berühren beide `src/main/app/compose.ts`. Wer zweiter zusammenführt, holt den anderen nach.
 
 Ohne Agent erledigt der Koordinator: `terminal/23` und `terminal/26` prüfen und in die Prüfspalte schieben (stehen seit Welle 0 umgesetzt auf `ready-for-agent`).
 
@@ -582,6 +583,14 @@ Bezug: Ausblick 3.11 (der Teil, der fast jede Datei berührt). **Was:** Ein Alia
 **Abnahme:**
 - [ ] Kein Import in `tests/` mit vier oder mehr `../`; eine Probe mit einem neuen scheitert an der Regel.
 - [ ] Die Zahl der Testdateien und Tests ist vorher und nachher gleich (im Ticket).
+
+### 3.10 `BoardWrite` für alle Schreiber
+
+Bezug: technik/175, Abweichung 1; entschieden am 10. Dezember 2026. **Was:** Paket 3.4 hat das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache als `BoardWrite` (`src/main/workflow/board.ts`) nur für `write-spec.ts` und `write-sunset.ts` eingeführt; `setFeatureSunset`, `editFeature` und `assignEpic` bauen es beim Eintritt, `createTicket`, `updateTicket` und `createFeature` nehmen die Teile weiter einzeln. Alle sechs Einstiege nehmen `BoardWrite`; die Route (`src/main/ipc/routes/workflow.ts`) baut es einmal je Anfrage. Verhalten unverändert.
+
+**Abnahme:**
+- [ ] Kein Einstieg des Boards nimmt Board, Dateien, Pfad, Konfiguration oder Sprache als einzelne Parameter; Zahl der Parameter vorher und nachher im Ticket.
+- [ ] Die Tests ändern sich nur in den Aufrufen (Objekt statt Parameter), nicht in den Erwartungen.
 
 ## Welle 4: Oberfläche: eine Liste statt vieler
 
