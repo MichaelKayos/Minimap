@@ -5,6 +5,8 @@ import type { ShellOpened } from '../../../shared/terminal'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
 import { useViewStore } from './view'
+import { m } from '../composables/use-i18n'
+import { shellTitle } from '../terminal/shell-facts'
 
 /**
  * Eine Shell dieses Fensters (terminal/42, Begriff **Shell** in GLOSSARY.md).
@@ -90,6 +92,12 @@ export const useShellsStore = defineStore('shells', () => {
     change(id, { state: 'ended', connected: true })
   }
 
+  /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen. */
+  function titleOf(id: string): string {
+    const shell = byId(id) ?? { state: 'ended' as const }
+    return shellTitle(shell, m().environment.shell)
+  }
+
   /** Das Feld der gezeigten Anordnung mit der Shell. */
   function paneOf(id: string): PaneId | undefined {
     return view.layout && paneOfShell(view.layout, id)?.id
@@ -101,5 +109,19 @@ export const useShellsStore = defineStore('shells', () => {
     return pane !== undefined && pane === view.activePane
   }
 
-  return { shells, ids, inArrangement, byId, openNew, openInto, show, opened, connected, ended, paneOf, hasKeys }
+  return {
+    shells,
+    ids,
+    inArrangement,
+    byId,
+    titleOf,
+    openNew,
+    openInto,
+    show,
+    opened,
+    connected,
+    ended,
+    paneOf,
+    hasKeys
+  }
 })

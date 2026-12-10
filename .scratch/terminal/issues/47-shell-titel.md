@@ -6,7 +6,7 @@
 
 **Blocked by:** 42
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [Shell](../specs/shell.md), Entscheidungen 11 und 19.
 
@@ -24,3 +24,5 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 11 und 19.
 ## Comments
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell.
+- 2026-12-10, Triage: Gebaut auf dem Stand von 42 (`b42bbdc9`) zusammen mit 45 und 46. Geprüft unter Windows 11 mit node-pty und ConPTY: `powershell.exe` 5.1 setzt beim Start OSC 0 mit dem vollen Pfad (`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`) und ändert ihn bei `cd` nicht; `cmd.exe` ebenso. `pwsh` ist auf dem Rechner nicht installiert, also ungeprüft. Darum gilt jeder Titel als leer, der nur ein absoluter Windows-Pfad auf `.exe` ist (Groß- und Kleinschreibung egal), nicht nur der Pfad der gestarteten Shell.
+- 2026-12-10, Triage: Die Nummer (Entscheidung 19) hängt an einem sprachneutralen Schlüssel: dem gesetzten Titel oder dem Startordner relativ zur Umgebung. So bekommt eine Shell vor der Antwort des Hauptprozesses keine zweite Nummer, und ein Wechsel der Sprache nummeriert nicht neu. Ändert eine Shell ihren Titel, gibt sie ihre Nummer frei. Titel werden von Steuerzeichen befreit, auf 200 Zeichen gekürzt und höchstens einmal je Bild übernommen. Unter dem Titel steht der Startordner als „<Umgebung>/<Ordner>“ wie im Clickdummy.

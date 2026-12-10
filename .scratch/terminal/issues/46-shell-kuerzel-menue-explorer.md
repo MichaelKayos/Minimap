@@ -6,7 +6,7 @@
 
 **Blocked by:** 42
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [Shell](../specs/shell.md), Entscheidungen 4, 6, 17.
 
@@ -27,3 +27,6 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 4, 6, 17.
 ## Comments
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell.
+- 2026-12-10, Triage: Gebaut auf dem Stand von 42 (`b42bbdc9`), parallel zu 43, 48, 49. Das Kürzel folgt Entscheidung 17 (`⌃⇧`` unter macOS), nicht dem `⌘` in „What to build“.
+- 2026-12-10, Triage: Ein Beschleuniger von Electron erkennt das Zeichen, nicht die Lage der Taste. Darum hört das Fenster selbst auf `event.code === 'Backquote'` mit Strg+Umschalt ohne Alt und Cmd (`useWindowKey` im Erfassen, vor xterm), auf allen Systemen; das Menü zeigt das Kürzel nur (`registerAccelerator: false`, damit es unter Windows und Linux nicht ein zweites Mal auslöst). Unter macOS kennt Electron diese Option nicht; dort verhindert `preventDefault` im Fenster das Menü-Kürzel, von Hand noch nicht geprüft. Die Prüfung mit deutscher Tastatur bleibt von Hand offen.
+- 2026-12-10, Triage: Ob ein Eintrag ein Ordner ist, entscheidet der Hauptprozess (`files.kind`), nicht die Oberfläche; „Terminal hier öffnen“ geht auch ohne Claude Code. `shell.open` bekommt den Ordner relativ zur Umgebung und prüft ihn selbst (`files.resolve`, nur Ordner in der Umgebung, auch über einen Verweis nach drinnen); sonst antwortet es `no-folder`, und die Shell gilt als beendet (bis 43 „Start gescheitert“ zeigt).
