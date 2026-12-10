@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '@src/shared/session'
 import { attentionOf, signalsFor, windowTitle } from '@src/main/windows/attention'
+import { session as buildSession } from '@tests/unit/builders'
 
 const session = (id: string, status?: Session['status'], archived = false): Session =>
-  ({ id, status, archived }) as Session
+  buildSession({ id, archived, ...(status ? { status } : {}) })
 
 describe('Aufmerksamkeit, wenn eine Session dich braucht', () => {
   it('löst beim Wechsel auf braucht dich einmal aus', () => {

@@ -10,6 +10,7 @@ import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { session as buildSession } from '@tests/unit/builders'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -17,14 +18,7 @@ beforeEach(() => {
   api = fakeApi()
 })
 
-const running = (id: string): Session => ({
-  id,
-  cwd: '/umgebung',
-  lastActivity: 0,
-  archived: false,
-  location: 'background',
-  title: `Titel ${id}`
-})
+const running = (id: string): Session => buildSession({ id, location: 'background', title: `Titel ${id}` })
 const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 
 let store: ReturnType<typeof useTerminalsStore>

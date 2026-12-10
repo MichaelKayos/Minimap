@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Session } from '@src/shared/session'
 import { renderHtml } from '../render.testutil'
 import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
+import { session as buildSession } from '@tests/unit/builders'
 
 const session = (extra: Partial<Session> = {}): Session =>
-  ({ id: 's1', title: 'Entwurf', status: 'running', location: 'background', ...extra }) as Session
+  buildSession({ id: 's1', title: 'Entwurf', status: 'running', location: 'background', ...extra })
 
 describe('SessionHeader', () => {
   beforeEach(() => setActivePinia(createPinia()))

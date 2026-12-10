@@ -8,6 +8,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
+import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -36,33 +37,17 @@ function feature(id: string, fields: Partial<Feature> = {}): Feature {
 }
 
 function ticket(owner: string, number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
+  return buildTicket({
     path: `.scratch/${owner}/issues/${number}-t.md`,
     feature: owner,
     number,
     title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
     ...fields
-  }
+  })
 }
 
 const session = (id: string, status: Session['status']): Session =>
-  ({ id, cwd: '', lastActivity: 0, archived: false, status, location: 'app' }) as Session
+  buildSession({ id, cwd: '', status, location: 'app' })
 
 interface Setup {
   snapshot?: Partial<WorkflowSnapshot> | undefined

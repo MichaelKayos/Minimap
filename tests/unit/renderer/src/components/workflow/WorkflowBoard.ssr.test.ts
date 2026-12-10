@@ -6,6 +6,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(
@@ -40,29 +41,7 @@ const alpha: Feature = {
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `Titel ${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `Titel ${number}`, ...fields })
 }
 
 let pinia: ReturnType<typeof createPinia>

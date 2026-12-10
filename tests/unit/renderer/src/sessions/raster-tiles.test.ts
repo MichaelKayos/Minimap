@@ -2,15 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from '@src/shared/session'
 import { rasterTiles, tileAction } from '@src/renderer/src/sessions/raster-tiles'
 import { continueWith, finish, reach, startBuild } from '@src/renderer/src/sessions/start-steps'
+import { session as buildSession } from '@tests/unit/builders'
 
-const session = (id: string, status?: Session['status']): Session => ({
-  id,
-  cwd: '/p',
-  lastActivity: 0,
-  archived: false,
-  status,
-  location: 'background'
-})
+const session = (id: string, status?: Session['status']): Session =>
+  buildSession({ id, cwd: '/p', location: 'background', ...(status ? { status } : {}) })
 
 const keys = (tiles: ReturnType<typeof rasterTiles>): string[] => tiles.map(({ key }) => key)
 

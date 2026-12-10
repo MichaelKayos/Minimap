@@ -5,6 +5,7 @@ import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -29,28 +30,7 @@ const feature: Feature = {
 }
 
 function ticket(number: string): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: ''
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}` })
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -5,30 +5,10 @@ import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { renderHtml } from '../render.testutil'
 import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
+import { ticket as buildTicket } from '@tests/unit/builders'
 
 function ticket(references: string[] = []): Ticket {
-  return {
-    path: '.scratch/alpha/issues/01-t.md',
-    feature: 'alpha',
-    number: '01',
-    title: 'T',
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references,
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: ''
-  }
+  return buildTicket({ path: '.scratch/alpha/issues/01-t.md', title: 'T', references })
 }
 const t = useMessages()
 

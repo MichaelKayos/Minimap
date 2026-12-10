@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '@src/shared/session'
 import { nextNeedingYou, planGo, type GoState } from '@src/renderer/src/frame/go-commands'
+import { session as buildSession } from '@tests/unit/builders'
 
-const session = (id: string, status: Session['status'] = 'free', location: Session['location'] = 'app'): Session => ({
-  id,
-  cwd: '/umgebung',
-  lastActivity: 0,
-  archived: false,
-  location,
-  status,
-  title: `Titel ${id}`
-})
+const session = (id: string, status: Session['status'] = 'free', location: Session['location'] = 'app'): Session =>
+  buildSession({ id, location, status, title: `Titel ${id}` })
 const canOpen = (candidate: Session): boolean => candidate.location !== undefined
 
 const state = (more: Partial<GoState> = {}): GoState => ({

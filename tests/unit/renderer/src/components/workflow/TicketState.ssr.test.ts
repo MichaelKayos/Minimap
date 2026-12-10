@@ -12,6 +12,7 @@ import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-tem
 import { statusLabel, statusTitle } from '@src/renderer/src/workflow/ticket-words'
 import { renderHtml } from '../render.testutil'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
+import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
 
 const titles = {
   inbox: 'Eingang',
@@ -36,29 +37,7 @@ const feature: Feature = {
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
-  return {
-    path: `.scratch/alpha/issues/${number}-t.md`,
-    feature: 'alpha',
-    number,
-    title: `T${number}`,
-    description: '',
-    type: 'task',
-    status: 'ready-for-agent',
-    statusText: '',
-    stage: '',
-    blockedBy: [],
-    criteria: [],
-    references: [],
-    sessions: [],
-    archivedFrom: '',
-    resolvedFrom: '',
-    sunsetFrom: '',
-    sections: [],
-    comments: '',
-    markdown: '',
-    hash: '',
-    ...fields
-  }
+  return buildTicket({ path: `.scratch/alpha/issues/${number}-t.md`, number, title: `T${number}`, ...fields })
 }
 
 const template = (id: string, fields: Partial<SessionTemplate>): SessionTemplate => ({
@@ -71,13 +50,7 @@ const template = (id: string, fields: Partial<SessionTemplate>): SessionTemplate
   prompt: '',
   ...fields
 })
-const session = (id: string, fields: Partial<Session>): Session => ({
-  id,
-  cwd: '',
-  lastActivity: 0,
-  archived: false,
-  ...fields
-})
+const session = (id: string, fields: Partial<Session>): Session => buildSession({ id, cwd: '', ...fields })
 const blocker = (number: string, target?: Ticket): Blocker => ({
   id: number,
   feature: 'alpha',

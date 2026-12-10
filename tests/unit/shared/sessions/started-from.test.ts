@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '@src/shared/session'
 import { matchStarts, withStartedFrom } from '@src/shared/sessions/started-from'
+import { session as buildSession } from '@tests/unit/builders'
 
 const parentId = 'aaaaaaaa-0000-4000-8000-000000000001'
 const childId = 'b2818665-0000-4000-8000-000000000002'
@@ -85,7 +86,7 @@ describe('Zuordnung der Starts zu Sessions', () => {
 })
 
 function session(id: string, replaces?: string[]): Session {
-  return { id, cwd: '/p', lastActivity: 0, archived: false, replaces }
+  return buildSession({ id, cwd: '/p', ...(replaces ? { replaces } : {}) })
 }
 
 describe('startedFrom an den Sessions', () => {
