@@ -8,7 +8,14 @@ import { mkdir } from 'node:fs/promises'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { e2eRoot, expect, find, inPage, innerText, keys, page, pause, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { environmentReady, expectWindows, pick, switchFolder, withDialogs } from './support/shared.mjs'
+import {
+  environmentReady,
+  expectWindows,
+  pick,
+  switchFolder,
+  switchToNewWindow,
+  withDialogs
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 /** Die letzten Zeilen der Shell im Feld, als Text. */
@@ -31,11 +38,18 @@ async function shellWithProgram() {
   await waitUntil(async () => (await screenOf()).includes('WARTEN'), { timeoutMsg: 'Das Programm startet nicht.' })
 }
 
-/** Hält das Programm an; danach fragt nichts mehr. */
-async function stopProgram() {
-  const [kept] = await inPage(() => window.minimap.shell.kept())
-  await inPage((shellId) => window.minimap.shell.write({ shellId, data: '\x03' }), kept?.shellId ?? '')
+/** Die zuletzt geöffnete Shell dieses Fensters. */
+const newestShell = async () => (await inPage(() => window.minimap.shell.kept())).at(-1)?.shellId ?? ''
+
+/** Hält das Programm an und beendet die Shell mit `exit`: Der nächste Fall beginnt ohne sie. */
+async function endShell() {
+  const shellId = await newestShell()
+  await inPage((id) => window.minimap.shell.write({ shellId: id, data: '\x03' }), shellId)
   await waitUntil(async () => (await screenOf()).includes('WARTEN ENDE'), { timeoutMsg: '^C kommt nicht an.' })
+  await inPage((id) => window.minimap.shell.write({ shellId: id, data: 'exit\r' }), shellId)
+  await waitUntil(async () => !(await inPage(() => window.minimap.shell.kept())).length, {
+    timeoutMsg: 'Die Shell endet nicht.'
+  })
 }
 
 const question = () => find('dialog.quit-question')
@@ -52,16 +66,14 @@ nordlicht(({ openProject }) => {
       await shellWithProgram()
       await host.quit()
       await expect(question()).toBeVisible()
-      await expect(question().locator('h1')).toHaveText('Minimap beenden? 1 Terminal wird geschlossen.', innerText)
-      await expect(question().locator('.detail')).not.toBeAttached()
-      await expect(question().locator('button.stop')).not.toBeAttached()
-      await expect(question().locator('button.keep')).toHaveText('Beenden', innerText)
+      // Laufen im Beispielprojekt auch Sessions, steht davor ihre Zahl, und „beenden“ bleibt (Unit-Tests).
+      await expect(question().locator('h1')).toContainText('1 Terminal wird geschlossen.', innerText)
       await expect(question().locator('button.cancel')).toBeFocused()
       await question().locator('button.cancel').click()
       await expect(question()).not.toBeAttached()
       await expectWindows(projectName)
       expect(await screenOf()).not.toContain('WARTEN ENDE')
-      await stopProgram()
+      await endShell()
     })
 
     test('Schließen des Fensters fragt; „Abbrechen“ lässt Fenster und Shell', async () => {
@@ -75,7 +87,7 @@ nordlicht(({ openProject }) => {
       await expect(question()).not.toBeAttached()
       await expectWindows(projectName)
       expect(await screenOf()).not.toContain('WARTEN ENDE')
-      await stopProgram()
+      await endShell()
     })
 
     test('ein Wechsel der Umgebung, der das Fenster schließt, fragt; „Abbrechen“ lässt das alte Fenster offen', async () => {
@@ -95,21 +107,25 @@ nordlicht(({ openProject }) => {
         expect(await message.calls()).toEqual([])
       })
       expect(await screenOf()).not.toContain('WARTEN ENDE')
-      await stopProgram()
+      await endShell()
       await host.window.close(otherName)
       await expectWindows(projectName)
     })
 
-    test('ohne laufendes Programm fragen Wechsel und Beenden nicht nach Terminals', async () => {
-      await openProject()
+    test('ohne laufendes Programm schließt ein Wechsel der Umgebung das Fenster ohne Rückfrage', async () => {
+      const first = await openProject()
       await shellWithProgram()
-      await stopProgram()
-      await withDialogs(async ({ choose }) => {
+      const shellId = await newestShell()
+      await inPage((id) => window.minimap.shell.write({ shellId: id, data: '\x03' }), shellId)
+      await waitUntil(async () => (await screenOf()).includes('WARTEN ENDE'), { timeoutMsg: '^C kommt nicht an.' })
+      await withDialogs(async ({ choose, message }) => {
         await pick(choose, other)
         await switchFolder().click()
+        await switchToNewWindow([first], environmentReady)
+        // Hätte das alte Fenster gefragt, stünde es noch.
         await expectWindows(otherName)
+        expect(await message.calls()).toEqual([])
       })
-      await expect(question()).not.toBeAttached()
     })
 
     test('Neuladen fragt nicht nach Terminals; das Programm läuft weiter', async () => {
@@ -119,9 +135,9 @@ nordlicht(({ openProject }) => {
       await expect(find(environmentReady)).toBeVisible()
       await pause(500)
       await expect(question()).not.toBeAttached()
-      await find('.raster > article.shell .open-session').click()
+      await find('.raster > article.shell:last-of-type .open-session').click()
       await waitUntil(async () => (await screenOf()).includes('WARTEN'), { timeoutMsg: 'Der Puffer fehlt.' })
-      await stopProgram()
+      await endShell()
     })
   })
 })

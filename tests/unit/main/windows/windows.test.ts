@@ -353,6 +353,16 @@ describe('Rückfrage beim Schließen', () => {
     expect(window.isDestroyed()).toBe(false)
   })
 
+  it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {
+    const window = openWindow(environment)
+    window.webContents.reload()
+    window.webContents.emit('did-navigate')
+    await Promise.resolve()
+    expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    expect(window.close).not.toHaveBeenCalled()
+  })
+
   it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
     const window = openWindow(environment)
     quitting = true
