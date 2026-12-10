@@ -51,7 +51,6 @@ function open(): void {
 .session {
   display: inline-flex;
   flex: 1;
-  align-items: flex-start;
   gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;

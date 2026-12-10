@@ -10,8 +10,9 @@ const board: View = { kind: 'board', feature: 'f' }
 /** Eine Umgebung, die das Gezeigte selbst nachführt. */
 function environment(overrides: Partial<ViewHistoryHost> = {}) {
   const state = { now: grid }
-  const show = vi.fn(async (view: View): Promise<void> => {
+  const show = vi.fn(async (view: View): Promise<boolean> => {
     state.now = view
+    return true
   })
   const host: ViewHistoryHost = { resolves: () => true, show, current: () => state.now, ...overrides }
   return { host, state, show }
@@ -54,6 +55,7 @@ describe('Verlauf der Ansichten im Fenster (app-rahmen/30)', () => {
     show.mockImplementation(async (view: View) => {
       history.record({ kind: 'archive' })
       state.now = view
+      return true
     })
     history.attach(host)
     history.record(grid)
@@ -68,7 +70,7 @@ describe('Verlauf der Ansichten im Fenster (app-rahmen/30)', () => {
   it('bricht der Wechsel ab, etwa bei „Abbrechen“ in der Rückfrage, bleibt der Verlauf, wie er war', async () => {
     const history = useViewHistoryStore()
     const { host, state, show } = environment()
-    show.mockResolvedValue(undefined)
+    show.mockResolvedValue(false)
     history.attach(host)
     history.record(grid)
     history.record(features)
@@ -78,19 +80,28 @@ describe('Verlauf der Ansichten im Fenster (app-rahmen/30)', () => {
     expect(history.hasForward).toBe(false)
   })
 
-  it('endet der Wechsel woanders, ist das eine neue Ansicht', async () => {
+  it('zeigt der Wechsel weniger, als der Eintrag hielt, merkt sich der Eintrag das; das „Vor“ bleibt (app-rahmen/44)', async () => {
     const history = useViewHistoryStore()
     const { host, state, show } = environment()
     show.mockImplementation(async () => {
       state.now = board
+      return true
     })
     history.attach(host)
     history.record(grid)
     history.record(features)
     state.now = features
     await history.back()
-    expect(history.hasBack).toBe(true)
-    expect(history.hasForward).toBe(false)
+    expect(history.hasBack).toBe(false)
+    expect(history.hasForward).toBe(true)
+    show.mockImplementation(async (view: View) => {
+      state.now = view
+      return true
+    })
+    await history.forward()
+    expect(show).toHaveBeenLastCalledWith(features)
+    await history.back()
+    expect(show).toHaveBeenLastCalledWith(board)
   })
 
   it('Einträge, die es nicht mehr gibt, werden übersprungen', async () => {

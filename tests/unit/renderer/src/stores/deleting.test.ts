@@ -45,7 +45,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
     await terminals.showFile('plan.canvas')
     guards.registerLeaveGuard(
-      'primary',
+      'p1',
       () => Promise.resolve(true),
       () => true
     )
@@ -57,13 +57,13 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('delete')
     expect(await run).toEqual(['plan.canvas'])
     // Die Ansicht schließt ohne die Rückfrage der Canvas.
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
     await terminals.showFile('plan.canvas')
     guards.registerLeaveGuard(
-      'primary',
+      'p1',
       () => Promise.resolve(true),
       () => false
     )
@@ -75,15 +75,15 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('cancel')
     expect(await run).toEqual([])
     expect(api.explorer.delete).not.toHaveBeenCalled()
-    expect(mainView.previewPath).toBe('plan.canvas')
+    expect(mainView.activeFile).toBe('plan.canvas')
   })
 
   it('ein abgemeldeter Wächter meldet nichts Ungespeichertes mehr', () => {
     const guard = () => Promise.resolve(true)
-    guards.registerLeaveGuard('primary', guard, () => true)
-    expect(guards.hasGuardedUnsaved('primary')).toBe(true)
-    guards.unregisterLeaveGuard('primary', guard)
-    expect(guards.hasGuardedUnsaved('primary')).toBe(false)
+    guards.registerLeaveGuard('p1', guard, () => true)
+    expect(guards.hasGuardedUnsaved('p1')).toBe(true)
+    guards.unregisterLeaveGuard('p1', guard)
+    expect(guards.hasGuardedUnsaved('p1')).toBe(false)
   })
 })
 
@@ -108,7 +108,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     ask.resolve('delete')
     expect(await run).toEqual(['loesch-ordner'])
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('ohne Papierkorb folgt eine eigene Frage mit „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei', async () => {
@@ -206,7 +206,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
       detail:
         'c.md: Ein anderes Programm hält die Datei. Er liegt jetzt unter dem Namen „.c.md.probe“.\nd.md: liegt außerhalb des Ordners'
     })
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('fragt ohne Papierkorb eigens und löscht dann endgültig; Fehler dabei kommen zu den anderen', async () => {

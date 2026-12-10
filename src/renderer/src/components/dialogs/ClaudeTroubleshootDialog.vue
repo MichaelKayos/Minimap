@@ -40,7 +40,7 @@ async function copy(): Promise<void> {
 
 <template>
   <ModalDialog
-    class="modal-dialog simple-dialog claude-troubleshoot"
+    class="modal-dialog claude-troubleshoot"
     aria-labelledby="claude-troubleshoot-title"
     @close="emit('close')"
   >
@@ -87,7 +87,7 @@ async function copy(): Promise<void> {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css. */
 .claude-troubleshoot {
   width: min(640px, calc(100vw - 24px));
 }

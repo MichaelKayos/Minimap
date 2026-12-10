@@ -1,20 +1,24 @@
-import { minShare } from '../sessions/split-view'
-
 /** Schrittweite der Pfeiltasten am Teiler, in Prozent. */
 export const dividerStep = 3
 
 /**
- * Wohin eine Taste den Teiler setzt (Anteil der linken Hälfte in Prozent), oder
- * `undefined`, wenn die Taste ihn nicht bewegt. Nebeneinander gelten links und
- * rechts, untereinander oben und unten; Home und End gehen an die Grenzen.
- * Wie weit er wirklich geht, begrenzt `split-view` (`resize`).
+ * Wohin eine Taste den Teiler setzt (seine Stelle in Prozent seiner Teilung),
+ * oder `undefined`, wenn die Taste ihn nicht bewegt. Nebeneinander gelten links
+ * und rechts, untereinander oben und unten; Home und End gehen an die Grenzen
+ * `bounds` (die Mindestgröße beider Nachbarn, `split-view.ts`). Wie weit er
+ * wirklich geht, begrenzt `setShare` in `layout.ts`.
  */
-export function dividerKeyTarget(key: string, vertical: boolean, left: number): number | undefined {
+export function dividerKeyTarget(
+  key: string,
+  vertical: boolean,
+  position: number,
+  bounds: { low: number; high: number }
+): number | undefined {
   const [decrease, increase] = vertical ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
-  if (key === decrease) return left - dividerStep
-  if (key === increase) return left + dividerStep
-  if (key === 'Home') return minShare
-  if (key === 'End') return 100 - minShare
+  if (key === decrease) return position - dividerStep
+  if (key === increase) return position + dividerStep
+  if (key === 'Home') return bounds.low
+  if (key === 'End') return bounds.high
   return undefined
 }
 

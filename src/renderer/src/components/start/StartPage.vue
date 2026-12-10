@@ -199,7 +199,7 @@ function moveFocus(event: KeyboardEvent): void {
   <main class="start">
     <header>
       <BrandLogo class="logo" />
-      <h1>{{ t.start.title }}</h1>
+      <h1 class="page-title">{{ t.start.title }}</h1>
       <button
         type="button"
         class="button primary open"
@@ -302,10 +302,6 @@ header {
 
 h1 {
   grid-area: title;
-  margin: 0;
-  font-size: var(--text-display);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
 }
 
 .open {

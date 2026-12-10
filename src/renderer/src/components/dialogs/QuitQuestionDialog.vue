@@ -22,7 +22,7 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
     v-slot="{ close, answer }"
     once
     required
-    class="modal-dialog simple-dialog question-dialog quit-question"
+    class="modal-dialog question-dialog quit-question"
     role="alertdialog"
     aria-labelledby="quit-question-title"
     aria-describedby="quit-question-detail"
@@ -54,16 +54,13 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in styles/dialogs.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog` und `question-dialog` in styles/dialogs.css. */
 .quit-question {
   /* Breiter als 528px: Die drei langen Antworten passen so auf eine Zeile. */
   width: min(640px, calc(100vw - 24px));
 }
 
 /* Bei schmalem Fenster umbrechen statt abschneiden. */
-.actions {
-  flex-wrap: wrap;
-}
 
 .stop {
   margin-inline-end: auto;

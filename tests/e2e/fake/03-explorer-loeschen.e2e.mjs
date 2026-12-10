@@ -177,7 +177,7 @@ nordlicht(({ openProject }) => {
       expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
       await keys(Key.Escape)
       await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md')
-      await row('loeschen-2.md').click()
+      await row('loeschen-2.md').click({ force: true })
       // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
       await keys(Key.Shift, Key.ArrowDown)
       await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', {

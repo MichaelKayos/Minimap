@@ -87,7 +87,14 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Explorer', `${mod}+Shift+E`],
       ['Sessions', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
-      ['Daneben öffnen …', `${mod}+Shift+D`],
+      ['Rechts teilen', `${mod}+Shift+D`],
+      ['Unten teilen', `${mod}+Shift+U`],
+      ['Feld vergrößern oder wiederherstellen', `${mod}+Shift+M`],
+      ['Feld schließen', `${mod}+Shift+W`],
+      ['Feld links', `${mod}+Alt+Left`],
+      ['Feld rechts', `${mod}+Alt+Right`],
+      ['Feld darüber', `${mod}+Alt+Up`],
+      ['Feld darunter', `${mod}+Alt+Down`],
       ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
       ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
@@ -111,15 +118,28 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       'Explorer',
       'Sessions',
       'Nächste Session, die dich braucht',
-      'Daneben öffnen …',
+      'Rechts teilen',
+      'Unten teilen',
+      'Feld vergrößern oder wiederherstellen',
+      'Feld schließen',
+      'Feld links',
+      'Feld rechts',
+      'Feld darüber',
+      'Feld darunter',
       'Aufzeichnung speichern'
     ])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
-    all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(null, 'openBeside')
+    all.find((item) => item.label === 'Rechts teilen')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'splitRight')
+    all.find((item) => item.label === 'Unten teilen')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'splitDown')
+    all.find((item) => item.label === 'Feld rechts')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'paneRight')
+    all.find((item) => item.label === 'Feld schließen')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'closePane')
     all.find((item) => item.label === 'Feature Backlog')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(null, 'features')
   })

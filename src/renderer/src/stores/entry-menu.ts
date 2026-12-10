@@ -20,13 +20,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
    */
   const insertables = shallowReactive(new Map<string, (text: string) => void>())
   /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
-  const insertTargetId = computed(() =>
-    insertTarget(
-      view.splitView,
-      { primary: view.activeId, secondary: view.secondTerminalId },
-      new Set(insertables.keys())
-    )
-  )
+  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys())))
   /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
   function insertText(text: string): boolean {
     const id = insertTargetId.value
@@ -68,14 +62,16 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     canOpenBeside: boolean,
     {
       targets = [path],
-      sessionFiles = []
-    }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+      sessionFiles = [],
+      inPane = false
+    }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
     api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
       canOpenBeside,
+      ...(inPane ? { inPane } : {}),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
@@ -111,10 +107,18 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     return targets
   }
 
-  function entryBesideChosen(path: string): void {
+  /** „Rechts daneben öffnen“ oder „Darunter öffnen“: die Datei im neuen Feld neben dem aktiven. */
+  function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    terminals.showFileBeside(path)
+    terminals.showFileBeside(path, edge)
+  }
+
+  /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
+  function entryActivateChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    void terminals.showFile(path)
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
@@ -124,6 +128,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     following = true
     api.explorer.onInsertChosen(entryInsertChosen)
     api.explorer.onBesideChosen(entryBesideChosen)
+    api.explorer.onActivateChosen(entryActivateChosen)
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
   }
 

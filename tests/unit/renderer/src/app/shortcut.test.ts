@@ -26,8 +26,11 @@ describe.each([
 
     expect(shortcut.titled(view.switchFolder, 'openFolder')).toBe(`${view.switchFolder} (${folder})`)
     expect(shortcut.titled(view.backToGrid, 'backToGrid')).toBe(`${view.backToGrid} (${mod}+Shift+G)`)
-    expect(shortcut.titled(environment.split.openBeside, 'openBeside')).toBe(
-      `${environment.split.openBeside} (${mod}+Shift+D)`
+    expect(shortcut.titled(environment.pane.splitRight, 'splitRight')).toBe(
+      `${environment.pane.splitRight} (${mod}+Shift+D)`
+    )
+    expect(shortcut.titled(environment.pane.splitDown, 'splitDown')).toBe(
+      `${environment.pane.splitDown} (${mod}+Shift+U)`
     )
     expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))).toContain(
       `${mod}+N`

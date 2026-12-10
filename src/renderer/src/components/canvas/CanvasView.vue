@@ -36,9 +36,10 @@ import type {
   CanvasNode as CanvasNodeRecord,
   Side
 } from '../../../../shared/canvas/model'
-import type { PreviewSlot } from '../../../../shared/explorer'
+import type { PaneId } from '../../../../shared/pane'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
+import { canvasSlots } from '../../frame/pane-slots'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
@@ -97,8 +98,9 @@ import CanvasToolbar from './CanvasToolbar.vue'
 
 const props = defineProps<{
   path: string
-  half: PreviewSlot
-  /** Nur die aktive Hälfte reagiert auf die Tastatur. */
+  /** Das Feld, in dem die Canvas steht: seine ID, auch der Slot der Canvas. */
+  pane: PaneId
+  /** Nur das aktive Feld reagiert auf die Tastatur. */
   active: boolean
 }>()
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
@@ -209,7 +211,7 @@ function watchedPaths(): string[] {
   return visiblePaths(flow.value.nodes, viewRect(viewport.value, store.dimensions), MAX_CANVAS_FILES)
 }
 const watchReporter = createWatchReporter((files) =>
-  api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files })
+  api.canvas.watchFiles({ slot: props.pane, canvasPath: props.path, files })
 )
 function sendWatched(force = false): void {
   watchReporter.report(watchedPaths(), force)
@@ -520,11 +522,11 @@ function dragStop(event: DragEvent): void {
 // --- Tasten ---
 /**
  * Gehört die Taste dieser Canvas? Ein Overlay darüber (etwa die Dateisuche) hat
- * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Hälften auch.
+ * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Felder auch.
  */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
-  // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
+  // Nur, wenn der Fokus in diesem Feld liegt oder nirgends (Baum, Teiler, Leisten anderer Felder gehören sich selbst).
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
@@ -635,31 +637,32 @@ function onUnload(): void {
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
-// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
+// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht das Feld.
 useWindowKey(onKeydown, { capture: true })
 onMounted(() => {
   window.addEventListener('beforeunload', onUnload)
-  guards.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
+  guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
-      // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
-      if (update.slot !== props.half || update.path !== props.path) return
+      // Kann noch zur vorigen Canvas gehören oder zu einem anderen Feld.
+      if (update.slot !== props.pane || update.path !== props.path) return
       canvas.receive(update.state)
     }),
     api.canvas.onFiles((update) => {
-      if (update.slot !== props.half) return
+      if (update.slot !== props.pane) return
       files.value = { ...files.value, ...update.files }
     })
   )
-  api.canvas.show({ slot: props.half, path: props.path })
+  canvasSlots.claim(props.pane, confirmLeave)
+  api.canvas.show({ slot: props.pane, path: props.path })
   sendWatched(true)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onUnload)
-  guards.unregisterLeaveGuard(props.half, confirmLeave)
+  guards.unregisterLeaveGuard(props.pane, confirmLeave)
   for (const off of unsubscribe) off()
-  // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
-  api.canvas.show({ slot: props.half })
+  // Nur wer den Slot noch hält, beendet die Beobachtung, nicht die einer neuen Ansicht desselben Feldes (`pane-slots.ts`).
+  if (canvasSlots.release(props.pane, confirmLeave)) api.canvas.show({ slot: props.pane })
   if (watchTimer !== undefined) clearTimeout(watchTimer)
   renderer.close()
   void writeAll().finally(() => canvas.dispose())

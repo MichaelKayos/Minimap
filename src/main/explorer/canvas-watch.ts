@@ -11,7 +11,8 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
-import type { FilePreview, PreviewSlot } from '../../shared/explorer'
+import type { FilePreview } from '../../shared/explorer'
+import type { PaneId } from '../../shared/pane'
 import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
@@ -145,11 +146,14 @@ interface ShownCanvas {
   files?: FilesWatcher
 }
 
-/** Je Fenster und Hälfte läuft höchstens eine Canvas samt Dateien. Sie enden mit dem Fenster. */
+/**
+ * Je Fenster und Feld (Slot) läuft höchstens eine Canvas samt Dateien. Sie
+ * endet, wenn die Oberfläche das Feld ohne Canvas meldet, spätestens mit dem Fenster.
+ */
 class CanvasesOfWindow implements Disposable {
-  readonly slots = new Map<PreviewSlot, ShownCanvas>()
+  readonly slots = new Map<PaneId, ShownCanvas>()
 
-  stop(slot: PreviewSlot): void {
+  stop(slot: PaneId): void {
     const shown = this.slots.get(slot)
     shown?.closeCanvas()
     shown?.files?.close()
@@ -166,13 +170,14 @@ export function createCanvasWatch() {
   const canvases = new WindowPart<CanvasesOfWindow>()
 
   /**
-   * Ab jetzt zeigt diese Hälfte des Fensters die Canvas, ohne `entry` keine. Ihr
-   * Inhalt kommt sofort, danach bei jeder Änderung.
+   * Ab jetzt zeigt dieses Feld des Fensters die Canvas, ohne `entry` keine: Dann
+   * enden Canvas und Dateiknoten des Feldes, etwa weil es schließt. Ihr Inhalt
+   * kommt sofort, danach bei jeder Änderung.
    */
   function showCanvas(
     files: EnvironmentFiles,
     environmentPath: string,
-    slot: PreviewSlot,
+    slot: PaneId,
     entry: string | undefined,
     contents: Page,
     scopeOf: ScopeOf,
@@ -197,13 +202,13 @@ export function createCanvasWatch() {
   }
 
   /**
-   * Ab jetzt hält diese Hälfte die Dateiknoten aktuell, und zwar nur die der
+   * Ab jetzt hält dieses Feld die Dateiknoten aktuell, und zwar nur die der
    * gezeigten Canvas `canvasPath`. Ihr Stand kommt sofort, danach bei jeder Änderung.
    */
   function watchFilesOf(
     files: EnvironmentFiles,
     environmentPath: string,
-    slot: PreviewSlot,
+    slot: PaneId,
     canvasPath: string,
     paths: readonly string[],
     contents: Page,

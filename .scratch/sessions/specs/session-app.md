@@ -119,6 +119,8 @@ Quelle: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) (Variante
 - **Ein Fenster pro Umgebung.**
 - **Keine Tabs.** Mehrere Sessions laufen über das Raster und die Wechsel-Kästchen.
 
+> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; 5.3, 7.2 und 9.1 sind mit 39 angepasst (jede Session und Datei nur in einem Feld), die Rückfragen in 8.2 mit 43 (zurück zum Raster fragt nicht mehr), für die übrigen gilt bis dahin der Text hier.
+
 ### 5.1 Startseite
 
 - Die zuletzt geöffneten Umgebungen erscheinen als **Karten**: Name, Pfad, Zahl der Sessions, Zeitpunkt.
@@ -160,6 +162,7 @@ Von oben nach unten:
 
 - Öffnet ein Fenster eine Umgebung, hängt sich die App an **jede laufende Session mit Ort *Hintergrund*** an (`claude attach <id>`). Neue Sessions sind ohnehin angehängt (Abschnitt 7.1).
 - In der Kachel kann man **nur zusehen, nicht tippen.** Ein Klick öffnet das Vollbild; dort bedient man die Session wie im Terminal.
+- **Mit Feldern** ([Plan](../../app-rahmen/specs/felder.md), app-rahmen/39): Eine Session steht in höchstens einem Feld. Ihr Klick auf eine Kachel öffnet bis app-rahmen/43 weiter das Vollbild; die Anordnung übersteht das Raster erst mit 43.
 - Das Terminal läuft **immer in voller Größe**. Die Kachel zeigt davon nur die unteren Zeilen in kleiner, lesbarer Schrift, rechts abgeschnitten. Beim Wechsel ins Vollbild baut sich nichts neu auf.
 - **Keine Obergrenze** für angehängte Sessions. Ein `claude attach` kostet etwa 135 MB und im Leerlauf keine CPU; die Session selbst kostet etwa 415 MB. Zehn angehängte Sessions brauchen also etwa 1,35 GB zusätzlich. Gemessen in [Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?](../../terminal/issues/02-speicher-beim-anhaengen-messen.md). Wird es später knapp, lässt sich eine Grenze nachrüsten.
 - Hängt eine Session schon woanders (zum Beispiel `claude attach` in iTerm), hängt sich die App trotzdem an.
@@ -192,6 +195,8 @@ Ergänzt beim Bau von [Subagents anzeigen](../issues/21-subagents-anzeigen.md):
 - Die Liste der Kachel ist höchstens dreieinhalb Zeilen hoch und scrollt. Viele Subagents ändern weder Größe noch Inhalt des Terminals. Ohne Transkript steht „–“.
 
 ### 5.4 Vollbild einer Session
+
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
 
 Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
 
@@ -269,7 +274,7 @@ Damit verhalten sich Trennen und „Beenden“ wie bei übernommenen Sessions. B
 | Alt+Klick oder Cmd+Shift+N | öffnet den Dialog |
 
 - Der Dialog erscheint als Fenster über dem Raster. Cmd+Enter startet, Esc bricht ab.
-- Die neue Session öffnet sich **sofort im Vollbild**. Ihre Kachel steht im Raster an der Stelle, die ihr Status vorgibt (Abschnitt 5.2).
+- Die neue Session öffnet sich **sofort im aktiven Feld, ohne Anordnung im Vollbild** ([Plan](../../app-rahmen/specs/felder.md), Abschnitt „Öffnen und Ersetzen“, app-rahmen/39): Sie ersetzt das aktive Feld, hat es ungespeicherte Änderungen, fragt es zuerst. Der Dialog lässt die Anordnung stehen. Ihre Kachel steht im Raster an der Stelle, die ihr Status vorgibt (Abschnitt 5.2).
 
 ### 7.3 Felder
 
@@ -305,6 +310,8 @@ Quellen: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md), [Wie ve
 
 ### 8.2 Vorschau
 
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
+
 | Dateiart | Anzeige |
 |---|---|
 | Code und Text | mit Syntaxfarben (Shiki), direkt bearbeitbar |
@@ -332,7 +339,7 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 - Bei Markdown bleibt „Gerendert“ die Standardansicht und nur zum Lesen. „Quelltext“ ist bearbeitbar. Ungespeicherte Änderungen gehen beim Umschalten nicht verloren, „Gerendert“ zeigt den ungespeicherten Stand.
 - Bearbeitbar ist genau, was die Vorschau ganz als Text erkennt. Nur lesbar bleiben gekürzte große Dateien (Hinweis „… lässt sich nicht bearbeiten“), Dateien ohne Vorschau und Verweise nach außen (jeweils mit ihrem Grund).
 - Solange es ungespeicherte Änderungen gibt, steht ein `*` hinter dem Dateinamen. Es verschwindet nach dem Speichern und auch, wenn man die Änderung von Hand rückgängig macht.
-- **Cmd+S** (Menü „Datei › Speichern“) speichert die Datei der aktiven Hälfte. Eine Session im Vollbild reagiert nicht darauf.
+- **Cmd+S** (Menü „Datei › Speichern“) speichert die Datei des aktiven Feldes. Eine Session im Vollbild reagiert nicht darauf.
 - Geschrieben wird nur eine Datei, deren aufgelöstes Ziel in der Umgebung liegt, mit den Prüfungen des Lesens: kein Verweis nach außen und kein Folgen eines inzwischen umgebogenen Verweises. Fehlt die Datei, legt die App sie an ihrem Pfad neu an, wenn ihr Ordner noch da ist.
 - Zeilenende (LF, CRLF), BOM und ein vorhandener oder fehlender abschließender Zeilenumbruch bleiben erhalten. Das Zeilenende der Datei bestimmt der erste Zeilenumbruch; gemischte Zeilenenden werden dabei vereinheitlicht. Die App schreibt höchstens 1 MB.
 - Schlägt das Speichern fehl, etwa wegen fehlender Rechte, erscheint eine Meldung. Der `*` bleibt, der Text im Editor auch.
@@ -340,12 +347,14 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 
 **Ungespeicherte Änderungen nicht verlieren**
 
-- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie verlässt, mit **Speichern**, **Verwerfen** und **Abbrechen**: Esc, „◀ Raster“, eine andere Datei oder Session in derselben Hälfte (Explorer, Cmd+P, Session-Wechsel), Schließen der Hälfte (✕), „Neue Session“, Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Ohne ungespeicherte Änderungen fragt die App nie.
+- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie aus ihrem Feld nimmt, mit **Speichern**, **Verwerfen** und **Abbrechen**: eine andere Datei oder Session in demselben Feld (Explorer, Cmd+P, Session-Wechsel, Kachel, „Neue Session“), Schließen des Feldes (✕), Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Bei mehreren Dateien einzeln. Ohne ungespeicherte Änderungen fragt die App nie.
+- Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“, „◀ Raster“, Esc) fragt nicht, auch keine Canvas: Die Anordnung bleibt mit allen ungespeicherten Änderungen erhalten, solange das Fenster offen ist, und kommt über „Anordnung öffnen“, eine Kachel oder den Explorer zurück (app-rahmen/43, [Plan der Felder](../../app-rahmen/specs/felder.md), „Zurück zum Raster und ungespeicherte Änderungen“).
+- Zurück und Vor in der Titelzeile stellen ganze Anordnungen wieder her (app-rahmen/44). Gefragt wird nur, wenn eine Datei mit ungespeicherten Änderungen dabei ihr Feld verlässt, weil der Eintrag sie nicht enthält; „Abbrechen“ lässt Anordnung und Verlauf, wie sie waren. Eine Datei, die auch im Eintrag steht, bleibt in ihrem Feld samt Änderungen. Führt der Schritt zu Raster, Liste oder Board, bleibt die Anordnung behalten wie bei Zurück zum Raster und fragt nicht.
 - „Speichern“ speichert und geht dann den Weg. Scheitert das Speichern, bleibt die Datei offen. „Verwerfen“ geht den Weg ohne Schreiben. „Abbrechen“ und Esc im Dialog lassen alles, wie es war.
 - Mehrere geänderte Dateien (geteilte Ansicht, mehrere Fenster) fragt die App einzeln, eine nach der anderen. Mit „Abbrechen“ bei einer bleibt alles offen. Gespeichert wird erst, wenn alle entschieden sind.
 - Beim Wechseln der Umgebung öffnet sich das neue Fenster, bevor das alte fragt. Bricht man dort ab, bleiben beide offen.
 - Zusammenspiel mit der Rückfrage beim Beenden (Abschnitt 9.7): Cmd+Q fragt zuerst nach ungespeicherten Dateien, Fenster für Fenster. Erst wenn alle zugestimmt haben, kommt die Rückfrage zu den laufenden Sessions. Ein „Abbrechen“ in einer der beiden beendet die App nicht.
-- Zieht eine Datei in die andere Hälfte um, etwa weil die erste Hälfte schließt, behält sie ihre Änderungen ohne Rückfrage.
+- Schließt ein anderes Feld, bleibt die Datei in ihrem Feld und behält ihre Änderungen ohne Rückfrage.
 
 **Änderung von außen**
 
@@ -373,6 +382,8 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 
 ### 8.4 Datei an eine Session übergeben
 
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
+
 - Datei aus dem Baum auf das Terminal im Vollbild ziehen: Die App fügt `@relativer/pfad` in die Eingabe ein, **ohne abzuschicken**.
 - Ziehen auf eine Kachel im Raster gibt es nicht.
 
@@ -393,7 +404,7 @@ Ergänzt beim Bau von [Ordner aufs Terminal ziehen](../../dateien/issues/07-ordn
 Ergänzt beim Bau von [Rechtsklick: In Session einfügen](../../dateien/issues/08-rechtsklick-in-session-einfuegen.md):
 
 - Das Rechtsklick-Menü einer Datei oder eines Ordners hat „In Session einfügen“. Es fügt denselben Text ein wie das Ziehen, mit Leerzeichen dahinter und ohne abzuschicken, und gibt dem Terminal die Tastatur. Schreibweise, Anführungszeichen und Namensregeln sind dieselben wie beim Ziehen.
-- Ziel ist das bedienbare Terminal im Vollbild, bei geteilter Ansicht das der aktiven Hälfte. Ohne ein solches ist der Eintrag ausgegraut: im Raster, bei einer Datei-Vorschau, in der Leseansicht, solange `claude attach` noch nicht läuft und wenn die aktive Hälfte eine Datei zeigt. Ebenso bei allem, was sich nicht ziehen lässt.
+- Ziel ist das bedienbare Terminal im Vollbild, bei geteilter Ansicht das des aktiven Feldes. Ohne ein solches ist der Eintrag ausgegraut: im Raster, bei einer Datei-Vorschau, in der Leseansicht, solange `claude attach` noch nicht läuft und wenn das aktive Feld eine Datei zeigt. Ebenso bei allem, was sich nicht ziehen lässt.
 - Das Menü sagt nur, was gewählt wurde: den Pfad. Der Text kommt aus dem Fenster. Ist das Terminal beim Wählen nicht mehr bedienbar, etwa weil das Menü lange offen war, fügt die App nichts ein und meldet nichts.
 
 ### 8.5 Suche nach Dateinamen
@@ -425,10 +436,10 @@ Quelle: [Regeln für fremde, laufende Sessions](../issues/03-uebernahme-regeln.m
 
 | Ort | Wirkung |
 |---|---|
-| *App* | springt ins Vollbild der offenen Session |
-| *Hintergrund* | springt ins Vollbild; die App hängt sich beim Öffnen der Umgebung ohnehin an (Abschnitt 5.3). Ist sie noch nicht angehängt, sofort `claude attach <id>`, ohne Zwischendialog |
-| *Terminal* | Leseansicht mit Knopf „Übernehmen“ |
-| *nirgends* | Leseansicht mit Knopf „Fortsetzen“ |
+| *App* | springt ins Vollbild der offenen Session; steht sie schon in einem Feld, wird dieses aktiv, sonst ersetzt sie das aktive Feld, ohne Anordnung steht sie im Vollbild (app-rahmen/39, [Plan](../../app-rahmen/specs/felder.md)) |
+| *Hintergrund* | springt ins Vollbild, im aktiven Feld wie bei *App*; die App hängt sich beim Öffnen der Umgebung ohnehin an (Abschnitt 5.3). Ist sie noch nicht angehängt, sofort `claude attach <id>`, ohne Zwischendialog |
+| *Terminal* | Leseansicht mit Knopf „Übernehmen“, im aktiven Feld wie bei *App* |
+| *nirgends* | Leseansicht mit Knopf „Fortsetzen“, im aktiven Feld wie bei *App* |
 
 ### 9.2 Übernehmen (Ort *Terminal*)
 
@@ -506,8 +517,12 @@ Ergänzt beim Bau von [Umbenennen](../issues/20-umbenennen.md):
 | Cmd+Shift+N | Dialog „Neue Session“ |
 | Cmd+Enter / Esc | im Dialog: starten / abbrechen |
 | Cmd+P | Suche nach Dateinamen |
-| Cmd+S | Datei der aktiven Hälfte speichern (Abschnitt 8.2) |
-| Esc | zurück zum Raster (aus der Dateivorschau; im Vollbild geht Esc an die Session) |
+| Cmd+S | Datei des aktiven Feldes speichern (Abschnitt 8.2) |
+| Cmd+Shift+D / Cmd+Shift+U | aktives Feld rechts / unten teilen (Gehe zu; Windows und Linux Strg+Umschalt statt Cmd+Shift) |
+| Cmd+Alt+Pfeil (Windows, Linux: Strg+Alt+Pfeil) | Nachbarfeld in Pfeilrichtung aktiv machen, auch aus einem Terminal |
+| Cmd+Shift+W | aktives Feld schließen, mit Rückfrage bei ungespeicherten Änderungen; Cmd+W schließt weiter das Fenster |
+| Cmd+Shift+M | aktives Feld vorübergehend vergrößern und zurück |
+| Esc | zurück zum Raster (aus der Dateivorschau und der Leseansicht, ohne Rückfrage; ein vergrößertes Feld stellt es zuerst wieder her; Esc schließt nie ein Feld; im Terminal geht Esc an die Session) |
 | Cmd+Q | App beenden (Abschnitt 9.7) |
 
 Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform“.

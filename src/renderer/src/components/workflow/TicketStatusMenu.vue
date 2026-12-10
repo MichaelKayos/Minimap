@@ -203,7 +203,7 @@ watch(
   flex-direction: column;
 }
 
-/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
+/* Der Rest des Eintrags steht für beide Menüs in styles/buttons.css (`.menu-item`). */
 .menu-item {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);

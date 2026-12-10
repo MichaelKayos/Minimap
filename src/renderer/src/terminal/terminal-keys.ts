@@ -73,15 +73,33 @@ const PASTE_IMAGE = { win32: '\u001bv', linux: '\u0016' } as const
  *
  * Nie angefasst: AltGr und Strg+Alt (auf deutscher Tastatur `@ { } [ ] \ | ~ €`),
  * Akzent-Tasten und Eingaben eines Eingabe-Editors. Jede Strg-Regel verlangt
- * darum `!altKey`.
+ * darum `!altKey`. Die einzige Ausnahme sind Strg+Alt+Pfeiltasten: Sie sind kein
+ * Zeichen und wechseln das Feld (app-rahmen/41), also gehören sie dem Menü.
  */
 export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAction {
+  if (event.type === 'keydown' && switchesPane(event)) return { kind: 'menu' }
   if (event.type !== 'keydown' || untouched(event)) return PASS
   if (event.ctrlKey && !event.altKey) return ctrlActionOf(event, hasSelection)
   if (event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.altKey) {
     return { kind: 'send', data: NEW_LINE }
   }
   return PASS
+}
+
+/**
+ * Strg+Alt+Pfeil wählt das Nachbarfeld. Vor `untouched` geprüft, denn unter
+ * Windows meldet Chromium Strg+Alt auch als AltGr (`altGraph`); ein Pfeil ist
+ * aber nie ein AltGr-Zeichen. Mit Umschalt oder Cmd ist es eine andere Taste.
+ */
+function switchesPane(event: KeyInput): boolean {
+  return (
+    event.ctrlKey &&
+    event.altKey &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.isComposing &&
+    event.key.startsWith('Arrow')
+  )
 }
 
 /** Eingabe-Editor, Akzent-Taste, AltGr und Cmd bleiben bei xterm.js. */

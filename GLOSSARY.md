@@ -156,6 +156,14 @@ _English_: setup session
 Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es sie, gilt die Umgebung als eingerichtet, und der Hinweis „Projekt einrichten …“ erscheint nicht. Sie hält je betrachteter Datei Vorlage, Vorlagen-Fassung, Herkunft, Modus (`file`, `section`, `skipped`) und das Kennzeichen des Geschriebenen, für eine spätere Aktualisierung. Format in `docs/agents/issue-tracker.md`.
 _Avoid_: Setup-Datei, Marker
 
+**Feld** (_English_: Pane):
+Ein Teil des Hauptbereichs mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px; ihre Zahl ist nicht begrenzt, reicht der Platz nicht, rollt der Hauptbereich. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
+_Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im Raster), View, Pane im Deutschen
+
+**Anordnung** (_English_: Layout):
+Alle Felder des Hauptbereichs mit ihren Teilungen neben- und untereinander und dem aktiven Feld. Mit einem Feld ist sie das Vollbild. Minimap merkt sie sich je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
+_Avoid_: Split, geteilte Ansicht, Layout im Deutschen
+
 **Titelzeile**:
 Die oberste Zeile jedes Fensters (40 px), die Minimap selbst zeichnet, statt Titelleiste und Menüleiste des Systems: Menü (☰, nicht unter macOS), Knopf der Seitenleiste, Zurück und Vor, Umschalter des Ordners, „Projekt einrichten …“, Datei suchen und die Fensterknöpfe des Systems (`titleBarOverlay`; unter macOS die Ampel). Freie Stellen sind Ziehfläche. Entscheidung in ADR 0012, im Code `TitleBar.vue`.
 _Avoid_: Kopfzeile (so hieß die frühere Leiste der Umgebung), Header, Titelleiste (die des Systems)

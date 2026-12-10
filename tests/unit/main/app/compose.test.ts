@@ -18,6 +18,7 @@ import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
 import type { ClaudeData } from '@src/main/ports/claude-data'
 import type { GitFiles } from '@src/main/ports/git-files'
+import { fakeGitCli } from '@tests/fakes/git-cli'
 import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
 import type { Page } from '@src/main/ports/page'
 import type { PtyPort } from '@src/main/ports/pty'
@@ -225,6 +226,7 @@ function parts(id: PlatformId = 'linux') {
     files: memoryFiles({}),
     watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles,
+    gitCli: fakeGitCli(),
     cli: fakeCli(),
     appData: createAppData,
     windows: fakeWindows,
@@ -605,16 +607,17 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     two.dispose()
   })
 
-  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche und Branch baut jeder Zusammenbau selbst (technik/177)', async () => {
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche, Branch und Checkout baut jeder Zusammenbau selbst (technik/177)', async () => {
     const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
     const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
       for (const spy of used) spy.mockClear()
       const page = { id: 7 }
       shell.send(explorer.showFolders.channel, page, [])
-      shell.send(preview.show.channel, page, { slot: 'primary' })
-      shell.send(canvas.show.channel, page, { slot: 'primary' })
+      shell.send(preview.show.channel, page, { slot: 'p1' })
+      shell.send(canvas.show.channel, page, { slot: 'p1' })
       shell.send(search.stop.channel, page)
       shell.send(git.watchBranch.channel, page)
+      shell.send(git.watchCheckout.channel, page)
       return new Set(used.flatMap((spy) => spy.mock.contexts))
     }
     const first = fakeShell()
@@ -626,9 +629,9 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     const partsOne = partsOf(first)
     const partsTwo = partsOf(second)
 
-    // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche, Branch.
-    expect(partsOne.size).toBe(5)
-    expect(partsTwo.size).toBe(5)
+    // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche, Branch, Checkout.
+    expect(partsOne.size).toBe(6)
+    expect(partsTwo.size).toBe(6)
     expect([...partsOne].filter((part) => partsTwo.has(part))).toEqual([])
     for (const spy of used) spy.mockRestore()
     one.dispose()

@@ -128,7 +128,6 @@ const canLink = computed(() => state.value?.kind === 'offer')
 .ticket-link:focus-visible,
 .link-offer:focus-visible,
 .link-action:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 

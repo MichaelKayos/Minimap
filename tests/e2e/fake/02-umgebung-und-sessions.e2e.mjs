@@ -108,11 +108,12 @@ nordlicht(({ openProject, start, startPage }) => {
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
 
-      await explorerRow('README.md').click()
+      // Eine Datei im Feld ist ausgegraut (aria-disabled): Playwright klickt sie nur mit `force`, die Maus kann es (app-rahmen/39).
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
       await toggle().click()
-      await explorerRow('README.md').click()
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 
@@ -212,12 +213,17 @@ nordlicht(({ openProject, start, startPage }) => {
       await find('button.title', listEntry(sessionTitles.finished)).click()
       await expect(find(`h1=${sessionTitles.finished}`)).toBeVisible()
       // Der Hauptprozess liest `agents.json` nur alle 2 s; ein wiederverwendetes Fenster kennt noch den alten Stand.
+      // Das Fenster hängt sich gleich selbst an (stores/terminals.ts, syncWithSessions): Dann heißt der Ort `app`.
+      // Für die Rückfrage zählt beides (shared/session.ts, runsInBackground).
       await waitUntil(
         () =>
           inPage(
             async (id) =>
               (await window.minimap.sessions.list()).sessions.some(
-                (session) => session.id === id && session.status === 'running' && session.location === 'background'
+                (session) =>
+                  session.id === id &&
+                  session.status === 'running' &&
+                  (session.location === 'background' || session.location === 'app')
               ),
             sessionId
           ),

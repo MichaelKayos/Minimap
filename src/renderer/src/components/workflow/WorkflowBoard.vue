@@ -160,13 +160,13 @@ useWindowKey(onKeydown)
 </script>
 
 <template>
-  <section ref="page" class="workflow-page board-page" aria-labelledby="board-title">
+  <section ref="page" class="page board-page" aria-labelledby="board-title">
     <header>
       <!-- Aus einem Epic geöffnet, führt „zurück“ ins Epic; sonst ins Feature Backlog (workflow-board/49). -->
       <button
         v-if="workflow.backEpic"
         type="button"
-        class="button quiet back"
+        class="button quiet back back-link"
         :title="t.workflow.board.backToEpic(workflow.backEpic.title)"
         @click="workflow.showEpic(workflow.backEpic.id)"
       >
@@ -175,7 +175,7 @@ useWindowKey(onKeydown)
       <button
         v-else
         type="button"
-        class="button quiet back"
+        class="button quiet back back-link"
         :title="t.workflow.board.backTitle"
         @click="workflow.showFeatures()"
       >
@@ -237,13 +237,7 @@ useWindowKey(onKeydown)
   padding-bottom: 10px;
 }
 
-.board-page > header > .back {
-  min-height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-}
-
-/* Hinweise: eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.notice` in WorkflowView. */
+/* Hinweise: eingerückt wie Kopf und Spalten; schlägt die allgemeine Regel für `.page .notice` in styles/pages.css. */
 .board-page .board-notice {
   margin: 0 var(--page-x) 12px;
 }

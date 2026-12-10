@@ -1,0 +1,64 @@
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}

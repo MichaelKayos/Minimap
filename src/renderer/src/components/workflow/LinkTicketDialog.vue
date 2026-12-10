@@ -80,7 +80,7 @@ function linkFirst(): void {
 </template>
 
 <style scoped>
-/* Das Feld selbst wie alle in Workflow-Dialogen (WorkflowView.vue), hier volle Breite. */
+/* Das Feld selbst wie alle (styles/fields.css), hier volle Breite. */
 .filter {
   width: 100%;
 }
@@ -128,7 +128,6 @@ ul {
 }
 
 .pick:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

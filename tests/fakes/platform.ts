@@ -151,6 +151,10 @@ export const platform: HostPlatform = {
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
   // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
+  // Ohne git: Die Statusleiste zeigt im E2E nur den Branch (ADR 0017).
+  async runGit() {
+    return { reason: 'missing' }
+  },
   claudeInstallCommand: isWindows
     ? 'irm https://claude.ai/install.ps1 | iex'
     : 'curl -fsSL https://claude.ai/install.sh | bash'

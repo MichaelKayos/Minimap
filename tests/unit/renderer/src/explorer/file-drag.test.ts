@@ -6,6 +6,7 @@ import {
   isEdgeDrag,
   isFileDrag,
   startFileDrag,
+  startPaneDrag,
   startSessionDrag,
   terminalTakesDrop
 } from '@src/renderer/src/explorer/file-drag'
@@ -137,5 +138,25 @@ describe('Was das Terminal annehmen darf', () => {
   it('nimmt Fremdes und nichts nicht an', () => {
     expect(terminalTakesDrop(running, transfer({ 'text/plain': 'x' }))).toBe(false)
     expect(terminalTakesDrop(running, null)).toBe(false)
+  })
+})
+
+describe('Feld an der Kopfzeile ziehen (app-rahmen/40)', () => {
+  it('gibt beim Loslassen das Feld zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
+    const data = transfer()
+    startPaneDrag(data, 'p3')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ pane: 'p3' })
+    expect(droppedPath(data)).toBeUndefined()
+    expect(droppedMention(data)).toBeUndefined()
+  })
+
+  it('nimmt kein Feld von außen an, auch mit gleichem Typ, und keinen älteren Zug', () => {
+    expect(droppedTarget(transfer({ 'application/x-minimap-pane': 'erfunden' }))).toBeUndefined()
+    const stale = transfer()
+    startPaneDrag(stale, 'p1')
+    startPaneDrag(transfer(), 'p2')
+    expect(droppedTarget(stale)).toBeUndefined()
   })
 })

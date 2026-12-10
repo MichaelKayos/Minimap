@@ -4,7 +4,7 @@
  */
 import type { AppFiles, SystemHost } from '../../host'
 import type { AutoSave, CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
-import type { BranchWatch } from '../../git'
+import type { BranchWatch, GitCheckoutWatch } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
@@ -13,6 +13,7 @@ import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
+import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
@@ -22,7 +23,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { SidebarCollapsed, SidebarTabs, SidebarWidth } from '../../sidebar'
 import type { BacklogSections, Board, BoardPreferencesStore } from '../../workflow'
-import type { Leave } from '../../windows'
+import type { LayoutStore, Leave } from '../../windows'
 import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -56,6 +57,8 @@ export interface RouteDependencies {
   sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log' | 'quit'>
   windows: AppWindowShell
   gitFiles: GitFiles
+  /** `git` für den Zustand des Checkouts (ADR 0017). */
+  gitCli: GitCli
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -73,6 +76,7 @@ export interface RouteDependencies {
   canvases: CanvasWatch
   searches: FileSearch
   branches: BranchWatch
+  checkouts: GitCheckoutWatch
   system: SystemHost
   /** Kontextmenüs (Port `MenuHost`, technik/169). */
   menus: MenuHost
@@ -86,6 +90,8 @@ export interface RouteDependencies {
   sidebarWidth: SidebarWidth
   sidebarCollapsed: SidebarCollapsed
   sidebarTabs: SidebarTabs
+  /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
+  layouts: LayoutStore
   backlog: BacklogSections
   preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */
@@ -106,6 +112,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     terminals,
     sessions,
     gitFiles,
+    gitCli,
     files,
     watcher,
     registry,
@@ -136,7 +143,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         explorers: parts.explorers,
         log
       }),
-      routeGit(router, gitFiles, registry, scopeOf, parts.branches),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts),
       routePreview(router, {
         host,
         files,

@@ -10,4 +10,4 @@ export function handlesEscape(event: { key: string; defaultPrevented: boolean },
 }
 
 /** In der geteilten Ansicht schließt Esc nur diese Hälfte, sonst geht es zurück. */
-export const leaveKind = (closesHalf: boolean): 'back' | 'close' => (closesHalf ? 'close' : 'back')
+export const leaveKind = (closesPane: boolean): 'back' | 'close' => (closesPane ? 'close' : 'back')

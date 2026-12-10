@@ -28,6 +28,8 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
   sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },
   sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() },
+  layouts: { remembered: vi.fn(), writer: vi.fn() },
+  files: { kind: vi.fn() },
   log,
   startReport: { rendered: vi.fn() }
 })

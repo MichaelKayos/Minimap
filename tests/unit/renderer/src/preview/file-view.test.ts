@@ -209,10 +209,10 @@ describe('clampSelection', () => {
 
 describe('isOwnUpdate und savesOnRequest', () => {
   it('nimmt nur Stände der eigenen Hälfte und Datei', () => {
-    const own = { half: 'primary', path: 'a.txt' }
-    expect(isOwnUpdate({ slot: 'primary', path: 'a.txt' }, own)).toBe(true)
-    expect(isOwnUpdate({ slot: 'secondary', path: 'a.txt' }, own)).toBe(false)
-    expect(isOwnUpdate({ slot: 'primary', path: 'b.txt' }, own)).toBe(false)
+    const own = { pane: 'p1', path: 'a.txt' }
+    expect(isOwnUpdate({ slot: 'p1', path: 'a.txt' }, own)).toBe(true)
+    expect(isOwnUpdate({ slot: 'p2', path: 'a.txt' }, own)).toBe(false)
+    expect(isOwnUpdate({ slot: 'p1', path: 'b.txt' }, own)).toBe(false)
   })
 
   it('speichert auf Cmd+S nur aktiv und bearbeitbar', () => {

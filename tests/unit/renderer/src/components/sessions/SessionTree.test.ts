@@ -66,7 +66,7 @@ describe('SessionTree', () => {
   it('zeigt das Suchfeld mit Tastenkürzel und beim Laden keinen Baum', async () => {
     const html = await render()
     expect(html).toMatch(
-      /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
+      /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
     )
     expect(attributesOf(html, 'type="search"')).toEqual({
       value: '',
@@ -78,7 +78,9 @@ describe('SessionTree', () => {
       autocomplete: 'off',
       spellcheck: 'false'
     })
-    expect(html).toContain('<kbd aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>')
+    expect(html).toContain(
+      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>'
+    )
     expect(html).not.toContain('role="tree"')
     expect(html).not.toContain('class="empty"')
   })
@@ -199,6 +201,25 @@ describe('SessionTree', () => {
     expect(html).not.toContain('role="tooltip"')
     expect(html).not.toContain('role="alert"')
     expect(html).toMatch(/<\/li> <\/ul> <\/div> <\/div>$/)
+  })
+
+  it('zeigt Sessions in einer anderen App unter „In anderer App“ nach „Ohne Ticket“', async () => {
+    useSessionsStore().sessions = [
+      session('app', { location: 'terminal', hostApp: 'desktop' }),
+      session('c', { status: 'free' })
+    ]
+    const html = await render()
+    const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
+    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app'])
+    expect(attributesOf(html, 'data-key="f:hosted"')).toMatchObject({
+      class: 'kind-hosted row',
+      'aria-level': '1',
+      'aria-posinset': '2',
+      'aria-label': 'In anderer App'
+    })
+    expect(rowHtml(html, 'data-key="f:hosted"')).toContain(
+      '<span class="title" title="In anderer App">In anderer App</span> </li>'
+    )
   })
 
   it('setzt ohne aktuelle Session den Tabindex auf die erste Zeile', async () => {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canOpenBeside,
   ancestorKeys,
   carriedKeys,
   firstSession,
   highlight,
+  HOSTED_KEY,
   LOOSE_KEY,
   matches,
   RECENT_ENDED_MS,
@@ -35,7 +37,13 @@ const ticket = (number: string, feature: string, sessions: string[], title = `Ti
 const titleOf = (s: TestSession): string => s.title ?? `Session ${s.id}`
 
 const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] =>
-  sessionTree<TestSession>({ sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input }, 'Ohne Ticket')
+  sessionTree<TestSession>(
+    { sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input },
+    {
+      loose: 'Ohne Ticket',
+      hosted: 'In anderer App'
+    }
+  )
 
 /** Eine kompakte Darstellung: Art und Schlüssel, eingerückt nach Ebene. */
 const outline = (nodes: readonly TreeNode<TestSession>[], depth = 0): string[] =>
@@ -88,6 +96,66 @@ describe('Gruppen im Session-Baum', () => {
     expect(tree[1]).toMatchObject({ kind: 'loose', key: LOOSE_KEY, title: 'Ohne Ticket' })
     expect(LOOSE_KEY).toBe('f:loose')
     expect(sessionKeys(tree[1]!.children)).toEqual(['s:lose'])
+  })
+
+  it('Sessions ohne Ticket in einer anderen App stehen unter „In anderer App“ nach „Ohne Ticket“', () => {
+    const tree = build({
+      sessions: [session('app', { hostApp: 'desktop' }), session('lose'), session('code', { hostApp: 'vscode' })],
+      features
+    })
+    expect(tree.map((node) => node.kind)).toEqual(['loose', 'hosted'])
+    expect(tree[1]).toMatchObject({ kind: 'hosted', key: HOSTED_KEY, title: 'In anderer App' })
+    expect(sessionKeys(tree[0]!.children)).toEqual(['s:lose'])
+    expect(sessionKeys(tree[1]!.children)).toEqual(['s:app', 's:code'])
+  })
+
+  it('nur Sessions in einer anderen App: kein leeres „Ohne Ticket“', () => {
+    const tree = build({ sessions: [session('app', { hostApp: 'desktop' })] })
+    expect(outline(tree)).toEqual(['hosted:f:hosted', '  session:s:app'])
+  })
+
+  it('eine Session in einer anderen App mit Ticket bleibt beim Ticket', () => {
+    const tree = build({
+      sessions: [session('s1', { hostApp: 'desktop' })],
+      tickets: [ticket('1', 'a', ['s1'])],
+      features
+    })
+    expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:s1'])
+  })
+
+  it('es zählt die oberste Session: Nachkommen bleiben unter ihr', () => {
+    const tree = build({
+      sessions: [
+        session('lose'),
+        session('kind', { hostApp: 'desktop', startedFrom: 'lose' }),
+        session('app', { hostApp: 'desktop' }),
+        session('enkel', { startedFrom: 'app' })
+      ]
+    })
+    expect(outline(tree)).toEqual([
+      'loose:f:loose',
+      '  session:s:lose',
+      '    session:s:kind',
+      'hosted:f:hosted',
+      '  session:s:app',
+      '    session:s:enkel'
+    ])
+  })
+
+  it('beendet, ohne andere App, steht sie wieder unter „Ohne Ticket“', () => {
+    const tree = build({ sessions: [session('app', { status: 'ended', lastActivity: NOW - 1000 })] })
+    expect(outline(tree)).toEqual(['loose:f:loose', '  fold:fold:f:loose', '    session:s:app'])
+  })
+
+  it('„In anderer App“ zeigt „braucht dich“ und faltet Beendete unter eigenem Schlüssel', () => {
+    const tree = build({
+      sessions: [
+        session('wartet', { hostApp: 'desktop', status: 'needs-you' }),
+        session('fertig', { hostApp: 'vscode', status: 'ended' })
+      ]
+    })
+    expect(tree[0]).toMatchObject({ kind: 'hosted', needsYou: true })
+    expect(ancestorKeys(tree, 's:fertig')).toEqual([HOSTED_KEY, `fold:${HOSTED_KEY}`])
   })
 
   it('ohne Sessions gibt es keinen Baum', () => {
@@ -665,5 +733,13 @@ describe('Neue IDs (Fortsetzen, /bg)', () => {
     expect(carriedKeys(new Set(['s:alt', 'f:loose']), renamed)).toEqual(new Set(['s:neu', 'f:loose']))
     expect(carriedKeys(new Set(['f:loose']), renamed)).toBeUndefined()
     expect(carriedKeys(new Set(), renamed)).toBeUndefined()
+  })
+})
+
+describe('canOpenBeside (app-rahmen/39)', () => {
+  it('„Daneben öffnen“ geht nur für eine Session, die sich öffnen lässt und in keinem Feld steht', () => {
+    expect(canOpenBeside({ openable: true, inField: false })).toBe(true)
+    expect(canOpenBeside({ openable: true, inField: true })).toBe(false)
+    expect(canOpenBeside({ openable: false, inField: false })).toBe(false)
   })
 })

@@ -6,6 +6,7 @@ import { event, message, request, schemaOf } from './define'
 import { filePreview, previewSlot, unavailableReason } from './preview'
 import { fileProblemFields, path } from './values'
 
+/** Das Feld, in dem die Canvas steht. */
 const slot = previewSlot
 
 /** Ein Dateiknoten: `path` ist sein Ziel relativ zur Umgebung (Vault-Wurzel plus Pfad im Knoten). */
@@ -39,7 +40,7 @@ const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.strin
 
 export const canvas = {
   /**
-   * Die Canvas in einer Hälfte, relativ zur Umgebung, ohne `path` keine. Ihr
+   * Die Canvas in einem Feld, relativ zur Umgebung, ohne `path` keine. Ihr
    * Inhalt kommt über `update`, danach bei jeder Änderung. Ohne `path` endet
    * auch die Beobachtung ihrer Dateiknoten.
    */
