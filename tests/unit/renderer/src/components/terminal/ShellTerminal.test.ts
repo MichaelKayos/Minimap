@@ -18,6 +18,7 @@ const xterm = vi.hoisted(() => ({
     pasted: string[]
     keyHandler: ((event: KeyboardEvent) => boolean) | undefined
     element: HTMLElement | undefined
+    drawn(): void
   }[]
 }))
 

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content } from '../../../../../src/renderer/src/shell/layout'
@@ -86,16 +84,15 @@ describe('Shells des Fensters (terminal/42)', () => {
 })
 
 describe('Wohin Shells reichen (terminal/42, Entscheidung 12)', () => {
-  const root = join(import.meta.dirname, '../../../../../src/renderer/src')
-  const sources = (folder: string): string[] =>
-    readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(folder, entry.name)
-      if (entry.isDirectory()) return sources(path)
-      return /\.(ts|vue)$/.test(entry.name) ? [path] : []
-    })
-  const readers = sources(root)
-    .filter((path) => /from '(\.\.?\/)+(stores\/)?shells'/.test(readFileSync(path, 'utf8')))
-    .map((path) => relative(root, path).replaceAll('\\', '/'))
+  /** Jede Quelle der Oberfläche als Text, nach Pfad unter `src/renderer/src/`. */
+  const files = import.meta.glob<string>('../../../../../src/renderer/src/**/*.{ts,vue}', {
+    query: '?raw',
+    import: 'default',
+    eager: true
+  })
+  const readers = Object.entries(files)
+    .filter(([, text]) => /from '(\.\.?\/)+(stores\/)?shells'/.test(text))
+    .map(([path]) => path.replace(/^.*src\/renderer\/src\//, ''))
     .sort()
 
   it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells: keine Zähler, Filter, Benachrichtigung, Kosten, kein Canvas und kein Session-Baum', () => {
