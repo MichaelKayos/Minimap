@@ -5,7 +5,8 @@
  * Das Lesen aus Agent SDK, Transkripten und Abfrage und der Zwischenspeicher
  * mit seiner Zeitmessung stehen in `src/main/sessions/session-list.ts`.
  */
-import { cwdMatches, type PathPlatform } from '../path-containment'
+import { inEnvironment } from '../git/worktrees'
+import type { PathPlatform } from '../path-containment'
 import {
   sessionStatuses,
   type Origin,
@@ -45,15 +46,19 @@ function unrecorded(all: readonly ListedSession[], background: readonly [string,
 /**
  * Die Sessions im Ordner der Umgebung: die des SDK und die laufenden im
  * Hintergrund ohne Transkript (`background`, aus der Abfrage). Der Ordner
- * passt nach `cwdMatches` für `platform`.
+ * passt nach `cwdMatches` für `platform`, oder er liegt in einem der Worktrees
+ * der Umgebung (`roots`, `inEnvironment`), wo diese auch liegen.
  */
 export function sessionsInside(
   environmentPath: string,
   all: readonly ListedSession[],
   background: readonly [string, ListedDetails][],
-  platform: PathPlatform
+  platform: PathPlatform,
+  roots: readonly string[] = []
 ): ListedSession[] {
-  return [...all, ...unrecorded(all, background)].filter((info) => cwdMatches(environmentPath, info.cwd, platform))
+  return [...all, ...unrecorded(all, background)].filter((info) =>
+    inEnvironment(environmentPath, info.cwd, roots, platform)
+  )
 }
 
 /** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */

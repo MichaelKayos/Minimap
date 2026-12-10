@@ -1,0 +1,145 @@
+/**
+ * Was Minimap aus den Worktrees eines Repos ableitet (worktree-management/08,
+ * Spec „Besitzer“ und „Anzeige und Verwaltung“): ob die Umgebung der
+ * Hauptordner ist, zu welchem Worktree eine Session gehört, wem ein Worktree
+ * gehört und sein Zustand als Wort. Reine Funktionen; Fälle in
+ * `fixtures/git/worktrees.json`.
+ */
+import { cwdMatches, type PathPlatform } from '../path-containment'
+import type { WorktreeEntry } from './worktree-output'
+
+/** Wem ein Worktree gehört (Q2, Q8): einem Ticket, einem Feature oder keinem (freie Session). */
+export type WorktreeOwner =
+  | { kind: 'ticket'; feature: string; number: string }
+  | { kind: 'feature'; feature: string }
+  | { kind: 'none' }
+
+/**
+ * Der Zustand als Wort (Q11). `missing`: Der Ordner fehlt, auch wenn Git den
+ * Eintrag noch führt (ein gesperrter Worktree ohne Ordner ist nicht `prunable`).
+ */
+export type WorktreeState =
+  | { kind: 'clean' }
+  | { kind: 'dirty' }
+  | { kind: 'ahead'; commits: number }
+  | { kind: 'merged' }
+  | { kind: 'missing' }
+
+/** Was über einen Worktree feststeht, aus Ordner, `git status` und `git rev-list --count`. */
+export interface WorktreeFacts {
+  /** Gibt es den Ordner? */
+  folder: boolean
+  /** Einträge aus `git status` (Änderungen und Konflikte); `null`: Git sagte nichts Lesbares. */
+  changes: number | null
+  /** Commits des Branches, die der Basis fehlen; `null` ohne Branch, ohne Basis oder bei einem Fehler. */
+  ahead: number | null
+  /** War der Branch schon einmal voraus? Gemerkt im Benutzerdatenordner, Git weiß es nicht. */
+  hadCommits: boolean
+}
+
+const PREFIX = 'minimap/'
+const FREE_SESSION = /^session-[^/]+$/
+const FEATURE = /^[^/]+$/
+const TICKET = /^(\d+)(?:-[^/]+)?$/
+
+/** Gleicher Ordner nach den Regeln von `cwdMatches`, in beide Richtungen. */
+const sameFolder = (a: string, b: string, platform: PathPlatform): boolean =>
+  cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
+
+/**
+ * Die verknüpften Worktrees, wenn die Umgebung der Hauptordner des Repos ist,
+ * also der erste Eintrag von `git worktree list`. Sonst `undefined`: In einem
+ * Unterordner des Repos oder in einem Worktree selbst gibt `rev-parse` auch
+ * „present“, die Sessions der anderen Ordner gehören dort aber nicht hin.
+ * Nackte Einträge zählen nicht.
+ */
+export function linkedWorktrees(
+  entries: readonly WorktreeEntry[],
+  environmentPath: string,
+  platform: PathPlatform
+): WorktreeEntry[] | undefined {
+  const [main, ...linked] = entries
+  if (!main || main.bare || !sameFolder(main.path, environmentPath, platform)) return undefined
+  return linked.filter((entry) => !entry.bare)
+}
+
+/**
+ * Der Worktree, in dem `cwd` liegt; bei verschachtelten der innerste, so
+ * gehört eine Session in `<Ordner>/.claude/worktrees/x` zu `x`, nicht zum
+ * Hauptordner. `undefined`: in keinem.
+ */
+export function worktreeRootOf(cwd: string, roots: readonly string[], platform: PathPlatform): string | undefined {
+  let found: string | undefined
+  for (const root of roots) {
+    if (!cwdMatches(root, cwd, platform)) continue
+    if (found === undefined || cwdMatches(found, root, platform)) found = root
+  }
+  return found
+}
+
+/**
+ * Der Besitzer aus dem Branch-Namen (Q8): `minimap/<feature>/<nn-slug>` ein
+ * Ticket, `minimap/<feature>` ein Feature, `minimap/session-<kurz>` keiner.
+ * `undefined`: nicht abzuleiten (fremder Branch, ohne Branch); dann gilt, was
+ * Minimap im Benutzerdatenordner gemerkt hat.
+ */
+export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined {
+  if (!branch?.startsWith(PREFIX)) return undefined
+  const rest = branch.slice(PREFIX.length)
+  if (FREE_SESSION.test(rest)) return { kind: 'none' }
+  if (FEATURE.test(rest)) return { kind: 'feature', feature: rest }
+  const [feature, ticket, ...deeper] = rest.split('/')
+  const number = TICKET.exec(ticket ?? '')?.[1]
+  if (!feature || number === undefined || deeper.length > 0) return undefined
+  return { kind: 'ticket', feature, number }
+}
+
+/**
+ * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), ungespeicherte
+ * Änderungen, n Commits voraus, zusammengeführt, sauber. `null`, wenn Git
+ * nichts Lesbares sagte: Ein Fehler ist nie „sauber“.
+ *
+ * Zusammengeführt heißt: keine Commits mehr voraus, aber früher welche. Ein
+ * frischer Branch hat auch keine voraus, und `merge-base --is-ancestor` ist
+ * für ihn wahr; Git allein unterscheidet ihn nicht von einem zusammengeführten.
+ * Darum zählt, ob Minimap ihn schon einmal voraus sah (`hadCommits`). Im
+ * Zweifel „sauber“: „zusammengeführt“ gibt später das Aufräumen frei. Squash-
+ * Merges bleiben „n Commits voraus“.
+ */
+export function worktreeState({ folder, changes, ahead, hadCommits }: WorktreeFacts): WorktreeState | null {
+  if (!folder) return { kind: 'missing' }
+  if (changes === null) return null
+  if (changes > 0) return { kind: 'dirty' }
+  if (ahead !== null && ahead > 0) return { kind: 'ahead', commits: ahead }
+  return ahead === 0 && hadCommits ? { kind: 'merged' } : { kind: 'clean' }
+}
+
+/** Der Name eines Worktrees: der letzte Teil seines Pfads. */
+export function worktreeName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+}
+
+/**
+ * Gehört eine Session mit diesem Arbeitsordner zur Umgebung? Im Ordner der
+ * Umgebung wie bisher (`cwdMatches`), dazu in jedem ihrer Worktrees, wo er
+ * auch liegt (Q20).
+ */
+export function inEnvironment(
+  environmentPath: string,
+  cwd: string,
+  roots: readonly string[],
+  platform: PathPlatform
+): boolean {
+  return cwdMatches(environmentPath, cwd, platform) || worktreeRootOf(cwd, roots, platform) !== undefined
+}
+
+/** Was ein Fenster über einen Worktree seiner Umgebung erfährt (Ereignis `git.worktrees`). */
+export interface WorktreeView {
+  /** Der Ordner, wie Git ihn nennt; derselbe Wert wie `Session.worktree`. */
+  path: string
+  /** Ohne Branch (detached) `null`. */
+  branch: string | null
+  owner: WorktreeOwner
+  /** `null`: nicht festgestellt, etwa weil keine Session darin arbeitet oder Git nichts Lesbares sagte. */
+  state: WorktreeState | null
+}
