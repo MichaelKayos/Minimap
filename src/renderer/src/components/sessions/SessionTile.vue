@@ -361,14 +361,10 @@ function retry(): void {
   grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
 }
 
-/*
- * Inline statt Flex: So teilen alle Angaben die Grundlinie. Ein Flex-Element mit
- * dem Punkt als erstem Kind nähme dessen Unterkante als Grundlinie, dann stünde
- * das Statuswort tiefer als der Name des Worktrees. Punkt und Zeichen sitzen per `vertical-align`.
- */
 .facts .status-word {
-  display: inline;
-  white-space: nowrap;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
 }
 
 .facts .status-word.empty::before {
@@ -376,13 +372,28 @@ function retry(): void {
 }
 
 .facts .status-word::before {
-  display: inline-block;
   width: 7px;
   height: 7px;
-  margin-inline-end: 5px;
+  flex: none;
   background: currentColor;
   border-radius: 50%;
   content: '';
+}
+
+/*
+ * Mit Worktree inline statt Flex: So teilt das Statuswort die Grundlinie mit
+ * dem Namen des Worktrees. Ein Flex-Element mit dem Punkt als erstem Kind nähme
+ * dessen Unterkante als Grundlinie, dann stünde es tiefer. Ohne Worktree bricht
+ * das Statuswort um wie zuvor.
+ */
+.facts.with-worktree .status-word {
+  display: inline;
+  white-space: nowrap;
+}
+
+.facts.with-worktree .status-word::before {
+  display: inline-block;
+  margin-inline-end: 5px;
   vertical-align: 1px;
 }
 

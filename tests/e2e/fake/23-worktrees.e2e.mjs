@@ -73,14 +73,14 @@ nordlicht(({ openProject }) => {
       await openProject()
       const tile = tileOf(title)
       await expect(tile).toBeVisible()
-      await expect(find('.facts .worktree', tile)).toHaveText('karte-12')
+      await expect(find('.facts .worktree-name', tile)).toHaveText('karte-12')
       // Der Name steht direkt nach dem Status, die Fußzeile bleibt ohne Worktree.
       await expect(find('.facts .status-word + .worktree', tile)).toBeVisible()
       await expect(find('.tile-meta', tile)).not.toHaveText(/karte-12/)
 
       await find('button.open-session', tile).click()
       const bar = find('header.bar')
-      await expect(find('.worktree', bar)).toHaveText('karte-12')
+      await expect(find('.worktree-name', bar)).toHaveText('karte-12')
       await expect(find('.worktree-state', bar)).toHaveText('2 Commits voraus')
       await expect(find('.worktree-branch', bar)).toHaveText(branch)
     })

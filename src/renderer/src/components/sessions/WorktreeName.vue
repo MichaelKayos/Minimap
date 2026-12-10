@@ -1,12 +1,23 @@
 <script setup lang="ts">
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../frame/AppIcon.vue'
 
-/** Der Name eines Worktrees mit Zeichen, auf Kachel und Kopfzeile gleich (worktree-management/08). */
+/**
+ * Der Name eines Worktrees mit Zeichen, auf Kachel und Kopfzeile gleich
+ * (worktree-management/08). Vorgelesen als „Worktree board-12“: Das Zeichen sagt es nur dem Auge.
+ */
 defineProps<{ name: string }>()
+
+const t = useMessages()
 </script>
 
 <template>
-  <span class="worktree"><AppIcon name="branch" /><bdi class="worktree-name">{{ name }}</bdi></span>
+  <span class="worktree"
+    ><span class="visually-hidden">{{ t.environment.worktree.label }} </span><AppIcon name="branch" /><bdi
+      class="worktree-name"
+      >{{ name }}</bdi
+    ></span
+  >
 </template>
 
 <style scoped>

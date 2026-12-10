@@ -46,7 +46,9 @@ describe('SessionTile', () => {
       'model',
       undefined
     ])
-    expect(inWorktree.get('.worktree').text()).toBe('board-12')
+    expect(inWorktree.get('.worktree-name').text()).toBe('board-12')
+    // Vorgelesen mit dem Wort davor, das Zeichen allein sagt es nicht.
+    expect(inWorktree.get('.worktree .visually-hidden').text()).toBe('Worktree')
     expect(inWorktree.find('.worktree svg').exists()).toBe(true)
     // Die Fußzeile bleibt: Herkunft, kein Worktree dort.
     expect(inWorktree.get('.tile-meta').text()).not.toContain('board-12')

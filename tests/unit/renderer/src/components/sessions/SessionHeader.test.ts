@@ -58,9 +58,23 @@ describe('SessionHeader', () => {
       }
     ]
     await nextTick()
-    expect(wrapper.get('.worktree').text()).toBe('board-12')
+    expect(wrapper.get('.worktree-name').text()).toBe('board-12')
     expect(wrapper.get('.worktree-state').text()).toBe('3 Commits voraus')
     expect(wrapper.get('.worktree-branch').text()).toBe('minimap/board/12-karte')
+  })
+
+  it('im Worktree stehen Worktree und Branch an Stelle des Orts, wie im Clickdummy', async () => {
+    const path = 'C:/repos/app.worktrees/board-12'
+    const { wrapper } = header({ sessionId: 's1', sessions: [{ ...finished, worktree: path }] })
+    const facts = () => wrapper.findAll('.facts > .fact').map((fact) => fact.classes())
+    const before = facts().length
+    useWorktreesStore().worktrees = [
+      { path, branch: 'minimap/board/12-karte', owner: { kind: 'none' }, state: { kind: 'clean' } }
+    ]
+    await nextTick()
+    expect(wrapper.find('.session-worktree').exists()).toBe(true)
+    // Model bleibt, der Ort fällt weg, der Worktree kommt dazu.
+    expect(facts().length).toBe(before)
   })
 
   it('ohne Worktree keine Angaben dazu', () => {

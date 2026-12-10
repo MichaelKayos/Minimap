@@ -110,7 +110,8 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
           <SessionWorktree v-if="worktree" class="fact" :worktree="worktree" />
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
-          <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
+          <!-- Im Worktree stehen Worktree und Branch an Stelle des Orts (Clickdummy worktree-management). -->
+          <span v-if="originText && !worktree" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
           </span>
           <span v-if="agentCount && !reading" class="fact subagent-count" :title="agentList">{{ agentCount }}</span>
@@ -188,6 +189,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   min-width: 0;
 }
 
+/* Die Zeile läuft nie unter die Knöpfe. */
+.identity {
+  overflow: hidden;
+}
+
 .title {
   display: flex;
   align-items: center;
@@ -228,6 +234,14 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
 
 .facts > * {
   flex: none;
+}
+
+/* Wird es eng, kürzt der Worktree, damit das Ticket sichtbar bleibt. */
+.facts > .session-worktree {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Ohne Statuswort beginnt die Zeile mit der nächsten Angabe, ohne „·“ davor. */
@@ -287,7 +301,17 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   white-space: nowrap;
 }
 
-/* Schmale Felder: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben immer. */
+/* Wie im Clickdummy: Der Branch fällt zuerst weg. */
+@container (max-width: 520px) {
+  .facts .session-worktree :deep(.worktree-branch) {
+    display: none;
+  }
+}
+
+/*
+ * Schmale Felder: Model, Ort, Subagents und der Name des Worktrees fallen weg;
+ * Statuswort, Zustand des Worktrees und Ticket bleiben immer.
+ */
 @container (max-width: 390px) {
   .bar-content {
     gap: 6px;
@@ -295,8 +319,12 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   .facts {
     overflow: hidden;
   }
-  .facts .fact {
+  .facts .fact:not(.session-worktree),
+  .facts .session-worktree :deep(.worktree) {
     display: none;
+  }
+  .facts .session-worktree :deep(.worktree-state)::before {
+    content: none;
   }
 }
 
