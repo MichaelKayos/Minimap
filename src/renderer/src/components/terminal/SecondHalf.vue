@@ -10,8 +10,8 @@ import type { Session } from '../../../../shared/session'
 import type { Build } from '../../sessions/start-steps'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import FilePreview from '../explorer/FilePreview.vue'
-import ReadingView from '../explorer/ReadingView.vue'
+import FilePreview from '../preview/FilePreview.vue'
+import ReadingView from '../sessions/ReadingView.vue'
 import TerminalHalf from './TerminalHalf.vue'
 
 defineProps<{

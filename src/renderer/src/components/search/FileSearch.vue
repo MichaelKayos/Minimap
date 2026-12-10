@@ -22,7 +22,7 @@ import {
 import { nameParts } from '../../search/name-parts'
 import type { SearchRequest, SearchState } from '../../search/search-messages'
 import AppIcon from '../ui/AppIcon.vue'
-import FileGlyph from './FileGlyph.vue'
+import FileGlyph from '../explorer/FileGlyph.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { reportError } from '../../shell/report-error'

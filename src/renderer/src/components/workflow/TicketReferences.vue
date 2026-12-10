@@ -15,7 +15,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../ui/AppIcon.vue'
-import FileSearch from '../explorer/FileSearch.vue'
+import FileSearch from '../search/FileSearch.vue'
 import { referenceToAdd } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()

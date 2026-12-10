@@ -6,7 +6,7 @@ import type { FilePreview as Preview } from '../../../../../../src/shared/explor
 import { AUTO_SAVE_DELAY_MS } from '../../../../../../src/renderer/src/preview/auto-saver'
 import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
 import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
-import FilePreview from '../../../../../../src/renderer/src/components/explorer/FilePreview.vue'
+import FilePreview from '../../../../../../src/renderer/src/components/preview/FilePreview.vue'
 
 // Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
 // Ein Test kann ihm ein Ergebnis vorgeben, dann antwortet er sofort.

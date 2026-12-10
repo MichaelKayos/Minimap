@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { HistoryEntry, Session } from '../../../../shared/session'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { textsToRender } from '../../shell/message-markdown'
+import { textsToRender } from '../../sessions/message-markdown'
 import { latest } from '../../shell/latest'
 import { readableError, type ReadableError } from '../../shell/readable-error'
 import { handlesEscape, leaveKind } from '../../preview/escape'
@@ -13,17 +13,17 @@ import {
   mergeRendered,
   toolSummary,
   topLineIndex
-} from '../../preview/reading'
+} from '../../sessions/reading'
 import { createRenderer } from '../../preview/renderer'
 import { useSessionOf } from '../../composables/use-session-of'
 import { useTerminalsStore } from '../../stores/terminals'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../../sessions/status'
-import MarkdownView from './MarkdownView.vue'
-import SessionHeader from '../sessions/SessionHeader.vue'
+import MarkdownView from '../preview/MarkdownView.vue'
+import SessionHeader from './SessionHeader.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
-import SubagentStrip from '../sessions/SubagentStrip.vue'
-import HandoverPanel from '../sessions/HandoverPanel.vue'
+import SubagentStrip from './SubagentStrip.vue'
+import HandoverPanel from './HandoverPanel.vue'
 import { api } from '../../app/api'
 import { useWindowKey } from '../../composables/use-window-key'
 

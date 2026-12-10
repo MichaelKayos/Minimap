@@ -8,7 +8,7 @@ import {
   toolLabel,
   toolSummary,
   topLineIndex
-} from '../../../../../src/renderer/src/preview/reading'
+} from '../../../../../src/renderer/src/sessions/reading'
 
 describe('canTakeOver', () => {
   it('geht nur aus einem Terminal ohne Host-App', () => {

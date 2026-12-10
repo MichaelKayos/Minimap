@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../mount'
-import MarkdownView from '../../../../../../src/renderer/src/components/explorer/MarkdownView.vue'
+import MarkdownView from '../../../../../../src/renderer/src/components/preview/MarkdownView.vue'
 
 const html = '<p><a href="https://example.invalid/x"><b>Netz</b></a> <a href="README.md">Datei</a> <a>Anker</a></p>'
 

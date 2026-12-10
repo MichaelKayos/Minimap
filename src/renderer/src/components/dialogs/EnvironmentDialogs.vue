@@ -21,7 +21,7 @@ import StopQuestionDialog from './StopQuestionDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
-const FileSearch = defineAsyncComponent(() => import('../explorer/FileSearch.vue'))
+const FileSearch = defineAsyncComponent(() => import('../search/FileSearch.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 

@@ -6,7 +6,7 @@ import type { HistoryEntry } from '../../../../../../src/shared/session'
 import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
 import QuitQuestionDialog from '../../../../../../src/renderer/src/components/dialogs/QuitQuestionDialog.vue'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import ReadingView from '../../../../../../src/renderer/src/components/explorer/ReadingView.vue'
+import ReadingView from '../../../../../../src/renderer/src/components/sessions/ReadingView.vue'
 
 // Der Arbeits-Thread stellt Markdown dar; hier antwortet er nur auf Wunsch, mit dem Text in <em>.
 const worker = vi.hoisted(() => ({ on: false }))

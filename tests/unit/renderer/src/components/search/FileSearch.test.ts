@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { FileHit } from '../../../../../../src/renderer/src/search/file-index'
 import type { SearchRequest, SearchState } from '../../../../../../src/renderer/src/search/search-messages'
-import FileSearch from '../../../../../../src/renderer/src/components/explorer/FileSearch.vue'
+import FileSearch from '../../../../../../src/renderer/src/components/search/FileSearch.vue'
 
 /** Der Arbeits-Thread der Suche: Der Test bestimmt, was er antwortet. */
 class FakeWorker {
