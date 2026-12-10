@@ -5,6 +5,9 @@ import { workflow } from '../../../../../src/shared/contract/workflow'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
 import { followWorkflow, routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
+import { saveWorkflowConfig, workflowDefaults } from '../../../../../src/main/workflow/config-store'
+import { resolveRoot } from '../../../../../src/main/workflow/read'
+import { checkReference } from '../../../../../src/main/workflow/write-queue'
 import type { AppData } from '../../../../../src/main/ports/app-data'
 import type { Page } from '../../../../../src/main/ports/page'
 import { memoryFiles } from '../../../../fakes/memory-files'
@@ -164,6 +167,77 @@ beforeEach(() => {
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
   // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
   following = followWorkflow(parts)
+})
+
+describe('workflow.saveConfig („Speichern“ im Einstellungsdialog)', () => {
+  const input = { config: defaultConfig(titles, 'p', 'f', 'b'), hash: 'h1' }
+
+  beforeEach(() => {
+    vi.mocked(workflowDefaults).mockReturnValue(defaultConfig(titles, 'p', 'f', 'b'))
+    vi.mocked(resolveRoot).mockResolvedValue({ path: '/ost/.scratch' })
+  })
+
+  it('weist einen unbrauchbaren Ordner mit dem Grund ab, ohne zu schreiben', async () => {
+    vi.mocked(resolveRoot).mockResolvedValue({ problem: 'not-folder' })
+    expect(await call(workflow.saveConfig, input)).toEqual({ kind: 'invalid', problem: 'not-folder' })
+    expect(mocks.writeRepoConfig).not.toHaveBeenCalled()
+    expect(saveWorkflowConfig).not.toHaveBeenCalled()
+  })
+
+  it('lässt einen Ordner zu, den es noch nicht gibt', async () => {
+    vi.mocked(resolveRoot).mockResolvedValue({ problem: 'missing' })
+    vi.mocked(checkReference).mockResolvedValue({ kind: 'invalid' } as never)
+    mocks.workflowConfigState.mockResolvedValue(config('local'))
+    expect((await call(workflow.saveConfig, { ...input, hash: undefined })).kind).toBe('saved')
+  })
+
+  it('weist einen fehlenden Ordner hinter einem Verweis nach draußen ab', async () => {
+    vi.mocked(resolveRoot).mockResolvedValue({ problem: 'missing' })
+    vi.mocked(checkReference).mockResolvedValue(undefined)
+    expect(await call(workflow.saveConfig, input)).toEqual({ kind: 'invalid', problem: 'outside' })
+  })
+
+  it('meldet „changed“ mit dem neuen Stand, wenn der Dialog einen anderen Stand bearbeitet hat', async () => {
+    const before = config('repo', { hash: 'h2' })
+    mocks.workflowConfigState.mockResolvedValue(before)
+    expect(await call(workflow.saveConfig, input)).toEqual({ kind: 'changed', state: before })
+    expect(sentTo(ost, workflow.configChanged)).toEqual([before])
+    expect(mocks.writeRepoConfig).not.toHaveBeenCalled()
+  })
+
+  it('schreibt bei vorhandener Datei ins Repository und sagt den Fenstern Bescheid', async () => {
+    const after = config('repo', { hash: 'h3' })
+    mocks.workflowConfigState.mockResolvedValueOnce(config('repo')).mockResolvedValue(after)
+    mocks.writeRepoConfig.mockResolvedValue({ kind: 'saved', hash: 'h3' })
+    expect(await call(workflow.saveConfig, input)).toEqual({ kind: 'saved', state: after })
+    expect(mocks.writeRepoConfig).toHaveBeenCalledWith(files, '/ost', expect.anything(), 'h1', true)
+    expect(sentTo(ost2, workflow.configChanged)).toEqual([after])
+    expect(sentTo(west, workflow.configChanged)).toEqual([])
+  })
+
+  it('gibt einen Fehler beim Schreiben unverändert weiter und sagt keinem Fenster etwas', async () => {
+    const failed = { kind: 'failed', reason: 'locked', entry: '.minimap/workflow.json' }
+    mocks.workflowConfigState.mockResolvedValue(config('repo'))
+    mocks.writeRepoConfig.mockResolvedValue(failed)
+    expect(await call(workflow.saveConfig, input)).toEqual(failed)
+    expect(sentTo(ost, workflow.configChanged)).toEqual([])
+  })
+
+  it('meldet „changed“, wenn die Datei zwischendurch geändert wurde', async () => {
+    const after = config('repo', { hash: 'h9' })
+    mocks.workflowConfigState.mockResolvedValueOnce(config('repo')).mockResolvedValue(after)
+    mocks.writeRepoConfig.mockResolvedValue({ kind: 'conflict' })
+    expect(await call(workflow.saveConfig, input)).toEqual({ kind: 'changed', state: after })
+    expect(sentTo(ost, workflow.configChanged)).toEqual([after])
+  })
+
+  it('speichert ohne Repository-Datei lokal und sagt den Fenstern Bescheid', async () => {
+    const after = config('local', { config: { ...config('local').config, root: 'plan' } })
+    mocks.workflowConfigState.mockResolvedValueOnce(config('local')).mockResolvedValue(after)
+    expect(await call(workflow.saveConfig, { ...input, hash: undefined })).toEqual({ kind: 'saved', state: after })
+    expect(saveWorkflowConfig).toHaveBeenCalledTimes(1)
+    expect(sentTo(ost, workflow.configChanged)).toEqual([after])
+  })
 })
 
 describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {

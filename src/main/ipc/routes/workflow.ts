@@ -9,7 +9,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Page } from '../../ports/page'
-import type { WorkflowConfigState } from '../../../shared/workflow/model'
+import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
   saveWorkflowConfig,
@@ -163,6 +163,22 @@ export function followWorkflow(parts: FollowParts): Disposable {
   )
 }
 
+/**
+ * Was am Ordner der Tickets nicht geht, wenn man ihn speichern will. Ein unbrauchbarer Pfad fällt beim
+ * Prüfen auf die Vorgabe zurück; das hier meldet ihn. Ein Ordner, den es noch nicht gibt, ist erlaubt:
+ * „Neues Feature“ legt ihn an. Nur nicht hinter einem Verweis nach draußen.
+ */
+async function rootProblem(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  root: string
+): Promise<RootProblem | undefined> {
+  const resolved = await resolveRoot(files, environmentPath, root)
+  if (!('problem' in resolved)) return undefined
+  if (resolved.problem !== 'missing') return resolved.problem
+  return (await checkReference(files, environmentPath, root)) === undefined ? 'outside' : undefined
+}
+
 export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
   const { files, appData, registry, backlog, preferences } = parts
   const environmentPathOf = environmentPathIn(registry)
@@ -185,17 +201,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const environmentPath = environmentPathOf(sender)
       const language = processLanguage()
       const wanted = normalizeConfig(input, workflowDefaults(language))
-      // Ein unbrauchbarer Pfad fällt beim Prüfen auf die Vorgabe zurück; das hier meldet ihn.
-      const resolved = await resolveRoot(files, environmentPath, input.root)
-      // Ein Ordner, den es noch nicht gibt, ist erlaubt: „Neues Feature“ legt ihn an. Nur nicht hinter einem Verweis nach draußen.
-      const problem =
-        'problem' in resolved &&
-        resolved.problem === 'missing' &&
-        (await checkReference(files, environmentPath, input.root)) === undefined
-          ? ('outside' as const)
-          : 'problem' in resolved && resolved.problem !== 'missing'
-            ? resolved.problem
-            : undefined
+      const problem = await rootProblem(files, environmentPath, input.root)
       if (problem) return { kind: 'invalid' as const, problem }
       const before = await stateOf(parts, environmentPath)
       // Der Dialog hat einen anderen Stand bearbeitet: Die Datei im Repository ist entstanden, verschwunden oder geändert.
