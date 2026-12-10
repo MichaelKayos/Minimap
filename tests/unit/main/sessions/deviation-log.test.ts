@@ -50,3 +50,29 @@ it('zählt unbekannte Status, Zustände und unlesbare Zeilen je Art einmal', asy
   const kinds = log.info.mock.calls.map(([, details]) => (details as { kind: string }).kind).sort()
   expect(kinds).toEqual(['unknown-state', 'unknown-status', 'unreadable-line'])
 })
+
+const totals = (log: { info: { mock: { calls: unknown[][] } } }) =>
+  log.info.mock.calls.filter(([message]) => message === 'Abweichungen von Claude Code insgesamt')
+
+it('schreibt beim Ende je Art die Summe ohne Inhalt', async () => {
+  const output = JSON.stringify([
+    { sessionId: 's1', kind: 'geheimer-wert-xyz', status: 'busy', state: 'working' },
+    { sessionId: 's2', kind: 'noch-ein-wert', status: 'busy', state: 'working' },
+    { sessionId: 's3', status: 'geheim-status' }
+  ])
+  const { log, watch } = await pollWith(output, 3)
+  expect(totals(log)).toEqual([])
+  watch.dispose()
+  watch.dispose()
+  expect(totals(log).map(([, details]) => details)).toEqual([
+    { kind: 'unknown-kind', count: 8 },
+    { kind: 'unknown-status', count: 4 }
+  ])
+  expect(JSON.stringify(log.info.mock.calls)).not.toMatch(/geheim|noch-ein/)
+})
+
+it('schreibt beim Ende nichts, wenn es keine Abweichung gab', async () => {
+  const { log, watch } = await pollWith(JSON.stringify([known]), 3)
+  watch.dispose()
+  expect(log.info).not.toHaveBeenCalled()
+})

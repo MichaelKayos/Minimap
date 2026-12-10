@@ -353,6 +353,7 @@ export function watchActivity(
     dispose() {
       disposed = true
       clearTimeout(nextPoll)
+      deviations.writeTotals()
     },
     wake() {
       if (disposed) return

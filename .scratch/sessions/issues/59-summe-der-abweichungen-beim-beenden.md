@@ -29,3 +29,9 @@ Bezug: Entscheidung 17 im Gespräch nach Welle 5; [sessions/52](52-abweichungen-
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+
+- 2026-12-10, umgesetzt (Kriterien nicht abgehakt, Prüfspalte folgt durch Review):
+  - Änderung: `createDeviationLog` (`src/main/sessions/deviation-log.ts`) bekommt `writeTotals()`: je Art mit Anzahl über 0 ein Eintrag `Abweichungen von Claude Code insgesamt` mit `{ kind, count }`, danach ist die Zählung leer (zweiter Aufruf schreibt nichts). `dispose()` der Aktivität (`src/main/sessions/activity.ts`) ruft es auf. Keine neue Liste.
+  - Beenden geprüft: `sessions` hängt per `own(sessions)` (`compose.ts:244`) am Zusammenbau; `quitSteps()` (`lifecycle.ts`) endet immer mit `dispose`, das `Sessions.dispose()` und damit `activity.dispose()` ruft. Der Schritt läuft also beim Beenden der App und bei einem Fehler beim Start (`failStart`). Nicht bei hartem Abbruch des Prozesses.
+  - Tests (`tests/unit/main/sessions/deviation-log.test.ts`, am falschen Logger): zwei Arten, zwei Einträge mit Anzahl, kein Text aus der Session, doppeltes `dispose` schreibt nicht doppelt; ohne Abweichung kein Eintrag. `compose.test.ts` blieb unberührt.
+  - Geprüft: `npm run check:fast` grün (90 Tests), `quality:change -- --base feature/fundament` ohne Fund. Nicht geprüft: `npm run check`, E2E (Speicherregel).
