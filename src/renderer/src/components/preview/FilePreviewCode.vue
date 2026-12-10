@@ -32,7 +32,7 @@ const area = useTemplateRef<HTMLTextAreaElement>('area')
 function charWidth(field: HTMLTextAreaElement): number {
   const probe = document.createElement('span')
   probe.textContent = '0'.repeat(100)
-  probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'
+  probe.className = 'text-probe'
   probe.style.font = getComputedStyle(field).font
   field.parentElement?.append(probe)
   const width = probe.getBoundingClientRect().width / 100
