@@ -6,6 +6,22 @@ export const sessionDialogs: SessionDialogsMessages = {
   newSession: {
     title: 'New session',
     folder: 'Start folder',
+    worktree: {
+      label: 'Worktree',
+      none: 'None',
+      new: 'New worktree',
+      existing: 'Existing',
+      base: 'Base',
+      branch: 'Branch',
+      dirty: 'Unsaved changes stay in the main folder',
+      unavailable: {
+        'no-git': 'No Git',
+        'git-too-old': 'Git too old',
+        'no-repo': 'No repo',
+        'no-commits': 'No commits',
+        'not-main': 'Not the main folder'
+      }
+    },
     model: 'Model',
     effort: 'Effort',
     permissionMode: 'Permission mode',

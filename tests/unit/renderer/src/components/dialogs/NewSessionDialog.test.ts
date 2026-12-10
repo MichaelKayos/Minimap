@@ -4,6 +4,7 @@ import { mountWithApp } from '../../../../mount'
 import type { FakeApiOverrides } from '../../../../fake-api'
 import type { DialogPreset } from '../../../../../../src/renderer/src/shell/dialog-preset'
 import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
 
 const ticketPreset: DialogPreset = {
   name: 'Ticket 02',
@@ -29,6 +30,7 @@ async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides = {}) {
         folders: () => Promise.resolve({ folders: ['src', 'docs'], truncated: false }),
         claudeDefaults: () => Promise.resolve({}),
         resetChoices: () => Promise.resolve(),
+        worktreeForm: () => Promise.resolve({ unavailable: 'no-git', bases: [], dirty: false, short: 'x' }),
         ...api.newSession
       },
       app: { environment: () => Promise.resolve({ name: 'Projekt' }) as never, ...api.app }
@@ -246,6 +248,106 @@ describe('NewSessionDialog', () => {
     expect(wrapper.get('#new-session-options').isVisible()).toBe(true)
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')![0]![1]).toBe(link)
+    wrapper.unmount()
+  })
+})
+
+describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
+  const worktreeForm = {
+    base: 'main',
+    bases: ['main', 'develop'],
+    dirty: false,
+    short: '7f3a',
+    names: { name: 'alpha-02', branch: 'minimap/alpha/02-x', path: '/repo.worktrees/alpha-02' }
+  }
+  const choice = (wrapper: Mounted) => wrapper.get('select.worktree-choice')
+
+  it('ab Werk „Keiner“; der Start bleibt ohne Worktree', async () => {
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    expect((choice(wrapper).element as HTMLSelectElement).value).toBe('none')
+    expect(choice(wrapper).attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('select.worktree-base').exists()).toBe(false)
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).not.toHaveProperty('worktree')
+    wrapper.unmount()
+  })
+
+  it('„Neuer Worktree“ zeigt Basis, Branch und Ort; das Ticket wird Besitzer', async () => {
+    const forms: unknown[] = []
+    const { wrapper } = await mountDialog(ticketPreset, {
+      newSession: {
+        worktreeForm: (input) => {
+          forms.push(input)
+          return Promise.resolve(worktreeForm)
+        }
+      }
+    })
+    expect(forms).toEqual([{ ticket: '.scratch/alpha/issues/02-x.md' }])
+    await choice(wrapper).setValue('new')
+    const base = wrapper.get('select.worktree-base')
+    expect(base.findAll('option').map((option) => option.text())).toEqual(['main', 'develop'])
+    expect((wrapper.get('input.worktree-branch').element as HTMLInputElement).value).toBe('minimap/alpha/02-x')
+    expect(wrapper.get('.worktree-path').text()).toBe('/repo.worktrees/alpha-02')
+    await base.setValue('develop')
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({
+      worktree: { kind: 'new', base: 'develop', short: '7f3a', ticket: '.scratch/alpha/issues/02-x.md' }
+    })
+    wrapper.unmount()
+  })
+
+  it('warnt bei ungespeicherten Änderungen im Hauptordner und startet trotzdem', async () => {
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { worktreeForm: () => Promise.resolve({ ...worktreeForm, dirty: true }) }
+    })
+    expect(wrapper.find('.worktree-dirty').exists()).toBe(false)
+    await choice(wrapper).setValue('new')
+    expect(wrapper.get('.worktree-dirty').text()).toBe('Ungespeicherte Änderungen bleiben im Hauptordner')
+    expect(startButton(wrapper).attributes('disabled')).toBeUndefined()
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('ein vorhandener Worktree mit Zustand als Wort ist wählbar', async () => {
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    useWorktreesStore().worktrees = [
+      {
+        path: '/repo.worktrees/x',
+        branch: 'minimap/x',
+        owner: { kind: 'feature', feature: 'x' },
+        state: { kind: 'clean' }
+      }
+    ]
+    await flushPromises()
+    expect(
+      choice(wrapper)
+        .findAll('optgroup option')
+        .map((option) => option.text())
+    ).toEqual(['x · sauber'])
+    await choice(wrapper).setValue('/repo.worktrees/x')
+    await startButton(wrapper).trigger('click')
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({
+      worktree: { kind: 'existing', path: '/repo.worktrees/x' }
+    })
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['no-git', 'Kein Git'],
+    ['no-repo', 'Kein Repo'],
+    ['no-commits', 'Keine Commits']
+  ] as const)('ohne Git, Repo oder Commit ausgegraut mit dem Grund als Wort: %s', async (unavailable, word) => {
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { worktreeForm: () => Promise.resolve({ unavailable, bases: [], dirty: true, short: 'x' }) }
+    })
+    expect(choice(wrapper).attributes('disabled')).toBeDefined()
+    expect(choice(wrapper).text()).toBe(word)
+    expect(wrapper.find('.worktree-dirty').exists()).toBe(false)
     wrapper.unmount()
   })
 })

@@ -1,0 +1,77 @@
+/**
+ * Das Feld „Worktree“ im Dialog „Neue Session“ (worktree-management/04): was
+ * zur Wahl steht, das Wort, wenn nichts geht, die Warnung und was der Start
+ * daraus bekommt. Reine Funktionen; die Texte kommen in der Sprache der App.
+ * Ab Werk „Keiner“; die Vorauswahl nach Ticket und Feature kommt mit
+ * worktree-management/05.
+ */
+import { showsDirtyWarning, type WorktreeChoiceKind } from '../../../shared/git/new-worktree'
+import { worktreeName, type WorktreeView } from '../../../shared/git/worktrees'
+import type { WorktreeForm, WorktreeRequest } from '../../../shared/new-session'
+import { m } from '../composables/use-i18n'
+import { worktreeStateWord } from './worktree-facts'
+
+/** Die Wahl im Feld: `none`, `new` oder der Pfad eines vorhandenen Worktrees (immer absolut). */
+export type WorktreeChoice = string
+
+export const NO_WORKTREE = 'none'
+export const NEW_WORKTREE = 'new'
+
+/** Was das Feld zeigt. `unavailable`: das Wort, warum es aus ist; `canCreate`: ob „Neuer Worktree“ geht. */
+interface WorktreeField {
+  unavailable?: string
+  canCreate: boolean
+  existing: { value: string; label: string }[]
+}
+
+/**
+ * Das Feld aus dem, was der Hauptprozess sagt, und den Worktrees der Umgebung.
+ * Ein Worktree, dessen Ordner fehlt, steht nicht zur Wahl. Solange die Antwort
+ * fehlt, ist es aus, ohne Wort.
+ */
+export function worktreeField(form: WorktreeForm | undefined, worktrees: readonly WorktreeView[]): WorktreeField {
+  if (!form) return { canCreate: false, existing: [] }
+  if (form.unavailable) {
+    return {
+      unavailable: m().sessionDialogs.newSession.worktree.unavailable[form.unavailable],
+      canCreate: false,
+      existing: []
+    }
+  }
+  const existing = worktrees
+    .filter((worktree) => worktree.state?.kind !== 'missing')
+    .map((worktree) => {
+      const word = worktreeStateWord(worktree.state)
+      const name = worktreeName(worktree.path)
+      return { value: worktree.path, label: word ? `${name} · ${word}` : name }
+    })
+  return { canCreate: form.base !== undefined && form.names !== undefined, existing }
+}
+
+/** Welche Art die Wahl ist. */
+export function choiceKind(choice: WorktreeChoice): WorktreeChoiceKind {
+  return choice === NO_WORKTREE ? 'none' : choice === NEW_WORKTREE ? 'new' : 'existing'
+}
+
+/** Warnt das Feld „Ungespeicherte Änderungen bleiben im Hauptordner“? */
+export function dirtyWarning(choice: WorktreeChoice, form: WorktreeForm | undefined): boolean {
+  return !!form && !form.unavailable && showsDirtyWarning(choiceKind(choice), form.dirty ? 1 : 0)
+}
+
+/**
+ * Was der Start bekommt: nichts ohne Worktree; für einen neuen die Basis, das
+ * Ticket (Besitzer) und `<kurz>` aus der Vorschau, damit Name und Branch dem
+ * Gezeigten entsprechen.
+ */
+export function worktreeRequest(
+  choice: WorktreeChoice,
+  form: WorktreeForm | undefined,
+  base: string,
+  ticket: string | undefined
+): WorktreeRequest | undefined {
+  const kind = choiceKind(choice)
+  if (kind === 'none' || !form || form.unavailable) return undefined
+  if (kind === 'existing') return { kind: 'existing', path: choice }
+  if (!base) return undefined
+  return { kind: 'new', base, short: form.short, ...(ticket !== undefined && { ticket }) }
+}

@@ -17,6 +17,7 @@ import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent } from '../shell/layout'
 import { useViewStore } from './view'
+import { retryRequest } from '../sessions/new-session-form'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -99,7 +100,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     const result = await api.newSession
       .start({ request: state.request, requestId: state.requestId, terminal })
       .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
-    const current = terminals.newSession?.requestId === state.requestId ? terminals.newSession : state
+    const shown = terminals.newSession?.requestId === state.requestId ? terminals.newSession : state
+    const current = { ...shown, request: retryRequest(shown.request, result) }
     // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
     // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
@@ -153,7 +155,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
       // Das Vollbild legt die Anordnung nur beiseite: Es verlässt kein Feld, also fragt nichts.
-      showConfirmInTerminal(request, ticket)
+      showConfirmInTerminal(retryRequest(request, result), ticket)
       return { kind: 'confirm' }
     }
     terminals.builds.set(
