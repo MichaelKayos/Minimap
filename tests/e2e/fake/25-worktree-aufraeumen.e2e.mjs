@@ -18,38 +18,53 @@ nordlicht(({ openProject }) => {
     // Ein eigener Name: Das Gedächtnis im Testprofil merkt ihn danach als entfernt.
     const worktree = join(root, `${projectName}.worktrees`, 'aufraeumen-35')
     const branch = 'minimap/terminal/35-aufraeumen'
-    const mainHead = 'd'.repeat(40)
+    const branchHead = 'b'.repeat(40)
     /** Wie Git Ordner nennt: unter Windows mit `/`. */
     const gitPath = (path) => path.replaceAll('\\', '/')
     const longPaths = ['-c', 'core.longpaths=true', 'worktree']
 
-    /** Aufgezeichnete Antworten wie von git 2.48.1; `ahead`: Commits voraus. */
-    const answers = (ahead) => [
-      { args: ['--version'], stdout: 'git version 2.48.1\n' },
-      { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${mainHead}\n` },
-      {
-        args: [...longPaths, 'list', '--porcelain'],
-        cwd: project,
-        stdout:
-          `worktree ${gitPath(project)}\nHEAD ${mainHead}\nbranch refs/heads/main\n\n` +
-          `worktree ${gitPath(worktree)}\nHEAD ${'b'.repeat(40)}\nbranch refs/heads/${branch}\nlocked\n\n`
-      },
-      {
-        args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'],
-        cwd: gitPath(worktree),
-        stdout: `# branch.oid ${'b'.repeat(40)}\0# branch.head ${branch}\0`
-      },
-      { args: ['rev-list', '--count', `main..${branch}`, '--'], cwd: project, stdout: `${ahead}\n` },
-      { args: ['merge-base', '--is-ancestor', '--', branch, mainHead], cwd: project, stdout: '' },
-      {
-        args: ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--no-empty-directory', '-z'],
-        cwd: gitPath(worktree),
-        stdout: '.env\0node_modules/\0'
-      },
-      { args: [...longPaths, 'unlock', '--', '*'], cwd: project, stdout: '' },
-      { args: [...longPaths, 'remove', '--', '*'], cwd: project, stdout: '', removesWorktree: true },
-      { args: ['branch', '-d', '--', branch], cwd: project, stdout: '' }
-    ]
+    /**
+     * Aufgezeichnete Antworten wie von git 2.48.1; `ahead`: Commits voraus. Nach dem
+     * Zusammenführen steht der Hauptordner auf dem Commit des Branches: Erst ein neuer
+     * HEAD lässt den Beobachter wieder zählen (er merkt sich die Zahl je Paar von Commits).
+     */
+    const answers = (ahead) => {
+      const mainHead = ahead === 0 ? branchHead : 'd'.repeat(40)
+      return [
+        { args: ['--version'], stdout: 'git version 2.48.1\n' },
+        { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${mainHead}\n` },
+        {
+          args: [...longPaths, 'list', '--porcelain'],
+          cwd: project,
+          stdout:
+            `worktree ${gitPath(project)}\nHEAD ${mainHead}\nbranch refs/heads/main\n\n` +
+            `worktree ${gitPath(worktree)}\nHEAD ${branchHead}\nbranch refs/heads/${branch}\nlocked\n\n`
+        },
+        {
+          args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'],
+          cwd: gitPath(worktree),
+          stdout: `# branch.oid ${branchHead}\0# branch.head ${branch}\0`
+        },
+        { args: ['rev-list', '--count', `main..${branch}`, '--'], cwd: project, stdout: `${ahead}\n` },
+        { args: ['merge-base', '--is-ancestor', '--', branch, mainHead], cwd: project, stdout: '' },
+        {
+          args: [
+            'ls-files',
+            '--others',
+            '--ignored',
+            '--exclude-standard',
+            '--directory',
+            '--no-empty-directory',
+            '-z'
+          ],
+          cwd: gitPath(worktree),
+          stdout: '.env\0node_modules/\0'
+        },
+        { args: [...longPaths, 'unlock', '--', '*'], cwd: project, stdout: '' },
+        { args: [...longPaths, 'remove', '--', '*'], cwd: project, stdout: '', removesWorktree: true },
+        { args: ['branch', '-d', '--', branch], cwd: project, stdout: '' }
+      ]
+    }
 
     test.beforeEach(async () => {
       await mkdir(worktree, { recursive: true })
