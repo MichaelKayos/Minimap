@@ -295,7 +295,7 @@ const allowedCalls = {
       "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!=''][arguments.1.expressions.length!=1]",
       "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']"
     ],
-    in: ['src/renderer/src/**'],
+    in: ['src/renderer/**'],
     message:
       'Kein fester Inline-Stil aus Skript: Feste Werte gehören in eine Klasse unter src/renderer/src/styles/. Berechnete Werte, das Leeren und Custom Properties sind erlaubt.'
   },
