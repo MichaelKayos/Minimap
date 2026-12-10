@@ -21,6 +21,9 @@ import { failure, filledPath, name, path, prompt, requestId, size, terminalText 
 
 const model = v.optional(v.picklist(models))
 
+/** Ordnername eines Features als Besitzer (worktree-management/05); ob er taugt, prüft `worktreePurpose`. */
+const featureName = v.pipe(v.string(), v.nonEmpty(), v.maxLength(255))
+
 /** Name eines Branches oder Commits; ob `git` ihn nehmen darf, prüft der Adapter (`isSafeRefName`). */
 const refName = v.pipe(v.string(), v.nonEmpty(), v.maxLength(255))
 
@@ -30,6 +33,7 @@ const worktreeRequest = schemaOf<WorktreeRequest>()(
       kind: v.literal('new'),
       base: refName,
       ticket: v.optional(path),
+      feature: v.optional(featureName),
       short: v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/))
     }),
     v.object({ kind: v.literal('existing'), path: filledPath })
@@ -99,10 +103,11 @@ export const newSession = {
   /**
    * Was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04):
    * ob Git taugt, die Basis, ob der Hauptordner Ungespeichertes hat, und Name,
-   * Branch und Ort eines neuen Worktrees für dieses Ticket (Pfad relativ zur Umgebung).
+   * Branch und Ort eines neuen Worktrees für dieses Ticket (Pfad relativ zur
+   * Umgebung), sonst dieses Feature (Ordnername, worktree-management/05).
    */
   worktreeForm: request('new-session.worktree-form', {
-    in: v.object({ ticket: v.optional(path) }),
+    in: v.object({ ticket: v.optional(path), feature: v.optional(featureName) }),
     out: worktreeForm,
     reads: true
   }),

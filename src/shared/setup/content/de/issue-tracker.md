@@ -94,6 +94,7 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 - `columns`: 2 bis 12 Spalten in der Reihenfolge des Boards, jede mit `id` (was in `stage` steht), `title` und `color`.
 - `mapping`: die Spalte jedes Status; `resolved` nennt die Spalte für geschlossene Tickets. `fallback`: die Spalte für fehlenden oder unbekannten Status. `sessionTarget`: die Spalte, in die ein Ticket wandert, wenn eine Bau-Session startet; die Spalten rechts davon, vor der geschlossenen, sind die Spalten zum Nachprüfen (standardmäßig ist die Bau-Spalte `build` und die zum Nachprüfen `verify`).
 - `ticketSession`, `featureSession`: ob „Neues Ticket“ und „Neues Feature“ standardmäßig eine Session starten.
+- `worktreeDefault`, `worktreeLocation` (optional): ob neue Sessions standardmäßig in einem neuen Worktree starten, wenn Ticket und Feature keinen haben, und wo Worktrees liegen (absolut oder relativ zum Ordner; ohne Angabe neben dem Ordner unter `<Ordnername>.worktrees`).
 
 ### Session-Vorlagen: `.minimap/templates/`
 

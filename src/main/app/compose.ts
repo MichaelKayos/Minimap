@@ -22,7 +22,7 @@ import { createQuit } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
-import { messages } from '../../shared/i18n/current'
+import { messages, processLanguage } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
 import { createWorktrees } from '../git'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
@@ -53,7 +53,7 @@ import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences } from '../workflow'
+import { createBacklogSections, createBoard, createBoardPreferences, workflowConfigState } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -247,7 +247,10 @@ function build(
     platform: pathPlatformFor(platform.id),
     appData,
     log,
-    rootsChanged: () => sessions.schedulePush()
+    rootsChanged: () => sessions.schedulePush(),
+    // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
+    locationOf: async (environmentPath) =>
+      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.worktreeLocation
   })
   // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
   own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))

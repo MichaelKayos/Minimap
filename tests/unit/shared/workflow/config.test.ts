@@ -182,6 +182,24 @@ describe('normalizeConfig: Vorlagen und Schalter', () => {
   })
 })
 
+describe('normalizeConfig: Worktrees (worktree-management/05)', () => {
+  it('ab Werk aus und ohne Ort', () => {
+    expect(config).toMatchObject({ worktreeDefault: false, worktreeLocation: '' })
+  })
+
+  it('übernimmt Schalter und Ort ohne Leerzeichen am Rand, sonst die Vorgabe', () => {
+    expect(normalizeConfig({ worktreeDefault: true, worktreeLocation: '  ../wt ' }, config)).toMatchObject({
+      worktreeDefault: true,
+      worktreeLocation: '../wt'
+    })
+    expect(normalizeConfig({ worktreeDefault: 'ja', worktreeLocation: 7 }, config)).toMatchObject({
+      worktreeDefault: false,
+      worktreeLocation: ''
+    })
+    expect(normalizeConfig({ worktreeLocation: 'x'.repeat(1_001) }, config).worktreeLocation).toBe('')
+  })
+})
+
 describe('normalizeConfig: Epics (workflow-board/48)', () => {
   it('liest epics als Liste in ihrer Reihenfolge, die Beschreibung ist optional', () => {
     const epics = [

@@ -94,6 +94,7 @@ The board's columns, status mapping and base folder are shared with the team in 
 - `columns`: 2 to 12 columns in board order, each with `id` (what `stage` holds), `title` and `color`.
 - `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts; the columns right of it, before the closed one, are the review columns (by default the build column is `build` and the review column `verify`).
 - `ticketSession`, `featureSession`: whether "New ticket" and "New feature" start a session by default.
+- `worktreeDefault`, `worktreeLocation` (optional): whether new sessions start in a new worktree by default when neither ticket nor feature has one, and where worktrees live (absolute or relative to the folder; if absent, next to the folder under `<folder name>.worktrees`).
 
 ### Session templates: `.minimap/templates/`
 

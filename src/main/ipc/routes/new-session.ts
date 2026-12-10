@@ -72,7 +72,10 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   log: Logger
   /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
   worktrees: NonNullable<NewSessionDependencies['worktrees']> & {
-    form(environmentPath: string, ticket: string | undefined): Promise<WorktreeForm>
+    form(
+      environmentPath: string,
+      subject: { ticket?: string | undefined; feature?: string | undefined }
+    ): Promise<WorktreeForm>
   }
 }
 
@@ -126,7 +129,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       })
       return data.claudeDefaults(startFolder, await shellVariables, model)
     },
-    worktreeForm: ({ ticket }, sender) => dependencies.worktrees.form(environmentPathOf(sender), ticket),
+    worktreeForm: ({ ticket, feature }, sender) =>
+      dependencies.worktrees.form(environmentPathOf(sender), { ticket, feature }),
     folders: (_input, sender) => listFolders(files, environmentPathOf(sender)),
     writeTerminal: ({ requestId, data }, sender) => terminals.writeStartTerminal(sender, requestId, data),
     resizeTerminal: ({ requestId, size }, sender) => terminals.resizeStartTerminal(sender, requestId, size),

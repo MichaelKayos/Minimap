@@ -20,6 +20,6 @@ it('fragt für den Dialog die Worktrees der Umgebung des Fensters, mit dem Ticke
   const answer = await route.call(newSession.worktreeForm, { ticket: '.scratch/board/issues/12-karte.md' }, {
     id: 1
   } as Page)
-  expect(form).toHaveBeenCalledWith('/repo', '.scratch/board/issues/12-karte.md')
+  expect(form).toHaveBeenCalledWith('/repo', { ticket: '.scratch/board/issues/12-karte.md', feature: undefined })
   expect(answer).toMatchObject({ dirty: true, names: { name: 'board-12' } })
 })

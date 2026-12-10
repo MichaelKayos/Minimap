@@ -271,6 +271,8 @@ export function watchWorktrees(
 /** Was `createWorktrees` von außen braucht. */
 interface WorktreesParts extends WorktreeSources {
   appData: AppData
+  /** Der Ort der Worktrees aus „Workflow konfigurieren“ (worktree-management/05). */
+  locationOf?: (environmentPath: string) => Promise<string>
   /** Die Ordner der Worktrees einer Umgebung haben sich geändert: Die Sessions neu zuordnen. */
   rootsChanged(): void
 }
@@ -408,7 +410,8 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     sessionsChanged,
     create,
     /** Was der Dialog zur Wahl eines Worktrees braucht. */
-    form: (environmentPath: string, ticket: string | undefined) => worktreeForm(environmentPath, ticket, sources),
+    form: (environmentPath: string, subject: { ticket?: string | undefined; feature?: string | undefined }) =>
+      worktreeForm(environmentPath, subject, sources),
     viewsOf,
     onViewsChanged
   }

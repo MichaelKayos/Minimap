@@ -38,6 +38,11 @@ export interface NewWorktreeSources {
   log: Pick<Logger, 'error'>
   /** `<kurz>` für eine freie Session; im Test fest. */
   shortId?: () => string
+  /**
+   * Der Ort der Worktrees aus „Workflow konfigurieren“ (worktree-management/05);
+   * leer oder ohne Antwort ab Werk neben dem Ordner.
+   */
+  locationOf?: (environmentPath: string) => Promise<string>
 }
 
 /**
@@ -79,39 +84,62 @@ async function branchesIn(environmentPath: string, cli: GitCli): Promise<string[
   return 'reason' in run || run.exitCode !== 0 ? [] : branchesOf(run.stdout)
 }
 
+/** Der eingestellte Ort; scheitert das Lesen, gilt der ab Werk. */
+async function settingOf(environmentPath: string, sources: NewWorktreeSources): Promise<string> {
+  try {
+    return (await sources.locationOf?.(environmentPath)) ?? ''
+  } catch (error) {
+    sources.log.error('worktrees.location', error)
+    return ''
+  }
+}
+
 /** Name, Branch und Ort, die jetzt frei sind; nichts, wenn keiner frei ist. */
 function freeNames(
   environmentPath: string,
   purpose: ReturnType<typeof worktreePurpose>,
   short: string,
   taken: { branches: string[]; linked: readonly { path: string }[] },
-  platform: PathPlatform
+  place: { platform: PathPlatform; location: string }
 ) {
   const folders = taken.linked.map(({ path }) => worktreeName(path))
   const names = uniqueWorktreeNames(worktreeNames(purpose, short), { branches: taken.branches, folders })
-  const location = names && worktreeLocation(environmentPath, names.name, platform)
+  const location = names && worktreeLocation(environmentPath, names.name, place.platform, place.location)
   return names && location ? { ...names, path: location.path } : undefined
 }
 
-/** Was der Dialog zur Wahl eines Worktrees braucht; `ticket` relativ zur Umgebung. */
+/** Ticket (relativ zur Umgebung, ohne Ausbruch) und Feature für den Zweck. */
+const purposeOf = (subject: { ticket?: string | undefined; feature?: string | undefined }) =>
+  worktreePurpose(
+    subject.ticket !== undefined && isRelativeTicket(subject.ticket) ? subject.ticket : undefined,
+    subject.feature
+  )
+
+/** Was der Dialog zur Wahl eines Worktrees braucht; `ticket` relativ zur Umgebung, `feature` als Ordnername. */
 export async function worktreeForm(
   environmentPath: string,
-  ticket: string | undefined,
+  subject: { ticket?: string | undefined; feature?: string | undefined },
   sources: NewWorktreeSources
 ): Promise<WorktreeForm> {
   const short = (sources.shortId ?? randomShort)()
   const found = await inspect(environmentPath, sources)
   if ('unavailable' in found) return { unavailable: found.unavailable, bases: [], dirty: false, short }
   const { cli } = sources
-  const [current, branches, status] = await Promise.all([
+  const [current, branches, status, location] = await Promise.all([
     cli.currentBranch(environmentPath),
     branchesIn(environmentPath, cli),
-    cli.status(environmentPath)
+    cli.status(environmentPath),
+    settingOf(environmentPath, sources)
   ])
   const counts = 'reason' in status || status.exitCode !== 0 ? undefined : parseCheckoutStatus(status.stdout)
   const { base, bases } = worktreeBases(currentBranchOf(current) ?? null, found.headCommit, branches)
-  const purpose = worktreePurpose(ticket !== undefined && isRelativeTicket(ticket) ? ticket : undefined)
-  const names = freeNames(environmentPath, purpose, short, { branches, linked: found.list.linked }, sources.platform)
+  const names = freeNames(
+    environmentPath,
+    purposeOf(subject),
+    short,
+    { branches, linked: found.list.linked },
+    { platform: sources.platform, location }
+  )
   return {
     ...(base !== undefined && { base }),
     bases,
@@ -144,10 +172,19 @@ export async function createWorktree(
   const found = await inspect(environmentPath, sources)
   if ('unavailable' in found) return { reason: 'unavailable' }
   const ticket = request.ticket !== undefined && isRelativeTicket(request.ticket) ? request.ticket : undefined
-  const purpose = worktreePurpose(ticket)
-  const branches = await branchesIn(environmentPath, sources.cli)
+  const purpose = purposeOf(request)
+  const [branches, location] = await Promise.all([
+    branchesIn(environmentPath, sources.cli),
+    settingOf(environmentPath, sources)
+  ])
   const short = /^[0-9a-z]{1,12}$/.test(request.short) ? request.short : randomShort()
-  const names = freeNames(environmentPath, purpose, short, { branches, linked: found.list.linked }, sources.platform)
+  const names = freeNames(
+    environmentPath,
+    purpose,
+    short,
+    { branches, linked: found.list.linked },
+    { platform: sources.platform, location }
+  )
   if (!names) return { reason: 'exists' }
   const run = await sources.cli.addWorktree(environmentPath, {
     path: names.path,
