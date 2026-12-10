@@ -4,7 +4,7 @@
 // Die Regeln prüfen tests/unit/shared/git/worktrees.test.ts und tests/unit/main/git/, dass sie ohne Git
 // draußen bleibt tests/unit/main/sessions/sessions.test.ts; hier nur der Weg durch Hauptprozess, Vertrag
 // und Oberfläche.
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { Key, expect, find, holdKey, releaseKey, test, e2eRoot } from '../support/harness.mjs'
@@ -19,6 +19,10 @@ nordlicht(({ openProject }) => {
     const worktree = join(root, `${projectName}.worktrees`, 'karte-12')
     const branch = 'minimap/board/12-karte'
     const title = 'Karte im Worktree bauen'
+    /** `.minimap/worktree.json` des Beispielprojekts (worktree-management/06); nur ein Fall legt sie an. */
+    const setupFile = join(project, '.minimap', 'worktree.json')
+    /** Gab es `.minimap` vorher nicht, räumt der Fall den Ordner wieder weg. */
+    let createdMinimap = false
     /** Wie Git Ordner nennt: unter Windows mit `/`. */
     const gitPath = (path) => path.replaceAll('\\', '/')
     const tileOf = (name) => find(`//article[.//h2[normalize-space(.)="${name}"]]`)
@@ -43,6 +47,30 @@ nordlicht(({ openProject }) => {
       { args: ['rev-list', '--count', `main..${branch}`, '--'], cwd: project, stdout: '2\n' }
     ]
 
+    /** Ein Repo ohne Worktrees; `worktree add` legt den Ordner an und nennt ihn danach in der Liste. */
+    const newWorktreeAnswers = () => [
+      { args: ['--version'], stdout: 'git version 2.48.1\n' },
+      { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+      { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+      { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+      {
+        args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+        cwd: project,
+        stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+      },
+      {
+        args: ['-c', 'core.longpaths=true', 'worktree', 'add', '--no-track', '--lock', '-b', '*', '--', '*', 'main'],
+        cwd: project,
+        stdout: '',
+        addsWorktree: true
+      },
+      {
+        args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'],
+        stdout: `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      },
+      { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+    ]
+
     test.beforeAll(async () => {
       agents = await readFile(agentsFile, 'utf8')
     })
@@ -65,6 +93,8 @@ nordlicht(({ openProject }) => {
     test.afterEach(async () => {
       await writeFile(agentsFile, agents)
       await rm(answersFile, { force: true })
+      await rm(createdMinimap ? join(project, '.minimap') : setupFile, { recursive: true, force: true })
+      createdMinimap = false
       await rm(join(root, `${projectName}.worktrees`), { recursive: true, force: true })
     })
 
@@ -142,6 +172,47 @@ nordlicht(({ openProject }) => {
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
       // Erst wenn der Start steht, zurück ins Raster: Dort gehört die Session zur
       // Umgebung, und ihre Kachel nennt den Worktree.
+      await expect(find('.start-steps')).not.toBeAttached()
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('ein gescheiterter Schritt der Vorbereitung: Ausgabe, „Trotzdem starten“, der Worktree bleibt (worktree-management/06)', async () => {
+      // Eingecheckt im Hauptordner; das Ersatzteil von git gibt sie dem neuen Worktree mit.
+      // Der Befehl läuft wirklich, in cmd.exe oder /bin/sh, und scheitert mit Code 3.
+      const failing = 'echo vorbereitung-kaputt && exit 3'
+      createdMinimap = await stat(join(project, '.minimap')).then(
+        () => false,
+        () => true
+      )
+      await mkdir(join(project, '.minimap'), { recursive: true })
+      await writeFile(setupFile, JSON.stringify({ setup: { windows: [failing], posix: [failing] } }))
+      await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await find('textarea', form).fill('langsamer Start')
+      await find('button*=Starten', form).click()
+
+      const steps = find('.start-steps')
+      await expect(steps).toContainText('Worktree angelegt')
+      await expect(steps).toContainText('Dateien kopiert')
+      await expect(find('li.failed', steps)).toContainText('Worktree konnte nicht vorbereitet werden')
+      await expect(find('.failure .reason', steps)).toHaveText(`„${failing}“ endete mit Code 3.`)
+      // Nach dem Scheitern ist die Ausgabe aufgeklappt.
+      await expect(find('.output-toggle', steps)).toHaveAttribute('aria-expanded', 'true')
+      await expect(find('.step-output', steps)).toContainText('vorbereitung-kaputt')
+      await expect(find('button*=Abbrechen', steps)).toBeVisible()
+
+      await find('button*=Trotzdem starten', steps).click()
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
