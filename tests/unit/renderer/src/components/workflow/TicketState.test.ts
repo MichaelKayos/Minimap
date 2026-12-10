@@ -10,7 +10,7 @@ import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { openBoard, standardTickets, template, ticket } from './workflow-fixture'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 
 const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 
@@ -45,7 +45,7 @@ describe('TicketState', () => {
     const start = wrapper.get('button.start')
     expect(start.text()).toBe('Bauen')
     expect(start.classes()).toContain('accent')
-    const request = vi.spyOn(useWorkflowStore(), 'requestStart').mockImplementation(() => undefined)
+    const request = vi.spyOn(useWorkflowBoardStore(), 'requestStart').mockImplementation(() => undefined)
     await start.trigger('click', { altKey: true })
     expect(request).toHaveBeenCalledWith(two.path, true)
   })

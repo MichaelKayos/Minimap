@@ -34,7 +34,7 @@ import {
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { latest } from '../../util/latest'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from '../../setup/plan-groups'
@@ -48,7 +48,7 @@ const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 const notices = useNoticesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 /** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
 const startSession = ref(true)
 

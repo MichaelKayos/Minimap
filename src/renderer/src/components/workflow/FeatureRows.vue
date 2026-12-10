@@ -17,7 +17,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
@@ -37,7 +37,7 @@ const board = useWorkflowStateStore()
 const boardNotices = useWorkflowNoticesStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const startup = useStartupStore()
 const t = useMessages()
 

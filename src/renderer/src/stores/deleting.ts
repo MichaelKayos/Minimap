@@ -18,7 +18,6 @@ import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
@@ -42,7 +41,6 @@ const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted'
 
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
-  const terminals = useTerminalsStore()
   const mainView = useViewStore()
   const guards = useLeaveGuardsStore()
   const notices = useNoticesStore()
@@ -148,7 +146,7 @@ export const useDeletingStore = defineStore('deleting', () => {
     }
     reportFailures(failures)
     if (deleted.length) {
-      terminals.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
+      mainView.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
     }
   }
 

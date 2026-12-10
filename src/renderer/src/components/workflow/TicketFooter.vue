@@ -12,7 +12,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useStartupStore } from '../../stores/startup'
 import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
@@ -24,7 +24,7 @@ const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; cl
 const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
 const workflowTemplates = useWorkflowTemplatesStore()
 const writes = useWorkflowWritesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 

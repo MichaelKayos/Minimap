@@ -6,7 +6,7 @@ import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '@src/shared/setup/model'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import SetupDialog from '@src/renderer/src/components/setup/SetupDialog.vue'
 
 const item = (
@@ -219,7 +219,7 @@ describe('SetupDialog', () => {
           }
         }
       })
-      const start = vi.spyOn(useWorkflowStore(mounted.pinia), 'startSetupSession').mockResolvedValue()
+      const start = vi.spyOn(useWorkflowBoardStore(mounted.pinia), 'startSetupSession').mockResolvedValue()
       const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
       await mounted.wrapper.get('form').trigger('submit')
@@ -241,7 +241,7 @@ describe('SetupDialog', () => {
           }
         }
       })
-      vi.spyOn(useWorkflowStore(mounted.pinia), 'startSetupSession').mockRejectedValue(new Error('kein claude'))
+      vi.spyOn(useWorkflowBoardStore(mounted.pinia), 'startSetupSession').mockRejectedValue(new Error('kein claude'))
       const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
       await mounted.wrapper.get('form').trigger('submit')

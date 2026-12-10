@@ -54,10 +54,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * Änderungen, und die Session bekommt danach ein Feld darin (`launch`).
    */
   function showNewSession(state: NewSessionState): void {
-    if (view.layout) view.park()
-    else terminals.leave()
     terminals.newSession = state
-    view.dispatch({ type: 'starting' })
+    void view.navigate([{ type: 'park' }, { type: 'starting' }])
   }
 
   function isStarting(): boolean {
@@ -213,13 +211,13 @@ export const useNewSessionStore = defineStore('newSession', () => {
     dialogs.closeSearch()
     if (isStarting()) return showNewSession(terminals.newSession!)
     const fresh = view.active?.content !== undefined
-    if (fresh) view.dispatch({ type: 'split', edge: view.side() })
+    if (fresh) void view.navigate({ type: 'split', edge: view.side() })
     const pane = view.activePane!
     await startInto(pane, request, ticket)
     // Auch hinter dem Raster: Die Anordnung kann inzwischen behalten sein.
     const left = view.arrangementPanes.find(({ id }) => id === pane)
     if (fresh && left && left.content === undefined && view.arrangementPanes.length > 1)
-      view.dispatch({ type: 'close', pane })
+      void view.navigate({ type: 'close', pane }, { ask: false })
   }
 
   /** Startet im Hintergrund; das Feld zeigt die Session, sobald sie ihre ID hat. */

@@ -8,7 +8,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
@@ -326,7 +326,7 @@ describe('WorkflowBoard', () => {
 
   it('„Neue Session“ startet die Vorlage des Boards, Alt+Klick mit Optionen', async () => {
     const { wrapper } = await mountBoard()
-    const start = vi.spyOn(useWorkflowStore(), 'startBoardSession').mockResolvedValue()
+    const start = vi.spyOn(useWorkflowBoardStore(), 'startBoardSession').mockResolvedValue()
     const button = wrapper.get('button.new-session')
     expect(button.text()).toBe(useWorkflowTemplatesStore().defaultTemplate('feature-session')!.name)
     await button.trigger('click')

@@ -9,7 +9,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
@@ -19,7 +19,7 @@ import TemplateSplitButton from './TemplateSplitButton.vue'
 const board = useWorkflowStateStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const workflowTemplates = useWorkflowTemplatesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const boardTemplate = computed(() => workflowTemplates.defaultTemplate('feature-session'))

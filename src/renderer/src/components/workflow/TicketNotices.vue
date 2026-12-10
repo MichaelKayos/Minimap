@@ -9,7 +9,7 @@ import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
@@ -22,7 +22,7 @@ const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 const board = useWorkflowStateStore()
 const boardNotices = useWorkflowNoticesStore()
 const writes = useWorkflowWritesStore()
-const terminals = useTerminalsStore()
+const mainView = useViewStore()
 const notices = useNoticesStore()
 const t = useMessages()
 
@@ -64,7 +64,7 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
         <button type="button" class="button quiet" @click="writes.discardConflict(ticket.path)">
           {{ t.workflow.pending.discard }}
         </button>
-        <button v-if="showViewFile" type="button" class="text-button" @click="terminals.showFile(ticket.path)">
+        <button v-if="showViewFile" type="button" class="text-button" @click="mainView.showFile(ticket.path)">
           {{ t.workflow.ticketDetails.viewFile }}
         </button>
       </div>

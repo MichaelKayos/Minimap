@@ -34,7 +34,6 @@ import { entryMention, sessionFiles } from '../../terminal/mention'
 import { nextFocus, rangeOf } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useStartReportStore } from '../../stores/start-report'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
@@ -49,7 +48,6 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const startReport = useStartReportStore()
-const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
@@ -245,7 +243,7 @@ function clicked(row: EntryRow): void {
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
     // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
-    void terminals.showFile(row.path).then(() => emit('open-file', row.path))
+    void mainView.showFile(row.path).then(() => emit('open-file', row.path))
   }
 }
 

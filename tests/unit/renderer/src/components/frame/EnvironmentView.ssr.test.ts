@@ -139,7 +139,7 @@ describe('EnvironmentView', () => {
   it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
-    useViewStore().set(open({ kind: 'session', id: 'a', reading: false }))
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: false }) })
     terminals.openIds = ['a']
     const html = await render()
     expect(html).toMatch(
@@ -162,7 +162,7 @@ describe('EnvironmentView', () => {
     const terminals = useTerminalsStore()
     const mainView = useViewStore()
     const a = { kind: 'session', id: 'a', reading: false } as const
-    mainView.set(open(a))
+    void mainView.navigate({ type: 'restore', view: open(a) })
     terminals.openIds = ['a', 'b']
     const running = {
       steps: [{ key: 'connecting' as const, state: 'running' as const }],
@@ -177,7 +177,10 @@ describe('EnvironmentView', () => {
       /<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/
     )
 
-    mainView.set(openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } }))
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } })
+    })
     terminals.builds.set('b', running)
     html = await render()
     // Ohne gemessenen Platz (SSR) bekommt jedes Feld seine Mindestgröße von 240 × 160 px.
@@ -191,7 +194,10 @@ describe('EnvironmentView', () => {
       '<div class="divider vertical" style="left:236px;top:0px;width:8px;height:160px;" data-divider=":0" role="separator"'
     )
 
-    mainView.set(openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' })
+    })
     html = await render()
     expect(html).toContain(
       '<section class="active field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="current fullscreen" style="">'
@@ -206,7 +212,7 @@ describe('EnvironmentView', () => {
 
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
     useSessionsStore().sessions = [session('a', { location: 'terminal' })]
-    useViewStore().set(open({ kind: 'session', id: 'a', reading: true }))
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'session', id: 'a', reading: true }) })
     useDialogsStore().renameId = 'a'
     let html = await render()
     expect(html).not.toContain('class="fullscreen')
@@ -215,7 +221,7 @@ describe('EnvironmentView', () => {
 
     setActivePinia(createPinia())
     useSessionsStore().sessions = [session('a')]
-    useViewStore().set(open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }))
+    void useViewStore().navigate({ type: 'restore', view: open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }) })
     useDragStore().openPicker()
     html = await render()
     expect(html).toContain('data-pane="p1"> <div class="file-preview">')

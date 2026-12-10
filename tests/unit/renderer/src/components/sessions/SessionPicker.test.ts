@@ -14,7 +14,10 @@ const sessions = [
 
 function mountPicker(list = sessions) {
   const pinia = createPinia()
-  useViewStore(pinia).set(openView({ kind: 'session', id: 'here', reading: false }))
+  void useViewStore(pinia).navigate({
+    type: 'restore',
+    view: openView({ kind: 'session', id: 'here', reading: false })
+  })
   const drag = useDragStore(pinia)
   drag.openPicker()
   const mounted = mountWithApp(SessionPicker, { props: { sessions: list }, pinia, attach: true })

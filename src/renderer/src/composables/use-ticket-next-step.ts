@@ -14,7 +14,7 @@ import { canOpen } from '../sessions/session-facts'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../stores/workflow-sessions'
 import { useWorkflowTemplatesStore } from '../stores/workflow-templates'
-import { useWorkflowStore } from '../stores/workflow-board'
+import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { nextSession } from '../workflow/ticket-view'
 
 interface TicketFlags {
@@ -38,7 +38,7 @@ export function useNextSession(ticket: Ref<Ticket | undefined>, off?: Ref<boolea
 export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, busy }: TicketFlags) {
   const board = useWorkflowStateStore()
   const workflowTemplates = useWorkflowTemplatesStore()
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowBoardStore()
   const terminals = useTerminalsStore()
 
   const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, board.tickets) : 'closed'))

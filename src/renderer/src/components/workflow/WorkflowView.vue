@@ -8,7 +8,7 @@ import { defineAsyncComponent, nextTick, watch } from 'vue'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import EditFeatureDialog from './EditFeatureDialog.vue'
 import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
@@ -27,7 +27,7 @@ const WorkflowConfigDialog = defineAsyncComponent(() => import('./WorkflowConfig
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.

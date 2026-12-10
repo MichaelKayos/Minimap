@@ -11,7 +11,7 @@ import { api } from '../../app/api'
 import { droppedPath, isFileDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
 import { reportError } from '../../errors/report-error'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useViewStore } from '../../stores/view'
 import { useDragStore } from '../../stores/drag'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
@@ -25,7 +25,7 @@ const choosing = defineModel<boolean>('choosing', { default: false })
 
 const boardNotices = useWorkflowNoticesStore()
 const writes = useWorkflowWritesStore()
-const terminals = useTerminalsStore()
+const mainView = useViewStore()
 const drag = useDragStore()
 const t = useMessages()
 
@@ -160,7 +160,7 @@ const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
           type="button"
           class="text-button reference"
           :title="t.workflow.ticket.openReference(path)"
-          @click="terminals.showFile(path)"
+          @click="mainView.showFile(path)"
         >
           <AppIcon name="file" /> <span class="mono">{{ path }}</span>
           <small v-if="existing[path] === false" class="missing-tag">{{ t.workflow.ticket.missingFile }}</small>

@@ -8,16 +8,19 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ticketOfSession } from '../../../shared/workflow/board'
 import type { SettingValues } from '../../../shared/settings'
-import { viaOf } from '../frame/main-view'
+import { viaOf, type ViewEvent } from '../frame/main-view'
 import type { TicketStart } from '../workflow/template-picker'
 import { pendingNotice } from '../workflow/workflow-notices'
 import { useSettingsStore } from './settings'
-import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 import { useWorkflowNoticesStore } from './workflow-notices'
 import { useWorkflowStateStore } from './workflow-state'
 
 type WorkflowView = 'features' | 'board'
+
+/** Das Feature des Boards, falls die Ansicht ein Board ist. */
+const boardFeatureOf = (via: ReturnType<typeof viaOf>): string | undefined =>
+  via?.kind === 'board' ? via.feature : undefined
 
 /**
  * Eben Angelegtes, das sich öffnet, sobald der Wächter es gelesen hat
@@ -29,7 +32,6 @@ type OpenWhenRead = { ticket: string; notice: string; start: TicketStart | undef
 export const useWorkflowNavigationStore = defineStore('workflow-navigation', () => {
   const state = useWorkflowStateStore()
   const boardNotices = useWorkflowNoticesStore()
-  const terminals = useTerminalsStore()
   const mainView = useViewStore()
   const settings = useSettingsStore()
 
@@ -60,14 +62,6 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   watch([() => state.snapshot, () => state.config, () => state.epicId], () => {
     if (state.epicId && state.snapshot && state.config && !backEpic.value) withoutEpic()
   })
-  // Wer ein Epic in der Übersicht verlässt oder ein anderes öffnet, beginnt ohne dessen Suche; auch bei Zurück und Vor.
-  watch(
-    () => state.epicId,
-    () => {
-      if (state.view === 'features') featureQuery.value = ''
-    },
-    { flush: 'sync' }
-  )
 
   /** Was aus dem Board geht, räumt auf: das eben Angelegte, das offene Ticket, in der Übersicht den Hinweis. */
   function leaveBoard(now: WorkflowView | undefined): void {
@@ -77,18 +71,26 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
     state.ticketPath = undefined
   }
 
+  /**
+   * Eine Seite des Boards, auch aus dem Vollbild: Die Anordnung bleibt hinter
+   * dem Board behalten (app-rahmen/43). Ein Wechsel, auch im Verlauf.
+   */
+  function showPage(event: ViewEvent): void {
+    void mainView.navigate([{ type: 'park' }, event])
+  }
+
   /** Die Seite eines Epics: dieselbe Übersicht mit nur seinen Features. */
   function showEpic(id: string): void {
     leaveBoard('features')
-    mainView.dispatch({ type: 'features', epic: id })
+    showPage({ type: 'features', epic: id })
   }
 
   /** Dieselbe Ansicht ohne Epic: die Übersicht ganz oben, das Board ohne Rückweg ins Epic. */
   function withoutEpic(): void {
     if (!state.epicId) return
     const via = viaOf(mainView.view)
-    if (via?.kind === 'board') mainView.dispatch({ type: 'board', feature: via.feature })
-    else if (via?.kind === 'features') mainView.dispatch({ type: 'features' })
+    if (via?.kind === 'board') void mainView.navigate({ type: 'board', feature: via.feature })
+    else if (via?.kind === 'features') void mainView.navigate({ type: 'features' })
   }
 
   /** Eine Ebene hoch (Alt+←): vom Board ins Epic, aus dem es kam, sonst ins Feature Backlog, vom Epic nach oben. */
@@ -100,7 +102,7 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   /** Das Feature Backlog, ganz oben. */
   function showFeatures(): void {
     leaveBoard('features')
-    mainView.dispatch({ type: 'features' })
+    showPage({ type: 'features' })
   }
 
   function setOpenOnly(value: boolean): void {
@@ -127,33 +129,27 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
     // Der Rückweg führt nur ins Epic, zu dem das Feature gehört (nicht bei der Suche, nicht aus einer Session).
     const epic =
       state.epicId && state.features.find((one) => one.id === id)?.epic === state.epicId ? state.epicId : undefined
-    mainView.dispatch({ type: 'board', feature: id, epic })
+    showPage({ type: 'board', feature: id, epic })
   }
 
   function close(): void {
     leaveBoard(undefined)
-    mainView.dispatch({ type: 'closeBoard' })
+    void mainView.navigate({ type: 'closeBoard' })
   }
 
-  // Zurück und Vor setzen die Ansicht selbst (technik/136): Das Board folgt ihr.
-  const boardFeature = computed(() => {
-    const via = viaOf(mainView.view)
-    return via?.kind === 'board' ? via.feature : undefined
+  /**
+   * Eintritt und Austritt (technik/178): Jeder Wechsel, auch Zurück und Vor,
+   * setzt die Ansicht im Store des Hauptbereichs; das Board folgt ihr hier.
+   */
+  mainView.onNavigated(({ before, after }) => {
+    const was = viaOf(before)
+    const now = viaOf(after)
+    // Wer ein Epic in der Übersicht verlässt oder ein anderes öffnet, beginnt ohne dessen Suche.
+    if (was?.epic !== now?.epic && now?.kind === 'features') featureQuery.value = ''
+    const feature = boardFeatureOf(now)
+    if (feature !== undefined && feature !== boardFeatureOf(was)) selectFeature(feature)
+    if (was?.kind !== now?.kind && now?.kind !== 'board') leaveBoard(now?.kind)
   })
-  watch(
-    boardFeature,
-    (id) => {
-      if (id !== undefined) selectFeature(id)
-    },
-    { flush: 'sync' }
-  )
-  watch(
-    () => state.view,
-    (now) => {
-      if (now !== 'board') leaveBoard(now)
-    },
-    { flush: 'sync' }
-  )
 
   function openTicket(path: string): void {
     const found = state.tickets.find((one) => one.path === path)
@@ -167,11 +163,10 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
     state.ticketPath = path
   }
 
-  /** Aus einer Session zum Ticket: Das Vollbild weicht dem Board. */
+  /** Aus einer Session zum Ticket: Das Vollbild weicht dem Board (`showPage`). */
   function openTicketOfSession(sessionId: string): void {
     const found = ticketOfSession(state.tickets, sessionId)
     if (!found) return
-    void terminals.back()
     openTicket(found.path)
   }
 

@@ -22,7 +22,6 @@ import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status
 import {
   closesDrawerOn,
   isFullscreen,
-  showsFeaturesAfterBack,
   startsInTerminal as startsInAppTerminal,
   unfinishedBuild
 } from '../../frame/workspace-view'
@@ -44,7 +43,11 @@ import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { isSimplePage, type SimplePage } from '../../frame/pages'
+import type { NavigationStep } from '../../frame/main-view'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useLayoutMemoryStore } from '../../stores/layout-memory'
 import type { GoCommand } from '../../../../shared/app-menu-commands'
@@ -53,11 +56,10 @@ import { followCommands } from '../../menus/window-commands'
 import { useViewHistory } from '../../composables/use-view-history'
 import { useWindowKey } from '../../composables/use-window-key'
 import { useKeys, type KeyContext } from '../../composables/use-keys'
-import ArchiveList from '../sessions/ArchiveList.vue'
-import EndedList from '../sessions/EndedList.vue'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import LayoutArea from './LayoutArea.vue'
+import MainPages from './MainPages.vue'
 import NewSessionCard from '../sessions/NewSessionCard.vue'
 import OperationStack from './OperationStack.vue'
 import OverviewTop from '../sessions/OverviewTop.vue'
@@ -67,8 +69,6 @@ import SessionTile from '../sessions/SessionTile.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
 
-// Erst beim Öffnen des Boards.
-const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
 
@@ -85,7 +85,9 @@ const mainView = useViewStore()
 const newSessions = useNewSessionStore()
 const notices = useNoticesStore()
 const explorer = useExplorerStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const overlays = useOverlaysStore()
 const layoutMemory = useLayoutMemoryStore()
 const t = useMessages()
@@ -103,8 +105,6 @@ const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
 let overviewFocus: HTMLElement | undefined
-/** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
-const list = computed(() => mainView.list)
 /** Die neue Session beim Start, mit der Stelle für ihr Terminal; sie hat noch kein Feld. */
 const baseTerminal = useTemplateRef('baseTerminal')
 const sessions = computed(() => store.sessions ?? [])
@@ -161,7 +161,7 @@ watch(
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(mainView))
 /** Nur unsichtbar statt ausgeblendet, siehe Template. */
-const overviewHidden = computed(() => fullscreen.value || !!list.value || !!workflow.view)
+const overviewHidden = computed(() => fullscreen.value || !!mainView.page)
 /** Der Aufbau der neuen Session, solange sie startet. */
 const baseShownBuild = computed(() => (mainView.newSessionShown ? terminals.newSession?.build : undefined))
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
@@ -228,7 +228,7 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 async function openFound(path: string): Promise<void> {
   dialogs.closeSearch()
   // Der Fokus folgt der neuen Vorschau.
-  await terminals.showFile(path)
+  await mainView.showFile(path)
   explorer.reveal(path)
   closeSidebar()
   await focusFilePreview()
@@ -245,7 +245,6 @@ async function openById(sessionId: string): Promise<void> {
 
 /** „Nächste Session, die dich braucht“ (aus `planGo`): öffnen und im Baum aufdecken. */
 function openNextNeedingYou(next: Session): void {
-  leaveList()
   if (fullscreen.value) void openById(next.id)
   else void terminals.openSession(next)
   sidePanel.value?.reveal(next.id)
@@ -282,14 +281,13 @@ async function searchSessions(): Promise<void> {
  */
 function searchesSessions({ target }: KeyContext): boolean {
   const inSidebar = target instanceof Node && !!document.getElementById('environment-explorer')?.contains(target)
-  if (!inSidebar && workflow.view === 'features') return false
+  if (!inSidebar && mainView.workflowView === 'features') return false
   void searchSessions()
   return true
 }
 
 /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
 function openFromTree(session: Session): void {
-  leaveList()
   if (fullscreen.value) void openById(session.id)
   else void terminals.openSession(session)
   closeSidebarForSession()
@@ -303,16 +301,14 @@ function openBesideFromTree(session: Session): void {
 }
 
 /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
-async function openTicketFromTree(path: string): Promise<void> {
-  leaveList()
-  await terminals.back()
-  workflow.openTicket(path)
+function openTicketFromTree(path: string): void {
+  navigation.openTicket(path)
   closeSidebar()
 }
 
 /** „Neue Session zum Ticket …“: das Ticket im Board und der Start wie dort mit Optionen. */
-async function newTicketSessionFromTree(path: string): Promise<void> {
-  await openTicketFromTree(path)
+function newTicketSessionFromTree(path: string): void {
+  openTicketFromTree(path)
   workflow.requestStart(path, true)
 }
 
@@ -384,32 +380,25 @@ function goInPane(action: PaneAction): void {
   }
   // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
   drag.closePicker()
-  mainView.dispatch({ type: 'split', edge: action.split })
+  void mainView.navigate({ type: 'split', edge: action.split })
 }
 
-/**
- * „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst.
- * `false`, wenn man dort geblieben ist.
- */
-async function showFeaturesFromMenu(): Promise<boolean> {
+/** „Gehe zu → Features“: auch aus dem Vollbild; die Anordnung bleibt dahinter behalten und fragt nichts. */
+function showFeaturesFromMenu(): void {
   drag.closePicker()
-  await terminals.back()
-  if (!showsFeaturesAfterBack(mainView)) return false
-  workflow.showFeatures()
-  return true
+  navigation.showFeatures()
 }
 
 /** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
 const place = computed(() => {
-  if (fullscreen.value || list.value) return undefined
-  return workflow.view ? 'features' : 'grid'
+  if (fullscreen.value || isSimplePage(mainView.page)) return undefined
+  return mainView.workflowView ? 'features' : 'grid'
 })
 
 /** „Alle Sessions“ über dem Session-Baum: immer ins Raster, auch aus einem Board. */
 function showGridFromTree(): void {
   closeSidebar()
-  workflow.close()
-  void backToGrid()
+  void backToGrid([{ type: 'park' }, { type: 'grid' }])
 }
 
 /**
@@ -421,26 +410,25 @@ function showGridFromTree(): void {
 async function newSessionDialogFromTree(): Promise<void> {
   closeSidebar()
   drag.closePicker()
-  await terminals.back()
+  await mainView.navigate([{ type: 'park' }, { type: 'grid' }])
   if (fullscreen.value) return
-  workflow.close()
-  leaveList()
   newSessions.openDialog()
 }
 
 /** „Features“ über dem Session-Baum, wie „Gehe zu → Features“. */
 function showFeaturesFromTree(): void {
   closeSidebar()
-  void showFeaturesFromMenu()
+  showFeaturesFromMenu()
 }
 
 /**
  * Das Plus neben „Features“: in die Features und dort „Neues Feature“, denn der
- * Dialog gehört zur Feature-Ansicht (WorkflowView.vue). Bleibt man, wo man war, kein Dialog.
+ * Dialog gehört zur Feature-Ansicht (WorkflowView.vue).
  */
-async function newFeatureFromTree(): Promise<void> {
+function newFeatureFromTree(): void {
   closeSidebar()
-  if (await showFeaturesFromMenu()) workflow.openNewFeature()
+  showFeaturesFromMenu()
+  workflowDialogs.openNewFeature()
 }
 
 /**
@@ -523,7 +511,7 @@ function rememberOverviewFocus(event: FocusEvent): void {
 
 /** Statt der Liste das Raster, falls eine Liste zu sehen ist. */
 function leaveList(): void {
-  if (list.value) mainView.dispatch({ type: 'grid' })
+  if (isSimplePage(mainView.page)) void mainView.navigate({ type: 'grid' })
 }
 
 /**
@@ -531,41 +519,28 @@ function leaveList(): void {
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
-  mainView.unpark()
+  await mainView.unpark()
   await nextTick()
   const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`)
   const target = pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? pane
   target?.focus({ preventScroll: true })
 }
 
-function showSessionList(kind: 'archive' | 'ended'): void {
-  workflow.close()
-  mainView.dispatch({ type: 'list', kind })
+/** Eine Seite statt des Rasters, etwa das Archiv; ihre Überschrift bekommt den Fokus (`MainPages.vue`). */
+function showPage(kind: SimplePage): void {
+  void mainView.navigate({ type: 'page', kind })
 }
 
-/** Zeigt sich eine Liste, auch per Zurück und Vor, bekommt ihre Überschrift den Fokus. */
-watch(list, async (kind) => {
-  if (!kind) return
-  await nextTick()
-  if (list.value !== kind || fullscreen.value) return
-  const heading = content.value?.querySelector<HTMLHeadingElement>(`.${kind} h1`)
-  if (heading) {
-    heading.tabIndex = -1
-    heading.focus({ preventScroll: true })
-  }
-})
+/**
+ * Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board; von
+ * einer Seite selbst zurück ins Raster. Der Fokus kommt zurück, wenn das Raster da ist.
+ */
+const backSteps = (): NavigationStep => (fullscreen.value ? { type: 'park' } : { type: 'grid' })
 
-async function backToGrid(): Promise<void> {
-  // Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board.
-  // Vom Board selbst zurück ins Raster.
-  if (!fullscreen.value) {
-    workflow.close()
-    leaveList()
-  }
-  // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
-  await terminals.back()
+async function backToGrid(steps: NavigationStep | NavigationStep[] = backSteps()): Promise<void> {
+  await mainView.navigate(steps)
   await nextTick()
-  if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || mainView.page || dialogs.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewTop.value?.focusHeading()
@@ -639,10 +614,10 @@ onMounted(() => {
 // Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
 watch(
   () => props.environment.path,
-  () => workflow.withoutEpic()
+  () => navigation.withoutEpic()
 )
 onBeforeUnmount(() => {
-  workflow.withoutEpic()
+  navigation.withoutEpic()
   stopCommands?.()
   stopNotices?.()
 })
@@ -725,7 +700,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             :counts="counts"
             :show-counts="showCounts"
             :status-filter="statusFilter"
-            @list="showSessionList"
+            @list="showPage"
             @open-layout="openArrangement"
             @toggle="toggleFilter"
             @show-all="showAll"
@@ -745,9 +720,8 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             />
           </div>
         </div>
-        <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
-        <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-        <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
+        <!-- Archiv, Beendete, Features oder Board aus dem Register (`frame/pages.ts`). -->
+        <MainPages :environment-path="environment.path" :hidden="fullscreen" @back="backToGrid()" />
         <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
         <PaneTerminal
           v-if="mainView.newSessionShown"
