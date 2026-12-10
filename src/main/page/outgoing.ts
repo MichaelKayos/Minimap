@@ -24,7 +24,7 @@ declare global {
 }
 
 /** `throw`: Vitest. `log`: Entwicklungs- und E2E-Build. `off`: der ausgelieferte Build. */
-export type OutgoingCheck = 'throw' | 'log' | 'off'
+type OutgoingCheck = 'throw' | 'log' | 'off'
 
 /** Die Art dieses Builds. */
 export function outgoingCheckOf(env: Pick<ImportMetaEnv, 'DEV' | 'MODE' | 'MINIMAP_CHECK_OUTGOING'>): OutgoingCheck {
