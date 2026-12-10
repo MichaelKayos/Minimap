@@ -9,15 +9,8 @@
  * Hauptordner (Arbeitsordner des Aufrufs), ein Worktree nur Argument: So bleibt
  * der Arbeitsordner ein Ordner, den es gibt, auch wenn ein Worktree fehlt.
  */
+import type { GitRunReason } from '../../shared/git/git-availability'
 import type { ShellResult } from './claude-cli'
-
-/**
- * Warum `git` kein Ergebnis gab: `missing` kein nutzbares `git` gefunden,
- * `timeout` Zeitlimit überschritten, `failed` lief nicht bis zum Ende,
- * `refused` nicht gestartet, weil ein Name von Branch, Basis oder Commit
- * als Option gelesen werden könnte (`isSafeRefName` in `src/shared/git/ref-name.ts`).
- */
-type GitRunReason = 'missing' | 'timeout' | 'failed' | 'refused'
 
 /** Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund. */
 export type GitRun = ShellResult | { reason: GitRunReason }

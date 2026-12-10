@@ -9,8 +9,8 @@ import {
 import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
-import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 const MAIN_HEAD = 'd7d5b1d2bdd3804e9bdae2c103695137a670671a'
 const CLEAN = gitOutput('# branch.oid abc\0# branch.head x\0')
@@ -32,13 +32,7 @@ function listing(worktrees: Listed[]): GitRun {
   return gitOutput([block({ path: '/repo', branch: 'main' }), ...worktrees.map(block)].join('\n') + '\n')
 }
 
-function folders(...paths: string[]): WorktreeFiles {
-  return {
-    kind: async (entry) => (paths.includes(entry) ? 'directory' : undefined),
-    realPath: async (entry) => (paths.includes(entry) ? entry : undefined),
-    copyFile: async () => true
-  }
-}
+const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 
 /** Das Gedächtnis mit einem Worktree, den Minimap angelegt hat und der schon Commits voraus hatte. */
 function memoryOf(

@@ -47,15 +47,20 @@ export interface NewWorktreeSources {
 
 /**
  * Warum kein Worktree entstand: `unavailable` Git taugt hier nicht (mehr),
- * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung in
- * `detail`), sonst der Grund des Ports (`missing`, `timeout`, `failed`, `refused`).
+ * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung von
+ * Git nur im Protokoll, nie im Text für den Nutzer), sonst der Grund des Ports
+ * (`missing`, `timeout`, `failed`, `refused`).
  */
 type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
 /** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06). */
 export type NewWorktreeResult =
   | { path: string; branch: string; base: string }
-  | { reason: NewWorktreeReason; detail?: string }
+  | {
+      reason: NewWorktreeReason
+      /** Veraltet: kommt nicht mehr; die Meldung von Git steht im Protokoll (`worktrees.add`). */
+      detail?: string
+    }
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
@@ -152,9 +157,9 @@ export async function worktreeForm(
 async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
   const status = await sources.cli.status(environmentPath)
   if ('reason' in status || status.exitCode !== 0 || !ticketNeedsCopy(status.stdout, ticket)) return
-  const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket))
+  const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket), worktree)
   // Der Worktree steht trotzdem; der Agent findet das Ticket dann im Stand des letzten Commits.
-  if (!copied) sources.log.error('worktrees.copy-ticket', new Error(ticket))
+  if (copied !== 'copied') sources.log.error('worktrees.copy-ticket', new Error(`${copied}: ${ticket}`))
 }
 
 /**
@@ -191,7 +196,11 @@ export async function createWorktree(
     base: request.base
   })
   if ('reason' in run) return { reason: run.reason }
-  if (run.exitCode !== 0) return { reason: 'exit', detail: `${run.exitCode}\n${run.stderr.trim()}`.trim() }
+  if (run.exitCode !== 0) {
+    // Freier Text von Git, übersetzt und mit Pfaden: nur ins Protokoll.
+    sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
+    return { reason: 'exit' }
+  }
   memory.remember(environmentPath, names.path, { owner: worktreeOwnerOf(purpose), base: request.base })
   if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
   return { path: names.path, branch: names.branch, base: request.base }

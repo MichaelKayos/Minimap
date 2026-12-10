@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,16 +13,31 @@ describe('nodeGitFiles.copyFile: die Datei des Tickets in einen Worktree (worktr
 
   it('legt fehlende Ordner an und ersetzt eine vorhandene Datei', async () => {
     const from = join(root, 'ticket.md')
-    const to = join(root, 'wt', '.scratch', 'f', 'issues', 'ticket.md')
+    const worktree = join(root, 'wt')
+    const to = join(worktree, '.scratch', 'f', 'issues', 'ticket.md')
+    await mkdir(worktree)
     await writeFile(from, 'neu')
-    expect(await nodeGitFiles.copyFile(from, to)).toBe(true)
+    expect(await nodeGitFiles.copyFile(from, to, worktree)).toBe('copied')
     await writeFile(from, 'neuer')
-    expect(await nodeGitFiles.copyFile(from, to)).toBe(true)
+    expect(await nodeGitFiles.copyFile(from, to, worktree)).toBe('copied')
     expect(await readFile(to, 'utf8')).toBe('neuer')
   })
 
-  it('ohne Quelle: false, keine Ausnahme', async () => {
-    expect(await nodeGitFiles.copyFile(join(root, 'fehlt.md'), join(root, 'x.md'))).toBe(false)
+  it('ohne Quelle: `failed`, keine Ausnahme', async () => {
+    expect(await nodeGitFiles.copyFile(join(root, 'fehlt.md'), join(root, 'x.md'), root)).toBe('failed')
+  })
+
+  it('führt ein Ordner im Worktree über eine Verknüpfung hinaus, kopiert es nichts: `outside`', async () => {
+    const worktree = join(root, 'wt')
+    const elsewhere = join(root, 'draussen')
+    await mkdir(worktree)
+    await mkdir(elsewhere)
+    // Eine Verzeichnisverbindung: unter Windows ohne besonderes Recht.
+    await symlink(elsewhere, join(worktree, '.scratch'), 'junction')
+    await writeFile(join(root, 'ticket.md'), 'neu')
+    const to = join(worktree, '.scratch', 'f', 'issues', 'ticket.md')
+    expect(await nodeGitFiles.copyFile(join(root, 'ticket.md'), to, worktree)).toBe('outside')
+    expect(await readdir(elsewhere)).toEqual([])
   })
 })
 
@@ -62,6 +77,18 @@ describe('nodeGitFiles für die Vorbereitung eines Worktrees (worktree-managemen
     expect(await nodeGitFiles.copyPlainFile(join(root, '.env'), to)).toBe('skipped')
     expect(await readFile(to, 'utf8')).toBe('A=1')
     expect(await nodeGitFiles.copyPlainFile(join(root, 'fehlt'), join(root, 'y'))).toBe('failed')
+  })
+
+  it('copyPlainFile mit Worktree: Ein Ziel hinter einer Verknüpfung wird übersprungen, nichts landet draußen', async () => {
+    const worktree = join(root, 'wt')
+    const elsewhere = join(root, 'draussen')
+    await mkdir(worktree)
+    await mkdir(elsewhere)
+    await symlink(elsewhere, join(worktree, 'node_modules'), 'junction')
+    await writeFile(join(root, '.env'), 'A=1')
+    const to = join(worktree, 'node_modules', 'x', '.env')
+    expect(await nodeGitFiles.copyPlainFile(join(root, '.env'), to, worktree)).toBe('skipped')
+    expect(await readdir(elsewhere)).toEqual([])
   })
 
   it.skipIf(process.platform === 'win32')('Verknüpfungen: weder gelistet noch kopiert', async () => {

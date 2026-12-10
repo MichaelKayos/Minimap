@@ -8,6 +8,7 @@ import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
 import type { WorktreeSupport, WorktreeView } from '../../../../src/shared/git/worktrees'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 const VERSION = gitOutput('git version 2.48.1.windows.1\n')
 const HEAD = gitOutput('d7d5b1d2bdd3804e9bdae2c103695137a670671a\n')
@@ -27,15 +28,7 @@ function listing(worktrees: { path: string; branch?: string; head?: string }[], 
 }
 
 /** Die Ordner, die es gibt; `links` nennt echte Pfade hinter Verknüpfungen. */
-function folders(...paths: string[]): WorktreeFiles & { links: Record<string, string> } {
-  const links: Record<string, string> = {}
-  return {
-    links,
-    kind: async (entry) => (paths.includes(entry) || entry in links ? 'directory' : undefined),
-    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined),
-    copyFile: async () => true
-  }
-}
+const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 
 function memoryData(stored: unknown = undefined) {
   const setKey = vi.fn()

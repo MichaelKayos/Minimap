@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { agentWorktree } from '../../../../src/main/git/agent-worktree'
-import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 /** `git worktree list --porcelain` im Hauptordner: erst er, dann die Worktrees; `null` heißt detached. */
 function listing(main: string, worktrees: [string, string | null][], mainBranch: string | null = 'main') {
@@ -10,11 +10,7 @@ function listing(main: string, worktrees: [string, string | null][], mainBranch:
   return gitOutput([block(main, mainBranch), ...worktrees.map(([path, branch]) => block(path, branch))].join('\n'))
 }
 
-const files: WorktreeFiles = {
-  kind: async () => 'directory',
-  realPath: async (path) => path,
-  copyFile: async () => true
-}
+const files = fakeWorktreeFiles('all')
 
 function memoryWith(base: string | undefined, portBase: number | null = 41020) {
   return {
