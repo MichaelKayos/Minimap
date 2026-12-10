@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PtyExit, PtyHandle, PtyPort } from '../../../../../../src/main/ports/pty'
+import type { PtyExit, PtyHandle } from '../../../../../../src/main/ports/pty'
+import { JOB_PROCESSES_LIMIT_MS, type WindowsPtyPort } from '../../../../../../src/main/adapters/node-pty/win32/pty'
 
 type Helper = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>
@@ -38,7 +39,7 @@ vi.mock('../../../../../../src/shared/util/timing', () => ({
 }))
 
 const log = { error: vi.fn(), info: vi.fn() }
-let port: PtyPort
+let port: WindowsPtyPort
 beforeEach(async () => {
   forks.length = 0
   log.error.mockClear()
@@ -420,3 +421,46 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
     expect(living.exits).toHaveLength(1)
   })
 })
+
+describe('Prozesse eines Terminals aus seinem Job-Objekt (terminal/25, für Ticket 49)', () => {
+  /** Die Nummer der letzten Frage nach Prozessen. */
+  const lastRequest = () =>
+    helper()
+      .postMessage.mock.calls.map(([message]) => message)
+      .filter((message) => message.kind === 'processes')
+      .at(-1) as {
+      id: number
+      request: number
+    }
+
+  it('fragt den Helfer mit der Nummer des Terminals und gibt seine Antwort zurück', async () => {
+    const pty = spawn()
+    const asked = port.jobProcesses(pty)
+    expect(lastRequest().id).toBe(lastId())
+    const processes = [{ pid: 20, ppid: 200, command: 'node.exe' }]
+    helper().emit('message', { kind: 'processes', request: lastRequest().request, processes })
+    await expect(asked).resolves.toEqual(processes)
+  })
+
+  it('ohne Antwort binnen 2 s, nach dem Ende des Helfers, für ein beendetes oder fremdes Terminal: undefined', async () => {
+    vi.useFakeTimers()
+    try {
+      const pty = spawn()
+      const late = port.jobProcesses(pty)
+      await vi.advanceTimersByTimeAsync(JOB_PROCESSES_LIMIT_MS)
+      await expect(late).resolves.toBeUndefined()
+      const lost = port.jobProcesses(pty)
+      helper().emit('exit', 1)
+      await expect(lost).resolves.toBeUndefined()
+      await expect(port.jobProcesses(pty)).resolves.toBeUndefined()
+      await expect(port.jobProcesses(watchless())).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+/** Ein Handle, das dieser Port nicht kennt. */
+function watchless(): PtyHandle {
+  return { ...spawn() }
+}

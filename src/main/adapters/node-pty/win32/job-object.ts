@@ -13,7 +13,16 @@ export interface ProcessJobs {
   contain(pid: number): { job: ContainedJob } | { error: number }
 }
 
+/** Ein Prozess im Job, wie das Addon ihn nennt: `name` ist der Pfad des Programms. */
+export interface JobProcess {
+  pid: number
+  ppid?: number
+  name: string
+}
+
 export interface ContainedJob {
+  /** Die Prozesse im Job; `undefined`, wenn die Abfrage scheitert. Ohne Befehlszeile. */
+  processes(): readonly JobProcess[] | undefined
   /** Beendet jeden Prozess im Job hart und gibt ihn frei. */
   terminate(): void
   /** Gibt den Job frei; was noch läuft, läuft weiter. */
@@ -27,10 +36,14 @@ interface Addon {
   contain(pid: number): unknown
   terminate(job: number): unknown
   release(job: number): unknown
+  processes(job: number): unknown
 }
 
 function isAddon(value: unknown): value is Addon {
-  return isRecord(value) && ['contain', 'terminate', 'release'].every((name) => typeof value[name] === 'function')
+  return (
+    isRecord(value) &&
+    ['contain', 'terminate', 'release', 'processes'].every((name) => typeof value[name] === 'function')
+  )
 }
 
 /** Das Ergebnis von `contain` im Addon: `{ job }` oder `{ error }`, je eine Zahl. */
@@ -63,10 +76,21 @@ function processJobs(addon: Addon): ProcessJobs {
       if (job === undefined) return { error: numberAt(result, 'error') ?? -1 }
       return {
         job: {
+          processes: () => jobProcesses(addon.processes(job)),
           terminate: () => void addon.terminate(job),
           release: () => void addon.release(job)
         }
       }
     }
   }
+}
+
+/** Die Antwort von `processes` im Addon; was nicht passt, fällt weg. Keine Liste: `undefined`. */
+function jobProcesses(value: unknown): readonly JobProcess[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((item: unknown) => {
+    if (!isRecord(item) || typeof item['pid'] !== 'number' || typeof item['name'] !== 'string') return []
+    const ppid = item['ppid']
+    return [{ pid: item['pid'], ...(typeof ppid === 'number' && { ppid }), name: item['name'] }]
+  })
 }

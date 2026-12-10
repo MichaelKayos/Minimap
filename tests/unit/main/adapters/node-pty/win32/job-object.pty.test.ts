@@ -85,9 +85,12 @@ async function runTree(jobs: ProcessJobs | undefined, ending: Array<'kill' | 'fo
   expect(await until(() => /survivor \d+/.test(output()), 10_000), 'survivor <PID>').toBe(true)
   const survivor = Number(/survivor (\d+)/.exec(output())?.[1])
   survivors.push(survivor)
+  // Vor dem Beenden: welche Prozesse der Job unter dem Terminal kennt (für Ticket 49).
+  host.handle({ kind: 'processes', id: 1, request: 1 })
+  const listed = sent.find((message) => message.kind === 'processes')
   for (const kind of ending) host.handle({ kind, id: 1 })
   expect(await until(() => sent.some((message) => message.kind === 'exit'), 5_000), 'Ende').toBe(true)
-  return { survivor, exit: sent.find((message) => message.kind === 'exit') }
+  return { survivor, listed, exit: sent.find((message) => message.kind === 'exit') }
 }
 
 describe.skipIf(process.platform !== 'win32')('Prozessbaum unter Windows mit echtem ConPTY (terminal/25)', () => {
@@ -102,6 +105,11 @@ describe.skipIf(process.platform !== 'win32')('Prozessbaum unter Windows mit ech
     expect(exit).toMatchObject({ killed: true })
     expect(exit).not.toHaveProperty('swallowed')
     expect(await until(() => !alive(survivor), 3_000), `Prozess ${survivor} lebt noch`).toBe(true)
+  }, 20_000)
+
+  it('mit Job-Objekt: Die Prozesse unter dem Terminal nennen das gelöste Kind, ohne den Prozess des Terminals', async () => {
+    const { survivor, listed } = await runTree('jobs' in loaded ? loaded.jobs : undefined, ['force'])
+    expect(listed).toMatchObject({ kind: 'processes', processes: [{ pid: survivor, command: 'node.exe' }] })
   }, 20_000)
 
   it('mit Job-Objekt: force beendet den Baum sofort', async () => {

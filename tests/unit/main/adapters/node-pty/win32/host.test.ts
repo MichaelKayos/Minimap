@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/da1'
 import {
   fatalExit,
+  descendants,
   ptyHost,
   TREE_KILL_AFTER_MS,
   type FakeablePty,
   type PtyMessage
 } from '../../../../../../src/main/adapters/node-pty/win32/host'
-import type { ProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
+import type { JobProcess, ProcessJobs } from '../../../../../../src/main/adapters/node-pty/win32/job-object'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {
@@ -42,7 +43,7 @@ function fakePty(pid: number) {
 }
 
 /** Job-Objekte zum Zusehen: welche PIDs hineinkamen und was mit jedem Job geschah (terminal/25). */
-function fakeJobs(fails = false) {
+function fakeJobs(fails = false, listed: readonly JobProcess[] = []) {
   const contained: number[] = []
   const events: string[] = []
   const jobs: ProcessJobs = {
@@ -51,6 +52,7 @@ function fakeJobs(fails = false) {
       if (fails) return { error: 5 }
       return {
         job: {
+          processes: () => listed,
           terminate: () => void events.push(`terminate ${pid}`),
           release: () => void events.push(`release ${pid}`)
         }
@@ -502,5 +504,53 @@ describe('Job-Objekt je Terminal (terminal/25)', () => {
     expect(killProcess).toHaveBeenCalledWith(200)
     ptys[0]!.end(1)
     expect(sent.at(-1)).toMatchObject({ kind: 'exit', id: 1, killed: true, swallowed: { job: 1 } })
+  })
+})
+
+describe('Prozesse unter dem Terminal aus dem Job-Objekt (terminal/25, für Ticket 49)', () => {
+  it('die flachsten zuerst, ohne den Prozess des Terminals; nur der Dateiname; verwaiste danach', () => {
+    const found = [
+      { pid: 30, ppid: 20, name: 'C:\\x\\esbuild.exe' },
+      { pid: 200, ppid: 1, name: 'C:\\Windows\\System32\\cmd.exe' },
+      { pid: 40, ppid: 999, name: 'verwaist.exe' },
+      { pid: 20, ppid: 200, name: 'C:\\Programme\\nodejs\\node.exe' },
+      { pid: 21, ppid: 200, name: 'git.exe' }
+    ]
+    expect(descendants(200, found)).toEqual([
+      { pid: 20, ppid: 200, command: 'node.exe' },
+      { pid: 21, ppid: 200, command: 'git.exe' },
+      { pid: 30, ppid: 20, command: 'esbuild.exe' },
+      { pid: 40, ppid: 999, command: 'verwaist.exe' }
+    ])
+  })
+
+  it('antwortet mit der Nummer der Frage; ohne Job, ohne Terminal oder bei Fehler ohne Liste', () => {
+    const listed = [
+      { pid: 200, ppid: 1, name: 'cmd.exe' },
+      { pid: 20, ppid: 200, name: 'node.exe' }
+    ]
+    const withJob = setup(() => 200, fakeJobs(false, listed).jobs)
+    withJob.start(1)
+    withJob.host.handle({ kind: 'processes', id: 1, request: 5 })
+    expect(withJob.sent.at(-1)).toEqual({
+      kind: 'processes',
+      request: 5,
+      processes: [{ pid: 20, ppid: 200, command: 'node.exe' }]
+    })
+    withJob.host.handle({ kind: 'processes', id: 9, request: 6 })
+    expect(withJob.sent.at(-1)).toEqual({ kind: 'processes', request: 6 })
+
+    // Das Addon findet den Job nicht mehr oder die Abfrage scheitert.
+    const failing = setup(() => 200, {
+      contain: () => ({ job: { processes: () => undefined, terminate() {}, release() {} } })
+    })
+    failing.start(1)
+    failing.host.handle({ kind: 'processes', id: 1, request: 7 })
+    expect(failing.sent.at(-1)).toEqual({ kind: 'processes', request: 7 })
+
+    const without = setup(() => 200)
+    without.start(1)
+    without.host.handle({ kind: 'processes', id: 1, request: 8 })
+    expect(without.sent.at(-1)).toEqual({ kind: 'processes', request: 8 })
   })
 })

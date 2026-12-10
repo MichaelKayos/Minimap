@@ -15,10 +15,10 @@ import { join } from 'node:path'
 import { app, utilityProcess, type UtilityProcess } from 'electron'
 import { timeOperation } from '../../../../shared/util/timing'
 import type { Logger } from '../../../ports/logger'
-import type { PtyExit, PtyPort } from '../../../ports/pty'
+import type { PtyExit, PtyHandle, PtyPort } from '../../../ports/pty'
 import { openFailedPty, ptyHandle } from '../handle'
 import helperPath from './process?modulePath'
-import type { PtyMessage, PtyRequest } from './host'
+import type { PtyMessage, PtyRequest, TreeProcess } from './host'
 
 /** Ein Terminal im Helfer, aus Sicht des Hauptprozesses. */
 interface Terminal {
@@ -52,6 +52,23 @@ const STDERR_TAIL = 2_000
 /** Eine Nachricht, die zu einem Terminal gehört. */
 type TerminalMessage = Extract<PtyMessage, { id: number }>
 
+/** So lange wartet `jobProcesses` auf den Helfer. */
+export const JOB_PROCESSES_LIMIT_MS = 2_000
+
+/**
+ * Der Windows-Port mit der Liste der Prozesse eines Terminals aus seinem
+ * Job-Objekt (terminal/25). Ticket 49 macht daraus `PtyHandle.processes`.
+ */
+export interface WindowsPtyPort extends PtyPort {
+  /**
+   * Die Nachkommen des Prozesses von `handle`, die flachsten zuerst, ohne ihn
+   * selbst; `command` ist nur der Dateiname des Programms. `undefined`, wenn das
+   * Addon fehlt, das Terminal geendet hat, der Helfer nicht binnen 2 s antwortet
+   * oder sonst etwas scheitert. Wirft nie.
+   */
+  jobProcesses(handle: PtyHandle): Promise<readonly TreeProcess[] | undefined>
+}
+
 /** Ein einzelner Zuhörer: `ptyHandle` meldet sich je Ereignis genau einmal an. */
 function slot<T>() {
   let listener: ((value: T) => void) | undefined
@@ -75,8 +92,13 @@ function jobObjectAddon(): string {
     : join(app.getAppPath(), 'native', 'job-object', 'prebuilds', 'win32-x64', 'job_object.node')
 }
 
-export function windowsPty(log: Logger): PtyPort {
+export function windowsPty(log: Logger): WindowsPtyPort {
   let helper: Helper | undefined
+  /** Je Handle die Nummer des Terminals und sein Helfer, für `jobProcesses`. */
+  const terminalOf = new WeakMap<PtyHandle, { id: number; helper: Helper; terminal: Terminal }>()
+  /** Offene Fragen nach Prozessen, nach ihrer Nummer. */
+  const asked = new Map<number, (processes: readonly TreeProcess[] | undefined) => void>()
+  let nextRequest = 0
   let stopping = false
   let nextId = 0
   /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
@@ -94,6 +116,8 @@ export function windowsPty(log: Logger): PtyPort {
       if (!message.jobs.loaded) log.error('Job-Objekt fehlt, Prozessbäume enden nicht ganz', message.jobs.detail)
     } else if (message.kind === 'fatal') {
       log.error('ConPTY-Helfer: Ausnahme', message.stack)
+    } else if (message.kind === 'processes') {
+      asked.get(message.request)?.(message.processes)
     } else if (message.kind === 'conpty-missing') {
       if (!reportedMissingConpty)
         log.error('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
@@ -159,6 +183,8 @@ export function windowsPty(log: Logger): PtyPort {
     child.on('message', (message: PtyMessage) => handleMessage(current, message))
     child.on('exit', (code) => {
       if (helper === current) helper = undefined
+      // Wer nach Prozessen fragt, bekommt keine Antwort mehr.
+      for (const answer of [...asked.values()]) answer(undefined)
       // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.
       // Kein Herzschlag nötig: `utilityProcess` meldet sein Ende.
       const lost = finishAll(current, { kind: 'host-lost' })
@@ -261,7 +287,27 @@ export function windowsPty(log: Logger): PtyPort {
         log.error('Terminal öffnen', error)
         terminal.finish({ kind: 'open-failed', error: String(error) })
       }
+      terminalOf.set(handle, { id, helper: current, terminal })
       return handle
+    },
+    jobProcesses(handle) {
+      const known = terminalOf.get(handle)
+      if (!known || known.terminal.exited || helper !== known.helper) return Promise.resolve(undefined)
+      const request = ++nextRequest
+      return new Promise((resolve) => {
+        const limit = setTimeout(() => answer(undefined), JOB_PROCESSES_LIMIT_MS)
+        function answer(processes: readonly TreeProcess[] | undefined): void {
+          clearTimeout(limit)
+          asked.delete(request)
+          resolve(processes)
+        }
+        asked.set(request, answer)
+        try {
+          known.helper.child.postMessage({ kind: 'processes', id: known.id, request } satisfies PtyRequest)
+        } catch {
+          answer(undefined)
+        }
+      })
     },
     /** Die App ruft das beim Start, damit das erste Terminal nicht auf den Helfer wartet. */
     warmUp() {

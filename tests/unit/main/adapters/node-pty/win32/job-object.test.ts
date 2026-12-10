@@ -6,7 +6,16 @@ function fakeAddon() {
   return {
     contain: vi.fn((pid: number) => (pid === 0 ? { error: 87 } : { job: 7 })),
     terminate: vi.fn(() => true),
-    release: vi.fn(() => true)
+    release: vi.fn(() => true),
+    processes: vi.fn((job: number): unknown =>
+      job === 7
+        ? [
+            { pid: 10, ppid: 4711, name: 'C:\\Programme\\nodejs\\node.exe' },
+            { pid: 11, name: 'cmd.exe' },
+            { pid: 'zwölf', name: 'kaputt' }
+          ]
+        : undefined
+    )
   }
 }
 
@@ -43,5 +52,20 @@ describe('Addon des Job-Objekts laden (terminal/25)', () => {
     expect(loaded.jobs.contain(0)).toEqual({ error: 87 })
     addon.contain.mockReturnValueOnce({ job: 'sieben' } as never)
     expect(loaded.jobs.contain(1)).toEqual({ error: -1 })
+  })
+
+  it('listet die Prozesse im Job; Einträge, die nicht passen, fallen weg; keine Liste heißt undefined', () => {
+    const addon = fakeAddon()
+    const loaded = loadProcessJobs('job_object.node', () => addon)
+    if (!('jobs' in loaded)) throw new Error('nicht geladen')
+    const contained = loaded.jobs.contain(4711)
+    if (!('job' in contained)) throw new Error('nicht aufgenommen')
+    expect(contained.job.processes()).toEqual([
+      { pid: 10, ppid: 4711, name: 'C:\\Programme\\nodejs\\node.exe' },
+      { pid: 11, name: 'cmd.exe' }
+    ])
+    expect(addon.processes).toHaveBeenCalledWith(7)
+    addon.processes.mockReturnValueOnce(undefined)
+    expect(contained.job.processes()).toBeUndefined()
   })
 })

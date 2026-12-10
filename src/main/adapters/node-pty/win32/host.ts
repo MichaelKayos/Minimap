@@ -1,7 +1,18 @@
 import type { IPtyForkOptions } from 'node-pty'
 import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
-import type { ContainedJob, JobsUnavailable, ProcessJobs } from './job-object'
+import type { ContainedJob, JobProcess, JobsUnavailable, ProcessJobs } from './job-object'
+
+/**
+ * Ein Prozess unter dem Prozess eines Terminals (Ticket 49 wird daraus
+ * `PtyProcess`). `command` ist nur der Dateiname des Programms, etwa
+ * `node.exe`; die Befehlszeile läse nur der fremde Prozess selbst.
+ */
+export interface TreeProcess {
+  pid: number
+  ppid?: number
+  command: string
+}
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
 export type PtyRequest =
@@ -13,6 +24,8 @@ export type PtyRequest =
   | { kind: 'kill'; id: number }
   /** Zweite Stufe: Der Prozess endet nicht. Ein zweites `kill` der PTY ließe den Helfer abstürzen (#983). */
   | { kind: 'force'; id: number }
+  /** Welche Prozesse unter dem Prozess des Terminals laufen (Job-Objekt, terminal/25). Antwort mit `request`. */
+  | { kind: 'processes'; id: number; request: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
 type SwallowedErrors = Partial<
@@ -56,6 +69,11 @@ export type PtyMessage =
   | { kind: 'conpty-missing'; path: string }
   /** `spawn` warf. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
   | { kind: 'open-failed'; id: number; error: string }
+  /**
+   * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
+   * Prozess des Terminals; ohne Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
+   */
+  | { kind: 'processes'; request: number; processes?: TreeProcess[] }
   /** Eine Ausnahme, die den Helfer beendet. Kommt vor seinem Ende. */
   | { kind: 'fatal'; stack: string }
 
@@ -224,9 +242,22 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
     terminal.pty.kill()
   }
 
+  function processes(request: Extract<PtyRequest, { kind: 'processes' }>): void {
+    const terminal = running.get(request.id)
+    let found: readonly JobProcess[] | undefined
+    try {
+      found = terminal?.job?.processes()
+    } catch {
+      found = undefined
+    }
+    const tree = terminal && found && descendants(terminal.pty.pid, found)
+    send({ kind: 'processes', request: request.request, ...(tree && { processes: tree }) })
+  }
+
   return {
     handle(request) {
       if (request.kind === 'start') return start(request)
+      if (request.kind === 'processes') return processes(request)
       const terminal = running.get(request.id)
       if (!terminal) return
       try {
@@ -251,6 +282,28 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       }
     }
   }
+}
+
+/** Der Dateiname aus dem Pfad eines Programms. */
+const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1)
+
+/**
+ * Die Prozesse des Jobs ohne `root`, die flachsten zuerst: erst die Kinder von
+ * `root`, dann deren Kinder. Wessen Eltern schon geendet haben, kommt danach.
+ */
+export function descendants(root: number, found: readonly JobProcess[]): TreeProcess[] {
+  const rest = found.filter((process) => process.pid !== root)
+  const ordered: JobProcess[] = []
+  let parents = new Set([root])
+  while (parents.size) {
+    const level = rest.filter(
+      (process) => process.ppid !== undefined && parents.has(process.ppid) && !ordered.includes(process)
+    )
+    ordered.push(...level)
+    parents = new Set(level.map((process) => process.pid))
+  }
+  ordered.push(...rest.filter((process) => !ordered.includes(process)))
+  return ordered.map(({ pid, ppid, name }) => ({ pid, ...(ppid !== undefined && { ppid }), command: fileName(name) }))
 }
 
 interface FatalExitDependencies {

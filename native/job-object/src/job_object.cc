@@ -7,10 +7,17 @@
 // release(job): nimmt KILL_ON_JOB_CLOSE zurück und gibt den Job frei; was noch
 //   läuft, läuft weiter.
 // Unbekannte Nummern sind ohne Wirkung. Ergebnis beider: true, wenn es den Job gab.
+// processes(job): die Prozesse im Job als [{ pid, ppid, name }] (name: der Pfad
+//   des Programms, leer, wenn der Prozess ihn nicht nennt), oder undefined,
+//   wenn es den Job nicht gibt oder die Abfrage scheitert. Ohne Befehlszeile:
+//   Die stünde nur im Speicher des fremden Prozesses.
 #include <node_api.h>
 #include <windows.h>
+#include <winternl.h>
 
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace {
 
@@ -99,11 +106,93 @@ napi_value Release(napi_env env, napi_callback_info info) {
   return Boolean(env, true);
 }
 
+napi_value Undefined(napi_env env) {
+  napi_value result;
+  napi_get_undefined(env, &result);
+  return result;
+}
+
+napi_value Utf8(napi_env env, const std::wstring& text) {
+  int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+  std::string bytes(size > 0 ? size : 0, '\0');
+  if (size > 0) WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), &bytes[0], size, nullptr, nullptr);
+  napi_value result;
+  napi_create_string_utf8(env, bytes.c_str(), bytes.size(), &result);
+  return result;
+}
+
+using QueryProcess = NTSTATUS(NTAPI*)(HANDLE, PROCESSINFOCLASS, PVOID, ULONG, PULONG);
+
+/** NtQueryInformationProcess aus ntdll, einmal gesucht. */
+QueryProcess NtQuery() {
+  static QueryProcess query =
+      reinterpret_cast<QueryProcess>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess"));
+  return query;
+}
+
+/**
+ * Pfad des Programms und Elternprozess, je Prozess für sich: Eine Momentaufnahme
+ * aller Prozesse des Systems kostete gemessen rund 40 ms je Abfrage.
+ */
+bool Describe(DWORD pid, std::wstring* path, DWORD* parent) {
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return false;
+  wchar_t buffer[MAX_PATH * 2];
+  DWORD size = sizeof(buffer) / sizeof(buffer[0]);
+  if (QueryFullProcessImageNameW(process, 0, buffer, &size)) path->assign(buffer, size);
+  PROCESS_BASIC_INFORMATION basic = {};
+  QueryProcess query = NtQuery();
+  bool known = query && query(process, ProcessBasicInformation, &basic, sizeof(basic), nullptr) >= 0;
+  // Reserved3 ist InheritedFromUniqueProcessId.
+  if (known) *parent = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(basic.Reserved3));
+  CloseHandle(process);
+  return known;
+}
+
+napi_value Processes(napi_env env, napi_callback_info info) {
+  uint32_t id;
+  if (!Argument(env, info, &id)) return Undefined(env);
+  auto found = jobs.find(id);
+  if (found == jobs.end()) return Undefined(env);
+  // Platz für 256 Prozesse; reicht das nicht, ein zweites Mal mit der gemeldeten Zahl.
+  std::vector<char> buffer(sizeof(JOBOBJECT_BASIC_PROCESS_ID_LIST) + 256 * sizeof(ULONG_PTR));
+  auto list = reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST*>(buffer.data());
+  BOOL ok = QueryInformationJobObject(found->second, JobObjectBasicProcessIdList, list,
+                                      static_cast<DWORD>(buffer.size()), nullptr);
+  if (!ok && GetLastError() == ERROR_MORE_DATA) {
+    buffer.resize(sizeof(JOBOBJECT_BASIC_PROCESS_ID_LIST) + list->NumberOfAssignedProcesses * sizeof(ULONG_PTR));
+    list = reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST*>(buffer.data());
+    ok = QueryInformationJobObject(found->second, JobObjectBasicProcessIdList, list,
+                                   static_cast<DWORD>(buffer.size()), nullptr);
+  }
+  if (!ok) return Undefined(env);
+  napi_value result;
+  napi_create_array_with_length(env, list->NumberOfProcessIdsInList, &result);
+  for (DWORD index = 0; index < list->NumberOfProcessIdsInList; index++) {
+    DWORD pid = static_cast<DWORD>(list->ProcessIdList[index]);
+    std::wstring name;
+    DWORD parent = 0;
+    bool known = Describe(pid, &name, &parent);
+    napi_value item, value;
+    napi_create_object(env, &item);
+    napi_create_uint32(env, pid, &value);
+    napi_set_named_property(env, item, "pid", value);
+    if (known) {
+      napi_create_uint32(env, parent, &value);
+      napi_set_named_property(env, item, "ppid", value);
+    }
+    napi_set_named_property(env, item, "name", Utf8(env, name));
+    napi_set_element(env, result, index, item);
+  }
+  return result;
+}
+
 napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor properties[] = {
       {"contain", nullptr, Contain, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
       {"terminate", nullptr, Terminate, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
       {"release", nullptr, Release, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
+      {"processes", nullptr, Processes, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
   };
   napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties);
   return exports;
