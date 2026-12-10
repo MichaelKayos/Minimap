@@ -193,22 +193,22 @@ class ExplorerOfWindow implements Disposable {
 }
 
 /** Die Ordner des Explorers je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
-export function createExplorerWatch() {
+/** Was der Explorer braucht: woher er liest, wer Änderungen meldet, wie er das Fenster der Seite findet und wohin Fehler gehen. */
+interface ExplorerWatchParts {
+  files: EnvironmentFiles
+  watcher: FileWatcher
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+}
+
+export function createExplorerWatch({ files, watcher, scopeOf, log }: ExplorerWatchParts) {
   const explorers = new WindowPart<ExplorerOfWindow>()
 
   /**
    * Ab jetzt zeigt das Fenster genau diese Ordner. Für jeden neuen kommt sein
    * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
    */
-  function showExplorerFolders(
-    files: EnvironmentFiles,
-    environmentPath: AbsolutePath,
-    folders: readonly EntryPath[],
-    contents: Page,
-    scopeOf: ScopeOf,
-    log: Pick<Logger, 'error'>,
-    watcher: FileWatcher
-  ): void {
+  function showExplorerFolders(environmentPath: AbsolutePath, folders: readonly EntryPath[], contents: Page): void {
     const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
     // Auch die Ordner darunter können damit andere sein.
     const entryTouched = (folder: EntryPath, name: string): void => {

@@ -174,7 +174,14 @@ class CanvasesOfWindow implements Disposable {
 }
 
 /** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
-export function createCanvasWatch() {
+/** Was die Canvas braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
+interface CanvasWatchParts {
+  files: EnvironmentFiles
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+}
+
+export function createCanvasWatch({ files, scopeOf, log }: CanvasWatchParts) {
   const canvases = new WindowPart<CanvasesOfWindow>()
 
   /**
@@ -182,15 +189,7 @@ export function createCanvasWatch() {
    * enden Canvas und Dateiknoten des Feldes, etwa weil es schließt. Ihr Inhalt
    * kommt sofort, danach bei jeder Änderung.
    */
-  function showCanvas(
-    files: EnvironmentFiles,
-    environmentPath: AbsolutePath,
-    slot: PaneId,
-    entry: EntryPath | undefined,
-    contents: Page,
-    scopeOf: ScopeOf,
-    log: Pick<Logger, 'error'>
-  ): void {
+  function showCanvas(environmentPath: AbsolutePath, slot: PaneId, entry: EntryPath | undefined, contents: Page): void {
     const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
     part.stop(slot)
     if (entry === undefined) return
@@ -214,14 +213,11 @@ export function createCanvasWatch() {
    * gezeigten Canvas `canvasPath`. Ihr Stand kommt sofort, danach bei jeder Änderung.
    */
   function watchFilesOf(
-    files: EnvironmentFiles,
     environmentPath: AbsolutePath,
     slot: PaneId,
     canvasPath: EntryPath,
     paths: readonly string[],
-    contents: Page,
-    scopeOf: ScopeOf,
-    log: Pick<Logger, 'error'>
+    contents: Page
   ): void {
     const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
     if (shown?.path !== canvasPath) return
