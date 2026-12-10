@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { PtyExit } from '@src/main/ports/pty'
+import type { PtyExit, PtyProcessTree } from '@src/main/ports/pty'
 import { SESSION_KILL_AFTER_MS, unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
-import type { SessionProcesses } from '@src/main/adapters/node-pty/session-groups'
+import type { KillTargets, ProcessRow, UnixProcesses } from '@src/main/adapters/node-pty/process-tree'
 
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
@@ -47,7 +47,8 @@ const request = {
   cwd: '/projekt',
   env: { LANG: 'de_DE.UTF-8' },
   cols: 80,
-  rows: 24
+  rows: 24,
+  tree: 'descendants' as PtyProcessTree
 }
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
@@ -269,47 +270,71 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
   })
 })
 
-/** Die Prozesse des Systems für den Adapter: welche Gruppen die Sitzung hat und was SIGKILL bekam. */
-function fakeProcesses(groups: readonly number[] = [500, 510]) {
-  const calls: { asked: number[]; askedNow: number[]; killed: Array<readonly number[]> } = {
-    asked: [],
-    askedNow: [],
+const row = (pid: number, ppid: number, pgid: number, tty: string): ProcessRow => ({
+  pid,
+  ppid,
+  pgid,
+  tty,
+  command: ''
+})
+
+/**
+ * Die Prozesse um ein Terminal mit PID 500: ein Job in eigener Gruppe (510), ein
+ * Prozess ohne Elternteil am Terminal (530) und ein gelöster Dienst (520).
+ * Minimap ist 400.
+ */
+const TABLE = [
+  row(400, 1, 400, '?'),
+  row(500, 400, 500, 'pts/3'),
+  row(510, 500, 510, 'pts/3'),
+  row(520, 500, 520, '?'),
+  row(530, 1, 500, 'pts/3')
+]
+const SESSION_TARGETS: KillTargets = { groups: [500, 510], pids: [] }
+const DESCENDANT_TARGETS: KillTargets = { groups: [], pids: [500, 510] }
+
+/** Die Prozesse des Systems für den Adapter: Momentaufnahmen auf Zuruf und was SIGKILL bekam. */
+function fakeProcesses() {
+  const calls: { snapshots: number; snapshotsNow: number; killed: KillTargets[] } = {
+    snapshots: 0,
+    snapshotsNow: 0,
     killed: []
   }
   let answer!: () => void
-  const processes: SessionProcesses = {
-    groups(leader) {
-      calls.asked.push(leader)
-      return new Promise((resolve) => (answer = () => resolve(groups)))
+  const processes: UnixProcesses = {
+    self: 400,
+    snapshot() {
+      calls.snapshots++
+      return new Promise((resolve) => (answer = () => resolve(TABLE)))
     },
-    groupsNow(leader) {
-      calls.askedNow.push(leader)
-      return groups
+    snapshotNow() {
+      calls.snapshotsNow++
+      return TABLE
     },
-    kill: (found) => void calls.killed.push(found)
+    kill: (targets) => void calls.killed.push(targets)
   }
   return { processes, calls, answer: () => answer() }
 }
 
-/** Ein Terminal mit PID 500, wie node-pty es anlegt, und die Prozesse seiner Sitzung. */
-function setupSession() {
+/** Ein Terminal mit PID 500, wie node-pty es anlegt, und die Prozesse um es herum. */
+function setupSession(tree: PtyProcessTree = 'session') {
   const node = fakeNodePty()
   const spawn: NodePtySpawn = (...args) => Object.assign(node.spawn(...args), { pid: 500 })
   const system = fakeProcesses()
   const port = unixPty({ error: vi.fn(), info: vi.fn() }, spawn, system.processes)
-  const pty = port.spawn(request)
+  const pty = port.spawn({ ...request, tree })
   const exits: PtyExit[] = []
   pty.onExit((exit) => exits.push(exit))
   return { node, system, port, pty, exits }
 }
 
 describe('Prozessbaum unter Unix (terminal/25)', () => {
-  it('erst die Gruppen der Sitzung, dann SIGHUP an die Shell, nach 1 s SIGKILL an jede Gruppe', async () => {
+  it('erst die Momentaufnahme, dann SIGHUP an die Shell, nach 1 s SIGKILL an jede Gruppe', async () => {
     vi.useFakeTimers()
     try {
       const { node, system, pty } = setupSession()
       pty.kill('hangup')
-      expect(system.calls.asked).toEqual([500])
+      expect(system.calls.snapshots).toBe(1)
       expect(node.calls.kill).toEqual([])
       system.answer()
       await vi.advanceTimersByTimeAsync(0)
@@ -317,7 +342,22 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
       await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS - 1)
       expect(system.calls.killed).toEqual([])
       await vi.advanceTimersByTimeAsync(1)
-      expect(system.calls.killed).toEqual([[500, 510]])
+      expect(system.calls.killed).toEqual([SESSION_TARGETS])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('descendants (Session- und Start-Terminal): nach 1 s SIGKILL nur an die Nachkommen am Terminal, je PID', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, pty } = setupSession('descendants')
+      pty.kill('terminate')
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(node.calls.kill).toEqual(['SIGTERM'])
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
+      expect(system.calls.killed).toEqual([DESCENDANT_TARGETS])
     } finally {
       vi.useRealTimers()
     }
@@ -333,7 +373,7 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
       node.emit('exit', { exitCode: 0, signal: 15 })
       expect(exits).toMatchObject([{ kind: 'exited', killed: true }])
       await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
-      expect(system.calls.killed).toEqual([[500, 510]])
+      expect(system.calls.killed).toEqual([SESSION_TARGETS])
     } finally {
       vi.useRealTimers()
     }
@@ -345,11 +385,11 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
       const { node, system, pty } = setupSession()
       pty.kill('hangup')
       pty.kill('force')
-      expect(system.calls.asked).toEqual([500])
+      expect(system.calls.snapshots).toBe(1)
       system.answer()
       await vi.advanceTimersByTimeAsync(0)
       expect(node.calls.kill).toEqual(['SIGHUP', 'SIGKILL'])
-      expect(system.calls.killed).toEqual([[500, 510]])
+      expect(system.calls.killed).toEqual([SESSION_TARGETS])
       await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
       expect(system.calls.killed).toHaveLength(1)
     } finally {
@@ -357,29 +397,42 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
     }
   })
 
-  it('endet das Terminal von selbst, bleibt, was es gestartet hat: keine Prozessliste, kein SIGKILL', async () => {
+  it('endet das Terminal von selbst, bleibt, was es gestartet hat: keine Momentaufnahme, kein SIGKILL', async () => {
     vi.useFakeTimers()
     try {
       const { node, system, port } = setupSession()
       node.emit('exit', { exitCode: 0 })
       await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS * 2)
       port.shutdown()
-      expect(system.calls).toEqual({ asked: [], askedNow: [], killed: [] })
+      expect(system.calls).toEqual({ snapshots: 0, snapshotsNow: 0, killed: [] })
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('shutdown: Gruppen sofort, SIGHUP an die Shell, gleich danach SIGKILL an jede Gruppe, Ende host-lost', () => {
+  it('shutdown: Momentaufnahme sofort, SIGHUP an die Shell, gleich danach SIGKILL an jede Gruppe, Ende host-lost', () => {
     const { node, system, port, exits } = setupSession()
     port.shutdown()
-    expect(system.calls.askedNow).toEqual([500])
+    expect(system.calls.snapshotsNow).toBe(1)
     expect(node.calls.kill).toEqual(['SIGHUP'])
-    expect(system.calls.killed).toEqual([[500, 510]])
+    expect(system.calls.killed).toEqual([SESSION_TARGETS])
     expect(exits).toEqual([{ kind: 'host-lost' }])
   })
 
-  it('shutdown wartet nicht auf die Sekunde einer beendeten Sitzung: Sie bekommt SIGKILL im Aufruf, nur einmal', async () => {
+  it('shutdown mit vielen Terminals: eine Momentaufnahme für alle', () => {
+    const node = fakeNodePty()
+    const spawn: NodePtySpawn = (...args) => Object.assign(node.spawn(...args), { pid: 500 })
+    const system = fakeProcesses()
+    const port = unixPty({ error: vi.fn(), info: vi.fn() }, spawn, system.processes)
+    port.spawn({ ...request, tree: 'session' })
+    port.spawn({ ...request, tree: 'descendants' })
+    port.spawn({ ...request, tree: 'session' })
+    port.shutdown()
+    expect(system.calls.snapshotsNow).toBe(1)
+    expect(system.calls.killed).toEqual([SESSION_TARGETS, DESCENDANT_TARGETS, SESSION_TARGETS])
+  })
+
+  it('shutdown wartet nicht auf die Sekunde einer beendeten Sitzung: Sie bekommt SIGKILL im Aufruf, nur einmal, ohne neue Momentaufnahme', async () => {
     vi.useFakeTimers()
     try {
       const { node, system, port, pty } = setupSession()
@@ -388,7 +441,8 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
       await vi.advanceTimersByTimeAsync(0)
       node.emit('exit', { exitCode: 0, signal: 1 })
       port.shutdown()
-      expect(system.calls.killed).toEqual([[500, 510]])
+      expect(system.calls.killed).toEqual([SESSION_TARGETS])
+      expect(system.calls.snapshotsNow).toBe(0)
       await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
       expect(system.calls.killed).toHaveLength(1)
     } finally {

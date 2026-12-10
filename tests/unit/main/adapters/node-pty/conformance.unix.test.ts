@@ -49,12 +49,12 @@ const driver: ConformanceDriver = {
     const port = unixPty(log, spawn)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const kills: string[] = []
         next = { program, kills }
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        const pty = port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows })
+        const pty = port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows, tree })
         next = undefined
         return { pty, rawKills: kills }
       },

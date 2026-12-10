@@ -1,18 +1,8 @@
 import type { IPtyForkOptions } from 'node-pty'
+import type { PtyProcess } from '../../../ports/pty'
 import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
 import type { ContainedJob, JobProcess, JobsUnavailable, ProcessJobs } from './job-object'
-
-/**
- * Ein Prozess unter dem Prozess eines Terminals (Ticket 49 wird daraus
- * `PtyProcess`). `command` ist nur der Dateiname des Programms, etwa
- * `node.exe`; die Befehlszeile läse nur der fremde Prozess selbst.
- */
-export interface TreeProcess {
-  pid: number
-  ppid?: number
-  command: string
-}
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */
 export type PtyRequest =
@@ -71,9 +61,11 @@ export type PtyMessage =
   | { kind: 'open-failed'; id: number; error: string }
   /**
    * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
-   * Prozess des Terminals; ohne Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
+   * Prozess des Terminals; `command` ist nur der Dateiname des Programms, etwa
+   * `node.exe` (die Befehlszeile läse nur der fremde Prozess selbst). Ohne
+   * Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
    */
-  | { kind: 'processes'; request: number; processes?: TreeProcess[] }
+  | { kind: 'processes'; request: number; processes?: PtyProcess[] }
   /** Eine Ausnahme, die den Helfer beendet. Kommt vor seinem Ende. */
   | { kind: 'fatal'; stack: string }
 
@@ -233,10 +225,14 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    * Nimmt den Prozess in ein eigenes Job-Objekt, sobald seine PID feststeht.
    * Was er vorher gestartet hat, gehört nicht dazu: Unter der Beta steht die PID
    * erst nach dem Start des Prozesses fest (gemessen rund 250 ms nach `spawn`).
+   * Nach dem ersten Beenden oder Schließen nie mehr: Der Prozess kann dann schon
+   * geendet haben, und seine PID gehört vielleicht einem fremden Prozess, den
+   * das Ende des Jobs träfe. Kommt das Beenden, bevor die PID feststeht, bleibt
+   * der Baum ohne Job (die Ausnahme der ersten Millisekunden, ADR 0018).
    */
   function contain(terminal: Running): void {
     const { jobs } = dependencies
-    if (!jobs || terminal.jobTried || terminal.pty.pid <= 0) return
+    if (!jobs || terminal.jobTried || terminal.killed || terminal.closed || terminal.pty.pid <= 0) return
     terminal.jobTried = true
     const contained = jobs.contain(terminal.pty.pid)
     if ('job' in contained) terminal.job = contained.job
@@ -322,7 +318,6 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    */
   function end(id: number, terminal: Running, kind: 'kill' | 'force'): void {
     terminal.killed = true
-    contain(terminal)
     if (kind === 'force') endTree(terminal)
     else terminal.treeTimer ??= setTimeout(() => endTree(terminal), TREE_KILL_AFTER_MS)
     if (kind === 'kill') killOnce(id, terminal)
@@ -368,7 +363,7 @@ const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf(
  * Die Prozesse des Jobs ohne `root`, die flachsten zuerst: erst die Kinder von
  * `root`, dann deren Kinder. Wessen Eltern schon geendet haben, kommt danach.
  */
-export function descendants(root: number, found: readonly JobProcess[]): TreeProcess[] {
+export function descendants(root: number, found: readonly JobProcess[]): PtyProcess[] {
   const rest = found.filter((process) => process.pid !== root)
   const ordered: JobProcess[] = []
   let parents = new Set([root])
@@ -380,7 +375,7 @@ export function descendants(root: number, found: readonly JobProcess[]): TreePro
     parents = new Set(level.map((process) => process.pid))
   }
   ordered.push(...rest.filter((process) => !ordered.includes(process)))
-  return ordered.map(({ pid, ppid, name }) => ({ pid, ...(ppid !== undefined && { ppid }), command: fileName(name) }))
+  return ordered.map(({ name }) => ({ command: fileName(name) }))
 }
 
 interface FatalExitDependencies {

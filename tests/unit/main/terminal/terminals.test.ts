@@ -362,6 +362,8 @@ describe('Wem ein Terminal gehört', () => {
       notAttached
     )
     expect(ptys.spawned).toHaveLength(1)
+    // Das Beenden trifft nur die Nachkommen von `claude attach`, nie den Hintergrunddienst (entschieden 2026-12-10).
+    expect(ptys.last().request.tree).toBe('descendants')
     expect(terminalOwner('besitz-test')).toBe(owner)
     scopes.endScopeOf(owner)
     expect(terminalOwner('besitz-test')).toBeUndefined()
@@ -705,7 +707,9 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         cwd: '/projekt',
         env: { TERM: 'xterm-256color' },
         cols: 80,
-        rows: 24
+        rows: 24,
+        // Eine Shell beendet alles am Terminal (terminal/25).
+        tree: 'session'
       })
       ptys.last().output('Last login\r\n% ')
       expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', data: 'Last login\r\n% ' })

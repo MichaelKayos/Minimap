@@ -182,7 +182,8 @@ export function openAttachPty(
     cwd: session.cwd,
     env: ptyEnvironment(command.env),
     cols: size.cols,
-    rows: size.rows
+    rows: size.rows,
+    tree: 'descendants'
   })
   const cursor = steadyCursor((data) => {
     publish(owner, terminal.data, { sessionId: session.id, data })

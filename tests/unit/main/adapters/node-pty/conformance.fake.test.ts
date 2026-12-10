@@ -60,10 +60,10 @@ const driver: ConformanceDriver = {
     })
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const args = program.kind === 'show-launch' ? program.args : []
         const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
-        ports.port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows })
+        ports.port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows, tree })
         const pty = ports.last()
         const kills: string[] = []
         programs.set(pty, program)

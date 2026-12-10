@@ -68,4 +68,11 @@ describe('Puffer einer Shell fürs Neuladen (terminal/48)', () => {
 
     expect(replay.text()).toBe('a\n')
   })
+  it('ohne Abfragen an das Terminal: Das frische xterm.js beantwortete sie sonst in die Shell', () => {
+    const replay = shellReplay(24)
+    replay.push('vor\x1b[c\x1b[6n')
+    replay.push('\x1b]11;?\x07nach\x1b[31mrot\n')
+
+    expect(replay.text()).toBe('vornach\x1b[31mrot\n')
+  })
 })

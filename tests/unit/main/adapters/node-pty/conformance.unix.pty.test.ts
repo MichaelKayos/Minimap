@@ -35,13 +35,36 @@ const sleeping = () => sh('sleep 30')
 const IGNORING = "trap '' HUP TERM; while :; do sleep 0.1; done"
 
 /**
+ * Startet `/bin/sh -c "$1"` in eigener Sitzung ohne Terminal (`detached`, unter
+ * Unix `setsid`) und läuft weiter, taub für hangup und terminate. Über Node, weil
+ * macOS kein `setsid` mitbringt.
+ */
+const DETACH = [
+  "const child = require('node:child_process').spawn('/bin/sh', ['-c', process.argv[1]], { detached: true, stdio: 'ignore' })",
+  "console.log('survivor ' + child.pid)",
+  "for (const name of ['SIGHUP', 'SIGTERM']) process.on(name, () => {})",
+  'setInterval(() => {}, 60000)'
+].join('; ')
+
+/**
  * `tree` (terminal/25): Mit `set -m` liegt der Hintergrundprozess in eigener
  * Gruppe wie ein Job einer interaktiven Shell, ohne in der Gruppe der Shell.
+ * `orphan`: Die Klammer endet gleich, der Prozess hängt am Terminal ohne
+ * Elternteil; die Wurzel läuft danach weiter, bis sie beendet wird.
  */
 function tree(program: ConformanceProgram & { kind: 'tree' }) {
-  const groups = program.survivor === 'own-group' ? 'set -m; ' : ''
   const root = program.root === 'stubborn' ? "trap '' HUP TERM; " : ''
-  return sh(`${groups}sh -c "$1" & printf 'survivor %s\\n' "$!"; ${root}wait`, IGNORING)
+  const report = `printf 'survivor %s\\n' "$!"`
+  switch (program.survivor) {
+    case 'own-group':
+      return sh(`set -m; sh -c "$1" & ${report}; ${root}wait`, IGNORING)
+    case 'same-group':
+      return sh(`sh -c "$1" & ${report}; ${root}wait`, IGNORING)
+    case 'orphan':
+      return sh(`( sh -c "$1" & ${report} ); ${root}while :; do sleep 0.1; done`, IGNORING)
+    case 'detached':
+      return sh(`"$2" -e "$3" "$1" & ${root}wait`, IGNORING, process.execPath, DETACH)
+  }
 }
 
 /** Programm und Argumente je abstraktem Programm. Der Text kommt als Argument, nie in den Skripttext. */
@@ -100,13 +123,13 @@ const driver: ConformanceDriver = {
     const port = unixPty(log, spawn)
     return {
       workDir,
-      spawn(program, cols, rows) {
+      spawn(program, cols, rows, tree) {
         const kills: string[] = []
         next = { program, kills }
         const { file, args } = byKind(commands, program)
         const env: Record<string, string> = { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LANG: 'C.UTF-8' }
         if (program.kind === 'show-launch') env['MINIMAP_PROBE'] = program.probe
-        const pty = port.spawn({ file, args, cwd: workDir, env, cols, rows })
+        const pty = port.spawn({ file, args, cwd: workDir, env, cols, rows, tree })
         next = undefined
         return { pty, rawKills: kills }
       },

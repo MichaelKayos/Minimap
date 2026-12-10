@@ -61,7 +61,8 @@ export function runInStartTerminal(
           cwd,
           env: ptyEnvironment(command.env),
           cols: start.cols,
-          rows: start.rows
+          rows: start.rows,
+          tree: 'descendants'
         }),
         owner,
         log,

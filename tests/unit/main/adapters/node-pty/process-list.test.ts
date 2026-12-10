@@ -1,31 +1,28 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import table from '@fixtures/shell-program/process-lists.json'
-import {
-  descendantsOf,
-  parseProcessList,
-  sharedProcessList,
-  type ListProcesses
-} from '@src/main/adapters/node-pty/process-list'
-import type { SessionProcesses } from '@src/main/adapters/node-pty/session-groups'
+import { sharedProcessList, type ListProcesses } from '@src/main/adapters/node-pty/process-list'
+import { parseProcessTable, processesBelow, type UnixProcesses } from '@src/main/adapters/node-pty/process-tree'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 import { shellProgram } from '@src/shared/terminal/shell-program'
 
-/** Keine Sitzung, die beendet würde (terminal/25): Diese Tests fragen nur nach Prozessen. */
-const noGroups: SessionProcesses = { groups: async () => [], groupsNow: () => [], kill() {} }
+/** Kein Baum, der beendet würde (terminal/25): Diese Tests fragen nur nach Prozessen. */
+const noGroups: UnixProcesses = { self: 1, snapshot: async () => [], snapshotNow: () => [], kill() {} }
 
 describe('Prozesse unter der Shell aus der Prozessliste (fixtures/shell-program, terminal/49)', () => {
   it.each(table.cases)('$system: $note', ({ ps, shellPid, expected, program }) => {
-    const below = descendantsOf(parseProcessList(ps.join('\n')), shellPid)
+    const below = processesBelow(parseProcessTable(ps.join('\n')), shellPid, 'session', 1)
     expect(below.map(({ command }) => command)).toEqual(expected)
     expect(shellProgram(below)).toEqual(program)
   })
 
   it('überliest unlesbare Zeilen und einen Kreis in der Liste', () => {
-    const rows = parseProcessList('kaputt\n  10   1 zsh\n  11  12 a\n  12  11 b\n  13  10 make\n')
+    const rows = parseProcessTable(
+      'kaputt\n  10   1  10 pts/1 zsh\n  11  12  11 pts/1 a\n  12  11  11 pts/1 b\n  13  10  13 pts/1 make\n'
+    )
     expect(rows).toHaveLength(4)
-    expect(descendantsOf(rows, 10)).toEqual([{ command: 'make' }])
-    expect(descendantsOf(rows, 11)).toEqual([{ command: 'b' }])
+    expect(processesBelow(rows, 10, 'descendants', 1)).toEqual([{ command: 'make' }])
+    expect(processesBelow(rows, 11, 'descendants', 1)).toEqual([{ command: 'b' }])
   })
 
   it('viele Fragen zugleich teilen sich ein ps; wer danach fragt, bekommt ein neues', async () => {
@@ -34,8 +31,8 @@ describe('Prozesse unter der Shell aus der Prozessliste (fixtures/shell-program,
     const snapshot = sharedProcessList(list)
     const first = snapshot()
     const second = snapshot()
-    answer('  5  1 zsh\n')
-    expect(await first).toEqual([{ pid: 5, parent: 1, command: 'zsh' }])
+    answer('  5  1  5 pts/1 zsh\n')
+    expect(await first).toEqual([{ pid: 5, ppid: 1, pgid: 5, tty: 'pts/1', command: 'zsh' }])
     expect(await second).toBe(await first)
     expect(list).toHaveBeenCalledOnce()
     const later = snapshot()
@@ -66,13 +63,21 @@ function nodePty(pid: number | undefined) {
   return { spawn, exit: () => events.emit('exit', { exitCode: 0 }) }
 }
 
-const request = { file: '/bin/zsh', args: ['-l'], cwd: '/projekt', env: {}, cols: 80, rows: 24 }
+const request = {
+  file: '/bin/zsh',
+  args: ['-l'],
+  cwd: '/projekt',
+  env: {},
+  cols: 80,
+  rows: 24,
+  tree: 'session' as const
+}
 const log = { error: vi.fn(), info: vi.fn() }
 const ps = [
-  '  100    1 /Applications/Minimap.app',
-  '  200  100 -zsh',
-  '  201  200 npm run dev',
-  '  300  100 -zsh'
+  '  100    1  100 ??      /Applications/Minimap.app',
+  '  200  100  200 ttys001 -zsh',
+  '  201  200  201 ttys001 npm run dev',
+  '  300  100  300 ttys002 -zsh'
 ].join('\n')
 
 describe('PTY unter Unix: die Prozesse unter dem Terminal (terminal/49)', () => {

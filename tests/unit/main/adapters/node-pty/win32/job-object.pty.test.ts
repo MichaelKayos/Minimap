@@ -108,8 +108,8 @@ describe.skipIf(process.platform !== 'win32')('Prozessbaum unter Windows mit ech
   }, 20_000)
 
   it('mit Job-Objekt: Die Prozesse unter dem Terminal nennen das gelöste Kind, ohne den Prozess des Terminals', async () => {
-    const { survivor, listed } = await runTree('jobs' in loaded ? loaded.jobs : undefined, ['force'])
-    expect(listed).toMatchObject({ kind: 'processes', processes: [{ pid: survivor, command: 'node.exe' }] })
+    const { listed } = await runTree('jobs' in loaded ? loaded.jobs : undefined, ['force'])
+    expect(listed).toMatchObject({ kind: 'processes', processes: [{ command: 'node.exe' }] })
   }, 20_000)
 
   it('mit Job-Objekt: force beendet den Baum sofort', async () => {

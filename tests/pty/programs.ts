@@ -15,11 +15,18 @@ export type ConformanceProgram =
   | { kind: 'show-launch'; args: string[]; probe: string }
   /**
    * Ein Prozessbaum (terminal/25): Die Shell startet einen Prozess, der hangup
-   * und terminate ignoriert, in eigener Gruppe (wie ein Job) oder in ihrer
-   * (wie `claude` hinter der Login-Shell), und meldet `survivor <PID>`.
+   * und terminate ignoriert, und meldet `survivor <PID>`: in eigener Gruppe (wie
+   * ein Job), in ihrer (wie `claude` hinter der Login-Shell), `orphan` am
+   * Terminal, aber ohne Elternteil (`( cmd & )`), oder `detached` in eigener
+   * Sitzung ohne Terminal, gestartet von einem Kind, das weiterläuft (wie der
+   * Hintergrunddienst von Claude Code, solange `claude --bg` läuft).
    * `stubborn`: Die Shell selbst ignoriert hangup und terminate.
    */
-  | { kind: 'tree'; root: 'cooperative' | 'stubborn'; survivor: 'own-group' | 'same-group' }
+  | {
+      kind: 'tree'
+      root: 'cooperative' | 'stubborn'
+      survivor: 'own-group' | 'same-group' | 'orphan' | 'detached'
+    }
 
 /** Was `show-launch` ausgibt: jedes Argument, dann Arbeitsordner und `MINIMAP_PROBE`, je in eckigen Klammern. */
 export function launchReport(args: readonly string[], cwd: string, probe: string): string {

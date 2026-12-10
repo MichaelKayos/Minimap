@@ -130,7 +130,7 @@ async function measure(test: TreeCase, shellPath: string): Promise<void> {
   }
   let pids: Record<string, number> = {}
   try {
-    const pty = unixPty(log).spawn({ file, args: [...args], cwd: root, env, cols: 80, rows: 24 })
+    const pty = unixPty(log).spawn({ file, args: [...args], cwd: root, env, cols: 80, rows: 24, tree: 'descendants' })
     let output = ''
     const exits: PtyExit[] = []
     pty.onData((text) => (output += text))
