@@ -14,6 +14,12 @@ import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useMessages } from './use-i18n'
 import { useOpenSession } from './use-sidebar-actions'
 
+/** Der Schritt, den `planGo` nennt. */
+type GoPlan = ReturnType<typeof planGo>
+
+/** Je Schritt ein Handler, der genau seinen Plan bekommt. */
+type PlanHandlers = { [Do in GoPlan['do']]: (plan: Extract<GoPlan, { do: Do }>) => void }
+
 /** Was „Gehe zu“ von der Umgebung braucht: Raster, Seitenleiste und die Sessions der Kacheln. */
 interface GoContext {
   /** Zurück ins Raster bzw. dorthin, wo das Vollbild geöffnet wurde; mit dem Fokus dort. */
@@ -53,6 +59,31 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
     void mainView.navigate({ type: 'split', edge: action.split })
   }
 
+  /** Je Schritt aus `planGo` sein Handler; eine Tabelle statt einer Weiche (CRAP-Grenze). */
+  const run: PlanHandlers = {
+    nothing: () => {},
+    backToGrid: () => {
+      drag.closePicker()
+      void context.backToGrid()
+    },
+    features: () => {
+      // Auch aus dem Vollbild; die Anordnung bleibt dahinter behalten und fragt nichts.
+      drag.closePicker()
+      navigation.showFeatures()
+    },
+    sidebarTab: (plan) => void context.showSidebarTab(plan.tab),
+    openSession: (plan) => {
+      // „Nächste Session, die dich braucht“: öffnen und im Baum aufdecken.
+      openSession(plan.session)
+      context.reveal(plan.session.id)
+    },
+    // „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis.
+    notice: (plan) => notices.showNotice(t.value.environment.view[plan.notice]),
+    // Schließt die Shell wie ihr ✕, mit Rückfrage, solange ein Programm läuft (terminal/43).
+    closeShell: () => void shells.closeIn(mainView.activePane),
+    pane: (plan) => goInPane(plan.action)
+  }
+
   function goTo(command: GoCommand): void {
     const plan = planGo(command, {
       covered: overlays.has('dialog', 'search'),
@@ -63,31 +94,8 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
       currentId: context.currentId(),
       canOpen
     })
-    switch (plan.do) {
-      case 'nothing':
-        return
-      case 'backToGrid':
-        drag.closePicker()
-        return void context.backToGrid()
-      case 'features':
-        // Auch aus dem Vollbild; die Anordnung bleibt dahinter behalten und fragt nichts.
-        drag.closePicker()
-        return navigation.showFeatures()
-      case 'sidebarTab':
-        return void context.showSidebarTab(plan.tab)
-      case 'openSession':
-        // „Nächste Session, die dich braucht“: öffnen und im Baum aufdecken.
-        openSession(plan.session)
-        return context.reveal(plan.session.id)
-      case 'notice':
-        // „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis.
-        return notices.showNotice(t.value.environment.view[plan.notice])
-      case 'closeShell':
-        // Schließt die Shell wie ihr ✕, mit Rückfrage, solange ein Programm läuft (terminal/43).
-        return void shells.closeIn(mainView.activePane)
-      case 'pane':
-        goInPane(plan.action)
-    }
+    // Die Tabelle ist je Schritt typisiert; TypeScript verbindet `run[plan.do]` nicht mit `plan`.
+    ;(run[plan.do] as (plan: GoPlan) => void)(plan)
   }
 
   return goHandlers(goTo)
