@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import type { TranscriptIndex } from '@src/main/ports/claude-data'
-import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
+import { createStartedFromScanner, createStartedFromStore, pairsFrom } from '@src/main/sessions/started-from'
 import { fakeTranscriptIndex } from '@tests/fakes/claude-data'
 import { sid } from '@tests/fakes/session-id'
 
@@ -40,6 +40,11 @@ describe('Speicher der Paare', () => {
     const broken = profile('kaputt')
     writeFileSync(join(broken, 'started-from.json'), '{nicht json')
     expect(createStartedFromStore(dataIn(broken)).pairs()).toEqual({})
+  })
+
+  it('liest gespeicherte Paare mit Schema: kein Objekt gilt als leer, ein Wert ohne ID fällt weg', () => {
+    for (const stored of [undefined, null, 'text', 3, ['p']]) expect(pairsFrom(stored)).toEqual({})
+    expect(pairsFrom({ a: 'p', b: 7, c: '', d: { id: 'p' } })).toEqual({ a: 'p' })
   })
 
   it('schreibt nur, wenn etwas Neues dazukommt, und liest es wieder', () => {
