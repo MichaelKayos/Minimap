@@ -1,5 +1,5 @@
 /**
- * Eine Suite für beide Nutzer des Besitz-Primitivs `Scope` (technik/174): die
+ * Eine Suite für beide Nutzer des Besitz-Primitivs `Scope` (technik/177): die
  * Liste der App (`createLifecycle`) und den Bereich eines Fensters (`WindowScope`).
  * Beide folgen denselben Regeln, weil sie dieselbe Implementierung haben.
  */

@@ -19,7 +19,7 @@ interface PreviewParts {
   system: Pick<SystemHost, 'dialog' | 'shell'>
   autoSave: Pick<AutoSave, 'autoSaveOn'>
   scopeOf: ScopeOf
-  /** Die Vorschau je Fenster, einmal im Zusammenbau gebaut (technik/174). */
+  /** Die Vorschau je Fenster, einmal im Zusammenbau gebaut (technik/177). */
   previews: PreviewWatch
   log: Pick<Logger, 'error'>
 }

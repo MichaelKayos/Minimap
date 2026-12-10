@@ -27,7 +27,7 @@ export interface Shutdown {
 
 const hasShutdown = (resource: object): resource is Shutdown => 'shutdown' in resource
 
-/** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (technik/174). */
+/** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (technik/177). */
 class Lifecycle extends Scope {
   /** Ob `dispose` schon lief. */
   get disposed(): boolean {

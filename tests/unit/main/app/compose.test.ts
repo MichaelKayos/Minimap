@@ -605,7 +605,7 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     two.dispose()
   })
 
-  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche und Branch baut jeder Zusammenbau selbst (technik/174)', async () => {
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche und Branch baut jeder Zusammenbau selbst (technik/177)', async () => {
     const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
     const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
       for (const spy of used) spy.mockClear()

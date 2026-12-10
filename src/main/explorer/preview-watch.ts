@@ -80,7 +80,7 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
 export function createPreviewWatch() {
   const previews = new WindowPart<PreviewsOfWindow>()
 

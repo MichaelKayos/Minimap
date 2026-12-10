@@ -23,7 +23,7 @@ interface ExplorerParts {
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
-  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/174). */
+  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/177). */
   explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
 }

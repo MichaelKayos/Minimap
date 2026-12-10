@@ -186,7 +186,7 @@ function build(
   const pty = parts.pty(log)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
-  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/174).
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).

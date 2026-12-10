@@ -10,7 +10,7 @@ import type { Page } from '../ports/page'
 import { rateLimit } from '../diagnostics'
 import { Scope } from '../lifecycle'
 
-/** Mit `parent` ist der Bereich ein Kind des App-Bereichs und endet spätestens mit ihm (technik/174). */
+/** Mit `parent` ist der Bereich ein Kind des App-Bereichs und endet spätestens mit ihm (technik/177). */
 export class WindowScope extends Scope {
   constructor(log: (operation: string, error: unknown) => void, parent?: Scope) {
     super({ error: log }, 'Fenster-Bereich beenden', parent)

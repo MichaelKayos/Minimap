@@ -67,7 +67,7 @@ export interface RouteDependencies {
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
-  /** Was ein Fenster höchstens einmal hat, je Zusammenbau eigens gebaut (technik/174). */
+  /** Was ein Fenster höchstens einmal hat, je Zusammenbau eigens gebaut (technik/177). */
   explorers: ExplorerWatch
   previews: PreviewWatch
   canvases: CanvasWatch

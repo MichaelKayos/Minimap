@@ -55,7 +55,7 @@ class BranchOfWindow implements Disposable {
   }
 }
 
-/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+/** Der Branch je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
 export function createBranchWatch() {
   const branches = new WindowPart<BranchOfWindow>()
 

@@ -161,7 +161,7 @@ class CanvasesOfWindow implements Disposable {
   }
 }
 
-/** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+/** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
 export function createCanvasWatch() {
   const canvases = new WindowPart<CanvasesOfWindow>()
 
