@@ -1,10 +1,10 @@
-# 32: Shell: Gruppe „Terminals“ im Reiter „Sessions“
+# 45: Shell: Gruppe „Terminals“ im Reiter „Sessions“
 
 **What to build:** Der Reiter „Sessions“ der Seitenleiste zeigt offene und beendete Shells in einer eigenen Gruppe „Terminals“; ein Klick öffnet sie wie eine Session (Entscheidung 22).
 
 **Type:** task
 
-**Blocked by:** 29, 35, app-rahmen/39
+**Blocked by:** 42, 35, app-rahmen/39
 
 **Status:** needs-triage
 

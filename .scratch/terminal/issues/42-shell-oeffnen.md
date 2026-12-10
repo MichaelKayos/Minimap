@@ -1,10 +1,10 @@
-# 29: Shell öffnen: „Neues Terminal“ startet eine Shell als Kachel
+# 42: Shell öffnen: „Neues Terminal“ startet eine Shell als Kachel
 
 **What to build:** Der Knopf „Neues Terminal“ in der Karte „Neue Session“ öffnet eine Shell im Wurzelordner der Umgebung als Kachel im Raster, mit Fokus in der Shell und dem Zustand *offen* als Wort.
 
 **Type:** task
 
-**Blocked by:** 25, 28, 35, app-rahmen/39
+**Blocked by:** 25, 41, 35, app-rahmen/39
 
 **Status:** needs-triage
 

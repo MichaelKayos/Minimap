@@ -1,10 +1,10 @@
-# 33: Shell: Kürzel, Menüeintrag und „Terminal hier öffnen“
+# 46: Shell: Kürzel, Menüeintrag und „Terminal hier öffnen“
 
 **What to build:** „Neues Terminal“ gibt es auch als Tastenkürzel (`Strg+Umschalt+`` / `⌘+Umschalt+``) und als Menüeintrag unter „Neue Session“; im Datei-Explorer öffnet „Terminal hier öffnen“ eine Shell im gewählten Ordner.
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 42
 
 **Status:** needs-triage
 

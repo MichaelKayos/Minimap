@@ -69,7 +69,7 @@ Legende: **[LOKAL]** steht im Minimap-Repo oder in `node_modules`. **[ABGELEITET
 
 **Empfehlung.**
 - **Unix:** „Prozessgruppe“ in Entscheidung 15 durch „Sitzung“ ersetzen. Erste Stufe SIGHUP an die Shell: bash leitet es an ihre Jobs weiter, und mit dem Ende der Shell bekommt der Vordergrund es vom Kern. Nach der Frist bekommen alle Prozesse mit `sid == pid der Shell` SIGKILL. Gefunden werden sie über `ps -o pid=,sess=` bzw. `/proc` **[ABGELEITET]**. `kill(-pid)` allein reicht nicht, siehe oben. Beim Beenden der App unter Unix auf die Shells warten (bis 3 s), sonst stirbt der Zeitgeber für das harte Beenden mit der App (Ticket 25).
-- **Windows:** Ein Job-Objekt braucht nativen Code. Möglich wären ein eigenes kleines Addon im Helfer oder ein Patch an node-pty. Weil der Helfer alle Terminals hält, geht ein Job je Shell. Bis dahin deckt `CTRL_CLOSE_EVENT` den Normalfall ab (`npm run dev` hängt an der Konsole). Die Zusage in Ticket 30 („kein Prozess lebt mehr“) sollte erst mit dem Job-Objekt gelten. Mit Ticket 25 messen.
+- **Windows:** Ein Job-Objekt braucht nativen Code. Möglich wären ein eigenes kleines Addon im Helfer oder ein Patch an node-pty. Weil der Helfer alle Terminals hält, geht ein Job je Shell. Bis dahin deckt `CTRL_CLOSE_EVENT` den Normalfall ab (`npm run dev` hängt an der Konsole). Die Zusage in Ticket 43 („kein Prozess lebt mehr“) sollte erst mit dem Job-Objekt gelten. Mit Ticket 25 messen.
 
 ## 4. xterm.js einbinden
 
@@ -94,18 +94,18 @@ Legende: **[LOKAL]** steht im Minimap-Repo oder in `node_modules`. **[ABGELEITET
 - **Ordner und Shell-Integration:** VS Code wertet OSC 633 (eigene Folgen), 133 (FinalTerm), 1337 und 7 aus ([shellIntegrationAddon.ts][vs-si]). Eingeschleust werden die Skripte über die Argumente: `--init-file` für bash, `ZDOTDIR` für zsh, `-noexit -command` für pwsh ([node/terminalEnvironment.ts][vs-node-env]). Wave liest OSC 7 und eine eigene Folge 16162 ([termwrap.ts][wave-termwrap]).
 - **Ende:** VS Code schließt das Terminal bei jedem Ende. Bei Code ≠ 0 kommt eine Meldung „terminated with exit code: n“, außer `showExitAlert` ist aus oder die letzte Eingabe war Strg+D. Wer das Terminal selbst beendet hat, bekommt keine Meldung. Für „scheitert beim Start“ gibt es einen eigenen Text ([terminalInstance.ts][vs-instance]). Hyper zeigt bei Code > 0 innerhalb von 1 s einen Hinweis und fällt auf die Standard-Shell zurück ([session.ts][hyper-session]). `exit` ohne Zahl gibt in bash den Code des letzten Befehls zurück (aus dem Handbuch bekannt, die Seite [Bourne Shell Builtins][bash-exit] war in dieser Sitzung nicht erreichbar **[NICHT GEPRÜFT]**).
 
-**Was Minimap heute tut.** Entscheidungen 10, 11 und 19, Ticket 34. Der Port kennt `exited` mit `code`, `signal?`, `beforeOutput` und `killed`, dazu `open-failed`, `start-timeout` und `host-lost` (`shared/terminal.ts:32-40`).
+**Was Minimap heute tut.** Entscheidungen 10, 11 und 19, Ticket 47. Der Port kennt `exited` mit `code`, `signal?`, `beforeOutput` und `killed`, dazu `open-failed`, `start-timeout` und `host-lost` (`shared/terminal.ts:32-40`).
 
 **Empfehlung.**
-- Ticket 34: Unter Windows einen Titel ausfiltern, der nur der Pfad der Shell ist, oder ihn wie VS Code auf den Namen kürzen. **Zu prüfen**, ob pwsh und powershell beim Start überhaupt einen Titel schicken.
-- Ticket 30: „beendet (Code n)“ nur für `exited` ohne `killed`. Für `host-lost` „Verbindung verloren“ mit „Neu öffnen“. Für `beforeOutput` bzw. `open-failed` „Start gescheitert“ mit dem Pfad der Shell. Ein Ende durch ein Signal als Signal zeigen und nicht als Code 129 oder 137. Dass bash nach einem gescheiterten Befehl mit `exit` ≠ 0 endet, als bekannt hinnehmen; die Kachel lässt sich ja schließen.
+- Ticket 47: Unter Windows einen Titel ausfiltern, der nur der Pfad der Shell ist, oder ihn wie VS Code auf den Namen kürzen. **Zu prüfen**, ob pwsh und powershell beim Start überhaupt einen Titel schicken.
+- Ticket 43: „beendet (Code n)“ nur für `exited` ohne `killed`. Für `host-lost` „Verbindung verloren“ mit „Neu öffnen“. Für `beforeOutput` bzw. `open-failed` „Start gescheitert“ mit dem Pfad der Shell. Ein Ende durch ein Signal als Signal zeigen und nicht als Code 129 oder 137. Dass bash nach einem gescheiterten Befehl mit `exit` ≠ 0 endet, als bekannt hinnehmen; die Kachel lässt sich ja schließen.
 - Keine Shell-Integration einschleusen: Sie ändert die Startdateien der Shell und passt nicht zur Zurückhaltung. OSC 7 und 133 still mitlesen, wenn die Shell sie ohnehin schickt, wäre später billig (Entscheidung 8 „Kein Ort“ bliebe).
 
 ## 6. Persistenz und Wiederverbinden
 
 **Was andere tun.** VS Code verbindet sich nach einem Neuladen des Fensters wieder mit dem laufenden Prozess. Nach einem Neustart der App stellt es den Inhalt wieder her und startet den Prozess neu ([advanced][vs-doc-adv]). Der pty host wartet 60 s auf das Wiederverbinden, im kurzen Fall 6 s ([terminal.ts `LocalReconnectConstants`][vs-common]). Wiederhergestellt werden 100 Zeilen (`persistentSessionScrollback`), mit dem serialize-Zusatz im pty host ([ptyService.ts][vs-ptyservice], [terminalPlatformConfiguration.ts][vs-platformconfig]). Wave speichert den Bildschirm mit `SerializeAddon` als Cache-Datei ([termwrap.ts][wave-termwrap]).
 
-**Was Minimap heute tut.** Entscheidung 3: Die Shell endet mit dem Fenster, auch beim Neuladen. Die Rückfrage nennt die Shells (Entscheidung 9, Ticket 31).
+**Was Minimap heute tut.** Entscheidung 3: Die Shell endet mit dem Fenster, auch beim Neuladen. Die Rückfrage nennt die Shells (Entscheidung 9, Ticket 44).
 
 **Empfehlung.** Dabei bleiben. Für „Offen für später“ festhalten: Unter Windows überlebt der Helfer schon heute ein Neuladen des Fensters, und unter Unix der Hauptprozess. Ein Wiederverbinden über das Neuladen bräuchte nur einen Ringpuffer mit der letzten Ausgabe je Shell und eine Frist wie die 60 s von VS Code **[ABGELEITET]**. Das wäre eine Änderung an Entscheidung 3.
 
@@ -117,10 +117,10 @@ Legende: **[LOKAL]** steht im Minimap-Repo oder in `node_modules`. **[ABGELEITET
 - `confirmOnExit` Standard `never`; `confirmOnKill` Standard `editor` und nur bei Kindprozessen ([terminalConfiguration.ts][vs-config]). Kindprozesse erkennt VS Code mit `ps` bzw. der Prozessliste, 5 s gedrosselt ([childProcessMonitor.ts][vs-childmon]). Tabby kann Kindprozesse auflisten ([tabby-electron/src/pty.ts][tabby-electron-pty]); wofür es sie nutzt, habe ich nicht geprüft.
 - Teilungen: nebeneinander in einer Gruppe; Strg+Umschalt+5 bzw. ⌘\. Der Ordner einer Teilung folgt `splitCwd` ([basics][vs-doc-basics], [terminalConfiguration.ts][vs-config]). Reiter als Liste neben dem Terminal (`tabs.enabled`, Standard an). Beim Schließen des Fensters gelten `persistentSessionReviveProcess` (Standard `onExit`) und `confirmOnExit` (Standard `never`). Wie VS Code die Größe beim Ziehen entprellt, habe ich nicht gelesen **[NICHT GEPRÜFT]**.
 
-**Was Minimap heute tut.** Kachel bzw. neues Feld neben dem aktiven (Entscheidungen 2, 21, 22). Kürzel `` Strg+Umschalt+` `` / `` ⌘+Umschalt+` `` (Entscheidung 17, Ticket 33); die anderen Kürzel stehen in `src/shared/menu-keys.ts:35-60`. Ein Klick auf Schließen fragt **immer**, solange die Shell offen ist (Ticket 30), weil Kindprozesse nicht erkannt werden (Entscheidung 8).
+**Was Minimap heute tut.** Kachel bzw. neues Feld neben dem aktiven (Entscheidungen 2, 21, 22). Kürzel `` Strg+Umschalt+` `` / `` ⌘+Umschalt+` `` (Entscheidung 17, Ticket 46); die anderen Kürzel stehen in `src/shared/menu-keys.ts:35-60`. Ein Klick auf Schließen fragt **immer**, solange die Shell offen ist (Ticket 43), weil Kindprozesse nicht erkannt werden (Entscheidung 8).
 
 **Empfehlung.**
-- Entscheidung 17 für macOS auf `` ⌃⇧` `` ändern, wie VS Code; `` ⌘⇧` `` gehört dem System. Unter Windows prüfen, ob die Electron-Beschleunigertaste `` ` `` auf deutschem Layout ankommt (Ticket 33 verlangt das schon). Sonst im Renderer auf `event.code === 'Backquote'` hören, also auf die Lage der Taste und nicht auf das Zeichen **[ABGELEITET]**.
+- Entscheidung 17 für macOS auf `` ⌃⇧` `` ändern, wie VS Code; `` ⌘⇧` `` gehört dem System. Unter Windows prüfen, ob die Electron-Beschleunigertaste `` ` `` auf deutschem Layout ankommt (Ticket 46 verlangt das schon). Sonst im Renderer auf `event.code === 'Backquote'` hören, also auf die Lage der Taste und nicht auf das Zeichen **[ABGELEITET]**.
 - Die Platzierung (Entscheidung 22) entspricht „to the Side“ in VS Code; da gibt es nichts zu übernehmen.
 - Die Rückfrage bei jeder offenen Shell ist strenger als bei VS Code. Wenn sie im Alltag stört, wäre die Erkennung von Kindprozessen der Weg (fragt nur, wenn etwas läuft). Das ändert Entscheidung 8.
 
@@ -132,19 +132,19 @@ Legende: **[LOKAL]** steht im Minimap-Repo oder in `node_modules`. **[ABGELEITET
 
 | Nr | Vorschlag | betrifft | Aufwand | Priorität | Begründung |
 |---|---|---|---|---|---|
-| 1 | Kürzel auf macOS `` ⌃⇧` `` statt `` ⌘⇧` `` | **⚠ ändert Entscheidung 17**; Ticket 33; `src/shared/menu-keys.ts` | S | hoch | `` ⇧⌘` `` ist ein Kürzel von macOS (Apple); VS Code nimmt Ctrl |
-| 2 | Unix: „Prozessgruppe“ → SIGHUP an die Shell, dann SIGKILL an alle Prozesse der Sitzung | **⚠ ändert Entscheidung 15** (Wortlaut); Ticket 25, 30; `adapters/node-pty/unix.ts` | M | hoch | Jobs liegen in eigenen Prozessgruppen (POSIX); `kill(-pid)` träfe sie nicht |
-| 3 | Windows: Job-Objekt je Shell im Helfer (natives Addon); bis dahin keine Zusage „kein Prozess lebt mehr“ | Entscheidung 15; Ticket 25, 30; `win32/host.ts` | L | hoch | Mit `useConptyDll` beendet node-pty nur die Pseudokonsole; `CTRL_CLOSE_EVENT` trifft nur, wer an der Konsole hängt |
-| 4 | `shellEnvironment()` für alle Systeme: `ELECTRON_*`, `VSCODE_*`, fremde Terminal-Kennungen und `CLAUDECODE` weg, `TERM`/`COLORTERM`/Locale-Rückfall | Entscheidung 13 (setzt sie unter Unix erst um); Ticket 29; `platform/unix.ts`, `win32-launch.ts` | S | hoch | Unix bereinigt heute nichts; VS Code entfernt `ELECTRON_*`/`VSCODE_*` immer |
+| 1 | Kürzel auf macOS `` ⌃⇧` `` statt `` ⌘⇧` `` | **⚠ ändert Entscheidung 17**; Ticket 46; `src/shared/menu-keys.ts` | S | hoch | `` ⇧⌘` `` ist ein Kürzel von macOS (Apple); VS Code nimmt Ctrl |
+| 2 | Unix: „Prozessgruppe“ → SIGHUP an die Shell, dann SIGKILL an alle Prozesse der Sitzung | **⚠ ändert Entscheidung 15** (Wortlaut); Ticket 25, 43; `adapters/node-pty/unix.ts` | M | hoch | Jobs liegen in eigenen Prozessgruppen (POSIX); `kill(-pid)` träfe sie nicht |
+| 3 | Windows: Job-Objekt je Shell im Helfer (natives Addon); bis dahin keine Zusage „kein Prozess lebt mehr“ | Entscheidung 15; Ticket 25, 43; `win32/host.ts` | L | hoch | Mit `useConptyDll` beendet node-pty nur die Pseudokonsole; `CTRL_CLOSE_EVENT` trifft nur, wer an der Konsole hängt |
+| 4 | `shellEnvironment()` für alle Systeme: `ELECTRON_*`, `VSCODE_*`, fremde Terminal-Kennungen und `CLAUDECODE` weg, `TERM`/`COLORTERM`/Locale-Rückfall | Entscheidung 13 (setzt sie unter Unix erst um); Ticket 42; `platform/unix.ts`, `win32-launch.ts` | S | hoch | Unix bereinigt heute nichts; VS Code entfernt `ELECTRON_*`/`VSCODE_*` immer |
 | 5 | Bremse für Shell-Ausgabe messen (`yes`, große Datei), bei Bedarf Bestätigung 100 000/5 000 | Ticket 21; `win32/host.ts`, `unix.ts`, `TerminalPane.vue` | M | hoch | Die Messung galt nur `claude attach`; xterm.js verwirft über ~50 MB |
-| 6 | Shell als absoluten Pfad: pwsh (PATH, Program Files) → System32-powershell; Unix `$SHELL` → `userInfo().shell` → Standard, `/bin/false` abfangen | Entscheidung 5 (präzisiert); Ticket 29 | S | mittel | wie VS Code; ein bloßes `powershell` würde im PATH gesucht |
-| 7 | Windows-Titel, die nur der Pfad der `.exe` sind, filtern oder kürzen | Entscheidung 11 (präzisiert); Ticket 34 | S | mittel | VS Code tut das; sonst steht womöglich der Pfad statt „Terminal · Ordner“ auf der Kachel (zu prüfen) |
-| 8 | Enden unterscheiden: von Minimap beendet, Verbindung verloren, Start gescheitert, Signal; „Code n“ nur für echte Enden | **⚠ ändert Entscheidung 8** (mehr als zwei Zustände), präzisiert 10; Ticket 30; `shared/terminal.ts` | S | mittel | Der Port hat die Fakten schon; VS Code und Hyper behandeln den gescheiterten Start eigens |
+| 6 | Shell als absoluten Pfad: pwsh (PATH, Program Files) → System32-powershell; Unix `$SHELL` → `userInfo().shell` → Standard, `/bin/false` abfangen | Entscheidung 5 (präzisiert); Ticket 42 | S | mittel | wie VS Code; ein bloßes `powershell` würde im PATH gesucht |
+| 7 | Windows-Titel, die nur der Pfad der `.exe` sind, filtern oder kürzen | Entscheidung 11 (präzisiert); Ticket 47 | S | mittel | VS Code tut das; sonst steht womöglich der Pfad statt „Terminal · Ordner“ auf der Kachel (zu prüfen) |
+| 8 | Enden unterscheiden: von Minimap beendet, Verbindung verloren, Start gescheitert, Signal; „Code n“ nur für echte Enden | **⚠ ändert Entscheidung 8** (mehr als zwei Zustände), präzisiert 10; Ticket 43; `shared/terminal.ts` | S | mittel | Der Port hat die Fakten schon; VS Code und Hyper behandeln den gescheiterten Start eigens |
 | 9 | Unix: beim Beenden der App bis 3 s auf Shells warten | Ticket 25; `unix.ts` (`waitsForExitsOnQuit`) | S | mittel | Sonst stirbt die zweite Stufe mit der App |
-| 10 | E2E mit 20 Kacheln inkl. Shells unter macOS (WebGL-Kontexte) | ADR 0003; Ticket 29 | S | mittel | 16 Kontexte je Fenster; der Spaltensprung kommt mit mehr Kacheln früher |
+| 10 | E2E mit 20 Kacheln inkl. Shells unter macOS (WebGL-Kontexte) | ADR 0003; Ticket 42 | S | mittel | 16 Kontexte je Fenster; der Spaltensprung kommt mit mehr Kacheln früher |
 | 11 | `screenReaderMode` aus `app.isAccessibilitySupportEnabled()` | `TerminalPane.vue` | S | niedrig | VS Code tut das; xterm.js ist sonst für Screenreader stumm |
 | 12 | Obergrenze für Neustarts des Helfers; Herzschlag nur, wenn ein Hänger nach dem Start beobachtet wird | ADR 0008; `win32/pty.ts` | S | niedrig | VS Code hört nach 5 auf; Minimap startet ohne Ende neu |
-| 13 | Rückfrage nur bei laufendem Kindprozess | **⚠ ändert Entscheidung 8**; Ticket 30 | M | niedrig | Ruhiger, wie `confirmOnKill` in VS Code; braucht Prozessliste je System |
+| 13 | Rückfrage nur bei laufendem Kindprozess | **⚠ ändert Entscheidung 8**; Ticket 43 | M | niedrig | Ruhiger, wie `confirmOnKill` in VS Code; braucht Prozessliste je System |
 | 14 | Wiederverbinden über das Neuladen des Fensters (Ringpuffer, Frist) | **⚠ ändert Entscheidung 3**; „Offen für später“ | M | niedrig | Helfer und Hauptprozess überleben das Neuladen schon; VS Code tut es mit 60 s Frist |
 | 15 | unicode11 erst nach Messung an Sessions | `TerminalPane.vue` | S | niedrig | VS Code nimmt Standard 11; ändert aber auch das Breitenmodell der Sessions |
 

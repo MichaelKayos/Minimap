@@ -1,10 +1,10 @@
-# 36: Shell übersteht das Neuladen des Fensters
+# 48: Shell übersteht das Neuladen des Fensters
 
 **What to build:** Lädt das Fenster neu, laufen seine Shells weiter: Der Hauptprozess hält sie und einen Puffer der letzten Ausgabe, der Renderer verbindet sich danach wieder und zeigt Kachel, Feld und Ausgabe wie zuvor.
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 42
 
 **Status:** needs-triage
 

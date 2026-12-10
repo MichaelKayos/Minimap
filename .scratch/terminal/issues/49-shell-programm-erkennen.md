@@ -1,10 +1,10 @@
-# 37: Erkennen, ob in der Shell ein Programm läuft
+# 49: Erkennen, ob in der Shell ein Programm läuft
 
 **What to build:** Minimap weiß je Shell, ob in ihr gerade ein Programm läuft (ein Kindprozess der Shell). Das steuert nur die Rückfragen beim Schließen und Beenden; angezeigt wird es nicht.
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 42
 
 **Status:** needs-triage
 
