@@ -1,5 +1,5 @@
 /**
- * Was die Statusleiste zum Checkout zeigt (app-rahmen/38, ADR 0017): in dieser
+ * Was die Statusleiste zum Checkout zeigt (app-rahmen/48, ADR 0017): in dieser
  * Reihenfolge, jeweils nur, was zutrifft. Voraus und zurück stehen als Pfeile,
  * ihre Bedeutung als Wort im Tooltip.
  */

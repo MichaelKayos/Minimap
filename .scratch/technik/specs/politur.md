@@ -750,9 +750,9 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 
 ## Stand nach Welle 2 (10. Dezember 2026)
 
-**Fertig, in der Prüfspalte:** technik/166, technik/169, technik/170, technik/171, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“).
+**Fertig, in der Prüfspalte:** technik/166, technik/168, technik/169, technik/170, technik/171, technik/172, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“). CI auf PR 20 (Stand `14c36de4`, mit den Commits, die parallel direkt auf PR 20 kamen) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48457965805), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48457965879) unter Windows und macOS.
 
-**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`), technik/168 (neuer Port: 6 Dateien mit Fake statt 5), technik/172 (neues Ereignis je Session: 3 Dateien statt 2).
+**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von technik/168 (5 Dateien ohne Fake) und technik/172 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/47 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
 
 **Was sich am Verhalten geändert hat:**
 - Überschreiben im Editor scheitert, wenn die Datei inzwischen über 1 MB groß oder kein UTF-8 ist; ein Pfad außerhalb der Umgebung wird mit `outside` abgelehnt (technik/166).
@@ -764,12 +764,19 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - `terminal.onSessionExit` heißt `onExit(sessionId)`; Komponenten dürfen jede lesende Anfrage rufen (`reads: true` an 55 Einträgen, technik/172).
 - `environments.json` verliert unbekannte Schlüssel beim nächsten Schreiben (technik/173).
 
-**Offene Fragen für den Zuschnitt der Wellen 3 bis 5:**
-- Soll `update` schreibgeschützte Dateien selbst ablehnen (technik/166)?
-- Ist `reads: true` für alle lesenden Einträge gewollt, oder braucht es eine engere Liste für Komponenten (technik/172)?
-- Reicht die zweite Konfiguration `.fallowrc.main.jsonc`, und bleibt es bei einer genauen Liste je Ordner statt einer Schichtung (codebase-quality/77)?
-- `new WindowPart()` auf Modulebene in fünf Dateien: eigenes Paket (technik/170)?
-- Ist die Verzögerung von bis zu 2 s nach Ruhe in der Vorschau annehmbar (technik/167)?
+**Entschieden am 10. Dezember 2026 (Interview nach Welle 2), Eingabe für den Zuschnitt der Wellen 3 bis 5:**
+- `update` lehnt schreibgeschützte Dateien selbst ab (Grund `read-only`); der Editor speichert dann mit einem Aufruf. Kleines Paket in Welle 3.
+- `reads: true` an allen lesenden Einträgen bleibt; Komponenten dürfen lesen, Schreiben nur über Stores. Keine zweite Liste.
+- `.fallowrc.main.jsonc` bleibt eine zweite Konfiguration mit genauer Liste je Ordner; eine neue Kante ist eine sichtbare Entscheidung im Diff.
+- `new WindowPart()` auf Modulebene (fünf Stellen) wird ein kleines Paket in Welle 3; die Regel fasst es dann mit.
+- Die Vorschau mit bis zu 2 s nach Ruhe ist annehmbar; erst bei Beschwerden eine Zahl in der Konfiguration.
+- Die Schleife der Sessionliste auf `follow`/`poll` wird ein Paket in Welle 3 (schließt technik/167).
+- Anhängen aus einem zweiten Fenster während eines Fortsetzens bleibt aus (nie zwei Prozesse in einer Session).
+- Prüfung von Hand: app-rahmen/47, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
+- `eslint.config.js`: Ziel unter 450 Zeilen bleibt; Welle 3 erzeugt die Blöcke aus einer Tabelle.
+- Smells aus dem Review gehen in den Zuschnitt: `AttachId` ins Paket „Marken für IDs und Pfade“; `Failed('busy')` als Ergebnis nach dem Muster aus 2.12; Teilung von `terminals.ts`, `followWorkflow` nach `workflow/` und Umbenennen von `write-queue.ts` zusammen in ein Paket.
+- Effect: keine Bibliothek; die drei Ideen (Sperrliste für alte Ergebnisformen samt `remoteFailure` über Valibot, `createScope`, 3.8 auf `effectScope`) sind Kandidaten für Welle 3.
+- Release-Notes sammelt weiter dieser Plan; beim Merge von PR 20 nach `main` wandern sie in dessen Text.
 
 **Smells aus dem Standards-Review, nicht behoben:** `attachId` als `string` statt `AttachId` in `session-access.ts` (zwei Casts in `terminals.ts`); `terminals.ts` mit 594 Zeilen und mehreren Gründen zur Änderung; `Failed('busy')` geworfen statt als Ergebnis in `terminals.ts`, `rename/index.ts`, `setup/setup.ts`; `followWorkflow` liegt noch in `ipc/routes/workflow.ts`; `write-queue.ts` ist keine Warteschlange mehr; das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache reist durch `write-sunset.ts` und `write-spec.ts`; `UpdateChange<T>` koppelt Version und Text an einen Typparameter.
 

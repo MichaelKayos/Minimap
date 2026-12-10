@@ -4,7 +4,7 @@ import { api } from '../app/api'
 import type { CheckoutStatus } from '../../../shared/git/checkout-status'
 
 /**
- * Der Zustand des Checkouts der Umgebung dieses Fensters (app-rahmen/38, ADR 0017).
+ * Der Zustand des Checkouts der Umgebung dieses Fensters (app-rahmen/48, ADR 0017).
  * Ein Beobachter für alle, die ihn zeigen: Der erste meldet sich an, der letzte lässt los.
  */
 export const useGitCheckoutStore = defineStore('git-checkout', () => {

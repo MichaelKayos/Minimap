@@ -7,6 +7,7 @@ import {
   featureMenuCommands,
   keyLabel,
   menuEntries,
+  paneMenuCommands,
   sessionMenuCommands,
   treeHeadingCommands,
   uiCommands,
@@ -43,6 +44,7 @@ describe('Befehls-Register (technik/140)', () => {
       treeHeadingCommands,
       featureMenuCommands,
       epicMenuCommands,
+      paneMenuCommands,
       entryMenuCommands,
       uiCommands
     ]
@@ -81,6 +83,42 @@ describe('Befehls-Register (technik/140)', () => {
       danger: true,
       separated: true
     })
+  })
+
+  it('das ⋯-Menü eines Feldes: Session zuerst, dann Teilen mit Kürzel, Schließen nur bei mehreren Feldern (app-rahmen/38)', () => {
+    const pane = {
+      inPane: true,
+      session: true,
+      renameBlocked: undefined,
+      stoppable: true,
+      stopping: false,
+      popup: true,
+      closable: false,
+      maximized: false
+    }
+    const entries = menuEntries(paneMenuCommands, de, pane, 'win32')
+    expect(ids(entries)).toEqual(['pane-rename', 'pane-stop', 'pane-beside', 'pane-split-right', 'pane-split-down'])
+    expect(entries.map(({ separated }) => separated)).toEqual([false, false, true, false, false])
+    expect(entries.find(({ id }) => id === 'pane-split-right')?.keys).toBe('Control+Shift+D')
+    expect(menuEntries(paneMenuCommands, de, pane, 'darwin').find(({ id }) => id === 'pane-split-down')?.keys).toBe(
+      'Command+Shift+U'
+    )
+    // Das leere Feld: nur Teilen, ohne Strich davor; mit mehreren Feldern auch Schließen.
+    const empty = { ...pane, session: false, stoppable: false, popup: false, closable: true }
+    expect(ids(menuEntries(paneMenuCommands, de, empty, 'win32'))).toEqual([
+      'pane-split-right',
+      'pane-split-down',
+      'pane-maximize',
+      'pane-close'
+    ])
+    expect(
+      menuEntries(paneMenuCommands, de, { ...empty, maximized: true }, 'win32').find(({ id }) => id === 'pane-maximize')
+    ).toMatchObject({ label: de.environment.pane.restore, keys: 'Control+Shift+M' })
+    // Außerhalb der Anordnung nur, was die Session kann.
+    expect(ids(menuEntries(paneMenuCommands, de, { ...pane, inPane: false, closable: true }, 'win32'))).toEqual([
+      'pane-rename',
+      'pane-stop'
+    ])
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {

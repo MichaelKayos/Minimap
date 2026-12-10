@@ -7,14 +7,12 @@
 import { m } from '../composables/use-i18n'
 import { isComplete, type Build } from '../start/start-steps'
 
-/** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
-export function isFullscreen(state: {
-  activeId: string | undefined
-  readingId: string | undefined
-  previewPath: string | undefined
-  newSessionShown: boolean
-}): boolean {
-  return !!state.activeId || !!state.readingId || !!state.previewPath || state.newSessionShown
+/**
+ * Etwas anderes füllt den Hauptbereich statt Raster oder Archiv: eine Anordnung
+ * von Feldern, auch nur mit leeren, oder die neue Session beim Start.
+ */
+export function isFullscreen(state: { layout: unknown; newSessionShown: boolean }): boolean {
+  return !!state.layout || state.newSessionShown
 }
 
 /**
@@ -36,29 +34,10 @@ export function unfinishedBuild(build: Build | undefined): Build | undefined {
  * Bestätigung fragt: nur für die neue Session im Vollbild, solange sie nicht scheiterte.
  */
 export function startsInTerminal(state: {
-  activeId: string | undefined
   newSessionShown: boolean
   newSession: { inTerminal?: boolean | undefined; failure?: unknown } | undefined
 }): boolean {
-  return !state.activeId && state.newSessionShown && !!state.newSession?.inTerminal && !state.newSession.failure
-}
-
-/**
- * Die Sessions der beiden Hälften für die gemeinsame Leiste: `active` die mit
- * der Tastatur, `other` die andere, nur wenn geteilt ist. Die erste Hälfte
- * zeigt ein Terminal oder eine Leseansicht.
- */
-export function contextSessionIds(state: {
-  activeId: string | undefined
-  readingId: string | undefined
-  secondId: string | undefined
-  split: boolean
-  primaryHasKeys: boolean
-}): { active: string | undefined; other: string | undefined } {
-  const primary = state.activeId ?? state.readingId
-  const active = state.primaryHasKeys ? primary : state.secondId
-  if (!state.split) return { active, other: undefined }
-  return { active, other: state.primaryHasKeys ? state.secondId : primary }
+  return state.newSessionShown && !!state.newSession?.inTerminal && !state.newSession.failure
 }
 
 /** Der Satz unter dem Titel der Vorlagen-Auswahl: die Datei, oder wie viele es sind. */

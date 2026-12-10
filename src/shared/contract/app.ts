@@ -5,7 +5,8 @@ import type { Language } from '../i18n'
 import * as v from 'valibot'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../sidebar-width'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { requestId } from './values'
+import { MAX_STORED_PANES, storedLayout } from './stored-layout'
+import { MAX_PATH, requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
 const uiErrorReportSchema = v.object({
@@ -122,6 +123,37 @@ export const app = {
   setSidebarTab: message('app.set-sidebar-tab', {
     in: v.object({ folder: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)), tab: v.picklist(SIDEBAR_TABS) })
   }),
+  /**
+   * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
+   * die Dateien darin, die es nicht mehr gibt. `null` ohne gemerkte Anordnung,
+   * im Fenster der Startseite und bei einer kaputten oder neueren Datei.
+   */
+  layout: request('app.layout', {
+    in: none,
+    out: v.nullable(
+      v.object({
+        layout: storedLayout,
+        missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
+      })
+    ),
+    reads: true
+  }),
+  /**
+   * Welche dieser Pfade es in der Umgebung dieses Fensters nicht mehr als Datei
+   * gibt, etwa bevor Zurück und Vor eine Anordnung wiederherstellen (app-rahmen/44).
+   * Ohne Umgebung alle.
+   */
+  missingFiles: request('app.missing-files', {
+    in: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    reads: true
+  }),
+  /**
+   * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
+   * gibt keine mehr. Der Hauptprozess schreibt gedrosselt und beim Schließen
+   * des Fensters (`main/windows/layout-store.ts`).
+   */
+  setLayout: message('app.set-layout', { in: v.nullable(storedLayout) }),
   /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
   sidebarToggleRequested: event('app.sidebar-toggle-requested', nothing),
   /**

@@ -23,7 +23,7 @@ import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
-import { createLeave, type AppWindows, type WindowParts } from '../windows'
+import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
@@ -292,6 +292,7 @@ function build(
         sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
         sidebarCollapsed,
         sidebarTabs: createSidebarTabs(appData, log),
+        layouts: createLayoutStore(appData, log),
         backlog: createBacklogSections(appData, log),
         preferences: createBoardPreferences({ appData, broadcast, log }),
         log,

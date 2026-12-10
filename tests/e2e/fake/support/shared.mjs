@@ -23,7 +23,7 @@ export const sessionHeading = (title) => find(`h2=${title}`)
  * Gehe zu › … im Menü, für das aktuelle Fenster, wie das Kürzel es auslöst. Synthetische
  * Tasten erreichen die Kürzel des Menüs nicht.
  */
-const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
+export const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
 /**
  * „Zurück zu den Sessions“ (Strg+Umschalt+G): aus dem Vollbild dorthin, wo es geöffnet wurde,
  * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
@@ -101,7 +101,8 @@ export async function lockTicket(file) {
 export const insertLabel = 'In Session einfügen'
 export async function menuOf(row) {
   await host.contextMenu.capture()
-  await row.click({ button: 'right' })
+  // Eine ausgegraute Zeile (aria-disabled) lässt Playwright sonst nicht anklicken; die Maus kann es.
+  await row.click({ button: 'right', force: true })
   await waitUntil(() => host.contextMenu.captured())
   return host.contextMenu.items()
 }
@@ -277,7 +278,8 @@ export async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSH
 export const preview = () => find('[aria-label="Inhalt der Datei"]')
 export const coloredCode = () => find('.code span[style*="color"]', preview())
 export async function expectGrid() {
-  await expect(preview()).not.toBeAttached()
+  // Die Anordnung bleibt hinter dem Raster stehen, nur unsichtbar (app-rahmen/43).
+  await expect(preview()).not.toBeVisible()
   await expect(sessionHeading(sessionTitles.active)).toBeVisible()
 }
 

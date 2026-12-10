@@ -12,7 +12,10 @@ import {
   watch
 } from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
+import type { PaneId } from '../../../../shared/pane'
+import { previewSlots } from '../../shell/pane-slots'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { usePaneHandle } from '../../composables/use-pane-handle'
 import { fileMention, visibleName } from '../../terminal/mention'
 import type { CanvasMode } from '../../composables/use-canvas-document'
 import { createEditorSession } from '../../preview/editor-session'
@@ -38,6 +41,8 @@ import {
 import { createRenderer } from '../../preview/renderer'
 import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
+import { useViewStore } from '../../stores/view'
+import MaximizeButton from '../frame/MaximizeButton.vue'
 import AppIcon from '../frame/AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
@@ -56,21 +61,23 @@ const CanvasView = defineAsyncComponent(() => import('../canvas/CanvasView.vue')
 const props = withDefaults(
   defineProps<{
     path: string
-    /** In welcher Hälfte des Hauptbereichs die Datei steht. */
-    half?: 'primary' | 'secondary'
+    /** In welchem Feld des Hauptbereichs die Datei steht: seine ID, auch der Slot der Vorschau. */
+    pane: PaneId
     /** Der Hauptbereich ist geteilt: Die Kopfzeile bekommt ein ✕. */
     split?: boolean
-    /** Nur die aktive Hälfte reagiert auf die Tastatur. */
+    /** Nur das aktive Feld reagiert auf die Tastatur. */
     active?: boolean
     /** Raster ist bereits in der gemeinsamen Kopfzeile erreichbar. */
     sharedToolbar?: boolean
   }>(),
-  { half: 'primary', split: false, active: true }
+  { split: false, active: true }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const entryMenu = useEntryMenuStore()
+const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
+const mainView = useViewStore()
 const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
@@ -183,22 +190,27 @@ async function openFile(): Promise<void> {
   if (failure) openFailure.value = failure
 }
 
-/** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
+/** Zurück zur Übersicht oder, in der geteilten Ansicht, dieses Feld schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
 function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
   if (how === 'close') emit('close')
   else emit('back')
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). In
-  // der geteilten Ansicht schließt Esc nur diese Hälfte.
+  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). Esc
+  // schließt nie ein Feld (app-rahmen/41): Es führt zurück zum Raster.
   if (!handlesEscape(event, props.active)) return
+  // Ein vergrößertes Feld stellt zuerst die Anordnung wieder her (app-rahmen/42).
+  if (mainView.restore()) {
+    event.preventDefault()
+    return
+  }
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
-  leave()
+  leave('back')
 }
 
-// Zog die Datei in die andere Hälfte um, gelten ihre Änderungen weiter.
+// Rückte ihr Feld an einen anderen Platz, gelten ihre Änderungen weiter.
 const held = edits.take(props.path)
 if (held) model.restore(held)
 
@@ -206,32 +218,34 @@ let unsubscribe: (() => void) | undefined
 let unsubscribeSave: (() => void) | undefined
 useWindowKey(onKeydown)
 onMounted(() => {
-  edits.register(props.half, guard)
+  edits.register(props.pane, guard)
   unsubscribe = api.preview.onUpdate((update) => {
-    // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
-    if (!isOwnUpdate(update, { half: props.half, path: props.path })) return
+    // Kann noch zur vorigen Datei gehören oder zu einem anderen Feld.
+    if (!isOwnUpdate(update, { pane: props.pane, path: props.path })) return
     received(update.preview)
   })
-  // Nur die aktive Hälfte reagiert auf Cmd+S.
+  // Nur das aktive Feld reagiert auf Cmd+S.
   unsubscribeSave = api.preview.onSaveRequested(() => {
     if (savesOnRequest(props.active, editable.value)) void saveNow()
   })
-  api.preview.show({ slot: props.half, path: props.path })
+  previewSlots.claim(props.pane, guard)
+  api.preview.show({ slot: props.pane, path: props.path })
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
   unsubscribe?.()
   unsubscribeSave?.()
   session.dispose()
-  edits.unregister(props.half, guard)
-  api.preview.show({ slot: props.half })
+  edits.unregister(props.pane, guard)
+  // Hat eine neue Ansicht desselben Feldes den Slot schon genommen, bleibt ihr Wächter (`pane-slots.ts`).
+  if (previewSlots.release(props.pane, guard)) api.preview.show({ slot: props.pane })
   renderer.close()
 })
 </script>
 
 <template>
   <div class="file-preview">
-    <header class="bar">
+    <header class="bar" :class="{ 'active-pane': split && active }" v-bind="handle">
       <button
         v-if="!sharedToolbar"
         type="button"
@@ -253,7 +267,10 @@ onBeforeUnmount(() => {
             >*</span
           >
         </h1>
-        <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
+        <p class="path-line">
+          <span v-if="dirty" class="unsaved">{{ t.files.editing.unsavedWord }} ·</span>
+          <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
+        </p>
       </div>
       <div class="preview-actions">
         <div v-if="modeSwitch" class="modes" role="group" :aria-label="t.files.preview.view">
@@ -264,7 +281,8 @@ onBeforeUnmount(() => {
             {{ t.files.preview.source }}
           </button>
         </div>
-        <SplitSessionButton />
+        <SplitSessionButton :pane="pane" />
+        <MaximizeButton v-if="pane !== undefined" :pane="pane" />
         <button
           type="button"
           class="button more"
@@ -279,8 +297,8 @@ onBeforeUnmount(() => {
           v-if="split"
           type="button"
           class="button close"
-          :title="t.files.preview.closeHalf"
-          :aria-label="t.files.preview.closeHalf"
+          :title="t.files.preview.closePane"
+          :aria-label="t.files.preview.closePane"
           @click="leave('close')"
         >
           <AppIcon name="close" />
@@ -307,7 +325,7 @@ onBeforeUnmount(() => {
         v-if="isCanvas"
         v-show="showCanvas"
         :path="path"
-        :half="half"
+        :pane="pane"
         :active="active"
         @mode="canvasMode = $event"
         @close="leave()"
@@ -384,11 +402,36 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
-.path {
-  display: block;
-  margin-top: 3px;
+.path-line {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 3px 0 0;
   color: var(--muted);
   font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.unsaved {
+  flex: none;
+  color: var(--text);
+}
+
+.path {
+  display: block;
+}
+
+/* Unter 390 px bleibt der Name; „ungespeichert“ und der Pfad fallen weg wie Model und Ort einer Session. */
+@container (max-width: 390px) {
+  .path-line {
+    display: none;
+  }
+}
+
+/* Aktiv, wenn mehr als ein Feld offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session. */
+.bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
 }
 
 .preview-actions {

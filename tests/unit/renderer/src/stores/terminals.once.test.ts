@@ -1,0 +1,175 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import type { Session } from '../../../../../src/shared/session'
+import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
+import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
+import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { session as buildSession } from '../../../builders'
+
+// Jede Session und Datei steht in höchstens einem Feld (app-rahmen/39).
+
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
+
+const running = (id: string): Session => buildSession({ id, location: 'background', title: `Titel ${id}` })
+const stopped = (id: string): Session => buildSession({ id, location: 'nowhere', title: `Titel ${id}` })
+
+let store: ReturnType<typeof useTerminalsStore>
+let mainView: ReturnType<typeof useViewStore>
+let editing: ReturnType<typeof useEditingStore>
+let entryMenu: ReturnType<typeof useEntryMenuStore>
+let drag: ReturnType<typeof useDragStore>
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.terminal.showElsewhere.mockResolvedValue(false)
+  setActivePinia(createPinia())
+  store = useTerminalsStore()
+  mainView = useViewStore()
+  editing = useEditingStore()
+  entryMenu = useEntryMenuStore()
+  drag = useDragStore()
+  store.syncWithSessions([running('a'), running('b'), stopped('e')])
+})
+
+/** Die Datei `a.md` links, daneben die Session `a`; das rechte Feld ist aktiv. */
+async function arrange(): Promise<void> {
+  await store.showFile('a.md')
+  store.openSessionBeside('a')
+  expect(mainView.panes).toHaveLength(2)
+}
+
+describe('Dateien', () => {
+  it('eine Datei, die schon in einem Feld steht, wird dort aktiv, statt ein zweites Mal zu öffnen', async () => {
+    await arrange()
+    expect(mainView.activePane).toBe('p2')
+    await store.showFile('a.md')
+    expect(mainView.activePane).toBe('p1')
+    expect(mainView.panes).toHaveLength(2)
+    expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'a' })
+  })
+
+  it('auch „daneben öffnen“ und der Rand öffnen sie nicht zweimal', async () => {
+    await arrange()
+    store.showFileBeside('a.md', 'bottom')
+    expect(mainView.panes).toHaveLength(2)
+    expect(mainView.activePane).toBe('p1')
+    store.openSessionBeside('b')
+    store.showFileAt({ pane: 'root', edge: 'top' }, 'a.md')
+    expect(mainView.panes).toHaveLength(3)
+    expect(mainView.activePane).toBe('p1')
+  })
+
+  it('das bestehende Feld zu aktivieren, fragt nicht nach Ungespeichertem im aktiven', async () => {
+    await arrange()
+    await store.showFile('b.md')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    editing.register('p2', {
+      path: 'b.md',
+      name: 'b.md',
+      isDirty: () => true,
+      canAutoSave: () => true,
+      save: vi.fn(() => Promise.resolve(true)),
+      autoSave: vi.fn(() => Promise.resolve(true)),
+      snapshot: () => undefined
+    })
+    await store.showFile('a.md')
+    expect(editing.asking).toBeUndefined()
+    expect(mainView.activePane).toBe('p1')
+    // Eine andere Datei ersetzte das aktive Feld und fragte.
+    mainView.activate('p2')
+    void store.showFile('c.md')
+    await vi.waitFor(() => expect(editing.asking).toBeDefined())
+  })
+
+  it('sonst ersetzt die Datei das aktive Feld, auch eine Session', async () => {
+    await arrange()
+    await store.showFile('c.md')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'c.md' })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+  })
+
+  it('der Explorer meldet im Menü, welche Datei schon in einem Feld steht', async () => {
+    await arrange()
+    expect(mainView.filesInPanes.has('a.md')).toBe(true)
+    expect(mainView.filesInPanes.has('c.md')).toBe(false)
+    entryMenu.follow()
+    entryMenu.showEntryMenu('a.md', '@a.md', true, { inPane: true })
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'a.md', inPane: true }))
+    // „Feld aktivieren“ macht das Feld aktiv.
+    api.emit('explorer.activateChosen', 'a.md')
+    expect(mainView.activePane).toBe('p1')
+    entryMenu.showEntryMenu('c.md', '@c.md', true)
+    expect(api.explorer.showMenu.mock.calls.at(-1)![0]).not.toHaveProperty('inPane')
+  })
+})
+
+describe('Sessions', () => {
+  it('eine Session, die schon in einem Feld steht, wird dort aktiv', async () => {
+    await arrange()
+    mainView.activate('p1')
+    await store.open('a')
+    expect(mainView.activePane).toBe('p2')
+    expect(mainView.panes).toHaveLength(2)
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+  })
+
+  it('die Leseansicht ersetzt nur das aktive Feld und löst die Anordnung nicht auf', async () => {
+    await arrange()
+    mainView.activate('p1')
+    await store.openSession(stopped('e'))
+    expect(mainView.panes).toHaveLength(2)
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'session', id: 'e', reading: true })
+    expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'a' })
+  })
+
+  it('eine Leseansicht, die schon im Feld steht, wird aktiv', async () => {
+    await arrange()
+    await store.openSession(stopped('e'))
+    mainView.activate('p1')
+    await store.openSession(stopped('e'))
+    expect(mainView.activePane).toBe('p2')
+    expect(mainView.panes).toHaveLength(2)
+  })
+
+  it('der Baum weiß, welche Sessions in einem Feld stehen', async () => {
+    await arrange()
+    expect([...mainView.sessionsInPanes]).toEqual(['a'])
+  })
+
+  it('der Klick auf eine Kachel im Raster bleibt beim Vollbild', () => {
+    store.show('a')
+    expect(mainView.panes).toHaveLength(1)
+    expect(mainView.activeTerminal).toBe('a')
+  })
+
+  it('eine freie Session aus dem Baum lässt sich an eine Randzone ziehen; eine im Feld teilt nichts', async () => {
+    vi.useFakeTimers()
+    try {
+      await store.showFile('a.md')
+      drag.treeSessionDragStarted()
+      vi.advanceTimersByTime(1)
+      expect(drag.zonesShown).toBe(true)
+      drag.dropAtEdge({ pane: 'p1', edge: 'right' }, { sessionId: 'b' })
+      expect(mainView.panes).toHaveLength(2)
+      expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'b' })
+      // Dieselbe Session noch einmal: Ihr Feld wird aktiv, es entsteht kein zweites.
+      mainView.activate('p1')
+      drag.treeSessionDragStarted()
+      vi.advanceTimersByTime(1)
+      drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { sessionId: 'b' })
+      expect(mainView.panes).toHaveLength(2)
+      expect(mainView.activePane).toBe('p2')
+      expect(drag.dragging).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

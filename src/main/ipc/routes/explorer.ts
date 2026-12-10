@@ -35,12 +35,12 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
       if (environment)
         showExplorerFolders(files, environment.path, folders, sender, parts.scopeOf, parts.log, parts.watcher)
     },
-    showMenu: ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
+    showMenu: ({ path, canInsert, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 }, sender) =>
       showEntryMenu(
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, canOpenBeside, newSession, newSessionFiles },
+        { canInsert, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
     delete: ({ paths, permanent }, sender) =>

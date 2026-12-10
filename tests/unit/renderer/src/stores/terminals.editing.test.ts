@@ -38,7 +38,10 @@ let editing: ReturnType<typeof useEditingStore>
 function showFileBeside(path: string): void {
   entryMenu.follow()
   entryMenu.showEntryMenu(path, undefined, true)
-  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (path: string) => void)(path)
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({
+    path,
+    edge: 'right'
+  })
 }
 
 beforeEach(() => {
@@ -83,114 +86,120 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
   })
 
   it('ohne Änderungen wechselt die Datei, ohne zu fragen', async () => {
-    editing.register('primary', dirty('a.txt', false))
+    editing.register('p1', dirty('a.txt', false))
     await store.showFile('b.txt')
     expect(asked()).toBe(false)
-    expect(mainView.previewPath).toBe('b.txt')
+    expect(mainView.activeFile).toBe('b.txt')
   })
 
   it('mit Änderungen fragt es, und „Abbrechen“ lässt die Datei stehen', async () => {
     const guard = dirty('a.txt')
-    editing.register('primary', guard)
+    editing.register('p1', guard)
     const shown = store.showFile('b.txt')
     await answer('cancel')
     await shown
-    expect(mainView.previewPath).toBe('a.txt')
+    expect(mainView.activeFile).toBe('a.txt')
     expect(guard.save).not.toHaveBeenCalled()
   })
 
   it('mit „Verwerfen“ wechselt die Datei, ohne zu schreiben', async () => {
     const guard = dirty('a.txt')
-    editing.register('primary', guard)
+    editing.register('p1', guard)
     const shown = store.showFile('b.txt')
     await answer('discard')
     await shown
-    expect(mainView.previewPath).toBe('b.txt')
+    expect(mainView.activeFile).toBe('b.txt')
     expect(guard.save).not.toHaveBeenCalled()
   })
 
   it('dieselbe Datei erneut zu zeigen, fragt nie', async () => {
-    editing.register('primary', dirty('a.txt'))
+    editing.register('p1', dirty('a.txt'))
     await store.showFile('a.txt')
     expect(asked()).toBe(false)
-    expect(mainView.previewPath).toBe('a.txt')
+    expect(mainView.activeFile).toBe('a.txt')
   })
 })
 
 describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   beforeEach(async () => {
     await store.showFile('a.txt')
-    editing.register('primary', dirty('a.txt'))
+    editing.register('p1', dirty('a.txt'))
   })
 
   it('Strg+P: Eine Session zu öffnen fragt, „Abbrechen“ bleibt bei der Datei', async () => {
     const opened = store.open('s')
     await answer('cancel')
     await opened
-    expect(mainView.previewPath).toBe('a.txt')
-    expect(mainView.activeId).toBeUndefined()
+    expect(mainView.activeFile).toBe('a.txt')
+    expect(mainView.activeTerminal).toBeUndefined()
   })
 
   it('Strg+P: „Verwerfen“ öffnet die Session', async () => {
     const opened = store.open('s')
     await answer('discard')
     await opened
-    expect(mainView.activeId).toBe('s')
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeTerminal).toBe('s')
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('der Wechsel in der Leiste fragt ebenso, für ein Terminal wie für die Leseansicht', async () => {
     const terminal = store.switchSession(running('s'))
     await answer('cancel')
     await terminal
-    expect(mainView.previewPath).toBe('a.txt')
-    expect(mainView.activeId).toBeUndefined()
+    expect(mainView.activeFile).toBe('a.txt')
+    expect(mainView.activeTerminal).toBeUndefined()
 
     const reading = store.openSession(ended('h'))
     await answer('cancel')
     await reading
-    expect(mainView.readingId).toBeUndefined()
-    expect(mainView.previewPath).toBe('a.txt')
+    expect(mainView.activeReading).toBeUndefined()
+    expect(mainView.activeFile).toBe('a.txt')
 
     const switched = store.switchSession(ended('h'))
     await answer('discard')
     await switched
-    expect(mainView.readingId).toBe('h')
+    expect(mainView.activeReading).toBe('h')
   })
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
-    editing.register('primary', dirty('a.txt', false))
+    editing.register('p1', dirty('a.txt', false))
     await store.open('s')
     expect(asked()).toBe(false)
-    expect(mainView.activeId).toBe('s')
+    expect(mainView.activeTerminal).toBe('s')
   })
 })
 
-describe('Wächter für ungespeicherte Dateien: Hälfte schließen und Neue Session', () => {
+/** Die Datei im Feld `p2`, falls es eins gibt. */
+const besidePath = (): string | undefined => {
+  const content = mainView.contentOf('p2')
+  return content?.kind === 'file' ? content.path : undefined
+}
+
+describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session', () => {
   beforeEach(async () => {
     await store.showFile('c.txt')
     showFileBeside('d.txt')
-    editing.register('secondary', dirty('d.txt'))
+    editing.register('p2', dirty('d.txt'))
   })
 
   it('das Schließen der Hälfte fragt, „Abbrechen“ lässt beide offen', async () => {
-    expect(mainView.secondPath).toBe('d.txt')
-    const closed = store.closeHalf('secondary')
+    expect(besidePath()).toBe('d.txt')
+    const closed = store.closePane('p2')
     await answer('cancel')
     await closed
-    expect(mainView.secondPath).toBe('d.txt')
+    expect(besidePath()).toBe('d.txt')
   })
 
   it('„Verwerfen“ schließt die Hälfte', async () => {
-    const closed = store.closeHalf('secondary')
+    const closed = store.closePane('p2')
     await answer('discard')
     await closed
-    expect(mainView.secondPath).toBeUndefined()
-    expect(mainView.previewPath).toBe('c.txt')
+    expect(besidePath()).toBeUndefined()
+    expect(mainView.activeFile).toBe('c.txt')
   })
 
   it('das Schließen der anderen Hälfte fragt nicht nach der ungespeicherten', async () => {
-    const closed = store.closeHalf('primary')
+    const closed = store.closePane('p1')
     await closed
     await settle()
     expect(asked()).toBe(false)
@@ -201,7 +210,7 @@ describe('Wächter für ungespeicherte Dateien: Hälfte schließen und Neue Sess
     await answer('cancel')
     await settle()
     expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(mainView.secondPath).toBe('d.txt')
+    expect(besidePath()).toBe('d.txt')
     void started
   })
 
@@ -212,19 +221,21 @@ describe('Wächter für ungespeicherte Dateien: Hälfte schließen und Neue Sess
     expect(api.newSession.start).toHaveBeenCalledOnce()
   })
 
-  it('der Dialog „Neue Session“ öffnet erst nach der Antwort', async () => {
+  it('der Dialog „Neue Session“ lässt die Anordnung stehen; erst der Start fragt (app-rahmen/39)', async () => {
     newSessions.openDialog()
+    expect(dialogs.dialogOpen).toBe(true)
+    expect(asked()).toBe(false)
+    expect(besidePath()).toBe('d.txt')
+    newSessions.submitDialog({ prompt: 'los' } as never)
     await answer('cancel')
     await settle()
-    expect(dialogs.dialogOpen).toBe(false)
-    newSessions.openDialog()
-    await answer('discard')
-    await vi.waitFor(() => expect(dialogs.dialogOpen).toBe(true))
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(besidePath()).toBe('d.txt')
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {
-    editing.register('secondary', dirty('d.txt', false))
-    await store.closeHalf('secondary')
+    editing.register('p2', dirty('d.txt', false))
+    await store.closePane('p2')
     await newSessions.startNewSession()
     expect(asked()).toBe(false)
     expect(api.newSession.start).toHaveBeenCalledOnce()

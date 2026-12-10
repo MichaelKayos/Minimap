@@ -26,6 +26,8 @@ export const sidebar = {
   needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
   ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
   subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+  /** Hinter dem Titel einer Session, die schon in einem Feld der Anordnung steht (app-rahmen/39). */
+  inField: 'im Feld',
   tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',

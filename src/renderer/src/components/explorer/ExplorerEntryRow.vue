@@ -14,13 +14,15 @@ defineProps<{
   expandable: boolean
   expanded: boolean
   link?: string | undefined
+  /** Die Datei steht schon in einem Feld (app-rahmen/39): ausgegraut, mit dem Wort dazu. */
+  inField?: boolean
 }>()
 
 const t = useMessages()
 </script>
 
 <template>
-  <li>
+  <li :class="{ 'in-field': inField }">
     <span class="disclosure" aria-hidden="true">
       <svg v-if="expandable" class="line-icon" viewBox="0 0 20 20">
         <path :d="expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
@@ -28,6 +30,7 @@ const t = useMessages()
     </span>
     <FileGlyph :name="name" :folder="folder" :expanded="expanded" />
     <bdi class="name">{{ visibleName(name) }}</bdi>
+    <span v-if="inField" class="in-field-label">· {{ t.files.explorer.inField }}</span>
     <svg v-if="link" class="line-icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
       <path d="M6 14 14 6M7 6h7v7" />
     </svg>
@@ -53,6 +56,25 @@ const t = useMessages()
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.in-field {
+  color: var(--muted);
+  cursor: default;
+}
+
+.in-field:hover {
+  background: none;
+}
+
+.in-field :deep(svg) {
+  opacity: 0.6;
+}
+
+.in-field-label {
+  flex: none;
+  color: var(--hidden);
+  white-space: nowrap;
 }
 
 .link {

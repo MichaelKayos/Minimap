@@ -15,9 +15,8 @@ const canOpen = (candidate: Session): boolean => candidate.location !== undefine
 
 const state = (more: Partial<GoState> = {}): GoState => ({
   covered: false,
-  activeId: 'a',
-  readingId: undefined,
-  previewPath: undefined,
+  hasLayout: true,
+  multiplePanes: true,
   sessions: [],
   currentId: undefined,
   canOpen,
@@ -33,25 +32,50 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   })
 
   it('ein Dialog oder die Suche behält die Tastatur: nichts geschieht', () => {
-    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'openBeside'] as const) {
+    for (const command of [
+      'backToGrid',
+      'features',
+      'explorer',
+      'sessions',
+      'nextNeedsYou',
+      'splitRight',
+      'splitDown',
+      'maximize',
+      'closePane',
+      'paneLeft',
+      'paneRight',
+      'paneUp',
+      'paneDown'
+    ] as const) {
       expect(planGo(command, state({ covered: true }))).toEqual({ do: 'nothing' })
     }
   })
 
-  describe('Daneben öffnen', () => {
-    it('öffnet das Popup, sobald eine Session, die Leseansicht oder eine Datei zu sehen ist', () => {
-      expect(planGo('openBeside', state({ activeId: 'a' }))).toEqual({ do: 'openPicker' })
-      expect(planGo('openBeside', state({ activeId: undefined, readingId: 'a' }))).toEqual({ do: 'openPicker' })
-      expect(planGo('openBeside', state({ activeId: undefined, previewPath: 'README.md' }))).toEqual({
-        do: 'openPicker'
-      })
+  it('Vergrößern gibt es nur mit mehr als einem Feld; sonst tut das Kürzel nichts (app-rahmen/42)', () => {
+    expect(planGo('maximize', state())).toEqual({ do: 'pane', action: 'maximize' })
+    expect(planGo('maximize', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+  })
+
+  it('Feld schließen und Nachbarfeld wählen brauchen mehr als ein Feld (app-rahmen/41)', () => {
+    expect(planGo('closePane', state())).toEqual({ do: 'pane', action: 'close' })
+    expect(planGo('closePane', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+    expect(planGo('paneLeft', state())).toEqual({ do: 'pane', action: { focus: 'left' } })
+    expect(planGo('paneRight', state())).toEqual({ do: 'pane', action: { focus: 'right' } })
+    expect(planGo('paneUp', state())).toEqual({ do: 'pane', action: { focus: 'top' } })
+    expect(planGo('paneDown', state())).toEqual({ do: 'pane', action: { focus: 'bottom' } })
+    expect(planGo('paneDown', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+  })
+
+  describe('Rechts teilen und Unten teilen', () => {
+    it('teilt das aktive Feld, sobald eine Anordnung offen ist', () => {
+      expect(planGo('splitRight', state())).toEqual({ do: 'pane', action: { split: 'right' } })
+      expect(planGo('splitDown', state())).toEqual({ do: 'pane', action: { split: 'bottom' } })
     })
 
     it('im Raster sagt ein Hinweis, was fehlt', () => {
-      expect(planGo('openBeside', state({ activeId: undefined }))).toEqual({
-        do: 'notice',
-        notice: 'besideNeedsContent'
-      })
+      for (const command of ['splitRight', 'splitDown'] as const) {
+        expect(planGo(command, state({ hasLayout: false }))).toEqual({ do: 'notice', notice: 'besideNeedsContent' })
+      }
     })
   })
 

@@ -136,7 +136,7 @@ describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
   })
 })
 
-describe('EnvironmentView: Zustand des Checkouts in der Statusleiste (app-rahmen/38)', () => {
+describe('EnvironmentView: Zustand des Checkouts in der Statusleiste (app-rahmen/48)', () => {
   const clean = { changes: 0, conflicts: 0, ahead: null, behind: null, operation: null }
 
   it('meldet sich an und zeigt „sauber“ grün neben dem Branch', async () => {

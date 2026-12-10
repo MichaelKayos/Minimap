@@ -5,7 +5,7 @@ import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { textsToRender } from '../../shell/message-markdown'
 import { latest } from '../../shell/latest'
 import { readableError, type ReadableError } from '../../shell/readable-error'
-import { handlesEscape, leaveKind } from '../../preview/escape'
+import { handlesEscape } from '../../preview/escape'
 import {
   canTakeOver as canTakeOverSession,
   groupHistory,
@@ -17,6 +17,7 @@ import {
 import { createRenderer } from '../../preview/renderer'
 import { useSessionOf } from '../../composables/use-session-of'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useViewStore } from '../../stores/view'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../../sessions/status'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from '../sessions/SessionHeader.vue'
@@ -25,6 +26,7 @@ import LoadingNotice from '../frame/LoadingNotice.vue'
 import SubagentStrip from '../sessions/SubagentStrip.vue'
 import HandoverPanel from '../sessions/HandoverPanel.vue'
 import { api } from '../../app/api'
+import type { PaneId } from '../../../../shared/pane'
 import { useWindowKey } from '../../composables/use-window-key'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
@@ -32,17 +34,17 @@ const props = withDefaults(
   defineProps<{
     sessionId: string
     sessions: Session[]
-    /** In welcher Hälfte der Verlauf steht. */
-    secondary?: boolean
-    split?: boolean
+    /** In welchem Feld der Verlauf steht. */
+    pane?: PaneId | undefined
     active?: boolean
   }>(),
-  { secondary: false, split: false, active: true }
+  { pane: undefined, active: true }
 )
-const emit = defineEmits<{ back: []; close: [] }>()
+const emit = defineEmits<{ back: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
+const mainView = useViewStore()
 const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref<ReadableError>()
@@ -118,7 +120,6 @@ const live = computed(() => {
     : statusHint(status)
   return { status, word: sessionStatusWord(status), detail }
 })
-const half = computed(() => (props.secondary ? 'secondary' : 'primary'))
 /**
  * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
  * scheiterten. Die Darstellung fügt eigenen Text ein (etwa „Bild:“): Nach dem
@@ -183,8 +184,13 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`).
   if (!handlesEscape(event, props.active)) return
-  if (leaveKind(props.split || props.secondary) === 'close') emit('close')
-  else emit('back')
+  // Ein vergrößertes Feld stellt zuerst die Anordnung wieder her (app-rahmen/42).
+  if (mainView.restore()) {
+    event.preventDefault()
+    return
+  }
+  // Esc schließt nie ein Feld (app-rahmen/41): Es führt zurück zum Raster.
+  emit('back')
 }
 useWindowKey(onKeydown)
 onUnmounted(() => renderer.close())
@@ -195,7 +201,7 @@ onUnmounted(() => renderer.close())
     <SessionHeader
       :session-id="sessionId"
       :sessions="sessions"
-      :half="half"
+      :pane="pane"
       :take-over="canTakeOver"
       reading
       @take-over="handover?.copy()"

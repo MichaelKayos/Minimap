@@ -3,15 +3,15 @@ import { session } from '../../../builders'
 import { cardTitle, isUnavailable, openHereIds } from '../../../../../src/renderer/src/sessions/session-picker'
 
 describe('Welche Sessions hier offen sind', () => {
-  it('nimmt beide Hälften und lässt Leeres weg', () => {
-    expect([...openHereIds('a', 'b')]).toEqual(['a', 'b'])
-    expect([...openHereIds(undefined, 'b')]).toEqual(['b'])
-    expect([...openHereIds(null, undefined)]).toEqual([])
-    expect([...openHereIds('', 'b')]).toEqual(['b'])
+  it('nimmt alle Felder und lässt Leeres weg', () => {
+    expect([...openHereIds(['a', 'b', 'c'])]).toEqual(['a', 'b', 'c'])
+    expect([...openHereIds([undefined, 'b'])]).toEqual(['b'])
+    expect([...openHereIds([null, undefined])]).toEqual([])
+    expect([...openHereIds(['', 'b'])]).toEqual(['b'])
   })
 
-  it('zählt dieselbe Session in beiden Hälften einmal', () => {
-    expect(openHereIds('a', 'a').size).toBe(1)
+  it('zählt dieselbe Session einmal', () => {
+    expect(openHereIds(['a', 'a']).size).toBe(1)
   })
 })
 

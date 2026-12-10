@@ -37,6 +37,9 @@ import { canOpen } from '../../sessions/session-facts'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
+import { useDragStore } from '../../stores/drag'
+import { useViewStore } from '../../stores/view'
+import { startSessionDrag } from '../../explorer/file-drag'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
@@ -65,6 +68,8 @@ const sessionMenu = useSessionMenuStore()
 /** Neue Session und Fortsetzen sind aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 const workflow = useWorkflowStore()
+const drag = useDragStore()
+const mainView = useViewStore()
 const t = useMessages()
 const now = useNow()
 
@@ -140,10 +145,34 @@ watch(rows, async () => {
 
 const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'session' ? node.session : undefined)
 
+/** Steht die Session schon in einem Feld der Anordnung (app-rahmen/39)? */
+const inField = (session: Session): boolean => mainView.sessionsInPanes.has(session.id)
+
+const inFieldRow = (row: TreeRow): boolean => !!sessionOf(row.node) && inField(sessionOf(row.node)!)
+
+/** Eine Session, die in keinem Feld steht und sich öffnen lässt, kann man an den Rand eines Feldes ziehen. */
+function draggableSession(row: TreeRow): boolean {
+  const session = sessionOf(row.node)
+  if (!session || inField(session) || !mainView.layout) return false
+  return canOpen(session) || terminals.openIds.includes(session.id)
+}
+
+/** Nur Sessions tragen das Attribut; Überschriften nicht. */
+const draggableRow = (row: TreeRow): boolean | undefined => (sessionOf(row.node) ? draggableSession(row) : undefined)
+
+function dragStarted(row: TreeRow, event: DragEvent): void {
+  const session = sessionOf(row.node)
+  if (!session || !draggableSession(row) || !event.dataTransfer) return event.preventDefault()
+  hideTip()
+  startSessionDrag(event.dataTransfer, session.id)
+  drag.treeSessionDragStarted()
+}
+
 function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
   const count = session.subagents?.length ?? 0
-  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : '']
+  const placed = inField(session) ? words.inField : ''
+  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : '', placed]
     .filter(Boolean)
     .join(', ')
 }
@@ -597,12 +626,16 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :query="query"
             :active="row.node.key === activeKey"
             :current="row.node.key === currentKey"
+            :in-field="inFieldRow(row)"
+            :draggable="draggableRow(row)"
             :aria-label="labelOf(row)"
             :aria-describedby="describedBy(row)"
             @open-ticket="emit('open-ticket', $event)"
             @click="clicked(row, $event)"
             @contextmenu.prevent="showMenu(row, $event.clientX, $event.clientY)"
             @mouseenter="scheduleTip(row, $event.currentTarget as HTMLElement)"
+            @dragstart="dragStarted(row, $event)"
+            @dragend="drag.fileDragEnded()"
             @focus="focusedRow(row, $event)"
             @blur="hideTip"
           />

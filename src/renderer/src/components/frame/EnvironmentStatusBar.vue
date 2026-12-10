@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo,
- * der Git-Branch; mit nutzbarem Git daneben der Zustand des Checkouts (app-rahmen/38).
+ * der Git-Branch; mit nutzbarem Git daneben der Zustand des Checkouts (app-rahmen/48).
  */
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted } from 'vue'

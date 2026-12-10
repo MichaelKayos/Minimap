@@ -11,6 +11,9 @@ export const files: FilesMessages = {
     link: 'Link',
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
+    /** After the name of a file that already stands in a pane (app-rahmen/39). */
+    inField: 'in a pane',
+    inFieldHint: 'Already in a pane. A click activates that pane.',
     noMention: 'This name cannot be passed to the terminal.',
     hidden: 'Hidden: the name or a folder above it starts with a dot.'
   },
@@ -52,7 +55,7 @@ export const files: FilesMessages = {
     view: 'View',
     rendered: 'Rendered',
     source: 'Source',
-    closeHalf: 'Close this half',
+    closePane: 'Close pane',
     more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
@@ -177,6 +180,7 @@ export const files: FilesMessages = {
   editing: {
     textArea: 'Text of the file',
     unsavedMark: 'Unsaved changes',
+    unsavedWord: 'unsaved',
     notice: {
       changed: 'The file was changed outside the app.',
       missing: 'The file was deleted or renamed outside the app. Saving creates it again.',

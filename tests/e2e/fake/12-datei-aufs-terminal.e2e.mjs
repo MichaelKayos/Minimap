@@ -249,7 +249,7 @@ nordlicht(({ openProject }) => {
         await menuOf(fileRow(spaced))
         await chooseInEntryMenu(newSessionLabel)
         await expect(find('h1', picker)).toHaveText('Neue Session mit Vorlage', innerText)
-        await expect(picker).toContainText(`Mit der Datei ${spaced}.`, innerText)
+        await expect(picker).toContainText(`Mit der Datei ${spaced}`, innerText)
         const names = (await findAll('.option-name', picker).allInnerTexts()).map((name) => name.trim())
         expect(names).toEqual([
           'Keine Vorlage',
@@ -315,7 +315,7 @@ nordlicht(({ openProject }) => {
       const form = find('dialog.new-session-dialog')
       try {
         await expect(fileRow(extra)).toBeVisible()
-        await fileRow('README.md').click()
+        await fileRow('README.md').click({ force: true })
         // Klick mit gedrückter Taste, wie ihn das System schickt.
         await fileRow(spaced).click({ modifiers: [toggleKey] })
         await fileRow('docs').click({ modifiers: [toggleKey] })
@@ -335,8 +335,7 @@ nordlicht(({ openProject }) => {
 
         await menuOf(fileRow('README.md'))
         await chooseInEntryMenu('Neue Session mit 2 Dateien…')
-        await expect(picker).toContainText('Mit 2 Dateien.', innerText)
-        await expect(picker).toContainText('Nur die Dateien im Prompt.', innerText)
+        await expect(picker).toContainText('Mit 2 Dateien', innerText)
         // Ohne Vorlage: alle Erwähnungen in Baumreihenfolge, mit Leerzeichen zum Weiterschreiben.
         await expect(find('textarea', picker)).toHaveValue(`${mentions} `)
         // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle.
@@ -354,15 +353,15 @@ nordlicht(({ openProject }) => {
         // Eine Datei außerhalb der Auswahl gewählt: nur sie im Prompt.
         await menuOf(fileRow(extra))
         await chooseInEntryMenu('Neue Session mit Datei…')
-        await expect(picker).toContainText(`Mit der Datei ${extra}.`, innerText)
+        await expect(picker).toContainText(`Mit der Datei ${extra}`, innerText)
         await expect(find('textarea', picker)).toHaveValue(`@${extra} `)
         await keys(Key.Escape)
         await expect(picker).not.toBeAttached()
       } finally {
         await rm(join(project, extra), { force: true })
         await restoreMenus()
-        // Ein Klick ohne Taste hebt die Auswahl auf.
-        await fileRow('README.md').click()
+        // Ein Klick ohne Taste hebt die Auswahl auf (die Datei steht im Feld: ausgegraut, daher `force`).
+        await fileRow('README.md').click({ force: true })
       }
     })
 

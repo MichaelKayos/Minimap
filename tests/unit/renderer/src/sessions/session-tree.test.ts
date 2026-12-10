@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canOpenBeside,
   ancestorKeys,
   carriedKeys,
   firstSession,
@@ -732,5 +733,13 @@ describe('Neue IDs (Fortsetzen, /bg)', () => {
     expect(carriedKeys(new Set(['s:alt', 'f:loose']), renamed)).toEqual(new Set(['s:neu', 'f:loose']))
     expect(carriedKeys(new Set(['f:loose']), renamed)).toBeUndefined()
     expect(carriedKeys(new Set(), renamed)).toBeUndefined()
+  })
+})
+
+describe('canOpenBeside (app-rahmen/39)', () => {
+  it('„Daneben öffnen“ geht nur für eine Session, die sich öffnen lässt und in keinem Feld steht', () => {
+    expect(canOpenBeside({ openable: true, inField: false })).toBe(true)
+    expect(canOpenBeside({ openable: true, inField: true })).toBe(false)
+    expect(canOpenBeside({ openable: false, inField: false })).toBe(false)
   })
 })

@@ -61,9 +61,22 @@ describe('Kontextmenüs', () => {
       { id: 'a', label: 'Eins', enabled: true },
       { id: 'b', label: 'Zwei', enabled: true }
     ])
-    expect(electron.popups).toEqual([{ window }])
+    expect(electron.popups).toEqual([{ window, callback: expect.any(Function) }])
     electron.built[0]![1]!.click!()
     expect(await chosen).toBe('b')
+  })
+
+  it('ohne Wahl geschlossen: keine Wahl statt eines offenen Versprechens', async () => {
+    const chosen = electronMenuHost('win32').popup({ id: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
+    ;(electron.popups[0] as { callback: () => void }).callback()
+    expect(await chosen).toBe(undefined)
+  })
+
+  it('meldet Electron das Schließen vor dem Klick, gewinnt der Klick', async () => {
+    const chosen = electronMenuHost('win32').popup({ id: 7 }, [{ id: 'a', label: 'Eins', enabled: true }])
+    ;(electron.popups[0] as { callback: () => void }).callback()
+    electron.built[0]![0]!.click!()
+    expect(await chosen).toBe('a')
   })
 
   it('ohne Fenster der Seite: nichts gezeigt, keine Wahl', async () => {

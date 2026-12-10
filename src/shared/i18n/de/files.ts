@@ -11,6 +11,9 @@ export const files = {
     link: 'Verweis',
     linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
+    /** Hinter dem Namen einer Datei, die schon in einem Feld steht (app-rahmen/39). */
+    inField: 'im Feld',
+    inFieldHint: 'Steht schon in einem Feld. Klick macht dieses Feld aktiv.',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
     hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'
@@ -54,7 +57,7 @@ export const files = {
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
-    closeHalf: 'Diese Hälfte schließen',
+    closePane: 'Feld schließen',
     more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
@@ -189,6 +192,8 @@ export const files = {
   editing: {
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',
+    /** In der Kopfzeile des Feldes vor dem Pfad (app-rahmen/38). */
+    unsavedWord: 'ungespeichert',
     notice: {
       changed: 'Die Datei wurde außerhalb geändert.',
       missing: 'Die Datei wurde außerhalb gelöscht oder umbenannt. Speichern legt sie neu an.',

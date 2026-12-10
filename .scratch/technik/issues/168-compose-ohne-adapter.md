@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 168: `compose` importiert keinen Adapter
 
 **What to build:** `compose` importiert keinen Adapter.
@@ -18,7 +21,7 @@ Bezug: Review 5.2. **Was:** `AppParts` trägt auch Fenster, Menü, PTY, App-Date
 
 - [x] `tests/unit/main/app/compose.test.ts` kommt ohne `vi.mock` aus.
 - [x] `tests/e2e/build/main.ts` wiederholt keine Verdrahtung.
-- [ ] Ein neuer Port braucht höchstens fünf Dateien (Port, Adapter, `host-parts`, Fake, Verbraucher); im Rezept nachgezählt.
+- [x] Ein neuer Port braucht höchstens fünf Dateien ohne Fake (Port, Adapter, `host-parts`, `compose`, Verbraucher); ein Fake kommt nur dazu, wo Tests den Port ersetzen; im Rezept nachgezählt.
 
 ## Comments
 
@@ -27,3 +30,4 @@ Bezug: Review 5.2. **Was:** `AppParts` trägt auch Fenster, Menü, PTY, App-Date
 - **Zahlen:** Dateien ohne Tests für einen neuen Port (Rezept `docs/howto/port-mit-adapter.md`): vorher 6 (Port, Adapter, `compose.ts`, `host-parts.ts`, E2E-Einstieg, Nutzer), nachher 5 (Port, Adapter, `compose.ts`, `host-parts.ts`, Nutzer); mit Fake 6, mit Route 7. **Abweichung:** Die Liste im Kriterium nennt statt `compose.ts` den Fake. `compose.ts` bleibt nötig, weil dort `AppParts` steht und der Port an den Nutzer geht; ein Fake ist nur nötig, wenn Tests oder E2E ersetzen. Fünf inklusive Fake ginge nur, wenn `compose` die Teile ungenannt durchreicht (etwa Routen, die ihre Abhängigkeiten selbst aus `AppParts` nehmen); das berührt `ipc/routes/all.ts` und den Router (Paket 2.9) und ist nicht gemacht.
 - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run check:fast`, `npx vitest run --project node tests/unit/main tests/unit/scripts` (138 Dateien grün), Lint-Tests `richtungen`, `unterdrueckungen`, `zustand-auf-modulebene`, `npm run build`, `npm run build:e2e` (beide E2E-Einstiege bauen), `npm run budget`, `npm run quality:change -- --base feature/fundament` (Exit 0; zwei geschätzte CRAP-Warnungen in `menu/menu.ts`, Funktionen unverändert). **Nicht geprüft:** `npm run check` und E2E (laufen am Ende der Welle), die echte App von Hand, `hostParts` selbst ohne Unit-Test (die Wahl des PTY je Plattform prüfte vorher `pty-spawner.test.ts`, jetzt nur E2E unter Linux).
 - 2026-12-10, Abschluss Welle 2: `npm run check` grün (501 Testdateien, 5553 Tests), `npm run test:e2e` grün (alle vier Stufen), Standards- und Spec-Review durch. Kriterium 3 nicht erfüllt: Ein neuer Port braucht 5 Dateien ohne Fake, 6 mit Fake (`docs/howto/port-mit-adapter.md`). Darum nicht in der Prüfspalte.
+- 2026-12-10, Kriterium 3 geändert (entschieden mit Luis): `compose.ts` gehört immer dazu, ein Fake nur bei Bedarf. Nachgezählt 5 ohne Fake. Damit in der Prüfspalte.

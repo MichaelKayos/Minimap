@@ -195,7 +195,7 @@ describe('showCanvas', () => {
   it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     const { contents, send } = page()
-    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, scopes.scopeOf, log)
+    showCanvas(environmentFiles, environment, 'p1', 'a.canvas', contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -208,21 +208,45 @@ describe('showCanvas', () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'n.md'), 'N')
     const { contents, send } = page()
-    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, scopes.scopeOf, log)
-    watchFilesOf(environmentFiles, environment, 'primary', 'andere.canvas', ['n.md'], contents, scopes.scopeOf, log)
+    showCanvas(environmentFiles, environment, 'p1', 'a.canvas', contents, scopes.scopeOf, log)
+    watchFilesOf(environmentFiles, environment, 'p1', 'andere.canvas', ['n.md'], contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(1)
 
-    watchFilesOf(environmentFiles, environment, 'primary', 'a.canvas', ['n.md'], contents, scopes.scopeOf, log)
+    watchFilesOf(environmentFiles, environment, 'p1', 'a.canvas', ['n.md'], contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1]?.[0]).toBe('canvas.files')
 
-    showCanvas(environmentFiles, environment, 'primary', undefined, contents, scopes.scopeOf, log)
+    showCanvas(environmentFiles, environment, 'p1', undefined, contents, scopes.scopeOf, log)
     await writeFile(join(environment, 'n.md'), 'N, länger')
     await writeFile(join(environment, 'a.canvas'), 'drei, länger')
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(2)
+    scopes.endScopeOf(contents)
+  })
+
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/46)', async () => {
+    await writeFile(join(environment, 'a.canvas'), 'eins')
+    await writeFile(join(environment, 'b.canvas'), 'B')
+    const { contents, send } = page()
+    const slotsOf = (path: string): unknown[] =>
+      send.mock.calls
+        .filter(([, update]) => (update as { path: string }).path === path)
+        .map(([, update]) => (update as { slot: string }).slot)
+    showCanvas(environmentFiles, environment, 'p1', 'a.canvas', contents, scopes.scopeOf, log)
+    showCanvas(environmentFiles, environment, 'p7', 'b.canvas', contents, scopes.scopeOf, log)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(slotsOf('a.canvas')).toEqual(['p1'])
+    expect(slotsOf('b.canvas')).toEqual(['p7'])
+
+    // Das Feld p7 schließt: Die Oberfläche meldet es ohne Pfad.
+    showCanvas(environmentFiles, environment, 'p7', undefined, contents, scopes.scopeOf, log)
+    await writeFile(join(environment, 'b.canvas'), 'B, länger')
+    await writeFile(join(environment, 'a.canvas'), 'zwei, länger')
+    await vi.waitFor(() => expect(slotsOf('a.canvas')).toEqual(['p1', 'p1']))
+    await new Promise((done) => setTimeout(done, 700))
+    expect(slotsOf('b.canvas')).toEqual(['p7'])
     scopes.endScopeOf(contents)
   })
 })

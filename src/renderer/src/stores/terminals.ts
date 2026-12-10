@@ -7,19 +7,21 @@ import { api } from '../app/api'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../shell/latest'
-import { primaryOf, readingOf, terminalOf } from '../shell/main-view'
+import { readingOf } from '../shell/main-view'
+import { resolveWith } from '../shell/layout-memory'
 import { readableFailure } from '../shell/readable-error'
 import { reconnects } from '../sessions/reconnect'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
 import type { TicketLink } from '../shell/dialog-preset'
 import { useDialogsStore } from './dialogs'
-import { useEditingStore } from './editing'
 import { useNoticesStore } from './notices'
-import { allHalves, useLeaveGuardsStore } from './leave-guards'
+import { useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
 import { useViewStore } from './view'
-import type { Content, Half, Side } from '../sessions/split-view'
+import type { PaneId } from '../../../shared/pane'
+import type { Content, Edge } from '../shell/layout'
+import type { DropTarget } from './view'
 import * as steps from '../start/start-steps'
 import { exitCodeOfPty } from '../../../shared/terminal'
 
@@ -61,7 +63,6 @@ export interface NewSessionState {
  * die ein Terminal betreffen, gehen hier durch.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
-  const editing = useEditingStore()
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
   const startup = useStartupStore()
   const view = useViewStore()
@@ -101,10 +102,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   const waitingTurns = shallowReactive(new Set<string>())
 
-  /** Vollbild und Hälften zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
+  /** Die Felder zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
   function attachRank(key: string): AttachRank {
     const sessionId = key.slice(0, key.lastIndexOf('#'))
-    if (sessionId === view.activeId || sessionId === view.secondTerminalId) return [0]
+    if (view.terminalIds.includes(sessionId)) return [0]
     const index = tileOrder.value.indexOf(sessionId)
     const place = index < 0 ? tileOrder.value.length : index
     return visibleTiles.has(sessionId) ? [1, place] : [2, place]
@@ -113,9 +114,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (waiting) waitingTurns.add(key)
     else waitingTurns.delete(key)
   })
-  watch([() => view.activeId, () => view.secondTerminalId, tileOrder, () => [...visibleTiles]], () =>
-    attachTurns.update()
-  )
+  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
 
   /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
   function turnKey(sessionId: string, attempt: number): string {
@@ -159,97 +158,97 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return lastSessions.find(({ id }) => id === sessionId)
   }
 
+  /** Das Terminal der Session steht in einem Feld. */
+  const shownInPane = (sessionId: string): boolean => view.paneOfTerminal(sessionId) !== undefined
+
   function remove(sessionId: string): void {
     failed.delete(sessionId)
     openIds.value = openIds.value.filter((id) => id !== sessionId)
-    // Endet die Session der zweiten Hälfte, bleibt die erste als Vollbild.
-    if (view.secondTerminalId === sessionId) return view.dispatch({ type: 'close', half: 'secondary' })
-    if (view.activeId !== sessionId) return
-    // Endet die Session der ersten Hälfte, bleibt die andere als Vollbild.
-    const second = view.splitView.second
-    // Die Datei bekommt eine neue Ansicht und behält ihre Änderungen.
-    if (second?.content.kind === 'file') editing.carry('secondary')
-    view.dispatch(second ? { type: 'close', half: 'primary' } : { type: 'leave' })
+    // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
+    const pane = view.paneOfTerminal(sessionId)
+    if (pane === undefined) return
+    view.dispatch(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
   }
 
-  /** Eine Session, die eine Hälfte verlassen hat, verwirft ihre Fehlermeldung. */
+  /** Eine Session, die ein Feld verlassen hat, verwirft ihre Fehlermeldung. */
   function dropFailed(sessionId: string | undefined): void {
-    if (sessionId && failed.has(sessionId) && view.activeId !== sessionId) remove(sessionId)
+    if (sessionId && failed.has(sessionId) && !shownInPane(sessionId)) remove(sessionId)
   }
 
   /**
-   * Was die erste Hälfte verlassen hat, verwirft seine Meldung: die
-   * Leseansicht die des Fortsetzens, ein gescheitertes Terminal sich selbst.
+   * Was ein Feld verlassen hat, verwirft seine Meldung: die Leseansicht die
+   * des Fortsetzens, ein gescheitertes Terminal sich selbst.
    */
-  function forgetPrimary(left: Content | undefined): void {
+  function forgetLeft(left: Content | undefined): void {
     if (left?.kind !== 'session') return
-    if (left.reading) resumeFailures.delete(left.id)
-    else if (left.id !== view.activeId && failed.has(left.id)) remove(left.id)
+    if (left.reading) {
+      if (view.paneOfSession(left.id) === undefined) resumeFailures.delete(left.id)
+    } else dropFailed(left.id)
   }
 
   /**
-   * Die erste Hälfte zeigt `content`, oder mit `undefined` geht das Vollbild
-   * (`leave` in `main-view.ts`). Das hebt eine Teilung auf, außer `keepSplit`.
+   * Das aktive Feld zeigt `content`, oder mit `undefined` geht das Vollbild
+   * (`leave` in `main-view.ts`). Ohne `keepSplit` schließen die anderen Felder.
    */
-  function showPrimary(content: Content | undefined, keepSplit = false): void {
-    const left = primaryOf(view.view)
-    const leftSecond = keepSplit ? undefined : view.secondSession?.id
+  function showInActive(content: Content | undefined, keepSplit = false): void {
+    const left = keepSplit ? [view.active?.content] : view.panes.map((pane) => pane.content)
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
     view.dispatch(content ? { type: 'show', content, keepSplit } : { type: 'leave' })
-    forgetPrimary(left)
-    if (leftSecond !== terminalOf(content)) dropFailed(leftSecond)
+    left.forEach(forgetLeft)
   }
 
-  /** Wechselt ins Vollbild einer Session, mit `keepSplit` nur in der ersten Hälfte. */
+  /** Das Terminal der Session im aktiven Feld; ohne `keepSplit` als einziges Feld. */
   function activate(sessionId: string, keepSplit = false): void {
-    showPrimary({ kind: 'session', id: sessionId, reading: false }, keepSplit)
+    showInActive({ kind: 'session', id: sessionId, reading: false }, keepSplit)
   }
 
   /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
   function read(sessionId: string, keepSplit = false): void {
-    showPrimary({ kind: 'session', id: sessionId, reading: true }, keepSplit)
+    showInActive({ kind: 'session', id: sessionId, reading: true }, keepSplit)
   }
 
   function back(): void {
-    showPrimary(undefined)
+    showInActive(undefined)
   }
 
-  /** Die zweite Hälfte zeigt `content`; ihre Session davor verwirft ihre Fehlermeldung. */
-  function showSecond(content: Content): void {
-    const previous = view.secondSession?.id
-    view.dispatch({ type: 'second', content })
-    if (previous !== (content.kind === 'session' ? content.id : undefined)) dropFailed(previous)
+  /** Das Feld zeigt `content`; was es vorher zeigte, verwirft seine Meldung. */
+  function replaceIn(pane: PaneId, content: Content): void {
+    const left = view.contentOf(pane)
+    view.dispatch({ type: 'replace', pane, content })
+    forgetLeft(left)
   }
 
   function add(sessionId: string): void {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
   }
-  // Zeigt eine Hälfte ein Terminal, gibt es das Terminal, auch wenn Zurück oder Vor die Ansicht setzten.
+  // Zeigt ein Feld ein Terminal, gibt es das Terminal, auch wenn Zurück oder Vor die Ansicht setzten.
   watch(
-    [() => view.activeId, () => view.secondTerminalId],
+    () => view.terminalIds,
     (ids) => {
-      for (const id of ids) if (id) add(id)
+      for (const id of ids) add(id)
     },
     { flush: 'sync' }
   )
 
+  /** Das aktive Feld, als Bereich für die Rückfrage. */
+  const activeScope = (): PaneId[] => (view.activePane === undefined ? [] : [view.activePane])
+
   function show(sessionId: string): void {
-    const split = view.splitView
-    // Jede Session ist höchstens einmal offen: Ist sie schon in einer Hälfte, wird diese aktiv.
-    if (split.second && view.secondSession?.id === sessionId) {
+    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43); dann gilt dasselbe wie in ihr.
+    view.unpark()
+    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv.
+    const pane = view.paneOfSession(sessionId)
+    if (pane !== undefined) {
       add(sessionId)
-      return view.activateHalf('secondary')
+      if (view.paneOfTerminal(sessionId) === undefined)
+        replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
+      return view.activate(pane)
     }
-    if (split.second && view.activeId === sessionId) {
+    // Nur das aktive Feld wechselt.
+    leaving(activeScope(), () => {
       add(sessionId)
-      return view.activateHalf('primary')
-    }
-    // Nur die aktive Hälfte wechselt.
-    leaving([view.activeHalf()], () => {
-      add(sessionId)
-      if (split.second && split.active === 'secondary') showSecond({ kind: 'session', id: sessionId, reading: false })
-      else activate(sessionId, true)
+      activate(sessionId, true)
     })
   }
 
@@ -259,22 +258,31 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function syncWithSessions(sessions: Session[]): void {
     followRenamed(sessions)
+    // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt.
+    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true }))
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
       // nicht mehr. Wechselt sie wieder in den Hintergrund, hängt sich die App
       // neu an.
       const gone = location === 'nowhere' || location === 'terminal'
-      if (gone && failed.has(id) && view.activeId !== id) remove(id)
+      if (gone && failed.has(id) && !shownInPane(id)) remove(id)
     }
-    followReading('primary', sessions, lastSessions)
-    followReading('secondary', sessions, lastSessions)
+    followReadings(sessions)
     lastSessions = sessions
+  }
+
+  /** Lesende Felder folgen ihrer Session auf die neue ID, etwa nach `/clear`. */
+  function followReadings(sessions: Session[]): void {
+    for (const pane of view.panes) {
+      const reading = readingOf(pane.content)
+      if (reading) followReading(pane.id, reading, sessions, lastSessions)
+    }
   }
 
   /**
    * Hält offene Terminals bei ihrer Session, wenn diese eine neue ID bekommt,
-   * etwa nach `/clear`. Kachel, Vollbild und Hälfte gehen an die neue ID über.
+   * etwa nach `/clear`. Kachel und Feld gehen an die neue ID über.
    * Claude Code beendet das alte `attach` nicht (terminal/28): Das alte Terminal
    * meldet beim Abbau die neue ID, und deren `attach` wartet auf sein Ende.
    */
@@ -290,40 +298,34 @@ export const useTerminalsStore = defineStore('terminals', () => {
     movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
-    const content: Content = { kind: 'session', id: next, reading: false }
-    if (view.activeId === old) view.dispatch({ type: 'show', content, keepSplit: true })
-    if (view.secondTerminalId === old) view.dispatch({ type: 'second', content })
+    view.dispatch({ type: 'follow', from: old, to: next })
   }
 
   /**
-   * Hält die Leseansicht einer Hälfte bei ihrer Session. Läuft diese jetzt im
-   * Hintergrund, etwa nach `/bg`, kommt ihr Terminal in die Hälfte. `/bg` gibt
+   * Hält die Leseansicht eines Feldes bei ihrer Session. Läuft diese jetzt im
+   * Hintergrund, etwa nach `/bg`, kommt ihr Terminal ins Feld. `/bg` gibt
    * ihr dabei eine neue ID.
    */
-  function followReading(half: Half, sessions: Session[], previous: Session[]): void {
-    const reading = readingOf(half === 'primary' ? primaryOf(view.view) : view.secondSession)
-    if (!reading) return
+  function followReading(pane: PaneId, reading: string, sessions: Session[], previous: Session[]): void {
     const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
     const session = renamed ?? sessions.find(({ id }) => id === reading)
-    if (!session) return half === 'primary' ? leaveGone(reading, sessions, previous) : undefined
+    if (!session) return leaveGone(pane, reading, sessions, previous)
     // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
     if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
-    moveReading(half, session, !!renamed)
+    moveReading(pane, session, !!renamed)
   }
 
   /**
-   * Die Leseansicht der Hälfte zeigt jetzt `session`: als Terminal, wenn sie
+   * Die Leseansicht des Feldes zeigt jetzt `session`: als Terminal, wenn sie
    * läuft, sonst unter ihrer neuen ID. *App* heißt hier: Sie war angehängt,
    * bevor ihre alte ID wegfiel, oder ein anderes Fenster war schneller. Dann
    * führt `show` dorthin.
    */
-  function moveReading(half: Half, session: Session, renamed: boolean): void {
+  function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
     const running = runsInBackground(session.location)
     if (!running && !renamed) return
     if (running) add(session.id)
-    const content: Content = { kind: 'session', id: session.id, reading: !running }
-    if (half === 'secondary') view.dispatch({ type: 'second', content })
-    else showPrimary(content, true)
+    replaceIn(pane, { kind: 'session', id: session.id, reading: !running })
   }
 
   /**
@@ -331,19 +333,19 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
    * ohne Nachricht hinterlässt nichts.
    */
-  function leaveGone(sessionId: string, sessions: Session[], previous: Session[]): void {
+  function leaveGone(pane: PaneId, sessionId: string, sessions: Session[], previous: Session[]): void {
     const gone = previous.find(({ id }) => id === sessionId)
     // Ohne Eintrag davor ist sie nur noch nicht angekommen.
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
-    if (earlier) read(earlier.id, true)
-    else if (view.splitView.second) closeHalf('primary')
+    if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
+    else if (view.isSplit) closePane(pane)
     else back()
   }
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
-    const wanted = view.activeId === sessionId || view.secondTerminalId === sessionId
+    const wanted = shownInPane(sessionId)
     remove(sessionId)
     if (wanted) await api.terminal.showElsewhere(sessionId)
   }
@@ -355,104 +357,181 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (stillWanted()) show(sessionId)
   }
 
-  /** Zurück ins Raster: Beide Hälften gehen. */
-  function backToGrid(): void {
-    leaving(allHalves, back)
+  /**
+   * Zurück ins Raster (app-rahmen/43): Die Anordnung bleibt mit allem darin
+   * erhalten und fragt darum nichts, auch keine Canvas. Ohne Anordnung, etwa
+   * beim Start einer neuen Session, geht das Vollbild.
+   */
+  function backToGrid(): Promise<void> {
+    if (view.layout) view.park()
+    else back()
+    return Promise.resolve()
+  }
+
+  /** Was bei Zurück und Vor seine Felder verlassen hat, verwirft seine Meldungen (app-rahmen/44). */
+  function releaseLeft(left: readonly (Content | undefined)[]): void {
+    left.forEach(forgetLeft)
   }
 
   /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
   function showFile(path: string): void {
-    const half = view.activeHalf()
-    const shown = half === 'primary' ? view.previewPath : view.secondPath
-    // Dieselbe Datei in der Hälfte bleibt, wie sie ist.
-    if (shown === path) return showFileNow(path)
-    leaving([half], () => showFileNow(path))
+    // Steht sie schon in einem Feld, wird dieses aktiv; es ändert sich nichts, also fragt auch nichts.
+    if (activateFileField(path)) return
+    leaving(activeScope(), () => showFileNow(path))
   }
 
-  /** Die Datei in der aktiven Hälfte; die andere bleibt. */
-  function showFileNow(path: string): void {
-    const content: Content = { kind: 'file', path }
-    if (view.activeHalf() === 'secondary') showSecond(content)
-    else showPrimary(content, true)
+  /** Steht die Datei schon in einem Feld, wird es aktiv. `false`: Sie steht in keinem. */
+  function activateFileField(path: string): boolean {
+    const pane = view.paneOfFile(path)
+    if (pane === undefined) return false
+    view.activate(pane)
+    return true
   }
 
+  const replaceWithFile = guards.guarded(showFile)
   /**
-   * „Daneben öffnen“: die Datei in der zweiten Hälfte, ohne zu ziehen (U20).
-   * Zeigt der Hauptbereich nichts, öffnet sie sich dort.
+   * Eine Datei in ihrem Feld oder im aktiven (Explorer, Cmd+P, Board): Das
+   * bestehende Feld zu aktivieren, fragt nichts. Aus dem Raster kommt dabei die
+   * behaltene Anordnung zurück (app-rahmen/43).
    */
-  function showFileBeside(path: string): void {
-    if (!primaryOf(view.view)) return showFile(path)
-    const content: Content = { kind: 'file', path }
-    if (!view.splitView.second) return view.dispatch({ type: 'split', side: 'right', content })
-    showSecond(content)
-    view.activateHalf('secondary')
+  function showFileGuarded(path: string): Promise<void> {
+    view.unpark()
+    return activateFileField(path) ? Promise.resolve() : replaceWithFile(path)
+  }
+
+  /** Die Datei im aktiven Feld; die anderen bleiben. */
+  function showFileNow(path: string): void {
+    showInActive({ kind: 'file', path }, true)
   }
 
   /**
-   * Schließt die Hälften mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
+   * „Rechts daneben öffnen“ und „Darunter öffnen“: die Datei im neuen Feld neben
+   * dem aktiven, ohne zu ziehen (U20). Zeigt der Hauptbereich nichts, öffnet sie
+   * sich dort.
+   */
+  function showFileBeside(path: string, edge: Edge = 'right'): void {
+    view.unpark()
+    if (!view.layout) return showFile(path)
+    view.dispatch({ type: 'split', edge, content: { kind: 'file', path } })
+  }
+
+  /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
+  function showFileAt(target: DropTarget, path: string): void {
+    splitFor(target, { kind: 'file', path })
+  }
+
+  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
+  function splitFor(target: DropTarget, content: Content): void {
+    if (target.pane === 'root') view.dispatch({ type: 'splitRoot', edge: target.edge, content })
+    else view.dispatch({ type: 'split', pane: target.pane, edge: target.edge, content })
+  }
+
+  /**
+   * Schließt die Felder mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
    * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
    */
   function closeDeletedFiles(gone: (path: string) => boolean): void {
-    if (view.secondPath !== undefined && gone(view.secondPath)) closeHalfNow('secondary')
-    if (view.previewPath === undefined || !gone(view.previewPath)) return
-    if (view.splitView.second) closeHalfNow('primary')
-    else back()
-  }
-
-  /** Eine Session neben dem Vollbild: wie beim Klick auf die Kachel, Leseansicht oder Terminal. */
-  function openSessionAtEdge(side: Side, sessionId: string): void {
-    const session = known(sessionId)
-    if (
-      !session ||
-      sessionId === (view.activeId ?? view.readingId) ||
-      !(canOpen(session) || openIds.value.includes(sessionId))
-    ) {
-      return
+    view.refreshParked((content) => (content.kind === 'file' && gone(content.path) ? undefined : content))
+    for (const pane of view.panes) {
+      const path = pane.content?.kind === 'file' ? pane.content.path : undefined
+      if (path === undefined || !gone(path)) continue
+      if (view.isSplit) closePaneNow(pane.id)
+      else back()
     }
+  }
+
+  /** Die Session, wenn sie in ein Feld kann: bekannt, mit Ort oder schon angehängt. */
+  function openable(sessionId: string): Session | undefined {
+    const session = known(sessionId)
+    return session && (canOpen(session) || openIds.value.includes(sessionId)) ? session : undefined
+  }
+
+  /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
+  function contentFor(session: Session): Content {
     const reading = isReadOnly(session)
-    if (!reading) add(sessionId)
-    view.dispatch({ type: 'split', side, content: { kind: 'session', id: sessionId, reading } })
+    if (!reading) add(session.id)
+    return { kind: 'session', id: session.id, reading }
   }
 
-  /** ✕ einer Hälfte: Die andere wird wieder Vollbild. */
-  function closeHalf(half: Half): void {
-    leaving([half], () => closeHalfNow(half))
+  /**
+   * Eine Session im neuen Feld an einer Randzone oder am äußeren Rand. Steht
+   * sie schon in einem Feld, wird nur dieses aktiv (bis app-rahmen/40 sie verschiebt).
+   */
+  function openSessionAt(target: DropTarget, sessionId: string): void {
+    const session = openable(sessionId)
+    if (!session || !view.layout) return
+    const existing = view.paneOfSession(sessionId)
+    if (existing !== undefined) return view.activate(existing)
+    splitFor(target, contentFor(session))
   }
 
-  function closeHalfNow(half: Half): void {
-    const second = view.splitView.second
-    if (!second) return
-    // Rückt eine Datei nach, bekommt sie eine neue Ansicht und behält ihre Änderungen.
-    if (half === 'primary' && second.content.kind === 'file') editing.carry('secondary')
-    const left = primaryOf(view.view)
-    view.dispatch({ type: 'close', half })
-    // Rückt die zweite Hälfte nach, behält sie ihre Meldung.
-    if (half === 'primary') forgetPrimary(left)
-    else if (second.content.kind === 'session') dropFailed(second.content.id)
+  /** Eine neu gestartete Session ersetzt, was das Feld zeigte (app-rahmen/39), und bekommt die Tastatur. */
+  function replaceWithSession(pane: PaneId, sessionId: string): void {
+    add(sessionId)
+    replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
+    view.activate(pane)
+  }
+
+  /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
+  function openSessionInto(pane: PaneId, sessionId: string): void {
+    const session = openable(sessionId)
+    if (!session || view.contentOf(pane) !== undefined) return
+    const existing = view.paneOfSession(sessionId)
+    if (existing !== undefined) return view.activate(existing)
+    view.dispatch({ type: 'replace', pane, content: contentFor(session) })
+    view.activate(pane)
+  }
+
+  /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
+  function openSessionBeside(sessionId: string): void {
+    const pane = view.activePane
+    if (pane !== undefined) openSessionAt({ pane, edge: 'right' }, sessionId)
+  }
+
+  /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. */
+  function closePane(pane: PaneId | undefined): void {
+    if (pane !== undefined) leaving([pane], () => closePaneNow(pane))
+  }
+
+  function closePaneNow(pane: PaneId): void {
+    if (!view.isSplit) return
+    const left = view.contentOf(pane)
+    view.dispatch({ type: 'close', pane })
+    forgetLeft(left)
   }
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
   function openSession(session: Session): void {
-    // Die Leseansicht löst eine Teilung auf, das Terminal ersetzt die aktive Hälfte.
-    if (isReadOnly(session)) leaving(allHalves, () => read(session.id))
-    else void open(session.id)
+    // Wie das Terminal ersetzt auch die Leseansicht nur das aktive Feld; steht die Session schon in einem, wird dieses aktiv.
+    if (!isReadOnly(session)) return void open(session.id)
+    const stands = view.paneOfSession(session.id) !== undefined
+    leaving(stands ? [] : activeScope(), () => read(session.id, true))
   }
 
-  /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
+  const guardedOpenSession = guards.guarded(openSession)
+  /** Eine Session in ihrem Feld oder im aktiven: Das bestehende Feld zu aktivieren, fragt eine Canvas nicht. */
+  function openSessionGuarded(session: Session): Promise<void> {
+    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
+    view.unpark()
+    const pane = view.paneOfSession(session.id)
+    // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es: der übliche Weg.
+    const asTerminal = view.paneOfTerminal(session.id) !== undefined
+    if (pane === undefined || asTerminal === isReadOnly(session)) return guardedOpenSession(session)
+    view.activate(pane)
+    return Promise.resolve()
+  }
+
+  /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
+    view.unpark()
     const isLatest = nextSwitch()
     const before = view.view
-    if (session.id === (view.activeId ?? view.readingId)) return view.activateHalf('primary')
-    if (session.id === view.secondSession?.id) return view.activateHalf('secondary')
+    const pane = view.paneOfSession(session.id)
+    if (pane !== undefined) return view.activate(pane)
     if (!isReadOnly(session)) {
       return open(session.id, () => isLatest() && view.view === before)
     }
-    if (view.activeHalf() === 'primary') return leaving(['primary'], () => read(session.id, true))
-    leaving(['secondary'], () => {
-      const previous = view.secondSession?.id
-      showSecond({ kind: 'session', id: session.id, reading: true })
-      if (previous) resumeFailures.delete(previous)
-    })
+    leaving(activeScope(), () => read(session.id, true))
   }
 
   /**
@@ -469,29 +548,32 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
-      // Das Vollbild hat für die Meldung keinen Platz.
-      if (view.activeId === sessionId) read(sessionId, true)
+      // Das Terminal hat für die Meldung keinen Platz: Sein Feld zeigt die Leseansicht.
+      readIn(view.paneOfTerminal(sessionId), sessionId)
       resumeFailures.set(sessionId, result.failure)
       return
     }
-    const secondReading = view.secondSession?.reading && view.secondSession.id === sessionId
-    const wanted = view.readingId === sessionId || view.activeId === sessionId
-    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
+    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu; sein Feld bleibt.
     if (failed.has(sessionId)) {
+      readIn(view.paneOfTerminal(sessionId), sessionId)
       remove(sessionId)
       await nextTick()
     }
     add(sessionId)
-    if (secondReading) view.dispatch({ type: 'second', content: { kind: 'session', id: sessionId, reading: false } })
-    if (wanted) activate(sessionId, true)
+    const pane = view.paneOfSession(sessionId)
+    if (pane !== undefined)
+      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: false } })
+  }
+
+  /** Das Feld zeigt die Session als Leseansicht statt als Terminal. */
+  function readIn(pane: PaneId | undefined, sessionId: string): void {
+    if (pane !== undefined)
+      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: true } })
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
   function showStopped(sessionId: string): void {
-    if (view.activeId === sessionId) read(sessionId, true)
-    else if (view.secondTerminalId === sessionId) {
-      view.dispatch({ type: 'second', content: { kind: 'session', id: sessionId, reading: true } })
-    }
+    readIn(view.paneOfTerminal(sessionId), sessionId)
     remove(sessionId)
   }
 
@@ -618,7 +700,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
       else if (exitCodeOfPty(exit) === 0) {
-        const shown = view.activeId === sessionId || view.secondTerminalId === sessionId
+        const shown = shownInPane(sessionId)
         remove(sessionId)
         if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
       } else if (reconnects(exit, reconnectedAt.get(sessionId), Date.now())) {
@@ -636,17 +718,22 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     known,
-    showFile: guards.guarded(showFile),
+    showFile: showFileGuarded,
     showFileBeside,
+    showFileAt,
     closeDeletedFiles,
-    /** „Daneben öffnen“ im Session-Baum (sessions/42) und im Popup mit dem Raster. */
-    openSessionAtEdge,
+    /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
+    openSessionAt,
+    openSessionInto,
+    replaceWithSession,
+    /** „Daneben öffnen“ im Session-Baum (sessions/42). */
+    openSessionBeside,
     read,
     activate,
     leave: back,
     add,
-    closeHalf: guards.guarded(closeHalf),
-    openSession: guards.guarded(openSession),
+    closePane: guards.guarded(closePane),
+    openSession: openSessionGuarded,
     switchSession: guards.guardedAsync(switchSession),
     showStopped,
     resume,
@@ -664,7 +751,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     retryAttach,
     detach,
     open: guards.guardedAsync(open),
-    back: guards.guarded(backToGrid),
+    back: backToGrid,
+    releaseLeft,
     fail,
     follow,
     syncWithSessions,

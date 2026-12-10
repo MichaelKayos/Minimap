@@ -168,21 +168,16 @@ describe('ReadingView', () => {
   })
 
   describe('Esc', () => {
-    it('geht zurück, in der geteilten Ansicht und in der zweiten Hälfte schließt es nur sie', async () => {
+    it('geht zurück, auch in der geteilten Ansicht; Esc schließt nie ein Feld (app-rahmen/41)', async () => {
       const first = await open(history)
       press('Escape')
       expect(first.wrapper.emitted('back')).toHaveLength(1)
       first.wrapper.unmount()
 
-      const split = await open(history, { split: true })
+      const second = await open(history, { pane: 'p2' })
       press('Escape')
-      expect(split.wrapper.emitted('close')).toHaveLength(1)
-      split.wrapper.unmount()
-
-      const second = await open(history, { secondary: true })
-      press('Escape')
-      expect(second.wrapper.emitted('close')).toHaveLength(1)
-      expect(second.wrapper.emitted('back')).toBeUndefined()
+      expect(second.wrapper.emitted('back')).toHaveLength(1)
+      expect(second.wrapper.emitted()).not.toHaveProperty('close')
     })
 
     it('gehört dem Dialog darüber und der inaktiven Hälfte nicht', async () => {

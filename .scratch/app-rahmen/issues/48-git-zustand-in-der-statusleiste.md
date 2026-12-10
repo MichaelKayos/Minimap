@@ -1,4 +1,4 @@
-# 38: Zustand des Checkouts in der Statusleiste
+# 48: Zustand des Checkouts in der Statusleiste
 
 **What to build:** Neben dem Branch zeigt die Statusleiste, wie es um den Checkout steht: „sauber“ in Grün oder „n Änderungen“, dazu Konflikte, voraus und zurück zum Upstream und eine laufende Operation (Rebase, Merge …). Nur, wenn Git verfügbar ist.
 

@@ -1,14 +1,8 @@
 /** Vertrag für den Bereich Vorschau. */
 import * as v from 'valibot'
-import {
-  PREVIEW_TEXT_BYTES,
-  type FilePreview,
-  type FileSaveResult,
-  type PreviewSlot,
-  type PreviewUpdate
-} from '../explorer'
+import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewUpdate } from '../explorer'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, filledPath, path } from './values'
+import { bytes, filledPath, paneId, path } from './values'
 
 /**
  * Text zum Speichern. Mehr als `PREVIEW_TEXT_BYTES` Bytes schreibt die App
@@ -20,8 +14,8 @@ const MAX_SAVE_TEXT = 2 * PREVIEW_TEXT_BYTES
 /** Das Kennzeichen eines Stands, wie es `FilePreview` mitbringt. */
 const hash = v.pipe(v.string(), v.maxLength(200))
 
-/** Die Hälften des Hauptbereichs. */
-export const previewSlot = schemaOf<PreviewSlot>()(v.picklist(['primary', 'secondary']))
+/** Das Feld, in dem eine Vorschau oder Canvas steht: seine ID (`shared/pane.ts`). */
+export const previewSlot = paneId
 
 /** Was nicht zu lesen ist; auch für eine Canvas. */
 export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable'])
@@ -46,7 +40,7 @@ const fileSaveResult = schemaOf<FileSaveResult>()(
 
 export const preview = {
   /**
-   * Die Datei in der Vorschau einer Hälfte, relativ zur Umgebung, ohne `path`
+   * Die Datei in der Vorschau eines Feldes (`slot`: seine ID), relativ zur Umgebung, ohne `path`
    * keine. Ihr Inhalt kommt über `update`, danach bei jeder Änderung. Dort
    * vorher anmelden.
    */

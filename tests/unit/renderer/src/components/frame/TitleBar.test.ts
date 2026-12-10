@@ -137,7 +137,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(forward.attributes('disabled')).toBeDefined()
 
     const history = useViewHistoryStore()
-    const show = vi.fn(() => Promise.resolve())
+    const show = vi.fn(() => Promise.resolve(true))
     let now: View = { kind: 'features' }
     history.attach({ resolves: () => true, show, current: () => now })
     history.record({ kind: 'grid' })

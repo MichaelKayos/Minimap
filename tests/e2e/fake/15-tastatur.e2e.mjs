@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import {
   Key,
-  containing,
   expect,
   find,
   findAll,
@@ -16,7 +15,16 @@ import {
   e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, backToGrid, listBack, isWindows, isMac, withDialogs, waitForCalls } from './support/shared.mjs'
+import {
+  project,
+  backToGrid,
+  listBack,
+  isWindows,
+  isMac,
+  withDialogs,
+  waitForCalls,
+  liveText
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -103,12 +111,12 @@ nordlicht(({ openProject }) => {
             { timeoutMsg: 'Der Fokus steht nicht im Explorer.' }
           )
 
-          // Strg+Umschalt+D: das Popup „Session daneben öffnen“.
+          // Strg+Umschalt+D: rechts ein neues, leeres Feld (app-rahmen/38); sein ✕ schließt es wieder.
           await backToTerminal()
           await press('D', ctrlShift)
-          await expect(find('h2=Session daneben öffnen')).toBeVisible()
-          await keys(Key.Escape)
-          await expect(find('h2=Session daneben öffnen')).not.toBeAttached()
+          await expect(find('h1=Leeres Feld')).toBeVisible()
+          await find('section.field.active button.close-pane').click()
+          await expect(findAll('section.field')).toHaveCount(1)
 
           // Strg+Umschalt+O: die Ordnerauswahl (Strg+O allein bleibt bei claude).
           await backToTerminal()
@@ -135,6 +143,59 @@ nordlicht(({ openProject }) => {
       }
     )
 
+    // Echte Tasten: Strg+Alt+Pfeil erreicht das Menü auch aus dem Terminal und geht nicht an claude (app-rahmen/41).
+    ;(isWindows ? test : test.skip)(
+      'Strg+Alt+Pfeil wechselt aus einem Terminal das Feld, ohne dass die PTY etwas bekommt (app-rahmen/41)',
+      async () => {
+        await runInBackground('feld41')
+        await openProject()
+        await tile().click()
+        await attachStarted('feld41')
+        await backToTerminal()
+        const before = await received('feld41')
+        const activeIndex = () =>
+          inPage(() =>
+            [...document.querySelectorAll('section.field')].findIndex((field) => field.classList.contains('active'))
+          )
+        // Strg+Umschalt+D teilt rechts: Das neue, leere Feld ist aktiv.
+        await press('D', ctrlShift)
+        await expect(find('h1=Leeres Feld')).toBeVisible()
+        await waitUntil(async () => (await activeIndex()) === 1, { timeoutMsg: 'Das leere Feld ist nicht aktiv.' })
+        // Strg+Alt+Links: zurück ins Terminal links.
+        await press('Left', ['control', 'alt'])
+        await waitUntil(async () => (await activeIndex()) === 0, {
+          timeoutMsg: 'Strg+Alt+Links hat das Feld nicht gewechselt.'
+        })
+        await terminalFocused()
+        // Die Ansage nennt Nummer, Zahl der Felder und Titel (das nachgebaute attach liefert hier noch keinen Status).
+        await waitUntil(async () => (await liveText()).startsWith('Feld 1 von 2: '), {
+          timeoutMsg: `Die Ansage fehlt: „${await liveText()}“`
+        })
+        // Aus dem Terminal heraus nach rechts, und ohne Nachbarn nach oben: nichts.
+        await press('Right', ['control', 'alt'])
+        await waitUntil(async () => (await activeIndex()) === 1, {
+          timeoutMsg: 'Strg+Alt+Rechts hat das Feld nicht gewechselt.'
+        })
+        await press('Left', ['control', 'alt'])
+        await waitUntil(async () => (await activeIndex()) === 0, {
+          timeoutMsg: 'Strg+Alt+Links hat das Feld nicht gewechselt.'
+        })
+        await press('Up', ['control', 'alt'])
+        await pause(200)
+        expect(await activeIndex()).toBe(0)
+        // Strg+Umschalt+W schließt das aktive Feld; das Terminal links bleibt allein zurück.
+        await press('Right', ['control', 'alt'])
+        await waitUntil(async () => (await activeIndex()) === 1, {
+          timeoutMsg: 'Strg+Alt+Rechts hat das Feld nicht gewechselt.'
+        })
+        await press('W', ctrlShift)
+        await expect(findAll('section.field')).toHaveCount(1)
+        await pause(300)
+        // Nichts davon kam als Zeichen bei claude an.
+        expect(await received('feld41')).toBe(before)
+      }
+    )
+
     test('zeigt die Kürzel in den Tooltips', async () => {
       await runInBackground('tooltip13')
       await openProject()
@@ -146,10 +207,16 @@ nordlicht(({ openProject }) => {
       await tile().click()
       // Das Kürzel Strg+Umschalt+S gehört dem Reiter „Sessions“ der Seitenleiste (sessions/42).
       await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
-      await expect(find('button[aria-label="Daneben"]')).toHaveAttribute('title', containing(`(${mod}+Shift+D)`))
+      // Strg+Umschalt+D teilt rechts, Strg+Umschalt+U unten (app-rahmen/38); das ⋯-Menü nennt die Kürzel.
+      await find('header.bar button.pane-more').click()
+      await expect(find('.context-menu')).toContainText('Rechts teilen', innerText)
+      await expect(find('.context-menu')).toContainText(`${mod}+Shift+D`, innerText)
+      await expect(find('.context-menu')).toContainText(`${mod}+Shift+U`, innerText)
+      await keys(Key.Escape)
       // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
       await backToGrid()
-      await find('.list-buttons button:not([disabled])').click()
+      // Vor „Beendet“ steht jetzt „Anordnung öffnen“ (app-rahmen/43).
+      await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
       await expect(listBack()).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await listBack().click()
       await expect(find('h1=Sessions')).toBeVisible()
@@ -165,7 +232,7 @@ nordlicht(({ openProject }) => {
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`
         )
         await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Feature Backlog'])
-        await find('.list-buttons button:not([disabled])').click()
+        await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
         await expect(listBack()).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await listBack().click()
         await expect(find('h1=Sessions')).toBeVisible()

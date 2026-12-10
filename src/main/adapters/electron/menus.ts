@@ -21,13 +21,24 @@ export function popupTemplate<Id extends string>(
   ])
 }
 
+/**
+ * Schließt das Menü ohne Wahl, gibt das `undefined`. Electron meldet das Schließen
+ * je nach System auch vor dem Klick; darum erst eine Runde später, und ein Klick
+ * in derselben Runde gewinnt (ein `Promise` nimmt nur den ersten Wert).
+ */
+function closedWithout(resolve: (id: undefined) => void): () => void {
+  return () => void setTimeout(() => resolve(undefined), 0)
+}
+
 /** `host`: das System, nach dem sich das Menü der App richtet; unter macOS steht es in der Menüleiste, nicht am ☰. */
 export function electronMenuHost(host: PlatformId): MenuHost {
   return {
     popup(page, entries) {
       const window = browserWindowOf(page)
       if (!window) return Promise.resolve(undefined)
-      return new Promise((resolve) => Menu.buildFromTemplate(popupTemplate(entries, resolve)).popup({ window }))
+      return new Promise((resolve) =>
+        Menu.buildFromTemplate(popupTemplate(entries, resolve)).popup({ window, callback: closedWithout(resolve) })
+      )
     },
 
     setAppMenu(actions, state) {

@@ -15,8 +15,10 @@ import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
 import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
 import { useWorkflowStore } from './workflow'
 import { canOpen } from '../sessions/session-facts'
+import { canOpenBeside } from '../sessions/session-tree'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen
@@ -31,6 +33,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const dialogs = useDialogsStore()
   const startup = useStartupStore()
   const workflow = useWorkflowStore()
+  const view = useViewStore()
   let requestId = 0
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
@@ -70,7 +73,8 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     const state: SessionMenuState = {
       place,
       openable: canOpen(session) || terminals.openIds.includes(session.id),
-      canOpenBeside: canOpen(session),
+      // Nur, was in keinem Feld steht (app-rahmen/39).
+      canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: view.sessionsInPanes.has(session.id) }),
       renameBlocked: renameBlock(session, m()),
       ended: session.location === 'nowhere',
       resuming: terminals.resuming.has(session.id),
@@ -101,9 +105,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     if (action === 'session-stop') void stop(session)
     else if (action === 'session-rename') dialogs.openRename(session)
     else if (action === 'session-resume') {
-      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
-      terminals.read(sessionId)
-      void terminals.resume(sessionId)
+      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
+      // aktive Feld, wie ein Klick auf die Kachel; eine behaltene Anordnung kommt dabei zurück (app-rahmen/43).
+      void terminals.openSession(session).then(() => terminals.resume(sessionId))
     } else if (action === 'session-open') void terminals.openSession(session)
   }
 

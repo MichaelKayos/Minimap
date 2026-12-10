@@ -29,7 +29,14 @@ export const menu: MenuMessages = {
     explorer: 'Explorer',
     sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
-    openBeside: 'Open Beside …'
+    splitRight: 'Split Right',
+    splitDown: 'Split Down',
+    maximize: 'Maximize or Restore Pane',
+    closePane: 'Close Pane',
+    paneLeft: 'Pane to the Left',
+    paneRight: 'Pane to the Right',
+    paneUp: 'Pane Above',
+    paneDown: 'Pane Below'
   },
   edit: {
     label: 'Edit',

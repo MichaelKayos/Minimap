@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
- * Eine Hälfte des Hauptbereichs mit dem Terminal einer Session (EnvironmentView.vue):
- * Kopfzeile, Rahmen mit der Stelle, an die EnvironmentView das Terminal hängt
- * (`stage`), und darüber die Schritte des Aufbaus. Die erste Hälfte zeigt auch die
- * neue Session, deren Start im Terminal der App läuft (`startRequestId`).
- * Lage, Anteil und `hidden` setzt EnvironmentView über `placement` und `placementStyle`.
+ * Das Terminal einer Session in einem Feld (`LayoutPane.vue`): Kopfzeile, Rahmen
+ * mit der Stelle, an die EnvironmentView das Terminal hängt (`stage`), und
+ * darüber die Schritte des Aufbaus. EnvironmentView zeigt damit auch die neue
+ * Session, deren Start im Terminal der App läuft (`startRequestId`); sie hat
+ * noch kein Feld. Klassen wie `hidden` und `current` kommen über `placement`.
  */
 import { useTemplateRef, type ClassValue } from 'vue'
 import type { Failure } from '../../../../shared/failure'
 import type { Session } from '../../../../shared/session'
 import type { TerminalSize } from '../../../../shared/terminal'
-import type { Half } from '../../sessions/split-view'
+import type { PaneId } from '../../../../shared/pane'
 import type { Build } from '../../start/start-steps'
 import SessionHeader from '../sessions/SessionHeader.vue'
 import StartSteps from '../start/StartSteps.vue'
@@ -18,10 +18,11 @@ import StartTerminal from './StartTerminal.vue'
 
 defineProps<{
   sessions: Session[]
-  /** Ohne Kopfzeile, solange die erste Hälfte nichts zeigt. */
+  /** Ohne Kopfzeile, solange der Platz nichts zeigt. */
   headed: boolean
   sessionId: string | undefined
-  half?: Half
+  /** Das Feld; die neue Session beim Start hat keins. */
+  pane: PaneId | undefined
   placement: ClassValue
   placementStyle: Record<string, string> | undefined
   /** Die Schritte des Aufbaus, solange er läuft oder scheiterte. */
@@ -42,7 +43,7 @@ defineExpose({ stage })
 
 <template>
   <div class="fullscreen" :class="placement" :style="placementStyle">
-    <SessionHeader v-if="headed" :session-id="sessionId" :sessions="sessions" :half="half ?? 'primary'" />
+    <SessionHeader v-if="headed" :session-id="sessionId" :sessions="sessions" :pane="pane" />
     <div class="terminal-frame">
       <div ref="stage" class="stage"></div>
       <!-- Verlangt Claude Code eine Bestätigung, fragt es in diesem Terminal selbst. -->
@@ -68,6 +69,13 @@ defineExpose({ stage })
 </template>
 
 <style scoped>
+/* Im Feld (LayoutPane.vue) wie beim Start in EnvironmentView.vue: Kopfzeile über dem Rahmen. */
+.fullscreen {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .terminal-frame {
   position: relative;
   flex: 1;

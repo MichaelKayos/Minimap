@@ -98,3 +98,118 @@ describe('Fortschritt des Starts', () => {
     expect(running()).toBe('started')
   })
 })
+
+describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right' })
+  })
+
+  it('startet im Hintergrund und setzt die Session in das Feld, die Anordnung bleibt', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    expect(newSessions.startingPanes.has('p2')).toBe(true)
+    await started
+    expect(newSessions.startingPanes.has('p2')).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledWith({ requestId: expect.any(Number) })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p2')
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('ein Feld mit Inhalt startet nichts', async () => {
+    await newSessions.startInPane('p1')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('ist das Feld inzwischen gefüllt, bleibt die Session im Raster', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'b.md' } })
+    await started
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('will Claude Code eine Bestätigung, geht der Start ins Vollbild', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.inTerminal).toBe(true)
+  })
+
+  it('auch dann bleibt die Anordnung behalten und kommt mit „Anordnung öffnen“ zurück', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    const before = mainView.panes.map(({ id }) => id)
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(mainView.parked && mainView.arrangementPanes.map(({ id }) => id)).toEqual(before)
+  })
+})
+
+describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+  })
+
+  it('der Schnellstart ersetzt das aktive Feld; die Anordnung und das andere Feld bleiben', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('open')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p2')
+  })
+
+  it('aus dem Dialog: mit der Eingabe, und das Ticket wird danach verknüpft', async () => {
+    const link = vi.fn()
+    newSessions.onTicketSessionStarted(link)
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
+    expect(api.newSession.start).toHaveBeenCalledWith({ request: { name: 'Neu' }, requestId: expect.any(Number) })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(link).toHaveBeenCalledWith(ticket, 'neu')
+  })
+
+  it('ohne Anordnung öffnet sie sich im Vollbild', async () => {
+    mainView.dispatch({ type: 'leave' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(1)
+    expect(mainView.activeTerminal).toBe('neu')
+  })
+
+  it('ist das Feld inzwischen ein anderes, bleibt die Session im Hintergrund', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startNewSession()
+    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'c.md' } })
+    await started
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'c.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('scheitert ein Start, nachdem die Anordnung wieder geöffnet wurde, bleibt sie behalten', async () => {
+    mainView.park()
+    let fail: (value: unknown) => void = () => {}
+    api.newSession.start.mockReturnValue(new Promise((resolve) => (fail = resolve)) as never)
+    const started = newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    mainView.unpark()
+    expect(mainView.panes).toHaveLength(2)
+    fail({ ok: false, failure: { kind: 'unexpected', message: 'kaputt' } })
+    await started
+    expect(terminals.newSession?.failure).toBeDefined()
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' },
+      { kind: 'file', path: 'b.md' }
+    ])
+  })
+
+  it('der Dialog lässt die Anordnung stehen', () => {
+    newSessions.openDialog()
+    expect(useDialogsStore().dialogOpen).toBe(true)
+    expect(mainView.panes).toHaveLength(2)
+  })
+})

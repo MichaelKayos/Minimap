@@ -22,7 +22,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { SidebarCollapsed, SidebarTabs, SidebarWidth } from '../../sidebar'
 import type { BacklogSections, Board, BoardPreferencesStore } from '../../workflow'
-import type { Leave } from '../../windows'
+import type { LayoutStore, Leave } from '../../windows'
 import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -82,6 +82,8 @@ export interface RouteDependencies {
   sidebarWidth: SidebarWidth
   sidebarCollapsed: SidebarCollapsed
   sidebarTabs: SidebarTabs
+  /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
+  layouts: LayoutStore
   backlog: BacklogSections
   preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */

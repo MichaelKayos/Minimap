@@ -5,7 +5,7 @@ import type { HostInfo } from './host'
 export interface EntryMenuOffer {
   /** „In Session einfügen“ ist wählbar. */
   canInsert: boolean
-  /** „Daneben öffnen“ ist wählbar. */
+  /** „Rechts daneben öffnen“ und „Darunter öffnen“ sind wählbar. */
   canOpenBeside: boolean
   /**
    * „Neue Session mit Datei…“ steht im Menü (session-templates/08): nur bei
@@ -17,6 +17,11 @@ export interface EntryMenuOffer {
   canStartSession?: boolean | undefined
   /** So viele markierte Dateien nimmt „Neue Session mit Datei…“ mit; ab zwei nennt der Eintrag ihre Zahl (session-templates/10). */
   newSessionFiles: number
+  /**
+   * Die Datei steht schon in einem Feld (app-rahmen/39): „Feld aktivieren“ steht im Menü, „Rechts daneben öffnen“ und
+   * „Darunter öffnen“ sind aus.
+   */
+  inPane?: boolean | undefined
   /** „Im Standardprogramm öffnen“ ist wählbar: Es gibt ein Ziel in der Umgebung. */
   canOpenDefault: boolean
 }
@@ -24,6 +29,8 @@ export interface EntryMenuOffer {
 interface EntryMenuState extends EntryMenuOffer {
   host: HostInfo['id']
 }
+
+const canOpenBeside = (s: EntryMenuState): boolean => s.canOpenBeside && !s.inPane
 
 export const entryMenuCommands = {
   // Was sich einfügen lässt und wohin, weiß die Oberfläche: Sie kennt das
@@ -36,8 +43,10 @@ export const entryMenuCommands = {
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },
-  // Der zweite Weg neben dem Ziehen an den Rand (U20).
-  'entry-beside': { title: (m) => m.dialogs.entryMenu.openBeside, enabled: (s) => s.canOpenBeside },
+  'entry-activate': { title: (m) => m.dialogs.entryMenu.activatePane, visible: (s) => !!s.inPane },
+  // Der zweite Weg neben dem Ziehen an eine Randzone (U20): ein neues Feld neben dem aktiven (app-rahmen/38).
+  'entry-beside': { title: (m) => m.dialogs.entryMenu.openBeside, enabled: canOpenBeside },
+  'entry-below': { title: (m) => m.dialogs.entryMenu.openBelow, enabled: canOpenBeside },
   // Das Ziel eines Verweises nach außen öffnet die App nicht.
   'entry-open-default': { title: (m) => m.dialogs.entryMenu.openDefault, enabled: (s) => s.canOpenDefault },
   'entry-show-in-folder': { title: (m, s) => m.dialogs.entryMenu.showInFolder[s.host] },

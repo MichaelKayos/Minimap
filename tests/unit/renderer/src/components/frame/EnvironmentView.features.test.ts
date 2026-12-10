@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
+import { openView } from '../../../../builders'
 import type { Environment } from '../../../../../../src/shared/environment'
 import type { EditGuard } from '../../../../../../src/renderer/src/explorer/edit-guard'
 import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
@@ -93,31 +94,27 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
 
   it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
     const { api, mainView, showFeatures, workflow } = await view()
-    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
-    expect(mainView.previewPath).toBe('notiz.txt')
+    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
+    expect(mainView.activeFile).toBe('notiz.txt')
     api.emit('go.requested', 'features')
     await flushPromises()
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
     expect(showFeatures).toHaveBeenCalledOnce()
     expect(workflow.view).toBe('features')
   })
 
-  it('bleibt im Vollbild und zeigt die Features nicht, solange eine Datei mit Änderungen fragt', async () => {
+  it('zeigt die Features ohne Rückfrage; die Datei mit Änderungen bleibt in der Anordnung dahinter (app-rahmen/43)', async () => {
     const { api, mainView, edits, showFeatures, workflow } = await view()
-    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
-    edits.register('primary', dirtyGuard())
+    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
+    edits.register('p1', dirtyGuard())
     api.emit('go.requested', 'features')
     await flushPromises()
-    // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.
-    expect(edits.asking).toBeDefined()
-    expect(mainView.previewPath).toBe('notiz.txt')
-    expect(showFeatures).not.toHaveBeenCalled()
-    expect(workflow.view).not.toBe('features')
-    // Mit „Abbrechen“ bleibt alles, wie es war.
-    edits.asking!.resolve('cancel')
-    await flushPromises()
-    expect(mainView.previewPath).toBe('notiz.txt')
-    expect(showFeatures).not.toHaveBeenCalled()
+    expect(edits.asking).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
+    expect(showFeatures).toHaveBeenCalled()
+    expect(workflow.view).toBe('features')
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'notiz.txt' }])
+    expect(edits.hasUnsaved()).toBe(true)
   })
 })
 

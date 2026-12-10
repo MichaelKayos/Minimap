@@ -43,12 +43,12 @@ interface Options {
 
 async function open(preview: Preview, { path = 'docs/notiz.txt', props = {}, attach = false }: Options = {}) {
   const mounted = mountWithApp(FilePreview, {
-    props: { path, ...props },
+    props: { path, pane: 'p1', ...props },
     stubs: { CanvasView: true, MarkdownView: true },
     attach
   })
   views.push(mounted.wrapper)
-  const slot = (props['half'] as 'primary' | 'secondary' | undefined) ?? 'primary'
+  const slot = (props['pane'] as string | undefined) ?? 'p1'
   const send = async (next: Preview) => {
     mounted.api.emit('preview.update', { slot, path, preview: next })
     await flushPromises()
@@ -63,7 +63,7 @@ const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown',
 describe('FilePreview', () => {
   it('meldet sich beim Öffnen für seine Hälfte an und zeigt den Text im Editor', async () => {
     const { wrapper, api, area } = await open(text('eins\nzwei'))
-    expect(api.preview.show).toHaveBeenCalledWith({ slot: 'primary', path: 'docs/notiz.txt' })
+    expect(api.preview.show).toHaveBeenCalledWith({ slot: 'p1', path: 'docs/notiz.txt' })
     expect(area().value).toBe('eins\nzwei')
     expect(wrapper.find('.dirty').exists()).toBe(false)
   })
@@ -87,7 +87,7 @@ describe('FilePreview', () => {
 
   it('beachtet Vorschauen der anderen Hälfte nicht', async () => {
     const { api, area } = await open(text('eins'))
-    api.emit('preview.update', { slot: 'secondary', path: 'docs/notiz.txt', preview: text('fremd', 'h9') })
+    api.emit('preview.update', { slot: 'p2', path: 'docs/notiz.txt', preview: text('fremd', 'h9') })
     await flushPromises()
     expect(area().value).toBe('eins')
   })
@@ -97,7 +97,7 @@ describe('FilePreview', () => {
     expect(api.listeners('preview.update')).toBe(1)
     wrapper.unmount()
     expect(api.listeners('preview.update')).toBe(0)
-    expect(api.preview.show).toHaveBeenLastCalledWith({ slot: 'primary' })
+    expect(api.preview.show).toHaveBeenLastCalledWith({ slot: 'p1' })
   })
 
   describe('Kopfzeile und Umschalter', () => {
@@ -148,13 +148,13 @@ describe('FilePreview', () => {
       expect(wrapper.emitted('back')).toBeUndefined()
     })
 
-    it('schließt in der geteilten Ansicht mit Esc und dem ✕ nur die Hälfte', async () => {
+    it('Esc führt auch in der geteilten Ansicht zurück und schließt nie das Feld; nur das ✕ schließt es (app-rahmen/41)', async () => {
       const { wrapper } = await open(text('x'), { props: { split: true } })
       press('Escape')
-      expect(wrapper.emitted('close')).toHaveLength(1)
-      expect(wrapper.emitted('back')).toBeUndefined()
+      expect(wrapper.emitted('back')).toHaveLength(1)
+      expect(wrapper.emitted('close')).toBeUndefined()
       await wrapper.get('button.close').trigger('click')
-      expect(wrapper.emitted('close')).toHaveLength(2)
+      expect(wrapper.emitted('close')).toHaveLength(1)
     })
 
     it('geht mit dem Knopf zurück, außer die gemeinsame Kopfzeile hat ihn', async () => {
@@ -197,7 +197,10 @@ describe('FilePreview', () => {
 
   describe('Hinweise statt Vorschau', () => {
     it('zeigt vor der ersten Antwort „Datei wird gelesen …“', () => {
-      const { wrapper } = mountWithApp(FilePreview, { props: { path: 'a.txt' }, stubs: { CanvasView: true } })
+      const { wrapper } = mountWithApp(FilePreview, {
+        props: { path: 'a.txt', pane: 'p1' },
+        stubs: { CanvasView: true }
+      })
       expect(wrapper.get('[role="status"]').text()).toBe('Datei wird gelesen …')
     })
 
@@ -302,8 +305,8 @@ describe('FilePreview', () => {
     })
 
     it('speichert nur in der aktiven Hälfte', async () => {
-      const left = await open(text('links'), { path: 'l.txt', props: { half: 'primary', active: false } })
-      const right = await open(text('rechts'), { path: 'r.txt', props: { half: 'secondary', active: true } })
+      const left = await open(text('links'), { path: 'l.txt', props: { pane: 'p1', active: false } })
+      const right = await open(text('rechts'), { path: 'r.txt', props: { pane: 'p2', active: true } })
       await left.wrapper.get('textarea').setValue('links L')
       await right.wrapper.get('textarea').setValue('rechts R')
       right.api.preview.save.mockResolvedValue({ ok: true, hash: 'h2' })

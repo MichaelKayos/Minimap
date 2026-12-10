@@ -1,6 +1,6 @@
 # Minimap fragt `git status` für die Statusleiste
 
-Erweitert [ADR 0016](0016-git-nur-fuer-worktrees.md) um einen zweiten, eng umrissenen Zweck. Ticket: [app-rahmen/38](../../.scratch/app-rahmen/issues/38-git-zustand-in-der-statusleiste.md).
+Erweitert [ADR 0016](0016-git-nur-fuer-worktrees.md) um einen zweiten, eng umrissenen Zweck. Ticket: [app-rahmen/48](../../.scratch/app-rahmen/issues/48-git-zustand-in-der-statusleiste.md).
 
 **Ausgangslage.** Die Statusleiste zeigt den Branch, aus `.git/HEAD` gelesen, ohne `git` ([`src/main/git/branch.ts`](../../src/main/git/branch.ts)). Ob der Checkout sauber ist, wie viele Dateien geändert sind, ob Konflikte offen sind und wie er zum Upstream steht, sagt verlässlich nur Git. ADR 0016 erlaubt `git` bisher nur für Worktrees.
 
