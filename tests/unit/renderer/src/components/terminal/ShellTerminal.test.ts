@@ -247,18 +247,45 @@ describe('ShellTerminal (terminal/42)', () => {
     wrapper.unmount()
   })
 
-  it('endet die Shell, heißt sie beendet und meldet sich beim Abbauen ab', async () => {
+  it('endet die Shell mit Code 0, geht sie (terminal/43); sonst heißt sie beendet, mit Code; sie meldet sich beim Abbauen ab', async () => {
     const { wrapper, api } = mountShell()
     await flushPromises()
+    const shells = useShellsStore()
     api.emitFor('shell.exit', '1', {
       shellId: '1',
-      exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false }
+      exit: { kind: 'exited', code: 2, beforeOutput: false, killed: false }
     })
-    expect(useShellsStore().byId('1')?.state).toBe('ended')
+    expect(shells.byId('1')).toMatchObject({ state: 'ended', end: { kind: 'code', code: 2 } })
     expect(api.listeners('shell.data')).toBe(1)
     wrapper.unmount()
     expect(api.listeners('shell.data')).toBe(0)
     expect(xterm.instances[0]!.disposed).toBe(true)
+  })
+
+  it('endet die Shell mit Code 0, gehen Kachel und Feld (terminal/43, Entscheidung 10)', async () => {
+    const { wrapper, api } = mountShell()
+    await flushPromises()
+    const view = useViewStore()
+    expect(view.panes).toHaveLength(1)
+    api.emitFor('shell.exit', '1', {
+      shellId: '1',
+      exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false }
+    })
+    expect(useShellsStore().byId('1')).toBeUndefined()
+    expect(view.panes).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('scheitert das Öffnen, heißt sie „Start gescheitert“ (terminal/43)', async () => {
+    const { wrapper } = mountWithApp(ShellTerminal, {
+      props: { shellId: '1', fullscreen: true },
+      api: { shell: { open: () => Promise.resolve({ ok: false, reason: 'no-folder' }) } },
+      attach: true
+    })
+    useShellsStore().openNew()
+    await flushPromises()
+    expect(useShellsStore().byId('1')).toMatchObject({ state: 'ended', end: { kind: 'start-failed' } })
+    wrapper.unmount()
   })
 
   describe('Tasten unter Windows und Linux wie im Terminal einer Session', () => {

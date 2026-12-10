@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import type { ShellKept, ShellOpened } from '../../../shared/terminal'
+import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import { api } from '../app/api'
 import { reportError } from '../shell/report-error'
@@ -18,7 +18,8 @@ import {
   titleKey,
   type TitleNumber
 } from '../terminal/shell-title'
-import { folderName } from '../terminal/shell-facts'
+import { folderName, shellEndOf, type ShellEnd } from '../terminal/shell-facts'
+import { useEditingStore } from './editing'
 import { useEnvironmentStore } from './environment'
 
 /**
@@ -29,8 +30,10 @@ import { useEnvironmentStore } from './environment'
 export interface ShellEntry {
   /** Die Nummer, die dieses Fenster vergab (`shell.open`). */
   id: string
-  /** `ended`: Die Shell endete von selbst oder startete nicht; was dann folgt, regelt terminal/43. */
+  /** `ended`: Die Shell endete nicht mit Code 0 oder startete nicht; die Kachel bleibt (terminal/43). */
   state: 'open' | 'ended'
+  /** Wie sie endete, für den Zustand als Wort (Entscheidung 8); fehlt nach dem Neuladen, bis ihr Ende wieder kommt. */
+  end?: ShellEnd
   /** Bis die erste Ausgabe kommt: „Terminal wird verbunden“ (Entscheidung 16). */
   connected: boolean
   /** Die Shell, etwa `pwsh` oder `zsh`, sobald der Hauptprozess sie nennt. */
@@ -171,7 +174,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
   function opened(id: string, result: ShellOpened): void {
     if (result.ok) change(id, { shell: result.shell, folder: result.folder })
-    else ended(id)
+    else ended(id, { kind: 'start-failed' })
   }
 
   /** Die erste Ausgabe ist da: Die Shell ist verbunden. */
@@ -179,8 +182,103 @@ export const useShellsStore = defineStore('shells', () => {
     if (byId(id)?.connected === false) change(id, { connected: true })
   }
 
-  function ended(id: string): void {
-    change(id, { state: 'ended', connected: true })
+  /** Die Shell ist beendet, mit dem Grund, wenn er bekannt ist (terminal/43). */
+  function ended(id: string, end?: ShellEnd): void {
+    change(id, { state: 'ended', connected: true, ...(end ? { end } : {}) })
+  }
+
+  /**
+   * Die Shell endete von selbst (`shell.exit`): mit Code 0 verschwinden Kachel
+   * und Feld, sonst bleiben sie mit dem Zustand als Wort (Entscheidung 8 und 10).
+   */
+  function exited(id: string, exit: PtyExit): void {
+    const end = shellEndOf(exit)
+    if (end) ended(id, end)
+    else remove(id)
+  }
+
+  /**
+   * Kachel und Feld der Shell gehen: Ohne Teilung zeigt das Fenster wieder,
+   * was davor war; aus der Anordnung hinter dem Raster fällt sie ebenso.
+   */
+  function remove(id: string): void {
+    const pane = paneOf(id)
+    if (pane !== undefined) view.dispatch(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
+    shells.value = shells.value.filter((shell) => shell.id !== id)
+  }
+
+  /**
+   * Läuft in der offenen Shell ein Programm (terminal/49), fragt es, mit seinem
+   * Namen, wenn er bekannt ist; ohne Programm schließt sie ohne Frage.
+   */
+  async function agreesToClose(id: string): Promise<boolean> {
+    const found = await program(id)
+    if (!found.running) return true
+    const text = m().environment.shellClose
+    const answer = await useEditingStore().ask({
+      message: found.command ? text.running(found.command) : text.runningUnnamed,
+      choices: [
+        { id: 'close', label: text.close },
+        { id: 'cancel', label: text.cancel }
+      ],
+      cancelId: 'cancel',
+      defaultId: 'cancel'
+    })
+    return answer === 'close'
+  }
+
+  /** Die Shells, deren Schließen gerade fragt: Ein zweiter Klick fragt nicht noch einmal. */
+  const closing = new Set<string>()
+
+  /**
+   * „Schließen“, ✕ und `Strg+Umschalt+W` (terminal/43, Entscheidung 21): Die
+   * Shell endet mit allem, was in ihr läuft, Kachel und Feld gehen sofort.
+   * Eine offene fragt, solange in ihr ein Programm läuft; ohne Zustimmung bleibt sie.
+   */
+  async function close(id: string): Promise<void> {
+    const shell = byId(id)
+    if (!shell || closing.has(id)) return
+    closing.add(id)
+    try {
+      if (shell.state === 'open' && !(await agreesToClose(id))) return
+      if (!byId(id)) return
+      api.shell.close({ shellId: id })
+      remove(id)
+    } finally {
+      closing.delete(id)
+    }
+  }
+
+  /** Zeigt das Feld eine Shell, schließt sie diese wie ✕ in ihrer Kopfzeile; sonst `false`. */
+  function closeIn(pane: PaneId | undefined): boolean {
+    const id = pane === undefined ? undefined : shellOf(view.contentOf(pane))
+    if (id === undefined) return false
+    void close(id)
+    return true
+  }
+
+  /**
+   * „Neu öffnen“ einer beendeten Shell: eine neue im selben Ordner an derselben
+   * Stelle, im Raster wie in ihrem Feld (auch in der Anordnung hinter dem
+   * Raster). Sie bekommt eine neue Nummer; die alte vergisst der Hauptprozess.
+   */
+  function reopen(id: string): void {
+    afterRestore(() => {
+      const old = byId(id)
+      if (old?.state !== 'ended') return
+      api.shell.forget({ shellId: id })
+      const fresh: ShellEntry = { id: String(++count), state: 'open', connected: false }
+      if (old.startIn) fresh.startIn = old.startIn
+      shells.value = shells.value.map((shell) => (shell.id === id ? fresh : shell))
+      const content = { kind: 'shell' as const, shell: fresh.id }
+      const pane = paneOf(id)
+      if (pane !== undefined) {
+        view.dispatch({ type: 'replace', pane, content })
+        view.activate(pane)
+      }
+      view.refreshParked((kept) => (shellOf(kept) === id ? content : kept))
+    })
   }
 
   /**
@@ -261,6 +359,10 @@ export const useShellsStore = defineStore('shells', () => {
     opened,
     connected,
     ended,
+    exited,
+    close,
+    closeIn,
+    reopen,
     paneOf,
     hasKeys,
     program

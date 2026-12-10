@@ -125,3 +125,17 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   })
 })
+
+describe('SessionTree: Zustand einer beendeten Shell wie auf Kachel und Feld (terminal/43)', () => {
+  it('nennt das Ende mit Code; eine Shell, die mit Code 0 endet, verschwindet aus der Gruppe', async () => {
+    const wrapper = await tree()
+    const shells = useShellsStore()
+    shells.openNew()
+    shells.openNew()
+    shells.exited('1', { kind: 'exited', code: 1, beforeOutput: false, killed: false })
+    shells.exited('2', { kind: 'exited', code: 0, beforeOutput: false, killed: false })
+    await flushPromises()
+    expect(rowOf(wrapper, 'sh:1').attributes('title')).toBe('Terminal · beendet (Code 1)')
+    expect(wrapper.find('[data-key="sh:2"]').exists()).toBe(false)
+  })
+})

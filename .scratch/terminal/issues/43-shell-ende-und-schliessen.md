@@ -6,9 +6,9 @@
 
 **Blocked by:** 25, 42, 49, app-rahmen/38, app-rahmen/41
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
-Plan: [Shell](../specs/shell.md), Entscheidungen 3, 8, 10, 15.
+Plan: [Shell](../specs/shell.md), Entscheidungen 3, 8, 10, 15, 21.
 
 ## Abnahmekriterien
 
@@ -28,3 +28,11 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 3, 8, 10, 15.
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell.
 - 2026-12-10: Job-Objekt unter Windows aus einem eigenen kleinen N-API-Addon im PTY-Helfer (Prebuild nur für win-x64), kein Patch an node-pty (Plan, Entscheidung 15).
+- 2026-12-10, Triage: Alle Kriterien sind auf `f82c67d2` (Integration von 42, 25, 45 bis 50) baubar. Der Zustand kommt aus dem Ende, das der Port meldet (`PtyExit`), als reine Funktion `shellEndOf` in `src/renderer/src/terminal/shell-facts.ts`, in dieser Reihenfolge: `host-lost` → „Verbindung verloren“; `open-failed`, `start-timeout`, eine Absage beim Öffnen (`no-folder`, `no-environment`) und ein gescheitertes `shell.open` → „Start gescheitert“; `killed` → „von Minimap beendet“ (vor dem Signal: Ein Ende nach SIGHUP durch die App heißt nicht „Signal 1“); ein Ende vor der ersten Ausgabe mit Code ungleich 0 → „Start gescheitert“ (dieselbe Regel wie der Hinweis im Terminal, `terminalNotice`); dann Signal, dann Code. Code 0 (gezählt wie im Hauptprozess, `exitCodeOfPty`) entfernt Kachel und Feld.
+- 2026-12-10, Triage: „von Minimap beendet“ erreicht heute kein lebendes Fenster: Eine Shell, die die App beendet (Schließen, Fenster zu, Frist nach dem Neuladen, Beenden der App), meldet ihr Ende niemandem (`finishShell` in `terminal-lifecycle.ts`). Das Wort steht trotzdem in der Zuordnung, mit Test, für jedes künftige Ende mit `killed`.
+- 2026-12-10, Triage: Schließen ist ein eigenes Ereignis `shell-close` im Lebenszyklus (Nachricht `shell.close`): Eine offene Shell endet wie beim Schließen des Fensters (`hangup`, nach 3 s `force`), eine beendete fällt heraus wie mit `shell.forget`. So bleibt auch eine Shell, die gerade vor dem Schließen von selbst endete, nach dem Neuladen nicht stehen. Die Kachel geht sofort, ohne auf das Ende zu warten.
+- 2026-12-10, Triage: Dass danach kein Prozess lebt, trägt terminal/25 (ADR 0018, Zusage am PTY-Port: spätestens 1 s nach dem ersten Beenden durch die App; Tests `fixtures/pty/conformance-cases.json` mit `needs: processes`, `tests/unit/main/adapters/node-pty/unix.test.ts`, `session-groups.test.ts`, `win32/host.test.ts`, `job-object.test.ts`, `job-object.pty.test.ts`). Hier geprüft wird nur, dass Schließen dieses Beenden auslöst (Fake-PTY). Was überleben kann (ADR 0018, „Ausgenommen“): unter Unix, wer die Sitzung verlässt (`setsid`, Doppel-Fork); unter Windows, wer mit `CREATE_BREAKAWAY_FROM_JOB` startet, was die Shell in ihren ersten rund 250 ms startet (bevor die Beta von node-pty die PID nennt), und alles, wenn das Addon fehlt oder nicht lädt (`main.log` nennt es). Die Prüfung von Hand auf Windows und macOS ist `terminal/54`; hier nicht von Hand geprüft.
+- 2026-12-10, Triage: Beenden unter Unix wartet seit terminal/25 auf die Terminals (`waitsForExitsOnQuit`), aber bis 5 s (`QUIT_WAIT_MS` in `compose.ts`, gilt auch für Windows), nicht bis 3 s wie im Plan. Nicht geändert, an den Orchestrator gemeldet.
+- 2026-12-10, Triage: Die Rückfrage hat nur den Titel, keinen erklärenden Satz (Entscheidung 20), Knöpfe „Terminal schließen“ und „Abbrechen“, vorgewählt „Abbrechen“ wie im Clickdummy. Den Namen nimmt sie, wie terminal/49 ihn liefert (unter Windows nur der Dateiname, etwa „node.exe“). Ohne Namen (nicht feststellbar, oder kein Name bekannt): „Ein Programm läuft noch. Schließen?“.
+- 2026-12-10, Triage: Die Kachel bekommt wie im Clickdummy ein ✕ „Terminal schließen“ und, wenn beendet, unten „Schließen“ und „Neu öffnen“. Im Feld steht das ✕ einer Shell immer, auch ohne Teilung, und heißt „Terminal schließen“. Der Eintrag „Feld schließen“ im ⋯-Menü bleibt, was er ist: Er schließt nur das Feld (bei Teilung), die Shell bleibt als Kachel; Entscheidung 21 nennt nur ✕ und das Kürzel.
+- 2026-12-10, Triage: „Neu öffnen“ vergibt eine neue Nummer und vergisst die alte im Hauptprozess; die neue Shell steht an derselben Stelle im Raster und im selben Feld (auch in der Anordnung hinter dem Raster) und startet im selben Ordner (`startIn` aus „Terminal hier öffnen“, sonst die Wurzel).

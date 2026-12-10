@@ -8,6 +8,7 @@ import { useSessionsStore } from '../../../../../src/renderer/src/stores/session
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useEnvironmentStore } from '../../../../../src/renderer/src/stores/environment'
+import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const shell = (id: string): Content => ({ kind: 'shell', shell: id })
@@ -265,5 +266,143 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
     shells.openNew()
     expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
+  })
+})
+
+describe('Ende und Schließen (terminal/43)', () => {
+  const exit = (code: number) => ({ kind: 'exited' as const, code, beforeOutput: false, killed: false })
+
+  it('`exit` mit Code 0: Kachel und Feld gehen; ohne Teilung zeigt das Fenster wieder das Raster', () => {
+    shells.openNew()
+    shells.exited('1', exit(0))
+    expect(shells.shells).toEqual([])
+    expect(view.layout).toBeUndefined()
+  })
+
+  it('`exit` mit Code 0 in einer Teilung: nur ihr Feld schließt; aus der Anordnung hinter dem Raster fällt sie ebenso', () => {
+    view.dispatch({ type: 'show', content: file('a.md') })
+    shells.openNew()
+    shells.openNew()
+    shells.exited('1', exit(0))
+    expect(contents()).toEqual([file('a.md'), shell('2')])
+    view.park()
+    shells.exited('2', exit(0))
+    expect(shells.shells).toEqual([])
+    view.unpark()
+    expect(contents()).toEqual([file('a.md')])
+  })
+
+  it('ein anderer Code: Kachel und Feld bleiben, mit dem Ende für das Wort', () => {
+    shells.openNew()
+    shells.exited('1', exit(2))
+    expect(shells.byId('1')).toMatchObject({ state: 'ended', end: { kind: 'code', code: 2 } })
+    expect(contents()).toEqual([shell('1')])
+  })
+
+  it('eine offene Shell ohne laufendes Programm schließt ohne Rückfrage: Der Hauptprozess beendet sie, Kachel und Feld gehen', async () => {
+    const api = fakeApi()
+    api.answer(contract.shell.program, () => ({ running: false }))
+    shells.openNew()
+    await shells.close('1')
+    expect(useEditingStore().asking).toBeUndefined()
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(shells.shells).toEqual([])
+    expect(view.layout).toBeUndefined()
+  })
+
+  it('läuft ein Programm, fragt sie mit seinem Namen; ohne Zustimmung bleibt sie', async () => {
+    const api = fakeApi()
+    api.answer(contract.shell.program, () => ({ running: true, command: 'npm run dev' }))
+    shells.openNew()
+    const closing = shells.close('1')
+    const editing = useEditingStore()
+    await vi.waitFor(() => expect(editing.asking).toBeDefined())
+    expect(editing.asking).toMatchObject({
+      message: '„npm run dev“ läuft noch. Schließen?',
+      choices: [
+        { id: 'close', label: 'Terminal schließen' },
+        { id: 'cancel', label: 'Abbrechen' }
+      ],
+      cancelId: 'cancel',
+      defaultId: 'cancel'
+    })
+    // Kein Erklärsatz (Entscheidung 20).
+    expect(editing.asking?.detail).toBeUndefined()
+    // Ein zweiter Klick fragt nicht noch einmal.
+    await shells.close('1')
+    editing.asking!.resolve('cancel')
+    await closing
+    expect(api.shell.close).not.toHaveBeenCalled()
+    expect(shells.byId('1')?.state).toBe('open')
+    expect(contents()).toEqual([shell('1')])
+  })
+
+  it('mit Zustimmung schließt sie; ohne bekannten Namen fragt sie ohne', async () => {
+    const api = fakeApi()
+    api.answer(contract.shell.program, () => ({ running: true }))
+    shells.openNew()
+    const closing = shells.close('1')
+    const editing = useEditingStore()
+    await vi.waitFor(() => expect(editing.asking).toBeDefined())
+    expect(editing.asking?.message).toBe('Ein Programm läuft noch. Schließen?')
+    editing.asking!.resolve('close')
+    await closing
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(shells.shells).toEqual([])
+  })
+
+  it('„Schließen“ einer beendeten Shell fragt nie; der Hauptprozess vergisst sie, nach dem Neuladen kommt sie nicht wieder', async () => {
+    const api = fakeApi()
+    const ask = vi.fn(() => ({ running: true as const }))
+    api.answer(contract.shell.program, ask)
+    shells.openNew()
+    shells.exited('1', exit(1))
+    await shells.close('1')
+    expect(ask).not.toHaveBeenCalled()
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(shells.shells).toEqual([])
+  })
+
+  it('das Kürzel schließt die Shell des Feldes; ein Feld ohne Shell bleibt dem Feld', async () => {
+    const api = fakeApi()
+    api.answer(contract.shell.program, () => ({ running: false }))
+    view.dispatch({ type: 'show', content: file('a.md') })
+    expect(shells.closeIn(view.activePane)).toBe(false)
+    shells.openNew()
+    expect(shells.closeIn(view.activePane)).toBe(true)
+    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    expect(contents()).toEqual([file('a.md')])
+    expect(api.shell.close).toHaveBeenCalledOnce()
+  })
+
+  it('„Neu öffnen“: eine neue Shell im selben Ordner an derselben Stelle im Raster und im selben Feld; die alte vergisst der Hauptprozess', () => {
+    const api = fakeApi()
+    view.dispatch({ type: 'show', content: file('a.md') })
+    shells.openNew('src')
+    shells.openNew()
+    const pane = shells.paneOf('1')
+    shells.exited('1', exit(1))
+    view.activate(view.panes[0]!.id)
+    shells.reopen('1')
+    expect(api.shell.forget).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(shells.shells.map(({ id, state, startIn }) => ({ id, state, startIn }))).toEqual([
+      { id: '3', state: 'open', startIn: 'src' },
+      { id: '2', state: 'open', startIn: undefined }
+    ])
+    expect(contents()).toEqual([file('a.md'), shell('3'), shell('2')])
+    expect(shells.paneOf('3')).toBe(pane)
+    expect(view.activePane).toBe(pane)
+  })
+
+  it('„Neu öffnen“ in der Anordnung hinter dem Raster ersetzt die Shell dort; eine offene öffnet nicht neu', () => {
+    fakeApi()
+    shells.openNew()
+    view.park()
+    shells.reopen('1')
+    expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
+    shells.exited('1', exit(1))
+    shells.reopen('1')
+    expect(shells.shells.map(({ id }) => id)).toEqual(['2'])
+    expect(shells.inArrangement).toEqual(new Set(['2']))
   })
 })

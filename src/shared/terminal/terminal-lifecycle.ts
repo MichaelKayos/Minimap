@@ -240,6 +240,8 @@ export type LifecycleEvent =
   | { readonly type: 'shell-ack'; readonly owner: number; readonly shellId: string; readonly chars: number }
   /** Das Fenster braucht die beendete Shell nicht mehr, etwa weil ihre Kachel schloss. */
   | { readonly type: 'shell-forget'; readonly owner: number; readonly shellId: string }
+  /** Das Fenster schließt die Shell (terminal/43): Eine offene endet wie beim Schließen des Fensters, eine beendete fällt heraus. */
+  | { readonly type: 'shell-close'; readonly owner: number; readonly shellId: string }
 
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
@@ -794,6 +796,19 @@ function shellForget(state: Lifecycle, { owner, shellId }: { owner: number; shel
   return { state: { ...state, shells: without(state.shells, pty) }, effects: [] }
 }
 
+/**
+ * Das Fenster schließt seine Shell (terminal/43), wie beim Schließen des
+ * Fensters (`endShells`): Eine offene endet (`hangup`, nach 3 s `force`), ohne
+ * dass ihr Ende noch jemandem gemeldet wird; eine ohne Fenster verliert ihre
+ * Frist; eine beendete fällt heraus, auch wenn sie gerade erst endete.
+ */
+function shellClose(state: Lifecycle, { owner, shellId }: { owner: number; shellId: string }): LifecycleStep {
+  const pty = liveShell(state, owner, shellId)
+  if (pty === undefined) return same(state)
+  const shell = state.shells[pty]
+  return endShells(same(state), (entry) => entry === shell)
+}
+
 /** Verloren nach dem harten Beenden: Die Shell fällt heraus, ohne Meldung ans Fenster (das es nicht mehr gibt). */
 const finishShell: Finish = (state, pty, ending) => ({
   state: { ...state, shells: without(state.shells, pty) },
@@ -851,7 +866,8 @@ const handlers: Handlers = {
   'shell-write': shellWrite,
   'shell-resize': shellResize,
   'shell-ack': shellAck,
-  'shell-forget': shellForget
+  'shell-forget': shellForget,
+  'shell-close': shellClose
 }
 
 /** Ein Ereignis, und was daraufhin geschieht. */

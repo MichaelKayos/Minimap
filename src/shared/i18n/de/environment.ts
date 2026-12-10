@@ -215,7 +215,23 @@ export const environment = {
     open: 'offen',
     ended: 'beendet',
     connecting: 'Terminal wird verbunden',
-    openNamed: (title: string) => `Terminal öffnen: ${title}`
+    openNamed: (title: string) => `Terminal öffnen: ${title}`,
+    /** Wie die Shell endete (terminal/43, Entscheidung 8): Code und Signal nur, wenn sie selbst endete. */
+    endedCode: (code: number) => `beendet (Code ${code})`,
+    endedSignal: (signal: number) => `beendet (Signal ${signal})`,
+    stopped: 'von Minimap beendet',
+    lost: 'Verbindung verloren',
+    startFailed: 'Start gescheitert'
+  },
+  /** Schließen und „Neu öffnen“ einer Shell (terminal/43). */
+  shellClose: {
+    close: 'Terminal schließen',
+    closeEnded: 'Schließen',
+    reopen: 'Neu öffnen',
+    /** Die Rückfrage, solange in der Shell ein Programm läuft (terminal/49); nur der Titel, kein Erklärsatz. */
+    running: (command: string) => `„${command}“ läuft noch. Schließen?`,
+    runningUnnamed: 'Ein Programm läuft noch. Schließen?',
+    cancel: 'Abbrechen'
   },
   subagents: {
     label: 'Subagents',

@@ -197,7 +197,20 @@ export const environment: EnvironmentMessages = {
     open: 'open',
     ended: 'exited',
     connecting: 'Connecting terminal',
-    openNamed: (title: string) => `Open terminal: ${title}`
+    openNamed: (title: string) => `Open terminal: ${title}`,
+    endedCode: (code) => `exited (code ${code})`,
+    endedSignal: (signal) => `exited (signal ${signal})`,
+    stopped: 'ended by Minimap',
+    lost: 'connection lost',
+    startFailed: 'failed to start'
+  },
+  shellClose: {
+    close: 'Close terminal',
+    closeEnded: 'Close',
+    reopen: 'Reopen',
+    running: (command) => `"${command}" is still running. Close?`,
+    runningUnnamed: 'A program is still running. Close?',
+    cancel: 'Cancel'
   },
   subagents: {
     label: 'Subagents',

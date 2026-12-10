@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { contract } from '../../../../../../src/shared/contract'
 import { nextTick } from 'vue'
 import { mountWithApp } from '../../../../mount'
 import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
@@ -49,7 +50,7 @@ describe('ShellTile (terminal/42)', () => {
 })
 
 describe('ShellPane (terminal/42)', () => {
-  it('Kopfzeile: Terminal-Zeichen, Titel, offen als Wort, Shell und Startordner; ✕ schließt nur das Feld', async () => {
+  it('Kopfzeile: Terminal-Zeichen, Titel, offen als Wort, Shell und Startordner; ✕ heißt „Terminal schließen“', async () => {
     const { wrapper } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p2', current: true } })
     const shells = useShellsStore()
     const view = useViewStore()
@@ -67,7 +68,78 @@ describe('ShellPane (terminal/42)', () => {
     await wrapper.get('.split-session').trigger('click')
     expect(useDragStore().pickerFor).toMatchObject({ pane: 'p2' })
     expect(wrapper.find('.pane-more').exists()).toBe(true)
-    expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
+    expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Terminal schließen')
+    expect(wrapper.find('.reopen').exists()).toBe(false)
     expect((wrapper.vm as unknown as { stage: HTMLElement }).stage.classList.contains('stage')).toBe(true)
+  })
+
+  it('✕ schließt die Shell und damit ihr Feld, auch ohne Teilung (terminal/43, Entscheidung 21)', async () => {
+    const { wrapper, api } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p1', current: true } })
+    api.answer(contract.shell.program, () => ({ running: false }))
+    const shells = useShellsStore()
+    const view = useViewStore()
+    shells.openNew()
+    await nextTick()
+    expect(view.isSplit).toBe(false)
+    await wrapper.get('button.close-pane').trigger('click')
+    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(view.layout).toBeUndefined()
+  })
+
+  it('beendet: Zustand mit Code, vorn „Neu öffnen“ für eine neue Shell im selben Feld (terminal/43)', async () => {
+    const { wrapper, api } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p1', current: true } })
+    const shells = useShellsStore()
+    const view = useViewStore()
+    shells.openNew()
+    shells.exited('1', { kind: 'exited', code: 1, beforeOutput: false, killed: false })
+    await nextTick()
+    expect(wrapper.get('.state-word').text()).toBe('beendet (Code 1)')
+    await wrapper.get('.reopen').trigger('click')
+    expect(api.shell.forget).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(view.contentOf(view.activePane)).toEqual({ kind: 'shell', shell: '2' })
+  })
+})
+
+describe('ShellTile: Ende und Schließen (terminal/43)', () => {
+  it('offen: ✕ „Terminal schließen“, ohne „Schließen“ und „Neu öffnen“', async () => {
+    const { wrapper, api } = mountWithApp(ShellTile, { props: { shell: entry } })
+    api.answer(contract.shell.program, () => ({ running: false }))
+    const shells = useShellsStore()
+    shells.shells = [entry]
+    expect(wrapper.get('.close-shell').attributes('aria-label')).toBe('Terminal schließen')
+    expect(wrapper.find('.ended-actions').exists()).toBe(false)
+    await wrapper.get('.close-shell').trigger('click')
+    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+  })
+
+  it('beendet: das Ende als Wort, „Schließen“ und „Neu öffnen“; ein Klick darauf öffnet die Kachel nicht', async () => {
+    const ended: ShellEntry = { ...entry, state: 'ended', end: { kind: 'signal', signal: 9 } }
+    const { wrapper, api } = mountWithApp(ShellTile, { props: { shell: ended } })
+    const shells = useShellsStore()
+    const view = useViewStore()
+    // Wie im Fenster: Die Nummer vergab der Store, die Shell steht in keinem Feld.
+    shells.openNew()
+    view.dispatch({ type: 'leave' })
+    shells.exited('1', { kind: 'exited', code: 0, signal: 9, beforeOutput: false, killed: false })
+    expect(wrapper.get('.state-word').text()).toBe('beendet (Signal 9)')
+    expect(wrapper.findAll('.ended-actions button').map((one) => one.text())).toEqual(['Schließen', 'Neu öffnen'])
+    await wrapper.get('.reopen').trigger('click')
+    expect(api.shell.forget).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
+    expect(shells.shells.map(({ id, state }) => ({ id, state }))).toEqual([{ id: '2', state: 'open' }])
+    expect(view.layout).toBeUndefined()
+  })
+
+  it('„Schließen“ einer beendeten Kachel fragt nicht und vergisst sie', async () => {
+    const ended: ShellEntry = { ...entry, state: 'ended', end: { kind: 'lost' } }
+    const { wrapper, api } = mountWithApp(ShellTile, { props: { shell: ended } })
+    const shells = useShellsStore()
+    shells.shells = [ended]
+    expect(wrapper.get('.state-word').text()).toBe('Verbindung verloren')
+    await wrapper.get('.close-ended').trigger('click')
+    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    expect(api.shell.program).not.toHaveBeenCalled()
+    expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
   })
 })

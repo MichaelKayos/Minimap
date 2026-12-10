@@ -53,6 +53,7 @@ import { useOverlaysStore } from '../../stores/overlays'
 import { useLayoutMemoryStore } from '../../stores/layout-memory'
 import type { GoCommand } from '../../../../shared/contract/go'
 import { planGo, type PaneAction } from '../../shell/go-commands'
+import { shellOf } from '../../shell/main-view'
 import { useViewHistory } from '../../composables/use-view-history'
 import { useWindowKey } from '../../composables/use-window-key'
 import ArchiveList from '../sessions/ArchiveList.vue'
@@ -358,6 +359,7 @@ function goTo(command: GoCommand): void {
     covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
     hasLayout: !!mainView.layout,
     multiplePanes: mainView.isSplit,
+    shellPane: shellOf(mainView.active?.content) !== undefined,
     sessions: tiles.value.map(({ session }) => session),
     currentId: activeContextSessionId.value,
     canOpen
@@ -380,6 +382,9 @@ function goTo(command: GoCommand): void {
       return
     case 'notice':
       showGoNotice(plan.notice)
+      return
+    case 'closeShell':
+      shells.closeIn(mainView.activePane)
       return
     case 'pane':
       goInPane(plan.action)
