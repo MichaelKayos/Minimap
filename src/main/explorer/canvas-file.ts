@@ -1,4 +1,5 @@
 /** Liest und schreibt die Datei einer Canvas. */
+import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import { fileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
@@ -13,10 +14,9 @@ const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
  */
 export async function readCanvas(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: unknown
+  environmentPath: AbsolutePath,
+  entry: EntryPath
 ): Promise<CanvasState> {
-  if (typeof entry !== 'string') return missing
   const read = await files.readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
   if ('text' in read) return { kind: 'text', text: read.text, hash: read.version }
   switch (read.reason) {
@@ -50,13 +50,12 @@ const DIFFERENT: readonly FileReason[] = ['changed', 'exists', 'too-large', 'not
  */
 export async function saveCanvas(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: unknown,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   baseHash: string,
   text: string,
   create: boolean
 ): Promise<CanvasSaveResult> {
-  if (typeof entry !== 'string') return { kind: 'failed', ...fileProblem('missing', '') }
   const result = await files.update(environmentPath, entry, () => text, {
     expect: { version: baseHash },
     create,
@@ -79,14 +78,14 @@ export async function saveCanvas(
  */
 export async function vaultRootOf(
   files: EnvironmentFiles,
-  environmentPath: string,
-  canvasEntry: string
-): Promise<string> {
+  environmentPath: AbsolutePath,
+  canvasEntry: EntryPath
+): Promise<EntryPath> {
   const parts = canvasEntry.split(/[\\/]/).filter((part) => part && part !== '.')
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {
     const folder = parts.slice(0, depth)
-    if ((await files.kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
+    if ((await files.kind(environmentPath, entryPath(...folder, '.obsidian'))) === 'folder') return entryPath(...folder)
   }
-  return ''
+  return entryPath()
 }

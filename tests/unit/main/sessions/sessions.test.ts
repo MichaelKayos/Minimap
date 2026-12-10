@@ -2,6 +2,7 @@
  * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import type { SessionList } from '@src/shared/session'
@@ -62,7 +63,7 @@ it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antwo
   const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
 
   await sessions.pushNow()
-  const answered = await sessions.environmentList(environment.path)
+  const answered = await sessions.environmentList(absolutePath(environment.path))
   await sessions.pushNow()
   sessions.dispose()
 

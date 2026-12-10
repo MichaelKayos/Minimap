@@ -3,9 +3,10 @@
  * (.scratch/workflow-board/issues/02-markdown-tracker-einlesen.md). Gelesen wird
  * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
  */
+import { type AbsolutePath, entryPath, type EntryPath } from '../../shared/brands'
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
-import { joinPath, relativePath } from '../../shared/workflow/paths'
+import { relativePath } from '../../shared/workflow/paths'
 import { featureShape, visibleEntries } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
 
@@ -44,8 +45,8 @@ interface Remembering {
 /** Der Text eines Eintrags und seine Version, wenn er eine normale Datei aus UTF-8 bis `MAX_TICKET_BYTES` ist. */
 async function readEntryText(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string
+  environmentPath: AbsolutePath,
+  entry: EntryPath
 ): Promise<TextVersion | undefined> {
   const read = await files.readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
   return 'text' in read ? read : undefined
@@ -58,9 +59,9 @@ async function readEntryText(
  */
 export async function checkRoot(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string
-): Promise<{ root: string } | { problem: RootProblem }> {
+): Promise<{ root: EntryPath } | { problem: RootProblem }> {
   const relative = relativePath(root)
   if (relative === undefined) return { problem: 'invalid' }
   const kind = await files.kind(environmentPath, relative)
@@ -86,7 +87,7 @@ export async function checkRoot(
 /** Der Basisordner auf der Platte, für den Wächter, oder warum es ihn nicht gibt (`checkRoot`). */
 export async function resolveRoot(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string
 ): Promise<{ path: string } | { problem: RootProblem }> {
   const checked = await checkRoot(files, environmentPath, root)
@@ -98,8 +99,8 @@ export async function resolveRoot(
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge, mit den Stempeln der Dateien (ein Auflösen des Ordners). */
 async function entriesOf(
   files: EnvironmentFiles,
-  environmentPath: string,
-  folder: string
+  environmentPath: AbsolutePath,
+  folder: EntryPath
 ): Promise<{ folders: string[]; files: string[]; stamps: ReadonlyMap<string, string> } | undefined> {
   const entries = await files.list(environmentPath, folder, { stamps: true })
   if (!Array.isArray(entries)) return undefined
@@ -111,13 +112,13 @@ async function entriesOf(
 /** Liest ein Feature in `snapshot`. Ein Ordner ohne `spec.md`, `map.md` und `issues/` ist keines. */
 async function readFeature(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   root: string,
   id: string,
   snapshot: WorkflowSnapshot,
   memo: Remembering
 ): Promise<void> {
-  const folder = joinPath(root, id)
+  const folder = entryPath(root, id)
   const contents = await featureContents(files, environmentPath, folder)
   if (!contents) return
   const { entries, hasSpec, hasMap, issueEntries } = contents
@@ -140,13 +141,13 @@ type Entries = NonNullable<Awaited<ReturnType<typeof entriesOf>>>
 /** Was im Feature-Ordner liegt; `undefined`, wenn er kein Feature ist (ohne `spec.md`, `map.md` und `issues/`) oder sich nicht lesen lässt. */
 async function featureContents(
   files: EnvironmentFiles,
-  environmentPath: string,
-  folder: string
+  environmentPath: AbsolutePath,
+  folder: EntryPath
 ): Promise<{ entries: Entries; hasSpec: boolean; hasMap: boolean; issueEntries: Entries | undefined } | undefined> {
   const entries = await entriesOf(files, environmentPath, folder)
   if (!entries) return undefined
   const issueEntries = entries.folders.includes('issues')
-    ? await entriesOf(files, environmentPath, joinPath(folder, 'issues'))
+    ? await entriesOf(files, environmentPath, entryPath(folder, 'issues'))
     : undefined
   const shape = featureShape(entries, issueEntries)
   return shape && { entries, hasSpec: shape.hasSpec, hasMap: shape.hasMap, issueEntries }
@@ -155,13 +156,13 @@ async function featureContents(
 /** Der Text von `spec.md`, aus dem Gedächtnis bei gleichem Stempel; ist sie nicht lesbar, steht sie in `snapshot.unreadable`. */
 async function readSpec(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   folder: string,
   stamps: ReadonlyMap<string, string>,
   snapshot: WorkflowSnapshot,
   { before, after }: Remembering
 ): Promise<TextVersion | undefined> {
-  const path = joinPath(folder, 'spec.md')
+  const path = entryPath(folder, 'spec.md')
   const stamp = stamps.get('spec.md')
   const known = before.specs.get(path)
   const spec =
@@ -174,7 +175,7 @@ async function readSpec(
 /** Liest die Tickets in `issues/`, je `PARALLEL_READS` zugleich, in `snapshot`; unlesbare stehen mit Pfad in `unreadable`. */
 async function readTickets(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   folder: string,
   issueEntries: Entries | undefined,
   snapshot: WorkflowSnapshot,
@@ -187,7 +188,7 @@ async function readTickets(
     tickets.push(
       ...(await Promise.all(
         issueFiles.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
-          const path = joinPath(folder, 'issues', name)
+          const path = entryPath(folder, 'issues', name)
           const stamp = stamps.get(name)
           const known = before.tickets.get(path)
           if (stamp !== undefined && known?.stamp === stamp) {
@@ -210,7 +211,11 @@ async function readTickets(
 }
 
 /** Liest alle Features unter `root` mit ihren Tickets (`createWorkflowReader`). */
-export type ReadWorkflow = (files: EnvironmentFiles, environmentPath: string, root: string) => Promise<WorkflowSnapshot>
+export type ReadWorkflow = (
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  root: string
+) => Promise<WorkflowSnapshot>
 
 /**
  * Das Lesen des Boards mit seinem Gedächtnis (workflow-board/54). Das Gedächtnis gehört zu dem Leser, den der

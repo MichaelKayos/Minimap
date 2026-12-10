@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, open, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,11 +12,11 @@ const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]
 const ticket = '.scratch/a/issues/01-bug.md'
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 let outside: string
 beforeAll(async () => {
   temp = await realpath(await mkdtemp(join(tmpdir(), 'minimap-images-')))
-  environment = join(temp, 'projekt')
+  environment = absolutePath(join(temp, 'projekt'))
   outside = join(temp, 'draussen')
   await mkdir(outside)
   await writeFile(join(outside, 'geheim.png'), Uint8Array.from(PNG))

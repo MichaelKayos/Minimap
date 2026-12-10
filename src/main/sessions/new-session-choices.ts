@@ -1,4 +1,5 @@
 /** Merkt sich in einer JSON-Datei je Umgebung die Wahl aus dem Dialog. */
+import type { AbsolutePath } from '../../shared/brands'
 import * as v from 'valibot'
 import { efforts, models, permissionModes, type NewSessionChoices } from '../../shared/new-session'
 import { resolveFolder } from '../environment'
@@ -23,7 +24,7 @@ export function toChoices(value: unknown): NewSessionChoices {
 }
 
 /** Ohne gemerkten Eintrag steht überall „Standard“. */
-export function rememberedChoices(data: AppData, environmentPath: string): NewSessionChoices {
+export function rememberedChoices(data: AppData, environmentPath: AbsolutePath): NewSessionChoices {
   const choices = toChoices(readAll(data)[environmentPath])
   // Auch beim Lesen: Die Datei lässt sich von Hand ändern.
   return choices.permissionMode === 'bypassPermissions' ? { ...choices, permissionMode: undefined } : choices
@@ -33,7 +34,7 @@ export function rememberedChoices(data: AppData, environmentPath: string): NewSe
  * `bypassPermissions` gilt nur für den einen Start. Gemerkt bleibt dann der
  * Modus von vorher, sonst fiele der Schnellstart auf „Standard“ zurück.
  */
-export function rememberChoices(data: AppData, environmentPath: string, choices: NewSessionChoices): void {
+export function rememberChoices(data: AppData, environmentPath: AbsolutePath, choices: NewSessionChoices): void {
   const next = toChoices(choices)
   if (next.permissionMode === 'bypassPermissions') {
     next.permissionMode = rememberedChoices(data, environmentPath).permissionMode
@@ -42,7 +43,7 @@ export function rememberChoices(data: AppData, environmentPath: string, choices:
 }
 
 /** „Zurücksetzen“ im Dialog: Ab jetzt gilt überall wieder „Standard“ (U10). */
-export function forgetChoices(data: AppData, environmentPath: string): void {
+export function forgetChoices(data: AppData, environmentPath: AbsolutePath): void {
   if (!(environmentPath in readAll(data))) return
   data.setKey(APP_FILES.newSession, environmentPath, undefined)
 }
@@ -54,7 +55,7 @@ export function forgetChoices(data: AppData, environmentPath: string): void {
 export async function startChoices(
   data: AppData,
   files: EnvironmentFiles,
-  environmentPath: string
+  environmentPath: AbsolutePath
 ): Promise<NewSessionChoices> {
   const choices = rememberedChoices(data, environmentPath)
   const folderExists = await resolveFolder(files, environmentPath, choices.folder)

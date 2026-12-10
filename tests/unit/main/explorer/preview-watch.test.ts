@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath, entryPath, type EntryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,12 +10,12 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import { createPreviewWatch, watchPreview } from '@src/main/explorer/preview-watch'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
-let environment: string
+let environment: AbsolutePath
 let seen: FilePreview[]
 let close: (() => void) | undefined
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-watch-'))))
   seen = []
   close = undefined
 })
@@ -30,7 +31,7 @@ const scopes = createWindowScopes(vi.fn())
 const { showPreview } = createPreviewWatch()
 const log = { error: vi.fn(), info: vi.fn() }
 
-function watch(path: string): void {
+function watch(path: EntryPath): void {
   close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
 }
 
@@ -62,7 +63,7 @@ async function replace(from: string, to: string): Promise<void> {
 describe('watchPreview', () => {
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
-    watch('a.txt')
+    watch(entryPath('a.txt'))
     await shows('eins')
     await pause()
     expect(seen).toHaveLength(1)
@@ -76,7 +77,7 @@ describe('watchPreview', () => {
     const folder = join(environment, 'docs')
     await mkdir(folder)
     await writeFile(join(folder, 'a.txt'), 'alt')
-    watch('docs/a.txt')
+    watch(entryPath('docs/a.txt'))
     await shows('alt')
 
     // So speichern viele Editoren.
@@ -97,7 +98,7 @@ describe('watchPreview', () => {
     if (!(await tryFileSymlink(join(environment, 'eins.txt'), join(environment, 'verweis')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    watch('verweis')
+    watch(entryPath('verweis'))
     await shows('eins')
     await rm(join(environment, 'verweis'))
     await symlink(join(environment, 'zwei.txt'), join(environment, 'verweis'))
@@ -114,7 +115,7 @@ describe('watchPreview', () => {
       if (!(await tryFileSymlink(join(away, 'ziel'), join(environment, 'verweis')))) {
         skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
       }
-      watch('verweis')
+      watch(entryPath('verweis'))
       await shows('outside')
       await rm(join(away, 'ziel'))
       await shows('missing')
@@ -127,7 +128,7 @@ describe('watchPreview', () => {
 
   it('meldet nach dem Schließen nichts mehr', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
-    watch('a.txt')
+    watch(entryPath('a.txt'))
     await shows('eins')
     close?.()
     await writeFile(join(environment, 'a.txt'), 'zwei')
@@ -141,7 +142,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -161,8 +162,8 @@ describe('showPreview', () => {
       send.mock.calls
         .filter(([, update]) => (update as { path: string }).path === path)
         .map(([, update]) => (update as { slot: string }).slot)
-    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, scopes.scopeOf, log)
-    showPreview(environmentFiles, environment, 'p7', 'b.txt', contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p1', entryPath('a.txt'), contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'p7', entryPath('b.txt'), contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(slotsOf('a.txt')).toEqual(['p1'])
     expect(slotsOf('b.txt')).toEqual(['p7'])

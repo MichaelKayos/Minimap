@@ -4,6 +4,7 @@
  * außen (`followWorkflow`, technik/165). Die Routen (`ipc/routes/workflow.ts`)
  * reichen nur weiter; die Zuhörer baut der Zusammenbau (`app/compose.ts`).
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { workflow } from '../../shared/contract/workflow'
 import { processLanguage } from '../../shared/i18n/current'
 import type { WorkflowConfigState } from '../../shared/workflow/model'
@@ -44,11 +45,11 @@ export const localTemplatesFolder = (parts: Pick<FollowParts, 'appFiles'>): stri
 /** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
 export const workflowState = (
   parts: Pick<FollowParts, 'appData' | 'files'>,
-  environmentPath: string
+  environmentPath: AbsolutePath
 ): Promise<WorkflowConfigState> => workflowConfigState(parts.appData, parts.files, environmentPath, processLanguage())
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
-async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: string): Promise<void> {
+async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: AbsolutePath): Promise<void> {
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
   publish(contents, workflow.templatesChanged, lists)
 }
@@ -57,7 +58,7 @@ async function publishTemplatesTo(parts: FollowParts, contents: Page, environmen
  * Nach einem eigenen Schreiben: Lokale Vorlagen gelten in allen Fenstern,
  * die aus dem Repository nur in den Fenstern dieser Umgebung.
  */
-export function publishTemplates(parts: PublishParts, origin: TemplateFileOrigin, environmentPath: string): void {
+export function publishTemplates(parts: PublishParts, origin: TemplateFileOrigin, environmentPath: AbsolutePath): void {
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
     if (origin === 'local' || environment.path === environmentPath) {
       void publishTemplatesTo(parts, contents, environment.path).catch((error: unknown) =>
@@ -70,7 +71,7 @@ export function publishTemplates(parts: PublishParts, origin: TemplateFileOrigin
 function publishConfigTo(
   parts: FollowParts,
   contents: Page,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   state: WorkflowConfigState
 ): void {
   if (contents.isDestroyed()) return
@@ -79,7 +80,7 @@ function publishConfigTo(
 }
 
 /** Alle Fenster der Umgebung bekommen den neuen Stand und lesen vom Basisordner darin. */
-export function publishConfig(parts: PublishParts, environmentPath: string, state: WorkflowConfigState): void {
+export function publishConfig(parts: PublishParts, environmentPath: AbsolutePath, state: WorkflowConfigState): void {
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
     if (environment.path !== environmentPath) continue
     publishConfigTo(parts, contents, environmentPath, state)
@@ -89,7 +90,7 @@ export function publishConfig(parts: PublishParts, environmentPath: string, stat
 /** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
 export function publishLinks(
   parts: Pick<PublishParts, 'registry'>,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   links: ReturnType<typeof pendingLinks>
 ): void {
   for (const { environment, page: contents } of parts.registry.environmentPages()) {

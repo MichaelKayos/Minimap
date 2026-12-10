@@ -10,6 +10,7 @@
  * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab;
  * solange sie sich nicht ändert, seltener (`poll`, technik/167).
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
@@ -30,7 +31,11 @@ const CHECK_MS = 500
  * Ändert sich, sobald sich ändert, was die Vorschau zeigt: der Stand der Datei
  * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
  */
-export async function stateOf(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<string> {
+export async function stateOf(
+  files: EnvironmentFiles,
+  environmentPath: AbsolutePath,
+  entry: EntryPath
+): Promise<string> {
   const found = await files.stat(environmentPath, entry)
   return 'reason' in found ? found.reason : found.stamp
 }
@@ -42,8 +47,8 @@ export async function stateOf(files: EnvironmentFiles, environmentPath: string, 
  */
 export function watchPreview(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   show: (preview: FilePreview) => void,
   log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
@@ -96,9 +101,9 @@ export function createPreviewWatch() {
    */
   function showPreview(
     files: EnvironmentFiles,
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     slot: PaneId,
-    entry: string | undefined,
+    entry: EntryPath | undefined,
     contents: Page,
     scopeOf: ScopeOf,
     log: Pick<Logger, 'error'>

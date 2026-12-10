@@ -3,6 +3,8 @@
  * Umbenennen und die Terminals laufen wie in der App, nur die Ports sind
  * Attrappen (sessions/48). Jeder Fall nennt, wer gerade Zugang zur Session hat.
  */
+import type { OpenEnvironment } from '@src/main/ports/window-registry'
+import { absolutePath } from '@src/shared/brands'
 import { describe, expect, it, vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
 import type { AttachSessionResult } from '@src/shared/terminal'
@@ -20,7 +22,7 @@ import { renameSession } from '@src/main/rename'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
 
-const ENVIRONMENT = '/umgebung'
+const ENVIRONMENT = absolutePath('/umgebung')
 
 /** Die Ergebnisse von `terminal.attach` (sessions/50: Fehler als Ergebnis, nicht als Ausnahme). */
 const attached: AttachSessionResult = { ok: true, attached: true }
@@ -61,10 +63,8 @@ function world() {
   const scopes = createWindowScopes(vi.fn())
   const ptys = fakePtyPort()
   const log = { error: vi.fn(), info: vi.fn() }
-  const environmentOf = vi.fn<(page: { id: number }) => { path: string; name: string } | null>(() => ({
-    path: ENVIRONMENT,
-    name: 'umgebung'
-  }))
+  const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
+  const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
   const focusPage = vi.fn<(pageId: number) => void>()
   const registry = { environmentOf, focusPage }
   const sessions = {
@@ -318,7 +318,7 @@ describe('Start in einem anderen Fenster (sessions/46)', () => {
   it('wartet auch auf einen Start in einem Unterordner der Umgebung', async () => {
     const app = world()
     app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const start = app.start(window(), `${ENVIRONMENT}/unter`)
+    const start = app.start(window(), absolutePath(`${ENVIRONMENT}/unter`))
     const waiting = app.attach(session('alt'), window())
     await settle()
     expect(app.sessions.listedNow).not.toHaveBeenCalled()
@@ -329,7 +329,7 @@ describe('Start in einem anderen Fenster (sessions/46)', () => {
   it('wartet nicht auf einen Start in einer fremden Umgebung', async () => {
     const app = world()
     app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const start = app.start(window(), '/anderswo')
+    const start = app.start(window(), absolutePath('/anderswo'))
     expect(await app.attach(session('hier'), window())).toEqual(attached)
     await start.finish(session('dort'), 'dort')
   })

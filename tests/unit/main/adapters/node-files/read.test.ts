@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -6,11 +7,11 @@ import { tryFileSymlink } from '@tests/file-symlink'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { readBytesAt, STAMP_SETTLE_MS } from '@src/main/adapters/node-files/read'
 
-let root: string
-const at = (...parts: string[]): string => join(root, ...parts)
+let root: AbsolutePath
+const at = (...parts: string[]): AbsolutePath => absolutePath(join(root, ...parts))
 
 beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-read-')))
+  root = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-read-'))))
   await mkdir(at('ordner', 'tief'), { recursive: true })
   await writeFile(at('text.md'), '﻿Hallo\n')
   await writeFile(at('binaer'), Buffer.from([0x41, 0, 0x42]))
@@ -40,18 +41,21 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
   })
 
   it('liest Bytes eines Eintrags der Umgebung, mit `version` nur für die ganze Datei (technik/111)', async () => {
-    expect(await files.readBytes(root, 'text.md', 100)).toMatchObject({ size: 9, version: expect.any(String) })
-    expect(await files.readBytes(root, 'text.md', 100, { mode: 'start' })).toMatchObject({
+    expect(await files.readBytes(root, entryPath('text.md'), 100)).toMatchObject({
       size: 9,
       version: expect.any(String)
     })
-    const start = await files.readBytes(root, 'gross', 10, { mode: 'start' })
+    expect(await files.readBytes(root, entryPath('text.md'), 100, { mode: 'start' })).toMatchObject({
+      size: 9,
+      version: expect.any(String)
+    })
+    const start = await files.readBytes(root, entryPath('gross'), 10, { mode: 'start' })
     expect(start).toMatchObject({ size: 2048, version: undefined })
     expect('data' in start && start.data.length).toBe(10)
-    expect(await files.readBytes(root, 'gross', 1024)).toEqual({ reason: 'too-large' })
-    expect(await files.readBytes(root, 'fehlt', 1024)).toEqual({ reason: 'missing' })
-    expect(await files.readBytes(root, 'ordner', 1024)).toEqual({ reason: 'not-a-file' })
-    expect(await files.readBytes(root, '../x', 1024)).toEqual({ reason: 'outside' })
+    expect(await files.readBytes(root, entryPath('gross'), 1024)).toEqual({ reason: 'too-large' })
+    expect(await files.readBytes(root, entryPath('fehlt'), 1024)).toEqual({ reason: 'missing' })
+    expect(await files.readBytes(root, entryPath('ordner'), 1024)).toEqual({ reason: 'not-a-file' })
+    expect(await files.readBytes(root, entryPath('../x'), 1024)).toEqual({ reason: 'outside' })
   })
 
   it('liest Text in UTF-8 mit BOM, sonst nichts', async () => {
@@ -81,16 +85,16 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     await writeFile(at('liste', 'a.md'), 'a')
     await mkdir(at('liste', 'b'))
     await symlink(at('ordner'), at('liste', 'c'), process.platform === 'win32' ? 'junction' : 'dir')
-    const entries = await files.list(root, 'liste')
+    const entries = await files.list(root, entryPath('liste'))
     expect(Array.isArray(entries) && entries.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'a.md', kind: 'file' },
       { name: 'b', kind: 'folder' },
       { name: 'c', kind: 'link' }
     ])
-    expect(await files.list(root, 'fehlt')).toEqual({ reason: 'missing' })
+    expect(await files.list(root, entryPath('fehlt'))).toEqual({ reason: 'missing' })
     // `''` ist die Umgebung selbst.
-    expect(Array.isArray(await files.list(root, ''))).toBe(true)
-    expect(await files.list(root, 'text.md')).toEqual({ reason: 'not-a-file' })
+    expect(Array.isArray(await files.list(root, entryPath('')))).toBe(true)
+    expect(await files.list(root, entryPath('text.md'))).toEqual({ reason: 'not-a-file' })
   })
 
   it('gibt mit `stamps` jeder ruhigen Datei einen Stempel, der sich mit jeder Änderung ändert (workflow-board/54)', async () => {
@@ -98,7 +102,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     await writeFile(at('stempel', 'a.md'), 'eins')
     await mkdir(at('stempel', 'unter'))
     const stamps = async (): Promise<Record<string, string | undefined>> => {
-      const entries = await files.list(root, 'stempel', { stamps: true })
+      const entries = await files.list(root, entryPath('stempel'), { stamps: true })
       return Object.fromEntries((Array.isArray(entries) ? entries : []).map(({ name, stamp }) => [name, stamp]))
     }
     // Eben erst geändert: Der Stempel trägt nicht, die Zeitstempel der Dateisysteme sind grob.
@@ -111,7 +115,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
       expect(first['unter']).toBeUndefined()
       expect((await stamps())['a.md']).toBe(first['a.md'])
       // Ohne `stamps` kein Stempel.
-      expect(await files.list(root, 'stempel')).not.toContainEqual(
+      expect(await files.list(root, entryPath('stempel'))).not.toContainEqual(
         expect.objectContaining({ stamp: expect.anything() })
       )
 
@@ -132,7 +136,7 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     await symlink(at('ordner'), at('verweise', 'innen'), type)
     await symlink(join(root, '..', `${basename(root)}-draussen`), at('verweise', 'aussen'), type)
     await symlink(at('fehlt-auch'), at('verweise', 'leer'), type)
-    const entries = await files.list(root, 'verweise', { links: true })
+    const entries = await files.list(root, entryPath('verweise'), { links: true })
     expect(Array.isArray(entries) && entries.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'aussen', kind: 'link', link: { kind: 'folder', where: 'outside' } },
       { name: 'innen', kind: 'link', link: { kind: 'folder', where: 'inside' } },
@@ -143,41 +147,41 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
 
   it('nennt Art, Kennzeichen, Stand und Rechte eines Eintrags (technik/111)', async () => {
     await writeFile(at('stand.md'), 'eins')
-    const before = await files.stat(root, 'stand.md')
+    const before = await files.stat(root, entryPath('stand.md'))
     expect(before).toMatchObject({ kind: 'file', executable: false, writable: true })
     await writeFile(at('stand.md'), 'zwei!')
-    const after = await files.stat(root, 'stand.md')
+    const after = await files.stat(root, entryPath('stand.md'))
     expect('identity' in after && 'identity' in before && after.identity === before.identity).toBe(true)
     expect('stamp' in after && 'stamp' in before && after.stamp !== before.stamp).toBe(true)
-    expect(await files.stat(root, '')).toMatchObject({ kind: 'folder' })
-    expect(await files.stat(root, 'fehlt')).toEqual({ reason: 'missing' })
-    expect(await files.stat(root, '../x')).toEqual({ reason: 'outside' })
+    expect(await files.stat(root, entryPath(''))).toMatchObject({ kind: 'folder' })
+    expect(await files.stat(root, entryPath('fehlt'))).toEqual({ reason: 'missing' })
+    expect(await files.stat(root, entryPath('../x'))).toEqual({ reason: 'outside' })
   })
 
   it('löscht mit `recursive` einen Ordner und folgt Verweisen darin nicht (technik/111)', async () => {
     await mkdir(at('weg', 'tief'), { recursive: true })
     await writeFile(at('weg', 'tief', 'a.md'), 'a')
     await symlink(at('ordner'), at('weg', 'zum-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await files.remove(root, 'weg')).toMatchObject({ reason: expect.any(String) })
-    expect(await files.remove(root, 'weg', { recursive: true })).toBe('removed')
-    expect(await files.kind(root, 'weg')).toEqual({ reason: 'missing' })
-    expect(await files.kind(root, 'ordner/tief')).toBe('folder')
-    expect(await files.remove(root, 'weg', { recursive: true })).toEqual({ reason: 'missing' })
-    expect(await files.remove(root, '', { recursive: true })).toEqual({ reason: 'outside' })
+    expect(await files.remove(root, entryPath('weg'))).toMatchObject({ reason: expect.any(String) })
+    expect(await files.remove(root, entryPath('weg'), { recursive: true })).toBe('removed')
+    expect(await files.kind(root, entryPath('weg'))).toEqual({ reason: 'missing' })
+    expect(await files.kind(root, entryPath('ordner/tief'))).toBe('folder')
+    expect(await files.remove(root, entryPath('weg'), { recursive: true })).toEqual({ reason: 'missing' })
+    expect(await files.remove(root, entryPath(''), { recursive: true })).toEqual({ reason: 'outside' })
   })
 
   it('entfernt einen Verweis auf einen Ordner nur als Verweis (technik/111)', async () => {
     await symlink(at('ordner'), at('nur-verweis'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await files.remove(root, 'nur-verweis', { recursive: true })).toBe('removed')
-    expect(await files.kind(root, 'ordner/tief')).toBe('folder')
+    expect(await files.remove(root, entryPath('nur-verweis'), { recursive: true })).toBe('removed')
+    expect(await files.kind(root, entryPath('ordner/tief'))).toBe('folder')
   })
 
   it('prüft, ob sich ein Eintrag bewegen lässt, und lässt ihn, wie er war (technik/111)', async () => {
     await mkdir(at('beweglich'))
-    expect(await files.probeMove(root, 'beweglich')).toBe('movable')
-    expect(await files.kind(root, 'beweglich')).toBe('folder')
-    expect(await files.probeMove(root, 'fehlt')).toEqual({ reason: 'missing' })
-    expect(await files.probeMove(root, '')).toEqual({ reason: 'outside' })
+    expect(await files.probeMove(root, entryPath('beweglich'))).toBe('movable')
+    expect(await files.kind(root, entryPath('beweglich'))).toBe('folder')
+    expect(await files.probeMove(root, entryPath('fehlt'))).toEqual({ reason: 'missing' })
+    expect(await files.probeMove(root, entryPath(''))).toEqual({ reason: 'outside' })
   })
 
   it('erkennt Ordner außerhalb der Umgebung (`folderAt`)', async () => {
@@ -188,20 +192,22 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
 
   it('beschreibt, was es an einem Pfad gibt', async () => {
     await symlink(at('ordner'), at('zum-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await files.kind(root, 'ordner')).toBe('folder')
-    expect(await files.kind(root, 'zum-ordner')).toBe('folder')
-    expect(await files.kind(root, 'zum-ordner', { follow: false })).toBe('link')
-    expect(await files.kind(root, 'text.md')).toBe('file')
-    expect(await files.kind(root, 'fehlt')).toEqual({ reason: 'missing' })
-    expect(await files.kind(root, 'text.md/x')).toEqual({ reason: 'missing' })
-    expect(await files.kind(root, '../x')).toEqual({ reason: 'outside' })
+    expect(await files.kind(root, entryPath('ordner'))).toBe('folder')
+    expect(await files.kind(root, entryPath('zum-ordner'))).toBe('folder')
+    expect(await files.kind(root, entryPath('zum-ordner'), { follow: false })).toBe('link')
+    expect(await files.kind(root, entryPath('text.md'))).toBe('file')
+    expect(await files.kind(root, entryPath('fehlt'))).toEqual({ reason: 'missing' })
+    expect(await files.kind(root, entryPath('text.md/x'))).toEqual({ reason: 'missing' })
+    expect(await files.kind(root, entryPath('../x'))).toEqual({ reason: 'outside' })
   })
 
   it('legt mit `parents` auch fehlende Ordner darüber an', async () => {
-    expect(await files.makeFolder(root, 'neu/a/b', { parents: true })).toBe('created')
-    expect(await files.makeFolder(root, 'neu/a/b', { parents: true })).toBe('exists')
-    expect(await files.kind(root, 'neu/a/b')).toBe('folder')
-    expect(await files.makeFolder(root, 'text.md', { parents: true })).toMatchObject({ reason: expect.any(String) })
-    expect(await files.makeFolder(root, '../neu', { parents: true })).toEqual({ reason: 'outside' })
+    expect(await files.makeFolder(root, entryPath('neu/a/b'), { parents: true })).toBe('created')
+    expect(await files.makeFolder(root, entryPath('neu/a/b'), { parents: true })).toBe('exists')
+    expect(await files.kind(root, entryPath('neu/a/b'))).toBe('folder')
+    expect(await files.makeFolder(root, entryPath('text.md'), { parents: true })).toMatchObject({
+      reason: expect.any(String)
+    })
+    expect(await files.makeFolder(root, entryPath('../neu'), { parents: true })).toEqual({ reason: 'outside' })
   })
 })

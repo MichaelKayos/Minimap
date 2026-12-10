@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitUsable, readCheckout, watchCheckout } from '@src/main/git/checkout-watch'
@@ -79,7 +80,7 @@ describe('watchCheckout', () => {
     let status = CLEAN
     const seen: (CheckoutStatus | null)[] = []
     const watch = watchCheckout(
-      '/repo',
+      absolutePath('/repo'),
       (now) => seen.push(now),
       {
         cli: fakeGitCli({ version: VERSION, status: () => status }),
@@ -101,7 +102,7 @@ describe('watchCheckout', () => {
   it('ohne nutzbares git einmal nichts, danach kein Aufruf', async () => {
     const cli = fakeGitCli({ status: CLEAN })
     const seen: (CheckoutStatus | null)[] = []
-    close = watchCheckout('/repo', (now) => seen.push(now), { cli, files: repo }, 10).close
+    close = watchCheckout(absolutePath('/repo'), (now) => seen.push(now), { cli, files: repo }, 10).close
     await vi.waitFor(() => expect(seen).toEqual([null]))
     await new Promise((done) => setTimeout(done, 40))
     expect(cli.statusCalls).toEqual([])
@@ -110,7 +111,7 @@ describe('watchCheckout', () => {
   it('nach dem Beenden kommt nichts mehr', async () => {
     const seen: (CheckoutStatus | null)[] = []
     const watch = watchCheckout(
-      '/repo',
+      absolutePath('/repo'),
       (now) => seen.push(now),
       {
         cli: fakeGitCli({ version: VERSION, status: CLEAN }),

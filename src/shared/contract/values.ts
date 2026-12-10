@@ -72,5 +72,14 @@ export const path = v.pipe(v.string(), v.maxLength(MAX_PATH))
 /** Ein Pfad, der nicht leer sein darf. */
 export const filledPath = v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PATH))
 
+/**
+ * Ein Eintrag der Umgebung, relativ zu ihr (`EntryPath` in `../brands`, technik/185);
+ * `''` ist die Umgebung selbst. Ob er wirklich drin liegt, prüft der Datei-Port.
+ */
+export const entry = v.pipe(path, v.brand('EntryPath'))
+
+/** Ein Eintrag, der nicht leer sein darf. */
+export const filledEntry = v.pipe(filledPath, v.brand('EntryPath'))
+
 /** Die ID eines Feldes im Hauptbereich (`shared/pane.ts`): Slot von Vorschau und Canvas. */
 export const paneId = v.pipe(v.string(), v.maxLength(MAX_PANE_ID), v.regex(PANE_ID))

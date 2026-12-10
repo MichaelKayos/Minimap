@@ -1,5 +1,6 @@
 // Das Lesemodell (Kacheln und Startseite) aus einem Ordner mit Beispieldateien,
 // ohne das Agent SDK: Die Liste der Sessions kommt aus dem Test.
+import { absolutePath } from '@src/shared/brands'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -17,7 +18,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
-const environment = resolve('/demo')
+const environment = absolutePath(resolve('/demo'))
 const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
 const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
 

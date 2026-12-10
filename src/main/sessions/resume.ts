@@ -9,6 +9,7 @@
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
@@ -25,7 +26,7 @@ export interface ResumeDependencies {
   files: Pick<EnvironmentFiles, 'folderAt'>
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
+  cwdInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<AbsolutePath | undefined>
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: string): Promise<string | undefined>
@@ -49,7 +50,7 @@ interface ResumeClaim {
  */
 export function resumeSession(
   deps: ResumeDependencies,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   sessionId: string,
   owner: Page
 ): Promise<ResumeSessionResult> {
@@ -63,7 +64,11 @@ export function resumeSession(
 }
 
 /** Prüft den Ort direkt vor dem Start und startet, was nötig ist. */
-async function resume(deps: ResumeDependencies, environmentPath: string, sessionId: string): Promise<ResumeClaim> {
+async function resume(
+  deps: ResumeDependencies,
+  environmentPath: AbsolutePath,
+  sessionId: string
+): Promise<ResumeClaim> {
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)

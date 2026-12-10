@@ -4,6 +4,7 @@
  * Lesen in `read.ts`, Schreiben in `write.ts`, `update` in `update.ts`; `environmentFiles` fasst alles
  * zusammen.
  */
+import type { AbsolutePath, EntryPath } from '../../../shared/brands'
 import type { EnvironmentFiles, UpdateChange, UpdateOptions } from '../../ports/environment-files'
 import {
   createExclusive,
@@ -36,7 +37,7 @@ export const environmentFiles: EnvironmentFiles = {
   readBytes,
   writeText,
   // Über das Objekt selbst: So gilt, was `readText` und `writeText` hier tun, auch für `update`.
-  update(environment: string, entry: string, change: UpdateChange<string>, options?: UpdateOptions) {
+  update(environment: AbsolutePath, entry: EntryPath, change: UpdateChange<string>, options?: UpdateOptions) {
     return locked(updateKey(environment, entry), () =>
       updateText(environmentFiles, environment, entry, change, options)
     )

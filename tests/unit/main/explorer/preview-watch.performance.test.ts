@@ -2,6 +2,7 @@
  * Leistungsvertrag der Vorschau (technik/167, Konvention terminal/53): zählt
  * Vorgänge mit falscher Uhr, misst nie Zeit.
  */
+import { absolutePath, entryPath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FilePreview } from '@src/shared/explorer'
 import { watchPreview } from '@src/main/explorer/preview-watch'
@@ -32,7 +33,7 @@ describe('Leistungsvertrag: Abfragen je Minute einer unveränderten Vorschau', (
       readBytes: async () => ({ reason: 'missing' })
     } as unknown as EnvironmentFiles
     const shown: FilePreview[] = []
-    close = watchPreview(files, '/umgebung', 'a.txt', (preview) => shown.push(preview), log)
+    close = watchPreview(files, absolutePath('/umgebung'), entryPath('a.txt'), (preview) => shown.push(preview), log)
 
     await vi.advanceTimersByTimeAsync(60_000 - 1)
     expect(stat).toHaveBeenCalledTimes(50)

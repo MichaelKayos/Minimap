@@ -102,7 +102,6 @@ export const failures: FailuresMessages = {
     outside: 'The path is not inside the folder.',
     linkOutside: 'The link points to a target outside the folder.',
     linkMissing: 'The target of the link does not exist.',
-    invalidPath: 'The path is not valid.',
     folderGone: 'The folder of this file no longer exists.',
     noPermission: 'You do not have permission to do this.',
     readOnly: 'The file or the drive is read-only.',

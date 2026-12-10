@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,12 +11,12 @@ const windows = process.platform === 'win32'
 
 /** Eine Umgebung mit Ordner, Datei und Verweisen nach innen und außen. */
 let root: string
-let env: string
+let env: AbsolutePath
 let outside: string
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-pfade-')))
-  env = join(root, 'Umgebung')
+  env = absolutePath(join(root, 'Umgebung'))
   outside = join(root, 'Draußen')
   await mkdir(join(env, 'src', 'tief'), { recursive: true })
   await mkdir(outside)
@@ -80,19 +81,21 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   })
 
   it('liefert unsortiert und markiert Verweise nach innen und außen', async () => {
-    expect(byName(await readEntries(environmentFiles, env, ''))).toEqual([
+    expect(byName(await readEntries(environmentFiles, env, entryPath('')))).toEqual([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
     ])
-    expect(byName(await readEntries(environmentFiles, env, 'src'))).toEqual([
+    expect(byName(await readEntries(environmentFiles, env, entryPath('src')))).toEqual([
       { name: 'a.ts', kind: 'file' },
       { name: 'tief', kind: 'folder' }
     ])
   })
 
   it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
-    await expect(readEntries(environmentFiles, env, 'nach-draussen')).rejects.toThrow('outside: nach-draussen')
-    await expect(readEntries(environmentFiles, env, 'fehlt')).rejects.toThrow('missing: fehlt')
+    await expect(readEntries(environmentFiles, env, entryPath('nach-draussen'))).rejects.toThrow(
+      'outside: nach-draussen'
+    )
+    await expect(readEntries(environmentFiles, env, entryPath('fehlt'))).rejects.toThrow('missing: fehlt')
   })
 })

@@ -1,3 +1,4 @@
+import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,7 +39,7 @@ const state: BoardState = { readWorkflow, serially: createSerially() }
 const config = defaultConfig(titles, 'P', 'F', 'B')
 
 let temp: string
-let environment: string
+let environment: AbsolutePath
 
 /** Das Bündel für die Schreiber; `overrides` ersetzt einzelne Teile (Konfiguration, Sprache). */
 const write = (overrides: Partial<BoardWrite> = {}): BoardWrite => ({
@@ -60,7 +61,7 @@ afterEach(() => {
 
 let counter = 0
 beforeEach(async () => {
-  environment = join(temp, `env-${++counter}`)
+  environment = absolutePath(join(temp, `env-${++counter}`))
   await mkdir(join(environment, '.minimap'), { recursive: true })
 })
 
@@ -138,7 +139,7 @@ describe('Einlesen', () => {
   })
 
   it('liest alle Tracker-Dateien dieses Repos ohne Fehler', async () => {
-    const repo = process.cwd()
+    const repo = absolutePath(process.cwd())
     const snapshot = await readWorkflow(environmentFiles, repo, '.scratch')
     expect(snapshot.problem).toBeUndefined()
     expect(snapshot.unreadable).toEqual([])
@@ -165,7 +166,7 @@ describe('Einlesen', () => {
 })
 
 describe('Schreiben', () => {
-  const path = '.scratch/a/issues/01-eins.md'
+  const path = entryPath('.scratch/a/issues/01-eins.md')
 
   it('setzt stage und lässt den übrigen Inhalt stehen', async () => {
     await put(path, `---\nunbekannt: bleibt\n---\n${ticketText('ready-for-agent')}`)
@@ -244,9 +245,9 @@ describe('Schreiben', () => {
       reason: 'unsupported'
     })
     await put('.scratch/a/spec.md', '# A')
-    expect(
-      await updateTicket(write(), '.scratch/a/spec.md', sha256OfText('# A'), { kind: 'stage', stage: 'build' })
-    ).toEqual({ kind: 'refused', reason: 'outside' })
+    const spec = entryPath('.scratch/a/spec.md')
+    const result = await updateTicket(write(), spec, sha256OfText('# A'), { kind: 'stage', stage: 'build' })
+    expect(result).toEqual({ kind: 'refused', reason: 'outside' })
   })
 
   it('speichert Referenzen ohne Doppel und verknüpft Sessions samt Spalte', async () => {
@@ -294,14 +295,8 @@ describe('Schreiben', () => {
     })
     if (removed.kind !== 'saved') throw new Error(removed.kind)
     expect(removed.ticket.criteria.map(({ label }) => label)).toEqual(['neu', 'a'])
-    expect(
-      await updateTicket(write(), path, removed.ticket.hash, {
-        kind: 'criterion',
-        index: 0,
-        label: 'weg',
-        checked: true
-      })
-    ).toEqual({ kind: 'refused', reason: 'gone' })
+    const gone = { kind: 'criterion', index: 0, label: 'weg', checked: true } as const
+    expect(await updateTicket(write(), path, removed.ticket.hash, gone)).toEqual({ kind: 'refused', reason: 'gone' })
   })
 
   it('legt Tickets mit freier Nummer an, ohne etwas zu überschreiben', async () => {
@@ -435,7 +430,7 @@ describe('Schreiben', () => {
 
 describe('Archiv und eingestellte Features', () => {
   it('archiviert jedes Ticket und stellt den vorherigen Status samt Kommentar wieder her', async () => {
-    const path = '.scratch/a/issues/01-eins.md'
+    const path = entryPath('.scratch/a/issues/01-eins.md')
     const original = ticketText('needs-info — wartet auf Nutzer')
     await put(path, original)
     let ticket = await ticketAt(path)
@@ -561,7 +556,7 @@ describe('Archiv und eingestellte Features', () => {
 
 describe('Rückgängig: Schließen, Einstellen, Triage', () => {
   it('merkt beim Schließen den Status und holt ihn mit „Wieder öffnen“ zurück', async () => {
-    const path = '.scratch/a/issues/01-eins.md'
+    const path = entryPath('.scratch/a/issues/01-eins.md')
     const original = ticketText('ready-for-agent — mit Kommentar').replace(/- \[ \]/g, '- [x]')
     await put(path, original)
     let ticket = await ticketAt(path)
@@ -589,7 +584,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
   })
 
   it('lässt ein Ticket in der Triage in der Spalte seines Status (workflow-board/44)', async () => {
-    const path = '.scratch/a/issues/01-eins.md'
+    const path = entryPath('.scratch/a/issues/01-eins.md')
     await put(path, ticketText('needs-triage'))
     let ticket = await ticketAt(path)
     expect(await updateTicket(write(), path, ticket.hash, { kind: 'stage', stage: 'build' })).toEqual({
@@ -864,15 +859,15 @@ describe('Epics zuordnen (workflow-board/50)', () => {
 describe('Einstellungen je Umgebung', () => {
   it('speichert und lädt je Umgebung', async () => {
     const file = createAppData((name) => join(temp, name))
-    expect(workflowConfig(file, '/a', 'en').columns[0]!.title).toBe('Inbox')
-    saveWorkflowConfig(file, '/a', { ...config, root: 'docs/features' }, 'de')
-    expect(workflowConfig(file, '/a', 'de').root).toBe('docs/features')
-    expect(workflowConfig(file, '/b', 'de').root).toBe('.scratch')
+    expect(workflowConfig(file, absolutePath('/a'), 'en').columns[0]!.title).toBe('Inbox')
+    saveWorkflowConfig(file, absolutePath('/a'), { ...config, root: 'docs/features' }, 'de')
+    expect(workflowConfig(file, absolutePath('/a'), 'de').root).toBe('docs/features')
+    expect(workflowConfig(file, absolutePath('/b'), 'de').root).toBe('.scratch')
   })
 })
 
 describe('Status von Hand (workflow-board/43)', () => {
-  const path = '.scratch/a/issues/01-eins.md'
+  const path = entryPath('.scratch/a/issues/01-eins.md')
 
   it('setzt das Statuswort, behält den Kommentar und lässt die Karte dem Status folgen', async () => {
     await put(path, '---\nstage: build\n---\n' + ticketText('ready-for-human — wartet auf einen Mac'))

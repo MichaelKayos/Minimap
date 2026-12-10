@@ -1,4 +1,5 @@
 /** Das Rechtsklick-Menü einer Datei oder eines Ordners im Explorer. */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { join, relative } from 'node:path'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
@@ -21,8 +22,8 @@ interface EntryMenuParts extends OpenEntryParts {
 
 export async function showEntryMenu(
   parts: EntryMenuParts,
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   { canInsert, canOpenBeside, inPane, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: Page
 ): Promise<void> {

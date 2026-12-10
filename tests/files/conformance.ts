@@ -16,6 +16,7 @@
  * gebundenen Wert. So prüft ein Fall, dass `version` stimmt, ohne zu wissen,
  * wie der Adapter sie bildet.
  */
+import { absolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -220,11 +221,15 @@ export function environmentFilesConformance(name: string, create: () => Environm
 
       describe.each(here)('$entry', (example) => {
         it('resolve', async () => {
-          expect(await create().resolve(onDisk(root, 'env'), example.entry)).toEqual(onPlatform(root, example.resolve))
+          expect(await create().resolve(absolutePath(onDisk(root, 'env')), example.entry)).toEqual(
+            onPlatform(root, example.resolve)
+          )
         })
 
         it('checkReference', async () => {
-          expect((await create().checkReference(onDisk(root, 'env'), example.entry)) ?? null).toBe(example.reference)
+          expect((await create().checkReference(absolutePath(onDisk(root, 'env')), example.entry)) ?? null).toBe(
+            example.reference
+          )
         })
       })
     })

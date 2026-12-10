@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,11 +10,11 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 const linkType = process.platform === 'win32' ? 'junction' : 'dir'
 
 let root: string
-let environment: string
+let environment: AbsolutePath
 
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-folders-')))
-  environment = join(root, 'env')
+  environment = absolutePath(join(root, 'env'))
   await mkdir(join(environment, 'src', 'deep'), { recursive: true })
   await mkdir(join(root, 'env-other'))
 })
@@ -25,9 +26,9 @@ afterEach(async () => {
 describe('isFolder', () => {
   it('erkennt einen Ordner, auch außerhalb einer Umgebung, und sonst nichts', async () => {
     await writeFile(join(environment, 'file.txt'), '')
-    expect(await isFolder(environmentFiles, join(root, 'env-other'))).toBe(true)
-    expect(await isFolder(environmentFiles, join(environment, 'file.txt'))).toBe(false)
-    expect(await isFolder(environmentFiles, join(root, 'fehlt'))).toBe(false)
+    expect(await isFolder(environmentFiles, absolutePath(join(root, 'env-other')))).toBe(true)
+    expect(await isFolder(environmentFiles, absolutePath(join(environment, 'file.txt')))).toBe(false)
+    expect(await isFolder(environmentFiles, absolutePath(join(root, 'fehlt')))).toBe(false)
   })
 })
 
@@ -56,8 +57,8 @@ describe('resolveFolder', () => {
   it.runIf(process.platform === 'linux')(
     'lehnt einen Verweis auf den Nachbarn mit anderer Normalisierung ab (Linux)',
     async () => {
-      const nfc = join(root, 'café')
-      const nfd = join(root, 'café')
+      const nfc = absolutePath(join(root, 'café'))
+      const nfd = absolutePath(join(root, 'café'))
       await mkdir(nfc)
       await mkdir(nfd)
       await symlink(nfd, join(nfc, 'sibling'), 'dir')

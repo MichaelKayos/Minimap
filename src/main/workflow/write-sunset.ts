@@ -2,12 +2,12 @@
  * Stellt Features des Boards ein und belebt sie wieder: die offenen Tickets
  * auf `wontfix` und zurück, dazu der Status in `spec.md`.
  */
+import { entryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Change } from '../../shared/workflow/apply-change'
 import { isOpenWork, restorableTickets } from '../../shared/workflow/board'
 import { featureMarkdown, setSunset } from '../../shared/workflow/markdown'
 import { type Feature, type SunsetResult, type Ticket } from '../../shared/workflow/model'
-import { joinPath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
@@ -74,7 +74,7 @@ async function writeSunsetSpec(
   reason: string | undefined,
   done: number
 ): Promise<SunsetResult> {
-  const spec = joinPath(feature.path, 'spec.md')
+  const spec = entryPath(feature.path, 'spec.md')
   const result = await files.update(
     environmentPath,
     spec,

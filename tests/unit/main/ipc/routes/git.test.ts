@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
 import { routeGit } from '@src/main/ipc/routes/git'
@@ -14,7 +15,7 @@ const files: GitFiles = {
   kind: async (entry) => (entry.replaceAll('\\', '/') === '/repo/.git' ? 'directory' : undefined),
   readText: async () => undefined
 }
-const registry = { environmentOf: () => ({ name: 'repo', path: '/repo' }) }
+const registry = { environmentOf: () => ({ name: 'repo', path: absolutePath('/repo') }) }
 let page: Page
 
 /** Je Test ein eigener Zusammenbau der Wächter, wie `compose` ihn baut (technik/177). */
