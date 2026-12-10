@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 179: Besitz in der Oberfläche über Vues Scope
 
 **What to build:** Besitz in der Oberfläche über Vues Scope.
@@ -17,7 +20,7 @@ Bezug: Ausblick 3.8; Review 6, 8.2; Effect-Bewertung, Vorschlag C. **Was:** `use
 ## Abnahmekriterien
 
 - [x] Kein `addEventListener` an `window` oder `document` und kein `setInterval` in Stores und Composables außerhalb der Helfer (Lint).
-- [ ] Jede Anmeldung an ein Ereignis des Hauptprozesses liegt in einem Vue-Scope; ein Test stoppt den Scope und prüft, dass kein Zuhörer übrig ist.
+- [x] Jede Anmeldung an ein Ereignis des Hauptprozesses liegt in einem Vue-Scope; ein Test stoppt den Scope und prüft, dass kein Zuhörer übrig ist.
 
 ## Comments
 
@@ -56,3 +59,4 @@ Bezug: Ausblick 3.8; Review 6, 8.2; Effect-Bewertung, Vorschlag C. **Was:** `use
   **Kriterium 2:** erfüllt. Belege: `tests/unit/renderer/src/App.test.ts` („gibt beim Abbau die Zuhörer für Hinweise und die Rückfrage beim Beenden frei“: je 1 → 0 nach `unmount`), `tests/unit/renderer/src/composables/use-follow-language.test.ts` („meldet den Zuhörer ab, wenn sein Scope endet“: 1 → 0).
 
   **Geprüft:** `npx vitest run --project dom` für `App.test.ts`, `use-i18n.test.ts`, `use-follow-language.test.ts`, `use-followers.test.ts` grün; `npm run lint` (0 Fehler, Warnungen unverändert, keine berührte Datei über der Grenze), `npm run quality:change -- --base feature/fundament` ohne Befund, `tests/lint/richtungen.test.ts` grün. `npm run typecheck` zeigt nur bestehende Fehler in `tests/unit/scripts/health-ceiling.test.ts` und `max-lines-ceiling.test.ts`, keinen in den berührten Dateien. **Nicht geprüft:** `npm run check`, E2E.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 2 belegt durch Paket 6.17 (`App.vue` und `followLanguage` über `useFollowers`, Tests in `App.test.ts` und `use-follow-language.test.ts`). Alle Kriterien abgehakt, in die Prüfspalte.

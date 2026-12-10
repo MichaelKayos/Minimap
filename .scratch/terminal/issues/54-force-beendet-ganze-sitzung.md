@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 54: `force` beendet die ganze Sitzung des Terminals
 
 **What to build:** Das harte Beenden (`force`) eines Terminals beendet jeden Prozess seiner Sitzung, auch ein Kind, das SIGHUP ignoriert; der Port sagt das zu.
@@ -27,9 +30,9 @@ Bezug: Entscheidung 2 im Gespräch nach Welle 5 (Prozessbaum: ganze Sitzung been
 
 ## Abnahmekriterien
 
-- [ ] Der Fall `tree` in `fixtures/pty/conformance-cases.json` besteht mit dem echten Adapter unter Linux (`npm run test:pty`) und in der CI unter Windows und macOS.
-- [ ] `fixtures/platform/process-tree.json` erwartet in jedem Fall `remains: []`; `npm run test:pty` ist grün.
-- [ ] Der Kommentar an `PtyHandle.kill` enthält die Zusage; unter Unix ist `waitsForExitsOnQuit` `true`, und ein Test zeigt, dass das Beenden höchstens 3 s wartet.
+- [x] Der Fall `tree` in `fixtures/pty/conformance-cases.json` besteht mit dem echten Adapter unter Linux (`npm run test:pty`) und in der CI unter ~~Windows und~~ macOS (Windows: terminal/55).
+- [x] `fixtures/platform/process-tree.json` erwartet in jedem Fall `remains: []`; `npm run test:pty` ist grün.
+- [x] Der Kommentar an `PtyHandle.kill` enthält die Zusage; unter Unix ist `waitsForExitsOnQuit` `true`, und ein Test zeigt, dass das Beenden höchstens 3 s wartet.
 
 ## Comments
 
@@ -69,3 +72,4 @@ Bezug: Entscheidung 2 im Gespräch nach Welle 5 (Prozessbaum: ganze Sitzung been
   - **Tests:** `unix.test.ts` hat neu „nach beginQuit: endet das Terminal auf hangup, bekommt seine Sitzung bei shutdown trotzdem SIGKILL“ (macOS-Liste ohne Sitzung). Der Test zum Terminal, das ohne `force` endete, ruft jetzt `beginQuit` nach dem Ende. `session.test.ts` hat neu `rememberMembers`, `quit-drain.test.ts` hat neu „beginQuit vor detachAll, auf jedem System“. Konformität: neuer Schritt `beginQuit` und neuer Fall „shutdown() nach beginQuit beendet auch die Sitzung eines Terminals, das schon auf hangup endete …“ (`tree`, `beginQuit`, `hangup`, Ende abwarten, `shutdown`, `survivors: none`, `knownGap.win32`). Gegenprobe: Ohne das Behalten in `owed` scheitern der Unit-Test und der Fall in der Unix-Schleife.
   - **Geprüft:** `npm run test:pty`: 38 bestanden, 4 übersprungen, der neue Fall besteht mit echtem node-pty, danach kein `sleep 300` übrig. `npx vitest run --project node tests/unit/main/adapters/node-pty tests/unit/main/app tests/unit/main/terminal/terminal-output.performance.test.ts`: 242 bestanden, 3 erwartet gescheitert (die drei Fälle mit `knownGap.win32` in der Windows-Schleife). `npm run typecheck` sauber. oxlint und ESLint ohne Meldung, `max-lines` 0 vorher und 0 nachher (`unix.test.ts` 445 Zeilen, unter 450 Codezeilen; `session.ts` 199, `unix.ts` 153). `npm run quality:change -- --base feature/fundament`: kein Befund in 18 Dateien.
   - **Nicht geprüft:** macOS, zsh, `npm run check` (Regel der Welle).
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 1 gilt unter Linux (`npm run test:pty`) und unter macOS (`test:pty` läuft in der CI mit); den Teil für Windows trägt [terminal/55](55-job-objekt-unter-windows.md) (Entscheidung des Menschen: vorerst keine Zusage unter Windows, der Fall `tree` bleibt dort eine bekannte Lücke). Kriterien 2 und 3 belegt; `shutdown()` beendet unter macOS und Linux hart (`pol/terminal-54b`). Alle Kriterien abgehakt, in die Prüfspalte.

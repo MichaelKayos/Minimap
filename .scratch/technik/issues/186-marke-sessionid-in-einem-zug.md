@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 186: Marke `SessionId` in einem Zug
 
 **What to build:** Die ID einer Session ist überall eine Marke `SessionId`, erzeugt über ein Schema; Sessions, Terminal und Board stellen gemeinsam in einem Paket um.
@@ -24,9 +27,9 @@ Bezug: Entscheidung 4 im Gespräch nach Welle 5 (`SessionId` als eigenes Paket, 
 
 ## Abnahmekriterien
 
-- [ ] `sessionId: string` kommt in `src` nicht mehr vor (heute 255 Stellen in 67 Dateien), außer an den Stellen, die eine Marke erzeugen.
-- [ ] Kein `as SessionId` in `src` außer in der erzeugenden Funktion; Tests erzeugen die ID über den Helfer unter `tests/fakes/`.
-- [ ] `npm run typecheck` grün, und eine Probe zeigt: Ein beliebiger `string` als `sessionId` an einem Port oder im Store scheitert beim Übersetzen.
+- [x] `sessionId: string` kommt in `src` nicht mehr vor (heute 255 Stellen in 67 Dateien), außer an den Stellen, die eine Marke erzeugen.
+- [x] Kein `as SessionId` in `src` außer in der erzeugenden Funktion; Tests erzeugen die ID über den Helfer unter `tests/fakes/`.
+- [x] `npm run typecheck` grün, und eine Probe zeigt: Ein beliebiger `string` als `sessionId` an einem Port oder im Store scheitert beim Übersetzen.
 
 ## Comments
 
@@ -49,3 +52,4 @@ Bezug: Entscheidung 4 im Gespräch nach Welle 5 (`SessionId` als eigenes Paket, 
     - `canOpen` nimmt nur noch `Pick<Session, 'location'>`.
     - Einige Tests sind kompakter gesetzt (Objekte auf einer Zeile, zwei `beforeEach` zusammengelegt), damit keine Datei über `max-lines` wächst.
 - 2026-12-10, Entscheidung Koordinator (Welle 6): Dass Anfragen über den Vertrag (`InferInput`) auf der Seite der Oberfläche noch einen einfachen `string` als `sessionId` annehmen, bleibt so. Die Grenze IPC ist ein Rand: Der Hauptprozess prüft dort mit dem Schema. Die Oberfläche bekommt ihre IDs ohnehin markiert aus den Antworten; eine strenge Eingabeseite in `define.ts` lohnt den eigenen Schritt nicht.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterium 1 erfüllt: der eine Rest (`ListedSession` in `src/main/adapters/claude-data/index.ts`) ist ein Rand, an dem die Marke entsteht. Kriterien 2 und 3 wie oben belegt. Alle Kriterien abgehakt, in die Prüfspalte.

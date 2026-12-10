@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 92: Kleinere Befunde nach Welle 5
 
 **What to build:** Ein Sammelticket für kleinere Befunde aus den Wellen 3 bis 5: eine Testdatei über der Zeilengrenze, Port-Fakes am falschen Ort, Casts für Marken in Tests, Datenklumpen in den Wächter-Fabriken, weiche Befunde aus dem Standards-Review und drei Lücken in Regeln und Tests.
@@ -26,9 +29,9 @@ Bezug: Entscheidung 19 im Gespräch nach Welle 5; „Offen für das Gespräch“
 
 ## Abnahmekriterien
 
-- [ ] Punkte 1 bis 3: `compose.test.ts` hat keine `max-lines`-Warnung mehr; unter `tests/` stehen kein `as unknown as` in Port-Fakes der Sessions, kein `as AttachId` und kein `as SessionId`.
-- [ ] Punkte 4, 6, 7 und 8 sind umgesetzt, je mit Test oder Lint-Test; Zahl der Parameter der Wächter-Funktionen vorher und nachher im Ticket.
-- [ ] Punkt 5: Je weichem Befund steht im Ticket die Änderung oder die Feststellung, warum er bleibt.
+- [x] Punkte 1 bis 3: `compose.test.ts` hat keine `max-lines`-Warnung mehr; unter `tests/` stehen kein `as unknown as` in Port-Fakes der Sessions, kein `as AttachId` und kein `as SessionId`.
+- [x] Punkte 4, 6, 7 und 8 sind umgesetzt, je mit Test oder Lint-Test; Zahl der Parameter der Wächter-Funktionen vorher und nachher im Ticket.
+- [x] Punkt 5: Je weichem Befund steht im Ticket die Änderung oder die Feststellung, warum er bleibt.
 
 ## Comments
 
@@ -44,3 +47,4 @@ Bezug: Entscheidung 19 im Gespräch nach Welle 5; „Offen für das Gespräch“
   - **Punkt 7:** `tests/lint/v-html-abgesichert.test.ts` zählt die Stellen je Datei (`FilePreviewCode.vue` 2, `MarkdownView.vue` 1) und prüft, dass unter `src/renderer` nur diese beiden Dateien `v-html` tragen; ein weiteres `v-html` in derselben Datei bricht den Test. Die Regel in `eslint.config.js` bleibt je Datei (ein Kommentar verweist auf den Test); eine Ausnahme je Zeile ginge dort nur mit `eslint-disable`-Kommentaren, die das Projekt nicht will.
   - **Punkt 8:** `terminal-output.performance.test.ts` zog nach `tests/unit/main/terminal/` (`docs/architecture.md` nachgezogen) und zählt `send` einer Seite auf dem Kanal `terminal.data`, über echtes `unixPty` mit einem Fake von node-pty und echten `createTerminals`, mit falscher Uhr. Die Zahlen bleiben 2, 16 und 2098.
   - **Wackliger E2E-Fall** `03-explorer-loeschen.e2e.mjs:235` (nur gelesen, auf Linux nicht lauffähig nachgestellt): Die Zeile ist der Fall, der Fehlschlag war die Prüfung `row('loesch.canvas')` `not.toBeAttached()` nach „Trotzdem löschen“. Das ist schon ein Warten auf den Zustand (Standardfrist 10 s), kein festes Warten; das einzige feste Warten (`pause(1000)`) steht danach und gilt dem Gegenteil (die Datei darf nicht neu entstehen). Der Zeilenabgleich im Baum kommt allein über den Dateiwächter (nach dem Löschen lädt die Oberfläche nichts selbst nach), unter macOS also über FSEvents; dass ein Ereignis spät kam oder verloren ging, ist die nächstliegende Ursache, im Code aber nicht belegbar. Eine zweite denkbare: das Entladen der offenen Canvas schreibt noch einmal (`writeAll` in `onBeforeUnmount`); das hätte aber die Prüfung `onDisk` getroffen, nicht die Zeile im Baum. Darum nur dieser Vermerk, keine Änderung am Test.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterien 1 bis 3 wie oben belegt. Der wacklige E2E-Fall `03-explorer-loeschen.e2e.mjs:235` ist nur vermerkt, nicht geändert; er gehört zu keinem Kriterium und war in der CI auf `7d9a0ed8` grün. Alle Kriterien abgehakt, in die Prüfspalte.

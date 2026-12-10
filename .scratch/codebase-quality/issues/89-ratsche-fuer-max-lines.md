@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 89: Ratsche für `max-lines`
 
 **What to build:** Die Zahl der `max-lines`-Warnungen ist ein Deckel als Zahl: mehr lässt `npm run check` scheitern, weniger meldet, dass der Deckel sinken soll.
@@ -23,8 +26,8 @@ Bezug: Entscheidung 6 im Gespräch nach Welle 5 (große Dateien über `max-lines
 
 ## Abnahmekriterien
 
-- [ ] `npm run check` scheitert, wenn eine Warnung `max-lines` dazukommt (Probe im Ticket oder Test des Urteils wie `health-ceiling`), und meldet „senken“, wenn eine wegfällt.
-- [ ] Der Deckel steht auf der gezählten Zahl nach codebase-quality/90, mit Datum im Kommentar.
+- [x] `npm run check` scheitert, wenn eine Warnung `max-lines` dazukommt (Probe im Ticket oder Test des Urteils wie `health-ceiling`), und meldet „senken“, wenn eine wegfällt.
+- [x] Der Deckel steht auf der gezählten Zahl nach codebase-quality/90, mit Datum im Kommentar.
 
 ## Comments
 
@@ -35,3 +38,4 @@ Bezug: Entscheidung 6 im Gespräch nach Welle 5 (große Dateien über `max-lines
   - Kriterium 2 (Deckel auf der gezählten Zahl mit Datum): erfüllt, 30 mit Datum im Kommentar; `npm run quality` meldet „30 Dateien über der Zeilengrenze, Deckel 30: in Ordnung.“
   - Geprüft: `npm run lint` (30 Warnungen, 0 Fehler, Dauer unverändert 65 s), `npm run typecheck`, der neue Test, `npm run quality` bis zum Deckel (Coverage fehlte, Gesundheitsdeckel nicht geprüft).
 - 2026-12-10, Entscheidung des Menschen nach dem Review von Welle 6: Die Zeilengrenze wird als Fehler durchgesetzt, sobald es keine Warnungen mehr gibt; bis dahin ist sie ein Deckel, und eine Datei über der Grenze wächst nicht (wer sie ändert, teilt sie, wo es sich anbietet). Ebenso werden die Warnungen von fallow zu Fehlern, sobald ihre Befunde abgebaut sind. Die Urteile in `scripts/lib/max-lines-ceiling.mjs` und `health-ceiling.mjs` melden das bei 0; festgehalten in `docs/architecture.md` und `.scratch/codebase-quality/spec.md`.
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterien 1 und 2 wie oben belegt. Der Deckel steht nach Welle 6 auf 27 (`MAX_LONG_FILES` 30 → 27, nach codebase-quality/92 und den Teilungen der Welle). Alle Kriterien abgehakt, in die Prüfspalte.
