@@ -10,7 +10,7 @@ import { sessionTitle } from '../../shared/session-title'
 import { askToLeave } from './leave'
 import { askQuit, type QuitQuestionHost } from './quit-question'
 import { messages } from '../../shared/i18n/current'
-import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
+import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Logger } from '../ports/logger'
 import type { WindowRegistry } from '../ports/window-registry'
 
@@ -93,7 +93,7 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   if (!(await noUnsavedChanges(deps))) return false
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
-  if (!(await stopsSucceeded())) return false
+  if (!(await deps.terminals.stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
   const running = await runningSessions(deps).catch((error: unknown) => {
     deps.log.error('Laufende Sessions vor dem Beenden lesen', error)

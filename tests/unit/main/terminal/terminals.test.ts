@@ -5,9 +5,38 @@ import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { collectTimings, type TimedOperation } from '../../../../src/shared/util/timing'
 import { terminal } from '../../../../src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
-import {
-  attachStarting,
-  attachTerminal,
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import type { PtyPort } from '../../../../src/main/ports/pty'
+import type { HostPlatform } from '../../../../src/main/ports/host-platform'
+
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
+
+const platform: Pick<HostPlatform, 'claudeTerminal'> = {
+  claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null })
+}
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
+/** Plattform, Port und Protokoll des laufenden Anhängens: Jeder Fall hat seine, die Terminals gibt es einmal. */
+let current: { platform: typeof platform; port: PtyPort; log: Pick<typeof log, 'info'> } = {
+  platform,
+  port: fakePtyPort().port,
+  log
+}
+/** Die Terminals einmal für die Datei, wie im Zusammenbau. */
+const terminals = createTerminals({
+  platform: { claudeTerminal: (args) => current.platform.claudeTerminal(args) },
+  pty: { ...current.port, spawn: (request) => current.port.spawn(request) },
+  log: { info: (...args) => current.log.info(...args) },
+  scopeOf: scopes.scopeOf
+})
+const {
   closeTerminal,
   detachTerminal,
   hasTerminalWork,
@@ -17,21 +46,35 @@ import {
   terminalOwner,
   terminalsEnded,
   writeTerminal
-} from '../../../../src/main/terminal/terminals'
+} = terminals
 
-/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
-let lastPageId = 0
-const pageId = (): number => ++lastPageId
-
-const platform = {
-  claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null })
+/** `attachTerminal` mit der Attrappe des Falls; Plattform, Protokoll und Bereiche hat das Objekt schon. */
+function attachTerminal(
+  withPlatform: typeof platform,
+  session: Parameters<typeof terminals.attachTerminal>[0],
+  size: { cols: number; rows: number },
+  owner: Page,
+  port: PtyPort,
+  withLog: Pick<typeof log, 'info'>,
+  ..._scopeOf: unknown[]
+): boolean {
+  current = { platform: withPlatform, port, log: withLog }
+  return terminals.attachTerminal(session, size, owner)
 }
 
-/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+/** Ein Anhängen, das auf seine kurze ID wartet, bis `done` kommt; es hängt selbst nicht an. */
+function attachStarting(sessionId: string, owner: Page): () => void {
+  let release!: () => void
+  const held = new Promise<undefined>((resolve) => (release = () => resolve(undefined)))
+  void terminals.attachSession(sessionId, { cols: 80, rows: 24 }, owner, {
+    lookUp: () => held,
+    check: async () => false
+  })
+  return release
+}
 
-/** Das Protokoll, das die Route sonst reicht. */
-const log = { error: vi.fn(), info: vi.fn() }
+/** Lässt laufen, was schon bereit ist. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
   vi.useFakeTimers()
@@ -175,7 +218,7 @@ it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
   expect(ptys.last().kills).toEqual(['hangup'])
 })
 
-it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () => {
+it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', async () => {
   const ptys = fakePtyPort()
   const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
   const other = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
@@ -193,6 +236,7 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () 
     scopes.scopeOf
   )
   done()
+  await settle()
   scopes.endScopeOf(owner)
   // Das endende `attach` muss zu Ende sein, bevor ein neues läuft (terminal/24).
   ptys.last().exit()

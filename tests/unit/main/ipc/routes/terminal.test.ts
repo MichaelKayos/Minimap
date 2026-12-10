@@ -18,10 +18,10 @@ import {
   type TerminalDependencies
 } from '../../../../../src/main/ipc/routes/terminal'
 import { startNewSession } from '../../../../../src/main/sessions/new-session'
-import { isResuming, resumeSession } from '../../../../../src/main/sessions/resume'
-import { isStopping, stopRunning } from '../../../../../src/main/quit/stop'
+import { resumeSession } from '../../../../../src/main/sessions/resume'
+import { stopRunning } from '../../../../../src/main/quit/stop'
 import { renameSession } from '../../../../../src/main/rename/rename'
-import { detachTerminal, terminalForRenaming } from '../../../../../src/main/terminal/terminals'
+import { createTerminals } from '../../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../../fakes/pty'
 
 const ENVIRONMENT = '/umgebung'
@@ -36,7 +36,7 @@ function window(destroyed = false): Page & { send: ReturnType<typeof vi.fn> } {
   }
 }
 
-/** Jede Session nur in einem Fall: Die Halter auf Modulebene überleben den Fall. */
+/** Eindeutige Namen der Sessions, damit eine Meldung den Fall nennt. */
 let lastSession = 0
 const session = (name: string): string => `${name}-${++lastSession}`
 
@@ -72,15 +72,9 @@ function world() {
   const platform = {
     claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
   }
-  const dependencies: TerminalDependencies = {
-    platform,
-    data: { liveJobAttachId },
-    pty: ptys.port,
-    sessions,
-    registry,
-    scopeOf: scopes.scopeOf,
-    log
-  }
+  // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
+  const terminals = createTerminals({ platform, pty: ptys.port, log, scopeOf: scopes.scopeOf })
+  const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, terminals, log }
   const handlers = new Map<string, (input: unknown, sender: Page) => unknown>()
   const router = {
     handle: (entry: { channel: string }, handler: (input: unknown, sender: Page) => unknown) => {
@@ -105,7 +99,7 @@ function world() {
     attach: (sessionId: string, sender: Page): Promise<unknown> =>
       Promise.resolve(handlers.get(terminal.attach.channel)!({ sessionId, size: { cols: 80, rows: 24 } }, sender)),
     showElsewhere: (sessionId: string, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
-    detach: (sessionId: string, owner: Page, movedTo?: string) => detachTerminal(sessionId, owner, movedTo),
+    detach: (sessionId: string, owner: Page, movedTo?: string) => terminals.detachTerminal(sessionId, owner, movedTo),
     /** Die kurze ID, mit der die letzte PTY anhängt. */
     attachedWith: (): string | undefined => ptys.spawned.at(-1)?.request.args[1],
     /** Ein Start im Fenster; er läuft, bis `finish` ihm Session und kurze ID gibt. */
@@ -118,7 +112,7 @@ function world() {
           data: { startedSessionId: async () => undefined, bypassDisclaimerAccepted: () => false },
           files,
           sessionIdOf: async (attachId) => started.get(attachId),
-          scopeOf: scopes.scopeOf
+          terminals
         },
         environment,
         { folder: '' },
@@ -148,7 +142,7 @@ function world() {
           cwdInEnvironment: async () => ENVIRONMENT,
           sessionIdOf: async () => sessionId,
           continuationOf: async () => undefined,
-          scopeOf: scopes.scopeOf
+          terminals
         },
         ENVIRONMENT,
         sessionId,
@@ -168,7 +162,8 @@ function world() {
           continuationOf: async () => undefined,
           pushNow: async () => {},
           forgetLocation: () => {},
-          schedulePush: () => {}
+          schedulePush: () => {},
+          terminals
         },
         sessionId,
         () => {},
@@ -188,8 +183,10 @@ function world() {
           sessionsOf: async () => [{ id: sessionId, cwd: ENVIRONMENT }],
           listedAfresh: () => listed.promise,
           continuationOf: async () => undefined,
-          isChanging: (changing) => isResuming(changing) || isStopping(changing),
-          terminalOf: terminalForRenaming,
+          isChanging: terminals.isChanging,
+          terminalOf: terminals.terminalForRenaming,
+          beginRename: terminals.beginRename,
+          endRename: terminals.endRename,
           writeTitle,
           schedulePush: () => {},
           pause: async () => {}

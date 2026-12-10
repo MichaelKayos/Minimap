@@ -25,6 +25,7 @@ import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { WindowScopes } from '../../page/window-scope'
+import type { Terminals } from '../../terminal/terminals'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
@@ -48,7 +49,9 @@ export interface RouteDependencies {
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'log'>
+  /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
+  terminals: Terminals
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'log'>
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
@@ -83,6 +86,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     data,
     sessionIdOf,
     pty,
+    terminals,
     sessions,
     gitFiles,
     files,
@@ -101,7 +105,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
       routeClipboard(router, system.clipboard, registry, log),
       routeEnvironments(router, parts.opener, log),
-      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
+      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, terminals, appData, registry, log }),
       routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
       routeGit(router, gitFiles, registry, scopeOf, log),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
@@ -118,8 +122,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         log
       }),
       routeSetup(router, { files, appData, appFiles, registry, log }),
-      routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
-      routeSessions(router, { ...sessions, list, registry, log })
+      routeTerminal(router, { data, sessions: list, registry, terminals, log }),
+      routeSessions(router, { ...sessions, list, registry, terminals, log })
     ],
     log
   )
