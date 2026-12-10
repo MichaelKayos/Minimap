@@ -113,8 +113,8 @@ function archive(): void {
       >
         <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
       </button>
-      <template v-else-if="start">
-        <!-- Neben dem Start, nicht auf der Karte (worktree-management/05, Q26). -->
+      <div v-else-if="start" class="start-group">
+        <!-- Neben dem Start, nicht auf der Karte (worktree-management/05, Q26); bricht es um, dann beide zusammen. -->
         <WorktreeSwitch :subject="{ ticket: ticket.path, feature: ticket.feature }" :disabled="startDisabled" />
         <TemplateSplitButton
           :entry="entry"
@@ -134,7 +134,7 @@ function archive(): void {
             <AppIcon name="play" /> {{ start.template.name }}
           </button>
         </TemplateSplitButton>
-      </template>
+      </div>
     </div>
   </footer>
 </template>
@@ -153,6 +153,13 @@ footer {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Schalter und Start bleiben beieinander, auch wenn die Zeile umbricht. */
+.start-group {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
 }
 
 /* Seltener und folgenreicher als Schließen und Starten: abgesetzt links, leise. */
