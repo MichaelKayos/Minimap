@@ -15,12 +15,17 @@ export interface PaneFacts {
 
 /**
  * Titel und Status des Feldes, wie seine Kopfzeile sie zeigt: bei einer Datei
- * der Name ohne Pfad, bei einer Session ihr Titel und ihr Statuswort, bei einem
- * leeren Feld sein Name `empty`.
+ * der Name ohne Pfad, bei einer Session oder Shell ihr Titel und ihr Statuswort,
+ * bei einem leeren Feld sein Name `empty`.
  */
-export function paneFacts(content: Content | undefined, session: (id: string) => PaneFacts, empty: string): PaneFacts {
+export function paneFacts(
+  content: Content | undefined,
+  { session, shell }: { session: (id: string) => PaneFacts; shell: (id: string) => PaneFacts },
+  empty: string
+): PaneFacts {
   if (content?.kind === 'file') return { title: content.path.split('/').pop() || content.path, status: '' }
   if (content?.kind === 'session') return session(content.id)
+  if (content?.kind === 'shell') return shell(content.shell)
   return { title: empty, status: '' }
 }
 

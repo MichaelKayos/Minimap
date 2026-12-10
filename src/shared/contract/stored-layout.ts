@@ -13,7 +13,7 @@ import * as v from 'valibot'
 import { MAX_PATH, sessionId } from './values'
 
 /** Was ein gemerktes Feld zeigt; wie `Content` in `renderer/src/shell/layout.ts`. */
-type StoredContent = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
+export type StoredContent = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
 
 export type StoredNode =
   | { kind: 'pane'; content: StoredContent }

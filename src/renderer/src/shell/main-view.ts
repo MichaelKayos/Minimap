@@ -109,12 +109,14 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
 }
 
 /**
- * Das Feld, in dem `content` schon steht: dieselbe Datei oder dieselbe Session,
- * als Terminal oder Leseansicht. Jede Session und jede Datei steht in höchstens
- * einem Feld (app-rahmen/39).
+ * Das Feld, in dem `content` schon steht: dieselbe Datei, dieselbe Shell oder
+ * dieselbe Session, als Terminal oder Leseansicht. Jede Session, Shell und Datei
+ * steht in höchstens einem Feld (app-rahmen/39, terminal/42).
  */
 function paneWith(layout: Layout, content: Content): Pane | undefined {
-  return content.kind === 'file' ? layouts.paneOfFile(layout, content.path) : layouts.paneOfSession(layout, content.id)
+  if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
+  if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
+  return layouts.paneOfSession(layout, content.id)
 }
 
 /** Das Feld der offenen Ansicht, in dem `content` schon steht. */
@@ -214,6 +216,11 @@ export function terminalOf(content: Content | undefined): string | undefined {
 /** Die Session in der Leseansicht eines Feldes. */
 export function readingOf(content: Content | undefined): string | undefined {
   return content?.kind === 'session' && content.reading ? content.id : undefined
+}
+
+/** Die Shell eines Feldes (terminal/42). */
+export function shellOf(content: Content | undefined): string | undefined {
+  return content?.kind === 'shell' ? content.shell : undefined
 }
 
 /** Die Datei eines Feldes. */

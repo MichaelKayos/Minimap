@@ -15,6 +15,7 @@ import { session } from '../../../builders'
 const readOnly = (one: Session): boolean => one.location === 'terminal' || one.location === 'nowhere'
 const file = (path: string) => ({ kind: 'file' as const, path })
 const terminal = (id: string) => ({ kind: 'session' as const, id, reading: false })
+const shell = (id: string) => ({ kind: 'shell' as const, shell: id })
 
 /** Drei Felder: links eine Datei, rechts oben die Session a, rechts unten die Session b (aktiv). */
 const remembered: StoredLayout = {
@@ -62,6 +63,12 @@ describe('toStored (app-rahmen/43)', () => {
     const withEmpty = split(single('p1', terminal('a')), 'p1', 'right', 'p2')
     expect(toStored(withEmpty)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
     expect(toStored(single('p1'))).toBeUndefined()
+  })
+
+  it('merkt keine Shell: Sie endet mit dem Fenster; nur mit Shells bleibt nichts (terminal/42)', () => {
+    const withShell = split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1'))
+    expect(toStored(withShell)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
+    expect(toStored(split(single('p1', shell('1')), 'p1', 'right', 'p2', shell('2')))).toBeUndefined()
   })
 })
 
@@ -138,6 +145,13 @@ describe('refresh', () => {
     )
     const today = refresh(layout, resolveWith([running('a2', { replaces: ['a'] })], readOnly, { keepUnknown: true }))
     expect(contents(today)).toEqual([terminal('x'), terminal('a2')])
+  })
+
+  it('behält nur Shells, die das Fenster noch hat (terminal/42)', () => {
+    const layout = split(single('p1', shell('1')), 'p1', 'right', 'p2', shell('2'))
+    const today = refresh(layout, resolveWith([], readOnly, { shells: new Set(['2']) }))
+    expect(contents(today)).toEqual([shell('2')])
+    expect(refresh(layout, resolveWith([], readOnly))).toBeUndefined()
   })
 })
 

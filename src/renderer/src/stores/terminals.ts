@@ -17,6 +17,7 @@ import type { TicketLink } from '../shell/dialog-preset'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useLeaveGuardsStore } from './leave-guards'
+import { useShellsStore } from './shells'
 import { useStartupStore } from './startup'
 import { useViewStore } from './view'
 import type { PaneId } from '../../../shared/pane'
@@ -261,8 +262,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function syncWithSessions(sessions: Session[]): void {
     followRenamed(sessions)
-    // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt.
-    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true }))
+    // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt, die Shells des Fensters auch.
+    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true, shells: useShellsStore().ids }))
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler

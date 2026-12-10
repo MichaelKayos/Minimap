@@ -13,6 +13,7 @@ import { refresh, resolveWith, type Resolve } from '../shell/layout-memory'
 import { useDragStore } from '../stores/drag'
 import { useLeaveGuardsStore } from '../stores/leave-guards'
 import { useSessionsStore } from '../stores/sessions'
+import { useShellsStore } from '../stores/shells'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
@@ -26,6 +27,7 @@ export function useViewHistory(): void {
   const drag = useDragStore()
   const workflow = useWorkflowStore()
   const sessions = useSessionsStore()
+  const shells = useShellsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
 
@@ -44,11 +46,13 @@ export function useViewHistory(): void {
    * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung
    * (app-rahmen/43): unter der neuen ID seiner Session, als Leseansicht, wenn
    * sie hier nicht laufen kann; Archiviertes und Dateien aus `missing` fallen
-   * weg. Solange die Liste der Sessions fehlt, bleiben alle.
+   * weg, ebenso Shells, die es nicht mehr gibt (terminal/42). Solange die Liste
+   * der Sessions fehlt, bleiben alle Sessions.
    */
   function resolveToday(missing?: ReadonlySet<string>): Resolve {
     return resolveWith(sessions.sessions ?? [], isReadOnly, {
       keepUnknown: !sessions.sessions,
+      shells: shells.ids,
       ...(missing ? { missing } : {})
     })
   }

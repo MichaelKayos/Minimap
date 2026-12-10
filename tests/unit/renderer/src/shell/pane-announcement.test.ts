@@ -9,32 +9,42 @@ const say = (number: number, count: number, title: string, status: string): stri
   `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`
 
 describe('Titel und Status eines Feldes (app-rahmen/41)', () => {
-  const session = (id: string) => ({ title: `Session ${id}`, status: 'läuft' })
+  const lookUp = {
+    session: (id: string) => ({ title: `Session ${id}`, status: 'läuft' }),
+    shell: (id: string) => ({ title: `Terminal ${id}`, status: 'offen' })
+  }
 
   it('nennt bei einer Datei den Namen ohne Pfad und kein Statuswort', () => {
-    expect(paneFacts({ kind: 'file', path: 'docs/plan/README.md' }, session, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'file', path: 'docs/plan/README.md' }, lookUp, 'Leeres Feld')).toEqual({
       title: 'README.md',
       status: ''
     })
-    expect(paneFacts({ kind: 'file', path: 'README.md' }, session, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'file', path: 'README.md' }, lookUp, 'Leeres Feld')).toEqual({
       title: 'README.md',
       status: ''
     })
   })
 
   it('nennt bei einer Session Titel und Status als Wort, als Terminal wie als Leseansicht', () => {
-    expect(paneFacts({ kind: 'session', id: 'a', reading: false }, session, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'session', id: 'a', reading: false }, lookUp, 'Leeres Feld')).toEqual({
       title: 'Session a',
       status: 'läuft'
     })
-    expect(paneFacts({ kind: 'session', id: 'b', reading: true }, session, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'session', id: 'b', reading: true }, lookUp, 'Leeres Feld')).toEqual({
       title: 'Session b',
       status: 'läuft'
     })
   })
 
+  it('nennt bei einer Shell Titel und Zustand als Wort (terminal/42)', () => {
+    expect(paneFacts({ kind: 'shell', shell: '3' }, lookUp, 'Leeres Feld')).toEqual({
+      title: 'Terminal 3',
+      status: 'offen'
+    })
+  })
+
   it('nennt ein leeres Feld beim Namen', () => {
-    expect(paneFacts(undefined, session, 'Leeres Feld')).toEqual({ title: 'Leeres Feld', status: '' })
+    expect(paneFacts(undefined, lookUp, 'Leeres Feld')).toEqual({ title: 'Leeres Feld', status: '' })
   })
 })
 
