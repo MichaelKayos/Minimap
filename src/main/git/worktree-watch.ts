@@ -174,11 +174,15 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
-    const own = memory.isOwn(environmentPath, entry.path)
-    if (!folder && !isPruneCandidate({ folder, locked: entry.locked, own })) view.lockedByOther = true
-    return view
+    return markLockedByOther(view, { folder, locked: entry.locked, own: memory.isOwn(environmentPath, entry.path) })
   })
   return { views, changed, committed }
+}
+
+/** Fehlt der Ordner und sperrt ein anderer den Eintrag, lässt „Eintrag entfernen …“ ihn stehen: Die Sicht sagt es. */
+function markLockedByOther(view: WorktreeView, entry: Parameters<typeof isPruneCandidate>[0]): WorktreeView {
+  if (!entry.folder && !isPruneCandidate(entry)) view.lockedByOther = true
+  return view
 }
 
 /**
