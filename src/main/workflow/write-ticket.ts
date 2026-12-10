@@ -24,7 +24,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot } from './read'
-import { queueKey, type BoardState } from './board'
+import { queueKey, type BoardWrite } from './board'
 import { checkReference, namesIn, readEntry, writeOutcome } from './entries'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
@@ -43,10 +43,7 @@ async function isFeatureSunset(
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
 async function gatherFacts(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
+  { board, files, environmentPath, config }: BoardWrite,
   ticket: Ticket,
   change: Change
 ): Promise<ChangeFacts> {
@@ -64,18 +61,14 @@ async function gatherFacts(
  * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt.
  */
 export async function updateTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
+  write: BoardWrite,
   path: string,
   hash: string,
-  change: TicketChange,
-  language: Language
+  change: TicketChange
 ): Promise<TicketWriteResult> {
-  const entry = ticketTarget(config.root, path)
+  const entry = ticketTarget(write.config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return writeTicket(board, files, environmentPath, config, entry, hash, change, language)
+  return writeTicket(write, entry, hash, change)
 }
 
 type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
@@ -88,15 +81,12 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  * mit dem neuen noch einmal (Einstellen und Wiederbeleben).
  */
 export async function writeTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
+  write: BoardWrite,
   path: string,
   hash: string | undefined,
-  change: Change,
-  language: Language
+  change: Change
 ): Promise<TicketWriteResult> {
+  const { files, environmentPath, config, language } = write
   let refused: TicketRefusal | undefined
   const result = await files.update(
     environmentPath,
@@ -107,7 +97,7 @@ export async function writeTicket(
         refused = 'outside'
         return undefined
       }
-      const facts = await gatherFacts(board, files, environmentPath, config, ticket, change)
+      const facts = await gatherFacts(write, ticket, change)
       const applied = applyTicketChange(ticket, text, change, facts, config, language)
       refused = 'refused' in applied ? applied.refused : undefined
       return 'text' in applied ? applied.text : undefined
@@ -141,14 +131,8 @@ export async function writeTicket(
  * und als Markdown-Bild unter „Was passiert“. Eine Nummer, zu der es dort
  * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
  */
-export async function createTicket(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
-  input: NewTicket,
-  language: Language
-): Promise<CreateResult> {
+export async function createTicket(write: BoardWrite, input: NewTicket): Promise<CreateResult> {
+  const { board, files, environmentPath, config, language } = write
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(files, environmentPath, config.root)
