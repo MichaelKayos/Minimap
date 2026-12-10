@@ -5,7 +5,7 @@ description: "HTML-Dateien erscheinen in der Vorschau gerendert wie im Browser, 
 
 # HTML-Vorschau: HTML-Dateien gerendert ansehen
 
-Stand: 4. Dezember 2026, freigegeben. Plan: [plan.md](html-vorschau-plan.md). Tickets: [issues/](../issues/).
+Stand: 10. Dezember 2026, freigegeben am 4. Dezember 2026; seitdem ergänzt um die Entscheidungen des Nutzers vom 9. und 10. Dezember 2026 (4.1, 4.4, 4.5) und die Nacharbeit nach der Review (4.4: nur die aktuelle Version lädt, Neuladen gedrosselt). Plan: [plan.md](html-vorschau-plan.md). Tickets: [issues/](../issues/).
 
 ## 1. Ziel
 
@@ -82,7 +82,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 | | `localStorage`, Cookies, IndexedDB (eigene, leere Herkunft: Zugriff wirft einen Fehler) |
 | | Brücke der App (`window.api`), Berechtigungen |
 
-- Navigation: Ein neuer Wächter für `will-frame-navigate` lässt einen Unterrahmen nur zu einer Adresse mit gültigem Ticket. Das deckt das erste Laden und das Neuladen durch die App; die Datei kennt nur ihr eigenes Ticket. Alles andere verhindert er. Sprünge innerhalb des Dokuments lösen das Ereignis nicht aus. Die Regel steht ohne Electron in `window-guards.ts`, damit sie sich prüfen lässt.
+- Navigation: Ein neuer Wächter für `will-frame-navigate` lässt einen Unterrahmen nur zu einer Adresse mit gültigem Ticket. Das deckt das erste Laden und das Neuladen durch die App; die Datei kennt nur ihr eigenes Ticket. Alles andere verhindert er. Sprünge innerhalb des Dokuments lösen das Ereignis nicht aus. Die Regel steht ohne Electron in `src/shared/preview-frame.ts` (`frameNavigation`), damit sie sich prüfen lässt; ursprünglich in `window-guards.ts`, nach der Review nach ADR 0015 verschoben.
 - Links nach außen: Will der Rahmen zu einer `http`/`https`-Adresse, öffnet die App nichts von selbst. Die Vorschau zeigt eine Leiste über dem Inhalt: „Die Seite möchte *Adresse* öffnen“ mit dem Knopf „Im Browser öffnen“. Erst der Klick öffnet, über den bestehenden Weg (`openOutside`, Prüfung der Adresse, Drosselung). Eine neue Anfrage ersetzt die alte; die Leiste lässt sich schließen und verschwindet mit dem Wechsel der Datei. Höchstens fünf Anfragen je Fenster und zehn Sekunden erreichen die Oberfläche. Alle anderen Ziele verfallen still.
 - Links mit `target="_blank"` (so baut sie auch der Klick-Dummy) sollen dieselbe Leiste zeigen. Ohne `allow-popups` verwirft Chromium sie, bevor der Hauptprozess etwas erfährt, und mit `allow-popups` kann `setWindowOpenHandler` den Rahmen nicht von der App unterscheiden. Der Weg ist darum offen (Abschnitt 5). `window.open` aus einem Skript bleibt gesperrt.
 - `fromAppWindow` bleibt unverändert die zweite Sperre für die Brücke.
@@ -92,9 +92,10 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 - Liegt der Fokus im Rahmen, erreichen Esc und andere Tasten, auf die die Oberfläche selbst hört, die App nicht. Ein Klick außerhalb des Rahmens holt sie zurück. Kürzel aus dem Menü der App wirken weiter.
 - Dateien, die `localStorage` ohne Absicherung nutzen, brechen an dieser Stelle ab. Ebenso `history.pushState` mit einem anderen Pfad.
 - Dateien mit Teilen vom CDN erscheinen unvollständig. Ausweg: „Im Standardprogramm öffnen“.
-- Der Klick-Wächter für `target="_blank"` greift erst nach `did-frame-finish-load`; ein Klick davor geht verloren (Chromium verwirft ihn still).
-- Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet, wie bei einem Rechtsklick.
-- Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen still (4.3).
+- Der Klick-Wächter für `target="_blank"` greift erst nach `did-frame-finish-load`; ein Klick davor geht verloren (Chromium verwirft ihn still). Entscheidung des Nutzers, 10. Dezember 2026.
+- Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet, wie bei einem Rechtsklick. Entscheidung des Nutzers, 10. Dezember 2026.
+- Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen still (4.3). Entscheidung des Nutzers, 10. Dezember 2026.
+- Ein Rahmen lädt nur die Version, die die App zuletzt ausgegeben hat (`?v=` an der Adresse), und dieselbe Version höchstens zehnmal in zehn Sekunden; darüber antwortet das Schema 404, und der Rahmen bleibt leer, bis die Datei sich ändert oder die Hälfte sie neu öffnet. Grund: Eine Seite, die sich selbst neu lädt (`location.reload`, eine eigene Version an der Adresse), läse sonst die Datei (bis 20 MB) ohne Ende neu. Die App lädt eine Version einmal; der Umschalter „Gerendert / Quelltext“ lädt sie je Wechsel erneut.
 - WebRTC ist nicht gesperrt: Ein Skript der Datei kann einen STUN- oder TURN-Server seiner Wahl ansprechen und dabei den Inhalt der Datei und die Adresse des Rechners verraten (4.5; Entscheidung des Nutzers, 10. Dezember 2026, Folgeticket 28).
 
 ### 4.5 Wie dicht „kein Netz“ ist
@@ -125,7 +126,7 @@ Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0016](../../../
 ## 6. Prüfung
 
 - Unit: Regel für die Navigation der Rahmen; Kopfzeilen der Antwort; Tickets (unbekannt, abgelaufen nach Wechsel der Datei, beendet mit dem Fenster-Bereich); Grenze von 20 MB; Datei außerhalb der Umgebung.
-- E2E (ein Fall, am Ende): Eine HTML-Datei aus den Fixtures öffnet gerendert; ihr Skript hat den Inhalt verändert; im Rahmen gibt es kein `window.api`; ein `fetch` scheitert; eine `RTCPeerConnection` kommt nicht zustande; ein Link nach außen, mit und ohne `target="_blank"`, zeigt die Leiste und öffnet nichts; „Quelltext“ zeigt den Code; eine Änderung der Datei erscheint ohne Zutun.
+- E2E (ein Fall, am Ende): Eine HTML-Datei aus den Fixtures öffnet gerendert; ihr Skript hat den Inhalt verändert; im Rahmen gibt es kein `window.api`; ein `fetch` scheitert; WebRTC prüft der Fall nicht, es ist eine bekannte Grenze (4.4, Entscheidung des Nutzers, 10. Dezember 2026); ein Link nach außen, mit und ohne `target="_blank"`, zeigt die Leiste und öffnet nichts; „Quelltext“ zeigt den Code; eine Änderung der Datei erscheint ohne Zutun.
 - Von Hand: `docs/clickdummy.html` lässt sich in der Vorschau durchklicken, auch in der geteilten Ansicht.
 
 ## 7. Doku

@@ -12,12 +12,11 @@
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
-import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
+import { isHtmlFile, type FilePreview, type PreviewSlot, type PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
-import { framed } from './preview-frame'
 import type { PreviewTickets, TicketTarget } from './preview-tickets'
-import { frameUrl, isHtmlFile } from '../../shared/preview-frame'
+import { framed } from '../../shared/preview-frame'
 import type { Logger } from '../ports/logger'
 import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -86,7 +85,8 @@ export function watchPreview(
 /**
  * Gibt Updates einer HTML-Datei mit Adresse weiter; alle anderen unverändert
  * und ohne Ticket. Ein Ticket gilt für die ganze Zeit, die diese Hälfte diese
- * Datei zeigt; die Version steigt mit jedem Update, damit der Rahmen neu lädt.
+ * Datei zeigt; die Version steigt mit jedem Update (`nextUrl`), damit der
+ * Rahmen neu lädt.
  */
 export function framedUpdates(
   tickets: Pick<PreviewTickets, 'issueTicket'>,
@@ -95,9 +95,8 @@ export function framedUpdates(
 ): { show(preview: FilePreview): void; dispose(): void } {
   if (!isHtmlFile(target.entry)) return { show, dispose: () => undefined }
   const issued = tickets.issueTicket(target)
-  let version = 0
   return {
-    show: (preview) => show(framed(preview, frameUrl(issued.ticket, ++version))),
+    show: (preview) => show(framed(preview, issued.nextUrl())),
     dispose: () => issued.dispose()
   }
 }
@@ -114,20 +113,24 @@ class PreviewsOfWindow implements Disposable {
 
 const previews = new WindowPart<PreviewsOfWindow>()
 
+/** Was `showPreview` braucht: welche Hälfte welche Datei zeigt und womit. */
+interface ShownPreview {
+  files: EnvironmentFiles
+  environmentPath: string
+  slot: PreviewSlot
+  /** Ohne: Die Hälfte zeigt keine Vorschau mehr. */
+  entry: string | undefined
+  contents: Page
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+  tickets: Pick<PreviewTickets, 'issueTicket'>
+}
+
 /**
  * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
  * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
  */
-export function showPreview(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  slot: PreviewSlot,
-  entry: string | undefined,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>,
-  tickets: Pick<PreviewTickets, 'issueTicket'>
-): void {
+export function showPreview({ files, environmentPath, slot, entry, contents, scopeOf, log, tickets }: ShownPreview): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
   slots.delete(slot)

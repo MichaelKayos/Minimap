@@ -7,7 +7,6 @@ import type { PlatformId } from '../../../../src/main/ports/host-platform'
 import type { AppWindows } from '../../../../src/main/windows/windows'
 import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
 import { preview } from '../../../../src/shared/contract/preview'
-import { frameUrl } from '../../../../src/shared/preview-frame'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -188,9 +187,9 @@ describe('Umgebungs-Fenster', () => {
 
   it('hält einen Rahmen der Vorschau bei seinem Ticket und meldet einen Link nur (html-vorschau 4.3)', () => {
     const window = openWindow(environment)
-    const { ticket, dispose } = previewTickets.issueTicket({ environmentPath: environment.path, slot: 'primary', entry: 'Seite.html' })
-    const frame = { url: frameUrl(ticket, 1) }
-    const reload = { url: frameUrl(ticket, 2), isMainFrame: false, frame, preventDefault: vi.fn() }
+    const { nextUrl, dispose } = previewTickets.issueTicket({ environmentPath: environment.path, slot: 'primary', entry: 'Seite.html' })
+    const frame = { url: nextUrl() }
+    const reload = { url: nextUrl(), isMainFrame: false, frame, preventDefault: vi.fn() }
     window.webContents.emit('will-frame-navigate', reload)
     expect(reload.preventDefault).not.toHaveBeenCalled()
 

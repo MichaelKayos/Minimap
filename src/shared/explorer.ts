@@ -62,6 +62,14 @@ export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024
 /** Bis zu dieser Größe zeigt die Vorschau eine HTML-Datei gerendert (Spec `html-vorschau` 4.1). */
 export const PREVIEW_HTML_BYTES = 20 * 1024 * 1024
 
+/**
+ * Ob die Vorschau die Datei gerendert zeigen kann: `.html` oder `.htm`, Groß/Klein egal.
+ * Hier und nicht in `preview-frame.ts`: Die Oberfläche braucht beim Start nur das.
+ */
+export function isHtmlFile(name: string): boolean {
+  return /\.html?$/i.test(name)
+}
+
 /** Was die Vorschau von einer Datei zeigt. */
 export type FilePreview =
   /**

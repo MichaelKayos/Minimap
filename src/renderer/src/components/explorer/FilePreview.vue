@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
+import { isHtmlFile, PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { fileMention, visibleName } from '../../terminal/mention'
 import type { CanvasMode } from '../../composables/use-canvas-document'
@@ -26,8 +26,7 @@ import {
   type Rendered
 } from '../../preview/file-view'
 import { createRenderer } from '../../preview/renderer'
-import { htmlMode } from '../../preview/html-mode'
-import { isHtmlFile } from '../../../../shared/preview-frame'
+import { htmlModeOf } from '../../preview/html-mode'
 import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import AppIcon from '../frame/AppIcon.vue'
@@ -100,9 +99,9 @@ const content = useTemplateRef('content')
 const text = computed(() => shownText(editable.value, model.draft.value, preview.value))
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
 /** Bei HTML: Rahmen, „zu groß“ oder Quelltext; sonst `undefined`. */
-const html = computed(() => (isHtml ? htmlMode(preview.value, showSource.value) : undefined))
+const htmlMode = computed(() => (isHtml ? htmlModeOf(preview.value, showSource.value) : undefined))
 /** Der Text ist zu sehen (als Code oder Markdown), nicht der Rahmen oder „zu groß“. */
-const showsText = computed(() => html.value === undefined || html.value.show === 'source')
+const showsText = computed(() => htmlMode.value === undefined || htmlMode.value.show === 'source')
 
 /** Wie die Canvas-Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
 const canvasMode = ref<CanvasMode>('loading')
@@ -297,7 +296,7 @@ onBeforeUnmount(() => {
       {{ t.files.editing.saveFailed(model.failure.value) }}
     </p>
     <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
-    <div class="body" :class="{ 'has-canvas': showCanvas, 'has-frame': html?.show === 'frame' }" tabindex="0" :aria-label="t.files.preview.content">
+    <div class="body" :class="{ 'has-canvas': showCanvas, 'has-frame': htmlMode?.show === 'frame' }" tabindex="0" :aria-label="t.files.preview.content">
       <!-- Bleibt auch hinter dem Quelltext stehen, damit eine wieder gültige Datei sich zeigt. -->
       <CanvasView
         v-if="isCanvas"
@@ -309,10 +308,10 @@ onBeforeUnmount(() => {
         @close="leave()"
       />
       <HtmlView
-        v-if="html?.show === 'frame'"
-        :url="html.url"
+        v-if="htmlMode?.show === 'frame'"
+        :url="htmlMode.url"
         :title="t.files.preview.frameTitle(label)"
-        :half="half"
+        :preview-slot="half"
         :path="path"
       />
       <FilePreviewContent
@@ -325,7 +324,7 @@ onBeforeUnmount(() => {
         :as-markdown="asMarkdown"
         :html="renderedHtml"
         :pending="pending"
-        :html-too-large="html?.show === 'too-large'"
+        :html-too-large="htmlMode?.show === 'too-large'"
         @open="openFile"
         @input="session.input"
       />

@@ -1,14 +1,21 @@
 /**
  * Tickets der HTML-Vorschau (Spec 4.1): Ein Ticket ist ein zufälliger, nicht
  * erratbarer Wert für eine Hälfte eines Fensters und ihre Datei. Die Adresse
- * des Rahmens trägt nur das Ticket; wer es nicht kennt, bekommt nichts.
- * Es gilt, bis der Aussteller es beendet (Wechsel der Datei, Ende des Fensters).
+ * des Rahmens trägt nur das Ticket und eine Version; wer es nicht kennt, bekommt
+ * nichts. Es gilt, bis der Aussteller es beendet (Wechsel der Datei, Ende des
+ * Fensters).
+ *
+ * Laden darf nur die zuletzt ausgegebene Version, und die höchstens
+ * `LOADS_PER_VERSION`-mal je Zeitfenster: Eine Seite, die sich selbst neu lädt
+ * (`location.reload`, eine eigene Version an der Adresse), liest die Datei so
+ * nicht ohne Ende neu (Spec 4.4).
  *
  * Die Tabelle baut der Zusammenbau einmal (`app/compose.ts`) und reicht sie an
  * die Vorschau und an das Schema, nicht als Zustand auf Modulebene (technik/124).
  */
-import { randomBytes } from 'node:crypto'
+import { frameAddressOf, frameUrl, type PreviewTicket } from '../../shared/preview-frame'
 import type { PreviewSlot } from '../../shared/explorer'
+import { rateLimit } from '../diagnostics/rate-limit'
 import type { Disposable } from '../page/window-scope'
 
 /** Was ein Ticket zeigt: diese Datei der Umgebung in dieser Hälfte. */
@@ -20,24 +27,67 @@ export interface TicketTarget {
 
 /** Ein ausgestelltes Ticket; `dispose` beendet es. */
 interface IssuedTicket extends Disposable {
-  readonly ticket: string
+  readonly ticket: PreviewTicket
+  /** Die Adresse der nächsten Version; ab jetzt lädt nur sie. */
+  nextUrl(): string
 }
 
 export interface PreviewTickets {
   /** Stellt ein neues Ticket aus: 32 zufällige Bytes als Hex. */
   issueTicket(target: TicketTarget): IssuedTicket
-  /** Das Ziel eines gültigen Tickets, sonst `undefined`. */
-  targetOf(ticket: string): TicketTarget | undefined
+  /** Das Ziel des gültigen Tickets an dieser Adresse, gleich in welcher Version; sonst `undefined`. */
+  targetOf(url: string): TicketTarget | undefined
+  /** Ob die Adresse ein gültiges Ticket in seiner aktuellen Version trägt. Nur dorthin darf ein Rahmen. */
+  isCurrent(url: string): boolean
+  /** Für das Schema: das Ziel der aktuellen Version, solange sie unter der Grenze bleibt; sonst `undefined`. */
+  load(url: string, now: number): TicketTarget | undefined
 }
 
-export function createPreviewTickets(): PreviewTickets {
-  const tickets = new Map<string, TicketTarget>()
+/** So oft lädt eine Version je Zeitfenster. Die App selbst lädt sie einmal, dazu der Umschalter. */
+export const LOADS_PER_VERSION = { limit: 10, windowMs: 10_000 }
+
+/** Zufällige Bytes; im Hauptprozess Web Crypto, in Tests fest. */
+type RandomBytes = (size: number) => Uint8Array
+
+const webCryptoBytes: RandomBytes = (size) => crypto.getRandomValues(new Uint8Array(size))
+
+const hex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+interface Entry {
+  target: TicketTarget
+  version: number
+  loads: ReturnType<typeof rateLimit>
+}
+
+const newLoads = (): Entry['loads'] => rateLimit(LOADS_PER_VERSION.limit, LOADS_PER_VERSION.windowMs)
+
+export function createPreviewTickets(randomBytes: RandomBytes = webCryptoBytes): PreviewTickets {
+  const tickets = new Map<PreviewTicket, Entry>()
+  const entryAt = (url: string): { entry: Entry; current: boolean } | undefined => {
+    const address = frameAddressOf(url)
+    const entry = address && tickets.get(address.ticket)
+    return entry && { entry, current: address.version === entry.version }
+  }
   return {
     issueTicket(target) {
-      const ticket = randomBytes(32).toString('hex')
-      tickets.set(ticket, target)
-      return { ticket, dispose: () => void tickets.delete(ticket) }
+      const ticket = hex(randomBytes(32)) as PreviewTicket
+      const entry: Entry = { target, version: 0, loads: newLoads() }
+      tickets.set(ticket, entry)
+      return {
+        ticket,
+        nextUrl() {
+          entry.version++
+          entry.loads = newLoads()
+          return frameUrl(ticket, entry.version)
+        },
+        dispose: () => void tickets.delete(ticket)
+      }
     },
-    targetOf: (ticket) => tickets.get(ticket)
+    targetOf: (url) => entryAt(url)?.entry.target,
+    isCurrent: (url) => entryAt(url)?.current === true,
+    load(url, now) {
+      const found = entryAt(url)
+      return found?.current && found.entry.loads.take(now).allowed ? found.entry.target : undefined
+    }
   }
 }

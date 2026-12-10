@@ -8,7 +8,7 @@ import type { WebContents } from 'electron'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { framedUpdates, showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
 import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
-import { frameUrl, ticketOf } from '../../../../src/shared/preview-frame'
+import { frameAddressOf, frameUrl } from '../../../../src/shared/preview-frame'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let environment: string
@@ -146,7 +146,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents, scopes.scopeOf, log, tickets)
+    showPreview({ files: environmentFiles, environmentPath: environment, slot: 'primary', entry: 'a.txt', contents, scopeOf: scopes.scopeOf, log, tickets })
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -169,15 +169,15 @@ describe('showPreview', () => {
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
 
-    showPreview(environmentFiles, environment, 'primary', 'a.html', contents, scopes.scopeOf, log, tickets)
+    showPreview({ files: environmentFiles, environmentPath: environment, slot: 'primary', entry: 'a.html', contents, scopeOf: scopes.scopeOf, log, tickets })
     await vi.waitFor(() => expect(lastFrameUrl(send)).toBeDefined())
-    const first = ticketOf(lastFrameUrl(send)!)!
+    const first = lastFrameUrl(send)!
     expect(targetOf(first)).toEqual({ environmentPath: environment, slot: 'primary', entry: 'a.html' })
 
-    showPreview(environmentFiles, environment, 'primary', 'b.html', contents, scopes.scopeOf, log, tickets)
+    showPreview({ files: environmentFiles, environmentPath: environment, slot: 'primary', entry: 'b.html', contents, scopeOf: scopes.scopeOf, log, tickets })
     expect(targetOf(first)).toBeUndefined()
-    await vi.waitFor(() => expect(lastFrameUrl(send)).not.toContain(first))
-    const second = ticketOf(lastFrameUrl(send)!)!
+    await vi.waitFor(() => expect(lastFrameUrl(send)).not.toContain(frameAddressOf(first)!.ticket))
+    const second = lastFrameUrl(send)!
     expect(targetOf(second)?.entry).toBe('b.html')
 
     scopes.endScopeOf(contents)
@@ -197,14 +197,14 @@ describe('framedUpdates', () => {
 
     const [first, gone, again] = shown
     const urlOf = (preview: FilePreview | undefined): string | undefined => (preview?.kind === 'text' ? preview.frameUrl : undefined)
-    const ticket = ticketOf(urlOf(first)!)!
+    const ticket = frameAddressOf(urlOf(first)!)!.ticket
     expect(urlOf(first)).toBe(frameUrl(ticket, 1))
     expect(gone).toEqual({ kind: 'unavailable', reason: 'missing' })
     expect(urlOf(again)).toBe(frameUrl(ticket, 3))
-    expect(targetOf(ticket)?.entry).toBe('seite.html')
+    expect(targetOf(urlOf(again)!)?.entry).toBe('seite.html')
 
     updates.dispose()
-    expect(targetOf(ticket)).toBeUndefined()
+    expect(targetOf(urlOf(again)!)).toBeUndefined()
   })
 
   it('gibt Updates anderer Dateien unverändert weiter', () => {

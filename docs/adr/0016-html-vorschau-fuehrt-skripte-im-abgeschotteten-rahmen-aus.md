@@ -12,7 +12,7 @@ Was der Rahmen darf: Inline-Skripte, `eval`, Inline-Styles, Bilder, Medien und S
 
 Gemessen in Electron 45 (macOS):
 - Schema: Der Rahmen lädt ohne `registerSchemesAsPrivileged`; `location.origin` ist `null`, `localStorage` wirft, `window.api` und `window.minimap` gibt es nicht, `parent.minimap` wirft (Ticket `dateien/17`).
-- `WebFrameMain.executeJavaScript` läuft im abgeschotteten Rahmen ohne weiteres Recht. Darüber setzt der Hauptprozess nach `did-frame-finish-load` einen Klick-Wächter, der Links mit `target="_blank"` (und mittlere Taste, Cmd-/Umschalt-Klick) im selben Rahmen öffnet, wo der Wächter sie aufhält; die Datei bleibt unverändert (Ticket `dateien/18`).
+- `WebFrameMain.executeJavaScript` läuft im abgeschotteten Rahmen ohne weiteres Recht. Das Skript endet mit `void 0` und fängt, was die Seite wirft: Eine Seite mit überschriebenem `addEventListener` trägt so keinen Wert und keinen Fehler in den Hauptprozess. Überschreibt sie `addEventListener`, `closest` oder `location.assign`, schaltet sie nur den Klick-Wächter für sich selbst ab; jede Navigation hält weiter der Wächter für `will-frame-navigate` auf. Darüber setzt der Hauptprozess nach `did-frame-finish-load` einen Klick-Wächter, der Links mit `target="_blank"` (und mittlere Taste, Cmd-/Umschalt-Klick) im selben Rahmen öffnet, wo der Wächter sie aufhält; die Datei bleibt unverändert (Ticket `dateien/18`).
 - Eigener Prozess: Der Rahmen läuft in einem eigenen Renderer-Prozess (anderer `osProcessId` als die Seite der App). Eine Datei mit `while (true) {}` lässt die App bedienbar: Umschalten auf „Quelltext“ und eine andere Datei öffnen gehen sofort (E2E „eine Endlosschleife in der Datei hält die App nicht auf“).
 - Prüfseite gegen Lauscher an `127.0.0.1` (E2E „rendert eine HTML-Datei abgeschottet …“): `fetch`, `XMLHttpRequest`, WebSocket, `<img>`, `<script src>`, `<link rel="stylesheet">`, `<iframe src>` und `<link rel="preconnect">` erreichen keinen Lauscher; `window.open` gibt `null`. Ein eingebetteter Rahmen mit `srcdoc` läuft, erbt aber CSP und Sandbox (`fetch` scheitert, Herkunft `null`).
 - `dns-prefetch`: Im Netzprotokoll von Electron (`netLog`, alles erfasst) löst der Rahmen den Namen nicht auf, mit und ohne `X-DNS-Prefetch-Control: off`. Ob Chromium im Rahmen überhaupt vorab auflöst, ließ sich lokal nicht zeigen, eine Gegenprobe mit Auflösung fehlt. Die Kopfzeile bleibt als Vorkehrung.
@@ -31,9 +31,10 @@ Grenzen:
 - WebRTC erreicht STUN- und TURN-Server (siehe oben; Entscheidung des Nutzers, 10. Dezember 2026).
 - Liegt der Fokus im Rahmen, erreichen Esc und andere Tasten der Oberfläche die App nicht; ein Klick außerhalb holt sie zurück. Kürzel aus dem Menü wirken weiter.
 - Dateien, die `localStorage` ohne Absicherung nutzen, brechen an dieser Stelle ab, ebenso `history.pushState` mit anderem Pfad. Teile vom CDN fehlen; Ausweg ist „Im Standardprogramm öffnen“.
-- Der Klick-Wächter greift erst nach `did-frame-finish-load`; ein Klick davor auf einen Link mit `target="_blank"` verwirft Chromium still.
-- Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet. Unter Windows im echten Electron nicht geprüft.
-- Höchstens fünf Link-Anfragen je Fenster und zehn Sekunden erreichen die Oberfläche; weitere verfallen still.
+- Der Klick-Wächter greift erst nach `did-frame-finish-load`; ein Klick davor auf einen Link mit `target="_blank"` verwirft Chromium still (Entscheidung des Nutzers, 10. Dezember 2026).
+- Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet. Unter Windows im echten Electron nicht geprüft (Entscheidung des Nutzers, 10. Dezember 2026).
+- Höchstens fünf Link-Anfragen je Fenster und zehn Sekunden erreichen die Oberfläche; weitere verfallen still (Entscheidung des Nutzers, 10. Dezember 2026).
+- Ein Rahmen lädt nur die zuletzt ausgegebene Version seines Tickets, dieselbe höchstens zehnmal in zehn Sekunden; sonst 404. So liest eine Seite, die sich selbst neu lädt, die Datei nicht ohne Ende neu (Spec 4.4).
 - Dateien über 20 MB zeigt die Vorschau nicht gerendert („Keine Vorschau“, „Die Datei ist größer als 20 MB.“), der Quelltext zeigt den Anfang.
 
 Grundlage: [Spec](../../.scratch/dateien/specs/html-vorschau.md), Tickets `dateien/15` bis `19`; entschieden am 4. Dezember 2026.

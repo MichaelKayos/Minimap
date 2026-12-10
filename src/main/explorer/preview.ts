@@ -1,6 +1,5 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
-import { PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
-import { isHtmlFile } from '../../shared/preview-frame'
+import { isHtmlFile, PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
 import { decodeText, stripBom } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 

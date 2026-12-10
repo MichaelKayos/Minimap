@@ -13,7 +13,7 @@ const props = defineProps<{
   url: string
   title: string
   /** Hälfte und Datei der Vorschau: Nur ihre Link-Anfragen gelten hier. */
-  half: PreviewSlot
+  previewSlot: PreviewSlot
   path: string
 }>()
 
@@ -29,7 +29,7 @@ function openInBrowser(): void {
 let unsubscribe: (() => void) | undefined
 onMounted(() => {
   unsubscribe = api.preview.onLinkRequested((request) => {
-    if (request.slot === props.half && request.path === props.path) address.value = request.address
+    if (request.slot === props.previewSlot && request.path === props.path) address.value = request.address
   })
 })
 onBeforeUnmount(() => unsubscribe?.())

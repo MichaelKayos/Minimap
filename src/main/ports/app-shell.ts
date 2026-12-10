@@ -51,6 +51,13 @@ export interface AppShellEvents {
   'browser-window-focus': () => void
 }
 
+/** Die Antwort auf eine Anfrage an ein eigenes Schema; ohne `body` leer. */
+export interface SchemeResponse {
+  status: number
+  headers?: Readonly<Record<string, string>>
+  body?: Uint8Array
+}
+
 /** Ordner und Angaben der App, wie `initAppFiles` sie braucht. */
 interface AppShellInfo {
   userData: string
@@ -84,7 +91,7 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
    * „bereit“; `respond` bekommt die Adresse. Ohne Sonderrechte für das Schema.
    * Nach dem Abbau antwortet niemand mehr.
    */
-  handleScheme(scheme: string, respond: (url: string) => Promise<Response>): Disposable
+  handleScheme(scheme: string, respond: (url: string) => Promise<SchemeResponse>): Disposable
   /** Die Oberfläche ist dunkel, unabhängig vom System. */
   useDarkTheme(): void
   /** Nur über den Ablauf zum Beenden (`app/quit-flow.ts`). */

@@ -35,7 +35,11 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     return { dispose: () => void emitter.removeListener(event, listener) }
   },
   handleScheme(scheme, respond) {
-    protocol.handle(scheme, (request) => respond(request.url))
+    protocol.handle(scheme, async (request) => {
+      const { status, headers, body } = await respond(request.url)
+      // Eine Kopie: `Response` nimmt nur Bytes mit eigenem `ArrayBuffer`.
+      return new Response(body ? new Uint8Array(body) : null, { status, ...(headers && { headers }) })
+    })
     return { dispose: () => protocol.unhandle(scheme) }
   },
   useDarkTheme: () => {

@@ -30,7 +30,7 @@ const texts = {
   imageBroken: 'kaputt'
 }
 const text = (value: string, truncated = false): FilePreview => ({ kind: 'text', text: value, truncated, hash: 'h' })
-const nothing = (preview: FilePreview | undefined, extra: { editable?: boolean; imageBroken?: boolean; htmlLimit?: number } = {}) =>
+const nothing = (preview: FilePreview | undefined, extra: { editable?: boolean; imageBroken?: boolean; htmlTooLarge?: boolean } = {}) =>
   nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
 
 describe('megabytes', () => {
@@ -65,7 +65,7 @@ describe('nothingOf', () => {
   })
 
   it('nennt bei einer zu großen HTML-Datei die Grenze des Rahmens', () => {
-    expect(nothing(text('<p>', true), { htmlLimit: 20 * 1024 * 1024 })).toEqual({ reason: 'Seite über 20 MB' })
+    expect(nothing(text('<p>', true), { htmlTooLarge: true })).toEqual({ reason: 'Seite über 20 MB' })
   })
 
   it('zeigt im Editor nie „keine Vorschau“', () => {

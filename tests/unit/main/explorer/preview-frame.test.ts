@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { PREVIEW_HTML_BYTES, type FilePreview } from '../../../../src/shared/explorer'
-import { frameUrl, PREVIEW_SCHEME } from '../../../../src/shared/preview-frame'
-import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
-import { FRAME_CSP, framed, frameResponse, handlePreviewScheme, readFrameDocument } from '../../../../src/main/explorer/preview-frame'
+import { PREVIEW_HTML_BYTES } from '../../../../src/shared/explorer'
+import { frameUrl, PREVIEW_SCHEME, type PreviewTicket } from '../../../../src/shared/preview-frame'
+import { createPreviewTickets, LOADS_PER_VERSION } from '../../../../src/main/explorer/preview-tickets'
+import { FRAME_CSP, frameResponse, handlePreviewScheme, readFrameDocument } from '../../../../src/main/explorer/preview-frame'
+import type { SchemeResponse } from '../../../../src/main/ports/app-shell'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 const tickets = createPreviewTickets()
@@ -28,14 +29,15 @@ async function file(name: string, content: string): Promise<string> {
 }
 
 /** Eine Adresse mit gültigem Ticket für diese Datei. */
-function urlFor(entry: string): { url: string; dispose(): void } {
+function urlFor(entry: string): { url: string; nextUrl(): string; dispose(): void } {
   const issued = tickets.issueTicket({ environmentPath: environment, slot: 'primary', entry })
-  return { url: frameUrl(issued.ticket, 1), dispose: () => issued.dispose() }
+  return { url: issued.nextUrl(), nextUrl: () => issued.nextUrl(), dispose: () => issued.dispose() }
 }
 
-async function expectNotFound(response: Response): Promise<void> {
-  expect(response.status).toBe(404)
-  expect((await response.arrayBuffer()).byteLength).toBe(0)
+const text = (response: SchemeResponse): string => Buffer.from(response.body ?? []).toString()
+
+function expectNotFound(response: SchemeResponse): void {
+  expect(response).toEqual({ status: 404 })
 }
 
 describe('readFrameDocument', () => {
@@ -77,14 +79,14 @@ describe('frameResponse', () => {
     const response = await frameResponse(environmentFiles, tickets, url)
     dispose()
     expect(response.status).toBe(200)
-    expect(Object.fromEntries(response.headers)).toEqual({
-      'content-type': 'text/html; charset=utf-8',
-      'content-security-policy': FRAME_CSP,
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'no-store',
-      'x-dns-prefetch-control': 'off'
+    expect(response.headers).toEqual({
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': FRAME_CSP,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      'X-DNS-Prefetch-Control': 'off'
     })
-    expect(await response.text()).toBe('<script>1</script>')
+    expect(text(response)).toBe('<script>1</script>')
   })
 
   it('liefert eine leere Datei leer', async () => {
@@ -92,7 +94,7 @@ describe('frameResponse', () => {
     const response = await frameResponse(environmentFiles, tickets, url)
     dispose()
     expect(response.status).toBe(200)
-    expect(await response.text()).toBe('')
+    expect(text(response)).toBe('')
   })
 
   it('liefert eine Datei mit Leerzeichen, Umlaut, # und ? im Namen', async () => {
@@ -100,22 +102,22 @@ describe('frameResponse', () => {
     const response = await frameResponse(environmentFiles, tickets, url)
     dispose()
     expect(response.status).toBe(200)
-    expect(await response.text()).toBe('<p>ok</p>')
+    expect(text(response)).toBe('<p>ok</p>')
   })
 
   it('kennt kein unbekanntes Ticket', async () => {
-    await expectNotFound(await frameResponse(environmentFiles, tickets, frameUrl('b'.repeat(64), 1)))
+    expectNotFound(await frameResponse(environmentFiles, tickets, frameUrl('b'.repeat(64) as PreviewTicket, 1)))
   })
 
   it('kennt kein beendetes Ticket', async () => {
     const { url, dispose } = urlFor(await file('beendet.html', '<p>'))
     dispose()
-    await expectNotFound(await frameResponse(environmentFiles, tickets, url))
+    expectNotFound(await frameResponse(environmentFiles, tickets, url))
   })
 
   it('liefert nichts unter einem Pfad neben dem Ticket', async () => {
     const { url, dispose } = urlFor(await file('pfad.html', '<p>'))
-    await expectNotFound(await frameResponse(environmentFiles, tickets, url.replace('/?v=1', '/pfad.html')))
+    expectNotFound(await frameResponse(environmentFiles, tickets, url.replace('/?v=1', '/pfad.html')))
     dispose()
   })
 
@@ -123,7 +125,7 @@ describe('frameResponse', () => {
     const name = await file('geloescht.html', '<p>')
     const { url, dispose } = urlFor(name)
     await unlink(join(environment, name))
-    await expectNotFound(await frameResponse(environmentFiles, tickets, url))
+    expectNotFound(await frameResponse(environmentFiles, tickets, url))
     dispose()
   })
 
@@ -131,7 +133,24 @@ describe('frameResponse', () => {
     const name = await file('zu-gross.html', '')
     await truncate(join(environment, name), PREVIEW_HTML_BYTES + 1)
     const { url, dispose } = urlFor(name)
-    await expectNotFound(await frameResponse(environmentFiles, tickets, url))
+    expectNotFound(await frameResponse(environmentFiles, tickets, url))
+    dispose()
+  })
+
+  it('liefert nur die aktuelle Version des Tickets', async () => {
+    const { url, nextUrl, dispose } = urlFor(await file('version.html', '<p>v</p>'))
+    const next = nextUrl()
+    expectNotFound(await frameResponse(environmentFiles, tickets, url))
+    expect(text(await frameResponse(environmentFiles, tickets, next))).toBe('<p>v</p>')
+    dispose()
+  })
+
+  it('liefert eine Version nicht ohne Ende neu (location.reload in einer Schleife)', async () => {
+    const { url, dispose } = urlFor(await file('schleife.html', '<p>s</p>'))
+    for (let index = 0; index < LOADS_PER_VERSION.limit; index++) {
+      expect((await frameResponse(environmentFiles, tickets, url, 0)).status).toBe(200)
+    }
+    expectNotFound(await frameResponse(environmentFiles, tickets, url, 0))
     dispose()
   })
 })
@@ -146,33 +165,15 @@ describe('FRAME_CSP', () => {
   })
 })
 
-describe('framed', () => {
-  const url = frameUrl('c'.repeat(64), 2)
-  const text: FilePreview = { kind: 'text', text: '<p>', truncated: false, hash: 'abc' }
-
-  it('gibt Text die Adresse des Rahmens', () => {
-    expect(framed(text, url)).toEqual({ ...text, frameUrl: url })
-  })
-
-  it.each<[string, FilePreview]>([
-    ['Text, zu groß zum Rendern', { ...text, truncated: true, tooLargeToRender: true }],
-    ['ein Bild', { kind: 'image', mimeType: 'image/png', data: new Uint8Array() }],
-    ['keine Vorschau', { kind: 'none' }],
-    ['nichts zu lesen', { kind: 'unavailable', reason: 'missing' }]
-  ])('lässt %s, wie es ist', (_case, preview) => {
-    expect(framed(preview, url)).toEqual(preview)
-  })
-})
-
 describe('handlePreviewScheme', () => {
   it('meldet das Schema an und beantwortet es mit frameResponse', async () => {
     const { url, dispose } = urlFor(await file('angemeldet.html', '<p>da</p>'))
     const unhandle = vi.fn()
-    const handleScheme = vi.fn((_scheme: string, _handler: (url: string) => Promise<Response>) => ({ dispose: unhandle }))
+    const handleScheme = vi.fn((_scheme: string, _handler: (url: string) => Promise<SchemeResponse>) => ({ dispose: unhandle }))
     const handled = handlePreviewScheme({ handleScheme }, environmentFiles, tickets)
     expect(handleScheme).toHaveBeenCalledWith(PREVIEW_SCHEME, expect.any(Function))
     const response = await handleScheme.mock.calls[0]![1](url)
-    expect(await response.text()).toBe('<p>da</p>')
+    expect(text(response)).toBe('<p>da</p>')
     handled.dispose()
     expect(unhandle).toHaveBeenCalled()
     dispose()

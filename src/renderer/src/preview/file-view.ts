@@ -3,7 +3,7 @@
  * Zeilennummern und der Auftrag an den Arbeits-Thread. Reine Entscheidungen
  * ohne Oberfläche.
  */
-import type { FilePreview } from '../../../shared/explorer'
+import { PREVIEW_HTML_BYTES, type FilePreview } from '../../../shared/explorer'
 import type { Language } from '../../../shared/i18n'
 import type { CanvasMode } from '../composables/use-canvas-document'
 import { lineCount } from './line-count'
@@ -29,13 +29,13 @@ export function nothingOf(input: {
   editable: boolean
   imageBroken: boolean
   imageLimit: number
-  /** Eine HTML-Datei ist zu groß für den Rahmen (`htmlMode`); ihr Quelltext ist hinter dem Umschalter. */
-  htmlLimit?: number | undefined
+  /** Eine HTML-Datei ist zu groß für den Rahmen (`htmlModeOf`); ihr Quelltext ist hinter dem Umschalter. */
+  htmlTooLarge?: boolean | undefined
   texts: NothingTexts
 }): { reason?: string } | undefined {
   if (input.editable) return undefined
   const { preview, texts } = input
-  if (input.htmlLimit !== undefined) return { reason: texts.htmlTooLarge(megabytes(input.htmlLimit)) }
+  if (input.htmlTooLarge) return { reason: texts.htmlTooLarge(megabytes(PREVIEW_HTML_BYTES)) }
   if (preview?.kind === 'none') {
     return { reason: preview.tooLarge ? texts.imageTooLarge(megabytes(input.imageLimit)) : '' }
   }

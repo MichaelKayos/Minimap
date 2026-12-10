@@ -1,5 +1,7 @@
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { LINK_GUARD_SCRIPT, opensElsewhere } from '../../../../src/main/explorer/preview-frame-links'
+import { LINK_GUARD_SCRIPT } from '../../../../src/main/explorer/preview-frame-links'
+import { opensElsewhere } from '../../../../src/shared/preview-frame'
 
 const left = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false }
 
@@ -35,5 +37,19 @@ describe('opensElsewhere (html-vorschau 4.3)', () => {
 describe('LINK_GUARD_SCRIPT', () => {
   it('ist gültiges JavaScript', () => {
     expect(() => new Function(LINK_GUARD_SCRIPT)).not.toThrow()
+  })
+
+  it('gibt keinen Wert der Seite an den Hauptprozess zurück, auch mit überschriebenem addEventListener', () => {
+    const page = { addEventListener: () => ({ gross: 'x'.repeat(1000), then: () => undefined }) }
+    expect(runInNewContext(LINK_GUARD_SCRIPT, page)).toBeUndefined()
+  })
+
+  it('wirft nicht, wenn die Seite addEventListener werfen lässt; ins Protokoll kommt so nichts', () => {
+    const page = {
+      addEventListener: () => {
+        throw new Error('von der Seite')
+      }
+    }
+    expect(runInNewContext(LINK_GUARD_SCRIPT, page)).toBeUndefined()
   })
 })

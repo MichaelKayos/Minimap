@@ -94,7 +94,7 @@ interface WindowParts {
   scopeOf: ScopeOf
   log: Logger
   /** Die Tickets der HTML-Vorschau: Ein Rahmen darf nur zu einem gültigen (html-vorschau 4.3). */
-  previewTickets: Pick<PreviewTickets, 'targetOf'>
+  previewTickets: Pick<PreviewTickets, 'targetOf' | 'isCurrent'>
   /**
    * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
    * Rückfrage mit derselben Frage (`quit.ts`). Der Zustand liegt im Ablauf

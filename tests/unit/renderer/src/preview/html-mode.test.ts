@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FilePreview } from '../../../../../src/shared/explorer'
-import { htmlMode } from '../../../../../src/renderer/src/preview/html-mode'
+import { htmlModeOf } from '../../../../../src/renderer/src/preview/html-mode'
 
 const text = (fields: Partial<Extract<FilePreview, { kind: 'text' }>> = {}): FilePreview => ({
   kind: 'text',
@@ -10,29 +10,29 @@ const text = (fields: Partial<Extract<FilePreview, { kind: 'text' }>> = {}): Fil
   ...fields
 })
 
-describe('htmlMode', () => {
+describe('htmlModeOf', () => {
   it('zeigt den Rahmen, wenn es eine Adresse gibt', () => {
-    expect(htmlMode(text({ frameUrl: 'u' }), false)).toEqual({ show: 'frame', url: 'u' })
+    expect(htmlModeOf(text({ frameUrl: 'u' }), false)).toEqual({ show: 'frame', url: 'u' })
   })
 
   it('zeigt den Rahmen auch, wenn der Text nur der Anfang ist (zwischen 1 und 20 MB)', () => {
-    expect(htmlMode(text({ frameUrl: 'u', truncated: true }), false)).toEqual({ show: 'frame', url: 'u' })
+    expect(htmlModeOf(text({ frameUrl: 'u', truncated: true }), false)).toEqual({ show: 'frame', url: 'u' })
   })
 
   it('zeigt den Quelltext, wenn er gewählt ist', () => {
-    expect(htmlMode(text({ frameUrl: 'u' }), true)).toEqual({ show: 'source' })
+    expect(htmlModeOf(text({ frameUrl: 'u' }), true)).toEqual({ show: 'source' })
   })
 
   it('sagt „zu groß“, wenn die Datei für den Rahmen zu groß ist', () => {
-    expect(htmlMode(text({ truncated: true, tooLargeToRender: true }), false)).toEqual({ show: 'too-large' })
+    expect(htmlModeOf(text({ truncated: true, tooLargeToRender: true }), false)).toEqual({ show: 'too-large' })
   })
 
   it('zeigt den Quelltext einer zu großen Datei, wenn er gewählt ist', () => {
-    expect(htmlMode(text({ truncated: true, tooLargeToRender: true }), true)).toEqual({ show: 'source' })
+    expect(htmlModeOf(text({ truncated: true, tooLargeToRender: true }), true)).toEqual({ show: 'source' })
   })
 
   it('zeigt den Quelltext, solange es keine Adresse gibt', () => {
-    expect(htmlMode(text(), false)).toEqual({ show: 'source' })
+    expect(htmlModeOf(text(), false)).toEqual({ show: 'source' })
   })
 
   it.each<FilePreview | undefined>([
@@ -41,6 +41,6 @@ describe('htmlMode', () => {
     { kind: 'none' },
     { kind: 'unavailable', reason: 'missing' }
   ])('zeigt ohne Text den Quelltext (%o)', (preview) => {
-    expect(htmlMode(preview, false)).toEqual({ show: 'source' })
+    expect(htmlModeOf(preview, false)).toEqual({ show: 'source' })
   })
 })

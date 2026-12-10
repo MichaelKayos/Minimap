@@ -1,36 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { guardPreviewFrames, linkRequestOf, type FrameNavigationEvent } from '../../../../src/main/explorer/preview-frame-guard'
+import { guardPreviewFrames, type FrameNavigationEvent } from '../../../../src/main/explorer/preview-frame-guard'
 import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
 import { LINK_GUARD_SCRIPT } from '../../../../src/main/explorer/preview-frame-links'
 import { preview } from '../../../../src/shared/contract/preview'
-import { frameUrl } from '../../../../src/shared/preview-frame'
+import { frameUrl, type PreviewTicket } from '../../../../src/shared/preview-frame'
 
 const tickets = createPreviewTickets()
-const { ticket } = tickets.issueTicket({ environmentPath: '/projekt', slot: 'secondary', entry: 'docs/Seite.html' })
-const unknown = 'b'.repeat(64)
-
-describe('linkRequestOf', () => {
-  it('meldet die Hälfte und die Datei des Rahmens mit der Adresse (Review 4)', () => {
-    expect(linkRequestOf(tickets, frameUrl(ticket, 2), 'https://example.com/')).toEqual({
-      slot: 'secondary',
-      path: 'docs/Seite.html',
-      address: 'https://example.com/'
-    })
-  })
-
-  it('erkennt den Rahmen auch nach einem Sprung in der Seite (`#abschnitt`)', () => {
-    expect(linkRequestOf(tickets, `${frameUrl(ticket, 2)}#unten`, 'https://example.com/')).toEqual({
-      slot: 'secondary',
-      path: 'docs/Seite.html',
-      address: 'https://example.com/'
-    })
-  })
-
-  it('meldet nichts, wenn der Rahmen kein gültiges Ticket trägt', () => {
-    expect(linkRequestOf(tickets, frameUrl(unknown, 2), 'https://example.com/')).toBeUndefined()
-    expect(linkRequestOf(tickets, 'about:blank', 'https://example.com/')).toBeUndefined()
-  })
-})
+const issued = tickets.issueTicket({ environmentPath: '/projekt', slot: 'secondary', entry: 'docs/Seite.html' })
+const { ticket } = issued
+/** Die Adresse, die der Rahmen gerade zeigt: Version 1. Version 2 ist die aktuelle. */
+const shown = issued.nextUrl()
+const current = issued.nextUrl()
+const unknown = 'b'.repeat(64) as PreviewTicket
 
 /** Ein Rahmen der Seite, wie `webFrameMain.fromId` ihn liefert. */
 function frameAt(url: string, executeJavaScript = vi.fn(async () => undefined)) {
@@ -58,7 +39,7 @@ function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
   /** Der Rahmen `processId/routingId` hat fertig geladen. */
   const finishLoad = (processId: number, routingId: number, isMainFrame = false) => loaded?.({}, isMainFrame, processId, routingId)
   /** Ein Rahmen, der jetzt `frame` zeigt, will nach `url`. Gibt zurück, ob verhindert. */
-  const navigate = (url: string, frame: string | null = frameUrl(ticket, 1), isMainFrame = false): boolean => {
+  const navigate = (url: string, frame: string | null = shown, isMainFrame = false): boolean => {
     const preventDefault = vi.fn()
     listener?.({ url, isMainFrame, frame: frame === null ? null : { url: frame }, preventDefault })
     return preventDefault.mock.calls.length > 0
@@ -67,10 +48,27 @@ function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
 }
 
 describe('guardPreviewFrames (html-vorschau 4.3)', () => {
-  it('lässt einen Rahmen zur Adresse eines gültigen Tickets', () => {
+  it('lässt einen Rahmen zur aktuellen Adresse eines gültigen Tickets', () => {
     const { page, navigate } = guarded()
-    expect(navigate(frameUrl(ticket, 2))).toBe(false)
+    expect(navigate(current)).toBe(false)
     expect(page.send).not.toHaveBeenCalled()
+  })
+
+  it('verhindert eine alte oder selbst gebaute Version desselben Tickets (html-vorschau 4.4)', () => {
+    const { page, navigate } = guarded()
+    expect(navigate(shown)).toBe(true)
+    expect(navigate(frameUrl(ticket, 99))).toBe(true)
+    expect(page.send).not.toHaveBeenCalled()
+  })
+
+  it('erkennt den Rahmen auch nach einem Sprung in der Seite (`#abschnitt`)', () => {
+    const { page, navigate } = guarded()
+    expect(navigate('https://example.com/', `${shown}#unten`)).toBe(true)
+    expect(page.send).toHaveBeenCalledExactlyOnceWith(preview.linkRequested.channel, {
+      slot: 'secondary',
+      path: 'docs/Seite.html',
+      address: 'https://example.com/'
+    })
   })
 
   it('übergeht den Hauptrahmen; den schützt will-navigate', () => {
@@ -100,7 +98,7 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
     expect(page.send).not.toHaveBeenCalled()
   })
 
-  it('meldet höchstens fünf Anfragen je Fenster und zehn Sekunden; der Rest verfällt (Review 5)', () => {
+  it('meldet höchstens fünf Anfragen je Fenster und zehn Sekunden; der Rest verfällt (Plan, Punkt 5)', () => {
     const { page, clock, navigate } = guarded()
     for (let index = 0; index < 6; index++) {
       clock.now = index * 1_000

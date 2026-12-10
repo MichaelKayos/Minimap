@@ -102,3 +102,20 @@ Nachlauf am 10. Dezember 2026 (Rechner wach gehalten mit `caffeinate -di`): `npm
 
 Offen für den Nutzer: `docs/clickdummy.html` von Hand durchklicken, allein und in der geteilten Ansicht (Schritt 7, letztes Kriterium). Solange das und `check:full` offen sind, bleibt das Ticket in seiner Spalte.
 
+
+**Nacharbeit nach der Review (10. Dezember 2026, Zweig `html-vorschau-review`).** Behoben:
+- **P5:** `LINK_GUARD_SCRIPT` endet mit `void 0` und fängt, was die Seite wirft; ein überschriebenes `addEventListener` trägt so weder Wert noch Fehler in den Hauptprozess, das Ergebnis von `executeJavaScript` wird verworfen (Tests mit `node:vm`). Hinweis: Überschreibt die Seite `addEventListener`, `closest` oder `location.assign` oder hält sie den Klick vorher an, schaltet sie nur den Klick-Wächter für sich selbst ab; jede Navigation hält weiter der Wächter für `will-frame-navigate` auf (ADR 0016).
+- **P6:** Das Ticket kennt seine aktuelle Version (`nextUrl`). Navigieren und Laden geht nur zu ihr, dieselbe Version lädt höchstens zehnmal in zehn Sekunden (`LOADS_PER_VERSION`), sonst 404. Als Grenze in Spec 4.4 und ADR 0016 (keine Nutzerentscheidung).
+- **S1:** `AppShell.handleScheme` liefert `SchemeResponse` (`status`, `headers`, `body: Uint8Array`); die `Response` baut der Electron-Adapter.
+- **S2/S8:** `frameNavigation`, `linkRequestOf`, `framed`, `opensElsewhere` und `externalUrl` liegen in `src/shared` (`preview-frame.ts`, `external-url.ts`); `preview-frame.ts` in `main` liefert nur noch aus. Der Versionszähler steckt jetzt im Ticket (Zustand, bleibt im Hauptprozess). `isHtmlFile` liegt in `shared/explorer.ts`, damit der Einstieg der Oberfläche im Budget bleibt.
+- **S3:** Zufall über einen Parameter von `createPreviewTickets` (Vorgabe Web Crypto, kein `node:crypto`).
+- **S4/S5:** Gebrandeter Typ `PreviewTicket`; eine Stelle liest Ticket und Version aus der Adresse (`frameAddressOf`, Fragment immer abgeschnitten); `targetOf`, `isCurrent` und `load` der Tickets nehmen die Adresse.
+- **S6:** `showPreview` nimmt ein Objekt.
+- **S7:** `htmlMode` (berechnet) und `htmlModeOf` (Funktion) in `FilePreview.vue`; die Prop von `HtmlView` heißt `previewSlot`, nicht `slot`: `slot` als Attribut verbietet `vue/no-deprecated-slot-attribute`.
+- **S9:** `htmlLimit` entfällt; `nothingOf` nimmt `htmlTooLarge` wie die Prop. `tooLargeToRender` (Vertrag) und `show: 'too-large'` (Ansicht) bleiben: zwei Ebenen, kein Umweg.
+- **S10:** Verweis auf Plan, „Worauf die Review achtet“, Punkt 5.
+- **P1, P4, P7:** Spec 6 nennt WebRTC als nicht geprüfte bekannte Grenze; die drei Grenzen aus 18 in Spec 4.4 und ADR 0016 als Entscheidung des Nutzers vom 10. Dezember 2026; Stand der Spec auf 10. Dezember 2026.
+
+Nicht geändert: **S11** (`--page-paper` in `DESIGN.md`): Die Palette dort führt nur Farben der Oberfläche, auch `--checker-*` und `--logo-*` stehen nicht darin. P2, P3 laut Review nicht zu tun.
+
+Läufe (macOS, `caffeinate -di`): `npm run check` grün (5422 bestanden), `npm run quality:change -- --base 68f84120` ohne Befund, `MINIMAP_E2E_GREP="HTML-Vorschau" npm run test:e2e -- --stage=fake` grün (3 Fälle), Stufe `englisch` grün.
