@@ -46,3 +46,18 @@ describe('SidePanel: Plus neben „Features“', () => {
     expect(wrapper.emitted('features')).toBeUndefined()
   })
 })
+
+describe('SidePanel: Reiter „Worktrees“ (worktree-management/09)', () => {
+  it('dritter Reiter ohne Kürzel; ein Eintrag meldet die Ansicht des Worktrees', async () => {
+    const wrapper = await panel()
+    const tab = wrapper.get('#sidebar-tab-worktrees')
+    expect(tab.text()).toBe('Worktrees')
+    expect(tab.attributes('title')).toBe('Worktrees')
+    expect(tab.attributes('aria-keyshortcuts')).toBeUndefined()
+    await tab.trigger('click')
+    await flushPromises()
+    expect(useSidebarStore().tabOf('/projekte/demo')).toBe('worktrees')
+    wrapper.findComponent({ name: 'WorktreeList' }).vm.$emit('open-worktree', null)
+    expect(wrapper.emitted('open-worktree')).toEqual([[null]])
+  })
+})

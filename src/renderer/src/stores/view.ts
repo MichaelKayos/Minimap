@@ -178,6 +178,8 @@ export const useViewStore = defineStore('view', () => {
   const list = computed(() =>
     view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined
   )
+  /** Statt des ganzen Rasters die Sessions eines Worktrees; `path` `null` heißt Hauptordner (worktree-management/09). */
+  const worktree = computed(() => (view.value.kind === 'worktree' ? { path: view.value.path } : undefined))
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
@@ -304,6 +306,7 @@ export const useViewStore = defineStore('view', () => {
     terminalIds,
     newSessionShown,
     list,
+    worktree,
     workflowView,
     epic,
     hovering,

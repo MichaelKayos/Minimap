@@ -319,8 +319,10 @@ describe('NewSessionDialog: Worktree (worktree-management/04)', () => {
       {
         path: '/repo.worktrees/x',
         branch: 'minimap/x',
+        base: 'main',
         owner: { kind: 'feature', feature: 'x' },
-        state: { kind: 'clean' }
+        state: { kind: 'clean' },
+        since: 0
       }
     ]
     await flushPromises()

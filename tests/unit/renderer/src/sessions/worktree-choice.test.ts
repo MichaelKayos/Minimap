@@ -21,11 +21,27 @@ const worktrees: WorktreeView[] = [
   {
     path: '/repo.worktrees/board-12',
     branch: 'minimap/board/12-karte',
+    base: 'main',
     owner: { kind: 'none' },
-    state: { kind: 'ahead', commits: 2 }
+    state: { kind: 'ahead', commits: 2 },
+    since: 0
   },
-  { path: '/repo.worktrees/idle', branch: 'minimap/session-1', owner: { kind: 'none' }, state: null },
-  { path: '/repo.worktrees/gone', branch: 'minimap/gone', owner: { kind: 'none' }, state: { kind: 'missing' } }
+  {
+    path: '/repo.worktrees/idle',
+    branch: 'minimap/session-1',
+    base: 'main',
+    owner: { kind: 'none' },
+    state: null,
+    since: 0
+  },
+  {
+    path: '/repo.worktrees/gone',
+    branch: 'minimap/gone',
+    base: 'main',
+    owner: { kind: 'none' },
+    state: { kind: 'missing' },
+    since: 0
+  }
 ]
 
 describe('Das Feld „Worktree“ (worktree-management/04)', () => {
@@ -87,7 +103,10 @@ describe('Das Feld „Worktree“ (worktree-management/04)', () => {
 
 describe('Der Absatz für den Agenten im Auftrag (worktree-management/07)', () => {
   const ticket = '.scratch/b/issues/12-k.md'
-  const known: WorktreeView[] = [{ ...worktrees[0]!, base: 'develop' }, worktrees[1]!]
+  const known: WorktreeView[] = [
+    { ...worktrees[0]!, base: 'develop' },
+    { ...worktrees[1]!, base: null }
+  ]
 
   it('ohne Worktree keiner', () => {
     expect(worktreeNote('none', form, 'main', known, ticket, 'de')).toBeUndefined()

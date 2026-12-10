@@ -19,7 +19,14 @@ describe('Worktrees der Umgebung im Speicher der Oberfläche (worktree-managemen
     expect(store.worktrees).toEqual([])
 
     api.emit('git.worktrees', [
-      { path: '/repo.worktrees/a', branch: 'minimap/a', owner: { kind: 'feature', feature: 'a' }, state: null }
+      {
+        path: '/repo.worktrees/a',
+        branch: 'minimap/a',
+        base: 'main',
+        owner: { kind: 'feature', feature: 'a' },
+        state: null,
+        since: 0
+      }
     ])
     expect(store.worktrees.map(({ path }) => path)).toEqual(['/repo.worktrees/a'])
   })

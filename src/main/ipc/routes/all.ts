@@ -149,7 +149,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         scopeOf,
         log
       }),
-      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.worktrees),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.worktrees, system.shell),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),

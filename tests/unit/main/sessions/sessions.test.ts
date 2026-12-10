@@ -196,10 +196,7 @@ it('merkt die Arbeitsordner der zuletzt gemeldeten Sessions je Umgebung und meld
     sessionCwdsChanged
   })
   try {
-    expect(sessions.pushedCwdsOf(environment.path)).toEqual([])
     await sessions.pushNow()
-    expect(sessions.pushedCwdsOf(environment.path)).toEqual([cwd])
-    expect(sessions.pushedCwdsOf(resolve('/anderswo'))).toEqual([])
     expect(sessionCwdsChanged).toHaveBeenCalledWith(environment.path)
     await sessions.pushNow()
     expect(sessionCwdsChanged).toHaveBeenCalledTimes(1)

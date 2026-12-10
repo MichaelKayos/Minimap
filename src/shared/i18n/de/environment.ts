@@ -132,6 +132,11 @@ export const environment = {
       ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
       merged: 'zusammengeführt',
       missing: 'fehlt'
+    },
+    /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
+    view: {
+      newSession: 'Neue Session',
+      ended: (count: number) => `${count} beendet`
     }
   },
   tile: {

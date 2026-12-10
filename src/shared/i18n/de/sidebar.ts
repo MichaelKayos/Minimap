@@ -3,6 +3,32 @@ export const sidebar = {
   label: 'Seitenleiste',
   explorer: 'Explorer',
   sessions: 'Sessions',
+  worktrees: 'Worktrees',
+  /** Der Reiter „Worktrees“ (worktree-management/09, Spec „Anzeige und Verwaltung“). */
+  worktreeList: {
+    label: 'Worktrees',
+    count: (count: number) => (count === 1 ? '1 Worktree' : `${count} Worktrees`),
+    mainFolder: 'Hauptordner',
+    mainLabel: (branch: string, sessions: number) =>
+      `Hauptordner${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 Session' : `${sessions} Sessions`}`,
+    noGit: 'Kein Git',
+    none: 'Keine Worktrees',
+    merged: (count: number) => `Zusammengeführt (${count})`,
+    noOwner: 'ohne Besitzer',
+    more: (count: number) => `+${count}`,
+    moreLabel: (count: number) => (count === 1 ? '1 weitere Session' : `${count} weitere Sessions`),
+    actions: (name: string) => `Aktionen für ${name}`,
+    cleanUp: 'Aufräumen',
+    menu: {
+      openFolder: { darwin: 'Im Finder öffnen', win32: 'Im Explorer öffnen', linux: 'Im Dateimanager öffnen' },
+      openTerminal: 'Im Terminal öffnen',
+      copyPath: 'Pfad kopieren',
+      merge: 'Zusammenführen …',
+      cleanUp: 'Aufräumen',
+      removeEntry: 'Eintrag entfernen …'
+    },
+    openFailed: 'Der Ordner ließ sich nicht öffnen.'
+  },
   nav: {
     label: 'Ansichten',
     allSessions: 'Alle Sessions',

@@ -53,8 +53,10 @@ describe('SessionHeader', () => {
       {
         path,
         branch: 'minimap/board/12-karte',
+        base: 'main',
         owner: { kind: 'ticket', feature: 'board', number: '12' },
-        state: { kind: 'ahead', commits: 3 }
+        state: { kind: 'ahead', commits: 3 },
+        since: 0
       }
     ]
     await nextTick()
@@ -69,7 +71,14 @@ describe('SessionHeader', () => {
     const facts = () => wrapper.findAll('.facts > .fact').map((fact) => fact.classes())
     const before = facts().length
     useWorktreesStore().worktrees = [
-      { path, branch: 'minimap/board/12-karte', owner: { kind: 'none' }, state: { kind: 'clean' } }
+      {
+        path,
+        branch: 'minimap/board/12-karte',
+        base: 'main',
+        owner: { kind: 'none' },
+        state: { kind: 'clean' },
+        since: 0
+      }
     ]
     await nextTick()
     expect(wrapper.find('.session-worktree').exists()).toBe(true)
