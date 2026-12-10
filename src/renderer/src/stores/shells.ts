@@ -109,20 +109,24 @@ export const useShellsStore = defineStore('shells', () => {
       // Ohne Antwort gilt: keine.
       .then((answer: readonly ShellKept[] | undefined) => {
         const kept = answer ?? []
+        // Was diese Seite vor der Antwort schon öffnete, kennt der Hauptprozess auch: nicht doppelt.
+        const known = new Set(shells.value.map(({ id }) => id))
         shells.value = [
-          ...kept.map(({ shellId, shell, folder, ended }): ShellEntry => {
-            // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
-            const startIn = startInOf(folder, environment.environment?.path)
-            return {
-              id: shellId,
-              state: ended ? 'ended' : 'open',
-              connected: false,
-              shell,
-              folder,
-              fromReload: true,
-              ...(startIn ? { startIn } : {})
-            }
-          }),
+          ...kept
+            .filter(({ shellId }) => !known.has(shellId))
+            .map(({ shellId, shell, folder, ended }): ShellEntry => {
+              // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
+              const startIn = startInOf(folder, environment.environment?.path)
+              return {
+                id: shellId,
+                state: ended ? 'ended' : 'open',
+                connected: false,
+                shell,
+                folder,
+                fromReload: true,
+                ...(startIn ? { startIn } : {})
+              }
+            }),
           ...shells.value
         ]
         return new Set(kept.map(({ shellId }) => shellId))

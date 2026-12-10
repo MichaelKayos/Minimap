@@ -238,6 +238,20 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     expect(shells.byId(ids[2]!)?.startIn).toBe('src')
   })
 
+  it('eine Shell, die diese Seite vor der Antwort schon öffnete, steht nur einmal da', async () => {
+    let answer!: (value: typeof kept) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    const restoring = shells.restore()
+    shells.openNew()
+    // „1“ öffnete diese Seite eben selbst; der Hauptprozess nennt sie schon mit.
+    answer(kept)
+    await restoring
+    expect(shells.shells.map(({ id, fromReload }) => ({ id, fromReload }))).toEqual([
+      { id: '3', fromReload: true },
+      { id: '1', fromReload: undefined }
+    ])
+  })
+
   it('eine Shell aus „Terminal hier öffnen“ zeigt nach dem Neuladen wieder ihren Ordner (terminal/47)', async () => {
     useEnvironmentStore().environment = { name: 'Nordlicht', path: 'D:\\nordlicht' }
     fakeApi().answer(shellContract.kept, () => kept)

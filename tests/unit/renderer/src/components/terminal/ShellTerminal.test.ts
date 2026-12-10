@@ -308,7 +308,7 @@ describe('ShellTerminal (terminal/42)', () => {
         })
       )
       await useShellsStore().restore()
-      useViewStore().open({ kind: 'shell', shell: '1' })
+      void useViewStore().open({ kind: 'shell', shell: '1' })
       const mounted = mountWithApp(ShellTerminal, {
         props: { shellId: '1', fullscreen: true },
         api,
