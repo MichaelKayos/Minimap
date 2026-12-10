@@ -1,0 +1,21 @@
+# 50: Prozessbaum mit echter App von Hand prüfen
+
+**What to build:** Auf macOS und mit dem Windows-Paket von Hand bestätigen, dass nach dem Schließen eines Terminals kein Prozess aus ihm überlebt und der Hintergrunddienst von Claude Code unberührt bleibt (Zusage aus `terminal/25`, ADR 0018).
+
+**Type:** task
+
+**Blocked by:** 25
+
+**Status:** ready-for-human — braucht einen Mac und ein gebautes Windows-Paket
+
+Plan: [Shell](../specs/shell.md), Entscheidung 15. ADR: [0018](../../../docs/adr/0018-der-prozessbaum-eines-terminals-endet-ganz.md).
+
+## Abnahmekriterien
+
+- [ ] macOS: In einer Session `npm run dev` (oder `sleep 600 &` mit `trap '' HUP`) starten, die Kachel schließen; `ps -A -o pid,pgid,tty,command` zeigt nach 2 s keinen Prozess mehr aus dem Terminal. Der Dienst `claude daemon` und andere Sessions laufen weiter. Ergebnis mit Zahlen im Ticket.
+- [ ] macOS: Beenden der App mit offener Session und laufendem Job; danach lebt kein Prozess aus dem Terminal.
+- [ ] Windows, gebautes Paket (`npm run build:win`): `main.log` nennt beim Start `jobObject: geladen`; ein Kind mit `detached` (etwa `start /b` in einer Shell oder `node -e` mit `spawn(…, { detached: true })`) endet 1 s nach dem Schließen. `claude daemon` läuft weiter.
+
+## Comments
+
+- 2026-12-10, angelegt aus `terminal/25`: Unter Linux prüft die Konformitätssuite den Baum mit echtem node-pty (Docker gemessen), unter Windows `job-object.pty.test.ts` mit echtem ConPTY unter Node, der gebaute Helfer lud das Addon in Electron 45.5.0. Nicht geprüft: macOS von Hand, das gepackte Windows-Programm.

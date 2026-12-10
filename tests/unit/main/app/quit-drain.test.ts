@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
 import { terminalDrain } from '../../../../src/main/app/quit-drain'
 
-/** `waitsForExitsOnQuit`: wie unter Windows mit seinem PTY-Helfer. */
+/** `waitsForExitsOnQuit`: wie bei beiden Adaptern seit terminal/25. */
 function setup(exits: Promise<void>[], waitsForExitsOnQuit = true) {
   const pty = fakePtyPort({ waitsForExitsOnQuit })
   const deps = {
@@ -48,7 +48,7 @@ describe('Ende der App mit hängenden Terminals', () => {
     expect(drain.settled()).toBeUndefined()
   })
 
-  it('unter macOS und Linux wartet der Port nicht: nur trennen', () => {
+  it('wartet der Port nicht auf das Ende der Terminals, wird nur getrennt', () => {
     const { deps, drain } = setup([new Promise(() => {})], false)
     drain.detach()
     expect(deps.detachAll).toHaveBeenCalled()

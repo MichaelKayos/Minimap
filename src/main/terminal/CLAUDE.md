@@ -6,7 +6,7 @@ Gilt zusammen mit `src/main/sessions/CLAUDE.md`; dort steht die Regel „nie zwe
 
 - Was wann geschieht (Besitz, Größe, Beenden in Stufen, Fristen), entscheidet `next` in `src/shared/terminal/terminal-lifecycle.ts`; wer anhängen darf, `nextAccess` in `src/shared/sessions/session-access.ts`, die den Lebenszyklus in ihrem Zustand trägt (Ereignis `terminal`). `createTerminals` in `src/main/terminal/terminals.ts` führt nur Wirkungen aus, als einziger Ausführer, auch fürs Start-Terminal; der Zusammenbau baut es einmal. Neue Fälle zuerst in `fixtures/terminal-lifecycle/cases.json` bzw. `fixtures/session-access/cases.json`. Quelle: Commit `0c2638ef`, `.scratch/technik/issues/129-terminal-lebenszyklus-als-reine-funktion.md`, sessions/48.
 - Ein Terminal endet mit dem Bereich seines Fensters (Schließen, Absturz, Neuladen): `WindowPart` und `scopeOf` aus `src/main/page/window-scope.ts`. Kein PTY ohne Besitzer.
-- PTY nur über den Port `src/main/ports/pty.ts`; seine Zusagen (`spawn` wirft nie, spätes `onExit`, `shutdown` beendet jedes Terminal mit `host-lost`) stehen dort, geprüft in `tests/pty/`. Quelle: `.scratch/technik/issues/114-pty-port-offene-zusagen-und-startmarke-als-daten.md`.
+- PTY nur über den Port `src/main/ports/pty.ts`; seine Zusagen (`spawn` wirft nie, spätes `onExit`, `shutdown` beendet jedes Terminal mit `host-lost`, nach dem Beenden durch die App lebt spätestens 1 s später kein Prozess aus dem Terminal mehr: ADR 0018) stehen dort, geprüft in `tests/pty/`. Quelle: `.scratch/technik/issues/114-pty-port-offene-zusagen-und-startmarke-als-daten.md`.
 
 ## Bekannte Fallen
 
