@@ -164,20 +164,22 @@ defineExpose({ focusList })
     <template v-else-if="store.support === 'git'">
       <p class="caption">{{ t.sidebar.worktreeList.count(store.worktrees.length) }}</p>
       <div ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
-        <div
-          class="main-row"
-          :class="{ current: currentKey === MAIN }"
-          :tabindex="activeKey === MAIN ? 0 : -1"
-          :aria-label="t.sidebar.worktreeList.mainLabel(gitBranch.branch ?? '', mainSessions.length)"
-          :aria-current="currentKey === MAIN ? 'page' : undefined"
-          data-worktree-item
-          @click="open(MAIN)"
-        >
-          <AppIcon name="folder" />
-          <span class="main-name">{{ t.sidebar.worktreeList.mainFolder }}</span>
-          <bdi class="main-branch" :title="gitBranch.branch ?? undefined">{{ gitBranch.branch }}</bdi>
-          <span class="count" aria-hidden="true">{{ mainSessions.length }}</span>
-        </div>
+        <ul class="main-list">
+          <li
+            class="main-row"
+            :class="{ current: currentKey === MAIN }"
+            :tabindex="activeKey === MAIN ? 0 : -1"
+            :aria-label="t.sidebar.worktreeList.mainLabel(gitBranch.branch ?? '', mainSessions.length)"
+            :aria-current="currentKey === MAIN ? 'page' : undefined"
+            data-worktree-item
+            @click="open(MAIN)"
+          >
+            <AppIcon name="folder" />
+            <span class="main-name">{{ t.sidebar.worktreeList.mainFolder }}</span>
+            <bdi class="main-branch" :title="gitBranch.branch ?? undefined">{{ gitBranch.branch }}</bdi>
+            <span class="count" aria-hidden="true">{{ mainSessions.length }}</span>
+          </li>
+        </ul>
         <p v-if="!store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
         <ul v-if="sections.open.length" class="items" :aria-label="t.sidebar.worktreeList.label">
           <WorktreeItem
@@ -258,12 +260,17 @@ defineExpose({ focusList })
   text-align: center;
 }
 
+.main-list {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  list-style: none;
+}
+
 .main-row {
   display: flex;
   align-items: center;
   gap: 7px;
   height: 30px;
-  margin: 0 8px 6px;
   padding: 0 8px;
   color: var(--text);
   border-radius: var(--radius-s);
