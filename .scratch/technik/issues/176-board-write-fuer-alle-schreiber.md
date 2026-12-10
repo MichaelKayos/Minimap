@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 176: `BoardWrite` für alle Schreiber des Boards und die Route
 
 **What to build:** BoardWrite für alle Schreiber des Boards und die Route.
@@ -16,8 +19,8 @@ Bezug: technik/175, Abweichung 1; entschieden am 10. Dezember 2026. **Was:** Pak
 
 ## Abnahmekriterien
 
-- [ ] Kein Einstieg des Boards nimmt Board, Dateien, Pfad, Konfiguration oder Sprache als einzelne Parameter; Zahl der Parameter vorher und nachher im Ticket.
-- [ ] Die Tests ändern sich nur in den Aufrufen (Objekt statt Parameter), nicht in den Erwartungen.
+- [x] Kein Einstieg des Boards nimmt Board, Dateien, Pfad, Konfiguration oder Sprache als einzelne Parameter; Zahl der Parameter vorher und nachher im Ticket.
+- [x] Die Tests ändern sich nur in den Aufrufen (Objekt statt Parameter), nicht in den Erwartungen.
 
 ## Comments
 
@@ -27,3 +30,4 @@ Bezug: technik/175, Abweichung 1; entschieden am 10. Dezember 2026. **Was:** Pak
   - Kriterium 2: erfüllt. In `tests/unit/main/workflow/workflow.test.ts` und `read-performance.test.ts` ändern sich nur die Aufrufe (Hilfsfunktion `write(overrides)` statt der Parameter; Konfiguration und Sprache als Überschreibung), keine Erwartung. `tests/unit/main/ipc/routes/workflow.test.ts` blieb unverändert.
   - **Geprüft:** `npm run typecheck`, `npm run lint` (0 Fehler), `vitest --project node` für `tests/unit/main/workflow` und `tests/unit/main/ipc` (222 Tests grün), `npm run quality:change -- --base feature/fundament` ohne Befund. **Nicht geprüft:** `npm run check`, E2E (laut Auftrag nicht gelaufen). Keine Abweichung vom Plan.
 - 2026-12-10, Nach Review Welle 3: Kommentare an `BoardState` und `BoardWrite` in `src/main/workflow/board.ts` nachgezogen (jeder Schreiber bekommt `BoardWrite`, die Route baut es mit `boardWriteOf`). Feld `BoardWrite.board` heißt jetzt `state` (Typ `BoardState`); angepasst: `write-spec.ts`, `write-ticket.ts`, `ipc/routes/workflow.ts`, `tests/unit/main/workflow/workflow.test.ts`, `read-performance.test.ts`. `npx vitest run --project node tests/unit/main/workflow tests/unit/main/ipc`: 20 Dateien, 224 Tests grün; `npm run typecheck` grün.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

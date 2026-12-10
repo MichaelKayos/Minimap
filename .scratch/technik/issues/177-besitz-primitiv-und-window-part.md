@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 177: Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau
 
 **What to build:** Ein Besitz-Primitiv createScope; WindowPart entsteht im Zusammenbau.
@@ -14,10 +17,10 @@ Bezug: Entscheidung vom 10. Dezember 2026; technik/170; Effect-Bewertung, Vorsch
 
 ## Abnahmekriterien
 
-- [ ] Eine Implementierung von `own`/`dispose`; die vorhandenen Tests von Lebenszyklus und Fensterbereich laufen unverändert, und eine gemeinsame Suite prüft „`own` nach dem Ende gibt sofort frei“ an beiden.
-- [ ] `lifecycle.ts`, `window-scope.ts` und `lifecycle/index.ts` haben zusammen nicht mehr Zeilen als heute (234).
-- [ ] Kein `new WindowPart` auf Modulebene; eine Probe mit einem neuen scheitert an der Regel (`tests/lint/kein-zustand-auf-modulebene.test.ts`).
-- [ ] `tests/unit/main/app/compose.test.ts`: Zwei Aufrufe von `compose` teilen keinen `WindowPart`.
+- [x] Eine Implementierung von `own`/`dispose`; die vorhandenen Tests von Lebenszyklus und Fensterbereich laufen unverändert, und eine gemeinsame Suite prüft „`own` nach dem Ende gibt sofort frei“ an beiden.
+- [x] `lifecycle.ts`, `window-scope.ts` und `lifecycle/index.ts` haben zusammen nicht mehr Zeilen als heute (234).
+- [x] Kein `new WindowPart` auf Modulebene; eine Probe mit einem neuen scheitert an der Regel (`tests/lint/kein-zustand-auf-modulebene.test.ts`).
+- [x] `tests/unit/main/app/compose.test.ts`: Zwei Aufrufe von `compose` teilen keinen `WindowPart`.
 
 ## Comments
 
@@ -33,3 +36,4 @@ Bezug: Entscheidung vom 10. Dezember 2026; technik/170; Effect-Bewertung, Vorsch
   - **Geprüft:** `npm run typecheck`, `npm run check:fast` (31 Dateien, 363 Tests grün), `npx vitest run --project node tests/unit/main/app tests/unit/main/page tests/unit/main/lifecycle`, `npx vitest run --project lint tests/lint/kein-zustand-auf-modulebene.test.ts`, `oxlint`, `eslint` auf allen geänderten Dateien (ohne Befund), `npm run quality:change -- --base feature/fundament` (kein Befund, beide Läufe), `npm run format`.
   - **Nicht geprüft:** `npm run check`, `npm run lint` über alles (der Lauf wurde vom System beendet, Exit 137, zu wenig Speicher neben den anderen Agenten; ersetzt durch `eslint` auf den geänderten Dateien), E2E, `build`/`budget`, Abdeckung.
 - 2026-12-10, Nach Review Welle 3: `Scope<O extends object = Disposable>` in `src/main/lifecycle/index.ts`; `Lifecycle extends Scope<Disposable | Shutdown>`, `WindowScope` bleibt bei `Disposable`, ein Objekt ohne `dispose` geht dort nicht mehr durch (`@ts-expect-error` in der Suite). Der Elternbereich ist `ParentScope` (`own`/`disown` eines `Scope`), damit die Liste der App Eltern der Fensterbereiche bleibt. Getter `disposed` gestrichen, `compose.ts` und `lifecycle.test.ts` lesen `!lifecycle.alive`. Die gemeinsame Suite liegt jetzt unter `tests/unit/main/lifecycle/scope.test.ts` (Spiegel von `src/main/lifecycle/`). Abweichung: Von dort darf ein Test `src/main/app` nicht importieren (fallow, Zone `test-main`). Die Suite prüft darum `Scope` selbst und `WindowScope`, auch als Kind eines `Scope`; die Fälle mit der Liste der App (Elternbereich der Fenster, `Shutdown` nur dort) stehen in `tests/unit/main/app/lifecycle.test.ts`. Neu: „Was ein Bereich hält“ (`@ts-expect-error` für ein Objekt ohne `dispose` am Fensterbereich). `npx vitest run --project node tests/unit/main/lifecycle tests/unit/main/app tests/unit/main/page`: 12 Dateien, 90 Tests grün; `npm run typecheck` grün.
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

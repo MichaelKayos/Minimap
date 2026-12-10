@@ -4,7 +4,7 @@
 
 **Type:** grilling
 
-**Status:** ready-for-human — Entscheidung
+**Status:** ready-for-agent
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -18,7 +18,10 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 
 - [ ] Die Entscheidung steht in `.scratch/codebase-quality/spec.md` unter „Einführung“.
 - [ ] Ticket `06` ist an die Entscheidung angepasst.
+- [ ] Der Deckel für Komplexität und CRAP steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe; Plan Politur 4.12).
+- [ ] `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 6.1.
+- 2026-12-10, entschieden: Ja, nach den Teilungen der Welle 4 (Plan Politur, Paket 4.12, Größe S, Modell `sonnet`, zuletzt in der Welle). `npm run quality` blockiert auch bei Komplexität und CRAP gegen eine Baseline mit dem Deckel als Zahl (Review: 44; am 10. Dezember 40 über der Schwelle, beim Bau nachzählen); die Zahl darf nur fallen. Zusätzliche Kriterien aus dem Plan: Der Deckel steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe). `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 81: Ein Alias für `src` in Tests
 
 **What to build:** Ein Alias für src in Tests.
@@ -16,8 +19,8 @@ Bezug: Ausblick 3.11 (der Teil, der fast jede Datei berührt). **Was:** Ein Alia
 
 ## Abnahmekriterien
 
-- [ ] Kein Import in `tests/` mit vier oder mehr `../`; eine Probe mit einem neuen scheitert an der Regel.
-- [ ] Die Zahl der Testdateien und Tests ist vorher und nachher gleich (im Ticket).
+- [x] Kein Import in `tests/` mit vier oder mehr `../`; eine Probe mit einem neuen scheitert an der Regel.
+- [x] Die Zahl der Testdateien und Tests ist vorher und nachher gleich (im Ticket).
 
 ## Comments
 
@@ -31,3 +34,4 @@ Bezug: Ausblick 3.11 (der Teil, der fast jede Datei berührt). **Was:** Ein Alia
   - Kriterium 1: Regel und Probe wie oben, `grep` findet unter `tests/` keinen Import mit vier oder mehr `../`. Kriterium 2: Zahlen oben.
 - 2026-12-10, Nach Review Welle 3: `deepRelative` steht jetzt in `allowedModules` (nicht mehr in `allowedCalls`); der handgeschriebene Block für Testhilfen entsteht aus den Zeilen mit `tests: 'only'` (`testPatterns`) und gilt für `tests/**/*.{ts,mjs,cjs}`. Heute ohne Treffer (`grep -rlE "(\.\./){4}"` über `.mjs`/`.cjs`/`.js` unter `tests/` leer), darum ausgedehnt; für E2E-Fälle (`*.e2e.mjs`) steht die Zeile neben der Sperre des Geschirrs im selben Block, damit keiner den anderen ersetzt. Die Meldung nennt die Aliase, die unter Node/Playwright nicht gelten; dort hilft nur ein kürzerer Weg. Neue Zeile `testAliases`: `@src/`, `@tests/`, `@fixtures/` im Quelltext `src/**` verboten (auch als `import()`), denn electron-vite kennt sie nicht. Lint-Test `tests/lint/aliase-der-tests.test.ts` (vier `../` in Spiegel, Testhilfe, `*.test.ts` am Ort, tests/lint und E2E scheitern; Alias in main, shared, Oberfläche, Komponente, preload scheitert).
 - 2026-12-10, Nach Review Welle 3: Die Alias-Tabelle steht nur noch in `vitest.config.ts` (`export const resolveAlias`); `vitest.pty.config.ts` importiert sie. `npm run test:pty`: 2 Dateien, 28 Tests grün, 1 übersprungen (wie vorher).
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Alle Kriterien erfüllt, in die Prüfspalte.

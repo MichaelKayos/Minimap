@@ -17,8 +17,8 @@ Bezug: Entscheidung vom 10. Dezember 2026; codebase-quality/75. **Was:** Die Bl�
 ## Abnahmekriterien
 
 - [ ] `eslint.config.js` unter 450 Zeilen.
-- [ ] Für mindestens zehn Dateien aus allen Zonen ist `npx eslint --print-config <datei>` vorher und nachher gleich, bis auf die Reihenfolge (Liste und Vergleich im Ticket).
-- [ ] Alle Lint-Tests (`npx vitest run --project lint`) laufen ohne inhaltliche Änderung grün.
+- [x] Für mindestens zehn Dateien aus allen Zonen ist `npx eslint --print-config <datei>` vorher und nachher gleich, bis auf die Reihenfolge (Liste und Vergleich im Ticket).
+- [x] Alle Lint-Tests (`npx vitest run --project lint`) laufen ohne inhaltliche Änderung grün.
 
 ## Comments
 
@@ -33,3 +33,4 @@ Bezug: Entscheidung vom 10. Dezember 2026; codebase-quality/75. **Was:** Die Bl�
   - **Weiter geprüft:** `npm run lint` Exit 0 (kein Abbruch durch Speicher), `npm run typecheck` grün, `oxfmt --check eslint.config.js` sauber, `npm run quality:change -- --base feature/fundament` ohne Befund. `npm run format:check` meldet `electron-builder.yml`, das dieser Zweig nicht ändert (schon auf `feature/fundament`).
   - **Nicht geprüft:** `npm run check` (Regel der Welle), E2E.
 - 2026-12-10, Nach Review Welle 3: `tests: 'only'` im Doc-Block von `allowedModules` erklärt; `deepRelative` dorthin verschoben, Block für Testhilfen aus der Tabelle erzeugt, `fs` und `childProcess` teilen `nodeSystem` (`in`, `allowed`, Meldung). `eslint.config.js` hat jetzt 466 Zeilen, Ziel unter 450 nicht erreicht: Die neuen Zeilen `deepRelative` und `testAliases` (codebase-quality/81) kosten zusammen rund 14 Zeilen; weiter ließe es sich nur auf Kosten der Lesbarkeit verdichten (Selektoren erzeugen, Kommentare streichen). `--print-config` vorher/nachher für 15 Dateien (src/main, src/renderer `.ts`/`.vue`, src/shared, tests/unit, tests/support, tests/lint, tests/e2e, tests/fake-claude, tests/web): Unterschiede nur die gewollten (Aliasverbot in `src/`, Regel gegen vier `../` neu in `.mjs`/`.cjs` unter `tests/`).
+- 2026-12-10, Ende Welle 3: `npm run check` grün (522 Testdateien), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün. Kriterien 2 und 3 erfüllt. Kriterium 1 nicht: `eslint.config.js` hat 466 Zeilen (448 nach diesem Paket, dann +18 durch die Regeln aus codebase-quality/81 und dem Review: tiefe Importe in Tests, Aliase im Quelltext verboten). Bleibt in der Spalte; Ziel oder weitere Verdichtung im Interview nach Welle 5.
