@@ -109,3 +109,15 @@ export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: fa
  * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
  */
 type ShellRefusal = 'no-environment' | 'no-folder'
+
+/**
+ * Eine Shell, die das Neuladen ihres Fensters überstand (terminal/48): Die
+ * neue Seite zeigt sie wieder und öffnet sie mit `shell.open`. `ended`: Sie
+ * endete von selbst; ihr Ende kommt beim Öffnen nach dem Puffer.
+ */
+export interface ShellKept {
+  shellId: string
+  shell: string
+  folder: string
+  ended: boolean
+}

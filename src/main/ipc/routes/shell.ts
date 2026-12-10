@@ -12,7 +12,10 @@ import type { Disposable } from '../../ports/disposable'
 
 interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
-  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell' | 'shellPrograms'>
+  terminals: Pick<
+    Terminals,
+    'openShell' | 'writeShell' | 'resizeShell' | 'ackShell' | 'shellPrograms' | 'shellsOf' | 'forgetShell'
+  >
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
@@ -43,15 +46,18 @@ export function routeShell(
     open: async ({ shellId, size, folder }, sender): Promise<ShellOpened> => {
       const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'no-environment' }
+      // Eine Shell, die schon läuft (etwa nach dem Neuladen, terminal/48), bleibt mit ihrem Ordner; nur eine neue prüft ihn.
+      const known = terminals.shellsOf(sender).some((kept) => kept.shellId === shellId)
       // Vor dem Warten festgehalten: Lädt die Seite inzwischen neu, startet für sie keine Shell (src/main/terminal/CLAUDE.md).
       const scope = scopeOf(sender)
-      const cwd = await startFolder(files, environment.path, folder)
+      const cwd = known ? environment.path : await startFolder(files, environment.path, folder)
       if (!scope.alive || sender.isDestroyed()) return { ok: false, reason: 'no-environment' }
       if (!cwd) return { ok: false, reason: 'no-folder' }
-      const command = platform.shellTerminal()
-      terminals.openShell(sender, shellId, size, { command, cwd })
-      return { ok: true, shell: command.name, folder: cwd }
+      const running = terminals.openShell(sender, shellId, size, { command: platform.shellTerminal(), cwd })
+      return { ok: true, ...running }
     },
+    kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
+    forget: ({ shellId }, sender) => terminals.forgetShell(sender, shellId),
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),
     resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size),
     ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars),

@@ -6,6 +6,7 @@ import { collectTimings, type TimedOperation } from '../../../../src/shared/util
 import { terminal } from '../../../../src/shared/contract/terminal'
 import { fakePtyPort } from '../../../fakes/pty'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { RECONNECT_WITHIN_MS } from '../../../../src/shared/terminal/terminal-lifecycle'
 import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { HostPlatform } from '../../../../src/main/ports/host-platform'
 
@@ -788,7 +789,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
     expect(terminals.pendingTerminalExits()).toHaveLength(before)
   })
-  it('nach dem Neuladen startet dieselbe Nummer eine neue Shell; die alte spricht nicht mehr hinein', async () => {
+  it('nach dem Schließen oder Absturz startet dieselbe Nummer eine neue Shell; die alte spricht nicht mehr hinein', async () => {
     const ptys = fakePtyPort()
     const owner = page()
     openShell(owner, 'e', ptys.port)
@@ -796,7 +797,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     old.start()
     await settle()
     scopes.endScopeOf(owner)
-    // Das neu geladene Fenster zählt wieder ab 1: dieselbe Nummer, derselbe Besitzer.
+    // Dieselbe Nummer, derselbe Besitzer, etwa nach einem Absturz und dem Neuladen danach.
     openShell(owner, 'e', ptys.port)
     expect(ptys.spawned).toHaveLength(2)
     const fresh = ptys.last()
@@ -859,5 +860,136 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(await terminals.shellPrograms({ owner })).toEqual([])
     expect(ending.processQueries).toBe(0)
     ending.exit({ killed: true })
+  })
+
+  describe('übersteht das Neuladen des Fensters (terminal/48)', () => {
+    const data = (owner: { send: ReturnType<typeof vi.fn> }): unknown[] =>
+      owner.send.mock.calls.filter(([channel]) => channel === 'shell.data').map(([, value]) => value)
+
+    it('läuft weiter, hält die Ausgabe ohne Fenster und gibt der neuen Seite den Puffer; kein zweiter Prozess', async () => {
+      const ptys = fakePtyPort()
+      const owner = page()
+      openShell(owner, 'r1', ptys.port)
+      const shell = ptys.last()
+      shell.start()
+      await settle()
+      shell.output('% npm run dev\r\n')
+
+      scopes.endScopeOf(owner, 'reload')
+      expect(shell.kills).toEqual([])
+      shell.output('bereit auf :5173\r\n')
+      terminals.writeShell(owner, 'r1', 'verloren')
+      expect(data(owner)).toEqual([{ shellId: 'r1', data: '% npm run dev\r\n' }])
+
+      current = { platform, port: ptys.port, log }
+      terminals.openShell(owner, 'r1', { cols: 120, rows: 40 }, { command, cwd: '/anderswo' })
+      expect(ptys.spawned).toHaveLength(1)
+      expect(shell.resized).toEqual([[120, 40]])
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: '% npm run dev\r\nbereit auf :5173\r\n' })
+      terminals.writeShell(owner, 'r1', 'q')
+      expect(shell.written).toEqual(['q'])
+      shell.output('neu')
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: 'neu' })
+      expect(terminals.shellsOf(owner)).toEqual([{ shellId: 'r1', shell: 'zsh', folder: '/projekt', ended: false }])
+      scopes.endScopeOf(owner)
+      expect(shell.kills).toEqual(['hangup'])
+      shell.exit({ killed: true })
+    })
+
+    it('ohne Fenster hält die Flusskontrolle die PTY nicht an: Ein Dev-Server schreibt weiter', () => {
+      const ptys = fakePtyPort()
+      const owner = page()
+      openShell(owner, 'r2', ptys.port)
+      const shell = ptys.last()
+      shell.output('x'.repeat(100_001))
+      expect(shell.paused).toBe(true)
+
+      scopes.endScopeOf(owner, 'reload')
+      expect(shell.paused).toBe(false)
+      shell.output('y'.repeat(300_000))
+      expect(shell.paused).toBe(false)
+      scopes.endScopeOf(owner)
+      shell.exit({ killed: true })
+    })
+
+    it('kommt binnen 60 s keine Seite zurück, endet sie wie beim Schließen', async () => {
+      vi.useFakeTimers()
+      try {
+        const ptys = fakePtyPort()
+        const owner = page()
+        openShell(owner, 'r3', ptys.port)
+        const shell = ptys.last()
+        shell.start()
+        await vi.advanceTimersByTimeAsync(0)
+
+        scopes.endScopeOf(owner, 'reload')
+        await vi.advanceTimersByTimeAsync(RECONNECT_WITHIN_MS - 1)
+        expect(shell.kills).toEqual([])
+        await vi.advanceTimersByTimeAsync(1)
+        expect(shell.kills).toEqual(['hangup'])
+        shell.exit({ killed: true })
+        expect(terminals.shellsOf(owner)).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('schließt das Fenster nach dem Neuladen, endet sie sofort, auch bevor die neue Seite sie öffnete', async () => {
+      vi.useFakeTimers()
+      try {
+        const ptys = fakePtyPort()
+        const owner = page()
+        openShell(owner, 'r4', ptys.port)
+        const shell = ptys.last()
+        shell.start()
+        await vi.advanceTimersByTimeAsync(0)
+
+        scopes.endScopeOf(owner, 'reload')
+        scopes.endScopeOf(owner)
+        expect(shell.kills).toEqual(['hangup'])
+        shell.exit({ killed: true })
+        // Die Frist ist mit dem Ende gelöscht: Später geschieht nichts mehr.
+        await vi.advanceTimersByTimeAsync(RECONNECT_WITHIN_MS)
+        expect(shell.kills).toEqual(['hangup'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('endet sie ohne Fenster von selbst, bekommt die neue Seite erst den Puffer, dann das Ende; vergessen kommt sie nicht wieder', () => {
+      const ptys = fakePtyPort()
+      const owner = page()
+      openShell(owner, 'r5', ptys.port)
+      const shell = ptys.last()
+      scopes.endScopeOf(owner, 'reload')
+      shell.output('Fehler\r\n')
+      shell.exit({ code: 1 })
+      expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
+      expect(terminals.shellsOf(owner)).toEqual([{ shellId: 'r5', shell: 'zsh', folder: '/projekt', ended: true }])
+
+      openShell(owner, 'r5', ptys.port)
+      expect(ptys.spawned).toHaveLength(1)
+      const told = owner.send.mock.calls.map(([channel]) => channel)
+      expect(told.slice(-2)).toEqual(['shell.data', 'shell.exit'])
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r5', data: 'Fehler\r\n' })
+
+      terminals.forgetShell(owner, 'r5')
+      expect(terminals.shellsOf(owner)).toEqual([])
+    })
+
+    it('nennt der neuen Seite ihre Shells in der Reihenfolge der Erstellung, keine eines anderen Fensters', () => {
+      const ptys = fakePtyPort()
+      const owner = page()
+      const other = page()
+      openShell(owner, '1', ptys.port)
+      openShell(other, '1', ptys.port)
+      openShell(owner, '2', ptys.port)
+      scopes.endScopeOf(owner, 'reload')
+      expect(terminals.shellsOf(owner).map(({ shellId }) => shellId)).toEqual(['1', '2'])
+      expect(terminals.shellsOf(other).map(({ shellId }) => shellId)).toEqual(['1'])
+      scopes.endScopeOf(owner)
+      scopes.endScopeOf(other)
+      for (const pty of ptys.spawned) pty.exit({ killed: true })
+    })
   })
 })

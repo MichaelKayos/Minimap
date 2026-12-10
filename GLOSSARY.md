@@ -48,7 +48,7 @@ _Avoid_: Modus, Quelle
 _English_: Location: *App*, *Terminal*, *Background*, *nowhere*
 
 **Shell**:
-Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des Systems läuft (unter Windows `pwsh`, sonst `powershell`; unter macOS und Linux die Login-Shell aus `$SHELL`), gestartet mit „Neues Terminal“. Sie lebt nur so lange wie ihr Fenster (siehe **Fenster-Bereich**) und hat statt des Status nur zwei Zustände: *offen* und *beendet (Code n)*. Sie ist keine Session: Sie zählt in keinem Status-Zähler, Filter, keiner Benachrichtigung und keinen Kosten, und im Reiter „Sessions“ steht sie in der eigenen Gruppe „Terminals“. Plan in `.scratch/terminal/specs/shell.md`.
+Ein Terminal ohne Claude: eine Kachel im Raster, in der nur die Shell des Systems läuft (unter Windows `pwsh`, sonst `powershell`; unter macOS und Linux die Login-Shell aus `$SHELL`), gestartet mit „Neues Terminal“. Sie lebt nur so lange wie ihr Fenster (siehe **Fenster-Bereich**), übersteht aber sein Neuladen, und hat statt des Status nur zwei Zustände: *offen* und *beendet (Code n)*. Sie ist keine Session: Sie zählt in keinem Status-Zähler, Filter, keiner Benachrichtigung und keinen Kosten, und im Reiter „Sessions“ steht sie in der eigenen Gruppe „Terminals“. Plan in `.scratch/terminal/specs/shell.md`.
 _Avoid_: Terminal (allein; das ist auch die Ansicht einer Session), Konsole, Shell-Session
 _English_: Shell; die Oberfläche sagt *terminal* („New terminal“, Gruppe „Terminals“), Zustände *open*, *exited (code n)*
 
@@ -196,7 +196,7 @@ Die eine Stelle, an der aus Adaptern und Funktionen der Hauptprozess entsteht: `
 _Avoid_: Bootstrap, Container, Composition Root (im deutschen Text)
 
 **Fenster-Bereich**:
-Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin. Im Code `WindowScope`.
+Alles, was eine geladene Seite eines Fensters im Hauptprozess belegt: Terminals, Datei-Wächter, Vorschau, die Dateiliste der Suche, Reservierungen beim Starten und Fortsetzen. Schließt das Fenster, lädt es neu oder stürzt die Seite ab, endet der Bereich und mit ihm alles darin; nur die Shells überstehen das Neuladen und gehören dann dem neuen Bereich. Im Code `WindowScope`.
 _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
 
 **Kurze ID**:

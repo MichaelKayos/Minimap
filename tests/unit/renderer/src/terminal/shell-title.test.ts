@@ -7,6 +7,7 @@ import {
   numberTitles,
   shellTitleText,
   startFolderLabel,
+  startInOf,
   titleKey,
   titlePerFrame,
   type TitleNumber
@@ -151,6 +152,17 @@ describe('Gleiche Titel bekommen eine Nummer (Entscheidung 19)', () => {
       ['3', 'a']
     ])
     expect(numbers(now)).toEqual({ 1: 3, 2: 2, 3: 1 })
+  })
+})
+
+describe('Startordner aus dem vollen Pfad (nach dem Neuladen, terminal/48)', () => {
+  it('nennt den Ordner relativ zur Umgebung, ohne die Wurzel und ohne Ordner außerhalb', () => {
+    expect(startInOf('D:\\nordlicht\\src\\app', 'D:\\nordlicht')).toBe('src/app')
+    expect(startInOf('/u/minimap/src', '/u/minimap/')).toBe('src')
+    expect(startInOf('D:\\nordlicht', 'D:\\nordlicht')).toBeUndefined()
+    expect(startInOf('D:\\nordlicht-alt\\src', 'D:\\nordlicht')).toBeUndefined()
+    expect(startInOf(undefined, 'D:\\nordlicht')).toBeUndefined()
+    expect(startInOf('D:\\nordlicht\\src', undefined)).toBeUndefined()
   })
 })
 

@@ -12,7 +12,7 @@
  * einen angehängten oder einen endenden. Die Fälle stehen in
  * `fixtures/terminal-lifecycle/cases.json`.
  */
-import type { PtyExit, TerminalSize } from '../terminal'
+import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 
 type KillMode = 'hangup' | 'terminate' | 'force'
 
@@ -24,6 +24,11 @@ const FORCE_AFTER_MS = 3_000
 const GIVE_UP_AFTER_MS = 1_000
 /** Nach dem harten Beenden: So lange noch, dann gilt der Prozess als verloren. */
 export const LOST_AFTER_MS = 5_000
+/**
+ * So lange hält die App eine Shell nach dem Neuladen ihres Fensters, bis die
+ * neue Seite sie wieder öffnet; dann endet sie wie beim Schließen (terminal/48, wie VS Code).
+ */
+export const RECONNECT_WITHIN_MS = 60_000
 
 // --- Beenden: bitten, nach N s hart beenden (Anhängen und Start-Terminal) ---
 
@@ -119,7 +124,8 @@ export function stepEnding(ending: Ending, event: EndingEvent): EndingStep {
 
 // --- Die Terminals zum Anhängen ---
 
-export type LifecycleTimer = EndingTimer | 'show-all'
+/** `reconnect`: die Frist einer Shell nach dem Neuladen ihres Fensters (terminal/48). */
+export type LifecycleTimer = EndingTimer | 'show-all' | 'reconnect'
 
 interface Waiting {
   /** Unterscheidet zwei Anhängen derselben Session nacheinander. */
@@ -165,10 +171,18 @@ interface Start extends Owned {
 
 /**
  * Eine Shell (terminal/42): ein Terminal ohne Claude im Fenster. Je Fenster
- * läuft eine Nummer höchstens einmal; sie endet mit dem Bereich des Fensters.
+ * läuft eine Nummer höchstens einmal; sie endet mit dem Bereich des Fensters,
+ * übersteht aber sein Neuladen (terminal/48).
  */
 interface Shell extends Owned {
   readonly shellId: string
+  /** Das Fenster lädt neu: Bis die neue Seite die Shell wieder öffnet, wird ihre Ausgabe nur gehalten. */
+  readonly away?: true
+  /**
+   * Sie endete von selbst, nicht mit Code 0: Sie bleibt mit Puffer und Ende
+   * stehen, auch über ein Neuladen, bis ihr Fenster sie vergisst oder schließt (Entscheidung 10).
+   */
+  readonly exited?: PtyExit
 }
 
 export interface Lifecycle {
@@ -205,8 +219,8 @@ export type LifecycleEvent =
   | { readonly type: 'detach'; readonly sessionId: string; readonly owner: number; readonly movedTo?: string }
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
   | { readonly type: 'close'; readonly sessionId: string }
-  /** Der Bereich des Fensters endet. */
-  | { readonly type: 'detach-window'; readonly owner: number }
+  /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells (terminal/48). */
+  | { readonly type: 'detach-window'; readonly owner: number; readonly reload?: true }
   /** Die App endet. */
   | { readonly type: 'detach-all' }
   | { readonly type: 'timeout'; readonly pty: number; readonly timer: LifecycleTimer }
@@ -224,6 +238,8 @@ export type LifecycleEvent =
   | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
   /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle, `output-flow.ts`). */
   | { readonly type: 'shell-ack'; readonly owner: number; readonly shellId: string; readonly chars: number }
+  /** Das Fenster braucht die beendete Shell nicht mehr, etwa weil ihre Kachel schloss. */
+  | { readonly type: 'shell-forget'; readonly owner: number; readonly shellId: string }
 
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
@@ -258,8 +274,17 @@ export type LifecycleEffect =
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
   /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
   | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number }
-  /** Das Fenster öffnet die laufende Shell erneut; was das alte Terminal nicht bestätigt hat, zählt nicht mehr. */
+  /**
+   * Das Fenster öffnet die Shell, die es zeigt, erneut (sein Terminal wurde neu aufgebaut): Was das alte
+   * Terminal nicht bestätigt hat, zählt nicht mehr. Dieselbe Flusskontrolle (`reset`) wie `shell-away` und `shell-replay`.
+   */
   | { readonly kind: 'shell-reopened'; readonly pty: number }
+  /** Ausgabe einer Shell, deren Fenster neu lädt: nur in ihren Puffer, nicht ans Fenster. */
+  | { readonly kind: 'shell-hold'; readonly pty: number; readonly data: string }
+  /** Das Fenster der Shell lädt neu: Was es noch nicht bestätigt hat, zählt nicht mehr (Flusskontrolle). */
+  | { readonly kind: 'shell-away'; readonly pty: number }
+  /** Die neue Seite öffnet die Shell wieder: Sie bekommt den Puffer als Ausgabe. */
+  | { readonly kind: 'shell-replay'; readonly pty: number }
 
 interface LifecycleStep {
   readonly state: Lifecycle
@@ -375,8 +400,7 @@ function started(state: Lifecycle, { pty }: { pty: number }): LifecycleStep {
 function output(state: Lifecycle, { pty, data }: { pty: number; data: string }): LifecycleStep {
   // Ein Start zeigt alles bis zu seinem Ende: Das Ergebnis liest daraus die ID der Session.
   if (pty in state.starts) return { state, effects: [{ kind: 'show', pty, data }] }
-  // Eine endende Shell hat kein Fenster mehr.
-  if (pty in state.shells) return { state, effects: state.shells[pty]!.ending ? [] : [{ kind: 'show', pty, data }] }
+  if (pty in state.shells) return shellOutput(state, pty, data)
   return { state, effects: sessionOf(state, pty) === undefined ? [] : [{ kind: 'show', pty, data }] }
 }
 
@@ -457,18 +481,24 @@ function detachPane(
   return { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
 }
 
-/** Mit dem Bereich des Fensters enden seine Terminals, seine Starts und seine Shells. */
-function detachWindow(state: Lifecycle, { owner }: { owner: number }): LifecycleStep {
+/**
+ * Mit dem Bereich des Fensters enden seine Terminals, seine Starts und seine
+ * Shells; lädt es neu, bleiben die Shells (terminal/48).
+ */
+function detachWindow(state: Lifecycle, { owner, reload }: { owner: number; reload?: true }): LifecycleStep {
   const own = Object.keys(state.attached).filter((sessionId) => state.attached[sessionId]!.owner === owner)
   const step = detachAll(state, own)
   const detached: LifecycleStep = own.length
     ? { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
     : step
   const ofWindow = (entry: Owned): boolean => entry.owner === owner
-  return endAll(endAll(detached, 'starts', ofWindow), 'shells', ofWindow)
+  const starts = endAll(detached, 'starts', ofWindow)
+  return reload ? holdShells(starts, owner) : endShells(starts, ofWindow)
 }
 
 function timeout(state: Lifecycle, { pty, timer }: { pty: number; timer: LifecycleTimer }): LifecycleStep {
+  // Nur eine Shell hat eine Frist nach dem Neuladen.
+  if (timer === 'reconnect') return pty in state.shells ? shellUnclaimed(state, pty) : same(state)
   if (pty in state.starts) {
     if (timer === 'show-all') return { state, effects: [{ kind: 'show-held', pty }] }
     return stepStart(state, pty, { type: 'timeout', timer })
@@ -505,7 +535,7 @@ function liveOwned<K extends OwnedKind>(
     })
 }
 
-const withOwned = (state: Lifecycle, kind: OwnedKind, pty: number, entry: Owned): Lifecycle => ({
+const withOwned = (state: Lifecycle, kind: OwnedKind, pty: number, entry: Owned | Shell): Lifecycle => ({
   ...state,
   [kind]: { ...state[kind], [pty]: entry }
 })
@@ -621,17 +651,28 @@ function finishStart(state: Lifecycle, pty: number, ending: readonly EndingEffec
 
 // --- Die Shell (terminal/42) ---
 
-/** Die offene Shell des Fensters mit dieser Nummer. */
+/** Die Shell des Fensters mit dieser Nummer, die nicht endet: offen, ohne Fenster oder beendet. */
 const liveShell = (state: Lifecycle, owner: number, shellId: string): number | undefined =>
   liveOwned(state, 'shells', owner, (shell) => shell.shellId === shellId)
 
-/** Ohne Startmarke und ohne `changed`: Eine Shell zeigt alles von Anfang an und ist keine Session. */
+/** Die offene Shell mit dieser Nummer, deren Fenster sie zeigt: Nur sie nimmt Eingabe, Größe und Bestätigung an. */
+const shownShell = (state: Lifecycle, owner: number, shellId: string): number | undefined =>
+  liveOwned(state, 'shells', owner, (shell) => shell.shellId === shellId && !shell.away && !shell.exited)
+
+/** Die Shell, wieder mit Fenster. */
+const back = ({ away: _away, ...shell }: Shell): Shell => shell
+
+/**
+ * Ohne Startmarke und ohne `changed`: Eine Shell zeigt alles von Anfang an und
+ * ist keine Session. Gibt es die Nummer schon, öffnet die neue Seite sie nach
+ * dem Neuladen wieder (`reopenShell`).
+ */
 function openShell(
   state: Lifecycle,
   { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
 ): LifecycleStep {
-  const live = liveShell(state, owner, shellId)
-  if (live !== undefined) return { state, effects: [{ kind: 'shell-reopened', pty: live }] }
+  const known = liveShell(state, owner, shellId)
+  if (known !== undefined) return reopenShell(state, known, size)
   const pty = state.nextId
   const shell: Shell = { owner, shellId, started: false }
   return {
@@ -640,12 +681,40 @@ function openShell(
   }
 }
 
-/** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe; eine endende nimmt nichts mehr an. */
+/**
+ * Die neue Seite öffnet eine Shell, die es schon gibt (terminal/48): eine ohne
+ * Fenster bekommt ihre Größe und schickt ihren Puffer, eine beendete ihren
+ * Puffer und ihr Ende. Eine offene, die das Fenster zeigt, bleibt, wie sie
+ * ist; nur ihre Flusskontrolle beginnt neu (`shell-reopened`, terminal/42).
+ */
+function reopenShell(state: Lifecycle, pty: number, size: TerminalSize): LifecycleStep {
+  const shell = state.shells[pty]!
+  if (shell.exited)
+    return {
+      state,
+      effects: [
+        { kind: 'shell-replay', pty },
+        { kind: 'shell-exit', pty, exit: shell.exited }
+      ]
+    }
+  // Das Fenster zeigt sie schon: Nur sein Terminal ist neu, das alte bestätigt nichts mehr (terminal/42).
+  if (!shell.away) return { state, effects: [{ kind: 'shell-reopened', pty }] }
+  return {
+    state: withOwned(state, 'shells', pty, back(shell)),
+    effects: [
+      { kind: 'clear-timer', pty, timer: 'reconnect' },
+      { kind: 'resize', pty, size },
+      { kind: 'shell-replay', pty }
+    ]
+  }
+}
+
+/** Nur das Fenster, das sie zeigt, tippt und ändert die Größe; eine endende, beendete oder fensterlose nimmt nichts an. */
 function shellWrite(
   state: Lifecycle,
   { owner, shellId, data }: { owner: number; shellId: string; data: string }
 ): LifecycleStep {
-  const pty = liveShell(state, owner, shellId)
+  const pty = shownShell(state, owner, shellId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
 }
 
@@ -653,7 +722,7 @@ function shellResize(
   state: Lifecycle,
   { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
 ): LifecycleStep {
-  const pty = liveShell(state, owner, shellId)
+  const pty = shownShell(state, owner, shellId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
 }
 
@@ -661,8 +730,68 @@ function shellAck(
   state: Lifecycle,
   { owner, shellId, chars }: { owner: number; shellId: string; chars: number }
 ): LifecycleStep {
-  const pty = liveShell(state, owner, shellId)
+  const pty = shownShell(state, owner, shellId)
   return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars }] }
+}
+
+/** Eine endende Shell hat kein Fenster mehr; lädt ihr Fenster neu, kommt die Ausgabe nur in den Puffer. */
+function shellOutput(state: Lifecycle, pty: number, data: string): LifecycleStep {
+  const shell = state.shells[pty]!
+  if (shell.ending || shell.exited) return same(state)
+  return { state, effects: [shell.away ? { kind: 'shell-hold', pty, data } : { kind: 'show', pty, data }] }
+}
+
+/**
+ * Das Fenster lädt neu (terminal/48): Seine offenen Shells laufen weiter, ihre
+ * Ausgabe wird gehalten, und die neue Seite hat `RECONNECT_WITHIN_MS`, sie
+ * wieder zu öffnen. Beendete bleiben, wie sie sind.
+ */
+function holdShells(done: LifecycleStep, owner: number): LifecycleStep {
+  return Object.keys(done.state.shells)
+    .map(Number)
+    .filter((pty) => {
+      const shell = done.state.shells[pty]!
+      return shell.owner === owner && !shell.ending && !shell.exited && !shell.away
+    })
+    .reduce<LifecycleStep>(
+      (step, pty) => ({
+        state: withOwned(step.state, 'shells', pty, { ...step.state.shells[pty]!, away: true }),
+        effects: [
+          ...step.effects,
+          { kind: 'set-timer', pty, timer: 'reconnect', ms: RECONNECT_WITHIN_MS },
+          { kind: 'shell-away', pty }
+        ]
+      }),
+      done
+    )
+}
+
+/** Beendet jede Shell, auf die `which` passt; eine beendete fällt heraus, eine ohne Fenster verliert ihre Frist. */
+function endShells(done: LifecycleStep, which: (entry: Owned) => boolean): LifecycleStep {
+  return Object.keys(done.state.shells)
+    .map(Number)
+    .filter((pty) => which(done.state.shells[pty]!))
+    .reduce<LifecycleStep>((step, pty) => {
+      const shell = step.state.shells[pty]!
+      if (shell.exited)
+        return { state: { ...step.state, shells: without(step.state.shells, pty) }, effects: step.effects }
+      const cleared: LifecycleEffect[] = shell.away ? [{ kind: 'clear-timer', pty, timer: 'reconnect' }] : []
+      const ended = endOwned(withOwned(step.state, 'shells', pty, back(shell)), 'shells', pty)
+      return { state: ended.state, effects: [...step.effects, ...cleared, ...ended.effects] }
+    }, done)
+}
+
+/** Die Frist nach dem Neuladen ist um, und keine Seite hat die Shell wieder geöffnet: Sie endet wie beim Schließen. */
+function shellUnclaimed(state: Lifecycle, pty: number): LifecycleStep {
+  const shell = state.shells[pty]!
+  return shell.away ? endOwned(withOwned(state, 'shells', pty, back(shell)), 'shells', pty) : same(state)
+}
+
+/** Das Fenster vergisst eine beendete Shell; eine offene beendet es so nicht. */
+function shellForget(state: Lifecycle, { owner, shellId }: { owner: number; shellId: string }): LifecycleStep {
+  const pty = liveShell(state, owner, shellId)
+  if (pty === undefined || !state.shells[pty]!.exited) return same(state)
+  return { state: { ...state, shells: without(state.shells, pty) }, effects: [] }
 }
 
 /** Verloren nach dem harten Beenden: Die Shell fällt heraus, ohne Meldung ans Fenster (das es nicht mehr gibt). */
@@ -671,15 +800,22 @@ const finishShell: Finish = (state, pty, ending) => ({
   effects: forPty(pty, ending)
 })
 
-/** Endet sie von selbst, erfährt es ihr Fenster; endet sie, weil die App sie beendete, wartet niemand mehr. */
+/**
+ * Endet sie von selbst, erfährt es ihr Fenster, nach dem Neuladen erst beim
+ * Wiederöffnen; endet sie mit Code 0, fällt sie weg wie ihre Kachel
+ * (Entscheidung 10). Endet sie, weil die App sie beendete, wartet niemand mehr.
+ */
 function shellExit(state: Lifecycle, pty: number, how: PtyExit): LifecycleStep {
   const shell = state.shells[pty]!
   if (shell.ending) return finishShell(state, pty, stepEnding(shell.ending, { type: 'exit' }).effects)
+  const clean = how.kind === 'exited' && exitCodeOfPty(how) === 0
   return {
-    state: { ...state, shells: without(state.shells, pty) },
+    state: clean
+      ? { ...state, shells: without(state.shells, pty) }
+      : withOwned(state, 'shells', pty, { ...back(shell), exited: how }),
     effects: [
       { kind: 'end-output', pty },
-      { kind: 'shell-exit', pty, exit: how }
+      shell.away ? { kind: 'clear-timer', pty, timer: 'reconnect' } : { kind: 'shell-exit', pty, exit: how }
     ]
   }
 }
@@ -701,9 +837,8 @@ const handlers: Handlers = {
   close,
   'detach-window': detachWindow,
   'detach-all': (state) =>
-    endAll(
+    endShells(
       endAll(detachAll(state, Object.keys(state.attached)), 'starts', () => true),
-      'shells',
       () => true
     ),
   timeout,
@@ -715,7 +850,8 @@ const handlers: Handlers = {
   'shell-open': openShell,
   'shell-write': shellWrite,
   'shell-resize': shellResize,
-  'shell-ack': shellAck
+  'shell-ack': shellAck,
+  'shell-forget': shellForget
 }
 
 /** Ein Ereignis, und was daraufhin geschieht. */

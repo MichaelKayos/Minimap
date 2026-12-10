@@ -31,11 +31,16 @@ const files = {
 
 function harness(environmentOf: (page: Page) => Environment | null) {
   const terminals = {
-    openShell: vi.fn(),
+    openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
+      shell: chosen.name as string,
+      folder: cwd as string
+    })),
     writeShell: vi.fn(),
     resizeShell: vi.fn(),
     ackShell: vi.fn(),
-    shellPrograms: vi.fn<Terminals['shellPrograms']>(async () => [])
+    shellPrograms: vi.fn<Terminals['shellPrograms']>(async () => []),
+    shellsOf: vi.fn(() => [{ shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }]),
+    forgetShell: vi.fn()
   }
   const scopes = createWindowScopes(vi.fn())
   const route = routeHarness<Page>((router) =>
@@ -149,4 +154,38 @@ it('läuft ein Programm? fragt nur nach der Shell dieses Fensters (terminal/49)'
 it('eine Shell, die nicht offen ist, hat kein Programm', async () => {
   const { route } = harness(() => environment)
   expect(await route.call(shell.program, { shellId: 'weg' }, page)).toEqual({ running: false })
+})
+
+it('eine Shell, die schon läuft, prüft ihren Ordner nicht noch einmal: Er kann inzwischen fehlen (terminal/46, 48)', async () => {
+  const { route, terminals } = harness(() => environment)
+  terminals.shellsOf.mockReturnValueOnce([{ shellId: '7', shell: 'pwsh', folder: 'D:\\nordlicht\\weg', ended: false }])
+  terminals.openShell.mockReturnValueOnce({ shell: 'pwsh', folder: 'D:\\nordlicht\\weg' })
+  const size = { cols: 80, rows: 24 }
+  expect(await route.call(shell.open, { shellId: '7', size, folder: 'weg' }, page)).toEqual({
+    ok: true,
+    shell: 'pwsh',
+    folder: 'D:\\nordlicht\\weg'
+  })
+  expect(files.resolve).not.toHaveBeenCalledWith(expect.anything(), 'weg')
+})
+
+it('nach dem Neuladen nennt das Öffnen Shell und Ordner der laufenden Shell, nicht die Wurzel von heute (terminal/48)', async () => {
+  const { route, terminals } = harness(() => environment)
+  terminals.openShell.mockReturnValueOnce({ shell: 'zsh', folder: 'D:\\nordlicht\\src' })
+  expect(await route.call(shell.open, { shellId: '1', size: { cols: 80, rows: 24 } }, page)).toEqual({
+    ok: true,
+    shell: 'zsh',
+    folder: 'D:\\nordlicht\\src'
+  })
+})
+
+it('nennt die Shells, die das Neuladen überstanden, und vergisst eine beendete für das Fenster (terminal/48)', async () => {
+  const { route, terminals } = harness(() => environment)
+  expect(await route.call(shell.kept, undefined, page)).toEqual([
+    { shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }
+  ])
+  expect(terminals.shellsOf).toHaveBeenCalledExactlyOnceWith(page)
+  expect(await route.call(shell.kept, undefined, { id: 8, isDestroyed: () => true } as Page)).toEqual([])
+  route.send(shell.forget, { shellId: '2' }, page)
+  expect(terminals.forgetShell).toHaveBeenCalledExactlyOnceWith(page, '2')
 })

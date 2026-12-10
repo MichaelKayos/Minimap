@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import { contract } from '../../../../../src/shared/contract'
+import { shell as shellContract } from '../../../../../src/shared/contract/shell'
 import type { Content } from '../../../../../src/renderer/src/shell/layout'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
@@ -196,5 +197,73 @@ describe('Läuft in der Shell ein Programm? (terminal/49)', () => {
     })
     shells.openNew()
     expect(await shells.program('1')).toEqual({ running: true })
+  })
+})
+
+describe('nach dem Neuladen des Fensters (terminal/48)', () => {
+  const kept = [
+    { shellId: '1', shell: 'pwsh', folder: 'D:\\nordlicht', ended: false },
+    { shellId: '3', shell: 'pwsh', folder: 'D:\\nordlicht\\src', ended: true }
+  ]
+
+  it('stehen die Shells wieder da, in ihrer Reihenfolge, mit Zustand, Shell und Ordner', async () => {
+    fakeApi().answer(shellContract.kept, () => kept)
+    expect(await shells.restore()).toEqual(new Set(['1', '3']))
+    expect(shells.shells).toEqual([
+      { id: '1', state: 'open', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht' },
+      { id: '3', state: 'ended', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht\\src' }
+    ])
+  })
+
+  it('eine neue Shell bekommt keine Nummer einer alten, auch wenn sie vor der Antwort bestellt wurde', async () => {
+    let answer!: (value: typeof kept) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    const restoring = shells.restore()
+    shells.openNew()
+    expect(shells.shells).toEqual([])
+    answer(kept)
+    await restoring
+    await Promise.resolve()
+    expect(shells.shells.map(({ id }) => id)).toEqual(['1', '3', '4'])
+    expect(contents()).toEqual([shell('4')])
+  })
+
+  it('„Terminal hier öffnen“ und „Daneben“ warten ebenso auf die alten Nummern (terminal/46, 50)', async () => {
+    let answer!: (value: typeof kept) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    view.dispatch({ type: 'show', content: file('a.md') })
+    const restoring = shells.restore()
+    shells.openNew('src')
+    shells.openAt({ pane: view.activePane!, edge: 'left' })
+    expect(shells.shells).toEqual([])
+    answer(kept)
+    await restoring
+    await Promise.resolve()
+    expect(shells.shells.map(({ id, startIn }) => ({ id, startIn }))).toEqual([
+      { id: '1', startIn: undefined },
+      { id: '3', startIn: undefined },
+      { id: '4', startIn: 'src' },
+      { id: '5', startIn: undefined }
+    ])
+  })
+
+  it('eine Shell aus „Terminal hier öffnen“ zeigt nach dem Neuladen wieder ihren Ordner (terminal/47)', async () => {
+    useEnvironmentStore().environment = { name: 'Nordlicht', path: 'D:\\nordlicht' }
+    fakeApi().answer(shellContract.kept, () => kept)
+    await shells.restore()
+    expect(shells.byId('3')?.startIn).toBe('src')
+    expect(shells.folderOf('3')).toBe('Nordlicht/src')
+    expect(shells.folderOf('1')).toBe('Nordlicht')
+  })
+
+  it('holt einmal je Seite; scheitert es, beginnt das Fenster ohne', async () => {
+    fakeApi().answer(shellContract.kept, () => {
+      throw new Error('weg')
+    })
+    expect(await shells.restore()).toEqual(new Set())
+    await shells.restore()
+    expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
+    shells.openNew()
+    expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
   })
 })

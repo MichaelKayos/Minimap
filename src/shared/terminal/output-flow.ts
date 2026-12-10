@@ -33,8 +33,10 @@ export interface OutputFlow {
   sent(chars: number): void
   acked(chars: number): void
   /**
-   * Das Fenster öffnet das Terminal neu: Was das alte nicht bestätigt hat,
-   * bestätigt niemand mehr. Alles zählt als verarbeitet, die PTY liest weiter.
+   * Das Fenster öffnet das Terminal neu oder ist weg (Neuladen, terminal/48):
+   * Was das alte nicht bestätigt hat, bestätigt niemand mehr. Die Zählung
+   * beginnt von vorn, und die PTY liest weiter: Ohne Fenster hält sie nicht an,
+   * ein Dev-Server läuft weiter.
    */
   reset(): void
 }

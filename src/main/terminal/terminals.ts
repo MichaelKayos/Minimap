@@ -40,7 +40,7 @@ import { terminal } from '../../shared/contract/terminal'
 import { shell } from '../../shared/contract/shell'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
-import type { PtyExit, TerminalScreen, TerminalScreenRequest, TerminalSize } from '../../shared/terminal'
+import type { PtyExit, ShellKept, TerminalScreen, TerminalScreenRequest, TerminalSize } from '../../shared/terminal'
 import { attachCommand, type AttachId } from '../adapters/claude-cli'
 import type { HostPlatform, ShellCommand } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -50,6 +50,7 @@ import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
+import { shellReplay, type ShellReplay } from './shell-replay'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
 interface Runtime {
@@ -73,6 +74,10 @@ interface Runtime {
   shellId?: string
   /** Nur bei einer Shell: die Flusskontrolle ihrer Ausgabe (`output-flow.ts`). */
   flow?: OutputFlow
+  /** Nur bei einer Shell: ihre letzte Ausgabe fürs Neuladen des Fensters (terminal/48). */
+  replay?: ShellReplay
+  /** Nur bei einer Shell: welche es ist und wo sie startete, für die neue Seite nach dem Neuladen. */
+  shellInfo?: { shell: string; folder: string }
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `track` dazu. */
@@ -175,6 +180,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     resize({ pty, size }) {
       const own = runtime(pty)
       own?.timings?.resized()
+      own?.replay?.resize(size.rows)
       own?.pty.resize(size.cols, size.rows)
     },
     kill({ pty, mode }) {
@@ -202,6 +208,18 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     },
     'shell-acked': ({ pty, chars }) => runtime(pty)?.flow?.acked(chars),
     'shell-reopened': ({ pty }) => runtime(pty)?.flow?.reset(),
+    'shell-hold': ({ pty, data }) => runtime(pty)?.replay?.push(data),
+    'shell-away': ({ pty }) => runtime(pty)?.flow?.reset(),
+    'shell-replay'({ pty }) {
+      const own = runtime(pty)
+      if (own?.shellId === undefined || !own.replay) return
+      // Über denselben Weg wie jede Ausgabe: Das Fenster bestätigt auch den Puffer.
+      own.flow?.reset()
+      const data = own.replay.text()
+      if (!data) return
+      own.flow?.sent(data.length)
+      publish(own.owner, shell.data, { shellId: own.shellId, data })
+    },
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
@@ -260,11 +278,17 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
 
   /**
    * Was das Fenster hält (Terminals, Starts, Reservierungen, Fortsetzen,
-   * Anhängen), endet mit seinem Bereich (Schließen, Absturz, Neuladen).
+   * Anhängen), endet mit seinem Bereich (Schließen, Absturz, Neuladen). Lädt es
+   * neu, bleiben seine Shells (terminal/48) und gehören sofort dem neuen
+   * Bereich: Schließt das Fenster danach, enden sie mit ihm, ohne auf die Frist zu warten.
    */
   function endWithWindow(owner: Page, scope = scopeOf(owner)): void {
     windows.of(scope, () => ({
-      dispose: () => void dispatch({ type: 'window-gone', owner: owner.id })
+      dispose() {
+        if (!scope.reloading) return void dispatch({ type: 'window-gone', owner: owner.id })
+        dispatch({ type: 'window-gone', owner: owner.id, reload: true })
+        if (!owner.isDestroyed()) endWithWindow(owner)
+      }
     }))
   }
 
@@ -477,6 +501,24 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     })
   }
 
+  /**
+   * Die Shells des Fensters, die die neue Seite nach dem Neuladen wieder öffnen
+   * kann (terminal/48), in der Reihenfolge ihrer Erstellung: offene und
+   * beendete, keine endende.
+   */
+  function keptShells(owner: Page): ShellKept[] {
+    const shells = state.terminals.shells
+    return Object.keys(shells)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .flatMap((pty) => {
+        const entry = shells[pty]!
+        const info = runtimes.get(pty)?.shellInfo
+        if (entry.owner !== owner.id || entry.ending || !info) return []
+        return [{ shellId: entry.shellId, ...info, ended: entry.exited !== undefined }]
+      })
+  }
+
   return {
     attachTerminal,
     attachSession,
@@ -616,7 +658,9 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     /**
      * Öffnet die Shell `shellId` des Fensters mit `command` in `cwd` (terminal/42).
      * Läuft sie schon, startet nichts; ihre Flusskontrolle beginnt neu, denn das
-     * alte Terminal bestätigt nichts mehr. Sie endet mit dem Bereich des Fensters.
+     * alte Terminal bestätigt nichts mehr (terminal/42). Nach dem Neuladen bekommt
+     * die neue Seite ihren Puffer, eine beendete auch ihr Ende (terminal/48). Sie
+     * endet mit dem Bereich des Fensters.
      * Ihre Ausgabe geht ohne Filter ans Fenster: Eine Shell zeigt alles von Anfang an.
      * Mit Flusskontrolle: Bestätigt das Fenster zu lange nichts, liest die PTY nicht weiter.
      */
@@ -625,7 +669,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       shellId: string,
       size: TerminalSize,
       { command, cwd }: { command: ShellCommand; cwd: string }
-    ) {
+    ): { shell: string; folder: string } {
       dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
         const pty = ptyPort.spawn({
           file: command.file,
@@ -636,7 +680,9 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
           rows: effect.size.rows
         })
         const flow = outputFlow(pty)
+        const replay = shellReplay(effect.size.rows)
         const send = (data: string): void => {
+          replay.push(data)
           flow.sent(data.length)
           publish(owner, shell.data, { shellId, data })
         }
@@ -647,10 +693,20 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
           filter: startFilter(null, send),
           cursor: { push: send, end() {} },
           shellId,
-          flow
+          flow,
+          replay,
+          shellInfo: { shell: command.name, folder: cwd }
         })
       })
       endWithWindow(owner)
+      // Eine schon offene behält, womit und wo sie startete.
+      const kept = keptShells(owner).find((one) => one.shellId === shellId)
+      return kept ? { shell: kept.shell, folder: kept.folder } : { shell: command.name, folder: cwd }
+    },
+    shellsOf: keptShells,
+    /** Das Fenster braucht die beendete Shell nicht mehr; nach dem Neuladen kommt sie nicht wieder. */
+    forgetShell(owner: Page, shellId: string): void {
+      dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })
     },
     /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
     writeShell(owner: Page, shellId: string, data: string): void {
@@ -666,13 +722,14 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     /**
      * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf
      * Anfrage, nie laufend; alle zugleich. Ohne `owner` die Shells aller Fenster
-     * (Beenden der App, terminal/44), mit `shellId` nur diese. Endende Shells
-     * fehlen. Was sich nicht feststellen lässt, gilt als laufend.
+     * (Beenden der App, terminal/44), mit `shellId` nur diese. Endende und
+     * beendete Shells (terminal/48) fehlen. Was sich nicht feststellen lässt, gilt als laufend.
      */
     shellPrograms(which: { owner?: Page; shellId?: string } = {}): Promise<ShellProgramOf[]> {
       const open = Object.entries(state.terminals.shells).filter(
-        ([, { owner, shellId, ending }]) =>
+        ([, { owner, shellId, ending, exited }]) =>
           !ending &&
+          !exited &&
           (which.owner === undefined || owner === which.owner.id) &&
           (which.shellId === undefined || shellId === which.shellId)
       )

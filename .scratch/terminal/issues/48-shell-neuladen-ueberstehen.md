@@ -6,7 +6,7 @@
 
 **Blocked by:** 42
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten](../research/terminal-einbettung-best-practices.md), Abschnitt 6, Nr. 14 (VS Code: wiederverbinden mit Frist, Serialize-Addon).
 
@@ -23,3 +23,10 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 ## Comments
 
 - 2026-12-10, entschieden: Puffer letzter Bildschirm plus 1000 Zeilen, höchstens rund 1 MiB je Shell. Dieses Ticket kommt vor der Freigabe der Shell; bis dahin gibt es keine Übergangs-Rückfrage beim Neuladen (Plan, Entscheidung 9).
+- 2026-12-10, Triage: Alle Kriterien sind auf `b42bbdc9` (42) baubar. Neuladen erkennt der Fenster-Bereich an `did-navigate` auf einem noch lebenden Bereich (`WindowScope.reloading`); Schließen und Absturz beenden die Shells wie bisher. Nach einem Absturz mit anschließendem Neuladen ist der Bereich schon zu Ende: Die Shells sind dann beendet (wie bei Schließen), nur das gewollte Neuladen hält sie.
+- 2026-12-10, Triage: Puffer roh im Hauptprozess (`src/main/terminal/shell-replay.ts`), kein Serialize-Zusatz: Der bräuchte `@xterm/headless` und `@xterm/addon-serialize` im Hauptprozess und je Shell ein zweites Terminal. Höchstens 512 Ki Zeichen (rund 1 MiB in UTF-16) und höchstens 1000 Zeilen plus die Zeilen des Bildschirms; geschnitten wird an einem Zeilenanfang, xterm.js (`scrollback` 1000) macht daraus den letzten Bildschirm plus 1000 Zeilen. Der letzte Titel (OSC 0/2) steht vorn noch einmal (für 47). Grenze: Fällt eine Betriebsart vorn ab (etwa der zweite Bildschirm eines Vollbild-Programms wie `vim`), fehlt sie beim Wiederherstellen.
+- 2026-12-10, Triage: Ohne Fenster liest die PTY weiter, die Flusskontrolle beginnt von vorn (`reset`), Ausgabe über die Grenze verdrängt die älteste: Ein Dev-Server bleibt nie hängen. Die neue Seite bekommt den Puffer über `shell.data` und bestätigt ihn wie jede Ausgabe.
+- 2026-12-10, Triage: Wiederverbinden ohne neuen Weg im Terminal: Die neue Seite holt die Liste (`shell.kept`: Nummer, Shell, Ordner, beendet), ihre Terminals rufen `shell.open` mit derselben Nummer wie nach jedem Laden; der Hauptprozess öffnet dann die laufende Shell wieder (Größe, Puffer) statt einer neuen. Neue Nummern zählen nach den alten weiter (Format `1`, `2` bleibt). Endet eine Shell ohne Fenster von selbst, kommt ihr Ende nach dem Puffer; mit Code 0 fällt sie weg (Entscheidung 10). Eine mit Code ungleich 0 beendete Shell bleibt im Hauptprozess, bis das Fenster sie vergisst (`shell.forget`, für das „Schließen“ aus 43) oder schließt.
+- 2026-12-10, Triage: Felder: Die gemerkte Anordnung (`layouts.json`) merkt jetzt auch Felder mit Shells (Nummer); beim Laden bleibt ein solches Feld nur, wenn das Fenster die Shell noch hat, nach einem Neustart fällt es weg. Die Anordnung kommt nach dem Neuladen wie bisher für Sessions hinter dem Raster zurück („Anordnung öffnen“), nicht vorn; das ist das Verhalten von heute und bleibt.
+- 2026-12-10, Triage: Die E2E-Fälle verwenden das Fenster der Umgebung über ein Neuladen weiter. Ein Fenster mit Shells wird jetzt nicht weiterverwendet (`tests/e2e/fake/support/nordlicht.mjs`), sonst stünden die Shells eines Falls im nächsten.
+- 2026-12-10, Triage: Als Wiederverbinden gilt `shell.open` der neuen Seite, nicht schon `shell.kept`: Jede Shell der Liste hat ihr Terminal in der Ablage von `EnvironmentView.vue` (ohne Bedingung), das sie gleich nach dem Laden der Schrift öffnet. Bis dahin läuft die Frist weiter.

@@ -113,6 +113,18 @@ export function startFolderLabel(environmentName: string, startIn: string | unde
 }
 
 /**
+ * Der Ordner relativ zur Umgebung aus dem vollen Startordner, etwa nach dem
+ * Neuladen (terminal/48: der Hauptprozess nennt nur den vollen Pfad); ohne die
+ * Wurzel und ohne einen Ordner außerhalb.
+ */
+export function startInOf(folder: string | undefined, root: string | undefined): string | undefined {
+  if (!folder || !root) return undefined
+  const base = root.replace(/[\\/]+$/, '')
+  if (!folder.startsWith(base) || !/^[\\/]./.test(folder.slice(base.length))) return undefined
+  return folder.slice(base.length + 1).replaceAll('\\', '/')
+}
+
+/**
  * Höchstens ein Wechsel je Bild: Ein Programm, das den Titel schnell wechselt,
  * lässt die Kachel nicht springen. `apply` bekommt nur den letzten Titel eines
  * Bildes; `schedule` ist `requestAnimationFrame`.

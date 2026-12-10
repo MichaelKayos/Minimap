@@ -2,8 +2,8 @@
  * Die Anordnung merken und wieder laden (app-rahmen/43, Plan
  * `.scratch/app-rahmen/specs/felder.md`, „Merken je Umgebung“). Reine Logik ohne
  * Vue: `toStored` macht aus einer Anordnung, was in `layouts.json` steht (ohne
- * leere Felder und ohne Shells, die nur so lange wie das Fenster leben, ohne
- * IDs, das aktive Feld als Stelle); `fromStored` baut daraus
+ * leere Felder, ohne IDs, das aktive Feld als Stelle; Shells mit ihrer Nummer,
+ * damit ihr Feld das Neuladen übersteht, terminal/48); `fromStored` baut daraus
  * wieder eine, mit neuen IDs. `refresh` bringt die Inhalte auf den Stand von
  * heute: Was es nicht mehr gibt, fällt weg, und die Nachbarn bekommen den Platz.
  */
@@ -15,16 +15,15 @@ import { close, panes, replace, sameContent, type Content, type Layout, type Lay
 /** Wie ein Inhalt heute aufgeht; `undefined`: Es gibt ihn nicht mehr, sein Feld fällt weg. */
 export type Resolve = (content: Content) => Content | undefined
 
-/** Was gemerkt wird: Dateien und Sessions; eine Shell endet mit dem Fenster (terminal/42). */
-const storable = (content: Content | undefined): content is StoredContent =>
-  content !== undefined && content.kind !== 'shell'
+/** Was gemerkt wird: alles außer leeren Feldern. */
+const storable = (content: Content | undefined): content is StoredContent => content !== undefined
 
 function storeNode(node: LayoutNode): StoredNode {
   if (node.kind === 'pane') return { kind: 'pane', content: node.content as StoredContent }
   return { kind: 'split', direction: node.direction, children: node.children.map(storeNode), shares: [...node.shares] }
 }
 
-/** Die Anordnung, wie sie gemerkt wird: ohne leere Felder und ohne Shells. Bleibt keins, gibt es nichts zu merken. */
+/** Die Anordnung, wie sie gemerkt wird: ohne leere Felder. Bleibt keins, gibt es nichts zu merken. */
 export function toStored(layout: Layout): StoredLayout | undefined {
   let kept: Layout | undefined = layout
   for (const pane of panes(layout)) if (kept && !storable(pane.content)) kept = close(kept, pane.id)
@@ -106,7 +105,8 @@ export function storedPaneCount(stored: StoredLayout): number {
  * (`readOnly`). Archivierte fallen weg, ebenso Dateien aus `missing`.
  * Unbekannte Sessions fallen weg; mit `keepUnknown` bleiben sie, etwa
  * solange eine Liste nur noch nicht alles kennt. Eine Shell bleibt nur, solange
- * sie in `shells` steht, den Shells des Fensters (terminal/42).
+ * sie in `shells` steht, den Shells des Fensters (terminal/42); nach einem
+ * Neustart der App sind es keine, ihre Felder fallen weg (terminal/48).
  */
 export function resolveWith(
   sessions: readonly Session[],

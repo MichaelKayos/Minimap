@@ -175,7 +175,7 @@ nordlicht(({ openProject }) => {
     await expect(find('.shell-pane')).toBeVisible()
   })
 
-  test('neu laden mitten in einer angehaltenen Flut: Der Helfer hängt nicht, eine neue Shell meldet sich', async () => {
+  test('neu laden mitten in einer angehaltenen Flut: Die Shell bleibt, der Helfer hängt nicht, eine neue Shell meldet sich', async () => {
     // Unter Windows der Weg über den Helfer und echtes ConPTY: Mit voller Leitung kann das Schließen
     // hängen und mit ihm jedes Terminal (terminal/42). Der Helfer liest darum vor dem kill weiter.
     const projectWindow = await openProject()
@@ -184,7 +184,9 @@ nordlicht(({ openProject }) => {
     await inPage(() => window.minimap.shell.write({ shellId: '1', data: 'endlos\r' }))
     await waitUntil(async () => (await screenOf()).includes('y'))
     // 2 s ohne Zeichnen und ohne Bestätigung: Der Hauptprozess hält die PTY an, die Leitung läuft voll.
-    // Gleich danach, ohne dass das Fenster noch etwas bestätigt, das Neuladen: Die Shell endet angehalten.
+    // Gleich danach, ohne dass das Fenster noch etwas bestätigt, das Neuladen. Seit terminal/48 endet die
+    // Shell dabei nicht mehr: Sie liest ohne Fenster weiter (Flusskontrolle `reset`). Das Beenden einer
+    // angehaltenen PTY prüfen `host.test.ts` und die Konformitätsfälle.
     await inPage(() =>
       setTimeout(() => {
         const end = performance.now() + 2_000
@@ -197,8 +199,14 @@ nordlicht(({ openProject }) => {
     await pause(2_500)
     await projectWindow.waitForLoadState('domcontentloaded')
     const reloaded = Date.now()
-    // Neu geladen: Die alte Shell ist weg, sonst prüfte der Rest nichts.
-    await expect(find('.shell-pane')).not.toBeAttached({ timeout: 15_000 })
+    // Neu geladen: Die Shell mit der Flut ist noch da (terminal/48).
+    await waitUntil(
+      async () => (await inPage(() => window.minimap.shell.kept())).some(({ shellId }) => shellId === '1'),
+      {
+        timeout: 15_000,
+        timeoutMsg: 'Die Shell hat das Neuladen nicht überstanden.'
+      }
+    )
     const button = find('.new-actions button.new-terminal')
     await expect(button).toBeEnabled({ timeout: 15_000 })
     await button.click()

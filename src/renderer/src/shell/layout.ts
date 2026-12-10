@@ -12,8 +12,9 @@ import type { PaneId } from '../../../shared/pane'
 
 /**
  * Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal.
- * `shell`: die Nummer einer Shell dieses Fensters (terminal/42); sie lebt nur so
- * lange wie das Fenster und wird darum nie gemerkt (`layout-memory.ts`).
+ * `shell`: die Nummer einer Shell dieses Fensters (terminal/42); sie lebt so
+ * lange wie das Fenster, über ein Neuladen hinweg (terminal/48). Gemerkt wird
+ * sie fürs Neuladen; nach einem Neustart fällt ihr Feld weg (`layout-memory.ts`).
  */
 export type Content =
   | { kind: 'file'; path: string }
