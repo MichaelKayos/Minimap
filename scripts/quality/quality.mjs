@@ -43,12 +43,12 @@ const MAX_HEALTH_FINDINGS = 39
 
 /**
  * Deckel für Dateien über der Zeilengrenze (ESLint `max-lines`: 400 Codezeilen unter src/, 450 unter tests/;
- * codebase-quality/85, 89). Stand vom 10. Dezember 2026: 30 nach dem Teilen des Workflow-Katalogs, 29 nach technik/186.
+ * codebase-quality/85, 89). Stand vom 10. Dezember 2026: 30 nach dem Teilen des Workflow-Katalogs, 29 nach technik/186, 28 nach codebase-quality/92.
  * Die Zahl darf nur fallen und wird von Hand gesenkt. Regel: Jede Änderung an einer Datei über der Grenze teilt sie mit.
  * Gezählt werden die Warnungen des letzten `npm run lint` (reports/eslint-max-lines.json, vom Formatter
  * scripts/quality/lint-formatter.mjs), damit ESLint nicht ein zweites Mal läuft.
  */
-const MAX_LONG_FILES = 29
+const MAX_LONG_FILES = 28
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
