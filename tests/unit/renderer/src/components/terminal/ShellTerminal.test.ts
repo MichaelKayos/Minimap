@@ -19,6 +19,7 @@ const xterm = vi.hoisted(() => ({
     keyHandler: ((event: KeyboardEvent) => boolean) | undefined
     element: HTMLElement | undefined
     drawn(): void
+    setTitle(title: string): void
   }[]
 }))
 
