@@ -25,7 +25,7 @@ import { useWorktreesStore } from '../../stores/worktrees'
 import ContextMenu from '../frame/ContextMenu.vue'
 import WorktreeItem from './WorktreeItem.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
-import { focusMenuOpener } from '../../shell/menu-focus'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const emit = defineEmits<{
   /** Die Ansicht eines Worktrees; `null` der Hauptordner. */

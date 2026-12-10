@@ -18,7 +18,7 @@ import AppIcon from '../frame/AppIcon.vue'
 import ContextMenu from '../frame/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from './feature-list'
 import FeatureRow from './FeatureRow.vue'
-import { focusMenuOpener } from '../../shell/menu-focus'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const props = defineProps<{
   features: readonly Feature[]

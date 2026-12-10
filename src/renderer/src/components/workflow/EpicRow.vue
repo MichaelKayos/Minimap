@@ -16,7 +16,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import ContextMenu from '../frame/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
-import { focusMenuOpener } from '../../shell/menu-focus'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 
