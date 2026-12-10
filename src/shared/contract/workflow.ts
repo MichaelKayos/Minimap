@@ -479,6 +479,17 @@ export const workflow = {
     in: v.object({ path: filledPath }),
     out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
   }),
+  /**
+   * Klick auf ein Bild eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/12): öffnet das Bild aus deren Ordner mit dem Programm
+   * des Systems. `src` wie bei `ticketImage`; die Datei bestimmt der
+   * Hauptprozess. `main` und `failed` wie bei `openTicketFile`; `failed` auch,
+   * wenn das Bild dort nicht als Bild im Ordner liegt.
+   */
+  openTicketImage: request('workflow.open-ticket-image', {
+    in: v.object({ ticket: filledPath, src: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1_000)) }),
+    out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
+  }),
   /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
   createFeature: request('workflow.create-feature', {
     in: v.object({

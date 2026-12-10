@@ -18,6 +18,7 @@ import {
   storedWorkflowEntry,
   workflowDefaults,
   readTicketImage,
+  ticketImageToOpen,
   resolveRoot,
   workflowConfigState,
   writeRepoConfig,
@@ -270,6 +271,14 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       if (copy === undefined) return { kind: 'main' as const }
       const opened = await parts.shell.openPath(join(copy, ...path.split('/')))
       return { kind: opened === null ? ('opened' as const) : ('failed' as const) }
+    },
+    // Ein Bild der Fassung im Worktree: Welche Datei, bestimmt der Hauptprozess, nie die Seite.
+    openTicketImage: async ({ ticket, src }, sender) => {
+      const copy = await copyOfTicket(parts.board.state, files, environmentPathOf(sender), ticket)
+      if (copy === undefined) return { kind: 'main' as const }
+      const target = await ticketImageToOpen(files, copy, ticket, src)
+      if (target === undefined) return { kind: 'failed' as const }
+      return { kind: (await parts.shell.openPath(target)) === null ? ('opened' as const) : ('failed' as const) }
     },
     update: async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
