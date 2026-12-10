@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content, Layout } from '@src/renderer/src/frame/layout'
+import { toStored } from '@src/renderer/src/frame/layout-memory'
 import type { ViewEvent } from '@src/renderer/src/frame/main-view'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { openView } from '../../../builders'
@@ -290,5 +291,49 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
     view.toggleMaximized()
     void view.navigate({ type: 'restore', view: view.view })
     expect(view.maximized).toBeUndefined()
+  })
+})
+
+describe('Zur Zeile springen (terminal/56)', () => {
+  it('legt das Ziel am Feld der Datei ab; ein zweiter Aufruf setzt das neue Ziel im selben Feld', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 42 })
+
+    await view.showFile('src/foo.ts', { line: 7, column: 3 })
+    expect(view.paneOfFile('src/foo.ts')).toBe(pane)
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 7, column: 3 })
+  })
+
+  it('ist kein Wechsel der Ansicht: Inhalt, Verlauf und gespeicherte Anordnung bleiben ohne Ziel', async () => {
+    await view.showFile('src/foo.ts')
+    const before = view.view
+    const changes: unknown[] = []
+    view.onNavigated((change) => changes.push(change))
+
+    await view.showFile('src/foo.ts', { line: 42, column: 7 })
+    expect(view.view).toBe(before)
+    expect(changes).toEqual([])
+    expect(view.contentOf(view.paneOfFile('src/foo.ts'))).toEqual(file('src/foo.ts'))
+    expect(JSON.stringify(toStored(view.layout!))).not.toMatch(/line|column/)
+  })
+
+  it('gilt nur einmal: nach dem Abholen ist es weg, ein späterer Sprung bleibt', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    const first = view.jumpOf(pane)!
+    await view.showFile('src/foo.ts', { line: 42 })
+    const second = view.jumpOf(pane)!
+    expect(second).not.toBe(first)
+
+    view.takeJump(pane, first)
+    expect(view.jumpOf(pane)).toBe(second)
+    view.takeJump(pane, second)
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('ohne Ziel springt nichts', async () => {
+    await view.showFile('src/foo.ts')
+    expect(view.jumpOf(view.paneOfFile('src/foo.ts')!)).toBeUndefined()
   })
 })

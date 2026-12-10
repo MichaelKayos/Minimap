@@ -33,6 +33,7 @@ import {
   type Step
 } from '../frame/main-view'
 import { pageOf } from '../frame/pages'
+import type { LineTarget } from '../preview/line-target'
 import type { View } from '../frame/view-history'
 import { sideFor } from '../sessions/split-view'
 import { useLeaveGuardsStore } from './leave-guards'
@@ -44,6 +45,11 @@ export interface DropTarget {
 }
 
 /** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
+/** Ein Sprung zur Zeile (terminal/56), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
+export interface Jump extends LineTarget {
+  path: string
+}
+
 export interface ViewChange {
   before: View
   after: View
@@ -92,6 +98,13 @@ export const useViewStore = defineStore('view', () => {
   const restorations = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
+  /**
+   * Sprünge zur Zeile je Feld (terminal/56), bis die Vorschau sie ausführt
+   * oder verwirft (`takeJump`). Nur die Oberfläche des Augenblicks wie die
+   * Schreibmarke: nicht im Inhalt des Feldes und nicht in `View`, also weder
+   * im Verlauf noch in `layouts.json`, und kein Wechsel der Ansicht.
+   */
+  const jumps = shallowRef<ReadonlyMap<PaneId, Jump>>(new Map())
   /** Wer nach jedem Wechsel Eintritt und Austritt behandelt (Terminals, Board, Verlauf). */
   const listeners = new Set<(change: ViewChange) => void>()
 
@@ -324,9 +337,27 @@ export const useViewStore = defineStore('view', () => {
    * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
    * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
    * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
+   * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/56), auch
+   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung.
    */
-  async function showFile(path: string): Promise<void> {
-    await open({ kind: 'file', path })
+  async function showFile(path: string, target?: LineTarget): Promise<void> {
+    const shown = await open({ kind: 'file', path })
+    if (!shown || !target) return
+    const pane = activeFile.value === path ? activePane.value : paneOfFile(path)
+    if (pane !== undefined) jumps.value = new Map(jumps.value).set(pane, { ...target, path })
+  }
+
+  /** Der Sprung, der im Feld auf seine Vorschau wartet. */
+  function jumpOf(pane: PaneId): Jump | undefined {
+    return jumps.value.get(pane)
+  }
+
+  /** Die Vorschau hat den Sprung ausgeführt oder verworfen: Er gilt nur einmal. */
+  function takeJump(pane: PaneId, jump: Jump): void {
+    if (jumps.value.get(pane) !== jump) return
+    const rest = new Map(jumps.value)
+    rest.delete(pane)
+    jumps.value = rest
   }
 
   /**
@@ -410,6 +441,8 @@ export const useViewStore = defineStore('view', () => {
     activateNeighbour,
     open,
     showFile,
+    jumpOf,
+    takeJump,
     showFileBeside,
     showFileAt,
     splitAt,

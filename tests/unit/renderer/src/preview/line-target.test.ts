@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CODE_LINE_HEIGHT,
+  CODE_PADDING_LEFT,
+  CODE_PADDING_TOP,
+  caretLeft,
+  lineTop,
+  placementOf,
+  scrollFor
+} from '@src/renderer/src/preview/line-target'
+
+const text = 'eins\nzwei\ndrei\n'
+
+describe('placementOf', () => {
+  it('setzt die Marke an den Anfang der Zeile', () => {
+    expect(placementOf(text, { line: 1 })).toEqual({ offset: 0, line: 1, column: 1 })
+    expect(placementOf(text, { line: 2 })).toEqual({ offset: 5, line: 2, column: 1 })
+    expect(placementOf(text, { line: 3 })).toEqual({ offset: 10, line: 3, column: 1 })
+  })
+
+  it('setzt die Marke an die Spalte, ab 1 gezählt', () => {
+    expect(placementOf(text, { line: 2, column: 3 })).toEqual({ offset: 7, line: 2, column: 3 })
+  })
+
+  it('geht bei einer Zeile hinter dem Ende zur letzten nummerierten Zeile', () => {
+    expect(placementOf(text, { line: 99 })).toEqual({ offset: 10, line: 3, column: 1 })
+    expect(placementOf('eins\nzwei', { line: 5 })).toEqual({ offset: 5, line: 2, column: 1 })
+  })
+
+  it('bleibt bei einer Spalte hinter dem Ende in ihrer Zeile', () => {
+    expect(placementOf(text, { line: 1, column: 40 })).toEqual({ offset: 4, line: 1, column: 5 })
+    expect(placementOf('eins', { line: 1, column: 40 })).toEqual({ offset: 4, line: 1, column: 5 })
+  })
+
+  it('nimmt Zeile und Spalte 0 als 1', () => {
+    expect(placementOf(text, { line: 0, column: 0 })).toEqual({ offset: 0, line: 1, column: 1 })
+  })
+
+  it('springt in einer leeren Datei an den Anfang', () => {
+    expect(placementOf('', { line: 42, column: 7 })).toEqual({ offset: 0, line: 1, column: 1 })
+  })
+})
+
+describe('lineTop und caretLeft', () => {
+  it('rechnet mit Polster und Höhe der Zeile', () => {
+    expect(lineTop(1)).toBe(CODE_PADDING_TOP)
+    expect(lineTop(42)).toBe(CODE_PADDING_TOP + 41 * CODE_LINE_HEIGHT)
+    expect(caretLeft(1, 7)).toBe(CODE_PADDING_LEFT)
+    expect(caretLeft(7, 7)).toBe(CODE_PADDING_LEFT + 42)
+  })
+})
+
+describe('scrollFor', () => {
+  const viewport = { width: 600, height: 400, scrollLeft: 0, covered: 50 }
+
+  it('stellt die Zeile ins obere Drittel', () => {
+    const { top } = scrollFor(1000, undefined, viewport)
+    expect(top).toBe(900)
+    expect(1000 - top).toBeLessThan(viewport.height / 3)
+  })
+
+  it('rollt nahe am Anfang nicht über den Anfang hinaus', () => {
+    expect(scrollFor(34, undefined, viewport).top).toBe(0)
+  })
+
+  it('geht ohne Spalte nach links an den Anfang der Zeile', () => {
+    expect(scrollFor(0, undefined, { ...viewport, scrollLeft: 300 }).left).toBe(0)
+  })
+
+  it('lässt waagerecht stehen, wenn die Spalte zu sehen ist', () => {
+    expect(scrollFor(0, 200, { ...viewport, scrollLeft: 100 }).left).toBe(100)
+  })
+
+  it('rollt waagerecht, bis eine verdeckte Spalte zu sehen ist', () => {
+    const right = scrollFor(0, 1200, viewport).left
+    expect(1200).toBeGreaterThanOrEqual(right + viewport.covered)
+    expect(1200).toBeLessThan(right + viewport.width)
+    const left = scrollFor(0, 120, { ...viewport, scrollLeft: 500 }).left
+    expect(120).toBeGreaterThanOrEqual(left + viewport.covered)
+  })
+})
