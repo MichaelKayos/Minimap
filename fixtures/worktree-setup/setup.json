@@ -1,0 +1,18 @@
+{
+  "comment": "Vorbereitung eines neuen Worktrees (worktree-management/06): Befehle aus `.minimap/worktree.json` je System, sonst die Installation zur Lockdatei, sonst keine. `config: null`: die Datei fehlt. `expected: null`: kein Schritt „Worktree wird vorbereitet“.",
+  "plans": [
+    { "name": "Befehle für Windows", "config": "{\"setup\":{\"windows\":[\"npm ci\",\"copy .env.example .env\"],\"posix\":[\"npm ci\"]}}", "lockfiles": [], "system": "windows", "expected": { "source": "config", "commands": ["npm ci", "copy .env.example .env"] } },
+    { "name": "Befehle für macOS und Linux", "config": "{\"setup\":{\"windows\":[\"npm ci\"],\"posix\":[\"npm ci\",\"cp .env.example .env\"]}}", "lockfiles": ["package-lock.json"], "system": "posix", "expected": { "source": "config", "commands": ["npm ci", "cp .env.example .env"] } },
+    { "name": "ein einzelner Befehl als Text", "config": "{\"setup\":{\"posix\":\"  make setup  \"}}", "lockfiles": [], "system": "posix", "expected": { "source": "config", "commands": ["make setup"] } },
+    { "name": "leere Liste: bewusst keine Vorbereitung, auch mit Lockdatei", "config": "{\"setup\":{\"windows\":[]}}", "lockfiles": ["package-lock.json"], "system": "windows", "expected": null },
+    { "name": "nur das andere System genannt: Lockdatei entscheidet", "config": "{\"setup\":{\"posix\":[\"npm ci\"]}}", "lockfiles": ["pnpm-lock.yaml"], "system": "windows", "expected": { "source": "lockfile", "commands": ["pnpm install"] } },
+    { "name": "kein JSON: Lockdatei entscheidet", "config": "{ setup: ", "lockfiles": ["yarn.lock"], "system": "posix", "expected": { "source": "lockfile", "commands": ["yarn"] } },
+    { "name": "falscher Typ gilt als nicht gesetzt", "config": "{\"setup\":{\"posix\":[1,2]}}", "lockfiles": ["uv.lock"], "system": "posix", "expected": { "source": "lockfile", "commands": ["uv sync"] } },
+    { "name": "leerer Befehl macht die Liste ungültig", "config": "{\"setup\":{\"posix\":[\"npm ci\",\" \"]}}", "lockfiles": [], "system": "posix", "expected": null },
+    { "name": "ohne Datei und ohne Lockdatei kein Schritt", "config": null, "lockfiles": [], "system": "posix", "expected": null },
+    { "name": "package-lock.json", "config": null, "lockfiles": ["package-lock.json"], "system": "windows", "expected": { "source": "lockfile", "commands": ["npm ci"] } },
+    { "name": "bun vor npm", "config": null, "lockfiles": ["package-lock.json", "bun.lock"], "system": "posix", "expected": { "source": "lockfile", "commands": ["bun install"] } },
+    { "name": "je Ökosystem eine Installation", "config": null, "lockfiles": ["package-lock.json", "uv.lock", "Gemfile.lock", "composer.lock"], "system": "posix", "expected": { "source": "lockfile", "commands": ["npm ci", "uv sync", "bundle install", "composer install"] } },
+    { "name": "Cargo.lock braucht keine Installation", "config": null, "lockfiles": ["Cargo.lock"], "system": "posix", "expected": null }
+  ]
+}
