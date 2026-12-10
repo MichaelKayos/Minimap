@@ -18,6 +18,8 @@ export const sidebar = {
   empty: 'In diesem Ordner laufen keine Sessions.',
   newSession: 'Neue Session',
   loose: 'Ohne Ticket',
+  /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
+  hosted: 'In anderer App',
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),

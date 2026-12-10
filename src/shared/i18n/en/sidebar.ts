@@ -19,6 +19,7 @@ export const sidebar: SidebarMessages = {
   empty: 'No sessions are running in this folder.',
   newSession: 'New session',
   loose: 'No ticket',
+  hosted: 'In another app',
   ended: (count) => `${count} ended`,
   endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),

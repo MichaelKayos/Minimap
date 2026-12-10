@@ -41,7 +41,7 @@ function headingTitle(node: TreeNode<Session>): string | undefined {
     const text = `${node.ticket.number} ${node.ticket.title}`
     return node.featureTitle ? `${node.featureTitle} › ${text}` : text
   }
-  return node.kind === 'feature' || node.kind === 'loose' ? node.title : undefined
+  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' ? node.title : undefined
 }
 
 function ticketClicked(event: MouseEvent): void {
@@ -139,6 +139,7 @@ function ticketClicked(event: MouseEvent): void {
 
 .kind-feature,
 .kind-loose,
+.kind-hosted,
 .kind-ticket {
   color: var(--muted);
   font-size: var(--text-s);

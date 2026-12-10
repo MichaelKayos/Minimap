@@ -93,7 +93,7 @@ const nodes = computed(() =>
       query: query.value,
       now: now.value
     },
-    t.value.sidebar.loose
+    { loose: t.value.sidebar.loose, hosted: t.value.sidebar.hosted }
   )
 )
 

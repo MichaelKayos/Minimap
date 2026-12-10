@@ -203,6 +203,25 @@ describe('SessionTree', () => {
     expect(html).toMatch(/<\/li> <\/ul> <\/div> <\/div>$/)
   })
 
+  it('zeigt Sessions in einer anderen App unter „In anderer App“ nach „Ohne Ticket“', async () => {
+    useSessionsStore().sessions = [
+      session('app', { location: 'terminal', hostApp: 'desktop' }),
+      session('c', { status: 'free' })
+    ]
+    const html = await render()
+    const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
+    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app'])
+    expect(attributesOf(html, 'data-key="f:hosted"')).toMatchObject({
+      class: 'kind-hosted row',
+      'aria-level': '1',
+      'aria-posinset': '2',
+      'aria-label': 'In anderer App'
+    })
+    expect(rowHtml(html, 'data-key="f:hosted"')).toContain(
+      '<span class="title" title="In anderer App">In anderer App</span> </li>'
+    )
+  })
+
   it('setzt ohne aktuelle Session den Tabindex auf die erste Zeile', async () => {
     useSessionsStore().sessions = [session('a'), session('b')]
     const html = await render()

@@ -3,6 +3,8 @@
  * Überschriften, darunter die Sessions, die das Ticket führt, und Sessions,
  * die aus einer anderen gestartet wurden, unter dieser. Beendete ohne
  * laufende Nachkommen fassen sich je Ebene zu „n beendet“ zusammen.
+ * Sessions ohne Ticket, die gerade in der Claude-Desktop-App oder VS Code
+ * laufen und sich hier nur lesen lassen, stehen getrennt unter „In anderer App“.
  *
  * Nur Daten: `sessionTree` baut die Knoten, `visibleRows` legt sie für die
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
@@ -13,7 +15,7 @@ import type { Feature, Ticket } from '../../../shared/workflow/model'
 
 /** Was der Baum von einer Session braucht. */
 export type TreeSession = Pick<Session, 'id' | 'status' | 'archived' | 'lastActivity'> &
-  Partial<Pick<Session, 'replaces' | 'startedFrom'>>
+  Partial<Pick<Session, 'replaces' | 'startedFrom' | 'hostApp'>>
 
 interface SessionNode<S extends TreeSession = TreeSession> {
   kind: 'session'
@@ -43,8 +45,8 @@ interface TicketNode<S extends TreeSession = TreeSession> {
 }
 
 interface GroupNode<S extends TreeSession = TreeSession> {
-  /** Ein Feature oder „Ohne Ticket“ (`loose`). */
-  kind: 'feature' | 'loose'
+  /** Ein Feature, „Ohne Ticket“ (`loose`) oder „In anderer App“ (`hosted`). */
+  kind: 'feature' | 'loose' | 'hosted'
   key: string
   title: string
   needsYou: boolean
@@ -69,6 +71,13 @@ export interface TreeInput<S extends TreeSession> {
 export const RECENT_ENDED_MS = 7 * 24 * 60 * 60 * 1000
 
 export const LOOSE_KEY = 'f:loose'
+export const HOSTED_KEY = 'f:hosted'
+
+/** Die Überschriften der Gruppen ohne Ticket, in der Sprache der App. */
+export interface GroupTitles {
+  loose: string
+  hosted: string
+}
 
 const isEnded = (session: TreeSession): boolean => session.status === 'ended'
 
@@ -166,7 +175,11 @@ function needsYouIn(nodes: readonly TreeNode[]): boolean {
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
 
-/** Die oberste Ebene je Ticket und die Sessions ohne Ticket. */
+/**
+ * Die oberste Ebene je Ticket und die Sessions ohne Ticket; von diesen getrennt
+ * die, die gerade in einer anderen App laufen. Es zählt nur die oberste Session:
+ * Ihre Nachkommen bleiben unter ihr.
+ */
 function placeRoots<S extends TreeSession>(roots: S[], tickets: readonly TicketInput[], sessions: readonly S[]) {
   const find = sessionLookup(sessions)
   const ticketOf = new Map<string, TicketInput>()
@@ -178,12 +191,14 @@ function placeRoots<S extends TreeSession>(roots: S[], tickets: readonly TicketI
   }
   const byTicket = new Map<TicketInput, S[]>()
   const loose: S[] = []
+  const hosted: S[] = []
   for (const session of roots) {
     const ticket = ticketOf.get(session.id)
-    if (!ticket) loose.push(session)
-    else byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), session])
+    if (ticket) byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), session])
+    else if (session.hostApp) hosted.push(session)
+    else loose.push(session)
   }
-  return { byTicket, loose }
+  return { byTicket, loose, hosted }
 }
 
 function ticketNode<S extends TreeSession>(
@@ -221,8 +236,19 @@ function featureNodes<S extends TreeSession>(byTicket: Map<TicketInput, S[]>, co
   })
 }
 
-/** Der ganze Baum. `looseTitle` ist „Ohne Ticket“ in der Sprache der App. */
-export function sessionTree<S extends TreeSession>(input: TreeInput<S>, looseTitle: string): TreeNode<S>[] {
+function groupNode<S extends TreeSession>(
+  kind: 'loose' | 'hosted',
+  key: string,
+  title: string,
+  list: S[],
+  context: Context<S>
+): GroupNode<S>[] {
+  const children = sessionNodes(list, context, key, false)
+  return children.length ? [{ kind, key, title, needsYou: needsYouIn(children), hit: false, children }] : []
+}
+
+/** Der ganze Baum. */
+export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: GroupTitles): TreeNode<S>[] {
   const parentOf = parents(input.sessions)
   const shown = shownSessions(input, parentOf)
   const visible = new Set(shown)
@@ -235,20 +261,12 @@ export function sessionTree<S extends TreeSession>(input: TreeInput<S>, looseTit
   }
   const query = input.query?.trim() || undefined
   const context: Context<S> = { input: { ...input, query }, childrenOf, searching: !!query }
-  const { byTicket, loose } = placeRoots(roots, input.tickets, input.sessions)
-  const nodes = featureNodes(byTicket, context)
-  const looseNodes = sessionNodes(loose, context, LOOSE_KEY, false)
-  if (looseNodes.length) {
-    nodes.push({
-      kind: 'loose',
-      key: LOOSE_KEY,
-      title: looseTitle,
-      needsYou: needsYouIn(looseNodes),
-      hit: false,
-      children: looseNodes
-    })
-  }
-  return nodes
+  const { byTicket, loose, hosted } = placeRoots(roots, input.tickets, input.sessions)
+  return [
+    ...featureNodes(byTicket, context),
+    ...groupNode('loose', LOOSE_KEY, titles.loose, loose, context),
+    ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context)
+  ]
 }
 
 /** Eine Zeile des Baums, wie die Seitenleiste sie zeigt. */
