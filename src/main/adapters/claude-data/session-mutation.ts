@@ -5,8 +5,9 @@
  * `dir`: Das SDK durchsucht dann alle Projektordner. Andere Fehler gehen
  * unverändert weiter.
  */
+import type { SessionId } from '../../../shared/brands'
 export async function inProjectDirOrAnywhere(
-  sessionId: string,
+  sessionId: SessionId,
   dir: string,
   call: (options: { dir?: string }) => Promise<void>
 ): Promise<void> {
@@ -23,6 +24,6 @@ export async function inProjectDirOrAnywhere(
  * Projektordner zu `dir` liegt: `renameSession` wirft ein `Error`,
  * `archiveSession` einen `TelemetrySafeError`, beide mit genau diesem Text.
  */
-function notFoundInProjectDir(error: unknown, sessionId: string, dir: string): boolean {
+function notFoundInProjectDir(error: unknown, sessionId: SessionId, dir: string): boolean {
   return error instanceof Error && error.message === `Session ${sessionId} not found in project directory for ${dir}`
 }

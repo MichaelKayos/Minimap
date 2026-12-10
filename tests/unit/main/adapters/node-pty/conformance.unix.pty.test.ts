@@ -3,7 +3,7 @@
  * von `npm run check`, sondern von `npm run test:pty` (`vitest.pty.config.ts`):
  * Sie startet echte Prozesse (`/bin/sh`, `/bin/cat`, `sleep`).
  */
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn as spawnNodePty } from 'node-pty'
@@ -93,6 +93,17 @@ const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
   tree
 }
 
+/** Lebt der Prozess noch? Ein Zombie zählt als beendet (unter Linux aus /proc gelesen). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+  } catch {
+    return false
+  }
+  const stat = `/proc/${pid}/stat`
+  return !existsSync(stat) || readFileSync(stat, 'utf8').split(') ')[1]?.[0] !== 'Z'
+}
+
 const driver: ConformanceDriver = {
   open() {
     // Mit Leerzeichen; `pwd -P` meldet den echten Pfad (unter macOS liegt /tmp in /private).
@@ -134,15 +145,9 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       processes: {
-        alive(pid) {
-          try {
-            process.kill(pid, 0)
-            return true
-          } catch {
-            return false
-          }
-        },
+        alive,
         reap(pid) {
           try {
             process.kill(pid, 'SIGKILL')

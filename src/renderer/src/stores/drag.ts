@@ -9,6 +9,7 @@ import { useNewSessionStore } from './new-session'
 import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Wofür das Popup mit dem Raster offen ist: neben einem Feld (`beside`, die
@@ -144,7 +145,7 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
-  function chooseSessionAtEdge(edge: Edge, sessionId: string): void {
+  function chooseSessionAtEdge(edge: Edge, sessionId: SessionId): void {
     const chosen = pickerFor.value
     if (picker.value !== 'open' || !chosen) return
     closePicker()
@@ -160,7 +161,7 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Die Session für das leere Feld, aus dem das Popup kam. */
-  function chooseSessionInto(sessionId: string): void {
+  function chooseSessionInto(sessionId: SessionId): void {
     const chosen = pickerFor.value
     if (picker.value !== 'open' || chosen?.mode !== 'into') return
     closePicker()

@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
-import type { Ticket, TicketChange } from '@src/shared/workflow/model'
+import type { Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
+import { sids } from '@tests/fakes/session-id'
 
 const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`
@@ -30,13 +31,16 @@ async function openDetails(number: string, options: Parameters<typeof openBoard>
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
   const workflow = useWorkflowStateStore()
-  api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
+  api.workflow.update.mockImplementation(({ path: at, change }) => {
     const before = workflow.tickets.find((one) => one.path === at)!
     return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
   })
 }
 
-function applied(before: Ticket, change: TicketChange): Ticket {
+/** Die Änderung, wie sie über den Vertrag kommt (`sessionId` dort noch ungeprüft). */
+type SentChange = Parameters<FakeApi['workflow']['update']>[0]['change']
+
+function applied(before: Ticket, change: SentChange): Ticket {
   switch (change.kind) {
     case 'stage':
       return { ...before, stage: change.stage }
@@ -308,7 +312,7 @@ describe('TicketDetails', () => {
   })
 
   it('verknüpfte Sessions, die es nicht mehr gibt, stehen mit ihrer ID da', async () => {
-    const tickets = [ticket('02', { title: 'Zwei', sessions: ['alt-1'] })]
+    const tickets = [ticket('02', { title: 'Zwei', sessions: sids('alt-1') })]
     const { wrapper } = await openDetails('02', { tickets })
     expect(wrapper.get('.sessions').text()).toContain('alt-1')
   })

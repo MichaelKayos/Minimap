@@ -6,12 +6,22 @@
  * auch wenn ein Terminal nicht geantwortet hat; sonst bliebe ein Prozess ohne
  * Fenster zurück.
  */
+import type { PlatformId } from '../ports/host-platform'
 import type { PtyPort } from '../ports/pty'
 import type { Shutdown } from './lifecycle'
 
+/**
+ * So lange wartet das Beenden höchstens auf die Terminals. Windows: 5 s, dann
+ * endet der Helfer trotzdem. macOS und Linux: 3 s, wie für Shells entschieden
+ * (`shell.md`, Entscheidung 15; terminal/54): Die Terminals laufen dort im
+ * Hauptprozess; was danach noch lebt, beendet `shutdown` hart.
+ */
+export function quitWaitMs(platform: PlatformId): number {
+  return platform === 'win32' ? 5_000 : 3_000
+}
+
 interface QuitDrainDependencies {
-  /** Ob gewartet wird, sagt der Port; ein Port ohne eigene Prozesse wartet nicht. */
-  pty: Pick<PtyPort, 'waitsForExitsOnQuit'>
+  pty: Pick<PtyPort, 'waitsForExitsOnQuit' | 'beginQuit'>
   detachAll(): void
   pendingExits(): Promise<void>[]
   waitMs: number
@@ -20,7 +30,7 @@ interface QuitDrainDependencies {
 }
 
 interface TerminalDrain {
-  /** Trennt alle Terminals; die Wartezeit läuft ab hier. */
+  /** Trennt alle Terminals; die Wartezeit läuft ab hier, und der Port weiß davon (`beginQuit`). */
   detach(): void
   /** Ein Versprechen, solange auf Terminals zu warten ist, sonst nichts. */
   settled(): Promise<void> | undefined
@@ -31,6 +41,7 @@ export function terminalDrain(deps: QuitDrainDependencies): TerminalDrain {
   let settled: Promise<void> | undefined
   return {
     detach() {
+      deps.pty.beginQuit()
       deps.detachAll()
       if (!deps.pty.waitsForExitsOnQuit) return
       const exits = deps.pendingExits()

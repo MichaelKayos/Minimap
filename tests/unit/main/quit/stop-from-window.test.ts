@@ -10,6 +10,8 @@ import type { StopQuestions } from '@src/main/quit/stop-question'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import { showNotice } from '@src/main/page/window-notice'
+import type { SessionId } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -25,10 +27,10 @@ const stopFromWindow = createStopFromWindow({ askStop })
 vi.mock('@src/main/page/window-notice', () => ({ showNotice: vi.fn() }))
 
 /** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
-const closeTerminal = vi.fn<(sessionId: string) => Promise<Failure | undefined>>()
-const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()
+const closeTerminal = vi.fn<(sessionId: SessionId) => Promise<Failure | undefined>>()
+const hasTerminalWork = vi.fn<(sessionId: SessionId) => boolean>()
 
-const id = 'window-session'
+const id = sid('window-session')
 const owner = { id: pageId(), isDestroyed: () => false } as Page
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
@@ -41,9 +43,9 @@ function dependencies(host: 'win32' | 'darwin') {
   return {
     platform,
     cli: claudeCli(platform),
-    listedNow: vi.fn(async (_id: string): Promise<ListedNow | undefined> => background),
-    listedAfresh: vi.fn(async (_id: string): Promise<ListedNow | undefined> => background),
-    continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
+    listedNow: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
+    listedAfresh: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
+    continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
     forgetLocation: vi.fn(),
     schedulePush: vi.fn(),
@@ -139,7 +141,7 @@ describe('Beenden aus einem Fenster', () => {
     vi.mocked(hasTerminalWork).mockImplementation((sessionId) => sessionId === id)
     vi.mocked(askStop).mockResolvedValue(true)
     deps.listedAfresh.mockImplementation(async (sessionId) => (sessionId === id ? undefined : background))
-    deps.continuationOf.mockImplementation(async (sessionId) => (sessionId === id ? 'continuation' : undefined))
+    deps.continuationOf.mockImplementation(async (sessionId) => (sessionId === id ? sid('continuation') : undefined))
     const progress = vi.fn()
 
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toEqual({ ok: true, stopped: true })
@@ -206,7 +208,9 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
     vi.mocked(askStop).mockResolvedValue(true)
     vi.mocked(hasTerminalWork).mockReturnValue(false)
 
-    await expect(stopFromWindow(deps, 'fehler-' + host, 'Beenden scheitert', owner, vi.fn())).resolves.toMatchObject({
+    await expect(
+      stopFromWindow(deps, sid('fehler-' + host), 'Beenden scheitert', owner, vi.fn())
+    ).resolves.toMatchObject({
       ok: false,
       failure: { kind: 'cli-failed' }
     })
@@ -225,7 +229,7 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
     vi.mocked(hasTerminalWork).mockReturnValue(false)
     useLanguage('en')
 
-    await stopFromWindow(deps, 'englisch-' + host, 'Draft', owner, vi.fn())
+    await stopFromWindow(deps, sid('englisch-' + host), 'Draft', owner, vi.fn())
     expect(vi.mocked(showNotice).mock.calls[0]![2]).toMatchObject({ message: 'Could not end "Draft".' })
   })
 
@@ -234,7 +238,7 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
     vi.mocked(askStop).mockResolvedValue(true)
     vi.mocked(hasTerminalWork).mockReturnValue(false)
 
-    await expect(stopFromWindow(deps, 'ablauf-' + host, 'Entwurf', owner, vi.fn())).resolves.toEqual({
+    await expect(stopFromWindow(deps, sid('ablauf-' + host), 'Entwurf', owner, vi.fn())).resolves.toEqual({
       ok: true,
       stopped: true
     })

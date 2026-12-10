@@ -4,7 +4,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { IBufferRange } from '@xterm/xterm'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
-import { exitCodeOfPty, type PtyExit } from '../../../../shared/terminal'
+import { exitCodeOfPty, type PtyExit, type TerminalData } from '../../../../shared/terminal'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
@@ -36,7 +36,7 @@ import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } 
  * davon verkleinert die unteren Zeilen und lässt nur zusehen.
  */
 const props = defineProps<{
-  sessionId: string
+  sessionId: TerminalData['sessionId']
   /** Im Vollbild, also bedienbar. */
   fullscreen: boolean
   /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
@@ -300,7 +300,7 @@ async function calmLayout(ms: number): Promise<void> {
 }
 
 /** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
-function listen(sessionId: string): void {
+function listen(sessionId: TerminalData['sessionId']): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
@@ -344,7 +344,7 @@ function ended(exit: PtyExit): void {
 }
 
 /** Nach `terminal.attach`: Läuft die Session in einem anderen Fenster, geht das Terminal dorthin. */
-async function afterAttach(sessionId: string, next: ReturnType<typeof attachFollowUp>): Promise<void> {
+async function afterAttach(sessionId: typeof props.sessionId, next: ReturnType<typeof attachFollowUp>): Promise<void> {
   if (next === 'leave') await store.leaveToOtherWindow(sessionId)
   else if (next === 'fit') {
     // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
@@ -354,7 +354,7 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
 }
 
 /** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
-async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
+async function settleAttach(sessionId: TerminalData['sessionId'], attached: boolean): Promise<void> {
   // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
   if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
   if (!attached) store.attachDone(turn)
@@ -390,7 +390,7 @@ async function attach(): Promise<void> {
 }
 
 /** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
-function attachFailed(sessionId: string, reason: string): void {
+function attachFailed(sessionId: TerminalData['sessionId'], reason: string): void {
   store.attachDone(turn)
   if (attachFollowUp('failed', unmounted) === 'nothing') return
   setAttachState('ended')

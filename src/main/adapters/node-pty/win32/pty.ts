@@ -323,6 +323,8 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
       runningHelper()
     },
     waitsForExitsOnQuit: true,
+    // Ohne Wirkung: Das Job-Objekt jedes Terminals trägt die Zusage über den Prozessbaum (terminal/25).
+    beginQuit() {},
     /**
      * Beim Beenden der App, nachdem die Terminals geendet haben. Wer noch lebt,
      * endet hier mit `host-lost`, nicht erst mit dem Ende des Helfers. Der Helfer

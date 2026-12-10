@@ -432,6 +432,62 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
     expect(system.calls.killed).toEqual([SESSION_TARGETS, DESCENDANT_TARGETS, SESSION_TARGETS])
   })
 
+  it('nach beginQuit: endet die Shell von selbst, bekommen ihre Gruppen bei shutdown trotzdem SIGKILL, ohne neue Momentaufnahme (terminal/54)', () => {
+    const { node, system, port } = setupSession()
+    port.beginQuit()
+    expect(system.calls.snapshotsNow).toBe(1)
+    node.emit('exit', { exitCode: 0 })
+    port.shutdown()
+    expect(system.calls.snapshotsNow).toBe(1)
+    expect(node.calls.kill).toEqual([])
+    expect(system.calls.killed).toEqual([SESSION_TARGETS])
+  })
+
+  it('nach beginQuit, descendants: SIGKILL nur an die Nachkommen am Terminal, nie an den gelösten Dienst (terminal/54, entschieden 2026-12-10)', () => {
+    const { node, system, port } = setupSession('descendants')
+    port.beginQuit()
+    node.emit('exit', { exitCode: 0 })
+    port.shutdown()
+    expect(system.calls.killed).toEqual([DESCENDANT_TARGETS])
+  })
+
+  it('nach beginQuit: lebt das Terminal bei shutdown noch, zählt auch die neue Momentaufnahme; SIGKILL nur einmal', () => {
+    const { node, system, port, exits } = setupSession()
+    port.beginQuit()
+    port.shutdown()
+    expect(system.calls.snapshotsNow).toBe(2)
+    expect(node.calls.kill).toEqual(['SIGHUP'])
+    expect(system.calls.killed).toEqual([SESSION_TARGETS])
+    expect(exits).toEqual([{ kind: 'host-lost' }])
+  })
+
+  it('ein Terminal, das vor beginQuit von selbst endete, berührt beginQuit und shutdown nicht', () => {
+    const { node, system, port } = setupSession()
+    node.emit('exit', { exitCode: 0 })
+    port.beginQuit()
+    port.shutdown()
+    expect(system.calls).toEqual({ snapshots: 0, snapshotsNow: 0, killed: [] })
+  })
+
+  it('beginQuit, dann hangup beim Trennen: SIGKILL nach 1 s, shutdown danach ohne zweites', async () => {
+    vi.useFakeTimers()
+    try {
+      const { node, system, port, pty } = setupSession('descendants')
+      port.beginQuit()
+      pty.kill('hangup')
+      system.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(node.calls.kill).toEqual(['SIGHUP'])
+      node.emit('exit', { exitCode: 0, signal: 1 })
+      await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS)
+      expect(system.calls.killed).toEqual([DESCENDANT_TARGETS])
+      port.shutdown()
+      expect(system.calls.killed).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shutdown wartet nicht auf die Sekunde einer beendeten Sitzung: Sie bekommt SIGKILL im Aufruf, nur einmal, ohne neue Momentaufnahme', async () => {
     vi.useFakeTimers()
     try {

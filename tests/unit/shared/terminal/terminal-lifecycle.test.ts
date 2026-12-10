@@ -9,6 +9,7 @@ import {
   type Lifecycle,
   type LifecycleEvent
 } from '@src/shared/terminal/terminal-lifecycle'
+import { sid } from '@tests/fakes/session-id'
 
 /**
  * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.
@@ -16,7 +17,7 @@ import {
  */
 function processesPerSession(state: Lifecycle): Record<string, number> {
   const sessions = new Set([
-    ...Object.keys(state.attached),
+    ...Object.keys(state.attached).map(sid),
     ...Object.values(state.ending).flatMap(({ sessionId, movedTo }) => [sessionId, ...(movedTo ? [movedTo] : [])])
   ])
   return Object.fromEntries(

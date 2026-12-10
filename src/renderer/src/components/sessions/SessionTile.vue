@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
-import type { Session } from '../../../../shared/session'
+import { hasId, isSettled, type TileSession } from '../../sessions/raster-tiles'
 import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
 import {
+  canOpen,
   hasFailed,
   isStarting,
   pulseDelay,
@@ -17,7 +18,6 @@ import {
 } from '../../sessions/session-facts'
 import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../sessions/session-facts'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useViewStore } from '../../stores/view'
@@ -29,14 +29,14 @@ import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
 
 const props = defineProps<{
-  session: Session
+  session: TileSession
   /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
   provisional?: boolean
 }>()
 const emit = defineEmits<{
   open: []
   /** Die Stelle auf der Kachel für das Terminal der Session, oder `undefined`: keine mehr. */
-  slot: [sessionId: string, element: HTMLElement | undefined]
+  slot: [sessionId: Exclude<TileSession['id'], ''>, element: HTMLElement | undefined]
 }>()
 
 const terminals = useTerminalsStore()
@@ -92,7 +92,7 @@ onUnmounted(() => {
   if (props.session.id) terminals.setTileVisible(props.session.id, false)
 })
 /** Das Terminal wartet, bis es anhängen darf. */
-const queued = computed(() => terminals.waitsForTurn(props.session.id))
+const queued = computed(() => hasId(props.session) && terminals.waitsForTurn(props.session.id))
 
 /** Die neue Session heißt „startet“, bis das Terminal steht, oder „gescheitert“. */
 const starting = computed(() => isStarting(build.value))
@@ -131,7 +131,7 @@ const openLabel = computed(() =>
 const statusTitle = computed(() => sessionStatusTitle(props.session) ?? t.value.environment.tile.status)
 
 function showMenu(): void {
-  if (!props.provisional) sessionMenu.showMenu(props.session)
+  if (isSettled(props.session, props.provisional)) sessionMenu.showMenu(props.session)
 }
 
 function open(): void {
@@ -161,7 +161,7 @@ function retry(): void {
         </button>
         <span v-else>{{ titleText }}</span>
       </h2>
-      <div v-if="!provisional" class="heading-actions">
+      <div v-if="isSettled(session, provisional)" class="heading-actions">
         <RenameButton :session="session" />
         <StopButton :session="session" />
       </div>
@@ -197,7 +197,7 @@ function retry(): void {
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
-      <TicketLink v-if="!provisional" :session-id="session.id" />
+      <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" />
     </footer>
   </article>
 </template>

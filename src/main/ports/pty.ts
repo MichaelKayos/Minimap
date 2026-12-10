@@ -125,15 +125,30 @@ export interface PtyPort {
   /** Bereitet vor, was das erste Terminal sonst abwarten müsste. */
   warmUp(): void
   /**
-   * Ob das Beenden der App auf das Ende der Terminals warten muss. Bei beiden
-   * Adaptern ja: Erst danach beendet `shutdown` die Prozessbäume hart.
+   * Ob das Beenden der App auf das Ende der Terminals warten muss (Frist:
+   * `quitWaitMs` in `app/quit-drain.ts`). Bei beiden Adaptern ja: Erst danach
+   * beendet `shutdown` die Prozessbäume hart.
    */
   readonly waitsForExitsOnQuit: boolean
   /**
+   * Beim Beenden der App, vor dem Trennen der Terminals (`terminalDrain`).
+   * macOS und Linux: Ab hier schuldet `shutdown` jedem Terminal, das jetzt lebt,
+   * das harte Ende seines Prozessbaums, auch wenn das Terminal vorher endet
+   * (terminal/54). Was dazu zählt, legt eine Momentaufnahme hier fest, je nach
+   * `PtySpawnRequest.tree` wie bei `kill` (terminal/25, ADR 0018): bei
+   * `descendants` nie, wer sich gelöst hat, also nie der Hintergrunddienst von
+   * Claude Code. Windows: ohne Wirkung; das Job-Objekt des Terminals trägt die
+   * Zusage.
+   */
+  beginQuit(): void
+  /**
    * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau
    * einmal, noch während des Aufrufs, mit `host-lost`; danach kommt von ihm
-   * nichts mehr. Sein Prozessbaum und jeder, der nach einem `kill` noch auf das
-   * harte Ende wartet, endet dabei sofort (Zusage an `kill`).
+   * nichts mehr. Sein Prozessbaum, jeder, der nach einem `kill` noch auf das
+   * harte Ende wartet, und unter macOS und Linux jeder, den `beginQuit`
+   * festgelegt hat, endet dabei sofort und hart (Zusage an `kill`, je nach
+   * `PtySpawnRequest.tree`). Ein Terminal, das vor `beginQuit` von selbst
+   * endete, bleibt unberührt.
    */
   shutdown(): void
 }

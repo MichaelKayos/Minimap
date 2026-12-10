@@ -232,17 +232,23 @@ describe('Befehls-Register (technik/140)', () => {
         'win32'
       ).map(({ enabled }) => enabled)
     ).toEqual([true, false, true, false])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual([
+    const epic = { configured: true, startBlocked: undefined }
+    expect(ids(menuEntries(epicMenuCommands, en, { ...epic, listed: false }, 'win32'))).toEqual([
       'epic-open',
+      'epic-start-session',
       'epic-register'
     ])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32'))).toEqual([
+    expect(ids(menuEntries(epicMenuCommands, en, { ...epic, listed: true }, 'win32'))).toEqual([
       'epic-open',
+      'epic-start-session',
       'epic-new-feature',
       'epic-assign',
       'epic-edit',
       'epic-delete'
     ])
+    // Fehlt Claude Code, steht der Eintrag da, aber gesperrt (workflow-board/57).
+    const blocked = menuEntries(epicMenuCommands, en, { ...epic, startBlocked: 'fehlt', listed: true }, 'win32')
+    expect(blocked.find(({ id }) => id === 'epic-start-session')?.enabled).toBe(false)
   })
 
   it('Kürzel je System, für Tooltip und `aria-keyshortcuts`', () => {

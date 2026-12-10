@@ -4,7 +4,7 @@
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
  * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
  */
-import { entryPath, type EntryPath } from '../brands'
+import { childEntry, type EntryPath, type SessionId } from '../brands'
 import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
@@ -43,8 +43,8 @@ export function usedNumbers(issueNames: readonly string[], assetNames: readonly 
 }
 
 /** Der Ordner der Bilder eines neuen Tickets; `undefined` ohne Bilder. */
-export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): EntryPath | undefined =>
-  input.images?.length ? entryPath(issues, TICKET_ASSETS) : undefined
+export const assetsFolder = (issues: EntryPath, input: Pick<NewTicket, 'images'>): EntryPath | undefined =>
+  input.images?.length ? childEntry(issues, TICKET_ASSETS) : undefined
 
 /** Was ein neues Ticket schreibt: Pfad, Text und Bilder, alle relativ zur Umgebung. */
 interface NewTicketFiles {
@@ -55,24 +55,27 @@ interface NewTicketFiles {
 
 /**
  * Das Ticket mit der nächsten freien Nummer zu den Namen, die es schon gibt.
- * `assets`: der Ordner der Bilder (`assetsFolder`).
+ * `assets`: der Ordner der Bilder (`assetsFolder`). `undefined`, wenn `slug`
+ * kein einzelner Name ist (`childEntry`).
  */
 export function newTicketFiles(
   input: NewTicket,
   slug: string,
-  issues: string,
-  assets: string | undefined,
+  issues: EntryPath,
+  assets: EntryPath | undefined,
   names: { issues: readonly string[]; assets: readonly string[] },
   language: Language
-): NewTicketFiles {
+): NewTicketFiles | undefined {
   const number = nextNumber(usedNumbers(names.issues, names.assets))
   const images = input.images ?? []
   const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
-  return {
-    path: entryPath(issues, `${number}-${slug}.md`),
-    text: newTicketText(input, number, imageNames, language),
-    images: images.map(({ data }, index) => ({ file: entryPath(assets!, imageNames[index]!), data }))
-  }
+  const path = childEntry(issues, `${number}-${slug}.md`)
+  const files = images.flatMap(({ data }, index) => {
+    const file = assets && childEntry(assets, imageNames[index]!)
+    return file ? [{ file, data }] : []
+  })
+  if (path === undefined || files.length !== images.length) return undefined
+  return { path, text: newTicketText(input, number, imageNames, language), images: files }
 }
 
 /**
@@ -181,7 +184,7 @@ export function featureShape(
 export function linkedSessionSpec(
   current: string | undefined,
   feature: { title: string; description: string },
-  sessionId: string,
+  sessionId: SessionId,
   language: Language
 ): string | undefined {
   if (current === undefined) {
@@ -201,7 +204,7 @@ export function linkedSessionSpec(
  * (sessions/55): ohne ihre IDs in `sessions:`; wird die Liste leer, fällt die
  * Zeile weg. `undefined`, wenn keine der IDs dort steht oder es keine Datei gibt.
  */
-export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly string[]): string | undefined {
+export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly SessionId[]): string | undefined {
   if (current === undefined) return undefined
   const { sessions } = featureInfo('', current)
   const rest = sessions.filter((id) => !sessionIds.includes(id))

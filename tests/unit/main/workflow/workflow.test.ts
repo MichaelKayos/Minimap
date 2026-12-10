@@ -24,6 +24,7 @@ import { createFeature } from '@src/main/workflow/write-feature'
 import { assignEpic, editFeature, linkFeatureSession, unlinkFeatureSession } from '@src/main/workflow/write-spec'
 import { setFeatureSunset } from '@src/main/workflow/write-sunset'
 import { createTicket, updateTicket } from '@src/main/workflow/write-ticket'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -263,7 +264,11 @@ describe('Schreiben', () => {
     if (removed.kind !== 'saved') throw new Error(removed.kind)
     expect(removed.ticket.references).toEqual(['b.md'])
     hash = removed.ticket.hash
-    const linked = await updateTicket(write(), path, hash, { kind: 'linkSession', sessionId: 's-1', stage: 'build' })
+    const linked = await updateTicket(write(), path, hash, {
+      kind: 'linkSession',
+      sessionId: sid('s-1'),
+      stage: 'build'
+    })
     expect(linked).toMatchObject({ kind: 'saved', ticket: { sessions: ['s-1'], stage: 'build' } })
   })
 
@@ -272,7 +277,7 @@ describe('Schreiben', () => {
     const { hash } = await ticketAt(path)
     const [tick, link] = await Promise.all([
       updateTicket(write(), path, hash, { kind: 'criterion', index: 0, label: 'a', checked: true }),
-      updateTicket(write(), path, hash, { kind: 'linkSession', sessionId: 's-1' })
+      updateTicket(write(), path, hash, { kind: 'linkSession', sessionId: sid('s-1') })
     ])
     // Welche zuerst drankommt, ist offen (das Auflösen des Pfads davor ist asynchron).
     // Die zweite sieht den neuen Stand und schreibt nicht darüber.
@@ -483,10 +488,7 @@ describe('Archiv und eingestellte Features', () => {
     })
 
     // Wiederbeleben: aktiv, ohne Grund; wontfix bleibt.
-    expect(await setFeatureSunset(write(), { feature: 'a' })).toEqual({
-      kind: 'saved',
-      tickets: 0
-    })
+    expect(await setFeatureSunset(write(), { feature: 'a' })).toEqual({ kind: 'saved', tickets: 0 })
     expect(await readFile(join(environment, '.scratch/a/spec.md'), 'utf8')).toBe(
       '# Alpha\n\n**Status:** active\n\nText.\n'
     )
@@ -598,7 +600,7 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     // Auch die Spalte beim Verknüpfen einer Session bleibt.
     ticket = await ticketAt(path)
     expect(
-      await updateTicket(write(), path, ticket.hash, { kind: 'linkSession', sessionId: 's1', stage: 'build' })
+      await updateTicket(write(), path, ticket.hash, { kind: 'linkSession', sessionId: sid('s1'), stage: 'build' })
     ).toMatchObject({ kind: 'saved', ticket: { stage: '', sessions: ['s1'] } })
   })
 
@@ -608,20 +610,14 @@ describe('Rückgängig: Schließen, Einstellen, Triage', () => {
     await put('.scratch/a/issues/01-eins.md', one)
     await put('.scratch/a/issues/02-zwei.md', ticketText('ready-for-agent').replace('01: Eins', '02: Zwei'))
     await put('.scratch/a/issues/03-drei.md', ticketText('wontfix').replace('01: Eins', '03: Drei'))
-    expect(await setFeatureSunset(write(), { feature: 'a', reason: '' })).toEqual({
-      kind: 'saved',
-      tickets: 2
-    })
+    expect(await setFeatureSunset(write(), { feature: 'a', reason: '' })).toEqual({ kind: 'saved', tickets: 2 })
     expect(await ticketAt('.scratch/a/issues/01-eins.md')).toMatchObject({
       status: 'wontfix',
       sunsetFrom: 'needs-info — fragt'
     })
     expect((await ticketAt('.scratch/a/issues/03-drei.md')).sunsetFrom).toBe('')
     // Ohne Zurücksetzen bleiben die Tickets wontfix und behalten sunset_from.
-    expect(await setFeatureSunset(write(), { feature: 'a' })).toEqual({
-      kind: 'saved',
-      tickets: 0
-    })
+    expect(await setFeatureSunset(write(), { feature: 'a' })).toEqual({ kind: 'saved', tickets: 0 })
     expect((await ticketAt('.scratch/a/issues/02-zwei.md')).sunsetFrom).toBe('ready-for-agent')
     await setFeatureSunset(write(), { feature: 'a', reason: '' })
     expect(await setFeatureSunset(write(), { feature: 'a', restoreTickets: true })).toEqual({
@@ -690,9 +686,9 @@ describe('Session ans Feature (sessions/54)', () => {
     await put('.scratch/a/spec.md', '---\ntitle: "Alpha"\n---\n\n# Alpha\n')
     await readWorkflow(environmentFiles, environment, '.scratch')
     await put('.scratch/a/spec.md', '---\ntitle: "Alpha"\n---\n\n# Alpha\n\nVon außen.\n')
-    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: 's-1' })).toEqual({ kind: 'saved' })
-    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: 's-2' })).toEqual({ kind: 'saved' })
-    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: 's-1' })).toEqual({ kind: 'saved' })
+    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: sid('s-1') })).toEqual({ kind: 'saved' })
+    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: sid('s-2') })).toEqual({ kind: 'saved' })
+    expect(await linkFeatureSession(write(), { feature: 'a', sessionId: sid('s-1') })).toEqual({ kind: 'saved' })
     expect(await specOf('a')).toBe('---\ntitle: "Alpha"\nsessions: ["s-1","s-2"]\n---\n\n# Alpha\n\nVon außen.\n')
     const [alpha] = (await readWorkflow(environmentFiles, environment, '.scratch')).features
     expect(alpha).toMatchObject({ id: 'a', sessions: ['s-1', 's-2'] })
@@ -700,13 +696,13 @@ describe('Session ans Feature (sessions/54)', () => {
 
   it('legt eine fehlende spec.md an und lehnt Unbekanntes ab', async () => {
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
-    expect(await linkFeatureSession(write(), { feature: 'b', sessionId: 's-1' })).toEqual({ kind: 'saved' })
+    expect(await linkFeatureSession(write(), { feature: 'b', sessionId: sid('s-1') })).toEqual({ kind: 'saved' })
     expect(await specOf('b')).toContain('sessions: ["s-1"]')
-    expect(await linkFeatureSession(write(), { feature: 'fehlt', sessionId: 's-1' })).toEqual({
+    expect(await linkFeatureSession(write(), { feature: 'fehlt', sessionId: sid('s-1') })).toEqual({
       kind: 'refused',
       reason: 'gone'
     })
-    expect(await linkFeatureSession(write(), { feature: '../b', sessionId: 's-1' })).toEqual({
+    expect(await linkFeatureSession(write(), { feature: '../b', sessionId: sid('s-1') })).toEqual({
       kind: 'refused',
       reason: 'outside'
     })
@@ -715,14 +711,14 @@ describe('Session ans Feature (sessions/54)', () => {
   it('löst eine Session wieder (sessions/55): unter allen IDs, ohne spec.md nichts zu tun', async () => {
     await put('.scratch/a/spec.md', '---\ntitle: "Alpha"\nsessions: ["s-1","alt","s-2"]\n---\n\n# Alpha\n')
     await readWorkflow(environmentFiles, environment, '.scratch')
-    expect(await unlinkFeatureSession(write(), { feature: 'a', sessionIds: ['s-9', 'alt', 's-1'] })).toEqual({
+    expect(await unlinkFeatureSession(write(), { feature: 'a', sessionIds: sids('s-9', 'alt', 's-1') })).toEqual({
       kind: 'saved'
     })
     expect(await specOf('a')).toBe('---\ntitle: "Alpha"\nsessions: ["s-2"]\n---\n\n# Alpha\n')
     await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
     await readWorkflow(environmentFiles, environment, '.scratch')
-    expect(await unlinkFeatureSession(write(), { feature: 'b', sessionIds: ['s-1'] })).toEqual({ kind: 'saved' })
-    expect(await unlinkFeatureSession(write(), { feature: '../b', sessionIds: ['s-1'] })).toEqual({
+    expect(await unlinkFeatureSession(write(), { feature: 'b', sessionIds: sids('s-1') })).toEqual({ kind: 'saved' })
+    expect(await unlinkFeatureSession(write(), { feature: '../b', sessionIds: sids('s-1') })).toEqual({
       kind: 'refused',
       reason: 'outside'
     })

@@ -247,12 +247,20 @@ export interface EpicMenuState {
   configured: boolean
   /** Im Verzeichnis eingetragen. */
   listed: boolean
+  /** Claude Code fehlt (workflow-board/57). */
+  startBlocked: string | undefined
 }
 
 const listed = (s: EpicMenuState): boolean => s.listed
 
 export const epicMenuCommands = {
   'epic-open': { title: (m) => m.workflow.features.epics.menu.open },
+  // Auch für ein nicht eingetragenes Epic: Seine Features gibt es trotzdem (workflow-board/57).
+  'epic-start-session': {
+    title: (m) => m.workflow.features.epics.menu.startSession,
+    enabled: (s) => !s.startBlocked && s.configured,
+    reason: (_m, s) => s.startBlocked
+  },
   'epic-register': {
     title: (m) => m.workflow.features.epics.menu.register,
     visible: (s) => !s.listed,

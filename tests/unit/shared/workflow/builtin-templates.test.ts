@@ -67,6 +67,7 @@ describe('eingebauter Satz', () => {
     expect(defaultOf('new-bug')).toBe('bug-diagnose')
     expect(defaultOf('new-feature')).toBe('feature-klaeren')
     expect(defaultOf('feature-session')).toBe('neue-session')
+    expect(defaultOf('epic-session')).toBe('neue-session-epic')
     expect(byId(set, 'feature-testen').defaults).toEqual([])
     expect(byId(set, 'grilling').entries).toEqual(['ticket', 'new-feature'])
     expect(byId(set, 'recherche').entries).toEqual(['ticket', 'new-feature'])

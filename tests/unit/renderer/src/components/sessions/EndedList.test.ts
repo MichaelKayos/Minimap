@@ -7,6 +7,7 @@ import { readableError } from '@src/renderer/src/errors/readable-error'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import EndedList from '@src/renderer/src/components/sessions/EndedList.vue'
+import { sid } from '@tests/fakes/session-id'
 
 const ended = (id: string, fields: Parameters<typeof session>[0] = {}) =>
   session({ id, title: `Session ${id}`, status: 'ended', location: 'nowhere', lastActivity: Date.now(), ...fields })
@@ -84,7 +85,7 @@ describe('EndedList', () => {
 
   it('zeigt die Meldung eines gescheiterten Fortsetzens unter dem Eintrag', async () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
+    terminals.resumeFailures.set(sid('a'), { kind: 'cli-failed', message: 'Kein Platz.' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.failure').text()).toBe('Fortsetzen nicht möglich: Kein Platz.')
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
@@ -94,9 +95,9 @@ describe('EndedList', () => {
 
   it('verwirft die Meldungen, wenn man die Liste verlässt', () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
+    terminals.resumeFailures.set(sid('a'), { kind: 'cli-failed', message: 'Kein Platz.' })
     wrapper.unmount()
-    expect(terminals.resumeFailures.has('a')).toBe(false)
+    expect(terminals.resumeFailures.has(sid('a'))).toBe(false)
   })
 
   it('meldet „back“ mit dem Zurück-Knopf', async () => {

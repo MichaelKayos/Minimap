@@ -33,7 +33,7 @@ export interface AppMenuState {
 }
 
 /** Die Untermenüs mit Einträgen aus dem Register. */
-export type AppSubmenu = 'file' | 'view' | 'go' | 'help'
+export type AppSubmenu = 'file' | 'view' | 'go' | 'diagnostics' | 'help'
 
 export interface AppMenuCommand extends Command<AppMenuState> {
   menu: AppSubmenu
@@ -162,23 +162,23 @@ export const appMenuCommands = {
   'diagnostics-start': {
     title: (m) => m.menu.diagnostics.start,
     enabled: ({ recording }) => !recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   'diagnostics-stop': {
     title: (m) => m.menu.diagnostics.stop,
     enabled: ({ recording }) => recording,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
-  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'help', section: 'diagnostics' },
+  'diagnostics-folder': { title: (m) => m.menu.diagnostics.openFolder, menu: 'diagnostics', section: 'diagnostics' },
   'diagnostics-crash-folder': {
     title: (m) => m.menu.diagnostics.openCrashFolder,
-    menu: 'help',
+    menu: 'diagnostics',
     section: 'diagnostics'
   },
   // Im Paket der einzige Weg zu den Entwicklerwerkzeugen: Rolle und Kürzel gibt es dort nicht (technik/182).
-  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'help', section: 'diagnostics' }
+  'diagnostics-devtools': { title: (m) => m.menu.diagnostics.devTools, menu: 'diagnostics', section: 'diagnostics' }
 } as const satisfies Group<string, AppMenuState> & { readonly [id: string]: AppMenuCommand }
 
 export type AppMenuCommandId = keyof typeof appMenuCommands

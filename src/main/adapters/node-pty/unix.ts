@@ -16,7 +16,11 @@
  * 7 ms; gestartet vor dem Signal, sah es das Terminal schon nicht mehr.
  * `shutdown` nimmt eine Momentaufnahme für alle Terminals, schickt jeder Wurzel
  * SIGHUP und jedem Ziel gleich danach SIGKILL, und beendet das Terminal mit
- * `host-lost`. Endet ein Terminal von selbst, bleibt, was es gestartet hat.
+ * `host-lost`. Endet ein Terminal von selbst, bleibt, was es gestartet hat;
+ * ausgenommen nach `beginQuit` (terminal/54): Dann legt eine Momentaufnahme die
+ * Ziele jedes lebenden Terminals fest, und `shutdown` beendet sie, auch wenn das
+ * Terminal vorher endet. Jede spätere Momentaufnahme kommt hinzu; die Art des
+ * Baums gilt auch hier, der Hintergrunddienst von Claude Code bleibt.
  *
  * Die Prozesse unter einem Terminal nennt `ps` mit Befehlszeile
  * (`process-list.ts`, terminal/49), dieselbe Rechnung wie für das Ende.
@@ -60,8 +64,15 @@ type TableNow = () => ProcessTable | undefined
 /** Das Beenden des Baums eines Terminals. */
 interface TreeEnding {
   kill(mode: KillMode): void
-  /** Beim Beenden der App: Ziele aus `table`, SIGHUP an die Wurzel, sofort SIGKILL an jedes Ziel. */
+  /** Beim Beginn des Beendens der App (`beginQuit`): Ziele aus `table` festhalten. */
+  pin(table: TableNow): void
+  /**
+   * Beim Beenden der App: Ziele aus `table`, SIGHUP an die Wurzel, sofort SIGKILL
+   * an jedes Ziel. Ist die Wurzel schon geendet, gelten die Ziele von vorher.
+   */
   now(table: TableNow): void
+  /** Die Wurzel ist geendet. */
+  ended(): void
 }
 
 function treeEnding(
@@ -75,7 +86,10 @@ function treeEnding(
   let snapshot: Promise<void> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let swept = false
+  let rootEnded = false
   const targetsOf = (rows: ProcessTable | undefined): KillTargets => killTargets(rows, root, tree, system.self)
+  /** Jede Momentaufnahme fügt hinzu: Eine nach dem Ende der Wurzel nennt nur noch die Wurzel. */
+  const add = (rows: ProcessTable | undefined): void => void (targets = joined(targets, targetsOf(rows)))
   const sweep = (): void => {
     if (swept) return
     swept = true
@@ -86,7 +100,7 @@ function treeEnding(
   const self: TreeEnding = {
     kill(mode) {
       // Erst die Ziele, dann das Signal: Nach dem Ende der Wurzel stehen sie nicht mehr fest.
-      snapshot ??= system.snapshot().then((rows) => void (targets ??= targetsOf(rows)))
+      snapshot ??= system.snapshot().then(add)
       void snapshot.then(() => {
         if (swept) return
         signal(UNIX_SIGNALS[mode])
@@ -94,14 +108,29 @@ function treeEnding(
         else timer ??= setTimeout(sweep, SESSION_KILL_AFTER_MS)
       })
     },
+    pin(table) {
+      if (!swept) add(table())
+    },
     now(table) {
       if (swept) return
-      targets ??= targetsOf(table())
-      signal('SIGHUP')
+      if (!rootEnded || !targets) add(table())
+      if (!rootEnded) signal('SIGHUP')
       sweep()
+    },
+    ended() {
+      rootEnded = true
     }
   }
   return self
+}
+
+/** Beide Ziele zusammen, jede Gruppe und PID einmal. */
+function joined(before: KillTargets | undefined, more: KillTargets): KillTargets {
+  if (!before) return more
+  return {
+    groups: [...new Set([...before.groups, ...more.groups])],
+    pids: [...new Set([...before.pids, ...more.pids])]
+  }
 }
 
 /** Eine Momentaufnahme erst, wenn jemand sie braucht, dann für alle dieselbe. */
@@ -125,6 +154,8 @@ export function unixPty(
   const live = new Set<(table: TableNow) => void>()
   /** Bäume, die nach dem Beenden noch auf ihr hartes Ende warten, auch wenn das Terminal schon geendet hat. */
   const ending = new Set<TreeEnding>()
+  /** Die Bäume der lebenden Terminals, für `beginQuit`. */
+  const living = new Set<TreeEnding>()
   /** Ein `ps` für alle Terminals, die zugleich fragen (terminal/49). */
   const processList = sharedProcessList(list)
   return {
@@ -202,11 +233,24 @@ export function unixPty(
         end({ kind: 'host-lost' })
       }
       live.add(stop)
-      handle.onExit(() => live.delete(stop))
+      if (tree) living.add(tree)
+      handle.onExit(() => {
+        live.delete(stop)
+        if (!tree) return
+        tree.ended()
+        living.delete(tree)
+      })
       return handle
     },
     warmUp() {},
     waitsForExitsOnQuit: true,
+    beginQuit() {
+      const table = once(() => system.snapshotNow())
+      for (const tree of living) {
+        ending.add(tree)
+        tree.pin(table)
+      }
+    },
     shutdown() {
       const table = once(() => system.snapshotNow())
       for (const stop of [...live]) stop(table)

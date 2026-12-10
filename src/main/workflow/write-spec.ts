@@ -2,7 +2,7 @@
  * Schreibt `spec.md` der Features: bearbeiten und Epics zuordnen. Jede
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
-import { entryPath, type EntryPath } from '../../shared/brands'
+import { childEntry, type EntryPath, type SessionId } from '../../shared/brands'
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
 import {
   assignedEpicSpec,
@@ -22,7 +22,7 @@ export async function findFeature(
   const { features, tickets } = await state.readWorkflow(files, environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, entryPath(feature.path))) === 'object')
+  if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
     return { kind: 'refused', reason: 'outside' }
   return { feature, tickets }
 }
@@ -41,7 +41,7 @@ export async function editFeature(
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  return writeFeatureSpec(write, entryPath(feature.path, 'spec.md'), input.hash, (current) =>
+  return writeFeatureSpec(write, childEntry(feature.path, 'spec.md'), input.hash, (current) =>
     editedFeatureSpec(current, feature, input, write.language)
   )
 }
@@ -117,9 +117,9 @@ async function assignEpicTo(
   epic: string
 ): Promise<FeatureEditResult> {
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await write.files.kind(write.environmentPath, entryPath(feature.path))) === 'object')
+  if (typeof (await write.files.kind(write.environmentPath, feature.path)) === 'object')
     return { kind: 'refused', reason: 'outside' }
-  return writeFeatureSpec(write, entryPath(feature.path, 'spec.md'), hash, (current) =>
+  return writeFeatureSpec(write, childEntry(feature.path, 'spec.md'), hash, (current) =>
     assignedEpicSpec(current, feature, epic, write.language)
   )
 }
@@ -132,13 +132,13 @@ async function assignEpicTo(
  */
 export async function linkFeatureSession(
   write: BoardWrite,
-  input: { feature: string; sessionId: string }
+  input: { feature: string; sessionId: SessionId }
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  const spec = entryPath(feature.path, 'spec.md')
+  const spec = childEntry(feature.path, 'spec.md')
   const result = await write.files.update(
     write.environmentPath,
     spec,
@@ -155,12 +155,12 @@ export async function linkFeatureSession(
  */
 export async function unlinkFeatureSession(
   write: BoardWrite,
-  input: { feature: string; sessionIds: readonly string[] }
+  input: { feature: string; sessionIds: readonly SessionId[] }
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
-  const spec = entryPath(found.feature.path, 'spec.md')
+  const spec = childEntry(found.feature.path, 'spec.md')
   const result = await write.files.update(write.environmentPath, spec, (current) =>
     unlinkedSessionSpec(current, input.sessionIds)
   )

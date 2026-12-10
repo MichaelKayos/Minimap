@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { shell } from '@src/shared/contract/shell'
 import type { Page } from '@src/main/ports/page'
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, entryPath } from '@src/shared/brands'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { routeShell } from '@src/main/ipc/routes/shell'
 import type { Terminals } from '@src/main/terminal'
@@ -26,7 +26,12 @@ const files = {
     const found = entries[entry as string]
     const path = absolutePath(`D:\\nordlicht\\${entry as string}`)
     return found
-      ? { kind: 'entry', path, target: found.target === undefined ? path : absolutePath(found.target) }
+      ? {
+          kind: 'entry',
+          path,
+          target: found.target === undefined ? path : absolutePath(found.target),
+          entry: entryPath(entry as string)
+        }
       : { kind: 'absent', path }
   }),
   kind: vi.fn(async (_environment: string, entry: string) => entries[entry]?.kind ?? { reason: 'missing' as const })

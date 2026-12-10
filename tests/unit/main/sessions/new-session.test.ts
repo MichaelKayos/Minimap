@@ -1,4 +1,4 @@
-import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import { absolutePath, type AbsolutePath, type SessionId } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +14,7 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 /** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
 const folder = absolutePath(import.meta.dirname)
@@ -39,7 +40,7 @@ const terminals = createTerminals({
  * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
  */
 async function mayAttach(
-  sessionId: string,
+  sessionId: SessionId,
   asking: Page,
   environment?: string
 ): Promise<false | { attachId?: string | undefined }> {
@@ -85,7 +86,7 @@ function dependencies(
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
   const attachId = 'c0ffee12'
-  const sessionId = `${attachId}-aaaa-4bbb-8ccc-123456789012`
+  const sessionId = sid(`${attachId}-aaaa-4bbb-8ccc-123456789012`)
 
   it.each([
     { test: 'verwendet den bestätigten Job', override: {}, cliFallback: false },
@@ -114,13 +115,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
           async () => {
             await writeFile(
               join(job, 'state.json'),
-              JSON.stringify({
-                sessionId,
-                cwd,
-                createdAt: new Date().toISOString(),
-                state: 'working',
-                ...override
-              })
+              JSON.stringify({ sessionId, cwd, createdAt: new Date().toISOString(), state: 'working', ...override })
             )
             return { stdout: `backgrounded · ${attachId}`, stderr: '', exitCode: 0 }
           },
@@ -155,7 +150,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     let finish = (): void => {}
     const waiting = new Promise<void>((resolve) => (finish = resolve))
     const result = startNewSession(
-      dependencies(runClaude, async () => 'neue-session'),
+      dependencies(runClaude, async () => sid('neue-session')),
       environment,
       { folder: '' },
       owner,
@@ -178,7 +173,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', b, environmentB))).toEqual({ attachId: undefined })
+      expect(await answerOrWait(mayAttach(sid('andere-session'), b, environmentB))).toEqual({ attachId: undefined })
     } finally {
       start.finish()
       await start.result
@@ -191,12 +186,12 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const b = page()
     const start = openStart(a, environmentA)
     try {
-      const attached = mayAttach('neue-session', b, environmentA)
+      const attached = mayAttach(sid('neue-session'), b, environmentA)
       expect(await answerOrWait(attached)).toBe('wartet')
       start.finish()
       // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
       expect(await attached).toBe(false)
-      expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('neue-session'), a, environmentA)).toEqual({ attachId: 'e122b841' })
     } finally {
       start.finish()
       await start.result
@@ -211,7 +206,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page(), askingEnvironment))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page(), askingEnvironment))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -223,7 +218,7 @@ describe('Warten auf offene Starts (sessions/46)', () => {
     const a = page()
     const start = openStart(a, environmentA)
     try {
-      expect(await answerOrWait(mayAttach('andere-session', page()))).toBe('wartet')
+      expect(await answerOrWait(mayAttach(sid('andere-session'), page()))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
@@ -334,7 +329,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
-    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined))
+    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined))
     const viaTerminal = vi.fn(async () => ({
       // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
       stdout:
@@ -365,7 +360,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     try {
       const result = await startNewSession(
-        dependencies(runClaude, async () => 'gleiche-id'),
+        dependencies(runClaude, async () => sid('gleiche-id')),
         folder,
         { folder: '' },
         owner,
@@ -373,8 +368,8 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'gleiche-id' })
-      expect(await mayAttach('gleiche-id', { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
-      expect(await mayAttach('gleiche-id', same)).toEqual({ attachId: 'e122b841' })
+      expect(await mayAttach(sid('gleiche-id'), { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
+      expect(await mayAttach(sid('gleiche-id'), same)).toEqual({ attachId: 'e122b841' })
     } finally {
       releaseNewSessionsOf(owner)
     }
@@ -420,7 +415,7 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     }
   }
 
-  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? sid('volle-id') : undefined)
 
   it('zeigt den Hinweis interaktiv, beendet nach der Bestätigung und startet dann', () =>
     withFolders(async (claudeDir, cwd) => {

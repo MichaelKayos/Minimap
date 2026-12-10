@@ -6,6 +6,7 @@
  */
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from './layout'
+import type { SessionId } from '../../../shared/brands'
 
 /** Titel und Statuswort eines Feldes; das Wort ist leer, wo es keins gibt (eine Datei). */
 export interface PaneFacts {
@@ -20,7 +21,7 @@ export interface PaneFacts {
  */
 export function paneFacts(
   content: Content | undefined,
-  { session, shell }: { session: (id: string) => PaneFacts; shell: (id: string) => PaneFacts },
+  { session, shell }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts },
   empty: string
 ): PaneFacts {
   if (content?.kind === 'file') return { title: content.path.split('/').pop() || content.path, status: '' }

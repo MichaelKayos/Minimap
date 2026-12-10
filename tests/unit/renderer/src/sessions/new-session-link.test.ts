@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { feature, ticket } from '../../../builders'
+import { linkLabel, linkRows } from '@src/renderer/src/sessions/new-session-link'
+
+const alpha = feature({ id: 'alpha', title: 'Alpha' })
+const beta = feature({ id: 'beta', title: 'Beta', sessions: ['alt'] })
+const eingestellt = feature({ id: 'alt', title: 'Alt', sunset: true })
+const t = (owner: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>
+  ticket({ feature: owner, number, path: `.scratch/${owner}/issues/${number}-x.md`, title: `T${number}`, ...fields })
+const tickets = [t('alpha', '02'), t('alpha', '01'), t('beta', '03', { sessions: ['alt'] }), t('alt', '01')]
+
+describe('linkRows', () => {
+  it('reiht je Feature das Feature selbst und seine offenen Tickets nach Nummer, ohne eingestellte', () => {
+    const rows = linkRows([alpha, beta, eingestellt], tickets, '')
+    expect(rows.map(({ group, number, title }) => [group, number, title])).toEqual([
+      ['Alpha', undefined, 'Feature selbst'],
+      [undefined, '#01', 'T01'],
+      [undefined, '#02', 'T02'],
+      ['Beta', undefined, 'Feature selbst'],
+      [undefined, '#03', 'T03']
+    ])
+  })
+
+  it('macht aus einem Feature `{ feature }` und aus einem Ticket `{ path }` ohne Spalte, mit Statuswort', () => {
+    const [feat, first] = linkRows([alpha], tickets, '')
+    expect(feat!.link).toEqual({ feature: 'alpha' })
+    expect(feat!.statusLabel).toBe('')
+    expect(first!.link).toEqual({ path: '.scratch/alpha/issues/01-x.md' })
+    expect(first!.statusLabel).toBeTruthy()
+  })
+
+  it('filtert wie „Verknüpfen …“; die erste getroffene Zeile trägt die Überschrift', () => {
+    expect(linkRows([alpha, beta], tickets, '#02').map(({ group, number }) => [group, number])).toEqual([
+      ['Alpha', '#02']
+    ])
+    expect(linkRows([alpha, beta], tickets, 'beta')).toHaveLength(2)
+    expect(linkRows([alpha, beta], tickets, 'nichts')).toEqual([])
+  })
+})
+
+describe('linkLabel', () => {
+  it('nennt Feature, Ticket mit Feature und Nummer, sonst den Pfad', () => {
+    expect(linkLabel(undefined, [alpha], tickets)).toBe('')
+    expect(linkLabel({ feature: 'alpha' }, [alpha], tickets)).toBe('Alpha')
+    expect(linkLabel({ feature: 'weg' }, [alpha], tickets)).toBe('weg')
+    expect(linkLabel({ path: '.scratch/alpha/issues/02-x.md' }, [alpha], tickets)).toBe('Alpha #02 T02')
+    expect(linkLabel({ path: 'neu.md', stage: 'x' }, [alpha], tickets)).toBe('neu.md')
+  })
+})

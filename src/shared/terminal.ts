@@ -1,4 +1,5 @@
 import type { Failure } from './failure'
+import type { SessionId } from './brands'
 
 /** Größe eines Terminals in Zeichen. */
 export interface TerminalSize {
@@ -24,7 +25,7 @@ export type AttachSessionResult = { ok: true; attached: boolean } | { ok: false;
 
 /** Ausgabe aus dem Terminal einer Session. */
 export interface TerminalData {
-  sessionId: string
+  sessionId: SessionId
   data: string
 }
 
@@ -68,7 +69,7 @@ export interface StartTerminalExit {
  * Session läuft weiter. Den Hinweis dazu schreibt die Oberfläche (`terminalNotice`).
  */
 export interface TerminalExit {
-  sessionId: string
+  sessionId: SessionId
   exit: PtyExit
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
@@ -77,7 +78,7 @@ export interface TerminalExit {
 /** Der Hauptprozess fragt, was das Terminal einer Session gerade zeigt. */
 export interface TerminalScreenRequest {
   requestId: number
-  sessionId: string
+  sessionId: SessionId
 }
 
 /** Eine Zeile auf dem Bildschirm eines Terminals. */

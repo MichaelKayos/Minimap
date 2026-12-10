@@ -5,6 +5,7 @@ import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
 import { renderHtml } from '../render.testutil'
 import { session as buildSession } from '@tests/unit/builders'
+import { sid } from '@tests/fakes/session-id'
 
 const session = (extra: Partial<Session> = {}): Session =>
   buildSession({ id: 's1', title: 'Entwurf', status: 'free', location: 'background', ...extra })
@@ -39,7 +40,7 @@ describe('ReadingView', () => {
   })
 
   it('meldet ein gescheitertes Fortsetzen', async () => {
-    useTerminalsStore().resumeFailures.set('s1', { kind: 'cli-failed', message: 'kaputt' })
+    useTerminalsStore().resumeFailures.set(sid('s1'), { kind: 'cli-failed', message: 'kaputt' })
     const html = await renderHtml(ReadingView, { sessionId: 's1', sessions: [session()] })
     expect(html).toMatch(/<p class="banner failure" role="alert" data-failure-kind="cli-failed">[^<]*kaputt/)
   })

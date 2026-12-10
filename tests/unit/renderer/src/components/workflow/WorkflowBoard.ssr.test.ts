@@ -7,6 +7,8 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
+import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(
@@ -28,7 +30,7 @@ const titles = {
 }
 const alpha: Feature = {
   id: 'alpha',
-  path: '.scratch/alpha',
+  path: entryPath('.scratch/alpha'),
   title: 'Alpha',
   description: '',
   hasSpec: true,
@@ -108,7 +110,7 @@ describe('WorkflowBoard: Spalten und Karten', () => {
         { label: 'b', checked: false }
       ],
       references: ['src/a.ts'],
-      sessions: ['s1']
+      sessions: sids('s1')
     }),
     ticket('02', { type: 'bug', description: 'Kaputt' }),
     ticket('03', { status: 'resolved' }),

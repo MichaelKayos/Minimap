@@ -31,7 +31,7 @@ import {
   stillShown
 } from '../../explorer/explorer-view'
 import { entryMention, sessionFiles } from '../../terminal/mention'
-import { nextFocus, rangeOf } from '../../../../shared/explorer-delete'
+import { isWithin, nextFocus, rangeOf } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../../stores/explorer'
 import { useStartReportStore } from '../../stores/start-report'
@@ -186,9 +186,17 @@ const activeDescendant = computed(() =>
   cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`
 )
 
+/** Der Eintrag oder sein Ordner wird gerade gelöscht. */
+const isDeleting = (row: EntryRow): boolean => deleting.inProgress.some((target) => isWithin(row.path, target))
+
 /** `index`: die Stelle der Zeile im ganzen Baum. */
 function rowClass(row: EntryRow, index: number): Record<string, boolean> {
-  return { dotfile: isHiddenPath(row.path), cursor: cursorIndex.value === index, selected: isSelected(row) }
+  return {
+    dotfile: isHiddenPath(row.path),
+    cursor: cursorIndex.value === index,
+    selected: isSelected(row),
+    deleting: isDeleting(row)
+  }
 }
 
 /** Nur Ordner, in die die App hineinsieht, sind auf- oder zugeklappt. */
@@ -444,6 +452,8 @@ function showMenu(row: EntryRow): void {
             :expanded="row.expanded"
             :link="row.link"
             :in-field="inField(row)"
+            :deleting="isDeleting(row)"
+            :aria-busy="isDeleting(row) ? 'true' : undefined"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"

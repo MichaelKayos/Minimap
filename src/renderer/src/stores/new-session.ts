@@ -18,10 +18,11 @@ import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
+import type { SessionId } from '../../../shared/brands'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
-  | { kind: 'started'; sessionId: string }
+  | { kind: 'started'; sessionId: SessionId }
   | { kind: 'failed'; message: string }
   /** Claude Code will eine Bestätigung: Der Start ist im Vollbild, dort fragt es. */
   | { kind: 'confirm' }
@@ -44,8 +45,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
-  let linkTicket: ((link: SessionLink, sessionId: string) => void) | undefined
-  function onTicketSessionStarted(link: (link: SessionLink, sessionId: string) => void): void {
+  let linkTicket: ((link: SessionLink, sessionId: SessionId) => void) | undefined
+  function onTicketSessionStarted(link: (link: SessionLink, sessionId: SessionId) => void): void {
     linkTicket = link
   }
 

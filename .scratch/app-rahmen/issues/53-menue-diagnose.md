@@ -31,3 +31,6 @@ Bezug: Entscheidung 16 im Gespräch nach Welle 5; [technik/182](../../technik/is
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+
+- 2026-12-10, umgesetzt (Paket 6.10): `AppSubmenu` kennt `diagnostics`; die fünf Einträge `diagnostics-*` stehen mit `menu: 'diagnostics'` im Register, `menu-template.ts` baut daraus das Menü „Diagnose“/„Diagnostics“ (Titel `menu.diagnostics.label` in `de` und `en`). Stelle: nach „Gehe zu“, vor „Fenster“ und „Hilfe“, auf allen drei Systemen gleich. Begründung: Unter macOS stehen „Fenster“ und „Hilfe“ nach Konvention am Ende der Leiste, ein eigenes Menü gehört davor; auf Windows und Linux gilt dieselbe Reihenfolge, damit die Leiste auf allen Systemen gleich bleibt. „Hilfe“ enthält nur noch „Über Minimap“ (nicht macOS) und „Protokoll-Ordner öffnen“. Keine Rolle `toggleDevTools` und kein Kürzel im Paket. Das Rezept zählt die Untermenüs nicht auf, daher unverändert.
+  - Tests: `menu-template.test.ts` (neuer Fall je darwin/win32/linux, Reihenfolge der Menüleiste, Hilfe angepasst); E2E `09-diagnose-und-menue` (Menüleiste mit „Diagnose“; sonst suchte kein E2E-Fall über „Hilfe“, die Diagnose-Einträge laufen über `clickId`).

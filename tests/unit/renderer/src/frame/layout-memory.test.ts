@@ -11,11 +11,12 @@ import {
 import type { StoredLayout } from '@src/shared/contract/stored-layout'
 import type { Session } from '@src/shared/session'
 import { session } from '../../../builders'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const readOnly = (one: Session): boolean => one.location === 'terminal' || one.location === 'nowhere'
 const file = (path: string) => ({ kind: 'file' as const, path })
-const terminal = (id: string) => ({ kind: 'session' as const, id, reading: false })
 const shell = (id: string) => ({ kind: 'shell' as const, shell: id })
+const terminal = (id: string) => ({ kind: 'session' as const, id: sid(id), reading: false })
 
 /** Drei Felder: links eine Datei, rechts oben die Session a, rechts unten die Session b (aktiv). */
 const remembered: StoredLayout = {
@@ -133,7 +134,11 @@ describe('fromStored: das Laden (app-rahmen/43)', () => {
   })
 
   it('stellt eine Session mit neuer ID (/clear, replaces) in dasselbe Feld', () => {
-    const layout = fromStored(remembered, 1, resolveWith([running('a2', { replaces: ['a'] }), running('b')], readOnly))!
+    const layout = fromStored(
+      remembered,
+      1,
+      resolveWith([running('a2', { replaces: sids('a') }), running('b')], readOnly)
+    )!
     expect(contents(layout)).toEqual([file('docs/notiz.md'), terminal('a2'), terminal('b')])
     expect(panes(layout)[1]!.id).toBe('p2')
   })
@@ -161,7 +166,10 @@ describe('refresh', () => {
       'p3',
       terminal('a2')
     )
-    const today = refresh(layout, resolveWith([running('a2', { replaces: ['a'] })], readOnly, { keepUnknown: true }))
+    const today = refresh(
+      layout,
+      resolveWith([running('a2', { replaces: sids('a') })], readOnly, { keepUnknown: true })
+    )
     expect(contents(today)).toEqual([terminal('x'), terminal('a2')])
   })
 

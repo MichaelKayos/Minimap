@@ -192,8 +192,8 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
  */
 export function fakePtyPort(options: FakePtyOptions & { waitsForExitsOnQuit?: boolean } = {}) {
   const spawned: FakePty[] = []
-  /** Wie oft `warmUp` und `shutdown` gerufen wurden. */
-  const calls = { warmUp: 0, shutdown: 0 }
+  /** Wie oft `warmUp`, `beginQuit` und `shutdown` gerufen wurden. */
+  const calls = { warmUp: 0, beginQuit: 0, shutdown: 0 }
   const port: PtyPort = {
     spawn(request) {
       const pty = fakePty(request, options)
@@ -201,6 +201,7 @@ export function fakePtyPort(options: FakePtyOptions & { waitsForExitsOnQuit?: bo
       return pty
     },
     warmUp: () => void calls.warmUp++,
+    beginQuit: () => void calls.beginQuit++,
     waitsForExitsOnQuit: options.waitsForExitsOnQuit ?? false,
     shutdown() {
       calls.shutdown++

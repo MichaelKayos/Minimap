@@ -40,6 +40,7 @@ import SidePanel from './SidePanel.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
 import ShellTerminal from '../terminal/ShellTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
@@ -73,7 +74,7 @@ function setSlot(slots: Map<string, HTMLElement>, key: string, slot: HTMLElement
 }
 
 /** Wohin das Terminal der Session gehört: in sein Feld, sonst auf seine Kachel. */
-function targetOf(sessionId: string): HTMLElement | undefined {
+function targetOf(sessionId: SessionId): HTMLElement | undefined {
   const pane = mainView.paneOfTerminal(sessionId)
   return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
 }
@@ -88,7 +89,7 @@ function shellTargetOf(shellId: string): HTMLElement | undefined {
 }
 
 /** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
-function terminalKey(sessionId: string): string {
+function terminalKey(sessionId: SessionId): string {
   return `${sessionId}#${terminals.attempts.get(sessionId) ?? 0}`
 }
 

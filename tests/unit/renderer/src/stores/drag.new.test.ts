@@ -10,6 +10,7 @@ import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { sid } from '@tests/fakes/session-id'
 
 /** „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ (terminal/56). */
 
@@ -67,7 +68,7 @@ describe('Gewählt und mit einer Seite bestätigt', () => {
   )
 
   it.each(edges)('„Neue Session“ startet im neuen Feld %s neben dem Ausgangsfeld, das aktiv wird', async (edge) => {
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     drag.openPicker('p1')
     drag.chooseNewAtEdge(edge, 'session')
     expect(drag.pickerOpen).toBe(false)
@@ -127,7 +128,7 @@ describe('An einen Rand gezogen: wie gewählt und mit einer Seite bestätigt', (
   })
 
   it('„Neue Session“ an die Randzone eines Feldes', async () => {
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     drag.dragging = 'session'
     drag.dropAtEdge({ pane: 'p2', edge: 'top' }, { fresh: 'session' })
     expect(besideAt('p3', 'p2', 'top')).toBe(true)
@@ -136,7 +137,7 @@ describe('An einen Rand gezogen: wie gewählt und mit einer Seite bestätigt', (
   })
 
   it('beide am äußeren Rand: über die ganze Höhe bzw. Breite', async () => {
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     drag.dragging = 'session'
     drag.dropAtEdge({ pane: 'root', edge: 'left' }, { fresh: 'shell' })
     expect(view.layout!.root).toMatchObject({ direction: 'row', children: [{ id: 'p3' }, { id: 'p1' }, { id: 'p2' }] })

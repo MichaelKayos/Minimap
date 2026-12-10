@@ -25,6 +25,7 @@ import FileExplorer from '../explorer/FileExplorer.vue'
 import SessionTree from '../sessions/SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
 import SidebarViews from './SidebarViews.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 const props = defineProps<{
   environmentName: string
@@ -89,7 +90,7 @@ async function searchSessions(): Promise<void> {
 }
 
 /** Strg+Umschalt+A: Ist der Reiter „Sessions“ offen, deckt er die Session auf. */
-function reveal(sessionId: string): void {
+function reveal(sessionId: SessionId): void {
   if (tab.value === 'sessions') void sessionTree.value?.reveal(sessionId)
 }
 

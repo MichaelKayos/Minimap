@@ -8,6 +8,7 @@ import { open } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
 import { attachIdFrom } from '../../../shared/claude/claude-cli'
 import type { AttachId } from '../../ports/claude-cli'
+import { type SessionId, sessionIdFrom } from '../../../shared/brands'
 
 interface JobState {
   sessionId?: unknown
@@ -45,7 +46,7 @@ export async function startedSessionId(
   attachId: string,
   cwd: string,
   launchedAt: number
-): Promise<string | undefined> {
+): Promise<SessionId | undefined> {
   const job = await readJob(claudeDir, attachId)
   if (!job) return
   const { sessionId, cwd: directory, createdAt } = job
@@ -54,7 +55,7 @@ export async function startedSessionId(
   if (typeof directory !== 'string' || !isAbsolute(directory) || relative(cwd, directory) !== '') return
   const created = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN
   if (!(created >= launchedAt && created <= Date.now())) return
-  return isLive(job) ? sessionId : undefined
+  return isLive(job) ? sessionIdFrom(sessionId) : undefined
 }
 
 /**
@@ -62,7 +63,7 @@ export async function startedSessionId(
  * `claude agents` sie noch nicht nennt. Ein neuer Job trägt den Anfang der
  * vollen ID als kurze ID.
  */
-export async function liveJobAttachId(claudeDir: string, sessionId: string): Promise<AttachId | undefined> {
+export async function liveJobAttachId(claudeDir: string, sessionId: SessionId): Promise<AttachId | undefined> {
   const attachId = sessionId.slice(0, 8)
   if (!isJobId(attachId)) return
   const job = await readJob(claudeDir, attachId)

@@ -22,6 +22,7 @@ import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 /**
  * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
@@ -32,7 +33,7 @@ import SplitSessionButton from './SplitSessionButton.vue'
  */
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
-  sessionId?: string | undefined
+  sessionId?: SessionId | undefined
   sessions: Session[]
   /** In welchem Feld des Hauptbereichs die Kopfzeile steht. */
   pane?: PaneId | undefined

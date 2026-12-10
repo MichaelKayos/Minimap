@@ -11,6 +11,7 @@ import {
   startSessionDrag,
   terminalTakesDrop
 } from '@src/renderer/src/explorer/file-drag'
+import { sid } from '@tests/fakes/session-id'
 
 /** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
 function transfer(initial: Record<string, string> = {}): DataTransfer {
@@ -89,7 +90,7 @@ describe('Datei aus dem Baum ziehen', () => {
 describe('Session aus dem Popup ziehen', () => {
   it('gibt beim Loslassen die Session zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
     const data = transfer()
-    startSessionDrag(data, 'abc')
+    startSessionDrag(data, sid('abc'))
     expect(isEdgeDrag(data)).toBe(true)
     expect(isFileDrag(data)).toBe(false)
     expect(droppedTarget(data)).toEqual({ sessionId: 'abc' })

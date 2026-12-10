@@ -12,7 +12,9 @@ const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file' }
 const files = {
   resolve: async (_environment: string, entry: unknown): Promise<Resolved> => {
     const path = absolutePath(`/u/${entry as string}`)
-    return kinds[entry as string] ? { kind: 'entry', path, target: path } : { kind: 'absent', path }
+    return kinds[entry as string]
+      ? { kind: 'entry', path, target: path, entry: entryPath(entry as string) }
+      : { kind: 'absent', path }
   },
   kind: async (_environment: string, entry: string) => kinds[entry] ?? { reason: 'missing' as const }
 } as unknown as EnvironmentFiles

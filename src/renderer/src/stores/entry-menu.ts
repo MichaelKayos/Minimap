@@ -9,6 +9,7 @@ import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
 import { useSessionsStore } from './sessions'
 import { useViewStore } from './view'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
@@ -47,11 +48,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     return true
   }
   /** Das Terminal der Session nimmt Eingaben an. */
-  function setInsertable(sessionId: string, insert: (text: string) => void): void {
+  function setInsertable(sessionId: SessionId, insert: (text: string) => void): void {
     insertables.set(sessionId, insert)
   }
   /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
-  function clearInsertable(sessionId: string, insert: (text: string) => void): void {
+  function clearInsertable(sessionId: SessionId, insert: (text: string) => void): void {
     if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
   }
 

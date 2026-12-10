@@ -3,6 +3,7 @@
  */
 import { paneById, panes, type Layout } from '../frame/layout'
 import { terminalOf } from '../frame/main-view'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Die aktive Session der Anordnung, wenn ihr Terminal Eingaben annimmt, sonst
@@ -19,13 +20,14 @@ export function insertTarget(
   layout: Layout | undefined,
   ready: ReadonlySet<string>,
   recent?: string | undefined
-): string | undefined {
+): SessionId | undefined {
   if (!layout) return undefined
   const active = terminalOf(paneById(layout, layout.active)?.content)
   if (active !== undefined) return ready.has(active) ? active : undefined
   const shown = panes(layout)
     .map((pane) => terminalOf(pane.content))
-    .filter((id): id is string => id !== undefined && ready.has(id))
-  if (recent !== undefined && shown.includes(recent)) return recent
+    .filter((id): id is SessionId => id !== undefined && ready.has(id))
+  const again = shown.find((id) => id === recent)
+  if (again !== undefined) return again
   return shown.length === 1 ? shown[0] : undefined
 }

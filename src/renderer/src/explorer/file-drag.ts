@@ -5,6 +5,7 @@
  */
 import type { PaneId } from '../../../shared/pane'
 import type { NewKind } from '../sessions/session-picker'
+import type { SessionId } from '../../../shared/brands'
 
 const DRAG_TYPE = 'application/x-minimap-file'
 
@@ -52,9 +53,9 @@ export function droppedPath(data: DataTransfer | null): string | undefined {
 const SESSION_TYPE = 'application/x-minimap-session'
 
 /** Der neueste Zug einer Session aus dem Popup, mit eigener Marke. */
-let latestSession: { token: string; sessionId: string } | undefined
+let latestSession: { token: string; sessionId: SessionId } | undefined
 
-export function startSessionDrag(data: DataTransfer, sessionId: string): void {
+export function startSessionDrag(data: DataTransfer, sessionId: SessionId): void {
   latestSession = { token: crypto.randomUUID(), sessionId }
   data.setData(SESSION_TYPE, latestSession.token)
   data.effectAllowed = 'move'
@@ -85,7 +86,7 @@ export function startNewDrag(data: DataTransfer, what: NewKind): void {
 }
 
 /** Was am Rand losgelassen wird: eine Datei, eine Session, ein Feld oder etwas Neues (`fresh`). */
-export type Dropped = { path: string } | { sessionId: string } | { pane: PaneId } | { fresh: NewKind }
+export type Dropped = { path: string } | { sessionId: SessionId } | { pane: PaneId } | { fresh: NewKind }
 
 /** Datei, Session, Feld oder etwas Neues: das nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {

@@ -13,23 +13,24 @@ import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../
 let fake: FakeFileWatcher
 
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createExplorerWatch } from '@src/main/explorer/watch'
+import { createExplorerWatch, type ExplorerWatch } from '@src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
-const { showExplorerFolders: show } = createExplorerWatch()
 const log = { error: vi.fn(), info: vi.fn() }
+
+/** Der Explorer eines Falls; das Dateisystem und der Wächter sind beim Bau fest. */
+const explorerOf = (files: EnvironmentFiles): ExplorerWatch['showExplorerFolders'] =>
+  createExplorerWatch({ files, watcher: fake, scopeOf: scopes.scopeOf, log }).showExplorerFolders
+
+let show: ExplorerWatch['showExplorerFolders']
 
 const showExplorerFolders = (environmentPath: AbsolutePath, folders: readonly string[], target: WebContents): void =>
   show(
-    environmentFiles,
     environmentPath,
     folders.map((folder) => entryPath(folder)),
-    target,
-    scopes.scopeOf,
-    log,
-    fake
+    target
   )
 
 let environment: AbsolutePath
@@ -39,6 +40,7 @@ let contents: WebContents
 beforeEach(async () => {
   environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-explorer-watch-'))))
   fake = fakeFileWatcher()
+  show = explorerOf(environmentFiles)
   listings = []
   contents = {
     isDestroyed: () => false,
@@ -113,7 +115,7 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
         return Array.isArray(found) && ++reads % 2 === 0 ? found.toReversed() : found
       }
     }
-    show(reversing, environment, [entryPath('')], contents, scopes.scopeOf, log, fake)
+    explorerOf(reversing)(environment, [entryPath('')], contents)
     await vi.waitFor(() => expect(listings).toHaveLength(1))
     const watcher = fake.watches[0]
     touched(watcher, 'a.md')

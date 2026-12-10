@@ -2,14 +2,7 @@
 export { createBoard, type Board, type BoardWrite } from './board'
 export { saveWorkflowConfig, storedWorkflowEntry, workflowDefaults } from './config-store'
 export { readTicketImage } from './images'
-export {
-  followWorkflow,
-  localTemplatesFolder,
-  publishConfig,
-  publishLinks,
-  publishTemplates,
-  workflowState
-} from './follow'
+export { followWorkflow, localTemplates, publishConfig, publishLinks, publishTemplates, workflowState } from './follow'
 export { checkRoot, resolveRoot } from './read'
 export { readRepoConfig, writeRepoConfig } from './repo-config'
 export {

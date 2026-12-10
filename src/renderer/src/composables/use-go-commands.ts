@@ -13,6 +13,7 @@ import { useViewStore } from '../stores/view'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useMessages } from './use-i18n'
 import { useOpenSession } from './use-sidebar-actions'
+import type { SessionId } from '../../../shared/brands'
 
 /** Der Schritt, den `planGo` nennt. */
 type GoPlan = ReturnType<typeof planGo>
@@ -27,7 +28,7 @@ interface GoContext {
   /** Der Reiter der Seitenleiste, mit dem Fokus in seinem Baum. */
   showSidebarTab(tab: SidebarTab): Promise<void>
   /** Deckt die Session im Session-Baum auf. */
-  reveal(sessionId: string): void
+  reveal(sessionId: SessionId): void
   /** Die Sessions der Kacheln in der Folge des Rasters. */
   sessions(): Session[]
   /** Die Session des aktiven Feldes. */

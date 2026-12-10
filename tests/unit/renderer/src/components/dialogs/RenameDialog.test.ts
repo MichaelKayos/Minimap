@@ -4,11 +4,12 @@ import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import RenameDialog from '@src/renderer/src/components/dialogs/RenameDialog.vue'
+import { sid } from '@tests/fakes/session-id'
 
 const free = session({ id: 's1', title: 'Alt', location: 'app', status: 'free' })
 
 function mountDialog(sessions = [free], api: FakeApiOverrides = {}) {
-  const mounted = mountWithApp(RenameDialog, { props: { sessionId: 's1', sessions }, attach: true, api })
+  const mounted = mountWithApp(RenameDialog, { props: { sessionId: sid('s1'), sessions }, attach: true, api })
   return { ...mounted, closed: () => mounted.wrapper.emitted('close') ?? [] }
 }
 

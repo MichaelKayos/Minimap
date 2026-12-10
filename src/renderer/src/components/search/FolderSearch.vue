@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import type { FolderList } from '../../../../shared/new-session'
 import { fuzzyMatches } from '../../explorer/fuzzy'
+import { useCombobox } from '../../composables/use-combobox'
 import { useMessages } from '../../composables/use-i18n'
-import {
-  fieldText,
-  hitsNote,
-  isListOpen,
-  listAria,
-  resolution,
-  SHOWN_FOLDER_HITS,
-  steppedHighlight
-} from '../../search/folder-search-logic'
+import { fieldText, hitsNote, listAria, SHOWN_FOLDER_HITS } from '../../search/folder-search-logic'
 import AppIcon from '../ui/AppIcon.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 
@@ -27,96 +20,20 @@ const folder = defineModel<string>({ required: true })
 const SHOWN_HITS = SHOWN_FOLDER_HITS
 const t = useMessages()
 
-/** Die Eingabe, solange man sucht. `undefined` heißt: Es wird nicht gesucht. */
-const query = ref<string>()
-const highlighted = ref(0)
-const invalid = ref(false)
-/** Mit den Pfeiltasten gewählt. Dann zählt der Treffer auch ohne Eingabe. */
-let moved = false
-const focused = ref(false)
-const listOpen = computed(() => isListOpen(focused.value, query.value))
-const field = useTemplateRef('field')
-const options = useTemplateRef('options')
+const { query, highlighted, invalid, listOpen, hits, open, escape, pick, move, enter, focus, blur, settle } =
+  useCombobox(
+    (words) => (props.list ? fuzzyMatches(props.list.folders, words, SHOWN_HITS) : []),
+    (path: string) => (folder.value = path),
+    useTemplateRef('field'),
+    useTemplateRef('options')
+  )
 
 function label(path: string): string {
   return path || t.value.files.folderSearch.wholeEnvironment(props.environmentName)
 }
 
-const hits = computed(() =>
-  query.value === undefined || !props.list ? [] : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
-)
-
 const listAriaState = computed(() => listAria(listOpen.value, !!props.list, hits.value.length, highlighted.value))
 const placeholder = computed(() => (query.value === undefined ? '' : t.value.files.folderSearch.placeholder))
-
-watch(query, () => {
-  highlighted.value = 0
-  moved = false
-  invalid.value = false
-})
-
-function open(): void {
-  query.value ??= ''
-}
-
-function close(): void {
-  query.value = undefined
-}
-
-function escape(event: KeyboardEvent): void {
-  if (!listOpen.value || event.isComposing) return
-  event.preventDefault()
-  event.stopPropagation()
-  close()
-}
-
-function pick(path: string): void {
-  folder.value = path
-  close()
-}
-
-async function move(step: number): Promise<void> {
-  if (query.value === undefined) return open()
-  const next = steppedHighlight(highlighted.value, step, hits.value.length)
-  if (next === undefined) return
-  highlighted.value = next
-  moved = true
-  await nextTick()
-  options.value?.[highlighted.value]?.scrollIntoView({ block: 'nearest' })
-}
-
-function enter(): void {
-  if (query.value === undefined) return open()
-  const hit = hits.value[highlighted.value]
-  if (hit !== undefined) pick(hit)
-}
-
-/**
- * Beendet eine Suche: Wer etwas eingegeben oder mit den Pfeiltasten gewählt
- * hat, meint den markierten Treffer. `false`, wenn die Suche nichts findet.
- * Dann bleibt die Eingabe stehen, und der alte Ordner gilt nicht.
- */
-function resolve(): boolean {
-  const outcome = resolution(query.value, moved, hits.value[highlighted.value])
-  if (outcome.kind === 'keep') close()
-  else if (outcome.kind === 'pick') pick(outcome.folder)
-  return outcome.kind !== 'invalid'
-}
-
-// Schon beim Verlassen: Ein Klick auf „Starten“ nimmt dem Feld zuerst den
-// Fokus. So steht vor dem Start sichtbar da, welcher Ordner gilt.
-function blur(): void {
-  focused.value = false
-  resolve()
-}
-
-/** Vor dem Start. Bleibt die Suche offen, zeigt das Feld warum. */
-function settle(): boolean {
-  const settled = resolve()
-  invalid.value = !settled
-  if (!settled) field.value?.focus()
-  return settled
-}
 
 defineExpose({ settle })
 </script>
@@ -139,10 +56,7 @@ defineExpose({ settle })
       spellcheck="false"
       :placeholder="placeholder"
       @input="query = ($event.target as HTMLInputElement).value"
-      @focus="
-        focused = true;
-        ($event.target as HTMLInputElement).select()
-      "
+      @focus="focus"
       @click="open"
       @blur="blur"
       @keydown.down.prevent="move(1)"

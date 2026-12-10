@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { paneIdOf } from '@src/shared/pane'
 import type { Pane } from '@src/renderer/src/frame/layout'
 import { paneAnnouncement, paneFacts } from '@src/renderer/src/frame/pane-announcement'
+import { sid } from '@tests/fakes/session-id'
 
 const panes: Pane[] = [1, 2, 3, 4].map((n) => ({ kind: 'pane', id: paneIdOf(n) }))
 const facts = (pane: Pane) => ({ title: `Titel ${pane.id}`, status: pane.id === paneIdOf(2) ? 'braucht dich' : '' })
@@ -26,11 +27,11 @@ describe('Titel und Status eines Feldes (app-rahmen/41)', () => {
   })
 
   it('nennt bei einer Session Titel und Status als Wort, als Terminal wie als Leseansicht', () => {
-    expect(paneFacts({ kind: 'session', id: 'a', reading: false }, lookUp, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'session', id: sid('a'), reading: false }, lookUp, 'Leeres Feld')).toEqual({
       title: 'Session a',
       status: 'läuft'
     })
-    expect(paneFacts({ kind: 'session', id: 'b', reading: true }, lookUp, 'Leeres Feld')).toEqual({
+    expect(paneFacts({ kind: 'session', id: sid('b'), reading: true }, lookUp, 'Leeres Feld')).toEqual({
       title: 'Session b',
       status: 'läuft'
     })

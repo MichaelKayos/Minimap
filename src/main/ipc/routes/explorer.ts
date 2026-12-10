@@ -34,16 +34,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
   return router.area(explorer, {
     showFolders: (folders, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment)
-        parts.explorers.showExplorerFolders(
-          files,
-          environment.path,
-          folders,
-          sender,
-          parts.scopeOf,
-          parts.log,
-          parts.watcher
-        )
+      if (environment) parts.explorers.showExplorerFolders(environment.path, folders, sender)
     },
     showMenu: (
       { path, canInsert, insertTitle, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 },

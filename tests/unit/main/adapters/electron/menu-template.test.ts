@@ -86,13 +86,13 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Feld rechts', `${mod}+Alt+Right`],
       ['Feld darüber', `${mod}+Alt+Up`],
       ['Feld darunter', `${mod}+Alt+Down`],
-      ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
-      ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
       ['Diagnoseordner öffnen', undefined],
       ['Absturzberichte-Ordner öffnen', undefined],
-      ['Entwicklerwerkzeuge öffnen', undefined]
+      ['Entwicklerwerkzeuge öffnen', undefined],
+      ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
+      ['Protokoll-Ordner öffnen', undefined]
     ])
   })
 
@@ -255,24 +255,36 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     }
   )
 
-  it('hat unter Windows eine Hilfe mit „Über Minimap“, Protokoll und Diagnose', () => {
+  it('hat unter Windows eine Hilfe mit „Über Minimap“ und Protokoll, ohne Diagnose', () => {
     const help = menuTemplate('win32', actions, state('de'), pageOf).find((item) => item.role === 'help')!
     expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
       'Über Minimap',
       '—',
-      'Protokoll-Ordner öffnen',
-      '—',
-      'Performance-Aufzeichnung starten',
-      'Aufzeichnung speichern',
-      'Diagnoseordner öffnen',
-      'Absturzberichte-Ordner öffnen',
-      'Entwicklerwerkzeuge öffnen'
+      'Protokoll-Ordner öffnen'
     ])
     ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
     expect(actions.run).toHaveBeenCalledWith(noPage, 'about')
     // Unter macOS steht „Über Minimap“ im App-Menü, nicht doppelt.
     expect(labels('darwin').filter((label) => label === 'Über Minimap')).toHaveLength(1)
   })
+
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'hat ein Menü „Diagnose“ mit fünf Einträgen, die in „Hilfe“ fehlen (%s)',
+    (host) => {
+      const menus = menuTemplate(host, actions, state('de'), pageOf)
+      const submenu = (label: string) =>
+        menus.find((item) => item.label === label)!.submenu as MenuItemConstructorOptions[]
+      expect(submenu('Diagnose').map((item) => item.label ?? '—')).toEqual([
+        'Performance-Aufzeichnung starten',
+        'Aufzeichnung speichern',
+        'Diagnoseordner öffnen',
+        'Absturzberichte-Ordner öffnen',
+        'Entwicklerwerkzeuge öffnen'
+      ])
+      expect(submenu('Hilfe').map((item) => item.label)).not.toContain('Entwicklerwerkzeuge öffnen')
+      expect(submenu('Hilfe').filter((item) => String(item.id).startsWith('diagnostics-'))).toEqual([])
+    }
+  )
 
   it('nennt „Beenden“ eindeutig', () => {
     expect(labels('win32')).toContain('Minimap beenden')
@@ -282,14 +294,23 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
 
   it('ordnet die Menüs gleich, macOS mit App-Menü vorn', () => {
     const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('de'), pageOf).map((item) => item.label)
-    expect(top('win32')).toEqual(['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
-    expect(top('darwin')).toEqual(['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'])
+    expect(top('win32')).toEqual(['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Diagnose', 'Fenster', 'Hilfe'])
+    expect(top('darwin')).toEqual([
+      'Minimap',
+      'Datei',
+      'Bearbeiten',
+      'Darstellung',
+      'Gehe zu',
+      'Diagnose',
+      'Fenster',
+      'Hilfe'
+    ])
   })
 
   it('ordnet die Menüs auch auf Englisch gleich', () => {
     const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('en'), pageOf).map((item) => item.label)
-    expect(top('win32')).toEqual(['File', 'Edit', 'View', 'Go', 'Window', 'Help'])
-    expect(top('darwin')).toEqual(['Minimap', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'])
+    expect(top('win32')).toEqual(['File', 'Edit', 'View', 'Go', 'Diagnostics', 'Window', 'Help'])
+    expect(top('darwin')).toEqual(['Minimap', 'File', 'Edit', 'View', 'Go', 'Diagnostics', 'Window', 'Help'])
   })
 })
 

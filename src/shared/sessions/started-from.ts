@@ -5,6 +5,7 @@
  * gestarteten (`backgrounded · b2818665`). Lesen, Speichern und die Suche im
  * Hintergrund stehen in `src/main/sessions/started-from.ts`.
  */
+import type { SessionId } from '../brands'
 import { sessionByAnyId, type Session } from '../session'
 
 /**
@@ -25,14 +26,14 @@ const BEFORE_COMMAND_MS = 10_000
 const AFTER_RESULT_MS = 60_000
 
 /** Nach der ID der gestarteten Session ihre Elternsession (zur Zeit des Fundes die heutige ID). */
-export type StartedFromPairs = Record<string, string>
+export type StartedFromPairs = Record<string, SessionId>
 
 /** Eine Session der Umgebung mit allen IDs, unter denen sie lief. */
 export interface StartCandidate {
   /** Die heutige ID. */
-  id: string
+  id: SessionId
   /** Die heutige und die früheren IDs, mit dem Anlegezeitpunkt, wenn er bekannt ist. */
-  ids: { id: string; createdAt?: number | undefined }[]
+  ids: { id: SessionId; createdAt?: number | undefined }[]
 }
 
 function fitsTime(createdAt: number | undefined, start: StartSighting): boolean {
@@ -49,14 +50,14 @@ function isStartOf(child: StartCandidate, start: StartSighting): boolean {
 }
 
 interface StartingSession {
-  id: string
+  id: SessionId
   starts: StartSighting[]
 }
 
 /** Ein mögliches Paar mit dem Zeitpunkt des Starts: der Aufruf, sonst die Antwort. */
 interface Match {
-  child: string
-  parent: string
+  child: SessionId
+  parent: SessionId
   at: number
 }
 
@@ -80,7 +81,7 @@ function possibleMatches(parents: StartingSession[], children: StartCandidate[])
  * der zuerst gefundene.
  */
 export function matchStarts(parents: StartingSession[], children: StartCandidate[]): StartedFromPairs {
-  const best = new Map<string, { parent: string; at: number }>()
+  const best = new Map<SessionId, { parent: SessionId; at: number }>()
   for (const { child, parent, at } of possibleMatches(parents, children)) {
     const known = best.get(child)
     if (!known || at > known.at) best.set(child, { parent, at })

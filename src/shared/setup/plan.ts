@@ -6,6 +6,7 @@
  * Modus samt Kennzeichen, statt zu `skipped` zu werden. Das Kennzeichen
  * rechnet der Aufrufer (`hash`, siehe `setupHash` in `text-shape`).
  */
+import { childEntry, ROOT_ENTRY, type EntryPath } from '../brands'
 import type { Language } from '../i18n'
 import { setupShape, stripBom } from '../text-shape'
 import {
@@ -33,7 +34,7 @@ export interface ResolvedTemplate {
 
 /** Ein Schritt für eine Inhaltsdatei. */
 export interface ContentStep {
-  path: string
+  path: EntryPath
   template: SetupTemplateId
   source: SetupSource
   version: number
@@ -46,14 +47,17 @@ export interface ContentStep {
   hash?: string
 }
 
-const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
+const AGENTS = childEntry(ROOT_ENTRY, 'AGENTS.md')
+const CLAUDE = childEntry(ROOT_ENTRY, 'CLAUDE.md')
+const AGENT_FILES = [AGENTS, CLAUDE]
+const DOCS = childEntry(ROOT_ENTRY, 'docs')
 /** Die Dateien, die die Einrichtung nur anlegt, wenn sie fehlen, mit ihrer Vorlage. */
-const PLAIN_FILES: ReadonlyArray<readonly [string, SetupTemplateId]> = [
-  ['GLOSSARY.md', 'glossary'],
-  ['docs/agents/issue-tracker.md', 'issue-tracker'],
-  ['docs/agents/triage-labels.md', 'triage-labels'],
-  ['docs/agents/domain.md', 'domain'],
-  ['docs/adr/README.md', 'adr-readme']
+const PLAIN_FILES: ReadonlyArray<readonly [EntryPath, SetupTemplateId]> = [
+  [childEntry(ROOT_ENTRY, 'GLOSSARY.md'), 'glossary'],
+  [childEntry(DOCS, 'agents', 'issue-tracker.md'), 'issue-tracker'],
+  [childEntry(DOCS, 'agents', 'triage-labels.md'), 'triage-labels'],
+  [childEntry(DOCS, 'agents', 'domain.md'), 'domain'],
+  [childEntry(DOCS, 'adr', 'README.md'), 'adr-readme']
 ]
 /** Alle Inhaltsdateien, die die Einrichtung betrachtet. */
 export const CONTENT_PATHS = [...AGENT_FILES, ...PLAIN_FILES.map(([path]) => path)]
@@ -101,11 +105,11 @@ interface ContentInput {
   /** Das Kennzeichen für `setup.json`. */
   hash: Hash
   /** Weitere Dateien, die nur angelegt werden, wenn sie fehlen: das erste Feature. */
-  extra?: ReadonlyArray<readonly [string, SetupTemplateId]> | undefined
+  extra?: ReadonlyArray<readonly [EntryPath, SetupTemplateId]> | undefined
 }
 
 function step(
-  path: string,
+  path: EntryPath,
   template: SetupTemplateId,
   resolved: ResolvedTemplate,
   action: SetupAction,
@@ -118,7 +122,7 @@ function step(
 /** Eine Datei, die nur angelegt wird, wenn sie fehlt. */
 function plainStep(
   hash: Hash,
-  path: string,
+  path: EntryPath,
   template: SetupTemplateId,
   resolved: ResolvedTemplate,
   probe: Probe
@@ -138,7 +142,7 @@ function plainStep(
 const DOCS_AGENTS = 'docs/agents/'
 
 /** Die vorhandene Agenten-Datei bekommt den Abschnitt, wenn er fehlt. */
-function sectionStep(hash: Hash, path: string, resolved: ResolvedTemplate, probe: Probe): ContentStep {
+function sectionStep(hash: Hash, path: EntryPath, resolved: ResolvedTemplate, probe: Probe): ContentStep {
   if (probe.kind !== 'file') return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const own = ownSection(probe.text, resolved.text)
   if (own !== undefined) return step(path, 'agents-section', resolved, 'done', 'section', { hash: hash(own) })
@@ -163,7 +167,7 @@ export function planContent({ templates, files, hash, extra = [] }: ContentInput
   steps: ContentStep[]
 } {
   const probe = (path: string): Probe => files[path] ?? { kind: 'missing' }
-  const { agentFile, steps } = agentSteps(templates, hash, probe('AGENTS.md'), probe('CLAUDE.md'))
+  const { agentFile, steps } = agentSteps(templates, hash, probe(AGENTS), probe(CLAUDE))
   for (const [path, template] of [...PLAIN_FILES, ...extra])
     steps.push(plainStep(hash, path, template, templates[template], probe(path)))
   return { agentFile, steps }
@@ -185,19 +189,21 @@ function agentSteps(
     return {
       agentFile: 'AGENTS.md',
       steps: [
-        plainStep(hash, 'AGENTS.md', 'agents', templates.agents, agents),
-        plainStep(hash, 'CLAUDE.md', 'claude-import', templates['claude-import'], claude)
+        plainStep(hash, AGENTS, 'agents', templates.agents, agents),
+        plainStep(hash, CLAUDE, 'claude-import', templates['claude-import'], claude)
       ]
     }
   }
-  const agentFile = agentsThere ? 'AGENTS.md' : 'CLAUDE.md'
-  const steps = [sectionStep(hash, agentFile, templates['agents-section'], agentsThere ? agents : claude)]
+  const [agentFile, agentPath, agentProbe] = agentsThere
+    ? (['AGENTS.md', AGENTS, agents] as const)
+    : (['CLAUDE.md', CLAUDE, claude] as const)
+  const steps = [sectionStep(hash, agentPath, templates['agents-section'], agentProbe)]
   // Die andere wird nicht angelegt; gibt es sie, bleibt sie unberührt.
   const [other, otherProbe, template] = agentsThere
-    ? (['CLAUDE.md', claude, 'claude-import'] as const)
-    : (['AGENTS.md', agents, 'agents'] as const)
+    ? ([CLAUDE, claude, 'claude-import'] as const)
+    : ([AGENTS, agents, 'agents'] as const)
   if (otherProbe.kind !== 'missing') steps.push(step(other, template, templates[template], 'skip', 'skipped'))
-  steps.sort((a, b) => AGENT_FILES.indexOf(a.path as 'AGENTS.md') - AGENT_FILES.indexOf(b.path as 'AGENTS.md'))
+  steps.sort((a, b) => AGENT_FILES.indexOf(a.path) - AGENT_FILES.indexOf(b.path))
   return { agentFile, steps }
 }
 

@@ -14,7 +14,7 @@ import type { StartSessionResult } from '../session'
 import type { StartTerminalData, StartTerminalExit } from '../terminal'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
-import { failure, name, path, prompt, requestId, size, terminalText } from './values'
+import { failure, name, path, prompt, requestId, sessionId, size, terminalText } from './values'
 
 const model = v.optional(v.picklist(models))
 
@@ -39,10 +39,7 @@ const choices = schemaOf<NewSessionChoices>()(
 )
 
 const startResult = schemaOf<StartSessionResult>()(
-  v.variant('ok', [
-    v.object({ ok: v.literal(true), sessionId: v.string() }),
-    v.object({ ok: v.literal(false), failure })
-  ])
+  v.variant('ok', [v.object({ ok: v.literal(true), sessionId }), v.object({ ok: v.literal(false), failure })])
 )
 
 export const newSession = {

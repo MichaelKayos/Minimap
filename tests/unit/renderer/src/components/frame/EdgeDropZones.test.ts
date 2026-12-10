@@ -7,6 +7,7 @@ import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
 import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
+import { sid } from '@tests/fakes/session-id'
 
 function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   const pinia = createPinia()
@@ -68,7 +69,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     const { wrapper, dragStore } = mountZones(PaneDropZones)
     dragStore.dragging = 'session'
     const data = new DataTransfer()
-    startSessionDrag(data, 's1')
+    startSessionDrag(data, sid('s1'))
     drag('dragover', wrapper.get('.zone.top').element, data)
     expect(data.dropEffect).toBe('move')
   })
@@ -107,7 +108,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     expect(dropAtEdge).toHaveBeenCalledWith({ pane: 'p1', edge: 'right' }, { path: 'src/a.ts' })
 
     const session = new DataTransfer()
-    startSessionDrag(session, 's1')
+    startSessionDrag(session, sid('s1'))
     drag('drop', wrapper.get('.zone.top').element, session)
     expect(dropAtEdge).toHaveBeenLastCalledWith({ pane: 'p1', edge: 'top' }, { sessionId: 's1' })
   })

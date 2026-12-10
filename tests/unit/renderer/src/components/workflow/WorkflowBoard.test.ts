@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
-import type { Ticket, TicketChange } from '@src/shared/workflow/model'
+import type { Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
@@ -30,7 +30,7 @@ async function mountBoard(options: Parameters<typeof openBoard>[0] = {}) {
 
 /** Das Schreiben gelingt: Der Hauptprozess gibt das Ticket mit der Änderung zurück. */
 function saves(api: FakeApi, workflow: ReturnType<typeof useWorkflowStateStore>): void {
-  api.workflow.update.mockImplementation(({ path, change }: { path: string; change: TicketChange }) => {
+  api.workflow.update.mockImplementation(({ path, change }) => {
     const before = workflow.tickets.find((one) => one.path === path)!
     const after: Ticket = change.kind === 'stage' ? { ...before, stage: change.stage } : before
     return Promise.resolve({ kind: 'saved', ticket: after })

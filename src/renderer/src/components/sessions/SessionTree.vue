@@ -233,7 +233,15 @@ function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
   const count = session.subagents?.length ?? 0
   const placed = inField(session) ? words.inField : ''
-  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : '', placed]
+  const busy = sessionBusyWord(session.id)
+  return [
+    title,
+    sessionStatusWord(session.status),
+    waitingWord(session),
+    count ? words.subagents(count) : '',
+    placed,
+    busy
+  ]
     .filter(Boolean)
     .join(', ')
 }
@@ -243,7 +251,10 @@ function labelOf(row: TreeRow): string {
   const words = t.value.sidebar
   if (node.kind === 'session') return sessionLabel(node.session, node.title)
   if (node.kind === 'shell') return shellLabel(node)
-  if (node.kind === 'fold') return words.endedLabel(node.children.length)
+  if (node.kind === 'fold') {
+    const busy = busyWord(node)
+    return [words.endedLabel(node.children.length), busy].filter(Boolean).join(', ')
+  }
   const waiting = countNeeds(node)
   const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
   if (node.kind === 'ticket') {
@@ -293,7 +304,7 @@ function collapseAll(): void {
 }
 
 /** Deckt eine Session im Baum auf (Strg+Umschalt+A), ohne den Fokus zu nehmen. */
-async function reveal(sessionId: string): Promise<void> {
+async function reveal(sessionId: Session['id']): Promise<void> {
   const key = `s:${sessionId}`
   // Verbirgt die Suche die Session, gilt die Suche nicht mehr.
   if (searching.value && !ancestorKeys(nodes.value, key)) {
@@ -334,7 +345,7 @@ function openShell(id: string): void {
 }
 
 /** „Erneut versuchen“: Kennt Minimap den Ort inzwischen, geht sie auf. */
-function retry(sessionId: string): void {
+function retry(sessionId: Session['id']): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
   if (session) openSession(session)
   else failedId.value = undefined
@@ -649,14 +660,31 @@ function resume(session: Session): void {
   void sessionMenu.choose({ sessionId: session.id, action: 'session-resume' })
 }
 
+/** Sessions, die gerade archiviert werden: Ihre Zeile zeigt Kreis und „wird archiviert …“. */
+const archivingIds = ref(new Set<Session['id']>())
+
+/** Was an einer Zeile gerade läuft, als Wort; `undefined`, solange nichts läuft. */
+function busyWord(node: TreeNode): string | undefined {
+  if (node.kind === 'fold') return archivingFolds.value.has(node.key) ? t.value.sidebar.archiving : undefined
+  return node.kind === 'session' ? sessionBusyWord(node.session.id) : undefined
+}
+
+function sessionBusyWord(id: Session['id']): string | undefined {
+  if (archivingIds.value.has(id)) return t.value.sidebar.archiving
+  return terminals.resuming.has(id) ? t.value.sidebar.resuming : undefined
+}
+
 /** Archiviert eine Session; gibt den Grund zurück, wenn es nicht ging. */
-async function archiveOne(sessionId: string): Promise<string | undefined> {
+async function archiveOne(sessionId: Session['id']): Promise<string | undefined> {
+  archivingIds.value = new Set([...archivingIds.value, sessionId])
   try {
     const result = await store.archive(sessionId)
     return result.ok ? undefined : result.failure.message
   } catch (error) {
     reportError('Session archivieren', error)
     return readableError(error).text
+  } finally {
+    archivingIds.value = new Set([...archivingIds.value].filter((one) => one !== sessionId))
   }
 }
 
@@ -721,6 +749,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :active="row.node.key === activeKey"
             :current="currentRow(row)"
             :in-field="inFieldRow(row)"
+            :busy="busyWord(row.node)"
             :draggable="draggableRow(row)"
             :aria-label="labelOf(row)"
             :title="shellTip(row)"

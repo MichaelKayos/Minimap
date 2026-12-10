@@ -6,7 +6,7 @@ import type { Language } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
-import { MAX_PATH, requestId } from './values'
+import { entry, MAX_PATH, requestId } from './values'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
 const uiErrorReportSchema = v.object({
@@ -125,7 +125,7 @@ export const app = {
    * Ohne Umgebung alle.
    */
   missingFiles: request('app.missing-files', {
-    in: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    in: v.pipe(v.array(entry), v.maxLength(MAX_STORED_PANES)),
     out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
     reads: true
   }),

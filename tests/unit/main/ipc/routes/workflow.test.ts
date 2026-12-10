@@ -153,7 +153,7 @@ beforeEach(() => {
     files,
     board,
     appData: {} as AppData,
-    appFiles: { file: (name: string) => `/profil/${name}` },
+    appFiles: { file: (...parts: string[]) => ['/profil', ...parts].join('/') },
     registry: {
       // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
       environmentOf: (sender: { environment?: string }) =>
@@ -307,8 +307,12 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
     expect(sentTo(west, workflow.templatesChanged)).toEqual([{ repo: [], local: [], invalid: [], path: '/west' }])
     expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1)
     expect(sentTo(ost2, workflow.templatesChanged)).toHaveLength(1)
-    // Jedes Fenster liest mit dem Ordner seiner eigenen Umgebung und dem lokalen Ordner.
-    expect(mocks.readTemplateLists).toHaveBeenCalledWith(files, '/west', expect.stringMatching(/templates$/))
+    // Jedes Fenster liest mit dem Ordner seiner eigenen Umgebung und dem lokalen Ordner (im Benutzerdatenordner).
+    expect(mocks.readTemplateLists).toHaveBeenCalledWith(files, '/west', {
+      origin: 'local',
+      root: '/profil',
+      entry: 'templates'
+    })
   })
 
   it('speichern im Repository: nur die Fenster dieser Umgebung', async () => {

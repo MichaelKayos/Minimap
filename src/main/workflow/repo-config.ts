@@ -6,7 +6,7 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
-import { type AbsolutePath, entryPath } from '../../shared/brands'
+import { type AbsolutePath, childEntry, ROOT_ENTRY } from '../../shared/brands'
 import type { FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { configText, parsedJson, parseRepoConfig } from '../../shared/workflow/repo-config'
@@ -78,9 +78,7 @@ export async function writeRepoConfig(
 ): Promise<RepoWriteResult> {
   if (expected === null) {
     // Auch `.minimap` darf nicht über einen Verweis nach draußen führen; das prüft der Port.
-    const folder = await files.makeFolder(environmentPath, entryPath(REPO_CONFIG_PATH.split('/')[0]!), {
-      parents: true
-    })
+    const folder = await files.makeFolder(environmentPath, childEntry(ROOT_ENTRY, '.minimap'), { parents: true })
     if (typeof folder === 'object') return repoOutcome(writeOutcome(folder, REPO_CONFIG_PATH))
   }
   // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft `expect`.

@@ -11,7 +11,7 @@ import { connectingLine, failureLine, isComplete, stepLine, type Build } from '.
 import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Session): boolean {
+export function canOpen(session: Pick<Session, 'location'>): boolean {
   return session.location !== undefined
 }
 
