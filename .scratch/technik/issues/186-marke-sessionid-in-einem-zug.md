@@ -48,3 +48,4 @@ Bezug: Entscheidung 4 im Gespräch nach Welle 5 (`SessionId` als eigenes Paket, 
     - Die Warteschlange beim Anhängen (`attach-queue.ts`) hält Schlüssel aus `turnKey`, keine Session-IDs; ihr Parameter heißt jetzt `key`.
     - `canOpen` nimmt nur noch `Pick<Session, 'location'>`.
     - Einige Tests sind kompakter gesetzt (Objekte auf einer Zeile, zwei `beforeEach` zusammengelegt), damit keine Datei über `max-lines` wächst.
+- 2026-12-10, Entscheidung Koordinator (Welle 6): Dass Anfragen über den Vertrag (`InferInput`) auf der Seite der Oberfläche noch einen einfachen `string` als `sessionId` annehmen, bleibt so. Die Grenze IPC ist ein Rand: Der Hauptprozess prüft dort mit dem Schema. Die Oberfläche bekommt ihre IDs ohnehin markiert aus den Antworten; eine strenge Eingabeseite in `define.ts` lohnt den eigenen Schritt nicht.
