@@ -28,3 +28,8 @@ Bezug: Entscheidung 20 im Gespräch nach Welle 5; Befund in [technik/185](185-ma
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+- 2026-12-10, umgesetzt (Paket 6.13). Änderung: `check:fast` ruft nach Typecheck und oxlint das Skript `scripts/quality/check-fast.mjs`; es nimmt `<ref>`, `--changed <ref>` oder `CHECK_FAST_REF` und startet `vitest run --passWithNoTests --changed [<ref>] --project node --project dom --project ssr` (ohne Shell, also auch unter cmd.exe). Die Auswertung ist die reine Funktion `changedArgs` in `scripts/lib/check-fast-args.mjs` (Typen `.d.mts`), Unit-Test `tests/unit/scripts/check-fast-args.test.ts` (5 Fälle, grün). `CLAUDE.md` (Commands) nennt den Aufruf.
+  - Kriterium 1 (Stand: erfüllt laut Lauf, nicht abgehakt): von Hand `npm run check:fast -- feature/fundament` nach dem Commit: Typecheck, oxlint, Vitest laufen, Exit 0, keine Beanstandung des Arguments. Ohne Ref: `npm run check:fast` läuft wie bisher (`--changed`, hier ohne betroffene Tests).
+  - Kriterium 2 (erfüllt): Zeile in `CLAUDE.md` aktualisiert.
+  - Abweichung: `scripts/lib/health-ceiling.d.mts` und `max-lines-ceiling.d.mts` hatten seit codebase-quality/91 veraltete Typen (Parameter `ci`, Export `judgeMissingMaxLinesReport`), der Typecheck scheiterte darum schon vor dieser Änderung; beides ergänzt, sonst lief `check:fast` nicht durch.
+  - Nicht geprüft: Lauf unter Windows/cmd.exe; `npm run check`; Zahl der max-lines-Warnungen unverändert (keine Datei über der Grenze angefasst).
