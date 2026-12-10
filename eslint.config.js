@@ -32,6 +32,8 @@ export const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
 export const platformChoice = 'src/main/adapters/platform/index.ts'
 /** Tasten am Fenster nur über `useWindowKey` (technik/137): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
 export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
+/** Andere Zuhörer an `window` und `document` und `setInterval` nur über `useDomEvent`/`useInterval` (technik/179). */
+export const domEventFile = 'src/renderer/src/composables/use-dom-event.ts'
 /**
  * Kürzel von Befehlen nur über `useKeys` (app-rahmen/49): Die Taste steht im Register. Eigene Tasten am Fenster
  * behalten nur diese Eingabefelder und Ansichten: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und
@@ -283,16 +285,19 @@ const allowedCalls = {
     message:
       'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
-  // `keydown`, `keyup` und `keypress` an `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
-  windowKey: {
+  // Zuhörer an `window`, `document`, `globalThis`, `self` (Tasten auch ohne Objekt) und `setInterval` enden mit dem Besitzer
+  // (technik/137, 179); `once: true` gibt sich selbst frei.
+  windowEvents: {
     selectors: [
-      `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]${windowKeyEvent}`,
-      `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`
+      `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]:not(:has(Property[key.name='once'][value.value=true]))`,
+      `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`,
+      "CallExpression[callee.name='setInterval']",
+      "CallExpression[callee.property.name='setInterval']"
     ],
     in: ['src/renderer/**'],
-    allowed: [windowKeyFile],
+    allowed: [windowKeyFile, domEventFile],
     message:
-      'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+      'Am Fenster nur über useWindowKey (Tasten: fragt den Stapel der Overlays, technik/137) oder useDomEvent/useInterval (composables/use-dom-event.ts): Sie melden sich mit dem Besitzer ab (technik/179).'
   },
   // Kürzel von Befehlen gehen über useKeys aus dem Register; useWindowKey bleibt den genannten Eingabefeldern.
   ownWindowKeys: {

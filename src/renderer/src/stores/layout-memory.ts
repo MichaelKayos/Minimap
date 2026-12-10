@@ -4,6 +4,7 @@ import { watch } from 'vue'
 import { storedLayout } from '../../../shared/contract/stored-layout'
 import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { resolveWith, toStored } from '../frame/layout-memory'
 import { reportError } from '../errors/report-error'
 import { useSessionsStore } from './sessions'
@@ -20,7 +21,6 @@ import { useViewStore } from './view'
 export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   const view = useViewStore()
   const sessions = useSessionsStore()
-  let following = false
   let loaded = false
   /** Was zuletzt an den Hauptprozess ging oder in der Datei steht, als JSON: Gleiches geht nicht noch einmal. */
   let sent = JSON.stringify(null)
@@ -69,9 +69,8 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   }
 
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => {
+    // Im Scope des Besitzers: Mit ihm endet das Merken.
     watch(() => view.arrangement, save)
     void load()
       .catch((error: unknown) => reportError('Anordnung laden', error))
@@ -79,7 +78,8 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
         loaded = true
         save()
       })
-  }
+    return []
+  })
 
   return { follow }
 })

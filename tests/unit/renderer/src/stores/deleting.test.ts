@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { contract } from '@src/shared/contract'
@@ -40,6 +41,16 @@ async function question() {
   await vi.waitFor(() => expect(editing.asking).toBeDefined())
   return editing.asking!
 }
+
+describe('„Löschen …“ aus dem Menü des Hauptprozesses (technik/179)', () => {
+  it('hört zu, solange der Scope des Besitzers folgt', () => {
+    const owner = effectScope()
+    owner.run(() => deleting.follow())
+    expect(api.listeners('explorer.deleteChosen')).toBe(1)
+    owner.stop()
+    expect(api.listeners('explorer.deleteChosen')).toBe(0)
+  })
+})
 
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {

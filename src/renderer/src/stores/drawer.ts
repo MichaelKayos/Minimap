@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 
 /**
  * Die Seitenleiste als Schublade im schmalen Fenster (bis 760 px). Den Knopf
@@ -12,16 +12,22 @@ export const useDrawerStore = defineStore('drawer', () => {
   /** Die Schublade soll offen sein; zu sehen ist sie nur im schmalen Fenster. */
   const open = ref(false)
   const visible = computed(() => narrow.value && open.value)
-  /** Der Knopf der Seitenleiste in der Titelzeile. */
-  const toggleButton = shallowRef<HTMLElement | null>(null)
-
   /** Was der Knopf tut; die Umgebung meldet es an, weil sie den Fokus in den Baum setzt. */
   let toggleHandler: (() => unknown) | undefined
+  /** Setzt den Fokus auf den Knopf; die Titelzeile meldet es an, sie hält den Knopf. */
+  let focusHandler: (() => void) | undefined
 
   function handleToggle(handler: () => unknown): () => void {
     toggleHandler = handler
     return () => {
       if (toggleHandler === handler) toggleHandler = undefined
+    }
+  }
+
+  function handleFocus(handler: () => void): () => void {
+    focusHandler = handler
+    return () => {
+      if (focusHandler === handler) focusHandler = undefined
     }
   }
 
@@ -32,8 +38,8 @@ export const useDrawerStore = defineStore('drawer', () => {
 
   /** Der Fokus kehrt nach dem Schließen der Schublade zum Knopf zurück. */
   function focusToggle(): void {
-    toggleButton.value?.focus()
+    focusHandler?.()
   }
 
-  return { narrow, open, visible, toggleButton, handleToggle, toggle, focusToggle }
+  return { narrow, open, visible, handleToggle, handleFocus, toggle, focusToggle }
 })

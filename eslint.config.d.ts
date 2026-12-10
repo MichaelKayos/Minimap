@@ -17,6 +17,7 @@ export declare const allowedModules: Record<ModuleName, ModuleRow>
 export declare const appShellAdapter: string
 export declare const platformChoice: string
 export declare const windowKeyFile: string
+export declare const domEventFile: string
 export declare const commandKeysFile: string
 export declare const ownWindowKeys: string[]
 export declare const nodeGlobalNames: string[]

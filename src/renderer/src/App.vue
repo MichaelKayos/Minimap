@@ -9,12 +9,14 @@ import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
 import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
 import { liveText } from './composables/use-announcer'
+import { useFollowers } from './composables/use-followers'
 import { appView } from './frame/app-view'
 import { useMessages } from './composables/use-i18n'
 import { api } from './app/api'
 import { measureStartup } from './util/performance'
 import { useEnvironmentStore } from './stores/environment'
 import { useStartReportStore } from './stores/start-report'
+import { useSettingsStore } from './stores/settings'
 import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './frame/window-notices'
 
@@ -25,7 +27,8 @@ const t = useMessages()
 const view = computed(() => appView(environment.value))
 // Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
 const startup = useStartupStore()
-startup.follow()
+// Die Stores, die dem Hauptprozess für das ganze Fenster folgen (technik/179).
+useFollowers([startup, useSettingsStore()])
 
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)

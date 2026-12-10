@@ -6,6 +6,7 @@ import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import { snapshot } from '@tests/unit/builders'
 import { gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowSessionsStore } from '@src/renderer/src/stores/workflow-sessions'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
@@ -29,6 +30,8 @@ afterEach(() => {
 async function mountList(environmentPath: string | undefined = 'C:/a', api: FakeApiOverrides = {}) {
   const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath }, api })
   mounted.push(result.wrapper)
+  // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+  useSettingsStore().follow()
   const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
   workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })

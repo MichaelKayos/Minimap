@@ -8,7 +8,8 @@
  * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (technik/137).
  * Die Einträge kommen aus dem Register (`menu-items.ts`, technik/140).
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { useDomEvent } from '../../composables/use-dom-event'
 import { useOverlay } from '../../composables/use-overlay'
 import type { MenuItem } from '../../menus/menu-items'
 import { menuKey } from '../../menus/menu-keyboard'
@@ -62,15 +63,10 @@ onMounted(async () => {
     }
   }
   entries()[0]?.focus()
-  window.addEventListener('pointerdown', onPointerDown, true)
-  window.addEventListener('blur', closeQuietly)
-  window.addEventListener('resize', closeQuietly)
 })
-onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onPointerDown, true)
-  window.removeEventListener('blur', closeQuietly)
-  window.removeEventListener('resize', closeQuietly)
-})
+useDomEvent('window', 'pointerdown', onPointerDown, { capture: true })
+useDomEvent('window', 'blur', closeQuietly)
+useDomEvent('window', 'resize', closeQuietly)
 
 function closeQuietly(): void {
   emit('close', false)

@@ -4,6 +4,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { toggled } from '@src/shared/workflow/backlog'
 import { useBacklogSectionsStore } from '@src/renderer/src/stores/backlog-sections'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { settingDefaults } from '@src/shared/settings'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
@@ -20,7 +21,7 @@ describe('eingeklappte Abschnitte des Feature Backlogs (workflow-board/49, techn
 
   it('sind ohne Wahl alle offen', async () => {
     const sections = useBacklogSectionsStore()
-    sections.follow()
+    useSettingsStore().follow()
     await Promise.resolve()
     expect(sections.collapsedOf('C:/a')).toEqual([])
     expect(sections.collapsedOf(undefined)).toEqual([])
@@ -45,7 +46,7 @@ describe('eingeklappte Abschnitte des Feature Backlogs (workflow-board/49, techn
   it('lädt das Gemerkte nach dem Neustart; ohne Umgebung gilt die Wahl nur im Fenster', async () => {
     api.settings.all.mockResolvedValue({ ...settingDefaults(), backlogCollapsed: { 'C:/a': ['epics'] } })
     const sections = useBacklogSectionsStore()
-    sections.follow()
+    useSettingsStore().follow()
     await vi.waitFor(() => expect(sections.collapsedOf('C:/a')).toEqual(['epics']))
     sections.toggle(undefined, 'loose')
     expect(sections.collapsedOf(undefined)).toEqual(['loose'])

@@ -1,7 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
+import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { settingDefaults, type SettingValues } from '@src/shared/settings'
 
@@ -12,6 +14,16 @@ beforeEach(() => {
 })
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
+/** Folgen wie in der App: die Einstellungen für das Fenster, die Seitenleiste in einem Scope (technik/179). */
+function follow(sidebar: ReturnType<typeof useSidebarStore>) {
+  const scope = effectScope()
+  scope.run(() => {
+    useSettingsStore().follow()
+    sidebar.follow()
+  })
+  return scope
+}
+
 /** Was der Hauptprozess gemerkt hat. */
 const stored = (values: Partial<SettingValues>) =>
   api.settings.all.mockResolvedValue({ ...settingDefaults(), ...values })
@@ -19,7 +31,7 @@ const stored = (values: Partial<SettingValues>) =>
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    vi.stubGlobal('window', { innerWidth: 1600, addEventListener: vi.fn() })
+    vi.stubGlobal('window', { innerWidth: 1600, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     setActivePinia(createPinia())
   })
   afterEach(() => {
@@ -29,7 +41,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
 
   it('nimmt ohne gemerkte Breite (null) die Voreinstellung', async () => {
     const sidebar = useSidebarStore()
-    sidebar.follow()
+    follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.shown).toBe(252)
   })
@@ -37,12 +49,24 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
   it('lädt die gemerkte Breite und folgt Änderungen', async () => {
     stored({ sidebarWidth: 320 })
     const sidebar = useSidebarStore()
-    sidebar.follow()
+    follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.width).toBe(320)
     api.emit('settings.changed', { key: 'sidebarWidth', value: 400 })
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.width).toBe(400)
+  })
+
+  it('folgt der Breite des Fensters und gibt den Zuhörer mit dem Scope frei (technik/179)', () => {
+    const sidebar = useSidebarStore()
+    const scope = follow(sidebar)
+    const [[type, listener]] = vi.mocked(window.addEventListener).mock.calls as [[string, () => void]]
+    expect(type).toBe('resize')
+    Object.assign(window, { innerWidth: 900 })
+    listener()
+    expect(sidebar.windowWidth).toBe(900)
+    scope.stop()
+    expect(window.removeEventListener).toHaveBeenCalledWith('resize', listener, {})
   })
 
   it('zeigt beim Ziehen die Vorschau und merkt erst beim Loslassen', () => {
@@ -65,7 +89,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
   })
 
   it('kürzt in einem schmalen Fenster nur die Anzeige', () => {
-    vi.stubGlobal('window', { innerWidth: 500, addEventListener: vi.fn() })
+    vi.stubGlobal('window', { innerWidth: 500, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     setActivePinia(createPinia())
     const sidebar = useSidebarStore()
     sidebar.preview(400)
@@ -75,14 +99,14 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
 
   it('ist ohne gemerkten Stand offen, lädt den gemerkten und folgt anderen Fenstern (app-rahmen/31)', async () => {
     const sidebar = useSidebarStore()
-    sidebar.follow()
+    follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.collapsed).toBe(false)
 
     setActivePinia(createPinia())
     stored({ sidebarCollapsed: true })
     const again = useSidebarStore()
-    again.follow()
+    follow(again)
     await vi.advanceTimersByTimeAsync(0)
     expect(again.collapsed).toBe(true)
     api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
@@ -92,7 +116,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
   it('eine Meldung vor der Antwort gewinnt gegen den gelesenen Stand', async () => {
     stored({ sidebarCollapsed: true })
     const sidebar = useSidebarStore()
-    sidebar.follow()
+    follow(sidebar)
     api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.collapsed).toBe(false)
@@ -109,7 +133,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
   it('merkt den Reiter je Ordner über den Hauptprozess und lädt ihn nach dem Neustart (technik/144)', async () => {
     stored({ sidebarTabs: { '/projekte/a': 'sessions' } })
     const sidebar = useSidebarStore()
-    sidebar.follow()
+    follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.tabOf('/projekte/a')).toBe('sessions')
     expect(sidebar.tabOf('/projekte/b')).toBe('explorer')
@@ -123,7 +147,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     setActivePinia(createPinia())
     stored({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'sessions' } })
     const restarted = useSidebarStore()
-    restarted.follow()
+    follow(restarted)
     await vi.advanceTimersByTimeAsync(0)
     expect(restarted.tabOf('/projekte/b')).toBe('sessions')
   })

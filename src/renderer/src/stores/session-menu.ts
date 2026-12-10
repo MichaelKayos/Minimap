@@ -9,6 +9,7 @@ import {
 } from '../../../shared/commands'
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import { titleOf } from '../sessions/status'
 import { useDialogsStore } from './dialogs'
@@ -122,13 +123,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.sessions.onMenuChosen(choose)
-    api.sessions.onProgress(showProgress)
-  }
+  const follow = followOnce(() => [api.sessions.onMenuChosen(choose), api.sessions.onProgress(showProgress)])
 
   return { stop, undoStop, ticketOf, entries, showMenu, choose, follow }
 })

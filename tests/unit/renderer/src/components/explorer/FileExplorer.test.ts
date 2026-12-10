@@ -56,8 +56,15 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
+/** Der Baum, wie in der Umgebung: Dem Hauptprozess folgt der Store in der Liste von `EnvironmentView` (technik/179). */
+function mountExplorer(options: Parameters<typeof mountWithApp<typeof FileExplorer>>[1]) {
+  const mounted = mountWithApp(FileExplorer, options)
+  useExplorerStore(mounted.pinia).follow()
+  return mounted
+}
+
 async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32' | 'darwin' } = {}) {
-  const mounted = mountWithApp(FileExplorer, {
+  const mounted = mountExplorer({
     props: { environmentName: 'Beispielprojekt' },
     ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
@@ -100,7 +107,7 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 
 describe('FileExplorer: Baum', () => {
   it('meldet „bedienbar“ erst, wenn der Baum gelesen ist (technik/151)', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Beispielprojekt' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Beispielprojekt' } })
     const usable = vi.spyOn(useStartReportStore(mounted.pinia), 'markUsable')
     await flushPromises()
     expect(usable).not.toHaveBeenCalled()
@@ -143,7 +150,7 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('liest die Ordner beim Start und meldet sich nach dem Lesen fertig', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Umgebung' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Umgebung' } })
     // Der Store beobachtet die Ordner selbst und meldet sie im nächsten Takt.
     await nextTick()
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])
