@@ -27,6 +27,29 @@
   background: var(--status-color, var(--muted));
 }
 
+/*
+ * Der Punkt einer laufenden Session pulsiert, alle im selben Takt (`pulse-sync.ts`).
+ * Nur Deckkraft, damit Chromium nichts neu anordnet.
+ */
+.status-running .status-dot,
+.status-dot.status-running {
+  animation: status-dot-pulse 2.8s ease-in-out infinite;
+  animation-play-state: var(--status-motion, running);
+}
+
+@keyframes status-dot-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-running .status-dot,
+  .status-dot.status-running {
+    animation: none;
+  }
+}
+
 /* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
 @media (forced-colors: active) {
   .status-dot {
