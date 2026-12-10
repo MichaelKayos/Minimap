@@ -12,7 +12,7 @@
  * Aufrufer mit `terminalNotice` (`src/shared/terminal-notice.ts`).
  */
 import { join } from 'node:path'
-import { app, utilityProcess, type UtilityProcess } from 'electron'
+import { utilityProcess, type UtilityProcess } from 'electron'
 import { timeOperation } from '../../../../shared/util/timing'
 import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyHandle, PtyPort } from '../../../ports/pty'
@@ -86,13 +86,14 @@ function slot<T>() {
  * Das Addon für das Job-Objekt (terminal/25): im Paket unter `resources/job-object/`
  * (`extraResources` in `electron-builder.yml`), beim Entwickeln der Prebuild im Repository.
  */
-function jobObjectAddon(): string {
-  return app.isPackaged
+export function jobObjectAddon(app: { packaged: boolean; bundled(...parts: string[]): string }): string {
+  return app.packaged
     ? join(process.resourcesPath, 'job-object', 'job_object.node')
-    : join(app.getAppPath(), 'native', 'job-object', 'prebuilds', 'win32-x64', 'job_object.node')
+    : app.bundled('native', 'job-object', 'prebuilds', 'win32-x64', 'job_object.node')
 }
 
-export function windowsPty(log: Logger): WindowsPtyPort {
+/** `addon`: der Pfad zum Addon des Job-Objekts (`jobObjectAddon`); ohne ihn laufen die Terminals wie vor terminal/25. */
+export function windowsPty(log: Logger, addon?: string): WindowsPtyPort {
   let helper: Helper | undefined
   /** Je Handle die Nummer des Terminals und sein Helfer, für `jobProcesses`. */
   const terminalOf = new WeakMap<PtyHandle, { id: number; helper: Helper; terminal: Terminal }>()
@@ -169,7 +170,7 @@ export function windowsPty(log: Logger): WindowsPtyPort {
     stopping = false
     // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll. stdout
     // liest niemand; eine Leitung dafür könnte volllaufen und den Helfer anhalten.
-    const child = utilityProcess.fork(helperPath, [jobObjectAddon()], {
+    const child = utilityProcess.fork(helperPath, addon ? [addon] : [], {
       serviceName: 'Minimap ConPTY',
       stdio: ['ignore', 'ignore', 'pipe']
     })

@@ -1,7 +1,11 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PtyExit, PtyHandle } from '../../../../../../src/main/ports/pty'
-import { JOB_PROCESSES_LIMIT_MS, type WindowsPtyPort } from '../../../../../../src/main/adapters/node-pty/win32/pty'
+import {
+  JOB_PROCESSES_LIMIT_MS,
+  jobObjectAddon,
+  type WindowsPtyPort
+} from '../../../../../../src/main/adapters/node-pty/win32/pty'
 
 type Helper = EventEmitter & {
   postMessage: ReturnType<typeof vi.fn>
@@ -14,7 +18,6 @@ const forkArgs = vi.hoisted(() => [] as string[][])
 /** Lässt den nächsten Start des Helfers scheitern. */
 const forkFails = vi.hoisted(() => ({ next: false }))
 vi.mock('electron', () => ({
-  app: { isPackaged: false, getAppPath: () => '/app' },
   utilityProcess: {
     fork: (_path: string, args: string[], options: unknown) => {
       if (forkFails.next) {
@@ -46,7 +49,7 @@ beforeEach(async () => {
   log.info.mockClear()
   vi.resetModules()
   const { windowsPty } = await import('../../../../../../src/main/adapters/node-pty/win32/pty')
-  port = windowsPty(log)
+  port = windowsPty(log, '/app/job_object.node')
 })
 
 const request = {
@@ -284,9 +287,7 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
 
   it('gibt dem Helfer den Pfad zum Addon des Job-Objekts mit; fehlt es, steht das im Protokoll (terminal/25)', () => {
     port.warmUp()
-    expect(forkArgs.at(-1)?.[0]?.replaceAll('\\', '/')).toBe(
-      '/app/native/job-object/prebuilds/win32-x64/job_object.node'
-    )
+    expect(forkArgs.at(-1)).toEqual(['/app/job_object.node'])
     helper().emit('message', {
       kind: 'hello',
       nodePty: '1.2.0-beta.19',
@@ -298,6 +299,13 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
       expect.objectContaining({ jobObject: 'unloadable' })
     )
     expect(log.error).toHaveBeenCalledWith('Job-Objekt fehlt, Prozessbäume enden nicht ganz', 'job_object.node: kaputt')
+  })
+
+  it('der Pfad zum Addon beim Entwickeln: der Prebuild im Repository', () => {
+    const bundled = (...parts: string[]) => ['/app', ...parts].join('/')
+    expect(jobObjectAddon({ packaged: false, bundled })).toBe(
+      '/app/native/job-object/prebuilds/win32-x64/job_object.node'
+    )
   })
 
   it('ignoriert Nachrichten für ein unbekanntes Terminal', () => {

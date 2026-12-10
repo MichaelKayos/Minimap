@@ -21,7 +21,6 @@ const START_LIMIT_MS = 30_000
 /** Was der nachgebaute `utilityProcess.fork` startet; die Sitzung setzt es. */
 const helpers = vi.hoisted(() => ({ fork: (): unknown => undefined }))
 vi.mock('electron', () => ({
-  app: { isPackaged: false, getAppPath: () => '/app' },
   utilityProcess: { fork: () => helpers.fork() }
 }))
 vi.mock('../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
