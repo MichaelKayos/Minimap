@@ -18,7 +18,6 @@ const keyOf = (path: string, from: string | null, markdown = 'Hauptordner') => {
   return { path, feature: location.feature, number: location.number, from, markdown }
 }
 
-type Case = (typeof table.sources)[number]
 interface CaseWorktree {
   path: string
   owner: unknown
