@@ -25,6 +25,14 @@ export const unknownRank = 3
 /** Wo die Session gerade läuft. */
 export type SessionLocation = 'app' | 'terminal' | 'background' | 'nowhere'
 
+/**
+ * Läuft sie außerhalb der App, in einem Terminal, der Desktop-App oder VS Code?
+ * Dann bedient man sie dort: Die Kachel zeigt weder ✎ noch ■.
+ */
+export function runsElsewhere(location: SessionLocation | undefined): boolean {
+  return location === 'terminal'
+}
+
 /** Läuft sie im Hintergrund? Beim Ort *App* ist die App dort angehängt. */
 export function runsInBackground(location: SessionLocation | undefined): boolean {
   return location === 'app' || location === 'background'
@@ -47,8 +55,10 @@ export type HostApp = 'desktop' | 'vscode'
 /**
  * Warum sich eine Session gerade nicht umbenennen lässt, sonst `undefined`.
  * Laufend benennt sie sich nur selbst um, über `/rename` im Terminal der App.
- * Das tippt die App nur bei *frei*: Sonst landete es etwa in einer
- * Erlaubnis-Abfrage. Von außen darf sie nur schreiben, wenn nichts läuft.
+ * Das tippt die App bei *frei*, *läuft* und *braucht dich*: `/rename` wirkt
+ * auch mitten im Turn sofort. Vor dem Tippen muss das Terminal die leere
+ * Eingabe zeigen; steht dort eine Erlaubnis-Abfrage, tippt die App nicht.
+ * Von außen darf sie nur schreiben, wenn nichts läuft.
  * Der Grund steht in der Sprache von `m`.
  */
 export function renameBlock(
@@ -58,7 +68,7 @@ export function renameBlock(
   const text = m.failures.renameBlock
   if (location === 'nowhere') return undefined
   if (location === 'app') {
-    return status === 'free' ? undefined : text.notFree
+    return status === 'free' || status === 'running' || status === 'needs-you' ? undefined : text.notFree
   }
   if (location === 'background') return text.notAttached
   if (location !== 'terminal') return text.unknownLocation

@@ -89,15 +89,35 @@ describe('Umbenennen im Terminal der App', () => {
     expect(terminal.written).toEqual([])
   })
 
-  it.each(['running', 'needs-you', undefined] as const)(
-    'tippt nichts, wenn die frische Abfrage %s nennt',
+  // `/rename` wirkt auch mitten im Turn sofort (Versuche in sessions/20).
+  it.each(['running', 'needs-you'] as const)('tippt /rename auch bei %s', async (status) => {
+    const terminal = fakeTerminal()
+    const deps = setup({ listed: { eins: { ...free, status } }, terminal })
+    expect(await rename(deps)).toEqual({ ok: true })
+    expect(terminal.written).toEqual(['/rename Neu', '\r'])
+  })
+
+  it.each(['running', 'needs-you'] as const)(
+    'tippt nichts bei %s, wenn das Terminal eine Erlaubnis-Abfrage zeigt',
     async (status) => {
       const terminal = fakeTerminal()
+      terminal.screen = async () => ({
+        rows: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'].map((text) => ({ text, solid: text })),
+        cursorRow: 1,
+        cursorColumn: 3
+      })
       const deps = setup({ listed: { eins: { ...free, status } }, terminal })
-      expect(await rename(deps)).toEqual(notFree)
+      expect((await rename(deps)).ok).toBe(false)
       expect(terminal.written).toEqual([])
     }
   )
+
+  it('tippt nichts, wenn die frische Abfrage keinen Status nennt', async () => {
+    const terminal = fakeTerminal()
+    const deps = setup({ listed: { eins: { ...free, status: undefined } }, terminal })
+    expect(await rename(deps)).toEqual(notFree)
+    expect(terminal.written).toEqual([])
+  })
 
   it('tippt nichts, wenn die Session laut Abfrage in einem Terminal läuft', async () => {
     const terminal = fakeTerminal()
@@ -294,7 +314,7 @@ describe('Meldungen auf Englisch', () => {
       ok: false,
       failure: { kind: 'invalid-input', message: 'The name must not be empty.' }
     })
-    expect(await rename(setup({ listed: { eins: { ...free, status: 'running' } }, terminal }))).toEqual({
+    expect(await rename(setup({ listed: { eins: { ...free, status: undefined } }, terminal }))).toEqual({
       ok: false,
       failure: { kind: 'busy', message: 'Available once the session is ready.' }
     })
