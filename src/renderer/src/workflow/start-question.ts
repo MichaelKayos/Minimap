@@ -4,6 +4,7 @@
  */
 import type { Session } from '../../../shared/session'
 import type { Ticket } from '../../../shared/workflow/model'
+import type { SessionId } from '../../../shared/brands'
 
 /** `#02`, solange das Ticket bekannt ist, sonst sein Pfad. */
 export function questionId(tickets: readonly Pick<Ticket, 'path' | 'number'>[] | undefined, path: string): string {
@@ -12,6 +13,6 @@ export function questionId(tickets: readonly Pick<Ticket, 'path' | 'number'>[] |
 }
 
 /** Die laufende Session der Frage, `undefined`, wenn es sie nicht mehr gibt. */
-export function questionSession(sessions: readonly Session[] | undefined, sessionId: string): Session | undefined {
+export function questionSession(sessions: readonly Session[] | undefined, sessionId: SessionId): Session | undefined {
   return sessions?.find(({ id }) => id === sessionId)
 }

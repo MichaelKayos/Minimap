@@ -12,6 +12,7 @@ import {
   shortcutLabel,
   startsFresh
 } from '@src/renderer/src/sessions/session-switcher'
+import { sid } from '@tests/fakes/session-id'
 
 const build = (fields: Partial<Build> = {}): Build =>
   ({
@@ -145,10 +146,10 @@ describe('Beschriftung und Namen', () => {
   })
 
   it('markiert die aktive und die nebenan geöffnete Session, sonst nichts', () => {
-    expect(openMarker('a', 'a', 'b')).toBe('current')
-    expect(openMarker('b', 'a', 'b')).toBe('beside')
-    expect(openMarker('c', 'a', 'b')).toBeUndefined()
-    expect(openMarker('a', 'a', 'a')).toBe('current')
+    expect(openMarker(sid('a'), 'a', 'b')).toBe('current')
+    expect(openMarker(sid('b'), 'a', 'b')).toBe('beside')
+    expect(openMarker(sid('c'), 'a', 'b')).toBeUndefined()
+    expect(openMarker(sid('a'), 'a', 'a')).toBe('current')
   })
 })
 

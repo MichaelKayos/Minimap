@@ -5,10 +5,11 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import StartQuestionDialog from '@src/renderer/src/components/workflow/StartQuestionDialog.vue'
 import { seedWorkflow } from './test-support'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { sid } from '@tests/fakes/session-id'
 
 const path = '.scratch/alpha/issues/02-zwei.md'
 
-function mountQuestion(question = { path, sessionId: 'live' }) {
+function mountQuestion(question = { path, sessionId: sid('live') }) {
   const { pinia, workflow } = seedWorkflow({ snapshot: { tickets: [ticket({ path, number: '02', title: 'Zwei' })] } })
   useSessionsStore(pinia).sessions = [session({ id: 'live', status: 'free', title: 'Arbeit am Zwei' })]
   const answer = vi.spyOn(useWorkflowBoardStore(), 'answerStart')
@@ -67,7 +68,7 @@ describe('StartQuestionDialog', () => {
   })
 
   it('nennt den Pfad, solange das Ticket unbekannt ist', () => {
-    const { wrapper } = mountQuestion({ path: '.scratch/x/issues/09-x.md', sessionId: 'live' })
+    const { wrapper } = mountQuestion({ path: '.scratch/x/issues/09-x.md', sessionId: sid('live') })
     expect(wrapper.get('h1').text()).toBe('.scratch/x/issues/09-x.md hat schon eine laufende Session')
     wrapper.unmount()
   })

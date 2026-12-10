@@ -12,6 +12,7 @@ import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
 import type { SimplePage } from './pages'
 import type { View } from './view-history'
+import type { SessionId } from '../../../shared/brands'
 
 type OpenView = Extract<View, { kind: 'open' }>
 type Via = NonNullable<OpenView['via']>
@@ -49,7 +50,7 @@ export type ViewEvent =
   /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das letzte Feld schließt so nicht. */
   | { type: 'close'; pane: PaneId }
   /** Die Session hat eine neue ID (`/clear`): Ihr Feld folgt ihr. */
-  | { type: 'follow'; from: string; to: string }
+  | { type: 'follow'; from: SessionId; to: SessionId }
   /**
    * Die behaltene Anordnung kommt zurück (app-rahmen/43), so wie sie war; ein
    * Board darunter bleibt darunter.
@@ -326,12 +327,12 @@ export function leftContents(before: Layout | undefined, after: Layout | undefin
 }
 
 /** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */
-export function terminalOf(content: Content | undefined): string | undefined {
+export function terminalOf(content: Content | undefined): SessionId | undefined {
   return content?.kind === 'session' && !content.reading ? content.id : undefined
 }
 
 /** Die Session in der Leseansicht eines Feldes. */
-export function readingOf(content: Content | undefined): string | undefined {
+export function readingOf(content: Content | undefined): SessionId | undefined {
   return content?.kind === 'session' && content.reading ? content.id : undefined
 }
 

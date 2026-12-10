@@ -23,6 +23,7 @@ import { useSessionsStore } from './sessions'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore, type WorkflowNotice } from './workflow-notices'
 import { useWorkflowStateStore } from './workflow-state'
+import type { SessionId } from '../../../shared/brands'
 
 export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   const state = useWorkflowStateStore()
@@ -207,7 +208,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Session-ID ans Ticket, auf Wunsch neue Spalte; ändert sich die Datei gleichzeitig, einmal mit dem neuen Stand. */
-  async function ticketLinkWritten(link: TicketLink & { sessionId: string }): Promise<boolean> {
+  async function ticketLinkWritten(link: TicketLink & { sessionId: SessionId }): Promise<boolean> {
     const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
     const first = await ticketLinkAttempt(link.path, change)
     return first === 'again' ? (await ticketLinkAttempt(link.path, change)) === 'saved' : first === 'saved'
@@ -225,7 +226,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Session-ID ans Feature selbst (sessions/54); der Hauptprozess ergänzt auf dem Stand der Datei. */
-  async function featureLinkWritten(id: string, sessionId: string): Promise<boolean> {
+  async function featureLinkWritten(id: string, sessionId: SessionId): Promise<boolean> {
     const result = await api.workflow.linkFeatureSession({ feature: id, sessionId }).catch(() => undefined)
     if (result?.kind !== 'saved') return false
     // Sofort im Baum, bis der Wächter `spec.md` neu gelesen hat.
@@ -240,7 +241,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Was sich das Fenster über eine gescheiterte Verknüpfung merkt. */
-  function pendingOf(link: SessionLink & { sessionId: string }): PendingLink | undefined {
+  function pendingOf(link: SessionLink & { sessionId: SessionId }): PendingLink | undefined {
     if (!isFeatureLink(link)) {
       return { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
     }
@@ -259,7 +260,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
    * Wiederholen; beim Umhängen (`remember: false`) nicht, denn dort bleibt die
    * alte Verknüpfung stehen und ein späteres Wiederholen hinge sie doppelt an.
    */
-  async function writeLink(link: SessionLink & { sessionId: string }, remember = true): Promise<boolean> {
+  async function writeLink(link: SessionLink & { sessionId: SessionId }, remember = true): Promise<boolean> {
     const done = isFeatureLink(link)
       ? await featureLinkWritten(link.feature, link.sessionId)
       : await ticketLinkWritten(link)
@@ -284,7 +285,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Alle IDs, unter denen eine Session verknüpft sein kann: die heutige und frühere (`replaces`). */
-  function linkIdsOf(sessionId: string): string[] {
+  function linkIdsOf(sessionId: SessionId): SessionId[] {
     const known = sessions.sessions?.find(({ id }) => id === sessionId)
     return [sessionId, ...(known?.replaces ?? [])]
   }
@@ -300,7 +301,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Löst die Session von einem Ort; ein Ticket über `update` (meldet selbst), ein Feature über den Hauptprozess. */
-  async function unlinkFrom(owner: SessionLink, ids: string[]): Promise<boolean> {
+  async function unlinkFrom(owner: SessionLink, ids: SessionId[]): Promise<boolean> {
     if (!isFeatureLink(owner)) return update(owner.path, { kind: 'unlinkSession', sessionIds: ids })
     const result = await api.workflow
       .unlinkFeatureSession({ feature: owner.feature, sessionIds: ids })
@@ -323,7 +324,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
    * schon woanders, kommt sie erst ans neue Ziel und geht dann von allen
    * anderen, unter jeder ihrer IDs. `true`, wenn alles geschrieben ist.
    */
-  async function relinkSession(sessionId: string, target?: SessionLink): Promise<boolean> {
+  async function relinkSession(sessionId: SessionId, target?: SessionLink): Promise<boolean> {
     const place = target && placeOf(target)
     if (target && !place) return false
     const ids = linkIdsOf(sessionId)
@@ -344,12 +345,12 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   }
 
   /** Eine gescheiterte Verknüpfung nicht mehr versuchen. */
-  function discardLink(sessionId: string): void {
+  function discardLink(sessionId: SessionId): void {
     failedLinks.value = failedLinks.value.filter((link) => link.sessionId !== sessionId)
     api.workflow.forgetLink({ sessionId })
   }
 
-  function retryLink(sessionId: string): void {
+  function retryLink(sessionId: SessionId): void {
     const waiting = failedLinks.value.find((link) => link.sessionId === sessionId)
     if (!waiting) return
     if (!waiting.feature) return void writeLink(waiting)

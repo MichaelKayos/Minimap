@@ -11,6 +11,7 @@ import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -215,7 +216,7 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
   it('öffnet an einer Karte den Dialog mit Prompt und Ticket-Block, statt zu starten', async () => {
     workflow.snapshot = {
       ...workflow.snapshot!,
-      tickets: [ticket('01', { sessions: ['alt'] }), ticket('02', { type: 'bug' })]
+      tickets: [ticket('01', { sessions: sids('alt') }), ticket('02', { type: 'bug' })]
     }
     const chosen = useWorkflowTemplatesStore().defaultTemplate('ticket')!
     useWorkflowBoardStore().startSession('.scratch/alpha/issues/01-t.md', {
@@ -309,7 +310,7 @@ describe('Rückfrage bei laufender Session (session-templates/11)', () => {
   })
 
   const link = (...sessions: string[]): void => {
-    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions })] }
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: sids(...sessions) })] }
   }
 
   it('startet ohne laufende Session gleich, auch wenn eine beendete verknüpft ist', async () => {
@@ -372,9 +373,9 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
 
   it('fragt bei laufender Session trotzdem zuerst; „Trotzdem neue starten“ führt dann in den Dialog', async () => {
     useSessionsStore().sessions = [
-      { id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app' }
+      { id: sid('frei'), cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app' }
     ]
-    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: sids('frei') })] }
     useWorkflowBoardStore().requestStart(path, true)
     expect(useWorkflowBoardStore().startQuestion).toEqual({ path, sessionId: 'frei', withOptions: true })
     expect(dialog).not.toHaveBeenCalled()

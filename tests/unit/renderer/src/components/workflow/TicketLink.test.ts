@@ -9,6 +9,8 @@ import TicketLink from '@src/renderer/src/components/workflow/TicketLink.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
+import { sid, sids } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
 
 let pinia: Pinia
 beforeEach(() => {
@@ -17,7 +19,7 @@ beforeEach(() => {
 })
 
 async function mountLink(
-  sessionId: string | undefined,
+  sessionId: SessionId | undefined,
   tickets: Ticket[],
   setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined
 ) {
@@ -31,8 +33,8 @@ async function mountLink(
 
 describe('TicketLink', () => {
   it('verknüpft: der Chip „Alpha #02“ springt zum Ticket', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: ['s1'] } : one))
-    const { wrapper, workflow } = await mountLink('s1', tickets)
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: sids('s1') } : one))
+    const { wrapper, workflow } = await mountLink(sid('s1'), tickets)
     const chip = wrapper.get('button.ticket-link')
     expect(chip.text()).toBe('Alpha#02')
     vi.spyOn(useTerminalsStore(), 'back').mockResolvedValue()
@@ -42,8 +44,8 @@ describe('TicketLink', () => {
   })
 
   it('verknüpft: „Verknüpfung ändern …“ neben dem Chip öffnet die Auswahl (sessions/55)', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: ['s1'] } : one))
-    const { wrapper } = await mountLink('s1', tickets)
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: sids('s1') } : one))
+    const { wrapper } = await mountLink(sid('s1'), tickets)
     const change = wrapper.get('button.change-link')
     expect(change.attributes('aria-label')).toBe('Verknüpfung ändern …')
     expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(false)
@@ -52,8 +54,8 @@ describe('TicketLink', () => {
   })
 
   it('gescheitert: „Erneut verknüpfen“ und Verwerfen', async () => {
-    const { wrapper, api } = await mountLink('s2', standardTickets(), () => {
-      useWorkflowWritesStore().failedLinks = [{ sessionId: 's2', path: '.scratch/alpha/issues/02-t.md' }]
+    const { wrapper, api } = await mountLink(sid('s2'), standardTickets(), () => {
+      useWorkflowWritesStore().failedLinks = [{ sessionId: sid('s2'), path: '.scratch/alpha/issues/02-t.md' }]
     })
     const failed = wrapper.get('.link-failed')
     expect(failed.attributes('role')).toBe('status')
@@ -66,25 +68,25 @@ describe('TicketLink', () => {
   })
 
   it('ohne Ticket: „Verknüpfen …“ öffnet die Auswahl, solange es ein laufendes Feature gibt', async () => {
-    const { wrapper } = await mountLink('s3', standardTickets())
+    const { wrapper } = await mountLink(sid('s3'), standardTickets())
     await wrapper.get('button.link-offer').trigger('click')
     expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(true)
     expect(wrapper.get('button.link-offer').attributes('aria-label')).toBe('Mit Ticket oder Feature verknüpfen …')
 
     // Auch ohne offenes Ticket: Das Feature selbst lässt sich wählen (sessions/54).
-    const closedOnly = await mountLink('s3', [ticket('01', { status: 'resolved' })])
+    const closedOnly = await mountLink(sid('s3'), [ticket('01', { status: 'resolved' })])
     expect(closedOnly.wrapper.find('button.link-offer').exists()).toBe(true)
-    const sunset = await mountLink('s3', standardTickets(), (store) => {
+    const sunset = await mountLink(sid('s3'), standardTickets(), (store) => {
       store.snapshot = { ...store.snapshot!, features: [feature({ sunset: true })] }
     })
     expect(sunset.wrapper.find('button.link-offer').exists()).toBe(false)
   })
 
   it('am Feature selbst: der Chip „Alpha“ öffnet sein Board (sessions/54)', async () => {
-    const { wrapper, workflow } = await mountLink('s4', standardTickets(), (store) => {
+    const { wrapper, workflow } = await mountLink(sid('s4'), standardTickets(), (store) => {
       store.snapshot = {
         ...store.snapshot!,
-        features: store.snapshot!.features.map((one) => (one.id === 'alpha' ? { ...one, sessions: ['s4'] } : one))
+        features: store.snapshot!.features.map((one) => (one.id === 'alpha' ? { ...one, sessions: sids('s4') } : one))
       }
     })
     const chip = wrapper.get('button.ticket-link')
@@ -97,8 +99,8 @@ describe('TicketLink', () => {
   })
 
   it('gescheitert am Feature: sein Name mit „Erneut verknüpfen“ (sessions/54)', async () => {
-    const { wrapper, api } = await mountLink('s5', standardTickets(), () => {
-      useWorkflowWritesStore().failedLinks = [{ sessionId: 's5', path: '.scratch/alpha', feature: true }]
+    const { wrapper, api } = await mountLink(sid('s5'), standardTickets(), () => {
+      useWorkflowWritesStore().failedLinks = [{ sessionId: sid('s5'), path: '.scratch/alpha', feature: true }]
     })
     expect(wrapper.get('.failed-word').text()).toContain('Alpha')
     await wrapper.get('.link-failed button:not(.icon)').trigger('click')

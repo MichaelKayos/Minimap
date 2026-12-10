@@ -5,6 +5,7 @@ import type { Edge } from '../frame/layout'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Wofür das Popup mit dem Raster offen ist: neben einem Feld (`beside`, die
@@ -110,7 +111,10 @@ export const useDragStore = defineStore('drag', () => {
    * oder Session öffnet sich im neuen Feld, oder, steht sie schon in einem Feld,
    * verschiebt sich dieses (kein zweites Feld, app-rahmen/39 und 40).
    */
-  function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string } | { pane: PaneId }): void {
+  function dropAtEdge(
+    target: DropTarget,
+    dropped: { path: string } | { sessionId: SessionId } | { pane: PaneId }
+  ): void {
     if (zonesShown.value) {
       const existing =
         'pane' in dropped
@@ -126,7 +130,7 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
-  function chooseSessionAtEdge(edge: Edge, sessionId: string): void {
+  function chooseSessionAtEdge(edge: Edge, sessionId: SessionId): void {
     const chosen = pickerFor.value
     if (picker.value !== 'open' || !chosen) return
     closePicker()
@@ -134,7 +138,7 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Die Session für das leere Feld, aus dem das Popup kam. */
-  function chooseSessionInto(sessionId: string): void {
+  function chooseSessionInto(sessionId: SessionId): void {
     const chosen = pickerFor.value
     if (picker.value !== 'open' || chosen?.mode !== 'into') return
     closePicker()

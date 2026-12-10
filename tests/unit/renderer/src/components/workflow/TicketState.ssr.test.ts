@@ -14,6 +14,7 @@ import { renderHtml } from '../render.testutil'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { ticket as buildTicket, session as buildSession } from '@tests/unit/builders'
 import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -131,7 +132,7 @@ describe('TicketState: das Wort', () => {
 
   it('nennt eine Session, die dich braucht, und bietet „Öffnen“ statt eines Starts', async () => {
     useSessionsStore().sessions = [session('s1', { status: 'needs-you', location: 'app' })]
-    const html = await render(ticket('01', { sessions: ['s1'] }))
+    const html = await render(ticket('01', { sessions: sids('s1') }))
     expect(wordClasses(html)).toContain('session')
     expect(html).toContain('<span class="status-dot" aria-hidden="true">')
     const open = t.value.workflow.board.openSession('#01')
@@ -164,7 +165,7 @@ describe('TicketState: Knöpfe', () => {
 
   it('zeigt eine freie Session als Wort neben dem Öffnen-Knopf ohne Text', async () => {
     useSessionsStore().sessions = [session('s1', { status: 'free', location: 'app' })]
-    const html = await render(ticket('01', { sessions: ['s1'] }))
+    const html = await render(ticket('01', { sessions: sids('s1') }))
     expect(wordClasses(html)).toContain('session')
     const open = t.value.workflow.board.openSession('#01')
     expect(html).toMatch(new RegExp(`<button type="button" class="state-button open( )?" aria-label="${open}"`))

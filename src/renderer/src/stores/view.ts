@@ -36,6 +36,7 @@ import { pageOf } from '../frame/pages'
 import type { View } from '../frame/view-history'
 import { sideFor } from '../sessions/split-view'
 import { useLeaveGuardsStore } from './leave-guards'
+import type { SessionId } from '../../../shared/brands'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {
@@ -217,7 +218,7 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Das Feld mit der Session, als Terminal oder Leseansicht. */
-  function paneOfSession(sessionId: string): PaneId | undefined {
+  function paneOfSession(sessionId: SessionId): PaneId | undefined {
     return layout.value && findSessionPane(layout.value, sessionId)?.id
   }
 
@@ -236,12 +237,12 @@ export const useViewStore = defineStore('view', () => {
   )
 
   /** Das Feld mit dem Terminal der Session. */
-  function paneOfTerminal(sessionId: string): PaneId | undefined {
+  function paneOfTerminal(sessionId: SessionId): PaneId | undefined {
     return panes.value.find(({ content }) => terminalOf(content) === sessionId)?.id
   }
 
   /** Ob das Terminal der Session die Tastatur bekommt: wenn es im aktiven Feld steht. */
-  function hasKeys(sessionId: string): boolean {
+  function hasKeys(sessionId: SessionId): boolean {
     const pane = paneOfTerminal(sessionId)
     return pane !== undefined && pane === activePane.value
   }

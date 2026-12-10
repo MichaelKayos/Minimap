@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import type { TranscriptIndex } from '@src/main/ports/claude-data'
 import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
+import { sid } from '@tests/fakes/session-id'
 
 /** Der Pfad einer Datei in einem neuen Ordner. */
 const inTempFolder = () => {
@@ -12,8 +13,8 @@ const inTempFolder = () => {
   return (name: string) => join(dir, name)
 }
 
-const parentId = 'aaaaaaaa-0000-4000-8000-000000000001'
-const childId = 'b2818665-0000-4000-8000-000000000002'
+const parentId = sid('aaaaaaaa-0000-4000-8000-000000000001')
+const childId = sid('b2818665-0000-4000-8000-000000000002')
 const start = { attachId: 'b2818665', commandAt: 1_000_000, resultAt: 1_010_000 }
 const child = (createdAt?: number) => ({ id: childId, ids: [{ id: childId, createdAt }] })
 const parent = { id: parentId, ids: [{ id: parentId }] }
@@ -42,24 +43,24 @@ describe('Speicher der Paare', () => {
     const file = join(dir, 'started-from.json')
     const store = createStartedFromStore(dataIn(dir))
     expect(store.add({})).toBe(false)
-    expect(store.add({ a: 'p' })).toBe(true)
+    expect(store.add({ a: sid('p') })).toBe(true)
     const written = readFileSync(file, 'utf8')
-    expect(store.add({ a: 'p' })).toBe(false)
+    expect(store.add({ a: sid('p') })).toBe(false)
     expect(readFileSync(file, 'utf8')).toBe(written)
     expect(createStartedFromStore(dataIn(dir)).pairs()).toEqual({ a: 'p' })
   })
 
   it('behält höchstens so viele Paare und lässt die ältesten fallen', () => {
     const store = createStartedFromStore(dataIn(profile('viele')), 2)
-    store.add({ a: 'p' })
-    store.add({ b: 'p', c: 'p' })
+    store.add({ a: sid('p') })
+    store.add({ b: sid('p'), c: sid('p') })
     expect(Object.keys(store.pairs())).toEqual(['b', 'c'])
   })
 
   it('zählt ein geändertes Paar als neu und kürzt es nicht zuerst weg', () => {
     const store = createStartedFromStore(dataIn(profile('geaendert')), 2)
-    store.add({ a: 'p', b: 'p' })
-    store.add({ a: 'q', c: 'p' })
+    store.add({ a: sid('p'), b: sid('p') })
+    store.add({ a: sid('q'), c: sid('p') })
     expect(store.pairs()).toEqual({ a: 'q', c: 'p' })
   })
 
@@ -69,7 +70,7 @@ describe('Speicher der Paare', () => {
     mkdirSync(join(dir, 'started-from.json'))
     const store = createStartedFromStore(dataIn(dir))
     expect(store.pairs()).toEqual({})
-    expect(store.add({ a: 'p' })).toBe(false)
+    expect(store.add({ a: sid('p') })).toBe(false)
   })
 
   it('merkt ein Paar erst, wenn das Schreiben gelang, und versucht es erneut', () => {
@@ -80,10 +81,10 @@ describe('Speicher der Paare', () => {
     // das Lesen fehl (ENOTDIR statt ENOENT), und add schriebe gar nicht erst.
     expect(store.pairs()).toEqual({})
     writeFileSync(blocker, '')
-    expect(() => store.add({ a: 'p' })).toThrow()
+    expect(() => store.add({ a: sid('p') })).toThrow()
     expect(store.pairs()).toEqual({})
     rmSync(blocker)
-    expect(store.add({ a: 'p' })).toBe(true)
+    expect(store.add({ a: sid('p') })).toBe(true)
   })
 })
 
@@ -118,8 +119,8 @@ describe('Suche im Hintergrund', () => {
         }),
       launchedFrom: async () => undefined
     } as unknown as TranscriptIndex
-    const otherParent = 'cccccccc-0000-4000-8000-000000000003'
-    const otherChild = 'dddddddd-0000-4000-8000-000000000004'
+    const otherParent = sid('cccccccc-0000-4000-8000-000000000003')
+    const otherChild = sid('dddddddd-0000-4000-8000-000000000004')
     const otherStart = { ...start, attachId: 'dddddddd' }
     const index = (parentOf: string, found: typeof start) =>
       ({
@@ -145,7 +146,7 @@ describe('Suche im Hintergrund', () => {
   it('nimmt den Vermerk von Claude Code (derived-from) vor dem Schluss aus backgrounded', async () => {
     const store = createStartedFromStore(createAppData(inTempFolder()))
     const desktopParent = 'ffffffff-0000-4000-8000-000000000006'
-    const launchedChild = '12345678-0000-4000-8000-000000000007'
+    const launchedChild = sid('12345678-0000-4000-8000-000000000007')
     const transcripts = {
       startedSessionsOf: async (ids: string[]) => (ids.includes(parentId) ? [start] : []),
       launchedFrom: async (ids: string[]) =>

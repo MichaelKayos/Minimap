@@ -40,7 +40,8 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
   function remembered(environmentPath: AbsolutePath): StoredLayout | undefined {
     try {
       const entry = asObject(appData.read(APP_FILES.layouts))[environmentPath]
-      return v.is(storedLayout, entry) ? entry : undefined
+      const read = v.safeParse(storedLayout, entry)
+      return read.success ? read.output : undefined
     } catch (error) {
       log.error('layouts.read', error)
       return undefined

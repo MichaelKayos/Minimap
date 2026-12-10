@@ -17,6 +17,7 @@ import {
   visibleEntries
 } from '@src/shared/workflow/write-plan'
 import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 /** Fixtures für das Anlegen eines Tickets: Namen, die es in `issues/` und `issues/assets` schon gibt, und was daraus folgt. */
 const numbering: Array<{ name: string; issues: string[]; assets: string[]; path: string }> = [
@@ -183,19 +184,19 @@ describe('linkedSessionSpec (sessions/54)', () => {
 
   it('ergänzt die Session in sessions: und lässt den Rest der Datei', () => {
     const spec = '---\ntitle: "Alpha"\nepic: "welt"\n---\n\n# Alpha\n\nText.\n'
-    expect(linkedSessionSpec(spec, alpha, 's-1', 'de')).toBe(
+    expect(linkedSessionSpec(spec, alpha, sid('s-1'), 'de')).toBe(
       '---\ntitle: "Alpha"\nepic: "welt"\nsessions: ["s-1"]\n---\n\n# Alpha\n\nText.\n'
     )
-    const twice = linkedSessionSpec(linkedSessionSpec(spec, alpha, 's-1', 'de')!, alpha, 's-2', 'de')
+    const twice = linkedSessionSpec(linkedSessionSpec(spec, alpha, sid('s-1'), 'de')!, alpha, sid('s-2'), 'de')
     expect(twice).toContain('sessions: ["s-1","s-2"]')
   })
 
   it('ändert nichts, wenn die Session schon dort steht', () => {
-    expect(linkedSessionSpec('---\nsessions: ["s-1"]\n---\n# Alpha\n', alpha, 's-1', 'de')).toBeUndefined()
+    expect(linkedSessionSpec('---\nsessions: ["s-1"]\n---\n# Alpha\n', alpha, sid('s-1'), 'de')).toBeUndefined()
   })
 
   it('legt ohne Datei eine spec.md mit Titel, Beschreibung und der Session an', () => {
-    const created = linkedSessionSpec(undefined, alpha, 's-1', 'de')!
+    const created = linkedSessionSpec(undefined, alpha, sid('s-1'), 'de')!
     expect(created).toContain('title: "Alpha"')
     expect(created).toContain('description: "Kurz."')
     expect(created).toContain('sessions: ["s-1"]')
@@ -206,12 +207,12 @@ describe('linkedSessionSpec (sessions/54)', () => {
 describe('unlinkedSessionSpec (sessions/55)', () => {
   it('nimmt die IDs aus sessions: und lässt den Rest; die letzte nimmt die Zeile mit', () => {
     const spec = '---\ntitle: "Alpha"\nsessions: ["s-1","alt"]\n---\n\n# Alpha\n'
-    expect(unlinkedSessionSpec(spec, ['s-1'])).toBe('---\ntitle: "Alpha"\nsessions: ["alt"]\n---\n\n# Alpha\n')
-    expect(unlinkedSessionSpec(spec, ['neu', 's-1', 'alt'])).toBe('---\ntitle: "Alpha"\n---\n\n# Alpha\n')
+    expect(unlinkedSessionSpec(spec, sids('s-1'))).toBe('---\ntitle: "Alpha"\nsessions: ["alt"]\n---\n\n# Alpha\n')
+    expect(unlinkedSessionSpec(spec, sids('neu', 's-1', 'alt'))).toBe('---\ntitle: "Alpha"\n---\n\n# Alpha\n')
   })
 
   it('ändert nichts ohne Datei oder ohne die IDs', () => {
-    expect(unlinkedSessionSpec(undefined, ['s-1'])).toBeUndefined()
-    expect(unlinkedSessionSpec('---\nsessions: ["s-2"]\n---\n# Alpha\n', ['s-1'])).toBeUndefined()
+    expect(unlinkedSessionSpec(undefined, sids('s-1'))).toBeUndefined()
+    expect(unlinkedSessionSpec('---\nsessions: ["s-2"]\n---\n# Alpha\n', sids('s-1'))).toBeUndefined()
   })
 })

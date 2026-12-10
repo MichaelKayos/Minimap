@@ -2,7 +2,7 @@
  * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { Failed, failureOf } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -34,7 +34,7 @@ export interface NewSessionDependencies {
   /** Prüft den Startordner. */
   files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
-  sessionIdOf(attachId: string): Promise<string | undefined>
+  sessionIdOf(attachId: string): Promise<SessionId | undefined>
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Start läuft,
    * warten Anhängen in seiner Umgebung; danach ist die neue Session seinem Fenster
@@ -115,7 +115,7 @@ async function start(
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined
-): Promise<{ sessionId: string; attachId: AttachId }> {
+): Promise<{ sessionId: SessionId; attachId: AttachId }> {
   const { platform, cli, data, files, sessionIdOf } = dependencies
   const cwd = await resolveFolder(files, environmentPath, input.folder)
   if (!cwd) {

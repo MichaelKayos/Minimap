@@ -8,7 +8,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
-import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
+import { hasId, rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
@@ -18,13 +18,14 @@ import NewSessionCard from './NewSessionCard.vue'
 import OverviewTop from './OverviewTop.vue'
 import RasterNotice from '../frame/RasterNotice.vue'
 import SessionTile from './SessionTile.vue'
+import type { SessionId } from '../../../../shared/brands'
 
 defineProps<{ hidden: boolean }>()
 const emit = defineEmits<{
   /** „Anordnung öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
   openLayout: []
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
-  slot: [sessionId: string, element: HTMLElement | undefined]
+  slot: [sessionId: SessionId, element: HTMLElement | undefined]
 }>()
 
 const store = useSessionsStore()
@@ -72,9 +73,8 @@ function moveInRaster(event: KeyboardEvent): void {
 }
 
 function openTile(tile: RasterTile): void {
-  const action = tileAction(tile)
-  if (action === 'starting') newSessions.showStarting()
-  else if (action === 'show') terminals.show(tile.session.id)
+  if (!hasId(tile.session)) newSessions.showStarting()
+  else if (tileAction(tile) === 'show') terminals.show(tile.session.id)
   else void terminals.openSession(tile.session)
 }
 
@@ -128,7 +128,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 defineExpose({
   restoreFocus,
   /** Die Sessions der Kacheln in der Reihenfolge des Rasters, für „Gehe zu“. */
-  tileSessions: () => tiles.value.map(({ session }) => session)
+  tileSessions: () => tiles.value.flatMap(({ session }) => (hasId(session) ? [session] : []))
 })
 </script>
 

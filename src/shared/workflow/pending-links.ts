@@ -6,6 +6,7 @@
  * nur die Erinnerung, es noch einmal zu versuchen.
  */
 import type { PendingLink } from '../contract/workflow'
+import type { SessionId } from '../brands'
 
 /** So viele hält die App je Umgebung höchstens; die ältesten fallen weg. */
 const MAX_PENDING_LINKS = 100
@@ -30,7 +31,7 @@ export function rememberLink(environmentPath: string, link: PendingLink): Pendin
   return pendingLinks(environmentPath)
 }
 
-export function forgetLink(environmentPath: string, sessionId: string): PendingLink[] {
+export function forgetLink(environmentPath: string, sessionId: SessionId): PendingLink[] {
   const links = byEnvironment.get(environmentPath)
   links?.delete(sessionId)
   if (links && !links.size) byEnvironment.delete(environmentPath)

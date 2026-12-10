@@ -6,6 +6,7 @@
  */
 import { isOpenWork } from '../../../shared/workflow/board'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
+import type { SessionId } from '../../../shared/brands'
 
 interface LinkGroup {
   feature: Feature
@@ -30,7 +31,7 @@ export function matchesTicket(ticket: Pick<Ticket, 'number' | 'title'>, words: s
 export function linkGroups(
   features: readonly Feature[],
   tickets: readonly Ticket[],
-  sessionId: string,
+  sessionId: SessionId,
   query: string
 ): LinkGroup[] {
   const words = query.trim().toLowerCase()

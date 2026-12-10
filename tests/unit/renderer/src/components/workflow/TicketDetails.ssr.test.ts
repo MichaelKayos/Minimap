@@ -10,6 +10,7 @@ import { renderHtml } from '../render.testutil'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
 import { entryPath } from '@src/shared/brands'
+import { sids } from '@tests/fakes/session-id'
 
 const titles = {
   inbox: 'Eingang',
@@ -193,7 +194,7 @@ describe('TicketDetails: Abhängigkeiten und Sessions', () => {
       title: 'Meine Session'
     } as Session
     useSessionsStore().sessions = [session]
-    html = await render([ticket('01', { sessions: ['frei', 'weg-1234567890'] })])
+    html = await render([ticket('01', { sessions: sids('frei', 'weg-1234567890') })])
     expect(html).toContain('<ul class="plain sessions">')
     expect(html).toContain('<button type="button" class="text-button session">')
     expect(html).toContain(`<span class="muted">${t.value.workflow.ticket.unknownSession('weg-1234567890')}</span>`)

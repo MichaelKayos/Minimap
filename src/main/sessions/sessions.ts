@@ -1,5 +1,5 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
@@ -47,16 +47,16 @@ interface SessionSources {
   /** Ein Fenster der App bekommt den Fokus. Die Abfrage des Status läuft dann sofort (sessions/47). */
   onFocus(listener: () => void): Disposable
   /** Hat die App ein Terminal der Session offen? (`terminals.ts`) */
-  isAttached(sessionId: string): boolean
+  isAttached(sessionId: SessionId): boolean
   /**
    * Ein Terminal geht auf oder zu (`onAttachmentsChanged` in `terminals.ts`); hat
    * sich sein `attach` von selbst beendet, kommt die ID mit. Der Abbau meldet ab.
    */
-  onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable
+  onAttachmentsChanged(listener: (exitedId?: SessionId) => void): Disposable
   /** Die Session läuft nach `/clear` unter der neuen ID `movedTo` (`clearedTerminal` in `terminals.ts`, terminal/32). */
-  sessionCleared(sessionId: string, movedTo: string): void
+  sessionCleared(sessionId: SessionId, movedTo: SessionId): void
   /** Hält die App die Session gerade an? (`stop.ts`) */
-  isStopping(sessionId: string): boolean
+  isStopping(sessionId: SessionId): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: AbsolutePath }[]
   log: Pick<Logger, 'error' | 'info'>
@@ -170,39 +170,42 @@ export function createSessions({
     return activity
   }
 
-  function listedNow(sessionId: string): Promise<ListedNow | undefined> {
+  function listedNow(sessionId: SessionId): Promise<ListedNow | undefined> {
     return watchedActivity().listedNow(sessionId)
   }
 
-  function listedAfresh(sessionId: string): Promise<ListedNow | undefined> {
+  function listedAfresh(sessionId: SessionId): Promise<ListedNow | undefined> {
     return watchedActivity().listedAfresh(sessionId)
   }
 
-  function whereabouts(sessionId: string): Promise<Whereabouts> {
+  function whereabouts(sessionId: SessionId): Promise<Whereabouts> {
     return watchedActivity().whereabouts(sessionId)
   }
 
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  async function cwdInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<AbsolutePath | undefined> {
+  async function cwdInEnvironment(
+    environmentPath: AbsolutePath,
+    sessionId: SessionId
+  ): Promise<AbsolutePath | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
     return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
-  async function continuationOf(sessionId: string): Promise<string | undefined> {
+  async function continuationOf(sessionId: SessionId): Promise<SessionId | undefined> {
     return (await (await watchedTranscripts()).summaryOf(sessionId)).continuedIn
   }
 
-  function sessionIdOfAttachId(attachId: string): Promise<string | undefined> {
+  function sessionIdOfAttachId(attachId: string): Promise<SessionId | undefined> {
     return watchedActivity().sessionIdOf(attachId)
   }
 
-  function forgetLocation(sessionId: string): void {
+  function forgetLocation(sessionId: SessionId): void {
     watchedActivity().forgetLocation(sessionId)
   }
 
-  async function sessionHistory(sessionId: string): Promise<HistoryEntry[]> {
+  async function sessionHistory(sessionId: SessionId): Promise<HistoryEntry[]> {
     return (await watchedTranscripts()).historyOf(sessionId)
   }
 
@@ -227,7 +230,7 @@ export function createSessions({
    * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
    * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
    */
-  async function sessionInEnvironment(environmentPath: AbsolutePath, sessionId: string): Promise<boolean> {
+  async function sessionInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<boolean> {
     const liveActivity = watchedActivity()
     return (
       isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||

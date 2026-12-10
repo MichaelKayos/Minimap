@@ -13,6 +13,7 @@ import FileSearch from '@src/renderer/src/components/search/FileSearch.vue'
 import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
 import ConfirmDialog from '@src/renderer/src/components/dialogs/ConfirmDialog.vue'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@src/renderer/src/preview/renderer', () => ({
   createRenderer: () => ({ render: () => undefined, close: () => undefined })
@@ -54,7 +55,7 @@ function mountLayer(kind: Kind | 'Leseansicht'): Layer {
   if (kind === 'Leseansicht') {
     const view = mountWithApp(ReadingView, {
       ...options,
-      props: { sessionId: 's1', sessions: [session({ id: 's1' })] },
+      props: { sessionId: sid('s1'), sessions: [session({ id: 's1' })] },
       stubs: { SessionHeader: true, SubagentStrip: true }
     })
     pinia = view.pinia

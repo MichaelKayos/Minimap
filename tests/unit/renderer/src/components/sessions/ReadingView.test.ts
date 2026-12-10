@@ -7,6 +7,7 @@ import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import QuitQuestionDialog from '@src/renderer/src/components/dialogs/QuitQuestionDialog.vue'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
+import { sid } from '@tests/fakes/session-id'
 
 // Der Arbeits-Thread stellt Markdown dar; hier antwortet er nur auf Wunsch, mit dem Text in <em>.
 const worker = vi.hoisted(() => ({ on: false }))
@@ -32,7 +33,7 @@ const history: HistoryEntry[] = [
 
 async function open(entries: HistoryEntry[] | Error, props: Record<string, unknown> = {}, fields = {}) {
   const mounted = mountWithApp(ReadingView, {
-    props: { sessionId: 's1', sessions: [session({ id: 's1', ...fields })], ...props },
+    props: { sessionId: sid('s1'), sessions: [session({ id: 's1', ...fields })], ...props },
     api: {
       sessions: {
         history: entries instanceof Error ? vi.fn().mockRejectedValue(entries) : vi.fn().mockResolvedValue(entries)
@@ -73,7 +74,7 @@ describe('ReadingView', () => {
 
   it('zeigt vor der Antwort „Verlauf wird geladen …“', () => {
     const mounted = mountWithApp(ReadingView, {
-      props: { sessionId: 's1', sessions: [session({ id: 's1' })] },
+      props: { sessionId: sid('s1'), sessions: [session({ id: 's1' })] },
       api: { sessions: { history: () => new Promise(() => undefined) } },
       stubs: { SessionHeader: true, SubagentStrip: true }
     })
@@ -161,7 +162,7 @@ describe('ReadingView', () => {
 
     it('zeigt, warum sich die Session nicht fortsetzen ließ', async () => {
       const { wrapper, pinia } = await open(history)
-      useTerminalsStore(pinia).resumeFailures.set('s1', { kind: 'cli-failed', message: 'Kein Platz' })
+      useTerminalsStore(pinia).resumeFailures.set(sid('s1'), { kind: 'cli-failed', message: 'Kein Platz' })
       await flushPromises()
       expect(wrapper.get('p.banner[role="alert"]').text()).toBe('Fortsetzen nicht möglich: Kein Platz')
     })

@@ -12,6 +12,7 @@ import { asObject } from '../../shared/util/as-object'
 import { matchStarts, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { TranscriptIndex } from '../ports/claude-data'
+import { sessionIdFrom } from '../../shared/brands'
 
 /** So viele Paare bleiben gespeichert. Die ältesten fallen weg. */
 const STARTED_FROM_KEPT = 2000
@@ -35,7 +36,8 @@ export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT):
       const loaded: StartedFromPairs = {}
       try {
         for (const [child, parent] of Object.entries(asObject(data.read(APP_FILES.startedFrom)))) {
-          if (typeof parent === 'string') loaded[child] = parent
+          const parentId = sessionIdFrom(parent)
+          if (parentId) loaded[child] = parentId
         }
       } catch {
         return undefined

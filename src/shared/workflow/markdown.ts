@@ -7,7 +7,7 @@
  */
 import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
-import type { Criterion, Ticket, TicketSection } from './model'
+import { sessionIdsIn, type Criterion, type Feature, type Ticket, type TicketSection } from './model'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
@@ -309,7 +309,7 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
         : readList(blockedByField).map((value) => blockerId(value) ?? pad(value.replace(/^#/, ''))),
     criteria: criteriaOf(body),
     references: [...new Set(readList(frontmatterField(frontmatter, 'references')))],
-    sessions: [...new Set(readList(frontmatterField(frontmatter, 'sessions')))],
+    sessions: sessionIdsIn(readList(frontmatterField(frontmatter, 'sessions'))),
     archivedFrom: field('archived_from'),
     resolvedFrom: field('resolved_from'),
     sunsetFrom: field('sunset_from'),
@@ -326,7 +326,7 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
 export function featureInfo(
   id: string,
   spec: string | undefined
-): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string; sessions: string[] } {
+): Pick<Feature, 'title' | 'description' | 'sunset' | 'sunsetReason' | 'epic' | 'sessions'> {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -337,7 +337,7 @@ export function featureInfo(
   // Das Epic steht nur im Frontmatter (workflow-board/48).
   const epic = fieldText(frontmatter, 'epic').trim()
   // Sessions am Feature selbst (sessions/54), wie `sessions:` im Ticket.
-  const sessions = [...new Set(readList(frontmatterField(frontmatter, 'sessions')))]
+  const sessions = sessionIdsIn(readList(frontmatterField(frontmatter, 'sessions')))
   return { title: title || fallback, description, sunset, sunsetReason, epic, sessions }
 }
 

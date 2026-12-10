@@ -2,6 +2,7 @@
 import { splitBlockerId, statusLineWord } from './markdown'
 import { sessionRank, unknownRank, type Session, type SessionStatus } from '../session'
 import type { Feature, Ticket, WorkflowConfig } from './model'
+import type { SessionId } from '../brands'
 
 export const isClosed = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'resolved'
 export const isArchived = (ticket: Pick<Ticket, 'status'>): boolean => ticket.status === 'archived'
@@ -393,7 +394,7 @@ export function matchesFeature(feature: Feature, query: string): boolean {
 }
 
 /** Das Ticket, mit dem eine Session verknüpft ist. */
-export function ticketOfSession(tickets: readonly Ticket[], sessionId: string): Ticket | undefined {
+export function ticketOfSession(tickets: readonly Ticket[], sessionId: SessionId): Ticket | undefined {
   return tickets.find(({ sessions }) => sessions.includes(sessionId))
 }
 

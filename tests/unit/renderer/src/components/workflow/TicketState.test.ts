@@ -11,6 +11,7 @@ import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { openBoard, standardTickets, template, ticket } from './workflow-fixture'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
+import { sids } from '@tests/fakes/session-id'
 
 const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 
@@ -69,7 +70,7 @@ describe('TicketState', () => {
   })
 
   it('eine Session, die dich braucht: ihr Zustand und Öffnen statt Start', async () => {
-    const linked = ticket('05', { sessions: ['s1'] })
+    const linked = ticket('05', { sessions: sids('s1') })
     useSessionsStore().sessions = [session({ id: 's1', status: 'needs-you', location: 'app' })]
     const { wrapper } = await mountState(linked)
     expect(wrapper.find('.state.session').exists()).toBe(true)

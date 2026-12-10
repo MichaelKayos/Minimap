@@ -1,9 +1,10 @@
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, type SessionId } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalScreen } from '@src/shared/terminal'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
 import { useLanguage } from '@src/shared/i18n/current'
 import { renameSession, type RenameDependencies } from '@src/main/rename'
+import { sid, sids } from '@tests/fakes/session-id'
 
 const line = '─'.repeat(60)
 
@@ -37,20 +38,20 @@ function fakeTerminal(label = 'Alt') {
 interface Setup {
   /** Nach der ID, was `claude agents --json` sagt. */
   listed?: Record<string, ListedNow>
-  continuedIn?: Record<string, string>
+  continuedIn?: Record<string, SessionId>
   terminal?: ReturnType<typeof fakeTerminal>
-  sessions?: { id: string; cwd: string; replaces?: string[] }[]
+  sessions?: { id: SessionId; cwd: string; replaces?: SessionId[] }[]
 }
 
 function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}) {
   /** Wie der Zugang in `terminals.ts`: je Session ein Umbenennen. */
-  const renaming = new Set<string>()
+  const renaming = new Set<SessionId>()
   return {
-    beginRename: (sessionId: string) => !renaming.has(sessionId) && !!renaming.add(sessionId),
-    endRename: (sessionId: string) => void renaming.delete(sessionId),
-    sessionsOf: vi.fn(async () => sessions ?? [{ id: 'eins', cwd: '/projekt/unter' }]),
-    listedAfresh: vi.fn(async (id: string): Promise<ListedNow | undefined> => listed[id]),
-    continuationOf: vi.fn(async (id: string) => continuedIn[id]),
+    beginRename: (sessionId: SessionId) => !renaming.has(sessionId) && !!renaming.add(sessionId),
+    endRename: (sessionId: SessionId) => void renaming.delete(sessionId),
+    sessionsOf: vi.fn(async () => sessions ?? [{ id: sid('eins'), cwd: '/projekt/unter' }]),
+    listedAfresh: vi.fn(async (id: SessionId): Promise<ListedNow | undefined> => listed[id]),
+    continuationOf: vi.fn(async (id: SessionId) => continuedIn[id]),
     isChanging: vi.fn(() => false),
     terminalOf: vi.fn(() => terminal),
     writeTitle: vi.fn(async () => {}),
@@ -60,7 +61,7 @@ function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}
 }
 
 const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') =>
-  renameSession(deps, absolutePath('/projekt'), id, name)
+  renameSession(deps, absolutePath('/projekt'), sid(id), name)
 
 const free: ListedNow = { location: 'background', status: 'free', name: 'Alt' }
 const notFree = { ok: false, failure: { kind: 'busy', message: 'Geht, sobald die Session frei ist.' } }
@@ -237,7 +238,7 @@ describe('Umbenennen einer Session, die nirgends läuft', () => {
   it('schreibt nicht, wenn sie unter einer neuen ID läuft', async () => {
     const deps = setup({
       listed: { zwei: { location: 'background' } },
-      continuedIn: { eins: 'zwei' }
+      continuedIn: { eins: sid('zwei') }
     })
     expect((await rename(deps)).ok).toBe(false)
     expect(deps.writeTitle).not.toHaveBeenCalled()
@@ -245,7 +246,7 @@ describe('Umbenennen einer Session, die nirgends läuft', () => {
 
   // Nach `/bg` und Ende kann die Oberfläche noch die frühere ID nennen.
   it('benennt die Session unter ihrer heutigen ID um', async () => {
-    const deps = setup({ sessions: [{ id: 'zwei', cwd: '/projekt', replaces: ['eins'] }] })
+    const deps = setup({ sessions: [{ id: sid('zwei'), cwd: '/projekt', replaces: sids('eins') }] })
     await rename(deps)
     expect(deps.writeTitle).toHaveBeenCalledExactlyOnceWith('zwei', 'Neu', '/projekt')
     expect(deps.listedAfresh).toHaveBeenCalledWith('zwei')

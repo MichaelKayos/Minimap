@@ -27,6 +27,7 @@ import { followStarts, readDerivedFrom, type DerivedFrom } from './started-sessi
 import type { StartedSession } from '../../ports/claude-data'
 import { RecentCache } from '../../../shared/environment/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
+import { sessionIdFrom, type SessionId } from '../../../shared/brands'
 
 interface SubagentFile {
   /** Der jüngste Stand, der sich lesen ließ, und welcher Lesevorgang ihn brachte. */
@@ -45,25 +46,25 @@ interface StartedSubagent {
 
 interface SessionFile {
   kind: 'transcript' | 'subagent' | 'archive-mark'
-  sessionId: string
+  sessionId: SessionId
 }
 
 /** `parts` ist der Pfad ab `projects/`, in Teile zerlegt. */
 function sessionFileOf(parts: string[]): SessionFile | undefined {
   const [, second = '', third, name = ''] = parts
   // <Projekt>/<Session>.jsonl
-  if (parts.length === 2 && second.endsWith('.jsonl')) {
-    return { kind: 'transcript', sessionId: basename(second, '.jsonl') }
-  }
+  if (parts.length === 2 && second.endsWith('.jsonl')) return fileOf('transcript', basename(second, '.jsonl'))
   // <Projekt>/<Session>/archived.json
-  if (parts.length === 3 && third === 'archived.json') {
-    return { kind: 'archive-mark', sessionId: second }
-  }
+  if (parts.length === 3 && third === 'archived.json') return fileOf('archive-mark', second)
   // <Projekt>/<Session>/subagents/agent-<ID>.meta.json
-  if (parts.length === 4 && third === 'subagents' && isSubagentMetaName(name)) {
-    return { kind: 'subagent', sessionId: second }
-  }
+  if (parts.length === 4 && third === 'subagents' && isSubagentMetaName(name)) return fileOf('subagent', second)
   return undefined
+}
+
+/** Der Name aus dem Pfad wird zur ID, wenn er eine ist. */
+function fileOf(kind: SessionFile['kind'], name: string): SessionFile | undefined {
+  const sessionId = sessionIdFrom(name)
+  return sessionId === undefined ? undefined : { kind, sessionId }
 }
 
 /** Dieselbe Datei, nur länger: Es wurde angehängt. */
@@ -103,7 +104,7 @@ export async function watchTranscripts(
   watcher: FileWatcher
 ): Promise<TranscriptIndex> {
   /** Pfad des Transkripts, nach der ID der Session. */
-  const files = new Map<string, string>()
+  const files = new Map<SessionId, string>()
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
@@ -159,7 +160,7 @@ export async function watchTranscripts(
     origins.delete(file)
   }
 
-  function updateTranscript(sessionId: string, file: string, stats: WatchedStats | undefined): TranscriptChange {
+  function updateTranscript(sessionId: SessionId, file: string, stats: WatchedStats | undefined): TranscriptChange {
     const previous = fileStats.get(file)
     const appended = !!previous && !!stats && files.get(sessionId) === file && grew(previous, stats)
     forgetRead(file)
@@ -170,7 +171,7 @@ export async function watchTranscripts(
     return appended ? 'append' : 'metadata'
   }
 
-  function removeTranscript(sessionId: string, file: string): TranscriptChange {
+  function removeTranscript(sessionId: SessionId, file: string): TranscriptChange {
     forgetRead(file)
     forgetStarts(file)
     endingReaders.delete(file)
@@ -179,7 +180,7 @@ export async function watchTranscripts(
     return 'metadata'
   }
 
-  function updateSubagent(sessionId: string, file: string, removed: boolean): TranscriptChange | false {
+  function updateSubagent(sessionId: SessionId, file: string, removed: boolean): TranscriptChange | false {
     const known = subagents.get(sessionId) ?? new Map<string, SubagentFile>()
     if (removed) return known.delete(file) ? 'subagents' : false
     const entry = known.get(file) ?? {}

@@ -13,20 +13,21 @@ import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import type { StopSessionResult } from '../../shared/session'
 import type { Terminals } from '../terminal'
+import type { SessionId } from '../../shared/brands'
 
 export interface StopDependencies {
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'stop'>
   /** Fragt dafür neu ab. `undefined`: Die Session läuft nicht. */
-  listedNow(sessionId: string): Promise<ListedNow | undefined>
+  listedNow(sessionId: SessionId): Promise<ListedNow | undefined>
   /** Beginnt die Abfrage erst jetzt, auch wenn gerade eine ältere läuft. */
-  listedAfresh(sessionId: string): Promise<ListedNow | undefined>
+  listedAfresh(sessionId: SessionId): Promise<ListedNow | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
-  continuationOf(sessionId: string): Promise<string | undefined>
+  continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
   /** Meldet jedem Fenster den neuen Stand und wartet, bis er abgeschickt ist. */
   pushNow(): Promise<void>
   /** Der Ort gilt erst wieder nach einer neuen Abfrage. */
-  forgetLocation(sessionId: string): void
+  forgetLocation(sessionId: SessionId): void
   schedulePush(): void
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Beenden
@@ -42,12 +43,12 @@ export interface StopDependencies {
  */
 export async function runningOf(
   { listedNow, listedAfresh, continuationOf }: StopDependencies,
-  sessionId: string,
+  sessionId: SessionId,
   fresh = false
-): Promise<(ListedNow & { id: string }) | undefined> {
+): Promise<(ListedNow & { id: SessionId }) | undefined> {
   const list = fresh ? listedAfresh : listedNow
-  const seen = new Set<string>()
-  let current: string | undefined = sessionId
+  const seen = new Set<SessionId>()
+  let current: SessionId | undefined = sessionId
   while (current && !seen.has(current)) {
     seen.add(current)
     const listed = await list(current)
@@ -65,7 +66,7 @@ export async function runningOf(
  */
 export function stopRunning(
   deps: StopDependencies,
-  sessionId: string,
+  sessionId: SessionId,
   progress: (phase: StopPhase) => void = () => {},
   justChecked?: ListedNow
 ): Promise<StopSessionResult> {
@@ -80,7 +81,7 @@ export function stopRunning(
 
 async function halt(
   deps: StopDependencies,
-  sessionId: string,
+  sessionId: SessionId,
   progress: (phase: StopPhase) => void,
   justChecked: ListedNow | undefined
 ): Promise<StopSessionResult> {

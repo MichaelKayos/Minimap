@@ -2,7 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
-import { childEntry, ROOT_ENTRY, type EntryPath } from '../brands'
+import { childEntry, ROOT_ENTRY, sessionIdFrom, type EntryPath, type SessionId } from '../brands'
 import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
@@ -103,6 +103,14 @@ export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.jso
 /** Die Fassung des Formats von `.minimap/workflow.json`. */
 export const REPO_CONFIG_VERSION = 1
 
+/**
+ * Die Session-IDs aus `sessions:` im Frontmatter (technik/186): ohne Doppelte,
+ * als Marke über das Schema; was keine ID ist, fällt weg.
+ */
+export function sessionIdsIn(values: readonly string[]): SessionId[] {
+  return [...new Set(values.flatMap((value) => sessionIdFrom(value) ?? []))]
+}
+
 /** Die Konfiguration einer Umgebung und woher sie kommt. */
 export interface WorkflowConfigState {
   config: WorkflowConfig
@@ -148,7 +156,8 @@ export interface Ticket {
   blockedBy: string[]
   criteria: Criterion[]
   references: string[]
-  sessions: string[]
+  /** Die IDs aus `sessions:`, als Marke gelesen (`sessionIdsIn`). */
+  sessions: SessionId[]
   /** Die Statuszeile vor dem Archivieren (Frontmatter `archived_from`), sonst leer. */
   archivedFrom: string
   /** Die Statuszeile vor dem Schließen (Frontmatter `resolved_from`), für „Wieder öffnen“, sonst leer. */
@@ -188,7 +197,7 @@ export interface Feature {
    * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
    * `spec.md`, sessions/54), ohne Doppelte; leer ohne die Zeile.
    */
-  sessions: string[]
+  sessions: SessionId[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }
@@ -225,12 +234,12 @@ export type TicketChange =
   /** Referenzen als Änderung, nicht als ganze Liste: Was andere ergänzt haben, bleibt. */
   | { kind: 'addReference'; path: string }
   | { kind: 'removeReference'; path: string }
-  | { kind: 'linkSession'; sessionId: string; stage?: string | undefined }
+  | { kind: 'linkSession'; sessionId: SessionId; stage?: string | undefined }
   /**
    * Löst eine Session vom Ticket (sessions/55), unter allen ihren IDs (heutige
    * und frühere). Die Spalte bleibt; wird die Liste leer, fällt das Feld weg.
    */
-  | { kind: 'unlinkSession'; sessionIds: string[] }
+  | { kind: 'unlinkSession'; sessionIds: SessionId[] }
   /**
    * Setzt den Status von Hand (workflow-board/43). Ein Kommentar hinter dem
    * Statuswort bleibt; `stage` entfällt, damit die Karte dem Status folgt.

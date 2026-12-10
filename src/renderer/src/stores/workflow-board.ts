@@ -32,11 +32,12 @@ import { useWorkflowSessionsStore } from './workflow-sessions'
 import { useWorkflowStateStore } from './workflow-state'
 import { useWorkflowTemplatesStore } from './workflow-templates'
 import { useWorkflowWritesStore } from './workflow-writes'
+import type { SessionId } from '../../../shared/brands'
 
 /** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
 export interface StartQuestion {
   path: string
-  sessionId: string
+  sessionId: SessionId
   /** Alt+Klick: „Trotzdem neue starten“ öffnet den Dialog „Neue Session“ statt gleich zu starten. */
   withOptions?: boolean | undefined
 }

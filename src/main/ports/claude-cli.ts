@@ -3,6 +3,7 @@
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
+import type { SessionId } from '../../shared/brands'
 
 // Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude/claude-cli.ts`.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
@@ -55,7 +56,7 @@ export interface ClaudeCli {
   listAgents(options?: { includeStopped?: boolean; onUnreadable?: (count: number) => void }): Promise<ListedAgent[]>
   startInBackground(input: StartInput, cwd: string): Promise<Backgrounded>
   /** `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet. */
-  resumeInBackground(sessionId: string, cwd: string): Promise<Backgrounded & { copy: boolean }>
+  resumeInBackground(sessionId: SessionId, cwd: string): Promise<Backgrounded & { copy: boolean }>
   stop(attachId: AttachId): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

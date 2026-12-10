@@ -5,7 +5,7 @@
  * wird nur der Titel, über das SDK.
  */
 import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
-import { absolutePath } from '../../../shared/brands'
+import { absolutePath, sessionIdFrom, type SessionId } from '../../../shared/brands'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { FileWatcher } from '../../ports/file-watcher'
@@ -35,8 +35,8 @@ interface ClaudeDataPlaces extends SettingsSources {
   desktopSessionsDirs(): string[]
 }
 
-/** Eine Session, wie das Agent SDK sie liefert, vielleicht ohne Arbeitsordner. */
-type ListedSession = Omit<LocatedSession, 'cwd'> & { cwd?: string | undefined }
+/** Eine Session, wie das Agent SDK sie liefert, vielleicht ohne Arbeitsordner; die ID noch ungeprüft. */
+type ListedSession = Omit<LocatedSession, 'cwd' | 'sessionId'> & { sessionId: string; cwd?: string | undefined }
 
 /** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
 interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSession'> {
@@ -55,11 +55,13 @@ const agentSdk: SessionStore = {
  * Nennt das SDK keinen Arbeitsordner, liest ihn die App aus dem Transkript.
  * Ohne ihn lässt sich die Session keiner Umgebung zuordnen und fällt weg.
  */
-async function located(all: ListedSession[], cwdOf: (sessionId: string) => Promise<string | undefined>) {
+async function located(all: ListedSession[], cwdOf: (sessionId: SessionId) => Promise<string | undefined>) {
   const found = await Promise.all(
     all.map(async (info) => {
-      const cwd = info.cwd || (await cwdOf(info.sessionId))
-      return cwd ? [{ ...info, cwd: absolutePath(cwd) }] : []
+      const sessionId = sessionIdFrom(info.sessionId)
+      if (sessionId === undefined) return []
+      const cwd = info.cwd || (await cwdOf(sessionId))
+      return cwd ? [{ ...info, sessionId, cwd: absolutePath(cwd) }] : []
     })
   )
   return found.flat()

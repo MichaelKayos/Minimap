@@ -5,6 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.vue'
+import { sid } from '@tests/fakes/session-id'
 
 const sessions = [
   session({ id: 'here', title: 'Hier offen', location: 'app', status: 'free' }),
@@ -17,7 +18,7 @@ function mountPicker(list = sessions) {
   const pinia = createPinia()
   void useViewStore(pinia).navigate({
     type: 'restore',
-    view: openView({ kind: 'session', id: 'here', reading: false })
+    view: openView({ kind: 'session', id: sid('here'), reading: false })
   })
   const drag = useDragStore(pinia)
   drag.openPicker()
