@@ -3,11 +3,15 @@
  * Über dem Session-Baum der Seitenleiste (SidePanel.vue), wie im Klick-Dummy: das
  * Raster und die Features, je mit ihrer Zahl. Am Ende jeder Zeile ein kleines Plus:
  * bei „Alle Sessions“ der Dialog „Neue Session“ mit Optionen, bei „Features“ die
- * Features mit dem Dialog „Neues Feature“ (EnvironmentView.vue).
+ * Features mit dem Dialog „Neues Feature“ (`use-sidebar-actions.ts`, app-rahmen/51).
  */
 import { computed } from 'vue'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
+import { isSimplePage } from '../../frame/pages'
+import { isFullscreen } from '../../frame/workspace-view'
+import { useViewStore } from '../../stores/view'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -16,19 +20,6 @@ import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 import { visibleFeatures } from '../../workflow/feature-list'
 
-defineProps<{
-  /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
-  place?: 'grid' | 'features' | undefined
-}>()
-const emit = defineEmits<{
-  'all-sessions': []
-  /** Das Plus neben „Alle Sessions“: der Dialog „Neue Session“ über dem Raster. */
-  'new-session-dialog': []
-  features: []
-  /** Das Plus neben „Features“. */
-  'new-feature': []
-}>()
-
 const t = useMessages()
 const sessions = useSessionsStore()
 const board = useWorkflowStateStore()
@@ -36,6 +27,14 @@ const boardSessions = useWorkflowSessionsStore()
 const navigation = useWorkflowNavigationStore()
 /** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
+const mainView = useViewStore()
+const actions = useSidebarActions()
+
+/** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
+const place = computed(() => {
+  if (isFullscreen(mainView) || isSimplePage(mainView.page)) return undefined
+  return mainView.workflowView ? 'features' : 'grid'
+})
 
 const sessionCount = computed(() => sessions.inRaster?.length)
 const featureCount = computed(() => visibleFeatures(board.features, navigation.showSunset).length)
@@ -49,7 +48,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         type="button"
         class="view-row"
         :aria-current="place === 'grid' ? 'page' : undefined"
-        @click="emit('all-sessions')"
+        @click="actions.allSessions()"
       >
         <span class="name">{{ t.sidebar.nav.allSessions }}</span>
         <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
@@ -60,7 +59,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
         :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'new-session-dialog')"
-        @click="emit('new-session-dialog')"
+        @click="actions.newSessionDialog()"
       >
         <AppIcon name="plus" />
       </button>
@@ -71,7 +70,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         class="view-row"
         :aria-current="place === 'features' ? 'page' : undefined"
         :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
-        @click="emit('features')"
+        @click="actions.features()"
       >
         <span class="name">{{ t.sidebar.nav.features }}</span>
         <span v-if="needsYou" class="count status-needs-you status-word">{{
@@ -84,7 +83,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         class="view-add add-feature"
         :aria-label="t.sidebar.nav.newFeature"
         :title="t.sidebar.nav.newFeature"
-        @click="emit('new-feature')"
+        @click="actions.newFeature()"
       >
         <AppIcon name="plus" />
       </button>

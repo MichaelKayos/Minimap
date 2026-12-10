@@ -6,16 +6,18 @@
  * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
- * Sessions“ und „Features“ (SidebarViews.vue).
+ * Sessions“ und „Features“ (SidebarViews.vue). Was Baum und Explorer auslösen,
+ * führt sie selbst aus (`use-sidebar-actions.ts`, app-rahmen/51).
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../../shared/contract/app'
-import type { Session } from '../../../../shared/session'
 import { appMenuKeys } from '../../../../shared/app-menu-commands'
 import { ariaKeys } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
+import { useDrawerStore } from '../../stores/drawer'
 import { useExplorerStore } from '../../stores/explorer'
 import { useSidebarStore } from '../../stores/sidebar'
 import AppIcon from '../ui/AppIcon.vue'
@@ -28,27 +30,13 @@ const props = defineProps<{
   environmentName: string
   environmentPath: string
   currentId?: string | undefined
-  narrow: boolean
-  /** Welche Übersicht der Hauptbereich zeigt, für `aria-current` der Einträge über dem Baum. */
-  place?: 'grid' | 'features' | undefined
-}>()
-const emit = defineEmits<{
-  'open-file': [path: string]
-  open: [session: Session]
-  'open-beside': [session: Session]
-  'open-ticket': [path: string]
-  'new-ticket-session': [path: string]
-  'new-session': []
-  'all-sessions': []
-  'new-session-dialog': []
-  features: []
-  /** Das Plus neben „Features“: dort den Dialog „Neues Feature“ öffnen. */
-  'new-feature': []
 }>()
 
 const t = useMessages()
 const explorer = useExplorerStore()
 const sidebar = useSidebarStore()
+const drawer = useDrawerStore()
+const actions = useSidebarActions()
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
 
@@ -93,7 +81,7 @@ function collapseAll(): void {
   else sessionTree.value?.collapseAll()
 }
 
-/** Strg+F (EnvironmentView.vue): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
+/** Strg+F (`use-sidebar-drawer.ts`): der Reiter „Sessions“ mit dem Fokus in seiner Suche. */
 async function searchSessions(): Promise<void> {
   await show('sessions')
   await nextTick()
@@ -142,7 +130,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       role="tabpanel"
       aria-labelledby="sidebar-tab-explorer"
     >
-      <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
+      <FileExplorer :environment-name="environmentName" @open-file="actions.openedFile">
         <template #beside-search>
           <button
             class="collapse"
@@ -166,11 +154,11 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       <SessionTree
         ref="sessionTree"
         :current-id="currentId"
-        @open="emit('open', $event)"
-        @open-beside="emit('open-beside', $event)"
-        @open-ticket="emit('open-ticket', $event)"
-        @new-ticket-session="emit('new-ticket-session', $event)"
-        @new-session="emit('new-session')"
+        @open="actions.open"
+        @open-beside="actions.openBeside"
+        @open-ticket="actions.openTicket"
+        @new-ticket-session="actions.newTicketSession"
+        @new-session="actions.newSession"
       >
         <template #beside-search>
           <button
@@ -184,18 +172,12 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           </button>
         </template>
         <template #above-tree>
-          <SidebarViews
-            :place="place"
-            @all-sessions="emit('all-sessions')"
-            @new-session-dialog="emit('new-session-dialog')"
-            @features="emit('features')"
-            @new-feature="emit('new-feature')"
-          />
+          <SidebarViews />
         </template>
       </SessionTree>
     </div>
     <SidebarResizer
-      v-if="!narrow"
+      v-if="!drawer.narrow"
       :label="t.sidebar.resizer.label"
       :title="t.sidebar.resizer.title"
       :value-text="t.sidebar.resizer.value"

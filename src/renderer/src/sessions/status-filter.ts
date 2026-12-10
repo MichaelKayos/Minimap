@@ -3,7 +3,7 @@
  * Sessions; ein Klick zeigt nur Sessions mit diesem Status, ein zweiter wieder
  * alle. Ausgeblendete Kacheln bleiben im Raster, damit ihre Terminals angehängt
  * bleiben. Der Filter gilt je Fenster. Reine Funktionen; der Zustand steht in
- * `composables/use-status-filter.ts`, Fokus und DOM bleiben in `EnvironmentView.vue`.
+ * `composables/use-status-filter.ts`, Fokus und DOM bleiben in `components/sessions/SessionOverview.vue`.
  */
 import { sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
 import { m } from '../composables/use-i18n'

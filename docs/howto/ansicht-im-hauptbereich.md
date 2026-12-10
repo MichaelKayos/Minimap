@@ -9,14 +9,14 @@ Vorhandene Stelle als Vorbild: die Liste „Archiv“ (`{ kind: 'archive' }`, Ko
 1. `src/renderer/src/frame/pages.ts`: der Name in `simplePages`. Damit gibt es die Ansicht `{ kind: '…' }` (`View`), das Ereignis `{ type: 'page', kind }` (`ViewEvent`) und `page` im Store. Braucht die Seite eine Bedingung, wann Zurück und Vor sie noch zeigen dürfen (wie das Board): ein Eintrag in `resolvers` derselben Datei.
 2. `src/renderer/src/components/frame/MainPages.vue`: die Komponente in der Tabelle `components`. Die Überschrift `h1` bekommt beim Erscheinen den Fokus, das Ereignis `back` führt zurück ins Raster; beides macht `MainPages.vue` für jede Seite ohne Angaben.
 3. Komponente der Seite, etwa `src/renderer/src/components/sessions/ArchiveList.vue`; Überschrift als `h1`, Ereignis `back`.
-4. Auslöser: ein Knopf, der `{ type: 'page', kind }` an `navigate` gibt; im Raster über das Ereignis `list` von `src/renderer/src/components/sessions/OverviewTop.vue`, das `EnvironmentView.vue` schon weiterreicht.
+4. Auslöser: ein Knopf, der `{ type: 'page', kind }` an `navigate` gibt; im Raster über das Ereignis `list` von `src/renderer/src/components/sessions/OverviewTop.vue`, das `src/renderer/src/components/sessions/SessionOverview.vue` schon ausführt.
 5. Texte: `src/shared/i18n/de/environment.ts` und `src/shared/i18n/en/environment.ts` (Bereich passend wählen).
 
 `EnvironmentView.vue`, `stores/view.ts`, `frame/main-view.ts`, `frame/view-history.ts` und `composables/use-view-history.ts` bleiben unberührt.
 
 ## Mit Eintrag unter „Gehe zu“
 
-Zusätzlich das Rezept [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md), Weg „Gehe zu“: `src/shared/app-menu-commands.ts`, `src/shared/i18n/de/menu.ts`, `src/shared/i18n/en/menu.ts`, `src/renderer/src/frame/go-commands.ts`; eine neue Art von Plan führt `goTo` in `src/renderer/src/components/frame/EnvironmentView.vue` aus (app-rahmen/49).
+Zusätzlich das Rezept [Menübefehl mit Kürzel](menuebefehl-mit-kuerzel.md), Weg „Gehe zu“: `src/shared/app-menu-commands.ts`, `src/shared/i18n/de/menu.ts`, `src/shared/i18n/en/menu.ts`, `src/renderer/src/frame/go-commands.ts`; eine neue Art von Plan führt `goTo` in `src/renderer/src/composables/use-go-commands.ts` aus (app-rahmen/49, app-rahmen/51).
 
 ## Tests
 

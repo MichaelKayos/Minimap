@@ -17,6 +17,7 @@ import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-actions'
 import { settingDefaults } from '@src/shared/settings'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
@@ -467,35 +468,31 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   })
 
   it('„Alle Sessions“ führt aus den Features ins Raster, „Features“ in die Übersicht', async () => {
-    const { wrapper } = await view()
-    const panel = wrapper.findComponent(SidePanelStub)
-    panel.vm.$emit('features')
+    await view()
+    const actions = useSidebarActions()
+    actions.features()
     await flushPromises()
     expect(useViewStore().workflowView).toBe('features')
-    expect(panel.attributes('place')).toBe('features')
-    panel.vm.$emit('all-sessions')
+    await actions.allSessions()
     await flushPromises()
     expect(useViewStore().workflowView).toBeUndefined()
-    expect(panel.attributes('place')).toBe('grid')
   })
 
   it('das Plus neben „Features“ führt aus dem Raster in die Features und öffnet „Neues Feature“', async () => {
-    const { wrapper } = await view()
-    const panel = wrapper.findComponent(SidePanelStub)
+    await view()
     expect(useViewStore().workflowView).toBeUndefined()
-    panel.vm.$emit('new-feature')
+    useSidebarActions().newFeature()
     await flushPromises()
     expect(useViewStore().workflowView).toBe('features')
     expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {
-    const { wrapper } = await view()
+    await view()
     const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
-    const panel = wrapper.findComponent(SidePanelStub)
     useWorkflowNavigationStore().showFeatures()
     await flushPromises()
-    panel.vm.$emit('new-session-dialog')
+    await useSidebarActions().newSessionDialog()
     await flushPromises()
     expect(useViewStore().workflowView).toBeUndefined()
     expect(openDialog).toHaveBeenCalledExactlyOnceWith()
@@ -507,7 +504,7 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     useWorkflowNavigationStore().showFeatures()
     void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
-    wrapper.findComponent(SidePanelStub).vm.$emit('new-session-dialog')
+    await useSidebarActions().newSessionDialog()
     await flushPromises()
     expect(useViewStore().workflowView).toBeUndefined()
     expect(wrapper.find('workflow-view-stub').exists()).toBe(false)
