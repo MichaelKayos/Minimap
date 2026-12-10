@@ -750,7 +750,7 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 
 ## Stand nach Welle 2 (10. Dezember 2026)
 
-**Fertig, in der Prüfspalte:** technik/166, technik/168, technik/169, technik/170, technik/171, technik/172, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“).
+**Fertig, in der Prüfspalte:** technik/166, technik/168, technik/169, technik/170, technik/171, technik/172, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“). CI auf PR 20 (Stand `14c36de4`, mit den Commits, die parallel direkt auf PR 20 kamen) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48457965805), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48457965879) unter Windows und macOS.
 
 **In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von technik/168 (5 Dateien ohne Fake) und technik/172 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/38 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
 
