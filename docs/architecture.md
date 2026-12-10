@@ -66,7 +66,7 @@ Unter `components/` liegt kein TypeScript, nur `.vue` und ihr CSS. `assets/` (Sc
 | `search` | Suche nach Dateien und Ordnern (mit Worker) |
 | `preview` | Vorschau und Editor einer Datei: Markdown, Diagramme, Hervorhebung, Speichern |
 | `sessions` | Sessions: Liste, Baum, Raster und Kacheln, Status, Leseansicht, neue Session, Aufbau einer Session bis zum ersten Bild |
-| `terminal` | das Terminal einer Session (xterm): Tasten, Größe, Links, Einfügen, Aussehen |
+| `terminal` | das Terminal einer Session (xterm): Tasten, Größe, Links, Einfügen, Aussehen; dazu die Shell („Neues Terminal“, terminal/42): Kachel, Feld, Zustand als Wort |
 | `workflow` | das Board: Tickets, Features, Epics, Vorlagen, Einstellungen des Boards |
 | `setup` | „Projekt einrichten“ |
 | `start` | die Startseite: zuletzt geöffnete Umgebungen, Ordner wechseln |
@@ -87,6 +87,7 @@ Zwei Ordner für Komponenten haben keine reinen Module; für sie gilt Frage 2 ni
 
 - **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
 - **Zugang zu einer Session** (wer anhängen, fortsetzen, beenden, umbenennen darf, wer worauf wartet): `nextAccess` in `src/shared/sessions/session-access.ts` mit dem Lebenszyklus der Terminals im Zustand, Fälle in `fixtures/session-access/cases.json`; ausgeführt vom Objekt aus `createTerminals` (`src/main/terminal/terminals.ts`), das der Zusammenbau einmal baut (sessions/48). Regeln: `src/main/sessions/CLAUDE.md`.
+- **Shell** (Terminal ohne Claude, terminal/42–49, Plan `.scratch/terminal/specs/shell.md`): Vertrag `src/shared/contract/shell.ts`; im Hauptprozess derselbe Lebenszyklus wie die Terminals der Sessions (`createTerminals` in `src/main/terminal/terminals.ts`). Wann sie endet und was das Neuladen übersteht: `src/main/terminal/CLAUDE.md`; der Prozessbaum: ADR 0018. Im Feld ein eigener Inhalt (`{ kind: 'shell' }` in `src/renderer/src/frame/layout.ts`).
 - **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Den Wächter (`FileWatcher`) gibt es einmal, als `AppParts.watcher` (technik/167). Electron steht nur in `src/main/adapters/electron/` und `src/main/app/`: Fenster über `WindowHost`, Menüs über `MenuHost`, Bildschirme und Sprachen über `AppShell` (technik/169).
 - **Kontextmenü**: Einträge als Daten (`PopupEntry` in `src/main/ports/menu-host.ts`, etwa `entryMenuItems` in `src/main/explorer/entry-menu.ts`); `MenuHost.popup(page, einträge)` gibt die Kennung der Wahl, was sie tut, entscheidet die Funktion.
 - **Etwas beobachten und den Stand schicken**: `follow` (mit dem Wächter) oder `poll` (mit Nachsehen) aus `src/shared/util/follow.ts`, keine eigene Schleife; Rezept [Neues beobachtetes Ding](howto/beobachtetes-ding.md). Kein Zustand auf Modulebene im Hauptprozess außerhalb der Adapter: kein `let`, kein `new Map`/`new Set`/`new WindowPart`, kein Setter (`provide…`, `init…`). Was sich ein Teil merkt, steht in einer Fabrikfunktion (`createX`), die `compose` einmal aufruft und über `AppParts` oder Parameter weiterreicht (Muster `createTerminals`, `createLeave`, `createQuit`, `createBoard`); so teilen zwei Aufrufe von `compose` nichts.
