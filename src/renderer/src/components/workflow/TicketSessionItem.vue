@@ -10,7 +10,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ id: string; session?: Session | undefined }>()
 const terminals = useTerminalsStore()

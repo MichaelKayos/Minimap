@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { onWindowNotice } from '../../shell/window-notices'
+import { onWindowNotice } from '../../frame/window-notices'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { WindowNotice } from '../../../../shared/contract/app'
 import type { SessionOverviews } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { followValue } from '../../../../shared/contract/follow-value'
-import { latest } from '../../shell/latest'
-import { readableError, type ReadableError } from '../../shell/readable-error'
+import { latest } from '../../util/latest'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { useMessages } from '../../composables/use-i18n'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { shortcutsFor } from '../../menus/shortcuts'
 import {
   ariaShortcut,
   indexAfterForget,
@@ -22,10 +22,10 @@ import {
 } from '../../start/start-page'
 import { useStartReportStore } from '../../stores/start-report'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
 
 const environments = ref<RecentEnvironment[]>()

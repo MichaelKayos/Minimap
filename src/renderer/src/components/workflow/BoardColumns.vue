@@ -9,10 +9,17 @@ import { columnOf, type MoveRefusal } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BoardCard from './BoardCard.vue'
 import BoardStageDot from './BoardStageDot.vue'
-import { canDrop, canWorkOn, columnInfoText, dragRefusal, emptyColumnText, type BoardColumn } from './board-view'
+import {
+  canDrop,
+  canWorkOn,
+  columnInfoText,
+  dragRefusal,
+  emptyColumnText,
+  type BoardColumn
+} from '../../workflow/board-view'
 
 const props = defineProps<{ columns: BoardColumn[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()

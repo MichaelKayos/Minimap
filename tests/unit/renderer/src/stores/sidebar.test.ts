@@ -9,7 +9,7 @@ let api: FakeApi
 beforeEach(() => {
   api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('../../../../../src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
   beforeEach(() => {

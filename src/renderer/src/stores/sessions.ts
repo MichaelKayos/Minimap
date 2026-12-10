@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { followValue } from '../../../shared/contract/follow-value'
-import { rasterRank } from '../shell/raster-tiles'
-import { readableError, type ReadableError } from '../shell/readable-error'
+import { rasterRank } from '../sessions/raster-tiles'
+import { readableError, type ReadableError } from '../errors/readable-error'
 import { api } from '../app/api'
 
 /** Beendet: Sie läuft nirgends mehr und liegt im Button „Beendet“, nicht im Raster. */

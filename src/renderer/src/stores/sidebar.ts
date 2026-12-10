@@ -3,8 +3,8 @@ import { computed, ref } from 'vue'
 import { api } from '../app/api'
 import type { SidebarTab } from '../../../shared/contract/app'
 import { followValue } from '../../../shared/contract/follow-value'
-import { reportError } from '../shell/report-error'
-import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../shell/sidebar-width'
+import { reportError } from '../errors/report-error'
+import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../frame/sidebar-width'
 
 /** Wartezeit, bis Tastenschritte gespeichert werden. */
 const SAVE_DELAY_MS = 400

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Session } from '../../../../shared/session'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useNow } from '../../composables/use-now'
 import { titleOf } from '../../sessions/status'
 

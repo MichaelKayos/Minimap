@@ -1,5 +1,5 @@
 import type { Session, SessionStatus } from '../../../shared/session'
-import { isComplete, type Build } from '../start/start-steps'
+import { isComplete, type Build } from './start-steps'
 import { canOpen } from './session-facts'
 
 /** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */

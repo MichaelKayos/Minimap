@@ -5,7 +5,7 @@ import { resumeView } from '../../sessions/session-actions'
 import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 /** „Fortsetzen“. Es steht nur bei einer Session da, die nirgends läuft. */
 const props = defineProps<{ session?: Session | undefined }>()

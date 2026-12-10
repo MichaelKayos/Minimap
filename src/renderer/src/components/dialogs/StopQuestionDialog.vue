@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { StopQuestion } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from './ModalDialog.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 
 /**
  * Die Rückfrage vor dem Beenden einer Session, in der Oberfläche statt als

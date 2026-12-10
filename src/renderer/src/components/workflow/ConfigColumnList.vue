@@ -9,10 +9,10 @@ import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
 import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'
-import { setColumnColor, setColumnTitle, usedStagesOf } from './config-dialog'
-import { keepReason } from './config-form'
+import { setColumnColor, setColumnTitle, usedStagesOf } from '../../workflow/config-dialog'
+import { keepReason } from '../../workflow/config-form'
 
 const props = defineProps<{ config: WorkflowConfig }>()
 const emit = defineEmits<{ change: [config: WorkflowConfig] }>()

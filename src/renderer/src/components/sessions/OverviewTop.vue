@@ -8,7 +8,7 @@ import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 
 defineProps<{

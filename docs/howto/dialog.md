@@ -1,13 +1,13 @@
 # Dialog
 
-Jeder Dialog baut auf `src/renderer/src/components/dialogs/ModalDialog.vue` (technik/137, Commit 2d5b83e8): ein `<dialog>` in der obersten Ebene, angemeldet im Stapel der Overlays (`src/renderer/src/stores/overlays.ts`), sodass Esc nur das oberste schließt. Eigene Tasten am Fenster nur über `useWindowKey` (`src/renderer/src/composables/use-window-key.ts`).
+Jeder Dialog baut auf `src/renderer/src/components/ui/ModalDialog.vue` (technik/137, Commit 2d5b83e8): ein `<dialog>` in der obersten Ebene, angemeldet im Stapel der Overlays (`src/renderer/src/stores/overlays.ts`), sodass Esc nur das oberste schließt. Eigene Tasten am Fenster nur über `useWindowKey` (`src/renderer/src/composables/use-window-key.ts`).
 
 Beispiele: „Umbenennen“ (`src/renderer/src/components/dialogs/RenameDialog.vue`, offen über `renameId` im Store); „Projekt einrichten …“ mit Menüeintrag (Commit ed44c153, app-rahmen/22; heute `src/renderer/src/components/setup/ProjectSetup.vue`, offen über ein `ref` in der Komponente); Dateisuche mit Menü und Kürzel (`searchOpen` in `src/renderer/src/stores/dialogs.ts`).
 
 ## Dateien in dieser Reihenfolge
 
 1. Texte: `src/shared/i18n/de/sessionDialogs.ts` und `src/shared/i18n/en/sessionDialogs.ts` (oder der Bereich, zu dem der Dialog gehört). Titel, Knöpfe, Fehler.
-2. Komponente, etwa `src/renderer/src/components/dialogs/RenameDialog.vue`: `<ModalDialog @close="…">` mit Überschrift (`aria-labelledby`), Ereignis `close`. `busy` hält ihn offen, solange etwas läuft; `once` für eine Rückfrage. Logik, die sich ohne DOM prüfen lässt, in ein reines Modul daneben.
+2. Komponente, etwa `src/renderer/src/components/dialogs/RenameDialog.vue`: `<ModalDialog @close="…">` mit Überschrift (`aria-labelledby`), Ereignis `close`. `busy` hält ihn offen, solange etwas läuft; `once` für eine Rückfrage. Logik, die sich ohne DOM prüfen lässt, in ein reines Modul im Ordner des Bereichs (siehe Ordnerregel der Oberfläche in `docs/architecture.md`).
 3. Wer ihn öffnet, eins von beiden:
    - Andere Teile müssen wissen, ob er offen ist, oder er darf nicht über einem anderen aufgehen: Zustand und `open…`/`close…` in `src/renderer/src/stores/dialogs.ts`, mit der Sperre von Hand (Vorbild `openSearch`: `busy()` und `overlays.has(…)`). Eingebaut in `src/renderer/src/components/dialogs/EnvironmentDialogs.vue`.
    - Sonst: ein `ref` in der Komponente, die ihn zeigt (Vorbild `src/renderer/src/components/setup/ProjectSetup.vue`).

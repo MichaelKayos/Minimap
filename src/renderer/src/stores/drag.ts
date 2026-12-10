@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { primaryOf } from '../shell/main-view'
+import { primaryOf } from '../frame/main-view'
 import type { Side } from '../sessions/split-view'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'

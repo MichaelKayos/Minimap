@@ -8,7 +8,7 @@ import { ariaKeys, commandKeys } from '../../../../shared/commands'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useWorkflowStore } from '../../stores/workflow'
-import { canWorkOn } from './board-view'
+import { canWorkOn } from '../../workflow/board-view'
 
 const props = defineProps<{ ticket: Ticket }>()
 const workflow = useWorkflowStore()

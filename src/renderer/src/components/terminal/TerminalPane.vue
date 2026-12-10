@@ -12,7 +12,7 @@ import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
 import { m } from '../../composables/use-i18n'
-import { errorText } from '../../shell/readable-error'
+import { errorText } from '../../errors/readable-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
@@ -29,12 +29,12 @@ import {
   terminalKeysFor,
   type TerminalAction
 } from '../../terminal/terminal-keys'
-import { isComplete } from '../../start/start-steps'
+import { isComplete } from '../../sessions/start-steps'
 import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 
 /**
  * Das Terminal einer Session. Dasselbe Terminal zieht zwischen Kachel und

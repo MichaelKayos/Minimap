@@ -5,7 +5,7 @@ import type { Environment } from '../../../../../../src/shared/environment'
 import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
 import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
 import { useViewHistoryStore } from '../../../../../../src/renderer/src/stores/view-history'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
+import type { View } from '../../../../../../src/renderer/src/frame/view-history'
 import TitleBar from '../../../../../../src/renderer/src/components/frame/TitleBar.vue'
 
 const environment = { name: 'Nordlicht', path: 'C:/projekte/Nordlicht' } as Environment

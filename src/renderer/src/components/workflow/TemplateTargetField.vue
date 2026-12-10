@@ -9,7 +9,7 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
-import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from './template-tab'
+import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from '../../workflow/template-tab'
 
 const props = defineProps<{ target: string | undefined }>()
 /** Der Wert des Felds; `WORKFLOW_TARGET` heißt „wie in der Konfiguration“ (`withTarget`). */

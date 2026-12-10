@@ -11,7 +11,7 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWindowKey } from '../../composables/use-window-key'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BoardActions from './BoardActions.vue'
 import BoardColumns from './BoardColumns.vue'
 import BoardEmpty from './BoardEmpty.vue'
@@ -31,7 +31,7 @@ import {
   listRows,
   moveRefusalText,
   type Attention
-} from './board-view'
+} from '../../workflow/board-view'
 
 const workflow = useWorkflowStore()
 const t = useMessages()
