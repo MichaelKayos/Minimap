@@ -121,6 +121,7 @@ const driver: ConformanceDriver = {
         return { pty: port.spawn({ file, args, cwd: workDir, env, cols, rows }), rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       alive: (pid) => living.has(pid),
       helper: {
         passStartLimit: () => void vi.advanceTimersByTime(START_LIMIT_MS),

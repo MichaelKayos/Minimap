@@ -49,7 +49,7 @@ function counting() {
     platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
     // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
     pty: unixPty(log, node.spawn, {
-      processes: { list: () => Promise.resolve([]), signal: () => {} },
+      processes: { list: () => Promise.resolve([]), listNow: () => [], signal: () => {} },
       wait: () => Promise.resolve()
     }),
     log,

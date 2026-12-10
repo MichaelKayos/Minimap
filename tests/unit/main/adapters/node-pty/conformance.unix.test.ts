@@ -23,8 +23,10 @@ const driver: ConformanceDriver = {
     let next: { program: ConformanceProgram; kills: string[] } | undefined
     /** Die lebenden Prozesse: jedes Terminal und jedes Kind von `tree`, je mit seiner Zeile in der Prozessliste. */
     const living = new Map<number, ProcessRow & { end(): void }>()
+    const rows = (): ProcessRow[] => [...living.values()].map(({ end: _end, ...row }) => row)
     const processes: SessionProcesses = {
-      list: () => Promise.resolve([...living.values()].map(({ end: _end, ...row }) => row)),
+      list: () => Promise.resolve(rows()),
+      listNow: rows,
       // SIGHUP an eine Gruppe erreicht nur das Kind von `tree`, und es ignoriert SIGHUP; das Terminal hat schon SIGKILL.
       signal: (pid, signal) => void (signal === 'SIGKILL' && living.get(pid)?.end())
     }
@@ -74,6 +76,7 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       alive: (pid) => living.has(pid),
       cleanup: () => port.shutdown()
     }

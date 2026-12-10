@@ -108,6 +108,7 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       alive,
       cleanup() {
         // Was der Fall nicht beendet hat, endet hier hart, auch nach host-lost.

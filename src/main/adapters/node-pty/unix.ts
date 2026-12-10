@@ -3,15 +3,23 @@
  * terminate SIGTERM an den Prozess des Terminals; force beendet seine ganze
  * Sitzung (`endSession` in `session.ts`). Ein Prozess, den node-pty angelegt hat,
  * läuft schon: `started` ist sofort `true`. Die Ausgabe ist gebündelt wie
- * unter Windows (`outputBatcher`). `shutdown` schickt jedem lebenden Terminal
- * SIGHUP und beendet es mit `host-lost`.
+ * unter Windows (`outputBatcher`). `shutdown` beendet jede Sitzung, die noch
+ * lebt, bei `beginQuit` lebte oder deren force noch läuft, sofort hart
+ * (`killSessionsNow`) und jedes lebende Terminal mit `host-lost`.
  */
 import { spawn as spawnNodePty, type IPty, type IPtyForkOptions } from 'node-pty'
 import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal/terminal-output'
 import type { Logger } from '../../ports/logger'
 import type { PtyPort } from '../../ports/pty'
 import { openFailedPty, ptyHandle, type KillMode } from './handle'
-import { endSession, systemProcesses, type SessionProcesses } from './session'
+import {
+  endSession,
+  killSessionsNow,
+  rememberMembers,
+  systemProcesses,
+  type OwedSession,
+  type SessionProcesses
+} from './session'
 
 export type NodePtySpawn = (
   file: string,
@@ -39,20 +47,30 @@ export function unixPty(
   spawn: NodePtySpawn = spawnNodePty,
   session: SessionEnvironment = { processes: systemProcesses(log), wait: realWait }
 ): PtyPort {
+  const killLeader = (pty: ReturnType<NodePtySpawn>): void => {
+    try {
+      pty.kill('SIGKILL')
+    } catch (error) {
+      log.error('Terminal beenden', error)
+    }
+  }
+  /**
+   * Die Sitzungen, die `shutdown` noch hart beenden muss: die lebender
+   * Terminals, die, deren force noch läuft, und ab `beginQuit` jede, die da lebte.
+   */
+  const owed = new Set<OwedSession>()
+  let quitting = false
   /** Das harte Beenden: die ganze Sitzung, auch nach dem Ende des Terminals zu Ende geführt. */
-  const force = (pty: ReturnType<NodePtySpawn>): void =>
+  const force = (pty: ReturnType<NodePtySpawn>, owing: OwedSession): void =>
     void endSession({
       leader: pty.pid,
       self: process.pid,
-      killLeader() {
-        try {
-          pty.kill('SIGKILL')
-        } catch (error) {
-          log.error('Terminal beenden', error)
-        }
-      },
+      killLeader: () => killLeader(pty),
+      remember: (known) => void (owing.known = known),
       ...session
-    }).catch((error: unknown) => log.error('Sitzung des Terminals beenden', error))
+    })
+      .catch((error: unknown) => log.error('Sitzung des Terminals beenden', error))
+      .finally(() => owed.delete(owing))
   /** Die lebenden Terminals, je mit dem, was `shutdown` für sie tut. */
   const live = new Set<() => void>()
   return {
@@ -69,6 +87,9 @@ export function unixPty(
       } catch (error) {
         return openFailedPty(error, log)
       }
+      const owing: OwedSession = { leader: pty.pid, living: true, known: new Set() }
+      owed.add(owing)
+      let forcing = false
       let forward: (text: string) => void = () => {}
       // Wie der Windows-Helfer (Feinschliff 08): viel Ausgabe auf einmal kommt als wenige Ereignisse.
       const batch = outputBatcher((text) => forward(text), OUTPUT_BATCH_MS)
@@ -90,7 +111,11 @@ export function unixPty(
         },
         {
           started: Promise.resolve(true),
-          kill: (mode) => (mode === 'force' ? force(pty) : pty.kill(UNIX_SIGNALS[mode])),
+          kill(mode) {
+            if (mode !== 'force') return pty.kill(UNIX_SIGNALS[mode])
+            forcing = true
+            force(pty, owing)
+          },
           exitOf: ({ exitCode, signal }, facts) => ({
             kind: 'exited',
             code: exitCode,
@@ -101,17 +126,27 @@ export function unixPty(
         }
       )
       const stop = (): void => {
-        handle.kill('hangup')
+        killLeader(pty)
         end({ kind: 'host-lost' })
       }
       live.add(stop)
-      handle.onExit(() => live.delete(stop))
+      handle.onExit(() => {
+        live.delete(stop)
+        owing.living = false
+        if (!forcing && !quitting) owed.delete(owing)
+      })
       return handle
     },
     warmUp() {},
     // Seit terminal/54: Das Beenden der App wartet auf die Enden (höchstens `quitWaitMs`).
     waitsForExitsOnQuit: true,
+    beginQuit() {
+      quitting = true
+      if (owed.size) rememberMembers(owed, process.pid, session.processes)
+    },
     shutdown() {
+      if (owed.size) killSessionsNow([...owed], process.pid, session.processes)
+      owed.clear()
       for (const stop of [...live]) stop()
     }
   }
