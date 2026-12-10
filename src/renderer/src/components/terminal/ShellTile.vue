@@ -42,11 +42,18 @@ function close(): void {
 
 <template>
   <article class="tile shell openable has-live" :class="shell.state" @click="open">
-    <h2 class="title" :title="title">
-      <AppIcon name="terminal" />
-      <button type="button" class="open-session" :aria-label="t.environment.shell.openNamed(title)" @click.stop="open">
-        <span>{{ title }}</span>
-      </button>
+    <div class="heading">
+      <h2 class="title" :title="title">
+        <AppIcon name="terminal" />
+        <button
+          type="button"
+          class="open-session"
+          :aria-label="t.environment.shell.openNamed(title)"
+          @click.stop="open"
+        >
+          <span>{{ title }}</span>
+        </button>
+      </h2>
       <button
         type="button"
         class="icon-button close-shell"
@@ -56,7 +63,7 @@ function close(): void {
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
       </button>
-    </h2>
+    </div>
     <p class="facts">
       <span class="state-word">{{ stateWord }}</span>
       <span v-if="shell.shell" class="kind">{{ shell.shell }}</span>
@@ -102,9 +109,17 @@ function close(): void {
   outline-offset: -2px;
 }
 
-.title {
+.heading {
   display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
   min-width: 0;
