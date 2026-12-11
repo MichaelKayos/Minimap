@@ -1,4 +1,5 @@
 ---
+stage: build
 references:
   - .scratch/app-rahmen/specs/gespeicherte-anordnungen.md
 ---
@@ -27,3 +28,4 @@ references:
 ## Comments
 
 - 2026-12-11: Für die Umsetzung der Schnitte B–F zugeschnitten.
+- 2026-12-11: 67c7b4f7, 821701f7; gebaut in Welle 1, Prüfung am Ende.
