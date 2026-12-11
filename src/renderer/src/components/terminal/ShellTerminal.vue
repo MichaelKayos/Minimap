@@ -30,14 +30,19 @@ import { titlePerFrame } from '../../terminal/shell-title'
  * als erste Ausgabe, bei einer beendeten danach ihr Ende (terminal/48).
  * Aufbau, Größe, WebGL und Tasten wie beim Terminal einer Session (`useXterm`).
  */
-const props = defineProps<{
-  shellId: string
-  /** In einem Feld, also bedienbar. */
-  fullscreen: boolean
-  sidebarActive?: boolean | undefined
-  /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
-  target?: HTMLElement | undefined
-}>()
+const props = withDefaults(
+  defineProps<{
+    shellId: string
+    /** In einem Feld, also bedienbar. */
+    fullscreen: boolean
+    sidebarActive?: boolean | undefined
+    /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
+    target?: HTMLElement | undefined
+  }>(),
+  // Ohne Angabe gilt die Tastatur des Hauptbereichs. Vue machte ein fehlendes Boolean sonst zu
+  // `false`, und das Terminal bekäme nie die Tastatur.
+  { sidebarActive: undefined }
+)
 
 const shells = useShellsStore()
 const hasKeys = computed(() => props.sidebarActive ?? shells.hasKeys(props.shellId))

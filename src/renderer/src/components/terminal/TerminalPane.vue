@@ -39,14 +39,19 @@ import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } 
  * Vollbild um und hat an beiden Orten dieselbe, volle Größe. Die Kachel zeigt
  * davon verkleinert die unteren Zeilen und lässt nur zusehen.
  */
-const props = defineProps<{
-  sessionId: TerminalData['sessionId']
-  /** Im Vollbild, also bedienbar. */
-  fullscreen: boolean
-  sidebarActive?: boolean | undefined
-  /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
-  target?: HTMLElement | undefined
-}>()
+const props = withDefaults(
+  defineProps<{
+    sessionId: TerminalData['sessionId']
+    /** Im Vollbild, also bedienbar. */
+    fullscreen: boolean
+    sidebarActive?: boolean | undefined
+    /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
+    target?: HTMLElement | undefined
+  }>(),
+  // Ohne Angabe gilt die Tastatur des Hauptbereichs. Vue machte ein fehlendes Boolean sonst zu
+  // `false`, und das Terminal bekäme nie die Tastatur.
+  { sidebarActive: undefined }
+)
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
 /** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
