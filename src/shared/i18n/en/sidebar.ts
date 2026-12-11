@@ -1,4 +1,11 @@
 import type { SidebarMessages } from '../de/sidebar'
+import { branchKept, removalFailed } from './worktree-removal'
+
+const heldFailed = {
+  running: 'A session or terminal is running in it. Nothing was removed.',
+  'stop-failed': 'A session could not be stopped. The worktree stays.',
+  locked: 'Someone else locked this worktree. Nothing was removed.'
+}
 
 /** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
 export const sidebar: SidebarMessages = {
@@ -52,17 +59,12 @@ export const sidebar: SidebarMessages = {
       deleteBranch: 'Delete branch …',
       done: (name) => `${name} cleaned up`,
       failed: {
-        unknown: 'Git no longer knows this worktree.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'No longer merged and clean. Nothing was removed.',
-        running: 'A session or terminal is running in it. Nothing was removed.',
-        'stop-failed': 'A session could not be stopped. The worktree stays.',
-        locked: 'Someone else locked this worktree. Nothing was removed.',
         'base-elsewhere': "The main folder isn't on the base branch. Nothing was removed.",
         unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
-        git: "Git didn't answer. Nothing was removed.",
-        'remove-refused': 'Git refused to remove it. The worktree stays.',
-        timeout: 'Removing took too long and was stopped. The folder may be partly deleted.',
-        'branch-kept': 'The worktree is removed, the branch stayed.'
+        'branch-kept': branchKept
       }
     },
     removeWorktreeDialog: {
@@ -79,15 +81,10 @@ export const sidebar: SidebarMessages = {
       retry: 'Try again',
       done: (name) => `${name} removed`,
       failed: {
-        unknown: 'Git no longer knows this worktree.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'No longer clean or ahead. Nothing was removed.',
-        running: 'A session or terminal is running in it. Nothing was removed.',
-        'stop-failed': 'A session could not be stopped. The worktree stays.',
-        locked: 'Someone else locked this worktree. Nothing was removed.',
-        detached: 'No branch. Nothing was removed.',
-        git: "Git didn't answer. Nothing was removed.",
-        'remove-refused': 'Git refused to remove it. The worktree stays.',
-        timeout: 'Removing took too long and was stopped. The folder may be partly deleted.'
+        detached: 'No branch. Nothing was removed.'
       }
     },
     deleteBranchDialog: {
@@ -124,7 +121,7 @@ export const sidebar: SidebarMessages = {
       done: (name) => `${name} prepared`,
       close: 'Close',
       failed: {
-        unknown: 'Git no longer knows this worktree.',
+        unknown: removalFailed.unknown,
         missing: 'The worktree folder is missing.',
         prepared: 'The worktree is already prepared.',
         held: 'A session or terminal is running in it.',

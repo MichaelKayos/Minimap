@@ -1,3 +1,5 @@
+import { branchKept, removalFailed } from './worktree-removal'
+
 /** Startseite und Aufbau einer Session. */
 export const start = {
   title: 'Startseite',
@@ -55,14 +57,11 @@ export const start = {
     gitMessage: 'Meldung von Git',
     /** Warum der halb angelegte Worktree blieb (worktree-management/17, Q42). */
     discardFailed: {
-      unknown: 'Git kennt diesen Worktree nicht mehr.',
+      ...removalFailed,
       'not-incomplete': 'Der Worktree stammt nicht aus diesem Start. Nichts wurde entfernt.',
       used: 'Darin lief schon etwas. Nichts wurde entfernt.',
       ahead: 'Der Branch hat eigene Commits. Nichts wurde entfernt.',
-      git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
-      'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
-      timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
-      'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+      'branch-kept': branchKept
     },
     /** Abgebrochen am laufenden Schritt (worktree-management/19). */
     cancelled: {

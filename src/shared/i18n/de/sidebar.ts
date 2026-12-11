@@ -1,3 +1,12 @@
+import { branchKept, removalFailed } from './worktree-removal'
+
+/** Was Aufräumen und „Worktree entfernen …“ gleich sperrt. */
+const heldFailed = {
+  running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
+  'stop-failed': 'Eine Session ließ sich nicht beenden. Der Worktree bleibt.',
+  locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.'
+}
+
 /** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
 export const sidebar = {
   label: 'Seitenleiste',
@@ -57,17 +66,12 @@ export const sidebar = {
       deleteBranch: 'Branch löschen …',
       done: (name: string) => `${name} aufgeräumt`,
       failed: {
-        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
-        running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
-        'stop-failed': 'Eine Session ließ sich nicht beenden. Der Worktree bleibt.',
-        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
         'base-elsewhere': 'Der Hauptordner steht nicht auf der Basis. Nichts wurde entfernt.',
         unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
-        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
-        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
-        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
-        'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+        'branch-kept': branchKept
       }
     },
     /** Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36): der Branch bleibt. */
@@ -85,15 +89,10 @@ export const sidebar = {
       retry: 'Erneut versuchen',
       done: (name: string) => `${name} entfernt`,
       failed: {
-        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        ...removalFailed,
+        ...heldFailed,
         changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
-        running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
-        'stop-failed': 'Eine Session ließ sich nicht beenden. Der Worktree bleibt.',
-        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
-        detached: 'Ohne Branch. Nichts wurde entfernt.',
-        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
-        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
-        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.'
+        detached: 'Ohne Branch. Nichts wurde entfernt.'
       }
     },
     /** Rückfrage „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur `branch -d`. */
@@ -133,7 +132,7 @@ export const sidebar = {
       done: (name: string) => `${name} vorbereitet`,
       close: 'Schließen',
       failed: {
-        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        unknown: removalFailed.unknown,
         missing: 'Der Ordner des Worktrees fehlt.',
         prepared: 'Der Worktree ist schon vorbereitet.',
         held: 'Eine Session oder ein Terminal läuft darin.',

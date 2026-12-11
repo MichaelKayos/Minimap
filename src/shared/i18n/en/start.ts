@@ -1,4 +1,5 @@
 import type { StartMessages } from '../de/start'
+import { branchKept, removalFailed } from './worktree-removal'
 
 export const start: StartMessages = {
   title: 'Home',
@@ -51,14 +52,11 @@ export const start: StartMessages = {
     gitMessage: 'Git message',
     /** Warum der halb angelegte Worktree blieb (worktree-management/17, Q42). */
     discardFailed: {
-      unknown: 'Git no longer knows this worktree.',
+      ...removalFailed,
       'not-incomplete': 'The worktree is not from this start. Nothing was removed.',
       used: 'Something already ran in it. Nothing was removed.',
       ahead: 'The branch has its own commits. Nothing was removed.',
-      git: 'Git did not answer. Nothing was removed.',
-      'remove-refused': 'Git refused to remove it. The worktree stays.',
-      timeout: 'Removing was stopped after too long. The folder may be partly deleted.',
-      'branch-kept': 'The worktree is removed, the branch stayed.'
+      'branch-kept': branchKept
     },
     cancelled: {
       worktree: 'Creation cancelled',
