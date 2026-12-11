@@ -1,0 +1,36 @@
+---
+stage: verify
+---
+
+# 16: Worktree-Ansicht zeigt, was im Worktree passiert ist
+
+**What to build:** Die Ansicht eines Worktrees zeigt seine Commits seit der Abzweigung, die dort geänderten Dateien, die offenen Änderungen und im Kopf Commit, Zeit, Abstand zur Basis und Ordner.
+
+**Type:** task
+
+**Blocked by:** 09
+
+**Status:** ready-for-agent
+
+Plan: [spec.md](../spec.md), Abschnitt „Anzeige und Verwaltung“, Entscheidung Q35. Befehle: [ADR 0016](../../../docs/adr/0016-git-nur-fuer-worktrees.md), „Umsetzung“.
+
+## Abnahmekriterien
+
+- [x] Im Kopf unter Zustand · Besitzer · Branch ← Basis eine zweite Zeile: kurzer Commit, wann der neueste Commit des Branches war (relativ, genaue Zeit im Tooltip wie anderswo), „n Commits zurück“ zur Basis, „gesperrt“ nur bei einer fremden Sperre, der Ordner mit „Pfad kopieren“.
+- [x] Unter dem Raster, vor „n beendet“: „Commits“ seit der Abzweigung (Commit, Betreff, Autor, Zeit), „Geänderte Dateien“ seit der Abzweigung (`<basis>...<branch>`, Art als Wort, Zeilen dazu und weg, `alt → neu`) und „Offene Änderungen“ (aus `git status --porcelain=v2`: Art und Vormerkung), je mit Zahl in der Überschrift.
+- [x] Lange Listen zeigen zuerst 10 Commits und 20 Dateien und „und n weitere“, das aufklappt; der Hauptprozess liest höchstens 100 Commits und gibt höchstens 500 Dateien weiter, die Zahl zählt alle.
+- [x] Leer ein Wort („Keine Commits“, „Keine Änderungen“), was Git nicht lesbar sagt „nicht lesbar“, ein Grund als Wort („Worktree unbekannt“, „Git nicht lesbar“); beim Lesen „Wird gelesen …“ mit Kreis als Status. Keine erklärenden Sätze.
+- [x] Der Hauptordner zeigt nur die offenen Änderungen; bei „fehlt“ entfallen sie.
+- [x] Ein Klick auf eine Datei öffnet sie in der Vorschau, wenn sie in der Umgebung liegt, sonst (Worktree neben dem Ordner) mit dem Programm des Systems; eine gelöschte Datei und ein neuer Ordner öffnen nichts.
+- [x] Gelesen wird beim Öffnen und bei jeder Meldung eines Beobachters (Worktrees, beim Hauptordner der Checkout), nicht solange die Übersicht verborgen ist, nie in einem eigenen Abstand. Die Sicht eines Worktrees trägt dafür seinen Commit.
+- [x] Nur lesende Befehle mit Namen am Port (`commitLog`, `changedFiles`, `countCommits` in beide Richtungen, `status`), Leser in `src/shared/git/worktree-details.ts` mit Aufzeichnungen in `fixtures/git/worktree-details.json`, Ergebnis mit geschlossenen Gründen, Vertrag mit Valibot; in ADR 0016 dokumentiert.
+- [x] Unit-Tests für Leser, Adapter, Hauptprozess, Route, reine Module und Komponenten; ein E2E-Fall in `tests/e2e/fake/23-worktrees.e2e.mjs`.
+
+## Comments
+
+**2026-12-11 (Umsetzung):**
+
+- Ein Worktree neben dem Ordner liegt außerhalb der Umgebung, die Vorschau zeigt nur Einträge der Umgebung. Darum öffnet ein Klick dort die Datei mit dem Programm des Systems (neue Anfrage `git.openWorktreeFile`, der Hauptprozess prüft Worktree und Pfad), wie „Datei öffnen“ bei einem Ticket aus einem Worktree.
+- Kein dritter Befehl für die Zeit des letzten Commits: Sie kommt vom neuesten Commit seit der Abzweigung; ohne eigene Commits steht keine Zeit da.
+- Gelaufen: `npm run format`; `npm run check:fast` (Exit 0); `npx vue-tsc --noEmit -p tsconfig.web.json` und `tsc` für node und E2E ohne Fehler; `npx eslint` auf den geänderten Dateien ohne Fehler (nur die alte Warnung `max-lines` in `SessionTree.vue`); Unit-Tests der berührten Dateien grün (u. a. `tests/unit/shared/git/worktree-details.test.ts` 21, `tests/unit/main/git/worktree-details.test.ts` 11, `tests/unit/renderer/src/components/sessions/WorktreeDetails.test.ts` 11, `tests/unit/renderer/src/sessions/worktree-details.test.ts` 10, `tests/unit/main/adapters/git-cli/` 100, alle unter `tests/unit/renderer/src/components/sessions` 226); Lint-Tests `feste-texte`, `gestaltung`, `komponenten-ohne-schreiben`, `fixtures-ort` grün; `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates`: Urteil `pass`, kein neuer Befund.
+- Offen beim Orchestrator: `npm run check` und der E2E-Lauf (der neue Fall in `23-worktrees` ist nicht gelaufen).
