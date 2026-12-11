@@ -199,10 +199,13 @@ const menuItems = computed<MenuItem[]>(() => {
   })
 })
 
+/** Was an jedem Worktree geht, einmal je Änderung, nicht je Zeile und Frage. */
+const rowOffers = computed(() => new Map(store.worktrees.map((worktree) => [worktree.path, offersOf(worktree)])))
+const rowOffersOf = (worktree: WorktreeView) => rowOffers.value.get(worktree.path) ?? offersOf(worktree)
 const offerCleanUp = (worktree: WorktreeView): boolean =>
-  store.offers.cleanUp && offersOf(worktree).cleanUp === 'offered'
+  store.offers.cleanUp && rowOffersOf(worktree).cleanUp === 'offered'
 /** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
-const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', offersOf(worktree))
+const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', rowOffersOf(worktree))
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
