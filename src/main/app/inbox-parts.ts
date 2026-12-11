@@ -33,13 +33,14 @@ export function createAppInbox(
   runs?: AutopilotQuestionRuns
 ) {
   const { files, watcher, log, gitFiles, appFiles, agentProvider, terminals } = parts
-  const inbox = createInboxReadModel({ files, watcher, log, branchOf: (root) => readInboxCheckout(root, gitFiles) })
+  const branchOf = (root: AbsolutePath) => readInboxCheckout(root, gitFiles)
+  const inbox = createInboxReadModel({ files, watcher, log, branchOf })
   const inboxWriter = createInboxThreadWriter(files)
   const inboxDelivery = createInboxDelivery({
     openJournal,
     watchInbox: inbox.subscribe,
     provider: agentProvider,
-    ...inboxTurnContext(files, appFiles, inboxWriter),
+    ...inboxTurnContext(files, appFiles, inboxWriter, branchOf),
     sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions().listedAfresh(id)),
     now: Date.now,
     uuid: () => crypto.randomUUID(),

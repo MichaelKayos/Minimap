@@ -26,7 +26,10 @@ import {
   prepareTurnInput,
   readProviderStatus,
   reserveApproval,
+  sourceIsCurrent,
+  sameTurnProfile,
   turnTemplate,
+  type ActiveTurn,
   type DeliveryRuntime,
   type Stop,
   type TurnOutcome
@@ -40,15 +43,6 @@ export const emptyDeliverySnapshot: DeliverySnapshot = {
   pausedThreads: [],
   authStatus: 'unknown',
   journalAvailable: false
-}
-
-type ActiveTurn = {
-  row: DeliveryRecord
-  controller: AbortController
-  prefix: string
-  profile: AgentProfile
-  stop?: Stop
-  grace?: NodeJS.Timeout
 }
 
 export class DeliveryEngine {
@@ -214,7 +208,6 @@ export class DeliveryEngine {
   }
 
   private async pump(): Promise<void> {
-    if (!this.hasCapacity() || this.input.checkout === undefined || this.journal.settings.paused) return
     const inspected = new Set<string>()
     let authChecked = false
     while (this.hasCapacity()) {
@@ -241,7 +234,13 @@ export class DeliveryEngine {
   }
 
   private hasCapacity(): boolean {
-    return this.enabled && this.journal.available && this.active.size < this.journal.settings.concurrent
+    return (
+      this.enabled &&
+      this.input.checkout !== undefined &&
+      this.journal.available &&
+      !this.journal.settings.paused &&
+      this.active.size < this.journal.settings.concurrent
+    )
   }
 
   private startRefusal(row: DeliveryRecord): DeliveryReason | undefined {
@@ -267,21 +266,14 @@ export class DeliveryEngine {
     const reservation = await this.reserve(row, id)
     if (!reservation) return
     const template = !bound ? await turnTemplate(this.runtime, this.root, profile) : undefined
-    if (!this.isCurrent(reservation, profile)) {
+    if (!(await sourceIsCurrent(this.runtime, this.root, reservation, () => this.isCurrent(reservation, profile)))) {
       await this.set(reservation, 'uncertain', 'interrupted')
       return
     }
     this.lastThread = row.threadId
     const deadline = this.now() + this.journal.settings.turnMinutes * 60_000
-    const input = prepareTurnInput(
-      this.root,
-      reservation,
-      profile,
-      source,
-      bound ? 'resume' : 'new',
-      deadline,
-      template
-    )
+    const timing = { kind: bound ? 'resume' : 'new', deadline, template } as const
+    const input = prepareTurnInput(this.root, reservation, profile, source, timing)
     this.launch(turns, reservation, profile, source.message, input)
   }
 
@@ -313,7 +305,11 @@ export class DeliveryEngine {
   }
 
   private isCurrent(row: DeliveryRecord, profile: AgentProfile): boolean {
-    return this.enabled && this.input.canDeliver(row, this.journal) && this.input.profile(row.recipient) === profile
+    return (
+      this.enabled &&
+      this.input.canDeliver(row, this.journal) &&
+      sameTurnProfile(profile, this.input.profile(row.recipient))
+    )
   }
 
   private async reserve(row: DeliveryRecord, sessionId: SessionId) {
@@ -383,11 +379,13 @@ export class DeliveryEngine {
     const id = sessionIdFrom(this.runtime.uuid())
     if (!id) return undefined
     const template = await turnTemplate(this.runtime, this.root, turn.profile)
-    if (turn.controller.signal.aborted || !this.isCurrent(row, turn.profile)) return undefined
+    const live = () => !turn.controller.signal.aborted && this.isCurrent(row, turn.profile)
+    if (!(await sourceIsCurrent(this.runtime, this.root, row, live))) return undefined
     const reservation = await this.reserve(row, id)
     if (!reservation) return undefined
     turn.row = reservation
-    return prepareTurnInput(this.root, reservation, turn.profile, source, 'new', input.deadline, template)
+    const timing = { kind: 'new', deadline: input.deadline, template } as const
+    return prepareTurnInput(this.root, reservation, turn.profile, source, timing)
   }
 
   private canRebuild(row: DeliveryRecord, turn: ActiveTurn, input: TurnInput): boolean {
@@ -417,7 +415,8 @@ export class DeliveryEngine {
       profile,
       profileOf: (id) => this.input.profile(id),
       message,
-      stop: turn.stop
+      stop: turn.stop,
+      live: () => !turn.controller.signal.aborted && this.isCurrent(saved, profile)
     })
     await this.set(saved, status, reason)
   }

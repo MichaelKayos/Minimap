@@ -69,9 +69,7 @@ export function prepareTurnInput(
   row: DeliveryRecord & { sessionId: SessionId; runId: string },
   profile: AgentProfile,
   source: { thread: InboxSnapshot['threads'][number]; message: InboxMessage },
-  kind: TurnInput['session']['kind'],
-  deadline: number,
-  template?: string
+  { kind, deadline, template }: { kind: TurnInput['session']['kind']; deadline: number; template?: string | undefined }
 ): TurnInput {
   return {
     cwd,
@@ -99,14 +97,59 @@ export type InboxAnswer = {
 
 export interface DeliveryRuntime {
   provider: Pick<AgentProvider, 'turns' | 'authStatus'>
-  writeAnswer?(root: AbsolutePath, answer: InboxAnswer): Promise<{ ok: true } | { reason: 'failed' | 'unauthorized' }>
+  writeAnswer?(
+    root: AbsolutePath,
+    answer: InboxAnswer,
+    live: () => Promise<boolean>
+  ): Promise<{ ok: true } | { reason: 'failed' | 'unauthorized' }>
+  sourceMatches?(
+    root: AbsolutePath,
+    row: Pick<DeliveryRecord, 'threadId' | 'messageId' | 'fingerprint' | 'checkout'>
+  ): Promise<boolean>
   sessionBusy?(id: SessionId): Promise<boolean>
   templateOf?(root: AbsolutePath, id: string): Promise<string | undefined>
   now(): number
   uuid(): string
 }
 
+function relevantProfile({
+  activation,
+  provider,
+  model,
+  effort,
+  template,
+  capabilityProfile,
+  allowedTargets,
+  body
+}: AgentProfile): string {
+  return JSON.stringify([activation, provider, model, effort, template, capabilityProfile, allowedTargets, body])
+}
+
+export function sameTurnProfile(before: AgentProfile, current: AgentProfile | undefined): boolean {
+  return current !== undefined && relevantProfile(before) === relevantProfile(current)
+}
+
+export async function sourceIsCurrent(
+  runtime: Pick<DeliveryRuntime, 'sourceMatches'>,
+  root: AbsolutePath,
+  row: DeliveryRecord,
+  live: () => boolean
+): Promise<boolean> {
+  if (!live()) return false
+  const matches = await runtime.sourceMatches?.(root, row).catch(() => false)
+  return matches !== false && live()
+}
+
 export type Stop = 'user' | 'shutdown' | 'timeout'
+
+export type ActiveTurn = {
+  row: DeliveryRecord
+  controller: AbortController
+  prefix: string
+  profile: AgentProfile
+  stop?: Stop
+  grace?: NodeJS.Timeout
+}
 
 type FinalTurn = { status: DeliveryStatus; reason?: DeliveryReason }
 type FinishedTurn = {
@@ -117,16 +160,19 @@ type FinishedTurn = {
   profileOf(id: string): AgentProfile | undefined
   message: InboxMessage
   stop: Stop | undefined
+  live(): boolean
 }
 
 export async function finalizeTurn(
-  runtime: Pick<DeliveryRuntime, 'writeAnswer'>,
+  runtime: Pick<DeliveryRuntime, 'writeAnswer' | 'sourceMatches'>,
   turn: FinishedTurn
 ): Promise<FinalTurn> {
   const { stop, outcome } = turn
   if (stop === 'user' && 'reason' in outcome && outcome.reason === 'canceled')
     return { status: 'canceled', reason: 'canceled' }
   if (stop) return { status: 'uncertain', reason: stop === 'timeout' ? 'timeout' : 'interrupted' }
+  if (!(await sourceIsCurrent(runtime, turn.root, turn.row, turn.live)))
+    return { status: 'uncertain', reason: 'interrupted' }
   if ('decision' in outcome) return writeDecision(runtime, turn, outcome.decision)
   if (outcome.reason === 'permission-required') {
     const id = turn.row.approvalId
@@ -152,21 +198,25 @@ export async function finalizeTurn(
 }
 
 async function writeDecision(
-  runtime: Pick<DeliveryRuntime, 'writeAnswer'>,
-  { root, row, profile, profileOf, message }: FinishedTurn,
+  runtime: Pick<DeliveryRuntime, 'writeAnswer' | 'sourceMatches'>,
+  { root, row, profile, profileOf, message, live }: FinishedTurn,
   decision: TurnDecision
 ): Promise<FinalTurn> {
   if (decision.kind === 'no_reply') return { status: 'completed' }
   if (!answerAllowed(decision, message, profile, profileOf)) return { status: 'failed', reason: 'unauthorized' }
   const saved = await runtime
-    .writeAnswer?.(root, {
-      id: row.responseId,
-      createdAt: new Date(row.updatedAt).toISOString(),
-      sessionId: row.sessionId,
-      message,
-      profile,
-      decision
-    })
+    .writeAnswer?.(
+      root,
+      {
+        id: row.responseId,
+        createdAt: new Date(row.updatedAt).toISOString(),
+        sessionId: row.sessionId,
+        message,
+        profile,
+        decision
+      },
+      () => sourceIsCurrent(runtime, root, row, live)
+    )
     .catch(() => ({ reason: 'failed' }) as const)
   if (saved && 'ok' in saved) return { status: 'completed' }
   if (saved?.reason === 'unauthorized') return { status: 'failed', reason: 'unauthorized' }

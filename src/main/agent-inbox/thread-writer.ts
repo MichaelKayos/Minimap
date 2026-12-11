@@ -139,14 +139,21 @@ async function putMessage(
   return { ok: true, id: message.id }
 }
 
-async function publishMessage(files: Files, root: AbsolutePath, message: Message): Promise<ChatWriteResult> {
+async function publishMessage(
+  files: Files,
+  root: AbsolutePath,
+  message: Message,
+  live?: () => Promise<boolean>
+): Promise<ChatWriteResult> {
   if (!validMessage(message)) return { reason: 'invalid-fields' }
   const folder = folderFor(message.threadId)
   if (!folder) return { reason: 'invalid-fields' }
   const current = await loadThread(files, root, folder, message.threadId)
   if ('reason' in current) return current
   const refused = await publicationProblem(files, root, folder, message, current.thread)
-  return refused ?? putMessageOnce(files, root, folder, message)
+  if (refused) return refused
+  if (live && !(await live())) return { reason: 'unavailable' }
+  return putMessageOnce(files, root, folder, message)
 }
 
 async function publicationProblem(
@@ -277,6 +284,27 @@ async function updateThreadMetadata(
   return 'reason' in result ? result : { ok: true, id: current.thread.id }
 }
 
+async function sourceMatches(
+  files: Files,
+  root: AbsolutePath,
+  threadId: string,
+  messageId: string,
+  fingerprint: string
+): Promise<boolean> {
+  const folder = folderFor(threadId)
+  if (!folder || !v.is(inboxIdSchema, messageId)) return false
+  const current = await loadThread(files, root, folder, threadId)
+  if ('reason' in current || current.thread.lifecycle !== 'open') return false
+  const path = childEntry(folder, messageId + '.md')
+  if (!path || (await files.kind(root, path, { follow: false })) !== 'file') return false
+  const source = await files.readText(root, path, { maxBytes })
+  if ('reason' in source || source.version !== fingerprint) return false
+  const message = readMessage(source.text)
+  return (
+    !('reason' in message) && (await safeReferences(files, root, [...current.thread.references, ...message.references]))
+  )
+}
+
 const ignoreLine = '/.minimap/chats/'
 
 export function createInboxThreadWriter(files: Files) {
@@ -297,8 +325,10 @@ export function createInboxThreadWriter(files: Files) {
     create: (root: AbsolutePath, input: NewChatInput) => serialize(root, () => createChat(files, root, input)),
     send: (root: AbsolutePath, input: SendChatMessage) =>
       serialize(root, () => publishMessage(files, root, localMessage(randomUUID(), input.threadId, input))),
-    publishMessage: (root: AbsolutePath, message: Message) =>
-      serialize(root, () => publishMessage(files, root, message)),
+    publishMessage: (root: AbsolutePath, message: Message, live?: () => Promise<boolean>) =>
+      serialize(root, () => publishMessage(files, root, message, live)),
+    sourceMatches: (root: AbsolutePath, threadId: string, messageId: string, fingerprint: string) =>
+      sourceMatches(files, root, threadId, messageId, fingerprint),
     change: (root: AbsolutePath, input: ChangeChat) => serialize(root, () => changeChat(files, root, input)),
     async ignoreOffered(root: AbsolutePath): Promise<boolean> {
       const current = await files.readText(root, ignoreFile, { maxBytes })
