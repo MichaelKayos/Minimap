@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { timeOperation } from '@src/shared/util/timing'
+import { messages } from '@src/shared/i18n/current'
 
 const electron = { userData: '' }
 vi.mock('electron', () => ({
@@ -91,7 +92,7 @@ describe('Diagnose-Aufzeichnung', () => {
       await vi.waitFor(
         () =>
           expect(failed).toHaveBeenCalledWith(
-            expect.objectContaining({ message: expect.stringContaining('Chromium') })
+            expect.objectContaining({ message: messages().dialogs.diagnostics.traceExportTimeout })
           ),
         {
           timeout: 500
@@ -100,7 +101,7 @@ describe('Diagnose-Aufzeichnung', () => {
       expect(lines()).toContainEqual(expect.objectContaining({ operation: 'sessions:stop.verify' }))
       expect(lines().at(-1)).toMatchObject({ kind: 'stop' })
       expect(finishDiagnostics()).toBeUndefined()
-      await expect(startDiagnostics('win32')).rejects.toThrow('Chromium')
+      await expect(startDiagnostics('win32')).rejects.toThrow(messages().dialogs.diagnostics.traceExportPending)
       expect(contentTracing.startRecording).toHaveBeenCalledOnce()
 
       exported('chromium.pftrace')

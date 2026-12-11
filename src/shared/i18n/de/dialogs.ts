@@ -7,6 +7,8 @@ export const dialogs = {
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
+    traceExportPending: 'Eine Chromium-Aufzeichnung wird noch gespeichert.',
+    traceExportTimeout: 'Chromium hat den Trace nicht innerhalb der Frist gespeichert.',
     folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.',
     crashFolderFailed: 'Der Ordner der Absturzberichte ließ sich nicht öffnen.'
   },

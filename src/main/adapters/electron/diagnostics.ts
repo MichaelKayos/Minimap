@@ -11,6 +11,7 @@ import type { Diagnostics } from '../../ports/diagnostics'
 import type { PlatformId } from '../../ports/host-platform'
 import { pruneCrashReports, pruneRecordings } from './diagnostics-prune'
 import type { Logger } from '../../ports/logger'
+import { messages } from '../../../shared/i18n/current'
 import { collectTimings } from '../../../shared/util/timing'
 
 const EVENT_LIMIT = 8_000
@@ -79,7 +80,7 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
   function startDiagnostics(host: PlatformId): Promise<void> {
     if (transition) return transition
     if (recording) return Promise.resolve()
-    if (traceExportPending) return Promise.reject(new Error('Eine Chromium-Aufzeichnung wird noch gespeichert.'))
+    if (traceExportPending) return Promise.reject(new Error(messages().dialogs.diagnostics.traceExportPending))
     transition = begin(host).finally(() => (transition = undefined))
     return transition
   }
@@ -145,7 +146,7 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
     let timer: ReturnType<typeof setTimeout> | undefined
     const limit = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
-        () => reject(new Error('Chromium hat den Trace nicht innerhalb der Frist gespeichert.')),
+        () => reject(new Error(messages().dialogs.diagnostics.traceExportTimeout)),
         TRACE_EXPORT_LIMIT_MS
       )
     })

@@ -7,6 +7,8 @@ export const dialogs: DialogsMessages = {
   diagnostics: {
     startFailed: 'Could not start the recording.',
     stopFailed: 'Could not save the whole recording.',
+    traceExportPending: 'A Chromium recording is still being saved.',
+    traceExportTimeout: 'Chromium did not finish saving the trace before the deadline.',
     folderFailed: 'Could not open the diagnostics folder.',
     crashFolderFailed: 'Could not open the crash reports folder.'
   },
