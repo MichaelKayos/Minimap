@@ -1,7 +1,7 @@
 ---
 title: "Workflow-Board"
 description: "Das Workflow-Board zeigt die Features und Tickets eines Ordners als Kanban-Board und startet aus einer Karte eine Session."
-epic: "agentic-development"
+epic: "feature-backlog"
 ---
 
 # Workflow-Board
