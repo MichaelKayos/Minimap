@@ -75,6 +75,22 @@ const HIDE_CURSOR = `${CURSOR_VISIBILITY}l`
 /** So lange darf die Schreibmarke verborgen sein, ohne dass man es sieht. Claude Code zeigt sie nach 100 ms wieder. */
 const HIDE_AFTER_MS = 150
 
+interface CursorCommand {
+  data: string
+  kind: 'h' | 'l'
+  c1: boolean
+}
+
+/** Unterscheidet eine vollständige Cursorfolge vom noch offenen Anfang am Stückende. */
+function cursorAt(text: string, at: number, code: number): CursorCommand | { prefix: string } | undefined {
+  const intro = code === 0x1b ? CURSOR_VISIBILITY : code === 0x9b ? C1_CURSOR_VISIBILITY : undefined
+  if (!intro) return undefined
+  const data = text.slice(at, at + intro.length + 1)
+  if (intro.startsWith(data)) return { prefix: data }
+  const kind = data.at(-1)
+  if ((kind === 'h' || kind === 'l') && data.slice(0, -1) === intro) return { data, kind, c1: code === 0x9b }
+}
+
 /**
  * Eine ruhige Schreibmarke (terminal/26): Claude Code verbirgt sie bei jedem
  * Bild und zeigt sie erst 100 ms später wieder. Das sah aus wie ein
@@ -108,7 +124,7 @@ export function steadyCursor(send: (data: string) => void, timers: BatchTimers =
     pending = 'idle'
   }
 
-  function keep(kind: 'h' | 'l'): boolean {
+  function keepAtBoundary(kind: CursorCommand['kind']): boolean {
     if (kind === 'l') {
       if (!shown) return true
       if (pending === 'idle') {
@@ -129,10 +145,12 @@ export function steadyCursor(send: (data: string) => void, timers: BatchTimers =
   }
 
   /** Eine nur durchgereichte Cursorfolge verwirft trotzdem ein älteres Verbergen. */
-  function observe(command: string, kind: 'h' | 'l'): void {
+  function keep({ data, kind, c1 }: CursorCommand): boolean {
+    if (!c1 && boundary.atBoundary()) return keepAtBoundary(kind)
     cancel()
     shown = kind === 'h'
-    for (const char of command) boundary.read(char.charCodeAt(0))
+    for (const char of data) boundary.read(char.charCodeAt(0))
+    return true
   }
 
   return {
@@ -143,26 +161,21 @@ export function steadyCursor(send: (data: string) => void, timers: BatchTimers =
       let from = 0
       for (let at = 0; at < text.length;) {
         const code = text.charCodeAt(at)
-        const intro = code === 0x1b ? CURSOR_VISIBILITY : code === 0x9b ? C1_CURSOR_VISIBILITY : undefined
-        if (intro) {
-          const command = text.slice(at, at + intro.length + 1)
-          const kind = command.at(-1)
-          if ((kind === 'h' || kind === 'l') && command.slice(0, -1) === intro) {
-            if (intro !== CURSOR_VISIBILITY || !boundary.atBoundary()) observe(command, kind)
-            else if (!keep(kind)) {
-              out += text.slice(from, at)
-              from = at + command.length
-            }
-            at += command.length
-            continue
-          }
-          if (intro.startsWith(command)) {
-            prefix = command
-            break
-          }
+        const command = cursorAt(text, at, code)
+        if (!command) {
+          boundary.read(code)
+          at++
+          continue
         }
-        boundary.read(code)
-        at++
+        if ('prefix' in command) {
+          prefix = command.prefix
+          break
+        }
+        if (!keep(command)) {
+          out += text.slice(from, at)
+          from = at + command.data.length
+        }
+        at += command.data.length
       }
       out += text.slice(from, text.length - prefix.length)
       if (out) send(out)
