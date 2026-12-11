@@ -128,10 +128,17 @@ describe('watchWorktrees', () => {
     ])
     // Kein git im fehlenden Ordner.
     expect(cli.statusCalls).toEqual(['/repo.worktrees/board-12', '/repo.worktrees/idle'])
-    expect(cli.calls.filter(({ command }) => command === 'countCommits')).toEqual([
-      { command: 'countCommits', args: ['/repo', 'main', 'minimap/board/12-karte'] },
-      { command: 'countCommits', args: ['/repo', 'main', 'minimap/session-7f3a'] }
-    ])
+    // Voraus und, in die andere Richtung, „Basis n neuer“ (worktree-management/24).
+    const counted = cli.calls.filter(({ command }) => command === 'countCommits').map(({ args }) => args)
+    expect(counted).toHaveLength(4)
+    expect(counted).toEqual(
+      expect.arrayContaining([
+        ['/repo', 'main', 'minimap/board/12-karte'],
+        ['/repo', 'main', 'minimap/session-7f3a'],
+        ['/repo', 'minimap/board/12-karte', 'main'],
+        ['/repo', 'minimap/session-7f3a', 'main']
+      ])
+    )
   })
 
   it('merkt sich, wann es einen Worktree zuerst sah; ein späterer Blick behält die Zeit', async () => {
@@ -322,12 +329,13 @@ describe('watchWorktrees', () => {
       times: { checkMs: 5, recheckMs: 60_000 }
     })
     await vi.waitFor(() => expect(commands(cli, 'listWorktrees')).toBeGreaterThan(2))
-    expect(commands(cli, 'countCommits')).toBe(1)
+    // Je einmal voraus und „Basis n neuer“ (worktree-management/24).
+    expect(commands(cli, 'countCommits')).toBe(2)
     head = 'c'.repeat(40)
-    await vi.waitFor(() => expect(commands(cli, 'countCommits')).toBe(2))
+    await vi.waitFor(() => expect(commands(cli, 'countCommits')).toBe(4))
   })
 
-  it('ohne Branch im Hauptordner keine Basis: nur sauber oder ungespeichert, ohne `rev-list`', async () => {
+  it('ohne Branch im Hauptordner keine Basis: nur sauber oder offene Änderungen, ohne `rev-list`', async () => {
     const block = (path: string, branch?: string) =>
       `worktree ${path}\nHEAD ${MAIN_HEAD}\n${branch ? `branch refs/heads/${branch}` : 'detached'}\n`
     const cli = fakeGitCli({

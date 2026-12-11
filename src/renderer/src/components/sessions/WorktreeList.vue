@@ -15,7 +15,7 @@ import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { sessionsIn, ticketDone, worktreeSections } from '../../sessions/worktree-list'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
 import { heldLabels } from '../../sessions/worktree-offers'
 import { nextEntryIndex } from '../../start/start-page'
@@ -265,6 +265,7 @@ defineExpose({ focusList })
               :current="currentKey === worktree.path"
               :offer-clean-up="offerCleanUp(worktree)"
               :clean-up-held="cleanUpHeld(worktree)"
+              :ticket-done="ticketDone(worktree.owner, workflow.tickets)"
               @open="open(worktree.path)"
               @open-session="emit('open-session', $event)"
               @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"

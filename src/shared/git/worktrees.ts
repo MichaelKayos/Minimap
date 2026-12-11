@@ -112,7 +112,7 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
 }
 
 /**
- * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), ungespeicherte
+ * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), offene
  * Änderungen, n Commits voraus, zusammengeführt, sauber. `null`, wenn Git
  * nichts Lesbares sagte: Ein Fehler ist nie „sauber“.
  *
@@ -179,6 +179,12 @@ export interface WorktreeView {
    * Minimap ist: „Eintrag entfernen …“ entfernt ihn nicht (`isPruneCandidate`).
    */
   lockedByOther?: true
+  /**
+   * Commits der Basis, die dem Branch fehlen, nur wenn es welche gibt: Die Basis
+   * ist seit der Abzweigung weitergelaufen (worktree-management/24, Notiz G08).
+   * Nur bei „sauber“, „offene Änderungen“ und „n Commits voraus“ gezählt.
+   */
+  behind?: number
   /** Der Commit von `HEAD`, wenn Git ihn nennt: So bringt jeder neue Commit eine neue Meldung (worktree-management/16). */
   head?: string
   /**

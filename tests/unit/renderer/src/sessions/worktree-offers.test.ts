@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { menuEntries, worktreeMenuCommands } from '@src/shared/commands'
 import { messagesFor } from '@src/shared/i18n'
-import {
-  heldLabels,
-  heldWord,
-  mergedElsewhereWord,
-  withHeld,
-  worktreeOffers
-} from '@src/renderer/src/sessions/worktree-offers'
+import { heldLabels, heldWord, withHeld, worktreeOffers } from '@src/renderer/src/sessions/worktree-offers'
 import type { WorktreeState } from '@src/shared/git/worktrees'
 import { sids } from '@tests/fakes/session-id'
 import { session } from '../../../builders'
@@ -64,20 +58,6 @@ describe('Was sperrt, als Wort', () => {
     expect(heldWord({ sessions: 0, terminals: 0 })).toBe('')
     expect(withHeld('Aufräumen', '')).toBe('Aufräumen')
     expect(withHeld('Aufräumen', heldWord({ sessions: 1, terminals: 0 }))).toBe('Aufräumen · 1 Session läuft')
-  })
-})
-
-describe('„zusammengeführt in <basis> · Hauptordner auf <branch>“ (Q39)', () => {
-  it('nur bei „zusammengeführt“ neben der Basis', () => {
-    expect(mergedElsewhereWord(merged('feature-x'))).toBe('zusammengeführt in main · Hauptordner auf feature-x')
-    expect(mergedElsewhereWord(merged('feature-x', { kind: 'merged', squash: true }))).toBe(
-      'zusammengeführt in main · Hauptordner auf feature-x'
-    )
-    expect(mergedElsewhereWord(merged(null))).toBe('zusammengeführt in main · Hauptordner ohne Branch')
-    expect(mergedElsewhereWord(merged())).toBeUndefined()
-    expect(mergedElsewhereWord(view({ kind: 'clean' }, 'feature-x'))).toBeUndefined()
-    expect(mergedElsewhereWord(view({ kind: 'merged' }, 'feature-x', null))).toBeUndefined()
-    expect(mergedElsewhereWord(undefined)).toBeUndefined()
   })
 })
 

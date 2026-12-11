@@ -145,12 +145,19 @@ export const environment = {
     label: 'Worktree',
     states: {
       clean: 'sauber',
-      dirty: 'ungespeicherte Änderungen',
+      dirty: 'offene Änderungen',
       ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
+      /** Das Ticket des Worktrees ist im Board geschlossen, seine Commits nicht zusammengeführt (worktree-management/24, Q17). */
+      ticketDone: (count: number) =>
+        count === 1 ? 'Ticket erledigt · 1 Commit voraus' : `Ticket erledigt · ${count} Commits voraus`,
+      /** Die Basis ist seit der Abzweigung weitergelaufen (worktree-management/24). */
+      baseAhead: (count: number) => `Basis ${count} neuer`,
       merged: 'zusammengeführt',
       /** Commits voraus, deren Inhalt in der Basis steckt (worktree-management/17, Q37). */
       mergedSquash: 'zusammengeführt (Squash)',
-      missing: 'fehlt'
+      missing: 'fehlt',
+      /** Der Ordner fehlt, und eine fremde Sperre hält den Eintrag (worktree-management/24). */
+      missingLockedElsewhere: 'fehlt · fremd gesperrt'
     },
     /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
     removed: 'Worktree entfernt',

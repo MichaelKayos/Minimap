@@ -6,8 +6,9 @@ import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
-import { session } from '@tests/unit/builders'
+import { session, snapshot, ticket } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 
 let mounted: { unmount(): void } | undefined
@@ -368,5 +369,23 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     const { wrapper } = await list({ worktrees: [done, worktree('auch-fertig', 5, { kind: 'merged' })] })
     expect(wrapper.text()).not.toMatch(/Alle aufräumen/)
     expect(wrapper.findAll('.offer button').length).toBe(2)
+  })
+})
+
+describe('Zustand im Reiter (worktree-management/24)', () => {
+  it('Ticket im Board geschlossen: „Ticket erledigt · n Commits voraus“, dazu „Basis n neuer“', async () => {
+    const { wrapper } = await list({ worktrees: [{ ...board, behind: 4 }] })
+    useWorkflowStateStore().snapshot = snapshot({
+      tickets: [
+        ticket({ feature: 'board', number: '12', status: 'resolved', path: '.scratch/board/issues/12-karte.md' })
+      ]
+    })
+    await flushPromises()
+    expect(wrapper.get('.worktree-item .state').text()).toBe('Ticket erledigt · 2 Commits voraus · Basis 4 neuer')
+  })
+
+  it('fehlt mit fremder Sperre: „fehlt · fremd gesperrt“', async () => {
+    const { wrapper } = await list({ worktrees: [{ ...old, state: { kind: 'missing' }, lockedByOther: true }] })
+    expect(wrapper.get('.worktree-item .state').text()).toBe('fehlt · fremd gesperrt')
   })
 })

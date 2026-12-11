@@ -23,7 +23,7 @@
   ],
   "refusal": [
     { "name": "zusammengeführt, ohne laufende Session, im HEAD des Hauptordners enthalten", "facts": { "state": { "kind": "merged" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": null },
-    { "name": "inzwischen ungespeicherte Änderungen", "facts": { "state": { "kind": "dirty" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "changed" },
+    { "name": "inzwischen offene Änderungen", "facts": { "state": { "kind": "dirty" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "changed" },
     { "name": "inzwischen wieder Commits voraus", "facts": { "state": { "kind": "ahead", "commits": 1 }, "locked": true, "own": true, "running": false, "mergedIntoMain": false, "baseCheckedOut": true }, "expected": "changed" },
     { "name": "Ordner inzwischen weg", "facts": { "state": { "kind": "missing" }, "locked": true, "own": true, "running": false, "mergedIntoMain": null, "baseCheckedOut": true }, "expected": "changed" },
     { "name": "Zustand nicht festzustellen", "facts": { "state": null, "locked": true, "own": true, "running": false, "mergedIntoMain": true, "baseCheckedOut": true }, "expected": "changed" },

@@ -68,16 +68,3 @@ export function worktreeOffers(
     held: heldWord(holds)
   }
 }
-
-/**
- * Das Zustandswort bei „zusammengeführt“, wenn der Hauptordner nicht auf der
- * Basis steht (`offBase`, Q39): „zusammengeführt in main · Hauptordner auf feature-x“.
- * `undefined` sonst; dann gilt das Wort aus `worktreeStateWord`. Ohne bekannte
- * Basis gibt es nichts zu nennen.
- */
-export function mergedElsewhereWord(
-  worktree: Pick<WorktreeView, 'state' | 'base' | 'offBase'> | undefined
-): string | undefined {
-  if (worktree?.state?.kind !== 'merged' || worktree.base === null || !worktree.offBase) return undefined
-  return m().environment.worktree.mergedElsewhere(worktree.base, worktree.offBase.mainBranch)
-}

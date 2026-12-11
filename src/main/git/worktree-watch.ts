@@ -30,6 +30,7 @@ import {
   committedIn,
   listOf,
   NOT_MAIN,
+  behindOf,
   stateOf,
   type AheadCache,
   type CommittedCache,
@@ -173,13 +174,20 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
-    return markLockedByOther(withHead(withOffBase(view, list.main), entry.head), {
+    const behind = await behindOf(entry, base, state, inputs)
+    return markLockedByOther(withHead(withOffBase(withBehind(view, behind), list.main), entry.head), {
       folder,
       locked: entry.locked,
       own: memory.isOwn(environmentPath, entry.path)
     })
   })
   return { views, changed, committed }
+}
+
+/** „Basis n neuer“ nur, wenn die Basis weitergelaufen ist (worktree-management/24). */
+function withBehind(view: WorktreeView, behind: number | undefined): WorktreeView {
+  if (behind) view.behind = behind
+  return view
 }
 
 /** Steht der Hauptordner nicht auf der Basis, sagt die Sicht es; derselbe Maßstab wie die Prüfung beim Aufräumen (Q39, worktree-management/18). */

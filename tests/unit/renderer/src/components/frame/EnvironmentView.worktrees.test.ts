@@ -272,7 +272,8 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(buttons()).not.toContain('Zusammenführen …')
     api.emit('git.worktrees', [{ ...board, state: { kind: 'missing' } }])
     await flushPromises()
-    expect(buttons()).toEqual(['Im Explorer öffnen', 'Im Terminal öffnen'])
+    // Dafür der nächste Schritt „Eintrag entfernen …“ (worktree-management/24).
+    expect(buttons()).toEqual(['Im Explorer öffnen', 'Im Terminal öffnen', 'Eintrag entfernen …'])
   })
 
   it('„Zusammenführen …“ im Kopf öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ (worktree-management/10)', async () => {

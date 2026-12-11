@@ -129,7 +129,7 @@ describe('Aufräumen: Reihenfolge der Schritte', () => {
 
 describe('Aufräumen: vorher geprüft, nichts geändert', () => {
   it.each([
-    ['inzwischen ungespeicherte Änderungen', { status: DIRTY }, 'changed'],
+    ['inzwischen offene Änderungen', { status: DIRTY }, 'changed'],
     ['inzwischen wieder Commits voraus', { countCommits: gitOutput('2\n') }, 'changed'],
     ['nicht im HEAD des Hauptordners', { isMerged: gitOutput('', 1) }, 'unmerged'],
     ['Git sagt zu merge-base nichts Lesbares', { isMerged: { reason: 'failed' } as GitRun }, 'git'],

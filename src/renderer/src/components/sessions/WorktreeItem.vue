@@ -12,8 +12,8 @@ import { worktreeName, type WorktreeView } from '../../../../shared/git/worktree
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
-import { worktreeStateWord } from '../../sessions/worktree-facts'
-import { mergedElsewhereWord, withHeld } from '../../sessions/worktree-offers'
+import { worktreeStateText } from '../../sessions/worktree-facts'
+import { withHeld } from '../../sessions/worktree-offers'
 import { ownerParts, sessionPreview } from '../../sessions/worktree-list'
 import AppIcon from '../ui/AppIcon.vue'
 
@@ -31,6 +31,8 @@ const props = defineProps<{
   offerCleanUp: boolean
   /** Was Aufräumen sperrt, als Wort: Dann steht der Knopf gesperrt mit „Aufräumen · 1 Session läuft“ (worktree-management/18). */
   cleanUpHeld?: string
+  /** Sein Ticket ist im Board geschlossen (worktree-management/24, Q17). */
+  ticketDone?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -42,7 +44,7 @@ const emit = defineEmits<{
 const t = useMessages()
 
 const name = computed(() => worktreeName(props.worktree.path))
-const state = computed(() => mergedElsewhereWord(props.worktree) ?? worktreeStateWord(props.worktree.state))
+const state = computed(() => worktreeStateText(props.worktree, props.ticketDone))
 const owner = computed(() => ownerParts(props.worktree.owner, props.featureTitle))
 const ownerText = computed(() =>
   owner.value

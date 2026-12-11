@@ -7,6 +7,9 @@
  * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
  * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
  * Darüber der Rückweg „Alle Sessions › Name“ ins ganze Raster (worktree-management/22).
+ * Ist das Ticket erledigt und hat der Worktree Commits voraus, ist „Zusammenführen …“
+ * hervorgehoben, ohne Primärknopf (höchstens einer je Ansicht); fehlt der Ordner,
+ * bietet der Kopf „Eintrag entfernen …“, außer bei fremder Sperre (worktree-management/24).
  * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
@@ -16,8 +19,10 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
+import { ticketDone } from '../../sessions/worktree-list'
 import { withHeld } from '../../sessions/worktree-offers'
 import { useGitBranchStore } from '../../stores/git-branch'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
@@ -39,6 +44,7 @@ const t = useMessages()
 const store = useWorktreesStore()
 const offersOf = useWorktreeOffers()
 const gitBranch = useGitBranchStore()
+const workflow = useWorkflowStateStore()
 const heading = useTemplateRef('heading')
 const actions = useSidebarActions()
 
@@ -64,6 +70,12 @@ const removeShown = computed(
 )
 const label = (text: string, offer: string | undefined): string =>
   offer === 'blocked' ? withHeld(text, offers.value?.held ?? '') : text
+/** Ticket erledigt, Commits nicht zusammengeführt (Q17): „Zusammenführen …“ ist der nächste Schritt. */
+const mergeNext = computed(
+  () => worktree.value?.state?.kind === 'ahead' && ticketDone(worktree.value.owner, workflow.tickets)
+)
+/** „Eintrag entfernen …“ wie im Menü ⋯ (Q30): nur bei „fehlt“ ohne fremde Sperre. */
+const offerRemoveEntry = computed(() => missing.value && !worktree.value?.lockedByOther && store.offers.removeEntry)
 const folder = computed(() => props.path ?? props.environmentPath)
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
@@ -94,6 +106,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
           v-if="showMerge && path !== null"
           type="button"
           class="button"
+          :class="{ emphasised: mergeNext }"
           :disabled="!store.offers.merge"
           @click="store.merge(path)"
         >
@@ -123,6 +136,9 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         >
           {{ label(t.sidebar.worktreeList.menu.removeWorktree, offers?.remove) }}
         </button>
+        <button v-if="offerRemoveEntry && path !== null" type="button" class="button" @click="store.removeEntry(path)">
+          {{ t.sidebar.worktreeList.menu.removeEntry }}
+        </button>
       </div>
     </div>
     <WorktreeMeta :worktree="worktree" :branch="branch" />
@@ -138,6 +154,19 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </template>
 
 <style scoped>
+/* Der nächste Schritt ohne Primärfläche: Die eine pro Ansicht kann „Neue Session“ sein (DESIGN.md). */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.button.emphasised:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
 /* Der Rückweg über dem Namen: leise, der Name daneben nur zur Orientierung. */
 .trail {
   display: flex;
