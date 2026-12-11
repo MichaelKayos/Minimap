@@ -120,6 +120,42 @@ export const useNewSessionStore = defineStore('newSession', () => {
     await launch(state)
   }
 
+  /**
+   * Ein Start in einem neuen Worktree, dessen Auftrag erst `prepare` fertig macht
+   * (worktree-management/21): Der Aufbau steht sofort da, „Worktree wird
+   * angelegt“ läuft, solange `prepare` Basis und Namen liest. Scheitert das,
+   * scheitert der Schritt; „Erneut versuchen“ beginnt von vorn.
+   */
+  async function startPrepared(
+    prepare: () => Promise<{ request: NewSessionRequest } | { failure: Failure }>,
+    ticket?: SessionLink
+  ): Promise<void> {
+    if (!startup.requireClaude() || dialogs.busy()) return
+    dialogs.close('search')
+    if (isStarting()) return showNewSession(terminals.newSession!)
+    const startedAt = performance.now()
+    const state: NewSessionState = {
+      requestId: ++requestId,
+      ticket,
+      build: steps.startBuild(startedAt, { worktree: { kind: 'new' } }),
+      again: () => startPrepared(prepare, ticket)
+    }
+    showNewSession(state)
+    const prepared = await prepare().catch((error: unknown) => ({ failure: readableFailure(error) }))
+    if (terminals.newSession?.requestId !== state.requestId) return
+    if ('failure' in prepared) return showNewSession(failedStart(state, prepared, performance.now()))
+    // Mit dem Auftrag kennt der Aufbau auch die Vorbereitung; seine Uhr läuft seit dem Klick.
+    const { request } = prepared
+    const launched: NewSessionState = {
+      requestId: state.requestId,
+      request,
+      ticket,
+      build: steps.startBuild(startedAt, request)
+    }
+    terminals.newSession = launched
+    await launch(launched)
+  }
+
   /** Startet und zeigt danach die Session oder den Fehler. */
   async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
     const result = await api.newSession
@@ -312,6 +348,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function retryNewSession(): Promise<void> {
     const failed = terminals.newSession?.failure
     if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
+    const again = terminals.newSession?.again
+    if (failed && again) return again()
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
   }
 
@@ -410,6 +448,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startInPane,
     startAt,
     startNewSession,
+    startPrepared,
     retryNewSession,
     confirmNewSession,
     startAnyway,

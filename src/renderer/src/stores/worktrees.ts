@@ -105,6 +105,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       if (!opened.ok) notices.showNotice(m().sidebar.worktreeList.openFailed)
     } catch (error) {
       reportError('Ordner eines Worktrees öffnen', error)
+      notices.showNotice(m().sidebar.worktreeList.openFailed)
     }
   }
 
@@ -146,6 +147,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       await start(mergeRequest(choices, path, name, prompt), undefined, {}, 'none')
     } catch (error) {
       reportError('Worktree über eine Session zusammenführen', error)
+      notices.showNotice(m().sidebar.worktreeList.mergeFailed)
     }
   }
 
@@ -228,13 +230,37 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   ): Promise<{ worktree?: WorktreeRequest } | undefined> {
     if (choice === NO_WORKTREE) return {}
     if (choice !== NEW_WORKTREE) return { worktree: { kind: 'existing', path: choice } }
+    const worktree = await newWorktree(subject)
+    if (typeof worktree !== 'string') return { worktree }
+    notices.showNotice(worktree)
+    return undefined
+  }
+
+  /** Basis und `<kurz>` für einen neuen Worktree vom Hauptprozess; geht keiner, der Satz, der sagt warum. */
+  async function newWorktree(subject: StartSubject): Promise<WorktreeRequest | string> {
     const form = await api.newSession.worktreeForm(subject)
     // Ohne Name und Ort (kein freier Name, Ort nicht nutzbar) scheiterte der Start erst im Hauptprozess.
-    const worktree = form.names && worktreeRequest(choice, form, form.base ?? '', subject)
-    if (worktree) return { worktree }
+    const worktree = form.names && worktreeRequest(NEW_WORKTREE, form, form.base ?? '', subject)
+    if (worktree) return worktree
     const words = m().sessionDialogs.newSession.worktree
-    notices.showNotice(words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName))
-    return undefined
+    return words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName)
+  }
+
+  /**
+   * Ein Start ohne Dialog in einem neuen Worktree (worktree-management/21): Der
+   * Aufbau zeigt ab dem Klick „Worktree wird angelegt“; darin liest er Basis und
+   * Namen und mit `rest` den übrigen Auftrag. Geht kein neuer, scheitert der Schritt.
+   */
+  function startInNew(
+    subject: StartSubject,
+    rest: () => Promise<NewSessionRequest>,
+    ticket?: SessionLink
+  ): Promise<void> {
+    return useNewSessionStore().startPrepared(async () => {
+      const worktree = await newWorktree(subject)
+      if (typeof worktree === 'string') return { failure: { kind: 'invalid-input', message: worktree } }
+      return { request: withParagraph({ ...(await rest()), worktree }, subject) }
+    }, ticket)
   }
 
   /** Der Auftrag mit dem Absatz für den Agenten, an einer Stelle für alle Einstiege (Q24). */
@@ -316,7 +342,12 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     session: { name: string; prompt: string },
     ticket?: SessionLink
   ): Promise<void> {
-    const extra = await requestFor(choiceFor(subject, preferNew), subject)
+    const choice = choiceFor(subject, preferNew)
+    if (choice === NEW_WORKTREE) {
+      const rest = async () => ({ ...(await api.newSession.form()).choices, folder: '', ...session })
+      return startInNew(subject, rest, ticket)
+    }
+    const extra = await requestFor(choice, subject)
     if (!extra) return
     const { choices } = await api.newSession.form()
     await start({ ...choices, folder: '', ...session, ...extra }, ticket, subject)
@@ -328,6 +359,8 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    * der Ansicht eines Worktrees (Q28).
    */
   async function quickStart(choice: WorktreeChoice, subject: StartSubject = {}): Promise<void> {
+    if (choice === NEW_WORKTREE)
+      return startInNew(subject, async () => ({ ...(await api.newSession.choices()), name: '', prompt: '' }))
     try {
       const extra = await requestFor(choice, subject)
       if (!extra) return
@@ -335,6 +368,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
       await start({ ...choices, name: '', prompt: '', ...extra }, undefined, subject)
     } catch (error) {
       reportError('Neue Session in einem Worktree starten', error)
+      notices.showNotice(m().environment.pane.startFailed)
     }
   }
 

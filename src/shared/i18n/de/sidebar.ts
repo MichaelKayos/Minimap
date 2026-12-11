@@ -29,6 +29,7 @@ export const sidebar = {
       removeEntry: 'Eintrag entfernen …'
     },
     openFailed: 'Der Ordner ließ sich nicht öffnen.',
+    mergeFailed: 'Zusammenführen ließ sich nicht starten.',
     /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
     cleanUpDialog: {
       title: (name: string) => `${name} aufräumen?`,
