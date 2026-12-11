@@ -6,7 +6,7 @@
 
 **Blocked by:** 09, 11, always-on-agents/04
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), Q5, Q16, MI-19. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -18,3 +18,7 @@ Plan: [spec.md](../spec.md), Q5, Q16, MI-19. Clickdummy: [`prototype/agent-inbox
 - [ ] e2e mit Ersatz-`claude`: Frage, Antwort, Session läuft weiter.
 
 ## Comments
+
+- PR20 enthält keinen Autopilot-Wächter, Laufdatenspeicher und keinen Dialog „Autopilot“. Der geprüfte Stand in feature/always-on-agents (47267256) liefert createRunsStore.runs/update, eine Session-ID pro Lauf und das offene Ergebnis needs-you. Der dortige Abgleich stuft gestoppte Sessions derzeit als hängengeblieben ein. Eine spätere Einbindung muss die vertrauenswürdige Zuordnung zur Frage beim Lauf speichern, die Haltephasen offen lassen und die vorhandene Inbox-Verknüpfung im Dialog anzeigen. Der fremde Branch wurde nicht gemergt.
+- Der optionale Port verknüpft einen bekannten Lauf mit Ticket, Checkout, Session und Frage. Nur mit entsprechender Autorität, reserviertem Hintergrundzugang und bestätigtem Stopp setzt er dieselbe Session fort. Die Antwort wird aus einer ausdrücklichen Nutzeraktion vorgemerkt und muss als passende, dauerhafte Antwortdatei vorliegen. Ohne Autopilot-Port bleiben Fragen in PR20 les- und beantwortbar, ohne einen Prozess anzuhalten oder fortzusetzen.
+- Unit- und E2E-Fälle verwenden einen Laufdatenspeicher und Claude als Ersatzteile. Ein echter Hintergrund-Resume mit Antwort bleibt gemäß Spike 03 unbestätigt.

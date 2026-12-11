@@ -6,6 +6,7 @@ import { attachCommand } from '../claude-cli'
 import type { AgentProvider, AgentSessions, SessionResult } from '../../ports/agent-provider'
 import type { ClaudeCli, ClaudeProcess } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
+import { createInboxBackground } from './inbox-background'
 import { claudePrintAuth, claudeTurns } from './turns'
 import type { ClaudeTurnSettings } from './turn-settings'
 export { claudeTurnSettings } from './turn-settings'
@@ -60,6 +61,7 @@ export function claudeProvider(
     },
     ...(print && turnSettings ? { turns: claudeTurns(print, turnSettings) } : {}),
     sessions: {
+      ...(print && turnSettings ? { inboxBackground: createInboxBackground(print, turnSettings) } : {}),
       listAgents: (options) => fromSession(() => cli.listAgents(options)),
       startInBackground: (...args) => fromSession(() => cli.startInBackground(...args)),
       resumeInBackground: (...args) => fromSession(() => cli.resumeInBackground(...args)),

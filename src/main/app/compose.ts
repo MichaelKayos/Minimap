@@ -19,8 +19,7 @@ import {
   createCheckoutWatch,
   createSetupApprovals,
   createWorktreePreparation,
-  createWorktrees,
-  readInboxCheckout
+  createWorktrees
 } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
@@ -28,8 +27,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createInboxDelivery, createInboxReadModel, createInboxThreadWriter, watchInboxAttention } from '../agent-inbox'
-import { inboxTurnContext } from './inbox-turn-context'
+import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
@@ -51,6 +49,7 @@ import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
 import type { SessionPreferences } from '../ports/claude-data'
 import { sessionParts } from './session-parts'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { AutopilotQuestionRuns } from '../ports/autopilot-questions'
 import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
@@ -76,6 +75,7 @@ export interface AppParts {
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
   inboxJournal(file: AppFiles['file']): OpenInboxJournal
+  autopilotQuestions?: AutopilotQuestionRuns
   gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
@@ -213,8 +213,6 @@ function build(
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
-  const inboxCheckout = (root: Parameters<typeof readInboxCheckout>[0]) => readInboxCheckout(root, gitFiles)
-  const inbox = own(createInboxReadModel({ files, watcher, log, branchOf: inboxCheckout }))
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
     attachSession: attach,
@@ -224,19 +222,14 @@ function build(
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
-  const inboxWriter = createInboxThreadWriter(files)
-  const inboxDelivery = own(
-    createInboxDelivery({
-      openJournal: parts.inboxJournal(appFiles.file),
-      watchInbox: inbox.subscribe,
-      provider: agentProvider,
-      ...inboxTurnContext(files, appFiles, inboxWriter),
-      sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions.listedAfresh(id)),
-      now: Date.now,
-      uuid: () => crypto.randomUUID(),
-      log
-    })
+  const { inbox, inboxDelivery, inboxWriter, autopilotInbox, watchInbox } = createAppInbox(
+    { files, watcher, log, gitFiles, appFiles, agentProvider, terminals, platform: platform.id },
+    parts.inboxJournal(appFiles.file),
+    () => sessions,
+    parts.autopilotQuestions
   )
+  own(inbox)
+  own(inboxDelivery)
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
@@ -270,8 +263,7 @@ function build(
     scopeOf,
     leave,
     mayCloseShells,
-    onEnvironmentOpen: (root) =>
-      watchInboxAttention(root, inbox, inboxDelivery, (ids) => registry.showInboxAttention?.(root, ids), log),
+    onEnvironmentOpen: (root) => watchInbox(root, (ids) => registry.showInboxAttention?.(root, ids)),
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -389,6 +381,7 @@ function build(
         inbox,
         inboxDelivery,
         inboxWriter,
+        autopilotInbox,
         leave,
         quit,
         registry,

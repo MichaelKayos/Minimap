@@ -33,7 +33,21 @@ export interface SessionListingOptions {
   onUnreadable?: (count: number) => void
 }
 
+export type InboxBackgroundFailure = 'unavailable' | 'failed' | 'unclear'
+export type InboxBackgroundResult<T> = { value: T } | { reason: InboxBackgroundFailure }
+
+export interface InboxBackgroundControl {
+  stop(attachId: AttachId, cwd: string): Promise<InboxBackgroundResult<true>>
+  resume(
+    sessionId: SessionId,
+    cwd: string,
+    answer: string,
+    stillStopped?: () => Promise<boolean>
+  ): Promise<InboxBackgroundResult<{ attachId: AttachId; copy: boolean }>>
+}
+
 export interface AgentSessions {
+  readonly inboxBackground?: InboxBackgroundControl
   listAgents(options?: SessionListingOptions): Promise<SessionResult<ListedAgent[]>>
   startInBackground(input: StartInput, cwd: string, env?: SessionEnv): Promise<SessionResult<Backgrounded>>
   resumeInBackground(

@@ -3,6 +3,7 @@ import type { ChatWriteResult } from '../../shared/agent-inbox/chat-writes'
 import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import { forwardTargets, INBOX_OWNER, openQuestions, type QuestionAction } from '../../shared/agent-inbox/questions'
 import type { AbsolutePath } from '../../shared/brands'
+import type { AutopilotQuestions } from './autopilot-questions'
 import type { InboxThreadWriter } from './thread-writer'
 
 type Chat = InboxSnapshot['threads'][number]
@@ -73,11 +74,12 @@ function authorAction(
   }
 }
 
-export function answerInboxQuestion(
+export async function answerInboxQuestion(
   writer: Pick<InboxThreadWriter, 'publishMessage'>,
   root: AbsolutePath,
   snapshot: InboxSnapshot,
-  { threadId, messageId, action }: QuestionAction
+  { threadId, messageId, action }: QuestionAction,
+  autopilot?: Pick<AutopilotQuestions, 'owns' | 'prepareAnswer'>
 ): Promise<ChatWriteResult> {
   const thread = snapshot.threads.find(({ id }) => id === threadId)
   if (!thread) return Promise.resolve({ reason: 'missing' })
@@ -85,5 +87,10 @@ export function answerInboxQuestion(
   const question = openQuestions(thread.messages).find(({ id }) => id === messageId)
   if (!question || !thread.participants.includes(INBOX_OWNER)) return Promise.resolve({ reason: 'missing' })
   const message = authorAction(thread, question, action, snapshot.profiles)
-  return message ? writer.publishMessage(root, message) : Promise.resolve({ reason: 'invalid-fields' })
+  if (!message) return { reason: 'invalid-fields' }
+  if (action.kind === 'answer' && autopilot && (await autopilot.owns(root, snapshot, question))) {
+    if (!(await autopilot.prepareAnswer(root, snapshot, question, message))) return { reason: 'failed' }
+    return writer.publishMessage(root, { ...message, expectsResponse: false })
+  }
+  return writer.publishMessage(root, message)
 }

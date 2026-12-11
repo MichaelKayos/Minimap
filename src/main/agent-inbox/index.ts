@@ -232,3 +232,9 @@ export { writeInboxAnswer } from './write-answer'
 export { answerInboxQuestion } from './question-actions'
 export { watchInboxAttention } from './attention'
 export { emptyDeliverySnapshot } from './delivery-engine'
+
+export {
+  createAutopilotQuestions,
+  type AutopilotQuestions,
+  type AutopilotQuestionSessions
+} from './autopilot-questions'

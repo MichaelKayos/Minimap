@@ -7,6 +7,7 @@ import {
   emptyInboxSnapshot,
   readEditableInboxProfile,
   saveInboxProfile,
+  type AutopilotQuestions,
   type InboxDelivery,
   type InboxReadModel,
   type InboxThreadWriter
@@ -33,7 +34,8 @@ export function routeInbox(
   files?: EnvironmentFiles,
   appData?: AppData,
   writer: InboxThreadWriter | undefined = files && createInboxThreadWriter(files),
-  readHistory?: Sessions['sessionHistory']
+  readHistory?: Sessions['sessionHistory'],
+  autopilot?: AutopilotQuestions
 ) {
   const rootOf = (sender: Page) => registry.environmentOf(sender)?.path
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
@@ -137,7 +139,7 @@ export function routeInbox(
       const subscription = subscriptions.of(scopeOf(sender), () =>
         model.subscribe(root, (snapshot) => publish(sender, inbox.changed, snapshot))
       )
-      return answerInboxQuestion(writer, root, await subscription.read(), input)
+      return answerInboxQuestion(writer, root, await subscription.read(), input, autopilot)
     },
     saveChatDraft: ({ threadId, draft }, sender) => {
       const root = rootOf(sender)

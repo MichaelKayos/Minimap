@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
+import { fakeAutopilotPrint, visibleFakeAgents } from './autopilot-questions'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
@@ -186,7 +187,7 @@ export const platform: HostPlatform = {
       case '["agents","--json"]':
       case '["agents","--json","--all"]':
         return {
-          stdout: await readFile(join(fixtureRoot, 'agents.json'), 'utf8'),
+          stdout: visibleFakeAgents(await readFile(join(fixtureRoot, 'agents.json'), 'utf8'), args.includes('--all')),
           stderr: '',
           exitCode: 0
         }
@@ -197,6 +198,8 @@ export const platform: HostPlatform = {
     }
   },
   async printClaude(args, { stdin, signal }, stdout) {
+    const background = await fakeAutopilotPrint(fixtureRoot, args, stdout)
+    if (background) return background
     if (args.includes('auth')) {
       stdout(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }))
       return { exitCode: 0, stderr: '' }

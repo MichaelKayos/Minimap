@@ -3,7 +3,7 @@
  * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
  */
 import type { AppFiles, SystemHost } from '../../host'
-import type { InboxDelivery, InboxReadModel, InboxThreadWriter } from '../../agent-inbox'
+import type { AutopilotQuestions, InboxDelivery, InboxReadModel, InboxThreadWriter } from '../../agent-inbox'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
@@ -86,6 +86,7 @@ export interface RouteDependencies {
   inbox: InboxReadModel
   inboxDelivery: InboxDelivery
   inboxWriter: InboxThreadWriter
+  autopilotInbox?: AutopilotQuestions | undefined
   /** Die Rückfragen mit ihrem Zustand (technik/170). */
   leave: Leave
   quit: Quit
@@ -199,7 +200,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         parts.files,
         parts.appData,
         parts.inboxWriter,
-        parts.list.sessionHistory
+        parts.list.sessionHistory,
+        parts.autopilotInbox
       ),
       routeWorkflow(router, {
         files,

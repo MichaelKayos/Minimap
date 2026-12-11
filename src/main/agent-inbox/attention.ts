@@ -4,6 +4,7 @@ import { inboxAttention } from '../../shared/agent-inbox/questions'
 import type { AbsolutePath } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
+import type { AutopilotQuestions } from './autopilot-questions'
 import type { InboxDelivery } from './delivery-service'
 type InboxObserver = {
   subscribe(
@@ -17,7 +18,8 @@ export function watchInboxAttention(
   inbox: InboxObserver,
   delivery: InboxDelivery,
   show: (ids: string[]) => void,
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error'>,
+  autopilot?: AutopilotQuestions
 ): Disposable {
   let inboxSnapshot: InboxSnapshot | undefined
   let deliverySnapshot: DeliverySnapshot | undefined
@@ -31,6 +33,7 @@ export function watchInboxAttention(
     notify()
   }
   const watched = inbox.subscribe(root, receive)
+  const questions = autopilot?.follow(root)
   const deliveries = delivery.subscribe(root, (state) => {
     deliverySnapshot = state
     notify()
@@ -42,6 +45,7 @@ export function watchInboxAttention(
   return {
     dispose() {
       live = false
+      questions?.dispose()
       watched.dispose()
       deliveries.dispose()
     }
