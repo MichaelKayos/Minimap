@@ -83,8 +83,9 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     const { wrapper, api } = mountCard({ state: 'ok' })
     useStartupStore().follow()
     await flushPromises()
-    const toggle = wrapper.get('button.worktree-switch')
-    expect(toggle.attributes('disabled')).toBeDefined()
+    const toggle = wrapper.get('label.worktree-switch')
+    const box = () => toggle.get('input[type="checkbox"]').element as HTMLInputElement
+    expect(box().disabled).toBe(true)
 
     const worktrees = useWorktreesStore()
     worktrees.support = 'none'
@@ -94,9 +95,9 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     worktrees.support = 'git'
     await flushPromises()
     expect(toggle.text()).toBe('Worktree')
-    expect(toggle.attributes('aria-pressed')).toBe('false')
-    await toggle.trigger('click')
-    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(box().checked).toBe(false)
+    await toggle.get('input').setValue(true)
+    expect(box().checked).toBe(true)
 
     api.newSession.worktreeForm.mockResolvedValue({
       base: 'main',
@@ -121,7 +122,7 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     useWorktreesStore().support = 'git'
     useWorkflowStateStore().config = { worktreeDefault: true } as never
     await flushPromises()
-    expect(wrapper.get('button.worktree-switch').attributes('aria-pressed')).toBe('true')
+    expect((wrapper.get('.worktree-switch input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true)
   })
 
   it('in der Ansicht des Hauptordners ohne Schalter; „Neue Session“ startet dort, auch mit Voreinstellung (Q29)', async () => {
@@ -130,7 +131,7 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     useWorktreesStore().support = 'git'
     useWorkflowStateStore().config = { worktreeDefault: true } as never
     await flushPromises()
-    expect(wrapper.find('button.worktree-switch').exists()).toBe(false)
+    expect(wrapper.find('.worktree-switch').exists()).toBe(false)
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     await wrapper.get('button.new-session').trigger('click')
     await flushPromises()

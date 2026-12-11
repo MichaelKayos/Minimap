@@ -389,11 +389,11 @@ nordlicht(({ openProject }) => {
     test('der Schalter „Worktree“ an der Karte startet ohne Dialog in einem neuen Worktree (worktree-management/05)', async () => {
       await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
       await openProject()
-      const toggle = find('.raster .new-card button.worktree-switch')
+      const toggle = find('.raster .new-card .worktree-switch input[type="checkbox"]')
       await expect(toggle).toBeEnabled()
-      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-      await toggle.click()
-      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await expect(toggle).not.toBeChecked()
+      await toggle.check()
+      await expect(toggle).toBeChecked()
       await find('.raster .new-card .new-session').click()
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
       // Ein Schnellstart ohne Auftrag: Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen.
