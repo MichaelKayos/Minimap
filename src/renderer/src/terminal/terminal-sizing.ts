@@ -2,7 +2,7 @@ import type { HostInfo } from '../../../shared/host'
 import type { TerminalSize } from '../../../shared/terminal'
 
 /** Wie ein Terminal seine Größe an die PTY gibt. Leer: wie bisher. */
-interface TerminalSizing {
+export interface TerminalSizing {
   /** Höchstens eine neue Größe je so viele ms, die erste sofort, die letzte immer. */
   resizeIntervalMs?: number
   /** So lange höchstens vor dem Anhängen auf Schrift und ein ruhiges Layout warten. */

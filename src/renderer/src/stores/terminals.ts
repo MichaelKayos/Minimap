@@ -5,6 +5,7 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useTerminalTypeahead } from '../composables/use-terminal-typeahead'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../util/latest'
@@ -334,8 +335,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const showElsewhere = (sessionId: SessionId): Promise<boolean> => api.terminal.showElsewhere(sessionId)
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
-  async function leaveToOtherWindow(sessionId: SessionId): Promise<void> {
-    const wanted = shownInPane(sessionId)
+  async function leaveToOtherWindow(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
+    const wanted = view.hasKeys(sessionId) && stillWanted()
     remove(sessionId)
     if (wanted) await showElsewhere(sessionId)
   }
@@ -484,8 +485,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     remove(sessionId)
   }
 
-  const typeAheadKeys = steps.typeAheadKeysFor(api.host)
-
   /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
   function changeTyped(sessionId: SessionId | undefined, change: (typed: string) => string): void {
     if (sessionId === undefined) {
@@ -501,20 +500,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (typed !== build.typed) builds.set(sessionId, { ...build, typed })
   }
 
-  /**
-   * Eine Taste auf den Schritten vor dem ersten Bild: ohne `sessionId` für die
-   * neue Session ohne ID. Strg+V (macOS: Cmd+V) fügt die Zwischenablage ein.
-   */
-  function typeAhead(key: KeyboardEvent, sessionId?: SessionId): void {
-    if (steps.isPasteKey(key, typeAheadKeys)) {
-      key.preventDefault()
-      void api.clipboard.readText().then((text) => {
-        if (text) changeTyped(sessionId, (typed) => steps.addTyped(typed, text))
-      })
-      return
-    }
-    changeTyped(sessionId, (typed) => steps.typeAhead(typed, key, typeAheadKeys))
-  }
+  const typeAhead = useTerminalTypeahead(
+    () => newSession.value?.requestId,
+    (sessionId) => attempts.get(sessionId),
+    changeTyped
+  )
 
   /**
    * Was das Terminal vor dem ersten Bild schickt: in den Puffer, nur Antworten

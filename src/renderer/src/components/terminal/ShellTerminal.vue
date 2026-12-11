@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { outputAcks } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { m } from '../../composables/use-i18n'
 import { useXterm } from '../../composables/use-xterm'
+import { holdsFocus, useTerminalFocus } from '../../composables/use-terminal-intent'
 import { reportError } from '../../errors/report-error'
 import { droppedEntry, shellTakesDrop } from '../../explorer/file-drag'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -14,6 +15,7 @@ import { useDragStore } from '../../stores/drag'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
+import { useOverlaysStore } from '../../stores/overlays'
 import { pasteStepOf } from '../../terminal/clipboard-paste'
 import { terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
 import { shellDropText } from '../../terminal/shell-drop'
@@ -43,6 +45,7 @@ const view = useViewStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
 const environment = useEnvironmentStore()
+const overlays = useOverlaysStore()
 const host = useTemplateRef('host')
 
 const { terminal, openLive, fit, useWebgl, bindKeys } = useXterm(host, {
@@ -57,6 +60,20 @@ const fits = fitScheduler(fit, sizing)
 const resizes = resizeThrottle((size) => api.shell.resize({ shellId: props.shellId, size }), sizing.resizeIntervalMs)
 const cleanups: (() => void)[] = [() => fits.dispose(), () => resizes.dispose()]
 let unmounted = false
+const focus = useTerminalFocus(
+  [
+    () => props.fullscreen,
+    () => props.target,
+    () => shells.hasKeys(props.shellId),
+    () => dialogs.open,
+    () => drag.pickerOpen,
+    () => overlays.top?.id,
+    () => view.activePane,
+    () => props.shellId,
+    () => shells.byId(props.shellId)?.state
+  ],
+  activate
+)
 
 /**
  * Öffnet das Terminal eine Shell, die schon lief (nach dem Neuladen oder einem
@@ -72,31 +89,36 @@ let received = false
 
 /** Die Kopfzeile des Feldes, die Suche, ein Dialog oder das Fenster „Daneben“ hat die Tastatur und behält sie. */
 function keysHeldElsewhere(): boolean {
-  const focused = document.activeElement
-  if (props.target?.closest('.shell-pane')?.contains(focused)) return true
-  if (focused?.closest('#sidebar-panel-sessions .search-field')) return true
+  if (holdsFocus(props.target?.closest('.shell-pane'))) return true
   const kind = dialogs.open?.kind
   return kind === 'rename' || kind === 'rename-shell' || kind === 'search' || drag.pickerOpen
 }
 
 /** Die Tastatur nur im aktiven Feld. */
 function activate(): void {
+  if (unmounted || !terminal.element) return
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
   if (!shells.hasKeys(props.shellId)) return terminal.blur()
-  if (!keysHeldElsewhere()) terminal.focus()
+  if (!overlays.covered && !keysHeldElsewhere()) terminal.focus()
 }
 
 /** Strg+V, Strg+C mit Markierung, Umschalt+Enter und der Rechtsklick unter Windows und Linux, wie bei einer Session. */
 async function perform(action: TerminalAction): Promise<void> {
-  if (action.kind === 'send') return api.shell.write({ shellId: props.shellId, data: action.data })
+  const { shellId } = props
+  if (action.kind === 'send') return api.shell.write({ shellId, data: action.data })
   if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
     return terminal.clearSelection()
   }
   if (action.kind !== 'paste') return
-  const step = pasteStepOf(await api.clipboard.readPaste(), undefined)
+  if (!props.fullscreen || !shells.hasKeys(shellId) || overlays.covered || shells.byId(shellId)?.state !== 'open')
+    return
+  const stillWanted = focus.intent(true, terminal.element)
+  const content = await api.clipboard.readPaste()
+  if (!stillWanted()) return
+  const step = pasteStepOf(content, undefined)
   if (step.kind === 'insert') terminal.paste(step.text)
 }
 
@@ -260,7 +282,7 @@ watch(
 )
 
 onMounted(async () => {
-  if (!(await openLive(activate))) return
+  if (!(await focus.open(openLive))) return
   if (keys)
     bindKeys(
       keys,
@@ -269,22 +291,6 @@ onMounted(async () => {
     )
   await start()
 })
-
-// Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
-watch(
-  [
-    () => props.fullscreen,
-    () => props.target,
-    () => shells.hasKeys(props.shellId),
-    () => dialogs.open,
-    () => drag.pickerOpen,
-    () => view.activePane
-  ],
-  async () => {
-    await nextTick()
-    activate()
-  }
-)
 
 onUnmounted(() => {
   unmounted = true
