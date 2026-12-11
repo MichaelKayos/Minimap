@@ -48,6 +48,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/56).
     'stores/drag.ts',
     'stores/layout-memory.ts',
-    'stores/terminals.ts'
+    'stores/terminals.ts',
+    // „Im Terminal öffnen“ im Worktree und offene Shells, die das Aufräumen sperren (worktree-management/22).
+    'stores/worktrees.ts'
   ])
 })
