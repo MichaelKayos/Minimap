@@ -42,6 +42,50 @@ Von der engsten Bedingung nach außen; jede Antwort schränkt die folgenden ein.
 8. **Handoff und Ticket** (D13): Inbox transportiert, Ticket bleibt verbindlich.
 9. **Lieferstufen**: P0-Schnitt nach den Antworten oben; Codex nach `release/07`.
 
+## Grilling-Stand
+
+Runde 1 (2026-12-11):
+
+- **Q1 Laufzeitmodell:** Eigene Turns wie in der Spezifikation (Variante A). Die Inbox ist ein neuer, eigener Weg, Turns auszuführen, neben Sessions und Autopilot; Autopilot-Q5 gilt weiter nur für den Autopilot.
+- **Q2 Begriffe:** *Umgebung* statt „Workspace“ (Oberfläche: *Ordner*), *Grenzen* statt „Budget“.
+- **Q3 Vertrauen:** Die Inbox ist lokal und an den Nutzer gebunden; Agenten dürfen durch Dateien selbständig aktiviert werden, ohne „Zulassen“ je Nachricht.
+- **Q4 Ablage:** `.minimap/chats/` im Projektordner; Minimap ändert `.gitignore` nicht, die Einrichtung bietet den Eintrag an.
+- **Q5 Autopilot:** Fragen des Orchestrators landen schon in P0 in der Inbox (Journey G).
+- **Q6 Codex:** providerneutraler Vertrag, zuerst nur Claude, Codex nach `release/07`.
+
+Runde 2 (2026-12-11):
+
+- **Q7 Sichtbarkeit:** Inbox-Turns sind kurzlebig und nicht für längere interaktive Arbeit gedacht; sie erscheinen nicht wie normale Sessions in Raster und Session-Baum und lassen sich nicht übernehmen.
+- **Q8 Identität:** Agent = Profil `.minimap/agents/<id>.md` mit stabiler ID; je Agent und Chat genau eine Claude-Session, deren ID im Journal steht; Vorlage optional als Startkontext.
+- **Q9 Freigaben:** `capability_profile` → feste CLI-Flags (`read-only` Standard, `edit`, `full` = eigene Einstellungen des Nutzers); fehlende Freigabe beendet den Turn mit einer Frage „Freigabe nötig“; nie `--dangerously-skip-permissions`.
+- **Q10 Replay:** Baseline je Umgebung; Vorhandenes beim ersten Öffnen, nach Branchwechsel oder Journal-Verlust ist Historie und startet nichts.
+- **Q11 Schreibweg:** Agenten schreiben Nachrichten in P0 direkt nach SOP; die Antwort eines Turns schreibt Minimap aus dessen strukturiertem Ergebnis (`reply`, `no_reply`, `delegate`, `request_human`). CLI und MCP später.
+- **Q12 Lebensdauer:** Zustellung im Hauptprozess, solange ein Fenster der Umgebung offen ist; Turns sind Kindprozesse; Beenden-Dialog fragt nach laufenden Turns; abgebrochene Turns werden *unklar*, nie still wiederholt.
+- **Q13 Wörter:** Zustellung *wartet*, *wartet auf Freigabe*, *in Arbeit*, *erledigt*, *gescheitert*, *unklar*, *angehalten*, *abgebrochen*; Oberfläche *Chat* (Code `Thread`) und *Agent* (Code `AgentProfile`); Glossar-Einträge für Agent, Chat, Nachricht, Zustellung.
+
+Runde 3 (2026-12-11):
+
+- **Q14 Ausblenden:** Sessions aus dem Inbox-Journal erscheinen nicht in Raster, Session-Baum, Status-Zähler und „Was dich braucht“; „Verlauf ansehen“ in den Zustelldetails zeigt das Transkript lesend; in *Kosten* unter „Inbox“.
+- **Q15 Kontinuität:** je Turn `-p --resume` auf die Session des Agenten im Chat; Neuaufbau aus der Historie nur, wenn das Fortsetzen scheitert.
+- **Q16 Orchestrator:** schreibt eine `question` und beendet den Turn; Minimap stoppt die *freie* Session und setzt sie mit der Antwort per `claude --bg --resume <id>` fort; das Ticket gilt bis dahin als wartend, nicht als *hängengeblieben*. Prompt bei `--bg --resume` im Spike prüfen.
+- **Q17 Zählung:** ein Attention-Item je offener Frage oder Entscheidung und Empfänger, gezählt wie *braucht dich* (Fenstertitel, Taskleiste); Ungelesen zählt nicht; *gescheitert*/*unklar* nur mit nötiger Entscheidung.
+- **Q18 Routing:** adressiert als Standard; `@all` als ausdrückliche Runde, jeder Agent höchstens einmal, ohne Folgerunde; Agenten schreiben nur an `allowed_targets`.
+- **Q19 Grenzen:** Startwerte aus §5.4 als Messhypothesen, je Umgebung einstellbar; bei Erreichen *angehalten*, nur eine neue menschliche Nachricht setzt zurück.
+- **Q20 Ticket:** Nachrichten verlinken Tickets nur; Status und Spalte ändern sich nur über das Board.
+- **Q21 Aufbewahrung:** unveränderliche Nachrichten, Korrektur als neue Nachricht, Archivieren; Löschen nur archivierter Chats nach Bestätigung; kein Export in P0.
+- **Q22 Neustart:** bekannte *wartende* Zustellungen laufen nach dem Abgleich weiter; *unklar* und unterbrochene *in Arbeit* nie automatisch, sondern mit „Erneut ausführen“ in „Was dich braucht“.
+- **Q23 Journal:** Entscheidung im Spike; `node:sqlite`, wenn Electron 45 es verlässlich mitbringt, sonst Append-only-Journal mit einem Schreiber; keine neue native Abhängigkeit.
+- **Q24 Anbieter-Bedingungen:** abgelehnt; kein Prüf-Gate vor dem Release (Auslegung siehe Runde 4).
+
+Runde 4 (2026-12-11):
+
+- **Q25 Auslegung Q24:** Automatische Turns laufen mit der eigenen Anmeldung des Nutzers, ohne Prüf-Gate und ohne manuellen Ersatzmodus; nie API-Key, Minimap liest und speichert keine Anmeldedaten. Das Risiko aus den Anbieter-Bedingungen steht als bewusst getragenes Risiko in der Spezifikation.
+- **Q26 P0-Schnitt:** P0 = Dateivertrag, Chats, Profile, Journal mit Baseline, automatische Turns, Routing inkl. `@all`-Runde, Grenzen, Pause/Stopp, Fragen in „Was dich braucht“, Journey G, Ausblenden der Inbox-Turns. P1 = Suche, Snooze, Minimap-CLI als Schreibweg, OS-Benachrichtigungen nach Probe. P2 = MCP, dynamische Sprecherwahl, mehrere Rechner. Codex nach `release/07`.
+- **Q27 Erklärtexte:** gestrichen; leerer Zustand nur mit „Neuer Chat“ und „Agent anlegen“, Einstellungen nur mit beschrifteten Schaltern.
+- **Q28 Clickdummy:** Journeys A–G, UI01–UI12, Statuswörter aus Q13, Zählung aus Q17, Journey G neben dem Dialog „Autopilot“; simulierte Daten unter `prototype/message-inbox/`, echtes App-Styling.
+
+Ergebnis: Spezifikation auf den entschiedenen Stand gebracht, Glossar ergänzt (Agent, Chat, Nachricht, Zustellung, Zusteller). Nächster Schritt: Clickdummy.
+
 ## Abnahmekriterien
 
 - [ ] Jede Agenda-Frage ist entschieden oder bewusst vertagt, mit Datum und Nummer (Q1 …) in der Spezifikation festgehalten.
