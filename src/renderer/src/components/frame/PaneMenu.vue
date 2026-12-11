@@ -8,7 +8,7 @@
  * (`paneMenuCommands`, technik/140). Schließt das Menü mit Esc oder Tab, kommt
  * der Fokus zurück an ⋯.
  */
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { menuEntries, paneMenuCommands, type PaneMenuState } from '../../../../shared/commands'
 import type { PaneId } from '../../../../shared/pane'
 import { renameBlock, type Session } from '../../../../shared/session'
@@ -25,6 +25,7 @@ import { useViewStore } from '../../stores/view'
 import { shellOf } from '../../frame/main-view'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
+import MovePaneDialog from './MovePaneDialog.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -48,6 +49,7 @@ const shells = useShellsStore()
 const t = useMessages()
 const button = useTemplateRef('button')
 const at = ref<{ x: number; y: number }>()
+const moving = ref<PaneId>()
 
 const items = computed(() => {
   const { pane, session, popup } = props
@@ -66,9 +68,6 @@ const items = computed(() => {
     closable: view.isSplit,
     maximized: view.maximized === pane
   }
-  const split = (edge: 'right' | 'bottom'): void => {
-    if (pane !== undefined) void view.navigate({ type: 'split', pane, edge })
-  }
   return toMenuItems(menuEntries(paneMenuCommands, t.value, state, api.host.id), {
     'pane-rename': () => {
       if (shell !== undefined) dialogs.show({ kind: 'rename-shell', shellId: shell })
@@ -76,8 +75,9 @@ const items = computed(() => {
     },
     'pane-stop': () => session && void sessionMenu.stop(session),
     'pane-beside': () => pane !== undefined && drag.openPicker(pane),
-    'pane-split-right': () => split('right'),
-    'pane-split-down': () => split('bottom'),
+    'pane-split-right': () => view.splitPane('right', pane),
+    'pane-split-down': () => view.splitPane('bottom', pane),
+    'pane-move': () => (moving.value = pane),
     'pane-maximize': () => view.toggleMaximized(pane),
     'pane-close': () => pane !== undefined && void terminals.closePane(pane),
     'pane-free-layout': () => void view.navigate({ type: 'free-layout' }),
@@ -97,6 +97,12 @@ function close(restoreFocus: boolean): void {
   at.value = undefined
   if (restoreFocus) button.value?.focus({ preventScroll: true })
 }
+
+function closeMove(): void {
+  moving.value = undefined
+  // Nach dem Verschieben steht derselbe Knopf an seiner neuen Stelle.
+  void nextTick(() => button.value?.focus({ preventScroll: true }))
+}
 </script>
 
 <template>
@@ -114,5 +120,8 @@ function close(restoreFocus: boolean): void {
   </button>
   <Teleport v-if="at" to="body">
     <ContextMenu :items="items" :x="at.x" :y="at.y" :label="t.environment.pane.menu" @close="close" />
+  </Teleport>
+  <Teleport v-if="moving !== undefined" to="body">
+    <MovePaneDialog :pane="moving" @close="closeMove" />
   </Teleport>
 </template>

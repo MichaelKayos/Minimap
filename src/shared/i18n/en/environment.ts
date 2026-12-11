@@ -205,6 +205,16 @@ export const environment: EnvironmentMessages = {
     }
   },
   pane: {
+    move: {
+      action: 'Move pane …',
+      title: 'Move pane',
+      submit: 'Move',
+      target: 'Target',
+      position: 'Position',
+      outer: 'Workspace edge',
+      field: (number: number) => `Pane ${number}`,
+      edges: { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' }
+    },
     empty: 'Empty pane',
     emptyFacts: 'Choose a session or file',
     emptyQuestion: 'What should go here?',

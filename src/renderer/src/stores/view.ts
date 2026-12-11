@@ -114,6 +114,8 @@ export const useViewStore = defineStore('view', () => {
    * rollt der Hauptbereich das aktive Feld ins Bild, auch wenn es dieselbe ID hat.
    */
   const restorations = ref(0)
+  /** Ein verschobenes Feld kommt auch dann ins Bild, wenn es aktiv blieb. */
+  const paneMoves = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
   /**
@@ -185,6 +187,7 @@ export const useViewStore = defineStore('view', () => {
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
       commit(planned)
       if (list.some(({ type }) => type === 'restore')) restorations.value += 1
+      if (before.view !== planned.view && list.some(({ type }) => type === 'move')) paneMoves.value += 1
       return Promise.resolve(true)
     }
     return guards.confirm(leaving).then((allowed) => {
@@ -515,6 +518,17 @@ export const useViewStore = defineStore('view', () => {
     return pane !== undefined && !before.has(pane) ? pane : undefined
   }
 
+  /** Teilt ein Feld aus seinem Menü oder per Kürzel; beim Detail prüft die feste Anordnung den Platz. */
+  function splitPane(edge: 'right' | 'bottom', pane = activePane.value): void {
+    if (pane === undefined) return
+    if (detail.value?.id === pane && arrangement.value?.fixed) {
+      const words = m().environment.pane
+      void placeFixed({ label: edge === 'right' ? words.splitRight : words.splitDown, target: { pane, edge } })
+      return
+    }
+    void navigate({ type: 'split', pane, edge })
+  }
+
   /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
   function showFileAt(target: DropTarget, path: string): void {
     splitAt(target, { kind: 'file', path })
@@ -576,6 +590,7 @@ export const useViewStore = defineStore('view', () => {
     onNavigated,
     /** Nur zum Lesen: Ändern geht über `navigate`. */
     restorations: computed(() => restorations.value),
+    paneMoves: computed(() => paneMoves.value),
     layout,
     /** Nur zum Lesen: Die behaltene Anordnung ändern `navigate`, `refreshParked` und `offerRemembered`. */
     parked: computed(() => parked.value),
@@ -624,6 +639,7 @@ export const useViewStore = defineStore('view', () => {
     placeFixed,
     fillPane,
     splitAt,
+    splitPane,
     closeDeletedFiles,
     keepMissing,
     retainWorkspaceSlots,
