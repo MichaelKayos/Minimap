@@ -37,9 +37,12 @@ const runs = {
   'session-stop': vi.fn()
 }
 
-async function mountMenu() {
+async function mountMenu(focusFirst = true) {
   const items = toMenuItems(menuEntries(sessionMenuCommands, messagesFor('de'), state, 'win32'), runs)
-  const { wrapper } = mountWithApp(ContextMenu, { props: { items, x: 10, y: 10, label: 'Session' }, attach: true })
+  const { wrapper } = mountWithApp(ContextMenu, {
+    props: { items, x: 10, y: 10, label: 'Session', focusFirst },
+    attach: true
+  })
   mounted.push(wrapper)
   await flushPromises()
   return wrapper
@@ -55,15 +58,15 @@ describe('ContextMenu', () => {
       'session-open',
       'session-beside',
       'session-rename',
-      'session-archive',
-      'session-stop'
+      'session-stop',
+      'session-archive'
     ])
     expect(entries[0]!.get('kbd').text()).toBe('Enter')
     expect(entries[1]!.attributes('aria-disabled')).toBe('true')
     expect(wrapper.findAll('[role="separator"]')).toHaveLength(2)
     await entries[1]!.trigger('click')
     expect(runs['session-beside']).not.toHaveBeenCalled()
-    await entries[3]!.trigger('click')
+    await entries[4]!.trigger('click')
     expect(runs['session-archive']).toHaveBeenCalledOnce()
   })
 
@@ -72,11 +75,11 @@ describe('ContextMenu', () => {
     const menu = wrapper.get('[role="menu"]')
     expect(focused()).toBe('session-open')
     await menu.trigger('keydown', { key: 'ArrowUp' })
-    expect(focused()).toBe('session-stop')
+    expect(focused()).toBe('session-archive')
     await menu.trigger('keydown', { key: 'ArrowDown' })
     expect(focused()).toBe('session-open')
     await menu.trigger('keydown', { key: 'End' })
-    expect(focused()).toBe('session-stop')
+    expect(focused()).toBe('session-archive')
     await menu.trigger('keydown', { key: 'Home' })
     expect(focused()).toBe('session-open')
     await menu.trigger('keydown', { key: 'a' })
@@ -84,5 +87,13 @@ describe('ContextMenu', () => {
     await menu.trigger('keydown', { key: 'Escape' })
     await menu.trigger('keydown', { key: 'Tab' })
     expect(wrapper.emitted('close')).toEqual([[true], [true]])
+  })
+
+  it('setzt bei Mausöffnung den Fokus auf das Menü und erst per Pfeiltaste auf einen Eintrag', async () => {
+    const wrapper = await mountMenu(false)
+    const menu = wrapper.get('[role="menu"]')
+    expect(document.activeElement).toBe(menu.element)
+    await menu.trigger('keydown', { key: 'ArrowDown' })
+    expect(focused()).toBe('session-open')
   })
 })

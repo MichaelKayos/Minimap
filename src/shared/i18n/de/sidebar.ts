@@ -112,8 +112,9 @@ export const sidebar = {
     link: 'Verknüpfen …',
     changeLink: 'Verknüpfung ändern …',
     stop: 'Beenden …',
+    endSession: 'Session beenden',
     resume: 'Fortsetzen',
-    newSession: 'Neue Session zum Ticket …',
+    startSessionHere: 'Neue Session hier starten',
     expand: 'Aufklappen',
     collapse: 'Zuklappen'
   },

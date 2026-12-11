@@ -69,16 +69,21 @@ describe('Befehls-Register (technik/140)', () => {
       'session-open',
       'session-beside',
       'session-rename',
-      'session-archive',
-      'session-stop'
+      'session-stop',
+      'session-archive'
     ])
     expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label)).toEqual([
       'Öffnen',
       'Daneben öffnen',
       'Umbenennen …',
-      'Archivieren',
-      'Beenden …'
+      'Session beenden',
+      'Archivieren'
     ])
+    expect(
+      menuEntries(sessionMenuCommands, en, session(), 'win32')
+        .slice(-2)
+        .map(({ label }) => label)
+    ).toEqual(['End session', 'Archive'])
     expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32'))).toEqual([
       'session-open',
       'session-rename',
@@ -211,9 +216,15 @@ describe('Befehls-Register (technik/140)', () => {
     )
     expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual([
       'ticket-open',
-      'ticket-new-session',
+      'tree-new-session',
       'tree-toggle'
     ])
+    expect(
+      menuEntries(treeHeadingCommands, en, heading({ kind: 'feature', startBlocked: 'Blocked' }), 'win32')[0]
+    ).toMatchObject({ label: 'Start new session here', enabled: false, reason: 'Blocked' })
+    expect(
+      menuEntries(treeHeadingCommands, en, heading({ kind: 'terminals', expanded: undefined }), 'win32')
+    ).toMatchObject([{ id: 'tree-new-terminal', label: 'New terminal', enabled: true }])
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
