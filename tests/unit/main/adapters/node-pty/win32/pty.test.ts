@@ -188,6 +188,33 @@ describe('Ein Helfer für alle Terminals', () => {
     expect(forks).toHaveLength(2)
   })
 
+  it('nach Helferverlust bestätigt nur eine belegte, beendete Job-PID das Ende des Schreibers', () => {
+    const exitedPid = 12001
+    const livePid = 12002
+    const probe = vi.spyOn(process, 'kill').mockImplementation((pid) => {
+      if (pid === exitedPid) throw Object.assign(new Error('gone'), { code: 'ESRCH' })
+      return true
+    })
+    try {
+      const observed = [vi.fn(), vi.fn(), vi.fn()]
+      for (const [index, listener] of observed.entries()) {
+        spawn().onExit(listener)
+        const pid = [exitedPid, livePid][index]
+        if (pid) helper().emit('message', { kind: 'contained', id: lastId(), pid })
+      }
+      helper().emit('exit', 1)
+      expect(observed[0]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, 'root-exited')
+      expect(observed[1]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
+      expect(observed[2]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
+      expect(probe.mock.calls).toEqual([
+        [exitedPid, 0],
+        [livePid, 0]
+      ])
+    } finally {
+      probe.mockRestore()
+    }
+  })
+
   it('startet den Helfer neu, wenn drei Terminals in Folge nicht aufgehen (Nachlauf 02)', () => {
     port.warmUp()
     const open = () => {

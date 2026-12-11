@@ -29,6 +29,8 @@ export type PtyMessage =
    * das Programm danach noch, kommt das als `exit` mit `beforeOutput`.
    */
   | { kind: 'started'; id: number }
+  /** Die Wurzel war nachweislich in einem Job dieses Helfers. */
+  | { kind: 'contained'; id: number; pid: number }
   | { kind: 'data'; id: number; data: string }
   /**
    * `beforeOutput`: Der Prozess endete vor seiner ersten Ausgabe (der Vorspann des
@@ -132,8 +134,8 @@ interface Running {
   treeTimer?: ReturnType<typeof setTimeout>
 }
 
-/** So lange nach dem ersten Beenden durch die App endet der ganze Baum hart (Plan Shell, Entscheidung 15). */
-export const TREE_KILL_AFTER_MS = 1_000
+/** Lässt Windows innerhalb der zugesagten Sekunde Zeit, den Job zu beenden (ADR 0018). */
+export const TREE_KILL_AFTER_MS = 750
 
 /**
  * Alle PTYs eines Fensters und der App in einem Prozess. Jede Nachricht trägt
@@ -153,7 +155,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    */
   function output(id: number, terminal: Running, data: string): void {
     // Die PID steht vor der ersten Ausgabe (dem Vorspann des ConPTY) fest.
-    contain(terminal)
+    contain(id, terminal)
     if (terminal.flow === 'draining') {
       terminal.flow = 'reading'
       // Erst im nächsten Durchlauf: Der Socket liest dann schon weiter.
@@ -200,7 +202,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         jobTried: false
       }
       running.set(id, terminal)
-      contain(terminal)
+      contain(id, terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
       pty.onError(() => {
@@ -238,13 +240,15 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    * das Ende des Jobs träfe. Kommt das Beenden, bevor die PID feststeht, bleibt
    * der Baum ohne Job (die Ausnahme der ersten Millisekunden, ADR 0018).
    */
-  function contain(terminal: Running): void {
+  function contain(id: number, terminal: Running): void {
     const { jobs } = dependencies
     if (!jobs || terminal.jobTried || terminal.killed || terminal.closed || terminal.pty.pid <= 0) return
     terminal.jobTried = true
     const contained = jobs.contain(terminal.pty.pid)
-    if ('job' in contained) terminal.job = contained.job
-    else terminal.swallowed.job = (terminal.swallowed.job ?? 0) + 1
+    if ('job' in contained) {
+      terminal.job = contained.job
+      send({ kind: 'contained', id, pid: terminal.pty.pid })
+    } else terminal.swallowed.job = (terminal.swallowed.job ?? 0) + 1
   }
 
   /** Beendet den ganzen Baum hart, höchstens einmal. */
@@ -320,7 +324,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
 
   /**
    * Das Beenden durch die App: die PTY oder der Prozess, dazu der ganze Baum
-   * (terminal/25). Die Sekunde bis zum harten Ende des Baums zählt ab dem
+   * (terminal/25). Die Frist für das harte Ende des Baums zählt ab dem
    * ersten Beenden, auch wenn `killOnce` das Schließen noch aufschiebt, bis die
    * PTY wieder liest (terminal/42).
    */

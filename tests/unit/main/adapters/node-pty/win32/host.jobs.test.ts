@@ -38,12 +38,13 @@ describe('Job-Objekt je Terminal (terminal/25)', () => {
 
   it('steht die PID schon beim Start fest, gleich dort', () => {
     const { jobs, contained } = fakeJobs()
-    const { start } = setup(() => 200, jobs)
+    const { sent, start } = setup(() => 200, jobs)
     start(1)
     expect(contained).toEqual([200])
+    expect(sent).toContainEqual({ kind: 'contained', id: 1, pid: 200 })
   })
 
-  it('nach kill endet der ganze Baum 1 s später hart, auch wenn der Prozess schon geendet hat', () => {
+  it('nach kill hat Windows vor Ablauf der Sekunde Zeit für das harte Ende des Baums', () => {
     vi.useFakeTimers()
     try {
       const { jobs, events } = fakeJobs()
@@ -51,7 +52,7 @@ describe('Job-Objekt je Terminal (terminal/25)', () => {
       start(1)
       host.handle({ kind: 'kill', id: 1 })
       ptys[0]!.end(0)
-      vi.advanceTimersByTime(TREE_KILL_AFTER_MS - 1)
+      vi.advanceTimersByTime(749)
       expect(events).toEqual([])
       vi.advanceTimersByTime(1)
       expect(events).toEqual(['terminate 200'])
@@ -60,7 +61,7 @@ describe('Job-Objekt je Terminal (terminal/25)', () => {
     }
   })
 
-  it('angehalten: kill liest erst weiter (terminal/42), die Sekunde bis zum Baum zählt trotzdem ab dem kill', () => {
+  it('angehalten: kill liest erst weiter (terminal/42), die Frist zählt trotzdem ab dem kill', () => {
     vi.useFakeTimers()
     try {
       const { jobs, events } = fakeJobs()

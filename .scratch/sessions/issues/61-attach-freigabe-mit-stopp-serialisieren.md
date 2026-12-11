@@ -43,3 +43,5 @@ In `nextAccess` den letzten gültigen Versuch und die Stop-Runde atomar gegen di
 - 2026-12-11, gebaut in Welle 1 (`1c9f096e`), Prüfung am Ende.
 
 - 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Verspätete Prüfergebnisse, erfolgreicher Stopp, erneute Prüfung nach Abbruch sowie Reload und /clear sind in Reducer und Main abgedeckt. Die native P0-Abnahme steht in terminal/57.
+
+- 2026-12-11, Windows-x64-Paketnachlauf mit echter Claude-Hintergrundsession und aktiver Attach-PTY. Auf der Paketbasis und im neuen Paket durchlief „Session beenden“ die Phasen Rückfrage, Trennen, erneute Abfrage und Beenden. Nach dem erfolgreichen IPC-Ergebnis war die Session auch in der aktiven CLI-Liste weg. Der korrigierte Test verwendete die vollständige Session-ID und wartete auf die erste sichtbare Attach-Ausgabe. Dafür war keine Produktänderung nötig. Die übrige Plattformabnahme steht in [terminal/57](../../terminal/issues/57-prozessbaum-von-hand-pruefen.md).
