@@ -71,9 +71,10 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */
   const follow = followOnce(() => {
     const scope = new AbortController()
-    let confirmed: string | undefined
+    let confirmed: { json: string; sequence: number } | undefined
     let partialView: string | undefined
-    let pending: { json: string } | undefined
+    let pending: typeof confirmed
+    let sequence = 0
     let tooLargeReported = false
 
     async function save(ifStored?: StoredLayout): Promise<void> {
@@ -85,12 +86,13 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
         return
       }
       const json = JSON.stringify(stored)
-      if (json === (pending?.json ?? confirmed)) return
-      const write = { json }
+      if (json === (pending ?? confirmed).json) return
+      const write = { json, sequence: ++sequence }
       pending = write
       try {
         const result = await api.app.setLayout(ifStored ? { layout: stored, ifStored } : stored)
-        if (!scope.signal.aborted && pending === write && result === 'stored') confirmed = json
+        // Eine jüngere, noch ausstehende Anfrage kann scheitern. Maßgeblich ist, was schon gespeichert ist.
+        if (!scope.signal.aborted && result === 'stored' && write.sequence > confirmed.sequence) confirmed = write
       } catch (error) {
         if (!scope.signal.aborted && pending === write) reportError('Anordnung merken', error)
       } finally {
@@ -109,7 +111,7 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     void load(scope.signal)
       .then((loaded) => {
         if (!loaded || scope.signal.aborted) return
-        confirmed = JSON.stringify(loaded.confirmed)
+        confirmed = { json: JSON.stringify(loaded.confirmed), sequence: 0 }
         if (loaded.partial) partialView = JSON.stringify(current())
         else void save(loaded.normalising ? (loaded.confirmed ?? undefined) : undefined)
       })

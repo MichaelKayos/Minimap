@@ -171,6 +171,38 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(2)
   })
 
+  it('wiederholt die ursprüngliche Anordnung, wenn nur die zwischenzeitliche gespeichert wurde', async () => {
+    const original: StoredLayout = { root: { kind: 'pane', content: { kind: 'file', path: 'a.md' } }, active: 0 }
+    const { layout, setLayout } = fakeApi().app
+    layout.mockResolvedValue({ layout: original, missing: [] })
+    let confirmChange!: (result: 'stored') => void
+    let refuseOriginal!: (result: 'failed') => void
+    setLayout
+      .mockReturnValueOnce(new Promise((resolve) => (confirmChange = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (refuseOriginal = resolve)))
+    const view = useViewStore()
+    useLayoutMemoryStore().follow()
+    await flushPromises()
+    expect(setLayout).not.toHaveBeenCalled()
+
+    const select = (path: string) => view.navigate({ type: 'restore', view: openView({ kind: 'file', path }) })
+    await select('b.md')
+    await flushPromises()
+    await select('a.md')
+    await flushPromises()
+    expect(setLayout).toHaveBeenCalledTimes(2)
+
+    confirmChange('stored')
+    await flushPromises()
+    refuseOriginal('failed')
+    await flushPromises()
+    await select('a.md')
+    await flushPromises()
+
+    expect(setLayout).toHaveBeenCalledTimes(3)
+    expect(setLayout).toHaveBeenLastCalledWith(original)
+  })
+
   it('bietet nach dem Ende des Scopes keine verspätet geladene Anordnung an', async () => {
     const view = useViewStore()
     const scope = effectScope()
