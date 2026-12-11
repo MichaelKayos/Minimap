@@ -232,12 +232,10 @@ export const files = {
     /** Was die App hier kann, solange die Session woanders läuft. */
     readOnly: 'Du liest mit, schreiben geht nur dort.',
     howTakeOver: 'Wie übernehmen?',
-    whyNoTakeOver: 'Warum nicht übernehmen?',
     /** Um `<code>/bg</code>` herum. */
     takeOverBefore: 'Tippe im Terminal',
     takeOverAfter:
       'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
-    hostAppOnly: 'Übernehmen geht nur aus einem Terminal. Fortsetzen kannst du sie hier, sobald sie beendet ist.',
     /** Nach `<code>/bg</code>` im Knopf. */
     copy: 'kopieren',
     copied: 'Kopiert. Füge es im Terminal ein.',

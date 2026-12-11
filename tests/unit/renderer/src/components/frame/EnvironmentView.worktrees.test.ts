@@ -73,6 +73,7 @@ const stubs = {
   SessionTile: TileStub,
   ShellTile: ShellTileStub,
   TerminalPane: true,
+  ShellTerminal: true,
   FileExplorer: true,
   WorkflowView: true,
   TemplateSplitButton: true,

@@ -5,6 +5,7 @@
  * Session), Vergrößern, ⋯ und ✕ „Feld schließen“. Das ✕ steht in einer
  * geteilten Anordnung und in einem Shell-Feld auch ohne Teilung.
  */
+import { useTemplateRef } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
@@ -19,13 +20,15 @@ defineProps<{
 }>()
 const mainView = useViewStore()
 const terminals = useTerminalsStore()
+const menu = useTemplateRef('menu')
+defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
 </script>
 
 <template>
   <div class="actions">
     <SplitSessionButton v-if="beside" :pane="pane" />
     <MaximizeButton :pane="pane" />
-    <PaneMenu :pane="pane" :popup="beside" />
+    <PaneMenu ref="menu" :pane="pane" :popup="beside" />
     <PaneCloseButton
       :pane="pane"
       :show-close="mainView.isSplit || mainView.contentOf(pane)?.kind === 'shell'"

@@ -66,6 +66,7 @@ export interface SessionMenuState {
   /** Ort bekannt oder Terminal offen. */
   openable: boolean
   canOpenBeside: boolean
+  canMoveToSidebar?: boolean
   renameBlocked: string | undefined
   /** Läuft nirgends mehr. */
   ended: boolean
@@ -93,6 +94,7 @@ export const sessionMenuCommands = {
     visible: (s) => inTree(s) || s.openable
   },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
+  'session-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'session-rename': {
     title: (m) => m.sidebar.menu.rename,
     enabled: (s) => !s.renameBlocked,
@@ -242,6 +244,7 @@ type EpicMenuCommandId = keyof typeof epicMenuCommands
 
 /** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
 export interface PaneMenuState {
+  canMoveToSidebar?: boolean
   locked?: boolean
   /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
   inPane: boolean
@@ -278,6 +281,11 @@ export const paneMenuCommands = {
   'pane-beside': {
     title: (m) => m.environment.split.openBeside,
     visible: (s) => s.inPane && s.popup,
+    section: 'layout'
+  },
+  'pane-right-sidebar': {
+    title: (m) => m.sidebar.toRightSidebar,
+    visible: (s) => !!s.canMoveToSidebar,
     section: 'layout'
   },
   'pane-split-right': {
@@ -385,6 +393,7 @@ type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {
+  canMoveToSidebar?: boolean
   locked?: boolean
   /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
   ended: boolean
@@ -394,6 +403,7 @@ interface ShellMenuState {
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
   'shell-rename': { title: (m) => m.environment.shell.rename },
+  'shell-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'shell-close': { title: (m) => m.environment.shellClose.close, enabled: (s) => !s.locked }
 } as const satisfies Group<string, ShellMenuState>
 

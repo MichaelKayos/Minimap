@@ -88,6 +88,22 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'sidebarWidth', value: 284 })
   })
 
+  it('merkt rechte und linke Breite unabhängig', async () => {
+    stored({ sidebarWidth: 280, rightSidebarWidth: 340 })
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.shown).toBe(280)
+    expect(sidebar.right.shown).toBe(340)
+
+    sidebar.right.preview(380)
+    expect(sidebar.shown).toBe(280)
+    expect(sidebar.right.shown).toBe(380)
+    expect(api.settings.set).not.toHaveBeenCalled()
+    sidebar.right.save(380)
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'rightSidebarWidth', value: 380 })
+  })
+
   it('kürzt in einem schmalen Fenster nur die Anzeige', () => {
     vi.stubGlobal('window', { innerWidth: 500, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     setActivePinia(createPinia())

@@ -43,6 +43,7 @@ const props = defineProps<{
   sessionId: TerminalData['sessionId']
   /** Im Vollbild, also bedienbar. */
   fullscreen: boolean
+  sidebarActive?: boolean | undefined
   /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
   target?: HTMLElement | undefined
 }>()
@@ -56,6 +57,7 @@ const holdsKeys = computed(() => {
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const hasKeys = computed(() => props.sidebarActive ?? mainView.hasKeys(props.sessionId))
 const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
@@ -441,7 +443,7 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!mainView.hasKeys(props.sessionId)) return terminal.blur()
+  if (!hasKeys.value) return terminal.blur()
   // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
@@ -527,13 +529,7 @@ onMounted(async () => {
 // Ein Umzug im Dokument nimmt den Fokus mit, darum auch beim Ziel.
 watch(
   // Bei Dialogen ändert sich, ob das Terminal Tastaturfokus übernehmen darf.
-  [
-    () => props.fullscreen,
-    () => props.target,
-    holdsKeys,
-    () => drag.pickerOpen,
-    () => mainView.hasKeys(props.sessionId)
-  ],
+  [() => props.fullscreen, () => props.target, holdsKeys, () => drag.pickerOpen, hasKeys],
   async () => {
     await nextTick()
     activate()

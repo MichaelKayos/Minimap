@@ -5,6 +5,7 @@ import { tileWorktree } from '../../sessions/worktree-facts'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
+import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import {
   canOpen,
   hasFailed,
@@ -21,6 +22,7 @@ import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../../
 import { useTerminalsStore } from '../../stores/terminals'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
+import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useViewStore } from '../../stores/view'
 import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
@@ -52,6 +54,9 @@ const view = useViewStore()
 const t = useMessages()
 /** Die Session steht in der Anordnung hinter dem Raster (app-rahmen/43): Ein Klick führt in ihr Feld. */
 const inLayout = computed(() => !!props.session.id && view.sessionsInArrangement.has(props.session.id))
+const sidebar = useRightSidebarStore()
+const sidebarDrag = useSidebarDragSource()
+const inSidebar = computed(() => sidebar.sessionId === props.session.id)
 const now = useNow()
 
 // Neu gesetzt, sobald der Status wechselt.
@@ -162,7 +167,14 @@ function retry(): void {
   >
     <div class="heading">
       <h2 class="title" :title="titleText">
-        <button v-if="openable" type="button" class="open-session" :aria-label="openLabel" @click.stop="open">
+        <button
+          v-if="openable"
+          type="button"
+          class="open-session"
+          :aria-label="openLabel"
+          v-bind="sidebarDrag.bind(session.id ? { sessionId: session.id } : undefined)"
+          @click.stop="open"
+        >
           <span>{{ titleText }}</span>
         </button>
         <span v-else>{{ titleText }}</span>
@@ -202,7 +214,9 @@ function retry(): void {
       </p>
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
-      <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
+      <p class="in-layout" :hidden="!inLayout && !inSidebar">
+        {{ inSidebar ? t.sidebar.inRightSidebar : t.environment.view.inLayout }}
+      </p>
       <TicketLink v-if="isSettled(session, provisional)" :session-id="session.id" />
     </footer>
   </article>

@@ -8,11 +8,14 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useItemDetail } from '../../composables/use-item-detail'
+import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
+import { useRightSidebarStore } from '../../stores/right-sidebar'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../ui/AppIcon.vue'
+import ShellRowMenu from './ShellRowMenu.vue'
 
 const props = defineProps<{ shell: ShellEntry }>()
 const emit = defineEmits<{
@@ -29,8 +32,13 @@ const title = computed(() => shells.titleOf(props.shell.id))
 const folder = computed(() => shells.folderOf(props.shell.id))
 const stateWord = computed(() => shellStateWord(props.shell, t.value.environment.shell))
 const inLayout = computed(() => shells.inArrangement.has(props.shell.id))
+const sidebar = useRightSidebarStore()
+const sidebarDrag = useSidebarDragSource()
+const inSidebar = computed(() => sidebar.shellId === props.shell.id)
 
 const slot = useTemplateRef('slot')
+const menu = useTemplateRef('menu')
+const openButton = useTemplateRef('openButton')
 watch(slot, (element) => emit('slot', props.shell.id, element ?? undefined), { flush: 'post' })
 onUnmounted(() => emit('slot', props.shell.id, undefined))
 
@@ -45,14 +53,21 @@ function close(): void {
 </script>
 
 <template>
-  <article class="tile shell openable has-live" :class="shell.state" @click="open">
+  <article
+    class="tile shell openable has-live"
+    :class="shell.state"
+    @click="open"
+    @contextmenu.prevent="menu?.openAt($event, shell.id, openButton)"
+  >
     <div class="heading">
       <h2 class="title" :title="title">
         <AppIcon name="terminal" />
         <button
+          ref="openButton"
           type="button"
           class="open-session truncate"
           :aria-label="t.environment.shell.openNamed(title)"
+          v-bind="sidebarDrag.bind({ shellId: shell.id })"
           @click.stop="open"
         >
           <span>{{ title }}</span>
@@ -87,11 +102,14 @@ function close(): void {
     <p v-if="folder" class="folder truncate" :title="shell.folder">{{ folder }}</p>
     <div ref="slot" class="live"></div>
     <footer class="tile-meta">
-      <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
+      <p class="in-layout" :hidden="!inLayout && !inSidebar">
+        {{ inSidebar ? t.sidebar.inRightSidebar : t.environment.view.inLayout }}
+      </p>
       <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click.stop="shells.reopen(shell.id)">
         {{ t.environment.shellClose.reopen }}
       </button>
     </footer>
+    <ShellRowMenu ref="menu" />
   </article>
 </template>
 

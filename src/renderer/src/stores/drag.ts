@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import type { Dropped } from '../explorer/file-drag'
+import type { Dropped, SidebarDragItem } from '../explorer/file-drag'
 import type { NewKind } from '../sessions/session-picker'
 import type { Edge } from '../frame/layout'
 import { useDialogsStore } from './dialogs'
 import { useNewSessionStore } from './new-session'
+import { useRightSidebarStore } from './right-sidebar'
 import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
@@ -32,7 +33,8 @@ export const useDragStore = defineStore('drag', () => {
   const newSessions = useNewSessionStore()
   const shells = useShellsStore()
   /** Was gerade gezogen wird: eine Datei aus dem Baum, eine Session oder ein Feld an seiner Kopfzeile. */
-  const dragging = ref<'file' | 'session' | 'pane'>()
+  const dragging = ref<'file' | 'session' | 'pane' | 'sidebar' | 'from-sidebar'>()
+  const draggedItem = ref<SidebarDragItem>()
   /** Das Feld, das gerade an seiner Kopfzeile gezogen wird (app-rahmen/40): Es zeigt selbst keine Randzonen. */
   const draggedPane = ref<PaneId>()
   /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
@@ -40,9 +42,10 @@ export const useDragStore = defineStore('drag', () => {
   /** Für welches Feld das Popup offen ist. */
   const pickerFor = ref<PickerFor>()
   const pickerOpen = computed(() => picker.value !== 'closed')
+  const fromSidebar = computed(() => dragging.value === 'from-sidebar')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
   /** Randzonen gibt es an jedem Feld, sobald eine Anordnung offen ist, auch wenn schon geteilt ist. */
-  const zonesShown = computed(() => !!dragging.value && !!view.layout)
+  const zonesShown = computed(() => !!dragging.value && dragging.value !== 'sidebar' && !!view.layout)
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
   function fileDragStarted(): void {
@@ -54,16 +57,25 @@ export const useDragStore = defineStore('drag', () => {
    * Eine Session aus dem Popup wird gezogen. Das Popup verschwindet erst danach
    * und bleibt im Dokument: Verschwände die Quelle, käme ihr Ende nicht an.
    */
-  function sessionDragStarted(): void {
+  function sessionDragStarted(item?: SidebarDragItem): void {
     dragTimer = setTimeout(() => {
       dragging.value = 'session'
+      draggedItem.value = item
       picker.value = 'dragging'
     }, 0)
   }
 
-  /** Eine Session aus dem Session-Baum wird gezogen (app-rahmen/39): Die Randzonen zeigen sich wie bei einer Datei. */
-  function treeSessionDragStarted(): void {
-    dragTimer = setTimeout(() => (dragging.value = 'session'), 0)
+  /** Eine Session oder Shell wird ohne das Raster-Popup gezogen. */
+  function contentDragStarted(item?: SidebarDragItem, sidebarOnly = false): void {
+    dragTimer = setTimeout(() => {
+      draggedItem.value = item
+      dragging.value = sidebarOnly ? 'sidebar' : 'session'
+    }, 0)
+  }
+
+  /** Die Kopfzeile der rechten Seitenleiste zieht ihren Inhalt in den Workspace zurück. */
+  function sidebarReturnStarted(): void {
+    dragTimer = setTimeout(() => (dragging.value = 'from-sidebar'), 0)
   }
 
   /**
@@ -82,6 +94,7 @@ export const useDragStore = defineStore('drag', () => {
     clearTimeout(dragTimer)
     dragging.value = undefined
     draggedPane.value = undefined
+    draggedItem.value = undefined
     if (picker.value === 'dragging') picker.value = 'closed'
     view.hover(undefined)
   }
@@ -118,9 +131,17 @@ export const useDragStore = defineStore('drag', () => {
    * verschiebt sich dieses (kein zweites Feld, app-rahmen/39 und 40).
    */
   function dropAtEdge(target: DropTarget, dropped: Dropped): void {
+    if (fromSidebar.value) return dropFromSidebar(dropped, target)
     if (zonesShown.value) {
       if ('fresh' in dropped) openNewAt(target, dropped.fresh)
       else placeAt(target, dropped)
+    }
+    fileDragEnded()
+  }
+
+  function dropFromSidebar(dropped: Dropped | undefined, target?: DropTarget): void {
+    if (fromSidebar.value && dropped && ('sessionId' in dropped || 'shellId' in dropped)) {
+      useRightSidebarStore().returnDragged(dropped, target)
     }
     fileDragEnded()
   }
@@ -205,12 +226,15 @@ export const useDragStore = defineStore('drag', () => {
   return {
     dragging,
     draggedPane,
+    draggedItem,
+    fromSidebar,
     picker,
     pickerFor,
     pickerOpen,
     zonesShown,
     fileDragStarted,
-    treeSessionDragStarted,
+    contentDragStarted,
+    sidebarReturnStarted,
     sessionDragStarted,
     paneDragStarted,
     fileDragEnded,
@@ -218,6 +242,7 @@ export const useDragStore = defineStore('drag', () => {
     closePicker,
     hoverEdge,
     dropAtEdge,
+    dropFromSidebar,
     chooseSessionAtEdge,
     chooseNewAtEdge,
     chooseSessionInto,

@@ -215,11 +215,9 @@ export const files: FilesMessages = {
     },
     readOnly: 'You are reading along; you can only write there.',
     howTakeOver: 'How to take over?',
-    whyNoTakeOver: 'Why no take over?',
     takeOverBefore: 'Type',
     takeOverAfter:
       'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
-    hostAppOnly: 'Taking over only works from a terminal. You can resume it here once it has ended.',
     copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',
     answerThere: 'Answer where it is running.',
