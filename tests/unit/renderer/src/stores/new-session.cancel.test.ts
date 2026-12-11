@@ -136,7 +136,7 @@ describe('Abbrechen am laufenden Schritt', () => {
     await newSessions.startNewSession(request)
     const finish = pendingStart()
     const relaunched = newSessions.startAnyway()
-    const { requestId } = api.newSession.start.mock.lastCall?.[0] as { requestId: number }
+    const { requestId } = api.newSession.start.mock.lastCall![0] as { requestId: number }
     expect(terminals.newSession?.requestId).toBe(requestId)
     newSessions.cancelStart()
     expect(api.newSession.cancel).toHaveBeenCalledExactlyOnceWith({ requestId })
