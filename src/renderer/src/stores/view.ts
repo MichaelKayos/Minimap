@@ -18,6 +18,7 @@ import {
   type NodePath
 } from '../frame/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../frame/layout-memory'
+import { edgeDropBox, moveToEdge, splitAtEdge, type DropTarget } from '../frame/edge-drop'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import {
   activePaneOf,
@@ -45,11 +46,7 @@ import { paneShowing } from '../frame/fixed-layout'
 import { useLeaveGuardsStore } from './leave-guards'
 import type { SessionId } from '../../../shared/brands'
 
-/** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
-export interface DropTarget {
-  pane: PaneId | 'root'
-  edge: Edge
-}
+export type { DropTarget } from '../frame/edge-drop'
 
 /** Ein Sprung zur Zeile (terminal/60), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
 interface Jump extends LineTarget {
@@ -426,8 +423,7 @@ export const useViewStore = defineStore('view', () => {
    */
   function splitAt(target: DropTarget, content?: Content): PaneId | undefined {
     const before = new Set(panes.value.map(({ id }) => id))
-    if (target.pane === 'root') void navigate({ type: 'splitRoot', edge: target.edge, content })
-    else void navigate({ type: 'split', pane: target.pane, edge: target.edge, content })
+    void navigate(splitAtEdge(target, content))
     const pane = activePane.value
     return pane !== undefined && !before.has(pane) ? pane : undefined
   }
@@ -553,6 +549,12 @@ export const useViewStore = defineStore('view', () => {
     placeFixed,
     fillPane,
     splitAt,
+    previewEdge: (target: DropTarget, moved?: PaneId, content?: Content) =>
+      edgeDropBox(
+        frameNow(),
+        moved === undefined ? splitAtEdge(target, content) : moveToEdge(target, moved),
+        viewport.value
+      ),
     splitPane,
     closeDeletedFiles,
     keepMissing,

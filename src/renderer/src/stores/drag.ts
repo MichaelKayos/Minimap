@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { Dropped } from '../explorer/file-drag'
 import type { NewKind } from '../sessions/session-picker'
-import type { Edge } from '../frame/layout'
+import { moveToEdge } from '../frame/edge-drop'
+import type { Content, Edge } from '../frame/layout'
 import { useDialogsStore } from './dialogs'
 import { useNewSessionStore } from './new-session'
 import { useShellsStore } from './shells'
@@ -37,6 +38,9 @@ export const useDragStore = defineStore('drag', () => {
   const dragging = ref<'file' | 'session' | 'pane'>()
   /** Das Feld, das gerade an seiner Kopfzeile gezogen wird (app-rahmen/40): Es zeigt selbst keine Randzonen. */
   const draggedPane = ref<PaneId>()
+  // Die Daten des Browsers werden erst beim Loslassen lesbar. Für die Vorschau kennen wir die eigene Quelle.
+  const source = shallowRef<Dropped>()
+  let restoreZoom: (() => void) | undefined
   /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
   const picker = ref<'closed' | 'open' | 'dragging'>('closed')
   /** Für welches Feld das Popup offen ist. */
@@ -48,7 +52,8 @@ export const useDragStore = defineStore('drag', () => {
   const centerShown = computed(() => !!dragging.value && dragging.value !== 'pane' && !!view.layout)
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
-  function fileDragStarted(): void {
+  function fileDragStarted(path?: string): void {
+    source.value = path === undefined ? undefined : { path }
     // Im selben Zug Zonen einzublenden, bricht das Ziehen im Browser ab.
     dragTimer = setTimeout(() => (dragging.value = 'file'), 0)
   }
@@ -57,7 +62,8 @@ export const useDragStore = defineStore('drag', () => {
    * Eine Session aus dem Popup wird gezogen. Das Popup verschwindet erst danach
    * und bleibt im Dokument: Verschwände die Quelle, käme ihr Ende nicht an.
    */
-  function sessionDragStarted(): void {
+  function sessionDragStarted(resource?: Dropped): void {
+    source.value = resource
     dragTimer = setTimeout(() => {
       dragging.value = 'session'
       picker.value = 'dragging'
@@ -65,7 +71,8 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Eine Session aus dem Session-Baum wird gezogen (app-rahmen/39): Die Randzonen zeigen sich wie bei einer Datei. */
-  function treeSessionDragStarted(): void {
+  function treeSessionDragStarted(resource?: Dropped): void {
+    source.value = resource
     dragTimer = setTimeout(() => (dragging.value = 'session'), 0)
   }
 
@@ -74,7 +81,14 @@ export const useDragStore = defineStore('drag', () => {
    * ist zuerst die Anordnung wieder da; danach zeigen die anderen Felder ihre Randzonen.
    */
   function paneDragStarted(pane: PaneId): void {
+    source.value = { pane }
     dragTimer = setTimeout(() => {
+      const shown = view.layout
+      const zoomed = view.maximized
+      if (zoomed)
+        restoreZoom = () => {
+          if (view.layout === shown && view.activePane === zoomed && !view.maximized) view.toggleMaximized(zoomed)
+        }
       view.restore()
       draggedPane.value = pane
       dragging.value = 'pane'
@@ -85,8 +99,11 @@ export const useDragStore = defineStore('drag', () => {
     clearTimeout(dragTimer)
     dragging.value = undefined
     draggedPane.value = undefined
+    source.value = undefined
     if (picker.value === 'dragging') picker.value = 'closed'
     view.hover(undefined)
+    restoreZoom?.()
+    restoreZoom = undefined
   }
 
   /**
@@ -117,9 +134,28 @@ export const useDragStore = defineStore('drag', () => {
     if (zonesShown.value || !target) view.hover(target)
   }
 
-  /** Das bestehende Feld zieht an die Randzone (app-rahmen/40). */
-  function movePane(pane: PaneId, target: DropTarget): void {
-    void view.navigate({ type: 'move', pane, target: target.pane, edge: target.edge })
+  /** Der Zug eines schon gezeigten Inhalts verschiebt sein Feld. */
+  function movingPane(dropped: Dropped | undefined): PaneId | undefined {
+    if (!dropped) return undefined
+    if ('pane' in dropped) return dropped.pane
+    if ('path' in dropped) return view.paneOfFile(dropped.path)
+    if ('sessionId' in dropped) return view.paneOfSession(dropped.sessionId)
+    return undefined
+  }
+
+  function previewContent(dropped: Dropped | undefined): Content | undefined {
+    if (!dropped) return undefined
+    if ('path' in dropped) return { kind: 'file', path: dropped.path }
+    if ('sessionId' in dropped) return { kind: 'session', id: dropped.sessionId, reading: true }
+    if ('shellId' in dropped) return { kind: 'shell', shell: dropped.shellId }
+    return undefined
+  }
+
+  /** Ein Ausblick ohne Änderungen am Workspace oder Starten eines Prozesses. */
+  function edgePreview(target: DropTarget) {
+    const dropped = source.value
+    if (dropped && 'shellId' in dropped && !shellAvailable(dropped.shellId)) return undefined
+    return view.previewEdge(target, movingPane(dropped), previewContent(dropped))
   }
 
   /**
@@ -152,13 +188,8 @@ export const useDragStore = defineStore('drag', () => {
   /** Eine Datei, Session oder ein Feld an der Randzone. */
   function placeAt(target: DropTarget, dropped: Exclude<Dropped, { fresh: NewKind }>): void {
     if ('shellId' in dropped) return placeShellAt(target, dropped.shellId)
-    const existing =
-      'pane' in dropped
-        ? dropped.pane
-        : 'path' in dropped
-          ? view.paneOfFile(dropped.path)
-          : view.paneOfSession(dropped.sessionId)
-    if (existing !== undefined) movePane(existing, target)
+    const existing = movingPane(dropped)
+    if (existing !== undefined) void view.navigate(moveToEdge(target, existing))
     else if ('path' in dropped) view.showFileAt(target, dropped.path)
     else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
   }
@@ -242,6 +273,7 @@ export const useDragStore = defineStore('drag', () => {
     openPicker,
     closePicker,
     hoverEdge,
+    edgePreview,
     dropAtEdge,
     dropInto,
     chooseSessionAtEdge,

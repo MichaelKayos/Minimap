@@ -852,7 +852,7 @@ nordlicht(({ openProject }) => {
       await expect(find(`${pane(f.a)} .drop-zones`)).toBeVisible()
       await expect(find(`${pane(f.b)} .drop-zones`)).toBeAttached()
       await expect(find(`${pane(f.c)} .drop-zones`)).not.toBeAttached()
-      await expect(find(`${pane(f.a)} .zone-target[data-target="top"]`)).toBeVisible()
+      await expect(find(`.zone-target[data-preview-pane="${f.a}"][data-target="top"]`)).toBeVisible()
       expect(await order()).toEqual([f.a, f.b, f.c])
       await releaseInput()
 
@@ -1016,7 +1016,7 @@ nordlicht(({ openProject }) => {
         // Das Terminal (p1) auf die Randzone unten des leeren Feldes rechts (p2) ziehen.
         const [x, y] = await zoneOf(f.b, 'bottom')
         await dragFieldTo(find(`${pane(f.a)} .identity`), x, y)
-        await expect(find(`${pane(f.b)} .zone-target[data-target="bottom"]`)).toBeVisible()
+        await expect(find(`.zone-target[data-preview-pane="${f.b}"][data-target="bottom"]`)).toBeVisible()
         await releaseInput()
         await waitUntil(async () => (await order()).join() === [f.b, f.a].join())
         const { fields } = await boxes()

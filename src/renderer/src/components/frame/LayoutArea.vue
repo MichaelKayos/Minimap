@@ -50,6 +50,11 @@ const t = useMessages()
 const scroller = useTemplateRef('scroller')
 const detailView = useTemplateRef('detailView')
 const viewport = ref({ width: 0, height: 0 })
+const scroll = ref({ x: 0, y: 0 })
+
+function trackScroll(): void {
+  if (scroller.value) scroll.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
+}
 
 const arrangement = computed(() =>
   mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined
@@ -154,6 +159,7 @@ watch(
     <div
       ref="scroller"
       class="arrangement"
+      @scroll.passive="trackScroll"
       :class="{ away, maximized: mainView.maximized !== undefined }"
       :inert="away"
       :aria-hidden="away || undefined"
@@ -186,7 +192,7 @@ watch(
         />
       </div>
     </div>
-    <EdgeDropZones v-if="drag.zonesShown" />
+    <EdgeDropZones v-if="drag.zonesShown" :scroll="away ? undefined : scroll" />
   </div>
 </template>
 

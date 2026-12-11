@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { insertRoot, single, split, type Layout } from '@src/renderer/src/frame/layout'
-import { arrange, boxStyle, distribute, edgeAt, partAt, sideFor } from '@src/renderer/src/sessions/split-view'
+import { arrange, boxStyle, distribute, edgeAt, sideFor } from '@src/renderer/src/sessions/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
 /** Links `p1`, rechts oben `p2`, rechts unten `p3`: drei Felder in zwei Richtungen. */
@@ -90,16 +90,7 @@ describe('edgeAt', () => {
   })
 })
 
-describe('partAt und boxStyle', () => {
-  const box = { x: 0, y: 0, width: 400, height: 200 }
-
-  it('die Hälfte oder der gleiche Anteil an der Seite, wo das neue Feld entstünde', () => {
-    expect(partAt(box, 'left')).toEqual({ x: 0, y: 0, width: 200, height: 200 })
-    expect(partAt(box, 'right', 25)).toEqual({ x: 300, y: 0, width: 100, height: 200 })
-    expect(partAt(box, 'top')).toEqual({ x: 0, y: 0, width: 400, height: 100 })
-    expect(partAt(box, 'bottom')).toEqual({ x: 0, y: 100, width: 400, height: 100 })
-  })
-
+describe('boxStyle', () => {
   it('als Stil in Pixeln', () => {
     expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({
       left: '1px',
