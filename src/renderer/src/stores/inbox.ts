@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import type { InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type {
+  InboxProfileOpenResult,
+  InboxProfileWrite,
+  InboxProfileWriteResult
+} from '../../../shared/agent-inbox/profile-edit'
 import { followValue } from '../../../shared/contract/follow-value'
 import { inboxRows, matchesFilter, type InboxThread } from '../agent-inbox/threads'
 import { api } from '../app/api'
@@ -47,5 +52,13 @@ export const useInboxStore = defineStore('inbox', () => {
     if (unread.length) seen.value = new Set([...seen.value, ...unread.map(({ id }) => id)])
   }
 
-  return { snapshot, unavailable, loaded, profiles, rows, openCount, follow, markRead }
+  function openProfile(id: string): Promise<InboxProfileOpenResult> {
+    return api.inbox.openProfile({ id }).catch(() => ({ reason: 'failed' }))
+  }
+
+  function saveProfile(command: InboxProfileWrite): Promise<InboxProfileWriteResult> {
+    return api.inbox.saveProfile(command).catch(() => ({ reason: 'failed' }))
+  }
+
+  return { snapshot, unavailable, loaded, profiles, rows, openCount, follow, markRead, openProfile, saveProfile }
 })

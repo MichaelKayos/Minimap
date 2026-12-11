@@ -3,6 +3,8 @@ import {
   createInboxThreadWriter,
   emptyDeliverySnapshot,
   emptyInboxSnapshot,
+  readEditableInboxProfile,
+  saveInboxProfile,
   type InboxDelivery,
   type InboxReadModel
 } from '../../agent-inbox'
@@ -10,11 +12,11 @@ import { safeParse } from 'valibot'
 import { chatDraftSchema } from '../../../shared/agent-inbox/chat-writes'
 import { isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
-import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { DeliveryCommandResult } from '../../../shared/agent-inbox/delivery'
 import { publish } from '../../page/publish'
 import { WindowPart, type ScopeOf } from '../../page/window-scope'
 import type { Disposable } from '../../ports/disposable'
+import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Page } from '../../ports/page'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
@@ -44,6 +46,14 @@ export function routeInbox(
   }
 
   return router.area(inbox, {
+    openProfile: ({ id }, sender) => {
+      const root = rootOf(sender)
+      return files && root ? readEditableInboxProfile(files, root, id) : { reason: 'failed' }
+    },
+    saveProfile: (input, sender) => {
+      const root = rootOf(sender)
+      return files && root ? saveInboxProfile(files, root, input) : { reason: 'failed' }
+    },
     list: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return emptyInboxSnapshot

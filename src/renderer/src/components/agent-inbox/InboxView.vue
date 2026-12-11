@@ -9,6 +9,7 @@ import InboxConversation from './InboxConversation.vue'
 import InboxChatActions from './InboxChatActions.vue'
 import InboxComposer from './InboxComposer.vue'
 import InboxNewChat from './InboxNewChat.vue'
+import InboxProfileDialogs from './InboxProfileDialogs.vue'
 import InboxThreadDetails from './InboxThreadDetails.vue'
 import InboxThreadList from './InboxThreadList.vue'
 import InboxToolbar from './InboxToolbar.vue'
@@ -22,8 +23,13 @@ const selectedId = ref<string>()
 const newChat = ref(false)
 const showConversation = ref(false)
 const showDetails = ref(false)
+const profileDialog = ref<'list' | 'new'>()
 const root = useTemplateRef('root')
 const conversation = useTemplateRef('conversation')
+
+const profileCount = computed(
+  () => store.profiles.length + store.snapshot.diagnostics.filter(({ kind }) => kind === 'profile').length
+)
 
 const counts = computed(() => ({
   all: store.openCount,
@@ -99,8 +105,14 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
 
 <template>
   <div ref="root" class="inbox">
-    <InboxToolbar :has-chats="store.rows.length > 0" :profile-count="store.profiles.length">
-      <template v-if="$slots['agents']" #agents><slot name="agents" /></template>
+    <InboxToolbar :has-chats="store.rows.length > 0" :profile-count="profileCount">
+      <template #agents>
+        <slot name="agents">
+          <button class="button" type="button" @click="profileDialog = 'list'">
+            {{ t.inbox.agents }} <span class="profile-count">({{ profileCount }})</span>
+          </button>
+        </slot>
+      </template>
       <template v-if="$slots['settings']" #settings><slot name="settings" /></template>
       <template #new-chat>
         <slot name="new-chat">
@@ -118,7 +130,7 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
         </button>
       </slot>
       <slot name="empty-new-agent">
-        <button class="button" type="button" disabled>{{ t.inbox.newAgent }}</button>
+        <button class="button" type="button" @click="profileDialog = 'new'">{{ t.inbox.newAgent }}</button>
       </slot>
     </div>
     <div v-else-if="store.loaded" class="inbox-body" :class="{ 'show-conversation': showConversation && selected }">
@@ -177,6 +189,7 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
       </InboxThreadDetails>
     </div>
     <InboxNewChat v-if="newChat" @close="newChat = false" @created="created" />
+    <InboxProfileDialogs v-if="profileDialog" :initial="profileDialog" @close="profileDialog = undefined" />
   </div>
 </template>
 
@@ -185,6 +198,10 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
   color: var(--muted);
   font-size: 12px;
 }
+.profile-count {
+  color: var(--muted);
+}
+
 .inbox {
   display: flex;
   flex-direction: column;

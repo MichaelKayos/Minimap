@@ -6,7 +6,7 @@
 
 **Blocked by:** 04, 05
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §4.5, Q8, Q9, Q15, Q18, MI-02. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -20,3 +20,8 @@ Plan: [spec.md](../spec.md), §4.5, Q8, Q9, Q15, Q18, MI-02. Clickdummy: [`proto
 - [ ] Unit-Tests für Profil-Schema und Writer; e2e: zwei Profile anlegen, Neustart, eines bearbeiten.
 
 ## Comments
+
+- Beim Rebase auf 06 überlappten die Inbox-IPC-Routen, der Vertrag und die Ansicht. Die Zusammenführung erhält beide Schreibwege und Dialoge.
+
+- Profil-Liste und Editor mit versionsgebundenem, atomarem Schreibweg umgesetzt. Ungültige Dateien sind mit Grund sichtbar. Eine reparierbare Datei beginnt im Editor mit deaktivierter Aktivierung.
+- 14 gezielte Tests (Profil-Schema, Writer, Dialog, lesende Inbox und IPC-Kanalnamen) bestanden. Fake-E2E für zwei Profile, Neustart und Bearbeiten liegt vor. Der integrierte E2E-Lauf und der visuelle Abgleich folgen am Ende der Wellen.

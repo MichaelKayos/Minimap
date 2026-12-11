@@ -15,9 +15,17 @@ import {
   sendChatMessageSchema
 } from '../agent-inbox/chat-writes'
 import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
+import {
+  profileOpenResultSchema,
+  profileOpenSchema,
+  profileWriteResultSchema,
+  profileWriteSchema
+} from '../agent-inbox/profile-edit'
 import { event, none, request } from './define'
 
 export const inbox = {
+  openProfile: request('inbox.open-profile', { in: profileOpenSchema, out: profileOpenResultSchema, reads: true }),
+  saveProfile: request('inbox.save-profile', { in: profileWriteSchema, out: profileWriteResultSchema }),
   list: request('inbox.list', { in: none, out: inboxSnapshotSchema, reads: true }),
   changed: event('inbox.changed', inboxSnapshotSchema),
   deliveries: request('inbox.deliveries', { in: none, out: deliverySnapshotSchema, reads: true }),
