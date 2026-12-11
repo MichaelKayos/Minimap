@@ -25,16 +25,15 @@ export function useInboxReferences() {
     if (feature) navigation.showBoard(feature.id)
   }
 
+  const openPath = {
+    ticket: navigation.openTicket,
+    feature: openFeature,
+    artifact: (path: string) => void openFile(path)
+  }
+
   function open(reference: InboxReference): void {
-    switch (reference.kind) {
-      case 'epic':
-        return navigation.showEpic(reference.id)
-      case 'ticket':
-        return navigation.openTicket(reference.path)
-      case 'feature':
-        return openFeature(reference.path)
-    }
-    void openFile(reference.path)
+    if (reference.kind === 'epic') return navigation.showEpic(reference.id)
+    openPath[reference.kind](reference.path)
   }
 
   return { label, searchLabel, open }

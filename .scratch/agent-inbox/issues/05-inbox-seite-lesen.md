@@ -27,3 +27,5 @@ Plan: [spec.md](../spec.md), §7, Q27, Q29, Q31. Clickdummy: [`prototype/agent-i
 - Fake-E2E mit Dateivorlage aufgenommen. E2E und visueller Abgleich der laufenden App stehen für die gemeinsame Abnahme aus.
 
 - Typprüfung, oxlint und ESLint bestanden. Die vier Komponententests bestanden. Die Schnellprüfung meldete drei bekannte `FontFace`-Fehler und einmal `expected length 3, got 2` in `explorer/watch.test.ts:180`. Die Explorer-Suite bestand danach im Ticket- und im Ausgangsstand jeweils 10/10.
+
+- Der integrierte Lint-Lauf meldete den Artefaktfall außerhalb des Switches. Pfadreferenzen verwenden jetzt eine vollständige Zuordnung ihrer Aktionen.
