@@ -200,7 +200,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         parts.files,
         parts.appData,
         parts.inboxWriter,
-        parts.list.sessionHistory,
+        (id) => parts.list.sessionHistory(id),
         parts.autopilotInbox
       ),
       routeWorkflow(router, {
