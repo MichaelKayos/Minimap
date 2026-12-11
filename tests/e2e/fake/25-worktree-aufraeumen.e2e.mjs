@@ -95,7 +95,12 @@ nordlicht(({ openProject }) => {
                 cwd: project,
                 stdout: ''
               },
-              { args: ['branch', '-D', '--', branch], cwd: project, stdout: '' }
+              // Gelöscht nur auf dem geprüften Commit (Review-Fund, ADR 0016): `update-ref` statt `branch -D`.
+              {
+                args: ['update-ref', '--no-deref', '-d', '--', `refs/heads/${branch}`, branchHead],
+                cwd: project,
+                stdout: ''
+              }
             ]
           : [])
       ]
