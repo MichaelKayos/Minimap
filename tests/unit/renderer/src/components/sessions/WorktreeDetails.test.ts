@@ -170,7 +170,7 @@ describe('Kopf der Ansicht: Commit, Zeit, zurück, Ordner (worktree-management/1
   it('zeigt die Angaben aus derselben Lesung und kopiert den Pfad', async () => {
     const { api, pinia } = await open(() => details({ locked: true }))
     const { wrapper } = mountWithApp(WorktreeFacts, { props: { path: PATH, folder: PATH }, api, pinia })
-    const parts = wrapper.findAll('.worktree-facts > :not(.separator)').map((one) => one.text())
+    const parts = wrapper.findAll('.worktree-facts > :not(.separator, .place), .place > *').map((one) => one.text())
     expect(parts).toEqual(['f7bf1b0b', 'vor 2 Min.', '1 Commit zurück', 'gesperrt', PATH, 'Pfad kopieren'])
     await wrapper.get('button.copy').trigger('click')
     expect(api.clipboard.writeText).toHaveBeenCalledWith(PATH)
