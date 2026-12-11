@@ -6,6 +6,7 @@ import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ pane: PaneId; fixed: boolean }>()
 const mainView = useViewStore()
@@ -39,10 +40,10 @@ function chooseFile(): void {
     </button>
     <div v-if="fixed" class="choice-break" aria-hidden="true"></div>
     <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
-      {{ t.environment.pane.newSession }}
+      <AppIcon v-if="fixed" class="add-icon" name="plus" />{{ t.environment.pane.newSession }}
     </button>
     <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
-      {{ t.environment.shell.newTerminal }}
+      <AppIcon v-if="fixed" class="add-icon" name="plus" />{{ t.environment.shell.newTerminal }}
     </button>
     <button v-if="!fixed" type="button" class="button choose-file" @click="chooseFile">
       {{ t.environment.pane.chooseFile }}
@@ -59,7 +60,18 @@ function chooseFile(): void {
 }
 
 .choices.fixed {
-  row-gap: 4px;
+  gap: 5px;
+}
+
+.fixed .button {
+  min-height: 29px;
+  padding: 3px 8px;
+  font-size: var(--text-s);
+}
+
+.add-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .choice-break {

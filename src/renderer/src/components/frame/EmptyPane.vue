@@ -27,6 +27,11 @@ const starting = computed(() => newSessions.startingPanes.has(props.pane))
 const handle = usePaneHandle(() => props.pane)
 const active = computed(() => mainView.isSplit && mainView.activePane === props.pane)
 const fixed = computed(() => !!mainView.layout?.fixed)
+const title = computed(() => {
+  const { pane } = t.value.environment
+  const position = mainView.panes.findIndex(({ id }) => id === props.pane)
+  return fixed.value && position >= 0 ? pane.move.field(position + 1) : pane.empty
+})
 const unavailable = computed(() => {
   const item = props.unresolved
   if (item?.kind === 'file') return t.value.environment.pane.unavailableFile(item.path)
@@ -40,7 +45,7 @@ const unavailable = computed(() => {
   <div class="empty-pane">
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
-        <h1 class="title truncate">{{ t.environment.pane.empty }}</h1>
+        <h1 class="title truncate"><AppIcon v-if="fixed" class="slot-icon" name="panel" />{{ title }}</h1>
         <p v-if="!fixed && !unavailable" class="facts truncate">{{ t.environment.pane.emptyFacts }}</p>
       </div>
       <PaneActions :pane="pane" />
@@ -95,6 +100,13 @@ const unavailable = computed(() => {
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
+}
+
+.slot-icon {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
 }
 
 .facts {

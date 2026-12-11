@@ -198,6 +198,7 @@ nordlicht(({ openProject, startPage }) => {
     await expect(fields()).toHaveCount(3)
     await expect(findAll('.arrangement:not(.away) .empty-pane')).toHaveCount(3)
     await checkJoinedFields()
+    await expect(fields().locator('.empty-pane h1')).toHaveText(['Feld 1', 'Feld 2', 'Feld 3'])
     await shot('vorlage-leer')
 
     await chooseFile(0, original)
@@ -230,6 +231,12 @@ nordlicht(({ openProject, startPage }) => {
     expect(await keptShells()).toEqual(shells)
 
     await find('button.new-session-here', field(0)).click()
+    await waitUntil(async () =>
+      inPage(() =>
+        document.querySelector('.start-terminal .xterm-rows')?.textContent?.includes('Vertraust du diesem Ordner?')
+      )
+    )
+    await keys('j')
     await expect(find('.pane:not(.preview) .host', field(0))).toBeVisible()
     await expect(fields()).toHaveCount(3)
     await find('button.choose-terminal', field(1)).click()
