@@ -43,7 +43,7 @@ describe('SplitSessionButton', () => {
   })
 
   it('zeigt sich nur geöffnet, wenn das Popup für sein Feld offen ist', async () => {
-    const { wrapper, drag, mainView } = mountButton({ pane: 'p1' })
+    const { wrapper, drag } = mountButton({ pane: 'p1' })
     drag.openPicker('p2')
     await wrapper.vm.$nextTick()
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
