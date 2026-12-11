@@ -160,3 +160,39 @@ describe('Vorlagen im Ansichtsverlauf', () => {
     expect(show).not.toHaveBeenCalled()
   })
 })
+
+it('ein während Zurück angewandter Workspace behält seinen eigenen Verlauf', async () => {
+  const history = useViewHistoryStore()
+  const { host, state, show } = environment()
+  let answer!: (allowed: boolean) => void
+  const pending = new Promise<boolean>((resolve) => {
+    answer = resolve
+  })
+  show.mockReturnValueOnce(pending)
+  history.attach(host)
+  history.record(grid)
+  history.record(features)
+  state.now = features
+  const returning = history.back()
+  history.recordWorkspace('record', features, board)
+  state.now = board
+  answer(false)
+  await returning
+
+  await history.back()
+  expect(show).toHaveBeenLastCalledWith(features)
+})
+
+it('das Anwenden aus der Übersicht fügt einen Schritt zur vorherigen Anordnung hinzu', async () => {
+  const history = useViewHistoryStore()
+  const { host, show } = environment()
+  const before: View = { kind: 'open', layout: single('p1') }
+  const after: View = { kind: 'open', layout: split(single('p1'), 'p1', 'right', 'p2') }
+  history.attach(host)
+  history.record(grid)
+  history.recordWorkspace('record', before, after)
+
+  await history.back()
+  expect(show).toHaveBeenLastCalledWith({ ...before, restoreShares: true })
+  expect(history.hasBack).toBe(false)
+})

@@ -141,8 +141,7 @@ export function pushWorkspace(history: History, before: View, after: View): Hist
   const prior = exactHistoryView(before)
   const target = exactHistoryView(after)
   if (sameEntry(prior, target)) return history
-  const base = push(history, before)
-  const anchored = replaceCurrent(base, prior)
+  const anchored = history.index < 0 ? append(history, prior, MAX_ENTRIES) : replaceCurrent(history, prior)
   return append(anchored, target, MAX_ENTRIES)
 }
 
