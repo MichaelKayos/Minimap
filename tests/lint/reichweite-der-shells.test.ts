@@ -26,6 +26,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
   expect(readers).toEqual([
     // Name eines Terminals ändern (9c18bc14).
     'components/dialogs/ShellRenameDialog.vue',
+    // Titel der Shell bei der gezielten Feldwahl (app-rahmen/58).
+    'components/dialogs/WorkspaceCapacityDialog.vue',
     'components/frame/EmptyPane.vue',
     'components/frame/EnvironmentView.vue',
     'components/frame/LayoutArea.vue',
@@ -45,6 +47,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     // Folgt dem Menü „Neues Terminal“ (terminal/46), aus EnvironmentView.vue gezogen.
     'composables/use-environment-followers.ts',
     'composables/use-view-history.ts',
+    // Gemerkte Shell nur auflösen, solange sie im Fenster existiert (app-rahmen/59).
+    'composables/use-workspace-restore.ts',
     // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/56).
     'stores/drag.ts',
     'stores/layout-memory.ts',
