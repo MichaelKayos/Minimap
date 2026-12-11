@@ -172,7 +172,6 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
-// Strg+Umschalt+` öffnet eine Shell (terminal/46).
 useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.

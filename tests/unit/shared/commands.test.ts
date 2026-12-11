@@ -273,11 +273,11 @@ describe('Befehls-Register (technik/140)', () => {
     expect(acceleratorOf({ darwin: 'Command+[', other: 'Alt+Left' }, 'linux')).toBe('Alt+Left')
   })
 
-  it('„Neues Terminal“ ist überall Strg+Umschalt+`, auch unter macOS (terminal/46, Entscheidung 17)', () => {
-    expect(appMenuKeys('win32', 'new-terminal')).toBe('Control+Shift+`')
-    expect(appMenuKeys('linux', 'new-terminal')).toBe('Control+Shift+`')
-    expect(appMenuKeys('darwin', 'new-terminal')).toBe('Control+Shift+`')
-    expect(keyLabel(appMenuKeys('darwin', 'new-terminal'))).toBe('Ctrl+Shift+`')
+  it('„Neues Terminal“ ist überall Strg+Umschalt+T, auch unter macOS', () => {
+    expect(appMenuKeys('win32', 'new-terminal')).toBe('Control+Shift+T')
+    expect(appMenuKeys('linux', 'new-terminal')).toBe('Control+Shift+T')
+    expect(appMenuKeys('darwin', 'new-terminal')).toBe('Control+Shift+T')
+    expect(keyLabel(appMenuKeys('darwin', 'new-terminal'))).toBe('Ctrl+Shift+T')
   })
 
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
@@ -291,11 +291,11 @@ describe('Befehls-Register (technik/140)', () => {
       'n',
       'o',
       's',
+      't',
       'u',
       'w'
     ])
-    // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.
-    expect(menuLettersWithCtrlShift('darwin').size).toBe(0)
+    expect([...menuLettersWithCtrlShift('darwin')]).toEqual(['t'])
   })
 
   it('„Gehe zu“ nimmt die Tasten des ⋯-Menüs: eine Taste, zwei Orte', () => {

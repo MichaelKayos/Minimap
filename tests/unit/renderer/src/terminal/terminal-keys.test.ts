@@ -50,12 +50,13 @@ describe('Tasten im Terminal unter Windows', () => {
   })
 
   it('lässt die Menü-Kürzel mit Strg+Umschalt zum Menü durch, ohne sie an claude zu schicken', () => {
-    for (const letter of ['G', 'S', 'A', 'D', 'O', 'N']) {
+    for (const letter of ['G', 'S', 'A', 'D', 'O', 'N', 'T']) {
       expect(keyActionOf(key({ key: letter, ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'menu' })
     }
     // Ohne Umschalt bleiben sie bei claude, etwa Strg+O für das Transcript.
     expect(keyActionOf(key({ key: 'o', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
     expect(keyActionOf(key({ key: 'g', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 't', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
     // Strg+Umschalt+P ist kein Menü-Kürzel; Strg+Alt+Umschalt+G auch nicht.
     expect(keyActionOf(key({ key: 'P', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'pass' })
     expect(keyActionOf(key({ key: 'G', ctrlKey: true, shiftKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
