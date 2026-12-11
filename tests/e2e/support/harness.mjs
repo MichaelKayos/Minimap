@@ -220,7 +220,14 @@ export async function clickClosingWindow(locator) {
 export const launchedAt = () => session.launchedAt
 
 /** Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`). */
-export async function restartApp() {
+export async function restartApp({ afterCrash = false } = {}) {
+  if (afterCrash) {
+    const process = electronApp().process()
+    await waitUntil(() => process.exitCode !== null || process.signalCode !== null, {
+      timeout: 20_000,
+      timeoutMsg: 'Der absichtlich abgestürzte Hauptprozess wurde nicht beendet.'
+    })
+  }
   await shutdown()
   await launch()
 }
