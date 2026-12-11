@@ -21,6 +21,7 @@ import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
 import { useQuickStartHere } from '../../composables/use-quick-start-here'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
+import { useWorkspaceSwitcherKey } from '../../composables/use-workspace-switcher'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
 import { isSimplePage } from '../../frame/pages'
 import { activePaneElement } from '../../frame/pane-element'
@@ -32,6 +33,7 @@ import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkspaceSwitcherStore } from '../../stores/workspace-switcher'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import LayoutArea from './LayoutArea.vue'
@@ -46,6 +48,7 @@ import type { SessionId } from '../../../../shared/brands'
 
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
+const WorkspaceSwitcher = defineAsyncComponent(() => import('./WorkspaceSwitcher.vue'))
 
 const props = defineProps<{ environment: Environment }>()
 
@@ -57,6 +60,7 @@ const drag = useDragStore()
 const mainView = useViewStore()
 const newSessions = useNewSessionStore()
 const navigation = useWorkflowNavigationStore()
+const workspaceSwitcher = useWorkspaceSwitcherStore()
 const t = useMessages()
 /** Der Dialog „Neue Session“ liegt über dem Raster. */
 const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
@@ -167,9 +171,13 @@ async function openFound(path: string): Promise<void> {
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
-  await mainView.unpark()
+  if (await mainView.navigate({ type: 'workspace' })) await focusActiveWorkspace()
+}
+
+async function focusActiveWorkspace(): Promise<void> {
+  closeSidebar()
   await nextTick()
-  ;(activePane(true) ?? activePane())?.focus({ preventScroll: true })
+  ;(activePane(true) ?? activePane())?.focus()
 }
 
 /**
@@ -185,6 +193,7 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
+useWorkspaceSwitcherKey()
 useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
@@ -218,7 +227,10 @@ watch(
   () => props.environment.path,
   () => navigation.withoutEpic()
 )
-onBeforeUnmount(() => navigation.withoutEpic())
+onBeforeUnmount(() => {
+  navigation.withoutEpic()
+  workspaceSwitcher.close()
+})
 </script>
 
 <template>
@@ -309,6 +321,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
         </div>
       </div>
     </main>
+    <WorkspaceSwitcher v-if="workspaceSwitcher.anchor" :folder-name="environment.name" @opened="focusActiveWorkspace" />
     <EnvironmentStatusBar :path="environment.path" :inert="drawerVisible || drag.picker === 'open'" />
     <OperationStack />
   </div>

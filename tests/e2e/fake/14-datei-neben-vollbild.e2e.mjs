@@ -1274,12 +1274,12 @@ nordlicht(({ openProject }) => {
       await expect(askDialog()).not.toBeAttached()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
       // Der Knopf vor „Beendet“ mit der Miniatur: zwei Felder, das linke gefüllt.
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       const buttons = await inPage(() =>
         [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim())
       )
-      expect(buttons[0]).toContain('Workspace öffnen')
-      expect(buttons[1]).toContain('Beendet')
+      expect(buttons[0]).toContain('Workspace')
+      expect(buttons[2]).toContain('Beendet')
       await expect(findAll('svg.mini-layout rect', openLayout())).toHaveCount(2)
       const on = await inPage(() =>
         [...document.querySelectorAll('button.open-layout rect')].map((rect) => rect.classList.contains('on'))
@@ -1402,7 +1402,8 @@ nordlicht(({ openProject }) => {
     test('eine Kachel öffnet die Detailansicht; der Workspace bleibt bis nach dem Neustart erhalten', async () => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
-      await expect(openLayout()).not.toBeAttached()
+      await expect(openLayout()).toBeVisible()
+      await expect(find('svg.mini-layout', openLayout())).not.toBeAttached()
       await expect(find('.in-layout:not([hidden])')).not.toBeAttached()
 
       // Erste Session als Leseansicht, daneben ein leeres Feld (aktiv).
@@ -1411,7 +1412,7 @@ nordlicht(({ openProject }) => {
       await goTo('splitRight')
       await expect(fields()).toHaveCount(2)
       await backToGrid()
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
@@ -1443,7 +1444,7 @@ nordlicht(({ openProject }) => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
-      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toBeVisible()
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
       await openLayout().click()
@@ -1697,7 +1698,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
       await expect(find('dialog.ask-dialog')).not.toBeAttached()
       await expect(find('h1=Sessions')).toBeVisible()
-      await expect(find('button.open-layout')).toHaveText('Workspace öffnen · 2 Felder', innerText)
+      await expect(find('button.open-layout')).toHaveText('Workspace', innerText)
       await find('button.open-layout').click()
       await expect(fields()).toHaveCount(2)
     })

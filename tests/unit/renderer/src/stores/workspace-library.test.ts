@@ -190,3 +190,31 @@ describe('Gespeicherte Arbeitsansichten (app-rahmen/59)', () => {
     expect(view.activeFile).toBe('arbeit.md')
   })
 })
+
+describe('Vorlagen in mehreren Ordnerfenstern (app-rahmen/60)', () => {
+  it('lädt Vorlagen erneut, ohne die Ansichten oder die aktive ID zu ändern', async () => {
+    const saved = { id: first, name: 'Erste Ansicht', layout: unnamed }
+    const template = { id: presetId, name: 'In anderem Fenster gespeichert', layout: geometry }
+    const { workspace } = await setup({ active: first, views: [saved] })
+    fakeApi().app.workspaceLibrary.mockResolvedValue({
+      ok: true,
+      library: { active: null, draft: null, views: [], presets: [template] }
+    })
+    await workspace.refreshPresets()
+    expect(workspace.presets).toEqual([template])
+    expect(workspace.views).toEqual([saved])
+    expect(workspace.activeId).toBe(first)
+  })
+
+  it('ignoriert eine verspätete Antwort nach einem lokalen Speichern', async () => {
+    const { workspace } = await setup()
+    type Reading = Awaited<ReturnType<ReturnType<typeof fakeApi>['app']['workspaceLibrary']>>
+    let respond: (reading: Reading) => void = () => {}
+    fakeApi().app.workspaceLibrary.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    const stale = workspace.refreshPresets()
+    expect(await workspace.createPreset('Neue Vorlage', geometry)).toEqual({ ok: true })
+    respond({ ok: true, library: { active: null, draft: null, views: [], presets: [] } })
+    await stale
+    expect(workspace.presets.map(({ name }) => name)).toEqual(['Neue Vorlage'])
+  })
+})

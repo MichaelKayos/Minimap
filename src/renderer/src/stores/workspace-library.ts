@@ -48,6 +48,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
   const loadFailure = ref<Failure>()
   const lastSent = new Map<string, StoredLayout>()
   const nextLoad = latest()
+  const nextPresetRead = latest()
   let persistedDraftId: string | undefined
   let requests: Promise<unknown> = Promise.resolve()
 
@@ -212,6 +213,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
   }
 
   async function writePreset(entry: LayoutPreset, create: boolean): Promise<Result> {
+    nextPresetRead()
     const result = await write({ kind: create ? 'create-preset' : 'update-preset', preset: entry })
     if (result.ok)
       presets.value = create
@@ -265,6 +267,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
 
   function remove(kind: EntryKind, id: string): Promise<Result> {
     return whileReady(async () => {
+      if (kind === 'preset') nextPresetRead()
       if (kind === 'view' && activeId.value === id) {
         const selected = await select(null)
         if (!selected.ok) return selected
@@ -277,6 +280,14 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       }
       return result
     })
+  }
+
+  /** Vorlagen können in einem anderen Ordnerfenster geändert worden sein. */
+  async function refreshPresets(): Promise<void> {
+    if (!ready.value || pending.value) return
+    const latest = nextPresetRead()
+    const result = await api.app.workspaceLibrary().catch(() => undefined)
+    if (latest() && result?.ok) presets.value = result.library.presets
   }
 
   async function load(valid: () => boolean): Promise<void> {
@@ -314,6 +325,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     return [
       () => {
         nextLoad()
+        nextPresetRead()
       }
     ]
   })
@@ -328,6 +340,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     pending,
     loadFailure,
     follow,
+    refreshPresets,
     openView,
     presetUsage,
     applyPreset,
