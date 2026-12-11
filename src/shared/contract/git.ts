@@ -12,8 +12,9 @@ import {
   WORKTREE_DETAILS_REASONS,
   type WorktreeDetails
 } from '../git/worktree-details'
-import { filledPath, sessionId } from './values'
-import { event, message, none, request, schemaOf } from './define'
+import { PREPARE_AGAIN_REASONS, type PrepareAgainAnswer } from '../git/worktree-preparation'
+import { filledPath, requestId, sessionId } from './values'
+import { event, message, none, nothing, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
 
@@ -54,7 +55,8 @@ const worktrees = schemaOf<WorktreeView[]>()(
       lockedByOther: v.exactOptional(v.literal(true)),
       behind: v.exactOptional(count),
       head: v.exactOptional(v.string()),
-      offBase: v.exactOptional(v.object({ mainBranch: v.nullable(v.string()) }))
+      offBase: v.exactOptional(v.object({ mainBranch: v.nullable(v.string()) })),
+      unprepared: v.exactOptional(v.literal(true))
     })
   )
 )
@@ -117,6 +119,30 @@ const worktreeWithEnding = v.object({
   path: worktreePath.entries.path,
   end: v.exactOptional(v.pipe(v.array(sessionId), v.maxLength(200)))
 })
+
+/** Wie „Vorbereiten“ endet (worktree-management/20): `PrepareAgainAnswer`. */
+const prepareAgainAnswer = schemaOf<PrepareAgainAnswer>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true) }),
+    v.variant('reason', [
+      v.object({ ok: v.literal(false), reason: v.picklist(PREPARE_AGAIN_REASONS) }),
+      v.object({
+        ok: v.literal(false),
+        reason: v.literal('approval'),
+        commands: v.array(v.string()),
+        origins: v.optional(v.array(v.object({ file: v.string(), command: v.optional(v.string()) })))
+      }),
+      v.object({ ok: v.literal(false), reason: v.literal('copy'), files: v.optional(v.array(v.string())) }),
+      v.object({
+        ok: v.literal(false),
+        reason: v.literal('setup'),
+        command: v.string(),
+        exitCode: v.optional(v.number()),
+        stopped: v.optional(v.picklist(['missing', 'timeout', 'cancelled', 'failed']))
+      })
+    ])
+  ])
+)
 
 export const git = {
   /**
@@ -254,6 +280,25 @@ export const git = {
     out: v.object({ commands: v.optional(v.array(v.string())) }),
     reads: true
   }),
+  /**
+   * „Vorbereiten“ an einem nicht vorbereiteten Worktree der Umgebung dieses
+   * Fensters (worktree-management/20): dieselbe Vorbereitung wie beim Anlegen.
+   * Ohne `approved` erst die Dateien, dann die Befehle, falls zugelassen (Q34),
+   * sonst `approval`; mit `approved` (nach „Ausführen“) nur noch die Befehle.
+   * Die Schritte kommen als `preparation` mit derselben `requestId`.
+   */
+  prepareWorktree: request('git.prepare-worktree', {
+    in: v.object({
+      path: worktreePath.entries.path,
+      requestId,
+      approved: v.exactOptional(v.pipe(v.array(v.string()), v.maxLength(100)))
+    }),
+    out: prepareAgainAnswer
+  }),
+  /** „Abbrechen“ (worktree-management/20, wie Q40): bricht „Vorbereiten“ mit dieser `requestId` in diesem Fenster ab. */
+  cancelPreparation: request('git.cancel-preparation', { in: v.object({ requestId }), out: nothing }),
+  /** Der Schritt von „Vorbereiten“, der gerade beginnt: `copying` die Dateien, `setup` die Befehle. */
+  preparation: event('git.preparation', v.object({ requestId: v.number(), phase: v.picklist(['copying', 'setup']) })),
   /** „Zustimmung entziehen“ (worktree-management/19): Danach fragt Minimap vor der Vorbereitung wieder. */
   revokeSetupApproval: request('git.revoke-setup-approval', { in: none, out: v.object({ ok: v.boolean() }) }),
   /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */

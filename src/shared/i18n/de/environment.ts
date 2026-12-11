@@ -157,7 +157,9 @@ export const environment = {
       mergedSquash: 'zusammengeführt (Squash)',
       missing: 'fehlt',
       /** Der Ordner fehlt, und eine fremde Sperre hält den Eintrag (worktree-management/24). */
-      missingLockedElsewhere: 'fehlt · fremd gesperrt'
+      missingLockedElsewhere: 'fehlt · fremd gesperrt',
+      /** Die Vorbereitung lief nicht bis zum Ende (worktree-management/20); hinter dem Zustand. */
+      unprepared: 'nicht vorbereitet'
     },
     /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
     removed: 'Worktree entfernt',

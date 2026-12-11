@@ -36,14 +36,21 @@ function ownsFeature(owner: WorktreeOwner, feature: string): boolean {
   return owner.kind === 'feature' && sameFeature(owner.feature, feature)
 }
 
-/** Der neueste Worktree, der passt; einer, dessen Ordner fehlt, steht nicht zur Wahl. */
+/** Fehlt der Ordner oder ist er zusammengeführt (auch mit Squash), steht ein Worktree nicht zur Wahl. */
+const selectable = (state: WorktreeView['state']): boolean => state?.kind !== 'missing' && state?.kind !== 'merged'
+
+/**
+ * Der neueste Worktree, der passt; einer, dessen Ordner fehlt, steht nicht zur
+ * Wahl, ein zusammengeführter (auch mit Squash) ebenso nicht: Eine neue Session
+ * darin sperrte sein Aufräumen wieder (worktree-management/20).
+ */
 function newestOf(
   worktrees: readonly Pick<WorktreeView, 'path' | 'owner' | 'state' | 'since'>[],
   fits: (owner: WorktreeOwner) => boolean
 ): string | undefined {
   let found: { path: string; since: number } | undefined
   for (const worktree of worktrees) {
-    if (worktree.state?.kind === 'missing' || !fits(worktree.owner)) continue
+    if (!selectable(worktree.state) || !fits(worktree.owner)) continue
     if (!found || worktree.since > found.since) found = worktree
   }
   return found?.path

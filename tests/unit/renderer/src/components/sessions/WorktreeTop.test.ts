@@ -4,8 +4,11 @@ import WorktreeTop from '@src/renderer/src/components/sessions/WorktreeTop.vue'
 import type { WorktreeView } from '@src/shared/git/worktrees'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useWorktreePreparationStore } from '@src/renderer/src/stores/worktree-preparation'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { snapshot, ticket } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
+import { fakeApi } from '@tests/unit/api-module'
 
 // Kopf der Worktree-Ansicht: Zustände und nächste Schritte (worktree-management/24).
 
@@ -84,5 +87,31 @@ describe('WorktreeTop: Zustände (worktree-management/24)', () => {
   it('vorhanden: kein „Eintrag entfernen …“', async () => {
     const wrapper = await top(worktree({ state: { kind: 'clean' } }))
     expect(buttons(wrapper)).not.toContain('Eintrag entfernen …')
+  })
+})
+
+describe('WorktreeTop: „nicht vorbereitet“ und „Vorbereiten“ (worktree-management/20)', () => {
+  it('nennt den Zustand und bietet „Vorbereiten“; der Klick öffnet den Dialog', async () => {
+    const wrapper = await top(worktree({ state: { kind: 'clean' }, unprepared: true }))
+    expect(wrapper.get('.meta .state').text()).toBe('sauber · nicht vorbereitet')
+    const prepare = wrapper.findAll('.list-buttons button').find((button) => button.text() === 'Vorbereiten')
+    expect(prepare?.attributes('disabled')).toBeUndefined()
+    fakeApi().git.prepareWorktree.mockReturnValue(new Promise(() => {}))
+    await prepare!.trigger('click')
+    expect(useWorktreePreparationStore().preparing?.path).toBe(PATH)
+  })
+
+  it('ein offenes Terminal darin sperrt es, mit dem Wort, warum', async () => {
+    const wrapper = await top(worktree({ state: { kind: 'clean' }, unprepared: true }))
+    useShellsStore().shells = [{ id: 'sh1', state: 'open', worktree: PATH } as never]
+    await flushPromises()
+    const prepare = wrapper.findAll('.list-buttons button').find((button) => button.text().startsWith('Vorbereiten'))
+    expect(prepare?.text()).toBe('Vorbereiten · 1 Terminal offen')
+    expect(prepare?.attributes('disabled')).toBeDefined()
+  })
+
+  it('vorbereitet: kein „Vorbereiten“', async () => {
+    const wrapper = await top(worktree({ state: { kind: 'clean' } }))
+    expect(buttons(wrapper)).not.toContain('Vorbereiten')
   })
 })

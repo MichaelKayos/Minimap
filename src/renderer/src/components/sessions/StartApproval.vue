@@ -15,6 +15,8 @@ const props = defineProps<{
   commands?: string | undefined
   /** Woher sie kommen: `.minimap/worktree.json` oder je Befehl seine Lockdatei. */
   origins?: SetupOrigin[] | undefined
+  /** Ohne Start dahinter, bei „Vorbereiten“ (worktree-management/20): kein „Ohne Vorbereitung starten“. */
+  noStart?: boolean | undefined
 }>()
 const emit = defineEmits<{ anyway: []; run: []; cancel: [] }>()
 const t = useMessages()
@@ -27,7 +29,9 @@ const origin = computed(() => setupOriginLine(props.origins))
     <pre class="commands">{{ commands }}</pre>
     <div class="actions">
       <button type="button" class="button" @click="emit('cancel')">{{ t.start.steps.cancel }}</button>
-      <button type="button" class="button" @click="emit('anyway')">{{ t.start.steps.withoutSetup }}</button>
+      <button v-if="!noStart" type="button" class="button" @click="emit('anyway')">
+        {{ t.start.steps.withoutSetup }}
+      </button>
       <button type="button" class="button primary" @click="emit('run')">{{ t.start.steps.runSetup }}</button>
     </div>
   </div>

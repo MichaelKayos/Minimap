@@ -83,3 +83,44 @@ describe('Menü ⋯: gesperrte Einträge sagen, warum (Q38)', () => {
     expect(labels).not.toContain('Aufräumen')
   })
 })
+
+describe('„Vorbereiten“ anbieten (worktree-management/20)', () => {
+  const unprepared = (state: WorktreeState = { kind: 'clean' }) => ({ ...view(state), unprepared: true as const })
+
+  it('nur bei „nicht vorbereitet“ mit Ordner, und nur, wenn nichts ihn hält', () => {
+    expect(worktreeOffers(unprepared(), [], 0)).toMatchObject({ prepare: 'offered', prepareHeld: '' })
+    expect(worktreeOffers(view({ kind: 'clean' }), [], 0).prepare).toBe('none')
+    expect(worktreeOffers(unprepared({ kind: 'missing' }), [], 0).prepare).toBe('none')
+  })
+
+  it('jede Session, auch eine freie, und jedes Terminal sperren, mit Wort', () => {
+    expect(worktreeOffers(unprepared(), [free], 0)).toMatchObject({
+      prepare: 'blocked',
+      prepareHeld: '1 Session läuft'
+    })
+    expect(worktreeOffers(unprepared(), [working, free], 1)).toMatchObject({
+      prepare: 'blocked',
+      prepareHeld: '2 Sessions laufen · 1 Terminal offen'
+    })
+  })
+
+  it('gesperrt nennt der Eintrag im Menü ⋯, warum', () => {
+    const de = messagesFor('de')
+    const offers = worktreeOffers(unprepared(), [free], 0)
+    const state = {
+      host: 'win32' as const,
+      missing: false,
+      merged: false,
+      cleanable: false,
+      removable: false,
+      unprepared: true,
+      preparable: false,
+      offers: { shell: true, merge: true, cleanUp: true, removeEntry: true }
+    }
+    const entries = heldLabels(menuEntries(worktreeMenuCommands, de, state, 'win32'), offers)
+    expect(entries.find(({ id }) => id === 'worktree-prepare')).toMatchObject({
+      label: 'Vorbereiten · 1 Session läuft',
+      enabled: false
+    })
+  })
+})

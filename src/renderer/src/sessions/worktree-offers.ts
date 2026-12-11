@@ -8,7 +8,7 @@
  * Reine Funktionen.
  */
 import { cleanUpOffer } from '../../../shared/git/worktree-cleanup'
-import { worktreeHolds, type WorktreeHolds } from '../../../shared/git/worktree-holds'
+import { heldAtAll, worktreeHolds, type WorktreeHolds } from '../../../shared/git/worktree-holds'
 import { removeOffer } from '../../../shared/git/worktree-remove'
 import type { WorktreeView } from '../../../shared/git/worktrees'
 import type { MenuEntry } from '../../../shared/commands'
@@ -22,6 +22,13 @@ export interface WorktreeOffers {
   holds: WorktreeHolds
   /** Was sperrt, als Wort („1 Session läuft · 1 Terminal offen“); leer, wenn nichts sperrt. */
   held: string
+  /**
+   * „Vorbereiten“ (worktree-management/20): nur bei „nicht vorbereitet“ mit Ordner;
+   * gesperrt, solange irgendetwas ihn hält, auch eine freie Session (`heldAtAll`).
+   */
+  prepare: 'offered' | 'blocked' | 'none'
+  /** Was „Vorbereiten“ sperrt, als Wort; freie Sessions zählen mit. */
+  prepareHeld: string
 }
 
 /** Was sperrt, als Wort in der Sprache der App; leer, wenn nichts sperrt. */
@@ -46,7 +53,12 @@ export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: 
   const blocked = (id: string) =>
     (id === 'worktree-clean-up' && offers.cleanUp === 'blocked') ||
     (id === 'worktree-remove' && offers.remove === 'blocked')
-  return entries.map((entry) => (blocked(entry.id) ? { ...entry, label: withHeld(entry.label, offers.held) } : entry))
+  return entries.map((entry) => {
+    if (blocked(entry.id)) return { ...entry, label: withHeld(entry.label, offers.held) }
+    if (entry.id === 'worktree-prepare' && offers.prepare === 'blocked')
+      return { ...entry, label: withHeld(entry.label, offers.prepareHeld) }
+    return entry
+  })
 }
 
 /**
@@ -55,7 +67,7 @@ export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: 
  * Sessions, die im Raster stehen (`running`), und den offenen Terminals darin.
  */
 export function worktreeOffers(
-  worktree: Pick<WorktreeView, 'state' | 'offBase'>,
+  worktree: Pick<WorktreeView, 'state' | 'offBase' | 'unprepared'>,
   running: readonly Session[],
   openShells: number
 ): WorktreeOffers {
@@ -65,6 +77,17 @@ export function worktreeOffers(
     cleanUp: cleanUpOffer(worktree.state, facts),
     remove: removeOffer(worktree.state, facts),
     holds,
-    held: heldWord(holds)
+    held: heldWord(holds),
+    prepare: prepareOffer(worktree, holds),
+    prepareHeld: heldWord({ sessions: holds.sessions + holds.ending.length, terminals: holds.terminals })
   }
+}
+
+/** „Vorbereiten“: nur bei „nicht vorbereitet“, wenn der Ordner da ist; gesperrt, solange etwas ihn hält. */
+function prepareOffer(
+  { state, unprepared }: Pick<WorktreeView, 'state' | 'unprepared'>,
+  holds: WorktreeHolds
+): WorktreeOffers['prepare'] {
+  if (!unprepared || !state || state.kind === 'missing') return 'none'
+  return heldAtAll(holds) ? 'blocked' : 'offered'
 }

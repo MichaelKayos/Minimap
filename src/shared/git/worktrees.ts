@@ -193,4 +193,10 @@ export interface WorktreeView {
    * entfernen …“ (worktree-management/18). Fehlt es, steht er auf der Basis.
    */
   offBase?: { mainBranch: string | null }
+  /**
+   * Nicht vorbereitet (worktree-management/20): Die Vorbereitung des letzten
+   * Starts lief nicht bis zum Ende (abgebrochen, gescheitert, übergangen; Ticket
+   * 19 merkt es). Nur mit Ordner; „Vorbereiten“ holt sie nach. Fehlt es, lief sie.
+   */
+  unprepared?: true
 }

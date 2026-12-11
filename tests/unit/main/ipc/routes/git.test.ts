@@ -9,6 +9,7 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import type { GitFiles } from '@src/main/ports/git-files'
 import type { Page } from '@src/main/ports/page'
 import { git } from '@src/shared/contract/git'
+import type { PrepareResult } from '@src/shared/git/worktree-preparation'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { routeHarness } from '@tests/support/route-harness'
 import { aid, sid } from '@tests/fakes/session-id'
@@ -16,7 +17,8 @@ import { aid, sid } from '@tests/fakes/session-id'
 const scopes = createWindowScopes(vi.fn())
 /** Die Umgebung `/repo` mit Git-Ordner; das System darf `\` nehmen. */
 const files: GitFiles = {
-  kind: async (entry) => (entry.replaceAll('\\', '/') === '/repo/.git' ? 'directory' : undefined),
+  kind: async (entry) =>
+    ['/repo/.git', '/repo.worktrees/a'].includes(entry.replaceAll('\\', '/')) ? 'directory' : undefined,
   readText: async () => undefined
 }
 const registry = { environmentOf: () => ({ name: 'repo', path: absolutePath('/repo') }) }
@@ -43,7 +45,23 @@ const worktrees = {
   deleteKeptBranch: vi.fn(async () => ({ ok: false as const, reason: 'refused' as const, gitMessage: 'error: nein' })),
   discardIncomplete: vi.fn(async () => ({ ok: true as const })),
   removeEntriesPreview: vi.fn(async () => ({ ok: true as const, entries: [] })),
-  removeEntries: vi.fn(async () => ({ ok: true as const }))
+  removeEntries: vi.fn(async () => ({ ok: true as const })),
+  // „Vorbereiten“ (worktree-management/20): nicht vorbereitet; die Vorbereitung wartet auf „Abbrechen“.
+  isPrepared: vi.fn(() => false),
+  markPrepared: vi.fn(),
+  agentWorktreeOf: vi.fn(async () => ({ name: 'a', branch: 'minimap/a', base: 'main' })),
+  prepare: vi.fn(
+    async (
+      _environment: string,
+      _path: string,
+      _worktree: unknown,
+      report: { phase(step: 'copying' | 'setup'): void; signal?: AbortSignal | undefined }
+    ): Promise<PrepareResult> => {
+      report.phase('copying')
+      await new Promise((resolve) => report.signal?.addEventListener('abort', resolve))
+      return { ok: false, step: 'copy', cancelled: true }
+    }
+  )
 }
 const shell = { openPath: vi.fn(async (): Promise<string | null> => null) }
 /** Die Zustimmungen zur Vorbereitung (worktree-management/19). */
@@ -110,6 +128,7 @@ function routeWith(
   const checkouts = createCheckoutWatch()
   return routeGit(router, files, cli, routeRegistry, scopes.scopeOf, createBranchWatch(checkouts), checkouts, {
     worktrees,
+    platform: 'posix',
     shell,
     sessions,
     terminals,
@@ -358,5 +377,62 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(await route(() => null).call(git.setupApproval, undefined, page)).toEqual({})
     expect(await route(() => null).call(git.revokeSetupApproval, undefined, page)).toEqual({ ok: false })
     expect(approvals.revoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('„Vorbereiten“ (worktree-management/20)', () => {
+  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
+
+  it('meldet den Schritt mit der requestId und bricht mit „Abbrechen“ genau diese ab', async () => {
+    const sender = pageWith(30)
+    page = sender
+    const harness = route()
+    const running = harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 7 }, sender)
+    await vi.waitFor(() => expect(sender.sent).toContainEqual(['git.preparation', { requestId: 7, phase: 'copying' }]))
+    await harness.call(git.cancelPreparation, { requestId: 8 }, sender)
+    await harness.call(git.cancelPreparation, { requestId: 7 }, sender)
+    expect(await running).toEqual({ ok: false, reason: 'cancelled' })
+    expect(worktrees.markPrepared).not.toHaveBeenCalled()
+  })
+
+  it('ohne Umgebung im Fenster und für einen fremden Pfad: `unknown`, ohne Vorbereitung', async () => {
+    page = pageWith(31)
+    worktrees.prepare.mockClear()
+    expect(
+      await routeHarness<Page>((router) => routeWith(router, fakeGitCli(), { environmentOf: () => null })).call(
+        git.prepareWorktree,
+        { path: '/repo.worktrees/a', requestId: 1 },
+        page
+      )
+    ).toEqual({ ok: false, reason: 'unknown' })
+    expect(await route().call(git.prepareWorktree, { path: '/anderswo', requestId: 2 }, page)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+    expect(worktrees.prepare).not.toHaveBeenCalled()
+  })
+
+  it('Rückfrage nach den Befehlen (Q34) über den Vertrag; mit `approved` danach fertig', async () => {
+    const sender = pageWith(32)
+    page = sender
+    const harness = route()
+    worktrees.prepare.mockImplementationOnce(async () => ({
+      ok: false,
+      step: 'setup',
+      approval: ['npm ci'],
+      origins: [{ file: 'package-lock.json', command: 'npm ci' }]
+    }))
+    expect(await harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 4 }, sender)).toEqual({
+      ok: false,
+      reason: 'approval',
+      commands: ['npm ci'],
+      origins: [{ file: 'package-lock.json', command: 'npm ci' }]
+    })
+    worktrees.prepare.mockImplementationOnce(async () => ({ ok: true }))
+    expect(
+      await harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 5, approved: ['npm ci'] }, sender)
+    ).toEqual({ ok: true })
+    expect(worktrees.prepare.mock.lastCall?.[3]).toMatchObject({ approved: ['npm ci'] })
+    expect(worktrees.markPrepared).toHaveBeenCalledWith('/repo', '/repo.worktrees/a', true)
   })
 })

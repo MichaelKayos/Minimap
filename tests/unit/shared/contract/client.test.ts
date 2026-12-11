@@ -262,16 +262,19 @@ describe('createApi', () => {
 
     expect(Object.keys(api).sort()).toEqual([...Object.keys(contract), 'host', 'language', 'onListenerError'].sort())
     expect(Object.keys(api.git).sort()).toEqual([
+      'cancelPreparation',
       'cleanUp',
       'cleanUpPreview',
       'deleteKeptBranch',
       'discardIncomplete',
       'onBranch',
       'onCheckout',
+      'onPreparation',
       'onWorktreeSupport',
       'onWorktrees',
       'openFolder',
       'openWorktreeFile',
+      'prepareWorktree',
       'removeEntries',
       'removeEntriesPreview',
       'removeWorktree',

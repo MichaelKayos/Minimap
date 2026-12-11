@@ -28,16 +28,32 @@ const BEHIND_SHOWN = new Set<WorktreeState['kind']>(['clean', 'dirty', 'ahead'])
  * seit der Abzweigung weitergelaufen ist; bei „fehlt“ mit fremder Sperre
  * „fehlt · fremd gesperrt“; zusammengeführt, aber der Hauptordner steht nicht
  * auf der Basis (`offBase`, worktree-management/18, Q39): „zusammengeführt in
- * main · Hauptordner auf feature-x“. Leer, solange der Zustand nicht feststeht.
+ * main · Hauptordner auf feature-x“. Lief die Vorbereitung nicht bis zum Ende,
+ * dahinter „nicht vorbereitet“ (worktree-management/20), außer bei „fehlt“.
+ * Leer, solange der Zustand nicht feststeht.
  */
 export function worktreeStateText(
-  worktree: Pick<WorktreeView, 'state' | 'behind' | 'lockedByOther' | 'offBase'> & { base?: string | null },
+  worktree: Pick<WorktreeView, 'state' | 'behind' | 'lockedByOther' | 'offBase' | 'unprepared'> & {
+    base?: string | null
+  },
   ticketIsDone = false
 ): string {
-  const { state, behind, lockedByOther, base, offBase } = worktree
+  const { state, lockedByOther, unprepared } = worktree
   const words = m().environment.worktree.states
   if (!state) return ''
   if (state.kind === 'missing') return lockedByOther ? words.missingLockedElsewhere : words.missing
+  return [presentStateText(worktree, state, ticketIsDone), unprepared ? words.unprepared : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Der Zustand eines Worktrees, dessen Ordner es gibt, ohne „nicht vorbereitet“. */
+function presentStateText(
+  { behind, base, offBase }: Pick<WorktreeView, 'behind' | 'offBase'> & { base?: string | null },
+  state: WorktreeState,
+  ticketIsDone: boolean
+): string {
+  const words = m().environment.worktree.states
   if (state.kind === 'merged' && offBase && base)
     return m().environment.worktree.mergedElsewhere(base, offBase.mainBranch)
   const word = state.kind === 'ahead' && ticketIsDone ? words.ticketDone(state.commits) : worktreeStateWord(state)
@@ -69,4 +85,18 @@ export function sessionWorktree(
   const known = worktrees.find((worktree) => worktree.path === path)
   const state = known ? worktreeStateText(known, ticketDone(known.owner, tickets)) : ''
   return { name: worktreeName(path), state, branch: known?.branch ?? '' }
+}
+
+/**
+ * Der Zustand des Worktrees `path` wie im Reiter (`worktreeStateText`), mit den
+ * Tickets des Boards; leer, solange er unbekannt ist. Für den Schalter am
+ * Einstieg: „⑂ 07-slug · 2 Commits voraus“ (worktree-management/20).
+ */
+export function worktreeStateAt(
+  path: string,
+  worktrees: readonly WorktreeView[],
+  tickets: readonly Pick<Ticket, 'feature' | 'number' | 'status'>[] = []
+): string {
+  const known = worktrees.find((worktree) => worktree.path === path)
+  return known ? worktreeStateText(known, ticketDone(known.owner, tickets)) : ''
 }

@@ -25,6 +25,7 @@ import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
 import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
+import WorktreePrepareHost from './WorktreePrepareHost.vue'
 import WorktreeBusyDialog from './WorktreeBusyDialog.vue'
 import type { NewSessionRequest } from '../../../../shared/new-session'
 import { presetSubject, type SessionLink } from '../../sessions/dialog-preset'
@@ -132,6 +133,7 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="worktrees.closeCleanUp"
   />
   <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
+  <WorktreePrepareHost />
   <WorktreeCleanUpDialog
     v-if="worktrees.removingWorktree"
     keeps-branch
