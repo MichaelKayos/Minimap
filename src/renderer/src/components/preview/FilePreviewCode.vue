@@ -106,6 +106,15 @@ const editorSize = computed(() => ({
 </template>
 
 <style scoped>
+/* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
+.numbered {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  background: var(--base);
+}
+
 .gutter,
 .code,
 .code :deep(pre) {
