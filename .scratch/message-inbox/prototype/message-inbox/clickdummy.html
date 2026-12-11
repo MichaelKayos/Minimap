@@ -532,7 +532,7 @@ button, input, select, textarea { font: inherit; }
 /* Benannt, damit die Abfragen unten nicht an der Kopfzeile (.bar, auch ein Container) hängen. */
 .workspace { container-name: ws; }
 
-.title-bar .attention { color: var(--amber); font-weight: 600; }
+.title-bar .attention { color: var(--amber); font-weight: 600; white-space: nowrap; }
 
 /* Zeile „Inbox“ in der Seitenleiste wie „Alle Sessions“ und „Features“ (SidebarViews.vue). Offene Fragen als Wort
    mit Farbe (DESIGN.md: Farbe nur mit Wort); ohne offene Fragen die Zahl offener Chats wie bei den anderen Zeilen. */
@@ -555,7 +555,7 @@ button, input, select, textarea { font: inherit; }
 @container ws (max-width: 560px) { .inbox { --overview-padding: 14px; } }
 .inbox .top { flex: none; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .inbox .overview-title { margin-bottom: 0; }
-.inbox-body { display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.inbox-body { position: relative; display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) auto; flex: 1; min-height: 0; }
 .chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .chat-pane .filters { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
 .chat-pane .config-tabs { margin: 0; align-self: stretch; display: flex; }
@@ -580,14 +580,19 @@ button, input, select, textarea { font: inherit; }
 
 /* Verlauf eines Chats. Keine Blasen und keine Avatare (DESIGN.md „Don't make it look like a chat app“):
    Zeilen mit Name, Art und Zeit, getrennt durch Linien. */
-.conv { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.conv .bar { flex: 0 0 62px; background: var(--base); }
+.conv { --conv-col: 860px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Eine Lesespalte für Kopf, Verlauf und Composer, links bündig und nie breiter als --conv-col: Auf breiten Fenstern
+   bleibt rechts Platz für die Details, die dann nichts verschieben. */
+.conv .bar-content, .messages > *, .composer > * { max-width: var(--conv-col); }
+.conv .bar .identity { flex: 1; }
+.conv .bar { flex: 0 0 62px; padding-inline: var(--page-inline); background: var(--base); }
+.conv .bar .back { margin-inline-start: -8px; }
 .conv .bar .facts .ref-link { color: var(--accent); font-family: var(--mono); background: none; border: 0; padding: 0; cursor: pointer; font-size: var(--text-s); }
 .conv .bar .facts .ref-link:hover { text-decoration: underline; }
 .back { display: none; }
 .messages { flex: 1; min-height: 0; overflow-y: auto; padding: 4px var(--page-inline) 16px; }
 .day { margin: 14px 0 4px; color: var(--hidden); font-size: var(--text-s); font-weight: 600; text-align: center; }
-.msg { max-width: 86ch; padding: 12px 0; border-top: 1px solid var(--line); }
+.msg { padding: 12px 0; border-top: 1px solid var(--line); }
 .day + .msg { border-top: 0; }
 .msg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .msg-head .who { font-weight: 650; }
@@ -659,7 +664,9 @@ button, input, select, textarea { font: inherit; }
 .archived-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px var(--page-inline); border-top: 1px solid var(--line); }
 
 /* Details eines Chats (UI08): Leiste rechts wie die Ticket-Details des Boards (.details). */
-.conv-details { width: 300px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--sidebar); border-left: 1px solid var(--line); }
+.conv-details { position: absolute; inset: 0 0 0 auto; z-index: 5; width: 300px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--sidebar); border-left: 1px solid var(--line); }
+@container ws (min-width: 1540px) { .conv-details { position: static; } }
+@container ws (max-width: 560px) { .bar .facts .fact:has(.ref-link) { display: none; } }
 .conv-details .details-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -4px 6px 0; }
 .conv-details h2 { margin: 0; font-size: var(--text-l); }
 .conv-details h3 { margin: 16px 0 6px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
@@ -733,10 +740,6 @@ button, input, select, textarea { font: inherit; }
 /* Autopilot-Dialog, vereinfacht (Journey G): Zeilen wie .ap-row im Clickdummy des Autopilots. */
 .ap-row .hint-inbox { color: var(--muted); }
 
-@container ws (max-width: 1100px) {
-  .conv-details { position: absolute; inset: 0 0 0 auto; z-index: 5; }
-  .inbox-body { position: relative; }
-}
 @container ws (max-width: 760px) {
   .inbox-body { grid-template-columns: minmax(0, 1fr); }
   .inbox-body.show-conv .chat-pane, .inbox-body:not(.show-conv) .conv { display: none; }
