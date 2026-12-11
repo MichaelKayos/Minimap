@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 66: Verspätete Terminal-Eingabe und Fokuswünsche verwerfen
 
 **What to build:** Verzögertes Einfügen oder ein alter Fokus-Callback kann nach einem Feldwechsel die frühere Terminalansicht treffen.
@@ -35,3 +39,5 @@ Bestehende Renderer-Stores und xterm-Bindung verwenden. Benutzerabsicht, Mount u
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.3 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 2 (73d532db), Prüfung am Ende.
