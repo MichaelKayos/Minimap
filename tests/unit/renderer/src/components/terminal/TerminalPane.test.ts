@@ -148,6 +148,32 @@ describe('TerminalPane: verspätetes Einfügen', () => {
 })
 
 describe('TerminalPane: verspätetes Anhängen', () => {
+  it('holt bei einer neueren Fenstersuche das frühere Attach-Fenster nicht mehr nach vorn', async () => {
+    let reply!: (result: AttachSessionResult) => void
+    const pending = new Promise<AttachSessionResult>((resolve) => (reply = resolve))
+    const { wrapper, api } = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      api: { terminal: { attach: () => pending, showElsewhere: () => Promise.resolve(false) } },
+      attach: true
+    })
+    const store = useTerminalsStore()
+    await store.open(sid('a'))
+    await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
+    let answer!: (result: { permit: number }) => void
+    api.terminal.showElsewhere.mockClear().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    api.terminal.focusElsewhere.mockResolvedValue(true)
+    const later = store.open(sid('b'))
+
+    reply({ ok: true, attached: false })
+    await flushPromises()
+    expect(api.terminal.showElsewhere).toHaveBeenCalledExactlyOnceWith('b')
+
+    answer({ permit: 2 })
+    await later
+    expect(api.terminal.focusElsewhere).toHaveBeenCalledExactlyOnceWith(2)
+    wrapper.unmount()
+  })
+
   it('zeichnet Ausgabe nur von der aktuellen Verbindung derselben Session', async () => {
     const sessionId = sid('a')
     const { wrapper, api } = mountWithApp(TerminalPane, {

@@ -3,21 +3,38 @@ import type { SessionId } from '../../../shared/brands'
 import { api } from '../app/api'
 import { viewKey } from '../frame/view-history'
 import { useViewStore } from './view'
-import { latest } from '../util/latest'
 import { useTerminalIntent } from '../composables/use-terminal-intent'
+
+interface FocusIntent {
+  sameView(): boolean
+  focused: Element | null | undefined
+}
 
 /** Die Prüfung im Hauptprozess ist noch kein Fokuswechsel. */
 export function useSessionWindowFocus(removeLocal: (sessionId: SessionId) => void) {
   const view = useViewStore()
-  const newOrder = latest()
   const context = useTerminalIntent([() => viewKey(view.view)])
+  let latest: FocusIntent | undefined
+
+  function isCurrent(intent: FocusIntent): boolean {
+    // Ein Menü darf seinen eigenen Knopf beim Schließen aus dem Dokument nehmen.
+    return (
+      latest === intent &&
+      intent.sameView() &&
+      (!intent.focused?.isConnected || intent.focused === document.activeElement)
+    )
+  }
 
   function newFocusIntent(trackFocus = true): () => boolean {
-    const newest = newOrder()
-    const sameView = context()
-    const focused = trackFocus ? document.activeElement : undefined
-    // Ein Menü darf seinen eigenen Knopf beim Schließen aus dem Dokument nehmen.
-    return () => newest() && sameView() && (!focused?.isConnected || focused === document.activeElement)
+    const intent = { sameView: context(), focused: trackFocus ? document.activeElement : undefined }
+    latest = intent
+    return () => isCurrent(intent)
+  }
+
+  /** Ein laufendes Attach darf keinen neu begonnenen Fensterwunsch verdrängen. */
+  function guardFocusOrder(stillWanted: () => boolean): () => boolean {
+    const known = latest
+    return () => latest === known && stillWanted()
   }
 
   async function showElsewhere(
@@ -37,12 +54,17 @@ export function useSessionWindowFocus(removeLocal: (sessionId: SessionId) => voi
   /** Nach einem fremden Attach ist der gewünschte Stand erst nach dem Abbau des lokalen Felds erreicht. */
   async function leaveToOtherWindow(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
     const wanted = view.hasKeys(sessionId) && stillWanted()
+    const keep = !wanted && latest && isCurrent(latest) ? latest : undefined
     removeLocal(sessionId)
-    if (!wanted) return
+    if (!wanted) {
+      // Das Ende des alten lokalen Felds ist keine neue Wahl gegen den laufenden Wunsch.
+      if (keep && latest === keep) keep.sameView = context()
+      return
+    }
     const afterRemoval = newFocusIntent(false)
     await nextTick()
     if (afterRemoval()) await showElsewhere(sessionId)
   }
 
-  return { newFocusIntent, showElsewhere, leaveToOtherWindow }
+  return { newFocusIntent, guardFocusOrder, showElsewhere, leaveToOtherWindow }
 }

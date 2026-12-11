@@ -19,7 +19,9 @@ describe('Session in einem anderen Fenster zeigen', () => {
       const later = window()
       const firstSession = session('frueher')
       const nextSession = session('spaeter')
-      app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+      app.sessions.listedNow.mockImplementation(async (sessionId) => ({
+        attachId: id(sessionId === firstSession ? 'frueher' : 'spaeter')
+      }))
       expect(await app.attach(firstSession, owner)).toEqual(attached)
       expect(await app.attach(nextSession, later)).toEqual(attached)
       app.scopes.scopeOf(asking)
