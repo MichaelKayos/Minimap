@@ -1,6 +1,7 @@
 /** Anfragen des Bereichs Shell: „Neues Terminal“ (terminal/42) und „Terminal hier öffnen“ (terminal/46). */
 import { shell } from '../../../shared/contract/shell'
 import type { AbsolutePath, EntryPath } from '../../../shared/brands'
+import { sameFolder, type PathPlatform } from '../../../shared/path-containment'
 import type { ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -10,6 +11,7 @@ import type { ScopeOf } from '../../page/window-scope'
 import type { Terminals } from '../../terminal'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
+import type { Worktrees } from '../../git'
 
 interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
@@ -29,6 +31,10 @@ interface ShellDependencies {
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
+  /** Die Worktrees der Umgebung, wie Git sie nennt („Im Terminal öffnen“, worktree-management/22). */
+  worktrees: Pick<Worktrees, 'rootsOf'>
+  /** Wie das System Pfade vergleicht: Derselbe Worktree in anderer Schreibweise ist derselbe. */
+  pathPlatform: PathPlatform
 }
 
 /**
@@ -47,20 +53,46 @@ async function startFolder(
   return (await files.kind(environment, folder)) === 'folder' ? found.target : undefined
 }
 
+/**
+ * Der Ordner eines Worktrees der Umgebung, in der Schreibweise von Git, wenn
+ * `worktree` einer ist (auch in anderer Schreibweise); sonst `undefined`. Ein
+ * Ordner darin oder der Hauptordner sind keiner.
+ */
+function worktreeFolder(
+  { worktrees, pathPlatform }: Pick<ShellDependencies, 'worktrees' | 'pathPlatform'>,
+  environment: AbsolutePath,
+  worktree: string
+): string | undefined {
+  return worktrees.rootsOf(environment).find((known) => sameFolder(known, worktree, pathPlatform))
+}
+
 export function routeShell(
   router: AppRouter,
-  { platform, terminals, registry, files, scopeOf }: ShellDependencies
+  { platform, terminals, registry, files, scopeOf, ...worktreeParts }: ShellDependencies
 ): Disposable {
+  /** Der gewünschte Startordner einer neuen Shell: ein Worktree oder ein Ordner der Umgebung. */
+  const requestedFolder = async (
+    environment: AbsolutePath,
+    folder: EntryPath | undefined,
+    worktree: string | undefined
+  ): Promise<string | undefined> =>
+    worktree === undefined
+      ? startFolder(files, environment, folder)
+      : worktreeFolder(worktreeParts, environment, worktree)
+
   return router.area(shell, {
-    /** Im Wurzelordner der Umgebung des Fensters oder in einem ihrer Ordner; ohne Umgebung keine Shell. */
-    open: async ({ shellId, size, folder }, sender): Promise<ShellOpened> => {
+    /**
+     * Im Wurzelordner der Umgebung des Fensters, in einem ihrer Ordner oder im
+     * Ordner eines ihrer Worktrees (`worktree`, absolut); ohne Umgebung keine Shell.
+     */
+    open: async ({ shellId, size, folder, worktree }, sender): Promise<ShellOpened> => {
       const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'no-environment' }
       // Eine Shell, die schon läuft (etwa nach dem Neuladen, terminal/48), bleibt mit ihrem Ordner; nur eine neue prüft ihn.
       const known = terminals.shellsOf(sender).some((kept) => kept.shellId === shellId)
       // Vor dem Warten festgehalten: Lädt die Seite inzwischen neu, startet für sie keine Shell (src/main/terminal/CLAUDE.md).
       const scope = scopeOf(sender)
-      const cwd = known ? environment.path : await startFolder(files, environment.path, folder)
+      const cwd = known ? environment.path : await requestedFolder(environment.path, folder, worktree)
       if (!scope.alive || sender.isDestroyed()) return { ok: false, reason: 'no-environment' }
       if (!cwd) return { ok: false, reason: 'no-folder' }
       const running = terminals.openShell(sender, shellId, size, { command: platform.shellTerminal(), cwd })
