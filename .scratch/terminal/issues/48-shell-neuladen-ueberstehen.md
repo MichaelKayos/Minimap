@@ -39,3 +39,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 - 2026-12-10, nach dem Merge bis f800dc9a (Prozessbaum bei `force`/`shutdown` je `tree`, terminal/54 eingearbeitet): `npm run check` grün (585 Testdateien, 6724 Tests bestanden, 29 übersprungen; Deckel 33 von 37 und 27 von 27), `quality:change` ohne neuen sperrenden Befund, E2E fake 167 bestanden, 0 übersprungen; `test:pty` im Docker (Linux): Konformität 51 von 51.
 
 - 2026-12-11, technisches Grilling: Die bestehende Reload-Zusage ist Abnahmereferenz für [terminal/65](65-replay-und-live-ausgabe-ordnen.md) und [app-rahmen/55](../../app-rahmen/issues/55-letzte-gueltige-anordnung-bei-io-fehlern-erhalten.md). Nach den Änderungen den rechtzeitigen Reload und den Fristablauf getrennt prüfen. Bestehende Puffergrenzen und Kaltstart-Semantik gelten weiter.
+
+- 2026-12-11, Integration: Timergrenzen bei 59 und 61 s, Replay vor Live-Ausgabe bzw. Exit, Scope-Wechsel und der Reload unter angehaltener Shell-Ausgabe wurden geprüft. Im Windows-x64-Paket blieben Shell-ID, PID und Startzeit beim rechtzeitigen Reload gleich (Messdetails in terminal/57).

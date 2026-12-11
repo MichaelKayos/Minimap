@@ -39,3 +39,5 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 4, 6, 17.
 - 2026-12-10, nach dem Merge bis f800dc9a (Prozessbaum bei `force`/`shutdown` je `tree`, terminal/54 eingearbeitet): `npm run check` grün (585 Testdateien, 6724 Tests bestanden, 29 übersprungen; Deckel 33 von 37 und 27 von 27), `quality:change` ohne neuen sperrenden Befund, E2E fake 167 bestanden, 0 übersprungen; `test:pty` im Docker (Linux): Konformität 51 von 51.
 
 - 2026-12-11, technisches Grilling: Kriterium an das bereits ausgelieferte Ctrl+Shift+T angepasst. Die früheren Backtick-Kommentare dokumentieren den alten Stand. Die native Abnahme bleibt offen.
+
+- 2026-12-11, Integration: Das bestehende Ctrl+Shift+T und die Explorer-Aktion wurden am vorhandenen Befehlsregister, im Renderer und in den Shell-Fällen geprüft. DE-/US-Layout, genau eine Ausführung, Fokus, Wiederholung und Modaldialog bleiben für Windows x64 und macOS Apple Silicon nativ offen.

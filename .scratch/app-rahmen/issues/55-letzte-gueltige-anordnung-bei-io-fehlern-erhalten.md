@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 55: Letzte gültige Anordnung bei Lade- und Schreibfehlern erhalten
@@ -18,9 +18,9 @@ Den vorhandenen Layout-Store und AppData verwenden. Fehlt ein Ergebnis oder ist 
 
 ## Abnahmekriterien
 
-- [ ] Renderer- und Main-Tests unterscheiden fehlendes, ausstehendes, beschädigtes, erfolgreich geladenes und ausdrücklich geleertes Layout. Nur ein gültiger Leerstand darf den bisherigen Eintrag löschen.
-- [ ] Fehler beim Schreiben, verspätete Revision und Scope-Dispose erhalten die letzte lesbare Fassung. Der bestehende Quit bleibt zeitlich begrenzt.
-- [ ] Die vorhandene Anordnung, gespeichertes Dateiformat und Auflösung aktueller Shell-Referenzen bleiben kompatibel. Ein Kaltstart erzeugt keine Shell aus alten Layoutdaten.
+- [x] Renderer- und Main-Tests unterscheiden fehlendes, ausstehendes, beschädigtes, erfolgreich geladenes und ausdrücklich geleertes Layout. Nur ein gültiger Leerstand darf den bisherigen Eintrag löschen.
+- [x] Fehler beim Schreiben, verspätete Revision und Scope-Dispose erhalten die letzte lesbare Fassung. Der bestehende Quit bleibt zeitlich begrenzt.
+- [x] Die vorhandene Anordnung, gespeichertes Dateiformat und Auflösung aktueller Shell-Referenzen bleiben kompatibel. Ein Kaltstart erzeugt keine Shell aus alten Layoutdaten.
 
 ## Comments
 
@@ -29,3 +29,5 @@ Den vorhandenen Layout-Store und AppData verwenden. Fehlt ein Ergebnis oder ist 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P3.1 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 4 (bbd39389), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Layout-Tests belegen, dass Lade- und Schreibfehler, verspätete Revisionen und Scope-Wechsel den letzten gültigen Stand erhalten. Quit-Vertrag und Kaltstart bleiben in den Tests erhalten. Offener P2-Befund zur Wiederaufnahme des Speicherns: Nach fehlgeschlagener autoritativer Abfrage bleibt das Schreiben bis zu einem neuen Renderer-Bereich gesperrt.

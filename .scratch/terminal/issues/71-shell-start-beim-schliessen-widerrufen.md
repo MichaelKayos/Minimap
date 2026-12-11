@@ -30,9 +30,9 @@ Die Shell-Anmeldung im Main vor dem ersten Warten an Scope, Shell-ID und Versuch
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender Routentest mit kontrollierter Auflösung belegt nach Close, Reload bzw. Fensterende null Spawns aus dem alten Versuch.
-- [ ] Ein späteres Erfolgs- oder Fehlerergebnis bleibt ohne Nebenwirkung. Gleichnamige Shells in einem anderen Fenster und gültige Wiederverbindungen bleiben unabhängig.
-- [ ] Der bereits gestartete Fall benutzt die bestehende Schließ- und Prozessbaumsemantik. Das vorhandene Rückfrage- und Feldverhalten bleibt gleich.
+- [x] Ein zunächst fehlschlagender Routentest mit kontrollierter Auflösung belegt nach Close, Reload bzw. Fensterende null Spawns aus dem alten Versuch.
+- [x] Ein späteres Erfolgs- oder Fehlerergebnis bleibt ohne Nebenwirkung. Gleichnamige Shells in einem anderen Fenster und gültige Wiederverbindungen bleiben unabhängig.
+- [x] Der bereits gestartete Fall benutzt die bestehende Schließ- und Prozessbaumsemantik. Das vorhandene Rückfrage- und Feldverhalten bleibt gleich.
 
 ## Comments
 
@@ -41,3 +41,5 @@ Die Shell-Anmeldung im Main vor dem ersten Warten an Scope, Shell-ID und Versuch
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P0.2 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 3 (4e298d55), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Gehaltene Typ- und Pfadprüfung, Close/Forget, Reload, Fensterende und zwei Fenster sind in der Route bzw. in Fake Electron abgedeckt. Das Schließen nur des Feldes und bereits laufender Shells wurde getrennt geprüft. Die native P0-Abnahme steht in terminal/57.

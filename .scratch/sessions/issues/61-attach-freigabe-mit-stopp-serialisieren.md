@@ -30,9 +30,9 @@ In `nextAccess` den letzten gültigen Versuch und die Stop-Runde atomar gegen di
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender Reducer- und Main-Test belegt, dass während des Stopps sowie nach einem erfolgreichen Stopp aus einer älteren Anfrage kein Spawn folgt.
-- [ ] Nach abgebrochenem oder fehlgeschlagenem Stopp kann nur ein noch gewünschter Versuch nach aktuellem Lookup und erneuter Prüfung weitergehen.
-- [ ] Überholte Prüfungsergebnisse, Fenster-Reload und `/clear` lösen keinen zweiten Schreiber aus. Ein späterer ausdrücklicher Öffnungswunsch nutzt den bestehenden Öffnungsweg.
+- [x] Ein zunächst fehlschlagender Reducer- und Main-Test belegt, dass während des Stopps sowie nach einem erfolgreichen Stopp aus einer älteren Anfrage kein Spawn folgt.
+- [x] Nach abgebrochenem oder fehlgeschlagenem Stopp kann nur ein noch gewünschter Versuch nach aktuellem Lookup und erneuter Prüfung weitergehen.
+- [x] Überholte Prüfungsergebnisse, Fenster-Reload und `/clear` lösen keinen zweiten Schreiber aus. Ein späterer ausdrücklicher Öffnungswunsch nutzt den bestehenden Öffnungsweg.
 
 ## Comments
 
@@ -41,3 +41,5 @@ In `nextAccess` den letzten gültigen Versuch und die Stop-Runde atomar gegen di
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P0.1 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 1 (`1c9f096e`), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Verspätete Prüfergebnisse, erfolgreicher Stopp, erneute Prüfung nach Abbruch sowie Reload und /clear sind in Reducer und Main abgedeckt. Die native P0-Abnahme steht in terminal/57.

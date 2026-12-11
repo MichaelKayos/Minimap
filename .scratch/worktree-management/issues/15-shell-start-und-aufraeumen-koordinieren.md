@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 15: Shell-Start und Worktree-Bereinigung koordinieren
@@ -32,9 +32,9 @@ Die Belegt-Semantik aus `worktree-management/11` auf ausstehende, laufende, beim
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender verzögerter Test prüft beide Reihenfolgen mit einer bereits verfügbaren Startaktion und zwei Fenstern.
-- [ ] Laufende oder ungeklärt endende Shells blockieren die Bereinigung. Nach bestätigtem Exit oder Widerruf gibt die gemeinsame Reservierung den Ort frei.
-- [ ] Kanonische Aliasse treffen denselben Worktree. Unabhängige Ziele, heutige Menüangebote und Rückfragen bleiben unverändert.
+- [x] Ein zunächst fehlschlagender verzögerter Test prüft beide Reihenfolgen mit einer bereits verfügbaren Startaktion und zwei Fenstern.
+- [x] Laufende oder ungeklärt endende Shells blockieren die Bereinigung. Nach bestätigtem Exit oder Widerruf gibt die gemeinsame Reservierung den Ort frei.
+- [x] Kanonische Aliasse treffen denselben Worktree. Unabhängige Ziele, heutige Menüangebote und Rückfragen bleiben unverändert.
 
 ## Comments
 
@@ -43,3 +43,5 @@ Die Belegt-Semantik aus `worktree-management/11` auf ausstehende, laufende, beim
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.2 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 5 (86faef64), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Zwei echte Routen mit kontrollierten Ports prüfen beide Reihenfolgen, Aliasse, Nachbarorte, Widerruf, Reload und Prozessnachweis. Ein Git-Timeout oder ein unklarer Fehler des Löschvorgangs hält die Reservierung für genau dieses Ziel bis zum Neustart; die übrigen Ziele sind unabhängig.

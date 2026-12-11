@@ -30,8 +30,8 @@ Beim Aufruf den bestehenden Scope erfassen. Vor der Weitergabe aktuelle Eigentü
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender Main-Test weist nach dem Reload sowie nach Fensterende keine Sessionaktion aus der alten Menüwahl nach.
-- [ ] Ein gültiger Callback führt die vorhandene Aktion für die ursprüngliche Session-ID auch nach lokalem Fokuswechsel genau einmal aus.
+- [x] Ein zunächst fehlschlagender Main-Test weist nach dem Reload sowie nach Fensterende keine Sessionaktion aus der alten Menüwahl nach.
+- [x] Ein gültiger Callback führt die vorhandene Aktion für die ursprüngliche Session-ID auch nach lokalem Fokuswechsel genau einmal aus.
 - [ ] Menüeinträge, Texte, Reihenfolge, bestehende Tastaturöffnung und Esc-Fokusrückgabe bleiben unverändert.
 
 ## Comments
@@ -41,3 +41,5 @@ Beim Aufruf den bestehenden Scope erfassen. Vor der Weitergabe aktuelle Eigentü
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.4, Abnahmematrix zur ursprünglichen Session und zum lebenden Fensterbereich; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 1 (`812cb481`), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Der Routentest verwirft Menüantworten nach Reload und Fensterende. Die gültige Auswahl behält ihre ursprüngliche Session. Öffnung und Esc-Fokusrückgabe am nativen Menü sind noch von Hand zu prüfen.

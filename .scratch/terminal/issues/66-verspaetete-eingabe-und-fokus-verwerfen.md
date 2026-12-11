@@ -30,9 +30,9 @@ Bestehende Renderer-Stores und xterm-Bindung verwenden. Benutzerabsicht, Mount u
 
 ## Abnahmekriterien
 
-- [ ] Ein zunächst fehlschlagender Test belegt, dass A → B und A → B → A keinen alten Paste und keinen Fokussprung auslösen.
+- [x] Ein zunächst fehlschlagender Test belegt, dass A → B und A → B → A keinen alten Paste und keinen Fokussprung auslösen.
 - [ ] Paste im unveränderten aktiven Feld, Typeahead, Ctrl+C, Shift+Enter, IME und Modaleingaben behalten ihr bestehendes Verhalten.
-- [ ] Unmount, neuer Scope und spätes Attach können kein fremdes oder früheres Fokusziel übernehmen.
+- [x] Unmount, neuer Scope und spätes Attach können kein fremdes oder früheres Fokusziel übernehmen.
 
 ## Comments
 
@@ -41,3 +41,5 @@ Bestehende Renderer-Stores und xterm-Bindung verwenden. Benutzerabsicht, Mount u
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.3 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 2 (73d532db), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Veraltetes Einfügen, Aufbau, erneutes Anhängen, Fensterwahl und die eigene Fokusänderung beim letzten Vorwärtsschritt sind geprüft. Native IME-, AltGr- und Layout-Kürzelläufe bleiben offen.

@@ -18,8 +18,8 @@ Die aktuelle Unterscheidung zwischen Claude-Dateilinks und Shell-Weblinks beibeh
 
 ## Abnahmekriterien
 
-- [ ] Deterministische Fälle mit langen Zeilen, Resize, Rollback des Scrollers und Unicode prüfen den bestehenden Auswahl- und Kopierpfad.
-- [ ] Für vorhandene Dateilinks gleiche Namen in mehreren zulässigen Ordnern, Umbruch, Zeile und Spalte, fehlende Ziele und heutige Umgebungsgrenzen prüfen.
+- [x] Deterministische Fälle mit langen Zeilen, Resize, Rollback des Scrollers und Unicode prüfen den bestehenden Auswahl- und Kopierpfad.
+- [x] Für vorhandene Dateilinks gleiche Namen in mehreren zulässigen Ordnern, Umbruch, Zeile und Spalte, fehlende Ziele und heutige Umgebungsgrenzen prüfen.
 - [ ] Shell-Weblinks und Claude-Dateilinks behalten ihren bisherigen Umfang, ihr sichtbares Verhalten und ihre Tastaturwege.
 
 ## Comments
@@ -29,3 +29,5 @@ Die aktuelle Unterscheidung zwischen Claude-Dateilinks und Shell-Weblinks beibeh
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P2.2 Nr. 1–2; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
 
 - 2026-12-11, gebaut in Welle 3 (9d5b3471), Prüfung am Ende.
+
+- 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Die neuen Fake-Electron-Fälle prüfen Unicode, Bildlauf und Kopieren sowie Weblinks der Shell. Dateilink-Tests prüfen Kontext, Umbruch und fehlende bzw. nicht erlaubte Ziele. Historische Dateilink-E2E-Abweichungen wurden auch auf Basis 10cf78cf beobachtet. Native Tastaturwege bleiben offen.
