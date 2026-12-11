@@ -38,3 +38,6 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 - Der gezielte Fake-Lauf bestand 12 von 14 Inbox-Fällen. Die Grenzprobe wartete auf die Antwort eines Ersatz-Turns ohne Antwortmarker. Der Marker `INBOX_REPLY` gehört jetzt zum Testauftrag.
 
 - Sichtvergleich bei 1280 und 1030 px: Leerzustand, Frage, Details, Neuer Chat, Agenten und Einstellungen. Punkt und Statusfarbe an Inbox-Zeile und Frage sowie Breite, Abschnittstitel und Fokus im Einstellungsdialog an den Clickdummy angeglichen.
+
+- Alle 17 Fehler außerhalb der Inbox aus der vollständigen Fake-Stufe wurden am unveränderten PR20-Ausgangsstand `a4278d35` erneut beobachtet.
+- Die Windows-Lastmessung erreichte nach dem inkrementellen Abgleich 940 ms p95 bei 20 von 20 Stichproben. Der Initialscan dauerte 81.049 ms. Beide abgebrochenen Vorläufe, alle Einzelwerte und die ausstehende macOS-Messung stehen im [Messprotokoll](../research/agent-inbox/lastmessung.md).

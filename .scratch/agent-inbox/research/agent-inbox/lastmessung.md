@@ -27,8 +27,14 @@ MINIMAP_E2E_INBOX_BENCH=1 MINIMAP_E2E_GREP='misst Inbox-Dateipublikation' node t
 
 | Plattform | Stichproben | Initialscan | p95 | Stand |
 | --- | ---: | ---: | ---: | --- |
-| Windows x64 | — | — | — | Messung offen |
+| Windows x64, erster Lauf | 0/20 | — | — | Gesamtzeit von 300 s während der Baseline erreicht |
+| Windows x64, begrenzt paralleles Lesen | 4/20 | 92.643 ms | — | Fünfte Stichprobe nach 20 s abgebrochen |
+| Windows x64, zusätzlich inkrementeller Abgleich | 20/20 | 81.049 ms | 940 ms | Ziel von 1.000 ms im Messlauf erreicht |
 | macOS arm64 | — | — | — | Messung offen |
+
+Der abgeschlossene Windows-Lauf vom 11.12.2026 lief mit 22 logischen Kernen (Intel Core Ultra 9 185H), Node 24.20.0 und dem Fake-Electron-Build. Das Erstellen des Bestands dauerte 6.189 ms. Parallel lief die integrierte Repository-Prüfung. Bei der Publikation lagen 100 Chats mit insgesamt 10.000 Nachrichten vor.
+
+Stichproben in Millisekunden: 693, 864, 940, 997, 857, 720, 669, 745, 683, 760, 685, 707, 881, 862, 848, 765, 760, 683, 644, 682. Die vier Stichproben des vorigen Laufs waren 9.912, 11.642, 9.605 und 19.284 ms. Der Initialscan bleibt getrennt von der Publikationslatenz und dauerte im abgeschlossenen Lauf rund 81 s.
 
 ## Nutzerprobe (§10)
 
