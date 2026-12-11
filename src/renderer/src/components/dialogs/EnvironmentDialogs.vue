@@ -16,6 +16,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import { fileSessionContext } from '../../frame/workspace-view'
@@ -36,6 +37,8 @@ const ShellRenameDialog = defineAsyncComponent(() => import('./ShellRenameDialog
 // Ebenso die Rückfragen beim Aufräumen eines Worktrees: selten und nie im ersten Bild.
 const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
 const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
+// „Vorbereiten“ (worktree-management/20): ebenso selten.
+const WorktreePrepareDialog = defineAsyncComponent(() => import('./WorktreePrepareDialog.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 
@@ -44,6 +47,7 @@ const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const workflowTemplates = useWorkflowTemplatesStore()
 const worktrees = useWorktreesStore()
+const preparation = useWorktreePreparationStore()
 const edits = useEditingStore()
 const t = useMessages()
 
@@ -132,6 +136,11 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="worktrees.closeCleanUp"
   />
   <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
+  <WorktreePrepareDialog
+    v-if="preparation.preparing"
+    :key="preparation.preparing.path"
+    :preparing="preparation.preparing"
+  />
   <WorktreeCleanUpDialog
     v-if="worktrees.removingWorktree"
     keeps-branch

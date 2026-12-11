@@ -10,6 +10,7 @@
  * Ist das Ticket erledigt und hat der Worktree Commits voraus, ist „Zusammenführen …“
  * hervorgehoben, ohne Primärknopf (höchstens einer je Ansicht); fehlt der Ordner,
  * bietet der Kopf „Eintrag entfernen …“, außer bei fremder Sperre (worktree-management/24).
+ * Bei „nicht vorbereitet“ „Vorbereiten“, gesperrt mit dem Wort, was ihn hält (worktree-management/20).
  * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
@@ -24,6 +25,7 @@ import { withHeld } from '../../sessions/worktree-offers'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
 import WorktreeFacts from './WorktreeFacts.vue'
@@ -42,6 +44,7 @@ const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
 
 const t = useMessages()
 const store = useWorktreesStore()
+const preparation = useWorktreePreparationStore()
 const offersOf = useWorktreeOffers()
 const gitBranch = useGitBranchStore()
 const workflow = useWorkflowStateStore()
@@ -117,6 +120,15 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         </button>
         <button type="button" class="button" :disabled="missing || !store.offers.shell" @click="store.openShell(path)">
           {{ t.sidebar.worktreeList.menu.openTerminal }}
+        </button>
+        <button
+          v-if="offers && offers.prepare !== 'none' && path !== null"
+          type="button"
+          class="button"
+          :disabled="offers.prepare !== 'offered'"
+          @click="preparation.open(path)"
+        >
+          {{ withHeld(t.sidebar.worktreeList.menu.prepare, offers.prepare === 'blocked' ? offers.prepareHeld : '') }}
         </button>
         <button
           v-if="cleanUpShown && path !== null"

@@ -24,6 +24,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import ContextMenu from '../ui/ContextMenu.vue'
 import SidebarSearch from '../ui/SidebarSearch.vue'
 import WorktreeItem from './WorktreeItem.vue'
@@ -38,6 +39,7 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const store = useWorktreesStore()
+const preparation = useWorktreePreparationStore()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
@@ -191,6 +193,8 @@ const menuItems = computed<MenuItem[]>(() => {
     mergedElsewhere: offers.cleanUp === 'elsewhere',
     removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
     folderRemovable: offers.remove === 'offered',
+    unprepared: offers.prepare !== 'none',
+    preparable: offers.prepare === 'offered',
     offers: store.offers
   }
   return toMenuItems(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), {
@@ -200,7 +204,8 @@ const menuItems = computed<MenuItem[]>(() => {
     'worktree-merge': () => store.merge(path),
     'worktree-clean-up': () => store.cleanUp(path),
     'worktree-remove-entry': () => store.removeEntry(path),
-    'worktree-remove': () => store.removeWorktree(path)
+    'worktree-remove': () => store.removeWorktree(path),
+    'worktree-prepare': () => void preparation.open(path)
   })
 })
 

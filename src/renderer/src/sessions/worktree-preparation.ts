@@ -4,13 +4,13 @@
  * warum es scheiterte, mit denselben Wörtern wie der Aufbau einer Session.
  * Reine Funktionen; die Texte kommen in der Sprache der App.
  */
-import type { PrepareAgainAnswer } from '../../../shared/git/worktree-preparation'
+import type { PREPARE_AGAIN_REASONS, PrepareAgainAnswer } from '../../../shared/git/worktree-preparation'
 import { m } from '../composables/use-i18n'
 
 /** Ein Ende, nach dem der Dialog mit dem Grund stehen bleibt; `git`: Die Anfrage selbst scheiterte. */
-export type PrepareFailure =
-  | Exclude<PrepareAgainAnswer, { ok: true } | { reason: 'approval' } | { reason: 'cancelled' }>
-  | { reason: 'git' }
+type PrepareFailure =
+  | { reason: (typeof PREPARE_AGAIN_REASONS)[number] | 'git' }
+  | Extract<PrepareAgainAnswer, { reason: 'copy' | 'setup' }>
 
 /** Wo „Vorbereiten“ steht: läuft (mit dem Schritt, sobald er kommt), wird abgebrochen, fragt oder scheiterte. */
 export interface PrepareProgress {
@@ -36,5 +36,6 @@ export function prepareFailureText(failure: PrepareFailure): string {
     return failure.exitCode === undefined
       ? text.setupStopped(failure.command, text.setupReasons[failure.stopped ?? 'failed'])
       : text.setupExit(failure.command, failure.exitCode)
+  if (failure.reason === 'cancelled') return m().start.steps.cancelled.setup
   return m().sidebar.worktreeList.prepareDialog.failed[failure.reason]
 }

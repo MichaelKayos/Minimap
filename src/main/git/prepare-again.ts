@@ -88,5 +88,3 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
     }
   }
 }
-
-export type PrepareAgain = ReturnType<typeof createPrepareAgain>
