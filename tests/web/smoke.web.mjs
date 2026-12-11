@@ -41,6 +41,43 @@ test('Startseite ohne Umgebung', async ({ page }) => {
   console_.expectQuiet()
 })
 
+test('Detailansicht aus der Seitenleiste und zurück zur Anordnung im Workspace', async ({ page }) => {
+  const console_ = watchConsole(page)
+  await page.goto('/')
+  await page.locator('.open-session').filter({ hasText: 'Anmeldung prüfen' }).click()
+  await page.getByRole('button', { name: 'Daneben', exact: true }).click()
+  const picker = page.getByRole('dialog', { name: 'Session daneben öffnen' })
+  await picker.getByText('Board aufräumen', { exact: true }).click()
+  await picker.getByRole('button', { name: 'Rechts öffnen' }).click()
+  const workspace = page.getByRole('group', { name: 'Workspace', exact: true })
+  await expect(workspace.locator('section.field')).toHaveCount(2)
+
+  await page.getByRole('tab', { name: 'Sessions', exact: true }).click()
+  const workspaceButton = page.getByRole('button', { name: 'Workspace 2', exact: true })
+  await expect(workspaceButton).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('treeitem', { name: /Board aufräumen/ }).click()
+  const detail = page.getByRole('group', { name: 'Detailansicht', exact: true })
+  await expect(detail.locator('section.field')).toBeVisible()
+  await expect(workspace).toBeHidden()
+  await workspaceButton.click()
+  await expect(workspace.locator('section.field')).toHaveCount(2)
+  await expect(detail).toBeHidden()
+
+  await page.getByRole('tab', { name: 'Explorer', exact: true }).click()
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  await expect(detail.locator('.file-preview')).toBeVisible()
+  await expect(workspace).toBeHidden()
+  await page.setViewportSize({ width: 900, height: 660 })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('tab', { name: 'Sessions', exact: true }).click()
+  await expect(workspaceButton).toBeVisible()
+
+  await page.getByRole('button', { name: /^Alle Sessions/ }).click()
+  await page.getByRole('button', { name: 'Workspace öffnen · 2 Felder' }).click()
+  await expect(workspace.locator('section.field')).toHaveCount(2)
+  console_.expectQuiet()
+})
+
 test('Board mit Tickets', async ({ page }) => {
   const console_ = watchConsole(page)
   await page.goto('/')

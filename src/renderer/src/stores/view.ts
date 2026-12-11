@@ -26,6 +26,7 @@ import {
   leavingOf,
   leftContents,
   readingOf,
+  retainedLayoutOf,
   terminalOf,
   viaOf,
   type Frame,
@@ -85,7 +86,7 @@ export const useViewStore = defineStore('view', () => {
    * Die Anordnung, solange Raster, Liste oder Board sie verdecken (app-rahmen/43):
    * Zurück zum Raster gibt sie nicht auf. Ihre Felder bleiben im Fenster, mit
    * Terminals, Dateien samt ungespeicherten Änderungen und Canvas, und kommen
-   * über „Anordnung öffnen“, eine Kachel oder den Explorer zurück. Nicht in
+   * über „Workspace öffnen“, eine Kachel oder den Explorer zurück. Nicht in
    * `View`, also nicht im Verlauf. Es gibt höchstens eine Anordnung: gezeigt
    * (`layout`) oder behalten (`parked`).
    */
@@ -128,7 +129,7 @@ export const useViewStore = defineStore('view', () => {
     const change = {
       before: before.view,
       after: after.view,
-      left: leftContents(arrangementOf(before), arrangementOf(after))
+      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after))
     }
     for (const listener of [...listeners]) listener(change)
   }
@@ -147,7 +148,7 @@ export const useViewStore = defineStore('view', () => {
   function navigate(steps: NavigationStep | readonly NavigationStep[], how: { ask?: boolean } = {}): Promise<boolean> {
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
     const planned = run(list)
-    const leaving = leavingOf(arrangementOf(frameNow()), arrangementOf(planned))
+    const leaving = leavingOf(retainedLayoutOf(frameNow()), retainedLayoutOf(planned))
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
       commit(planned)
       if (list.some(({ type }) => type === 'restore')) restorations.value += 1
@@ -170,7 +171,7 @@ export const useViewStore = defineStore('view', () => {
     return navigate({ type: 'park' })
   }
 
-  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
+  /** „Workspace öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
   function unpark(): Promise<boolean> {
     return navigate({ type: 'unpark' })
   }
@@ -178,9 +179,14 @@ export const useViewStore = defineStore('view', () => {
   /** Die Anordnung der offenen Ansicht. */
   const layout = computed(() => layoutOf(view.value))
   /** Die Anordnung des Fensters, gezeigt oder behalten. */
-  const arrangement = computed(() => layout.value ?? parked.value)
+  const arrangement = computed(() => arrangementOf(frameNow()))
+  const detail = computed(() => (view.value.kind === 'detail' ? activePaneOf(view.value) : undefined))
   /** Die Felder der Anordnung des Fensters, auch wenn sie gerade nicht zu sehen ist. */
   const arrangementPanes = computed(() => (arrangement.value ? panesOf(arrangement.value) : []))
+  const retainedPanes = computed(() => {
+    const retained = retainedLayoutOf(frameNow())
+    return retained ? panesOf(retained) : []
+  })
   /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
   const sessionsInArrangement = computed(
     () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
@@ -331,6 +337,10 @@ export const useViewStore = defineStore('view', () => {
     return navigate([{ type: 'unpark' }, { type: 'open', content, edge: side() }])
   }
 
+  function showDetail(content: Content): Promise<boolean> {
+    return navigate({ type: 'detail', content })
+  }
+
   /** Die Seite, an der ein neues Feld neben dem aktiven entsteht, auch in der behaltenen Anordnung; ohne Anordnung rechts. */
   function side(): Edge {
     return arrangement.value ? sideFor(arrangement.value, viewport.value) : 'right'
@@ -362,7 +372,7 @@ export const useViewStore = defineStore('view', () => {
    */
   function dropStaleJumps(): void {
     if (!jumps.value.size) return
-    const shown = new Map(arrangementPanes.value.map(({ id, content }) => [id, content]))
+    const shown = new Map(retainedPanes.value.map(({ id, content }) => [id, content]))
     const kept = [...jumps.value].filter(([pane, { path }]) => {
       const content = shown.get(pane)
       return content?.kind === 'file' && content.path === path
@@ -384,6 +394,7 @@ export const useViewStore = defineStore('view', () => {
    * sich dort.
    */
   function showFileBeside(path: string, edge: Edge = 'right'): void {
+    if (detail.value) return void navigate({ type: 'split', edge, content: { kind: 'file', path } })
     if (!arrangement.value) return void showFile(path)
     void navigate([{ type: 'unpark' }, { type: 'split', edge, content: { kind: 'file', path } }])
   }
@@ -439,6 +450,8 @@ export const useViewStore = defineStore('view', () => {
     parked: computed(() => parked.value),
     arrangement,
     arrangementPanes,
+    detail,
+    retainedPanes,
     sessionsInArrangement,
     park,
     unpark,
@@ -469,6 +482,7 @@ export const useViewStore = defineStore('view', () => {
     activate,
     activateNeighbour,
     open,
+    showDetail,
     showFile,
     jumpOf,
     takeJump,

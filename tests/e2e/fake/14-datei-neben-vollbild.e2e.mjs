@@ -35,6 +35,34 @@ import {
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
+  /** Die Dateisuche öffnet ihre Treffer in der Anordnung. */
+  async function openInWorkspace(name) {
+    await host.menu.click(['Datei', 'Datei suchen …'], { window: projectName })
+    const search = find('dialog.file-search')
+    await expect(find('input', search)).toBeFocused()
+    await keys(name)
+    await waitUntil(async () => (await textOf(search)).includes(name))
+    await keys(Key.Enter)
+    await expect(search).not.toBeVisible()
+  }
+
+  async function watchResizeError() {
+    await inPage(() => {
+      window.addEventListener('error', ({ message }) => {
+        if (message === 'ResizeObserver loop completed with undelivered notifications.')
+          document.body.dataset.resizeObserverError = message
+      })
+    })
+  }
+
+  async function expectNoResizeError() {
+    const error = await inPage(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return document.body.dataset.resizeObserverError
+    })
+    expect(error).toBeUndefined()
+  }
+
   test.describe('Datei neben das Vollbild ziehen', () => {
     const agentsFile = join(e2eRoot, 'agents.json')
     const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
@@ -226,8 +254,8 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await received('geteilt4')).includes('x'))
       expect(await received('geteilt4')).not.toContain('abc')
 
-      // Ein Klick im Baum ersetzt nichts: Die Datei bekommt ein neues Feld neben der aktiven Session (terminal/35).
-      await fileRow(second).click()
+      // Die Dateisuche öffnet die Datei in einem neuen Feld neben der aktiven Session (terminal/35).
+      await openInWorkspace(second)
       await waitUntil(async () => (await previews().count()) === 2)
       await expect(find('.fullscreen:not(.hidden)')).toBeAttached()
       expect(await closeButtons().count()).toBe(3)
@@ -1093,10 +1121,13 @@ nordlicht(({ openProject }) => {
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await expect(fileRow(second)).toContainText('· im Feld', innerText)
 
-        // Ein Klick auf die Datei im ersten Feld macht dieses Feld aktiv: kein drittes Feld, kein Ersetzen.
+        // Ein Klick öffnet dasselbe Feld allein; die Anordnung bleibt erhalten.
         await fileRow('README.md').click()
-        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(find('.item-detail .file-preview h1')).toContainText('README', innerText)
         await expect(fields()).toHaveCount(2)
+        await sidebarTab('sessions').click()
+        await find('button*=Workspace').click()
+        await sidebarTab('explorer').click()
         await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(second, innerText)
 
         // Im Menü: „Feld aktivieren“, „daneben“ und „darunter“ aus, Einfügen und Pfad kopieren bleiben.
@@ -1109,12 +1140,12 @@ nordlicht(({ openProject }) => {
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
 
-        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick öffnet ein neues Feld neben dem aktiven (terminal/35).
+        // Eine Datei, die in keinem Feld steht, bietet „Feld aktivieren“ nicht an.
         expect((await menuOf(fileRow(third))).map(([label]) => label)).not.toContain('Feld aktivieren')
       } finally {
         await restoreMenus()
       }
-      await fileRow(third).click()
+      await openInWorkspace(third)
       await expect(fields()).toHaveCount(3)
       await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
       await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README', innerText)
@@ -1150,11 +1181,13 @@ nordlicht(({ openProject }) => {
         await expect(free).toHaveAttribute('draggable', 'false')
         await expect(free).toContainText('· im Feld', innerText)
 
-        // Ein Klick auf die Session im Feld macht ihr Feld aktiv, statt sie zu ersetzen oder zu verdoppeln.
+        // Ein Klick zeigt die Session allein; der Workspace behält sein aktives Feld.
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await inField.click()
-        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(find('.item-detail .pane')).toBeVisible()
         await expect(fields()).toHaveCount(2)
+        await find('button*=Workspace').click()
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
 
         // Die Session aus dem fremden Terminal an den äußeren Rand: eine neue Zeile über die ganze Breite.
         const reading = treeRow(sessionTitles.active)
@@ -1208,7 +1241,7 @@ nordlicht(({ openProject }) => {
       await rm(join(project, note), { force: true })
     })
 
-    test('Zurück zum Raster fragt nicht; „Anordnung öffnen“ bringt Felder, Teilerlage, aktives Feld und Ungespeichertes unverändert zurück', async () => {
+    test('Zurück zum Raster fragt nicht; „Workspace öffnen“ bringt Felder, Teilerlage, aktives Feld und Ungespeichertes unverändert zurück', async () => {
       await openProject()
       await fileRow('README.md').click()
       try {
@@ -1242,11 +1275,11 @@ nordlicht(({ openProject }) => {
       await expect(askDialog()).not.toBeAttached()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
       // Der Knopf vor „Beendet“ mit der Miniatur: zwei Felder, das linke gefüllt.
-      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
       const buttons = await inPage(() =>
         [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim())
       )
-      expect(buttons[0]).toContain('Anordnung öffnen')
+      expect(buttons[0]).toContain('Workspace öffnen')
       expect(buttons[1]).toContain('Beendet')
       await expect(findAll('svg.mini-layout rect', openLayout())).toHaveCount(2)
       const on = await inPage(() =>
@@ -1324,7 +1357,8 @@ nordlicht(({ openProject }) => {
       const canvasFile = join(project, 'plan.canvas')
       try {
         await openProject()
-        await fileRow('plan.canvas').click()
+        await watchResizeError()
+        await openInWorkspace('plan.canvas')
         await expect(find('.canvas-view .vue-flow__node').first()).toBeVisible()
         // Eine freie Stelle der Fläche für einen neuen Textknoten.
         const free = await inPage(() => {
@@ -1359,6 +1393,7 @@ nordlicht(({ openProject }) => {
         // Dieselbe Ansicht mit dem neuen Knoten: nichts neu geladen.
         await expect(find('.canvas-view')).toHaveAttribute('data-e2e', 'gleich')
         await expect(find('.canvas-view')).toContainText('Entwurf', innerText)
+        await expectNoResizeError()
         await keys(Key.Escape)
       } finally {
         await writeFile(canvasFile, canvasPlan)
@@ -1377,7 +1412,7 @@ nordlicht(({ openProject }) => {
       await goTo('splitRight')
       await expect(fields()).toHaveCount(2)
       await backToGrid()
-      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
@@ -1406,7 +1441,7 @@ nordlicht(({ openProject }) => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
-      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toBeVisible()
       await expect(find('.in-layout', tileOf(sessionTitles.active))).toBeVisible()
       // Ein Klick auf die Kachel der Session im zuletzt nicht aktiven Feld: die Anordnung mit diesem Feld aktiv.
@@ -1414,13 +1449,14 @@ nordlicht(({ openProject }) => {
       await expect(fields()).toHaveCount(2)
       await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
       await expect(findAll('section.field .reading')).toHaveCount(2)
-      // „Anordnung öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
+      // „Workspace öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
       await backToGrid()
       await expect(openLayout()).toBeVisible()
     })
 
     test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld rechts neben dem aktiven; ist es zu schmal, darunter (terminal/35)', async () => {
       await openProject()
+      await watchResizeError()
       const size = await inPage(() => ({ width: window.innerWidth, height: window.innerHeight }))
       // Breit genug, dass das linke von zwei Feldern Platz für zwei Felder von 240 px hat.
       await host.window.resizeContent(projectName, 1600, 900)
@@ -1454,7 +1490,7 @@ nordlicht(({ openProject }) => {
         expect(added.width).toBeLessThan(480)
 
         // Das neue Feld ist zu schmal für zwei: Eine Datei kommt darunter.
-        await fileRow(note).click()
+        await openInWorkspace(note)
         await expect(fields()).toHaveCount(4)
         await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
         const boxes = await fieldBoxes()
@@ -1464,6 +1500,7 @@ nordlicht(({ openProject }) => {
       } finally {
         await host.window.resizeContent(projectName, size.width, size.height)
       }
+      await expectNoResizeError()
     })
   })
 
@@ -1632,7 +1669,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
       await expect(find('dialog.ask-dialog')).not.toBeAttached()
       await expect(find('h1=Sessions')).toBeVisible()
-      await expect(find('button.open-layout')).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(find('button.open-layout')).toHaveText('Workspace öffnen · 2 Felder', innerText)
       await find('button.open-layout').click()
       await expect(fields()).toHaveCount(2)
     })
@@ -1770,9 +1807,9 @@ nordlicht(({ openProject }) => {
       await expect(restoreButton()).toBeVisible()
       await goTo('maximize')
       await expect(restoreButton()).not.toBeAttached()
-      // Öffnen: Ein Klick im Explorer bringt die Notiz in ein neues Feld neben dem aktiven (terminal/35),
+      // Die Dateisuche öffnet die Notiz in einem neuen Feld neben dem aktiven (terminal/35),
       // rechts oder darunter; in Lesereihenfolge folgt sie so oder so dem README.
-      await fileRow(note).click()
+      await openInWorkspace(note)
       await expectFields(['README.md', note, second, third], 1)
       // Schließen: ✕ am Feld der zweiten Datei.
       await find(`section.field:has(.file-label h1[title="${second}"]) button[aria-label="Feld schließen"]`).click()
@@ -1874,11 +1911,11 @@ nordlicht(({ openProject }) => {
       await writeFile(join(project, gone), 'weg')
       try {
         await openProject()
-        await fileRow('README.md').click()
+        await openInWorkspace('README.md')
         await openBeside(gone, 'Rechts daneben öffnen')
         await expectFields(['README.md', gone], 1)
         // Die dritte Datei kommt in ein neues Feld neben dem aktiven (terminal/35).
-        await fileRow(third).click()
+        await openInWorkspace(third)
         await expectFields(['README.md', gone, third], 2)
         await rm(join(project, gone), { force: true })
         await expect(fileRow(gone)).not.toBeAttached()
@@ -1933,7 +1970,7 @@ nordlicht(({ openProject }) => {
           area.scrollTo(area.scrollWidth, 0)
         })
       // Die Datei füllt das leere aktive Feld (terminal/35): dieselbe ID, dieselbe Zahl der Felder.
-      await fileRow(second).click()
+      await openInWorkspace(second)
       await expect(find('section.field:nth-of-type(2) .file-label h1')).toHaveAttribute('title', second)
       await expect(fields()).toHaveCount(count)
       await scrollAway()

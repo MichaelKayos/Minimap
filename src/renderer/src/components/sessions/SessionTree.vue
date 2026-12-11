@@ -340,12 +340,14 @@ function openSession(session: Session): void {
   emit('open', session)
 }
 
-/** Wie ein Klick auf ihre Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
+/** Ein Terminal aus dem Baum öffnet sich in der Detailansicht. */
 function openShell(id: string): void {
   hideTip()
   failedId.value = undefined
   focusKey.value = shellKey(id)
-  shells.show(id)
+  void mainView
+    .showDetail({ kind: 'shell', shell: id })
+    .then((shown) => shown && drawer.close({ focusWorkspace: true }))
 }
 
 function newTerminal(node: TreeNode): void {

@@ -216,7 +216,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
       // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
       await backToGrid()
-      // Vor „Beendet“ steht jetzt „Anordnung öffnen“ (app-rahmen/43).
+      // Vor „Beendet“ steht jetzt „Workspace öffnen“ (app-rahmen/43).
       await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
       await expect(listBack()).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await listBack().click()

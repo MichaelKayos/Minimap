@@ -197,11 +197,17 @@ Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es s
 _Avoid_: Setup-Datei, Marker
 
 **Feld** (_English_: Pane):
-Ein Teil des Hauptbereichs mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px; ihre Zahl ist nicht begrenzt, reicht der Platz nicht, rollt der Hauptbereich. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
+Ein Teil des Workspace mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px; ihre Zahl ist nicht begrenzt, reicht der Platz nicht, rollt der Hauptbereich. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
 _Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im Raster), View, Pane im Deutschen
 
+**Workspace** (_English_: Workspace):
+Die Ansicht im Hauptbereich, in der der Nutzer in einem oder mehreren Feldern mit Sessions und Dateien arbeitet. „Workspace“ über „Alle Sessions“ zeigt die Zahl der Felder und öffnet die aktuelle Anordnung. Aus der Session-Übersicht führt „Workspace öffnen“ zurück in den Workspace, sobald eine Anordnung gemerkt ist.
+
+**Detailansicht** (_English_: Item detail):
+Zeigt eine Session, ein Terminal oder eine Datei aus der Seitenleiste im ganzen Hauptbereich. Die Anordnung des Workspace bleibt dabei erhalten.
+
 **Anordnung** (_English_: Layout):
-Alle Felder des Hauptbereichs mit ihren Teilungen neben- und untereinander und dem aktiven Feld. Mit einem Feld ist sie das Vollbild. Minimap merkt sie sich je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
+Die Aufteilung der Felder im Workspace und die Auswahl des aktiven Felds. Mit einem Feld erscheint der Workspace im Vollbild. Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
 _Avoid_: Split, geteilte Ansicht, Layout im Deutschen
 
 **Titelzeile**:

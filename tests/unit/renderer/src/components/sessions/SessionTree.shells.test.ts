@@ -97,22 +97,25 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     expect(second.attributes('aria-disabled')).toBeUndefined()
   })
 
-  it('ein Klick öffnet die Shell wie ihre Kachel: in einem neuen Feld neben dem aktiven', async () => {
+  it('ein Klick öffnet die Shell in der Detailansicht und behält den Workspace', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
+    const workspace = view.arrangement
     await rowOf(wrapper, 'sh:2').trigger('click')
     expect(shells.paneOf('2')).toBe(view.activePane)
-    expect(view.panes).toHaveLength(2)
+    expect(view.view.kind).toBe('detail')
+    expect(view.arrangement).toBe(workspace)
   })
 
-  it('steht die Shell schon in einem Feld, wird es aktiv', async () => {
+  it('zeigt die Shell aus dem Workspace in der Detailansicht und behält beide Felder', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
     void view.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'a.md' } })
     expect(shells.hasKeys('1')).toBe(false)
     await rowOf(wrapper, 'sh:1').trigger('click')
     expect(shells.hasKeys('1')).toBe(true)
-    expect(view.panes).toHaveLength(2)
+    expect(view.view.kind).toBe('detail')
+    expect(view.arrangementPanes).toHaveLength(2)
   })
 
   it('Enter auf der Zeile öffnet sie; Pfeil links klappt die Gruppe zu', async () => {
