@@ -12,6 +12,7 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { isSimplePage } from '../../frame/pages'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useViewStore } from '../../stores/view'
+import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -29,6 +30,7 @@ const navigation = useWorkflowNavigationStore()
 const startup = useStartupStore()
 const mainView = useViewStore()
 const actions = useSidebarActions()
+const switcher = useWorkspaceSwitcherStore()
 
 /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
 const place = computed(() => {
@@ -53,6 +55,19 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
       >
         <span class="name truncate">{{ t.environment.pane.workspace }}</span>
         <span class="count">{{ mainView.arrangementPanes.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="view-add"
+        data-workspace-side
+        :aria-label="t.workspace.switch"
+        :title="t.workspace.switch"
+        :aria-expanded="switcher.expanded('start')"
+        aria-haspopup="dialog"
+        :aria-controls="workspaceSwitcherId"
+        @click="switcher.show($event.currentTarget as HTMLElement, 'start')"
+      >
+        <AppIcon name="plus" />
       </button>
     </div>
     <div class="view-line">

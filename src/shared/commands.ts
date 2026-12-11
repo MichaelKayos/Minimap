@@ -421,6 +421,15 @@ export const boardNewMenuCommands = {
 
 export type BoardNewMenuCommandId = keyof typeof boardNewMenuCommands
 
+/** Aktionen für gespeicherte Ansichten und Vorlagen im Workspace-Menü. */
+export const workspaceMenuCommands = {
+  'workspace-edit': { title: (m) => m.workspace.edit, visible: (kind) => kind === 'preset' },
+  'workspace-rename': { title: (m) => m.workspace.rename },
+  'workspace-duplicate': { title: (m) => m.workspace.duplicate },
+  'workspace-remove': { title: (m) => m.workspace.remove, danger: true }
+} as const satisfies Group<string, 'preset' | 'view'>
+
+type WorkspaceMenuCommandId = keyof typeof workspaceMenuCommands
 /**
  * Knöpfe und Kürzel der Oberfläche; Tasten in einem Widget (Baum, Liste, Menü)
  * sind keine Befehle. `scope` sagt, wo die Taste gilt: `window` im ganzen Fenster,
@@ -428,6 +437,7 @@ export type BoardNewMenuCommandId = keyof typeof boardNewMenuCommands
  * eine Taste des Fensters für sich nehmen (Strg+F in der Feature-Übersicht).
  */
 export const uiCommands = {
+  'workspace-switcher': { title: (m) => m.workspace.switch, keys: 'Mod+Shift+L', scope: 'window' },
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
   'board-new-ticket': { title: (m) => m.workflow.board.newTicket, keys: 'N', scope: 'board' },
   'board-filter': { title: (m) => m.workflow.board.search, keys: '/', scope: 'board' },
@@ -462,6 +472,7 @@ export type CommandId =
   | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
+  | WorkspaceMenuCommandId
   | UiCommandId
 
 export interface MenuEntry<Id extends string> {

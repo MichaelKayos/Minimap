@@ -11,6 +11,7 @@ import { sidebar } from './sidebar'
 import { start } from './start'
 import { status } from './status'
 import { workflow } from './workflow'
+import { workspace } from './workspace'
 
 export const de = {
   language,
@@ -23,6 +24,7 @@ export const de = {
   files,
   sessionDialogs,
   workflow,
+  workspace,
   setup,
   sidebar
 }

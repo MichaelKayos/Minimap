@@ -9,11 +9,20 @@ import { useMessages } from '../../composables/use-i18n'
 import { checkoutParts } from '../../frame/checkout-parts'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
+import { useViewStore } from '../../stores/view'
+import { useWorkspaceLibraryStore } from '../../stores/workspace-library'
 import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ path: string }>()
 
 const t = useMessages()
+const library = useWorkspaceLibraryStore()
+const view = useViewStore()
+const activeName = computed(() => {
+  if (!view.arrangement) return undefined
+  const name = library.activeName ?? t.value.workspace.current
+  return view.arrangement.fixed ? t.value.workspace.fixedName(name) : name
+})
 /** Der Git-Branch der Umgebung; den Beobachter teilt sie mit dem Umschalter der Titelzeile. */
 const store = useGitBranchStore()
 const { branch: gitBranch } = storeToRefs(store)
@@ -38,6 +47,7 @@ onBeforeUnmount(() => {
 <template>
   <footer class="statusbar">
     <AppIcon name="folder" /> <span :title="path">{{ path }}</span>
+    <span class="workspace-context" :title="activeName">{{ activeName }}</span>
     <span v-if="gitBranch" class="branch" :title="t.environment.view.branch(gitBranch)">
       <AppIcon name="branch" /> <span>{{ gitBranch }}</span>
     </span>
@@ -72,6 +82,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.workspace-context {
+  min-width: 0;
+  max-width: 35%;
+  margin-inline-start: auto;
 }
 
 .statusbar .branch {
