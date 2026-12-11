@@ -1,0 +1,53 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { expect, it, vi } from 'vitest'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { RECONNECT_AGAIN_AFTER_MS } from '@src/renderer/src/sessions/reconnect'
+import { sid } from '@tests/fakes/session-id'
+import { session } from '../../../builders'
+import { fakeApi } from '../../../api-module'
+
+it('eine verspätete Fensterauswahl oder Verbindungsmeldung öffnet die Session vor /clear nicht wieder', async () => {
+  const api = fakeApi()
+  api.terminal.showElsewhere.mockResolvedValue(false)
+  setActivePinia(createPinia())
+  const terminals = useTerminalsStore()
+  terminals.follow()
+  terminals.syncWithSessions([session({ id: 'vorher', location: 'background' })])
+  await terminals.open(sid('vorher'))
+  terminals.syncWithSessions([session({ id: 'danach', location: 'background', replaces: [sid('vorher')] })])
+
+  api.emitFor('terminal.exit', 'vorher', { sessionId: sid('vorher'), exit: { kind: 'host-lost' } })
+  api.emit('terminal.show', sid('vorher'))
+
+  expect(useViewStore().activeTerminal).toBe('danach')
+  expect(terminals.openIds).toEqual(['danach'])
+  expect(terminals.attempts.has(sid('vorher'))).toBe(false)
+})
+
+it('nach erneutem Verbinden zählt nur das erste Ende der aktuellen Verbindung', async () => {
+  vi.useFakeTimers()
+  try {
+    const api = fakeApi()
+    api.terminal.showElsewhere.mockResolvedValue(false)
+    setActivePinia(createPinia())
+    const terminals = useTerminalsStore()
+    terminals.follow()
+    const sessionId = sid('s')
+    await terminals.open(sessionId)
+    const old = terminals.connections.open(sessionId)
+    const current = terminals.connections.open(sessionId)
+    const lost = (connection: number) =>
+      api.emitFor('terminal.exit', sessionId, { sessionId, connection, exit: { kind: 'host-lost' } })
+
+    lost(old)
+    expect(terminals.attempts.has(sessionId)).toBe(false)
+    lost(current)
+    expect(terminals.attempts.get(sessionId)).toBe(1)
+    vi.advanceTimersByTime(RECONNECT_AGAIN_AFTER_MS)
+    lost(current)
+    expect(terminals.attempts.get(sessionId)).toBe(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})

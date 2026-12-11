@@ -16,6 +16,8 @@ import type { AttachTarget } from './terminal-runtime'
  * Reihenfolge der Stufen und das Warten dazwischen entscheidet `nextAccess`.
  */
 export interface AttachSteps {
+  /** Die Verbindung im Fenster, die zu diesem Versuch gehört. */
+  connection?: number
   /** Die Umgebung des Fensters, wenn bekannt: Nur Starts, deren Session dazu gehören kann, halten auf. */
   environment?: string | undefined
   /** Die kurze ID, wenn kein eigener Start oder kein eigenes Fortsetzen sie schon nennt. */

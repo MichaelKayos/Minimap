@@ -44,8 +44,9 @@ const attachResult = schemaOf<AttachSessionResult>()(
   ])
 )
 
+const connection = v.exactOptional(requestId)
 const terminalExit = schemaOf<TerminalExit>()(
-  v.object({ sessionId, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
+  v.object({ sessionId, connection, exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
 )
 
 export const terminal = {
@@ -61,7 +62,7 @@ export const terminal = {
    * darum vorher dort anmelden. `attached: false` heißt: Ein anderes Fenster hat sie
    * schon offen. Scheitert es (`busy`, `elsewhere`), steht der Grund im Ergebnis.
    */
-  attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: attachResult, reads: true }),
+  attach: request('terminal.attach', { in: v.object({ sessionId, size, connection }), out: attachResult, reads: true }),
   write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }), reads: true }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }), reads: true }),
   /**
@@ -75,13 +76,13 @@ export const terminal = {
   /** Die Antwort auf `readScreen`. */
   sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }), reads: true }),
   /** Die Ausgabe eines Terminals, je Session: `onData(sessionId, …)`. */
-  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId, data: v.string() })), {
+  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId, connection, data: v.string() })), {
     key: 'sessionId'
   }),
   /** Der Hauptprozess will wissen, was ein Terminal zeigt. Je Session wie `data`. */
   readScreen: event(
     'terminal.read-screen',
-    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId })),
+    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId, connection })),
     { key: 'sessionId' }
   )
 }

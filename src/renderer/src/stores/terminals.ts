@@ -12,7 +12,7 @@ import { latest } from '../util/latest'
 import { readingOf, type NavigationStep } from '../frame/main-view'
 import { resolveWith } from '../frame/layout-memory'
 import { readableFailure } from '../errors/readable-error'
-import { reconnects } from '../sessions/reconnect'
+import { terminalConnections } from '../terminal/terminal-connections'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
 import type { SessionLink } from '../sessions/dialog-preset'
@@ -24,7 +24,6 @@ import { useViewStore, type DropTarget } from './view'
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from '../frame/layout'
 import * as steps from '../sessions/start-steps'
-import { exitCodeOfPty } from '../../../shared/terminal'
 import type { SessionId } from '../../../shared/brands'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
@@ -90,9 +89,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const attempts = shallowReactive(new Map<SessionId, number>())
   /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
   const movedTo = new Map<SessionId, SessionId>()
-  /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
-  const reconnectedAt = new Map<SessionId, number>()
-  let reconnectNoticeShown = false
 
   /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
   const tileOrder = shallowRef<SessionId[]>([])
@@ -127,7 +123,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const resumeFailures = shallowReactive(new Map<SessionId, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
+  const connections = terminalConnections()
   const nextSwitch = latest()
+  function replaced(sessionId: SessionId): boolean {
+    if (openIds.value.includes(sessionId)) return false
+    const location = known(sessionId)?.location
+    if (location === 'app' || location === 'background') return false
+    return lastSessions.some(({ id, replaces }) => id !== sessionId && replaces?.includes(sessionId))
+  }
 
   /** Die Session, wie `syncWithSessions` sie zuletzt bekommen hat. */
   function known(sessionId: SessionId): Session | undefined {
@@ -283,6 +286,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function moveTerminal(old: SessionId, next: SessionId): void {
     const ids = openIds.value
+    connections.close({ sessionId: old })
     movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
@@ -343,9 +347,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
+    if (replaced(sessionId)) return
     const here = openIds.value.includes(sessionId)
     if (!here && (await showElsewhere(sessionId))) return
-    if (stillWanted()) show(sessionId)
+    if (stillWanted() && !replaced(sessionId)) show(sessionId)
   }
 
   /**
@@ -587,26 +592,25 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const follow = followOnce(() => [
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
     api.terminal.onShow((sessionId) => {
+      if (replaced(sessionId)) return
       dialogs.close('search')
       show(sessionId)
     }),
-    api.terminal.onExit(({ sessionId, exit, stopping }) => {
-      if (stopping) showStopped(sessionId)
+    api.terminal.onExit((event) => {
+      const { sessionId } = event
+      if (replaced(sessionId)) return
+      const end = connections.end(event, Date.now())
+      if (end === 'stopped') showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
-      else if (exitCodeOfPty(exit) === 0) {
+      else if (end === 'exited') {
         const shown = shownInPane(sessionId)
         remove(sessionId)
         if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
-      } else if (reconnects(exit, reconnectedAt.get(sessionId), Date.now())) {
-        // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
-        reconnectedAt.set(sessionId, Date.now())
-        if (!reconnectNoticeShown) {
-          reconnectNoticeShown = true
-          notices.showNotice(m().environment.terminal.reconnected)
-        }
+      } else if (typeof end === 'object') {
+        if (end.notify) notices.showNotice(m().environment.terminal.reconnected)
         retryAttach(sessionId)
-      } else fail(sessionId)
+      } else if (end === 'failed') fail(sessionId)
     })
   ])
 
@@ -633,6 +637,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeAhead,
     builds,
     attempts,
+    connections,
     buildStarted,
     buildProgress,
     takeTyped,
