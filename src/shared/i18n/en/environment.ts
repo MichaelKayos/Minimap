@@ -152,7 +152,7 @@ export const environment: EnvironmentMessages = {
         untracked: 'untracked',
         conflict: 'conflict'
       },
-      staging: { staged: 'staged', unstaged: '', partly: 'partly staged' },
+      staging: { staged: 'staged', partly: 'partly staged' },
       binary: 'binary',
       lines: (added, deleted) => `${added} added, ${deleted} removed`,
       behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),

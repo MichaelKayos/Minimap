@@ -178,7 +178,11 @@ export const environment = {
         untracked: 'nicht verfolgt',
         conflict: 'Konflikt'
       } satisfies Record<UncommittedChange, string>,
-      staging: { staged: 'vorgemerkt', unstaged: '', partly: 'teils vorgemerkt' } satisfies Record<Staging, string>,
+      /** Nur was vorgemerkt ist, bekommt ein Wort. */
+      staging: { staged: 'vorgemerkt', partly: 'teils vorgemerkt' } satisfies Record<
+        Exclude<Staging, 'unstaged'>,
+        string
+      >,
       binary: 'binär',
       lines: (added: number, deleted: number) => `${added} hinzugefügt, ${deleted} entfernt`,
       behind: (count: number) => (count === 1 ? '1 Commit zurück' : `${count} Commits zurück`),
