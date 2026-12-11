@@ -2,6 +2,7 @@
  * Alle Routen der App an einer Stelle. Je Bereich prüft `router.area` beim Übersetzen, dass jeder Eintrag einen
  * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
  */
+import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
 import type { BranchWatch, GitCheckoutWatch, WorktreePreparation, Worktrees } from '../../git'
@@ -201,7 +202,15 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeShell(router, { platform, terminals, registry, files, scopeOf }),
+      routeShell(router, {
+        platform,
+        terminals,
+        registry,
+        files,
+        scopeOf,
+        worktrees: parts.worktrees,
+        pathPlatform: pathPlatformFor(host)
+      }),
       routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
     ],
     log

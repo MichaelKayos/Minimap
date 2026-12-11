@@ -47,6 +47,8 @@ import {
   removeEntries,
   removeEntriesPreview,
   sessionRunningIn,
+  shellOpenIn,
+  type ShellActivity,
   type SessionActivity
 } from './worktree-cleanup'
 import { followReflog } from './worktree-triggers'
@@ -494,10 +496,13 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
 
   /**
    * Räumt einen Worktree auf (worktree-management/11); `activity` sagt, ob
-   * gerade eine Session darin läuft. Auch ein halber Erfolg ändert die Ordner.
+   * gerade eine Session darin läuft oder eine Shell darin offen ist
+   * (worktree-management/22). Auch ein halber Erfolg ändert die Ordner.
    */
-  async function cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
-    const running = sessionRunningIn(environmentPath, activity, sources.platform)
+  async function cleanUp(environmentPath: string, path: string, activity: SessionActivity & ShellActivity) {
+    const sessionIn = sessionRunningIn(environmentPath, activity, sources.platform)
+    const shellIn = shellOpenIn(activity, sources.platform)
+    const running = async (folder: string): Promise<boolean> => shellIn(folder) || (await sessionIn(folder))
     const result = await cleanUpWorktree(environmentPath, path, sources, memory, running)
     if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
     return result

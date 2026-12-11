@@ -19,7 +19,7 @@ import {
   type RemoveEntriesReason
 } from '../../shared/git/worktree-cleanup'
 import type { WorktreeState } from '../../shared/git/worktrees'
-import { sameFolder, type PathPlatform } from '../../shared/path-containment'
+import { cwdMatches, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { Session } from '../../shared/session'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
@@ -93,6 +93,21 @@ export function sessionRunningIn(
         sameFolder(session.worktree, path, platform) &&
         (session.location !== 'nowhere' || terminals.isResuming(session.id))
     )
+}
+
+/** Was „ist eine Shell im Worktree offen?“ braucht: die Startordner der Shells, die noch nicht beendet sind. */
+export interface ShellActivity {
+  terminals: { shellFolders(): readonly string[] }
+}
+
+/**
+ * Ist eine Shell im Worktree `path` offen, in seinem Ordner oder darunter
+ * (worktree-management/22)? Dann läuft er wie mit einer Session: Aufräumen und
+ * Entfernen warten. Derselbe Ordner zählt in jeder Schreibweise (`cwdMatches`).
+ * Ein Start, der gerade erst geprüft wird, fehlt hier noch (Ticket 15).
+ */
+export function shellOpenIn({ terminals }: ShellActivity, platform: PathPlatform): (path: string) => boolean {
+  return (path) => terminals.shellFolders().some((folder) => cwdMatches(path, folder, platform))
 }
 
 /** Die Rückfrage beim Aufräumen: Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen. */

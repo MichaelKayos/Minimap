@@ -44,7 +44,7 @@ export const sidebar: SidebarMessages = {
       failed: {
         unknown: 'Git no longer knows this worktree.',
         changed: 'No longer merged and clean. Nothing was removed.',
-        running: 'A session is running in it. Nothing was removed.',
+        running: 'A session or terminal is running in it. Nothing was removed.',
         locked: 'Someone else locked this worktree. Nothing was removed.',
         unmerged: "The branch isn't contained in the main folder's branch. Nothing was removed.",
         git: "Git didn't answer. Nothing was removed.",

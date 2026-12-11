@@ -44,17 +44,20 @@ export function sessionsIn(sessions: readonly Session[] | undefined, path: strin
 /**
  * Die Terminals im Ordner `path` wie bei `sessionsIn`: Ein Terminal gehört zum
  * innersten Worktree seines Startordners (`roots`), sonst zum Hauptordner
- * (`null`), auch solange sein Ordner noch nicht bekannt ist.
+ * (`null`). Solange sein Ordner noch nicht bekannt ist, gilt der Worktree, in
+ * dem es starten soll (`worktree`, „Im Terminal öffnen“, worktree-management/22),
+ * ohne ihn der Hauptordner.
  */
-export function shellsIn<T extends { folder?: string | undefined }>(
+export function shellsIn<T extends { folder?: string | undefined; worktree?: string | undefined }>(
   shells: readonly T[],
   path: string | null,
   roots: readonly string[],
   platform: PathPlatform
 ): T[] {
-  return shells.filter(
-    (shell) => (shell.folder === undefined ? null : (worktreeRootOf(shell.folder, roots, platform) ?? null)) === path
-  )
+  return shells.filter((shell) => {
+    const folder = shell.folder ?? shell.worktree
+    return (folder === undefined ? null : (worktreeRootOf(folder, roots, platform) ?? null)) === path
+  })
 }
 
 /**
@@ -82,7 +85,11 @@ export function ownerParts(
   return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
 }
 
-/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */
-export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
-  return cleanUpOffered(worktree.state, running.length)
+/**
+ * „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine
+ * Session läuft darin (`cleanUpOffered`); auch kein Terminal ist darin offen
+ * (`openShells`, worktree-management/22).
+ */
+export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[], openShells = 0): boolean {
+  return cleanUpOffered(worktree.state, running.length + openShells)
 }

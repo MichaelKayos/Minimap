@@ -331,7 +331,7 @@ type PaneMenuCommandId = keyof typeof paneMenuCommands
 /**
  * Was das Menü ⋯ eines Worktrees im Reiter „Worktrees“ weiß (worktree-management/09,
  * Q30). Die Schalter unter `offers` sagen, was es schon gibt: Shell im Worktree
- * (terminal/29), Zusammenführen (worktree-management/10), Aufräumen und Eintrag
+ * (worktree-management/22), Zusammenführen (worktree-management/10), Aufräumen und Eintrag
  * entfernen (worktree-management/11).
  */
 export interface WorktreeMenuState {

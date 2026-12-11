@@ -2,6 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { unexpected } from '@src/shared/failure'
@@ -86,6 +87,29 @@ describe('SessionHeader', () => {
     expect(wrapper.find('.session-worktree').exists()).toBe(true)
     // Model bleibt, der Ort fällt weg, der Worktree kommt dazu.
     expect(facts().length).toBe(before)
+  })
+
+  it('ein Klick auf den Worktree öffnet seine Ansicht; ein unbekannter ist kein Weg (worktree-management/22)', async () => {
+    const path = 'C:/repos/app.worktrees/board-12'
+    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
+    expect(wrapper.find('button.worktree-link').exists()).toBe(false)
+    expect(wrapper.get('.worktree-name').text()).toBe('board-12')
+    useWorktreesStore().worktrees = [
+      {
+        path,
+        branch: 'minimap/board/12-karte',
+        base: 'main',
+        owner: { kind: 'none' },
+        state: { kind: 'clean' },
+        since: 0
+      }
+    ]
+    await nextTick()
+    const link = wrapper.get('button.worktree-link')
+    expect(link.find('.worktree-name').text()).toBe('board-12')
+    await link.trigger('click')
+    await flushPromises()
+    expect(useViewStore().view).toEqual({ kind: 'worktree', path })
   })
 
   it('ohne Worktree keine Angaben dazu', () => {

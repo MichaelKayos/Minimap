@@ -4,6 +4,7 @@ import WorktreeList from '@src/renderer/src/components/sessions/WorktreeList.vue
 import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
 import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { session } from '@tests/unit/builders'
@@ -246,9 +247,16 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(useWorktreesStore().merging).toBe(old.path)
   })
 
-  it('Terminal steht da, gesperrt, bis sein Ticket es bringt; Zusammenführen nicht mehr, wenn zusammengeführt', async () => {
+  it('„Im Terminal öffnen“ öffnet eine Shell im Worktree (worktree-management/22)', async () => {
+    const { item } = await menuOf(old.path)
+    expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBeUndefined()
+    await item('Im Terminal öffnen').trigger('click')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([old.path])
+  })
+
+  it('Zusammenführen nicht mehr, wenn zusammengeführt; Terminal bleibt frei', async () => {
     const { item } = await menuOf(done.path)
-    expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBe('true')
+    expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBeUndefined()
     expect(item('Zusammenführen …').attributes('aria-disabled')).toBe('true')
     expect(item('Pfad kopieren').attributes('aria-disabled')).toBeUndefined()
   })
@@ -262,6 +270,7 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(items.map((one) => one.text())).toContain('Eintrag entfernen …')
     expect(items.map((one) => one.text())).not.toContain('Aufräumen')
     expect(items.find((one) => one.text() === 'Im Explorer öffnen')?.attributes('aria-disabled')).toBe('true')
+    expect(items.find((one) => one.text() === 'Im Terminal öffnen')?.attributes('aria-disabled')).toBe('true')
   })
 
   it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, den die Rückfrage nicht entfernt', async () => {
@@ -291,6 +300,23 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
     expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
     useSessionsStore().sessions = [...sessions, session({ id: 'f1', status: 'running', worktree: done.path })]
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+  })
+
+  it('ist ein Terminal darin offen, gesperrt und ohne Knopf; ein beendetes zählt nicht (worktree-management/22)', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    useShellsStore().$patch({
+      shells: [{ id: 't1', state: 'ended', connected: true, folder: done.path }]
+    })
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
+    useShellsStore().$patch({
+      shells: [{ id: 't2', state: 'open', connected: false, worktree: done.path }]
+    })
     await flushPromises()
     expect(cleanUp().attributes('aria-disabled')).toBe('true')
     expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)

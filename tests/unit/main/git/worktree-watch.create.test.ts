@@ -119,8 +119,12 @@ describe('createWorktrees', () => {
     })
     const idle = {
       sessions: { environmentSessions: async () => [] },
-      terminals: { isStartingIn: () => false, isResuming: () => false }
+      terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => [] as string[] }
     }
+    // Eine offene Shell im Worktree: Er läuft, nichts wird entfernt (worktree-management/22).
+    const shellOpen = { ...idle, terminals: { ...idle.terminals, shellFolders: () => ['/repo.worktrees/a'] } }
+    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', shellOpen)).toEqual({ ok: false, reason: 'running' })
+    expect(rootsChanged).not.toHaveBeenCalled()
     expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', idle)).toEqual({ ok: true })
     expect(worktrees.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
     expect(rootsChanged).toHaveBeenCalledTimes(1)

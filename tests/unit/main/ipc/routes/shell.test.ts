@@ -37,6 +37,13 @@ const files = {
   kind: vi.fn(async (_environment: string, entry: string) => entries[entry]?.kind ?? { reason: 'missing' as const })
 }
 
+/** Die Worktrees der Umgebung, wie Git sie nennt: einer neben dem Ordner, einer darin. */
+const rootsOf = vi.fn((environmentPath: string): readonly string[] =>
+  environmentPath === 'D:\\nordlicht'
+    ? ['D:\\nordlicht.worktrees\\board-12', 'D:\\nordlicht\\.claude\\worktrees\\a']
+    : []
+)
+
 function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
   const terminals = {
     openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
@@ -60,7 +67,9 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
       terminals,
       registry: { environmentOf },
       files,
-      scopeOf: scopes.scopeOf
+      scopeOf: scopes.scopeOf,
+      worktrees: { rootsOf },
+      pathPlatform: 'win32'
     })
   )
   return { route, terminals, scopes }
@@ -121,6 +130,49 @@ describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', (
     const call = route.call(shell.open, { shellId: 's1', size, folder: 'src' }, page)
     scopes.endScopeOf(page)
     expect(await call).toEqual({ ok: false, reason: 'no-environment' })
+    expect(terminals.openShell).not.toHaveBeenCalled()
+  })
+})
+
+describe('„Im Terminal öffnen“: ein Worktree der Umgebung (worktree-management/22)', () => {
+  const size = { cols: 80, rows: 24 }
+
+  it('startet die Shell im Ordner des Worktrees, wie Git ihn nennt', async () => {
+    const { route, terminals } = harness(() => environment)
+    expect(
+      await route.call(shell.open, { shellId: 's1', size, worktree: 'D:\\nordlicht.worktrees\\board-12' }, page)
+    ).toEqual({ ok: true, shell: 'pwsh', folder: 'D:\\nordlicht.worktrees\\board-12' })
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
+      command,
+      cwd: 'D:\\nordlicht.worktrees\\board-12'
+    })
+    expect(rootsOf).toHaveBeenCalledWith('D:\\nordlicht')
+  })
+
+  it('erkennt denselben Ordner in anderer Schreibweise und startet in der Schreibweise von Git', async () => {
+    const { route, terminals } = harness(() => environment)
+    await route.call(shell.open, { shellId: 's1', size, worktree: 'd:/Nordlicht/.claude/worktrees/a/' }, page)
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
+      command,
+      cwd: 'D:\\nordlicht\\.claude\\worktrees\\a'
+    })
+  })
+
+  it.each(['D:\\anderswo', 'D:\\nordlicht.worktrees', 'D:\\nordlicht.worktrees\\board-12\\src', 'D:\\nordlicht'])(
+    'lehnt „%s“ ab, ohne eine Shell zu starten: kein Worktree der Umgebung',
+    async (worktree) => {
+      const { route, terminals } = harness(() => environment)
+      expect(await route.call(shell.open, { shellId: 's1', size, worktree }, page)).toEqual({
+        ok: false,
+        reason: 'no-folder'
+      })
+      expect(terminals.openShell).not.toHaveBeenCalled()
+    }
+  )
+
+  it('lehnt einen leeren Pfad schon am Vertrag ab', async () => {
+    const { route, terminals } = harness(() => environment)
+    await expect(route.call(shell.open, { shellId: 's1', size, worktree: '' }, page)).rejects.toThrow()
     expect(terminals.openShell).not.toHaveBeenCalled()
   })
 })
