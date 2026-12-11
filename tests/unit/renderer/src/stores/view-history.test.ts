@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { View } from '@src/renderer/src/frame/view-history'
+import { historyView, type View } from '@src/renderer/src/frame/view-history'
+import { setShares, single, split } from '@src/renderer/src/frame/layout'
 import { useViewHistoryStore, type ViewHistoryHost } from '@src/renderer/src/stores/view-history'
 
 const grid: View = { kind: 'grid' }
@@ -123,5 +124,39 @@ describe('Verlauf der Ansichten im Fenster (app-rahmen/30)', () => {
     history.record(features)
     detach()
     expect(history.hasBack).toBe(false)
+  })
+})
+
+describe('Vorlagen im Ansichtsverlauf', () => {
+  it('merkt die echten Anteile vor und nach einem Vorlagenwechsel', async () => {
+    const history = useViewHistoryStore()
+    const { host, state, show } = environment()
+    history.attach(host)
+    const shape = split(single('p1'), 'p1', 'right', 'p2')
+    const before: View = { kind: 'open', layout: setShares(shape, [], [25, 75]) }
+    const after: View = { kind: 'open', layout: setShares(shape, [], [65, 35]) }
+    history.record(historyView(before)!)
+    state.now = after
+    history.recordWorkspace('record', before, after)
+    expect(history.hasBack).toBe(true)
+    await history.back()
+    expect(show).toHaveBeenLastCalledWith({ ...before, restoreShares: true })
+    expect(history.hasForward).toBe(true)
+    await history.forward()
+    expect(show).toHaveBeenLastCalledWith({ ...after, restoreShares: true })
+    expect(history.hasForward).toBe(false)
+  })
+
+  it('Auswahl einer anderen Ansicht beginnt einen eigenen Verlauf', async () => {
+    const history = useViewHistoryStore()
+    const { host, show } = environment()
+    history.attach(host)
+    history.record(grid)
+    history.record(features)
+    history.recordWorkspace('reset', features, board)
+    expect(history.hasBack).toBe(false)
+    expect(history.hasForward).toBe(false)
+    await history.back()
+    expect(show).not.toHaveBeenCalled()
   })
 })

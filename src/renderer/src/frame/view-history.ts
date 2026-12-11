@@ -5,7 +5,16 @@
  * Ansicht hält `stores/view.ts`; Zurück und Vor setzen sie dort
  * (`use-view-history.ts`, technik/136).
  */
-import { evenShares, layoutKey, panes, structureKey, type Content, type Layout } from './layout'
+import {
+  evenShares,
+  layoutKey,
+  panes,
+  structureKey,
+  withSharesOf,
+  type Content,
+  type Layout,
+  type LayoutNode
+} from './layout'
 import type { SimplePage } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
@@ -28,7 +37,7 @@ export type View =
   | { kind: 'worktree'; path: string | null }
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
-  | { kind: 'open'; layout: Layout; via?: Via }
+  | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true }
   | { kind: 'detail'; layout: Layout; via?: Via }
   | { kind: 'starting'; via?: Via }
 
@@ -51,7 +60,9 @@ export const empty: History = { entries: [], index: -1 }
  */
 export function viewKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail' ? { ...view, layout: layoutKey(view.layout) } : view
+    view.kind === 'open' || view.kind === 'detail'
+      ? { kind: view.kind, via: view.via, layout: layoutKey(view.layout) }
+      : view
   )
 }
 
@@ -61,8 +72,25 @@ export function viewKey(view: View): string {
  */
 function entryKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail' ? { ...view, layout: structureKey(view.layout) } : view
+    view.kind === 'open' || view.kind === 'detail'
+      ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) }
+      : view
   )
+}
+
+/** Beim Anwenden einer Vorlage zählen die Zielanteile, sonst bleiben sie eine Einstellung des Augenblicks. */
+function sharesOf(node: LayoutNode): unknown {
+  return node.kind === 'pane' ? null : [node.shares, node.children.map(sharesOf)]
+}
+
+function sameEntry(a: View, b: View): boolean {
+  if (viewKey(a) !== viewKey(b)) return false
+  if (a.kind !== 'open' || b.kind !== 'open' || !a.restoreShares || !b.restoreShares) return true
+  return JSON.stringify(sharesOf(a.layout.root)) === JSON.stringify(sharesOf(b.layout.root))
+}
+
+export function exactHistoryView(view: View): View {
+  return view.kind === 'open' ? { ...view, restoreShares: true } : view
 }
 
 /** Ob die Ansicht noch zu zeigen ist: Die Session gibt es, die Datei auch. */
@@ -82,9 +110,10 @@ export function contentsOf(view: View): Content[] {
 export function replaceCurrent(history: History, view: View): History {
   const { index } = history
   if (index < 0) return history
-  const key = viewKey(view)
-  const twin = (at: number): boolean => Math.abs(at - index) === 1 && viewKey(history.entries[at]!) === key
-  const entries = history.entries.flatMap((entry, at) => (at === index ? [view] : twin(at) ? [] : [entry]))
+  const previous = history.entries[index]
+  const next = previous?.kind === 'open' && previous.restoreShares ? exactHistoryView(view) : view
+  const twin = (at: number): boolean => Math.abs(at - index) === 1 && sameEntry(history.entries[at]!, next)
+  const entries = history.entries.flatMap((entry, at) => (at === index ? [next] : twin(at) ? [] : [entry]))
   return { entries, index: index > 0 && twin(index - 1) ? index - 1 : index }
 }
 
@@ -97,7 +126,27 @@ export function replaceCurrent(history: History, view: View): History {
 export function push(history: History, view: View, max = MAX_ENTRIES): History {
   const current = history.entries[history.index]
   if (current && viewKey(current) === viewKey(view)) return history
-  if (current && entryKey(current) === entryKey(view)) return replaceCurrent(history, view)
+  if (current && entryKey(current) === entryKey(view)) {
+    const focused =
+      current.kind === 'open' && current.restoreShares && view.kind === 'open'
+        ? { ...view, layout: withSharesOf(view.layout, current.layout) }
+        : view
+    return replaceCurrent(history, focused)
+  }
+  return append(history, view, max)
+}
+
+/** Vorlagenwechsel speichern beide Arbeitsstände, auch wenn nur die Anteile verschieden sind. */
+export function pushWorkspace(history: History, before: View, after: View): History {
+  const prior = exactHistoryView(before)
+  const target = exactHistoryView(after)
+  if (sameEntry(prior, target)) return history
+  const base = push(history, before)
+  const anchored = replaceCurrent(base, prior)
+  return append(anchored, target, MAX_ENTRIES)
+}
+
+function append(history: History, view: View, max: number): History {
   const kept = [...history.entries.slice(0, history.index + 1), view]
   const entries = kept.slice(Math.max(0, kept.length - max))
   return { entries, index: entries.length - 1 }
@@ -130,9 +179,10 @@ export function go(history: History, step: -1 | 1, resolves: Resolves): { histor
  * Verlauf nicht kennt, etwa die neue Session beim Start; dann bleibt der
  * letzte Eintrag, wie er ist. Die Anteile der Teiler merkt er sich nicht: Eine
  * wiederhergestellte Teilung beginnt in der Mitte (`stores/view.ts` behält die
- * Anteile, wenn schon dieselbe Teilung offen ist).
+ * Anteile, wenn schon dieselbe Teilung offen ist). Ein Workspace-Wechsel legt
+ * ausdrücklich Einträge mit exakten Anteilen an.
  */
 export function historyView(view: View): View | undefined {
   if (view.kind === 'starting') return undefined
-  return view.kind === 'open' ? { ...view, layout: evenShares(view.layout) } : view
+  return view.kind === 'open' && !view.restoreShares ? { ...view, layout: evenShares(view.layout) } : view
 }

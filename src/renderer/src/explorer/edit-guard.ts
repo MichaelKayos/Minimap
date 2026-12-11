@@ -1,3 +1,9 @@
+/** Eine bestätigte Entscheidung, deren Wirkung bis zum Wechsel warten kann. */
+export interface LeaveDecision {
+  save?: () => Promise<boolean>
+  finish?: () => void
+}
+
 /** Was eine offene Datei dem Fenster für die Rückfragen verrät. */
 export interface EditGuard {
   /** Die Datei, relativ zur Umgebung. */

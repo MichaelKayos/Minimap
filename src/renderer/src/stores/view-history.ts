@@ -4,8 +4,11 @@ import {
   canBack,
   canForward,
   empty,
+  exactHistoryView,
   go,
+  historyView,
   push,
+  pushWorkspace,
   replaceCurrent,
   type History,
   type Resolves,
@@ -36,6 +39,7 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
   const host = shallowRef<ViewHistoryHost>()
   /** Während eines Wechsels per Zurück oder Vor zählt, was dabei sichtbar wird, nicht als neue Ansicht. */
   let restoring = false
+  let scope = 0
 
   const resolves: Resolves = (view) => host.value?.resolves(view) ?? false
   const hasBack = computed(() => !!host.value && canBack(history.value, resolves))
@@ -46,12 +50,20 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     if (!restoring) history.value = push(history.value, view)
   }
 
+  /** Anwenden bleibt im Verlauf, der Wechsel zu einer anderen Ansicht beginnt einen eigenen. */
+  function recordWorkspace(mode: 'record' | 'reset', before: View, after: View): void {
+    if (mode === 'reset') scope += 1
+    history.value =
+      mode === 'reset' ? push(empty, exactHistoryView(after)) : pushWorkspace(history.value, before, after)
+  }
+
   async function step(direction: -1 | 1): Promise<void> {
     const attached = host.value
     if (!attached || restoring) return
     const target = go(history.value, direction, resolves)
     if (!target) return
     const before = history.value
+    const origin = scope
     history.value = target.history
     restoring = true
     let shown = false
@@ -60,6 +72,7 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     } finally {
       restoring = false
     }
+    if (origin !== scope || host.value !== attached) return
     // Der Wechsel kam nicht zustande, etwa weil eine Datei mit Änderungen „Abbrechen“ hörte: alles bleibt.
     if (!shown) {
       history.value = before
@@ -67,7 +80,11 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     }
     // Der Eintrag hält, was jetzt zu sehen ist: ohne Inhalte, die es nicht mehr gibt (app-rahmen/44).
     const now = attached.current()
-    if (now) history.value = replaceCurrent(history.value, now)
+    if (now) {
+      const settled =
+        target.view.kind === 'open' && target.view.restoreShares ? exactHistoryView(now) : historyView(now)
+      if (settled) history.value = replaceCurrent(history.value, settled)
+    }
   }
 
   /** Ein Schritt zurück. */
@@ -86,5 +103,5 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     }
   }
 
-  return { hasBack, hasForward, record, back, forward, attach }
+  return { hasBack, hasForward, record, recordWorkspace, back, forward, attach }
 })
