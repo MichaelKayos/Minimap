@@ -23,3 +23,5 @@ Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [
 ## Comments
 
 - Vier Writer-Tests mit temporären Dateien, ein Entwurfstest mit Ersatz-API und zwei Vertragskanaltests bestanden. Der Fake-E2E-Fall 41 ist für den gemeinsamen Lauf vorgesehen. Die Zustellung wertet die neue Nachrichtenmarke für Runden im folgenden Integrationsschritt aus.
+
+- Der integrierte ESLint-Lauf meldete drei Promise-Rückgaben im Menütyp. Der Typ erlaubt jetzt sowohl synchrone als auch asynchrone Aktionen.

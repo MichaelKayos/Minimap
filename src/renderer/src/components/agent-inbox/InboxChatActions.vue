@@ -85,7 +85,9 @@ function reveal(): void {
   opened.value = false
   writes.reveal(props.thread.id)
 }
-const menu = computed(() =>
+type ChatAction = { label: string; run: () => void | Promise<void>; disabled?: boolean }
+
+const menu = computed<ChatAction[]>(() =>
   props.thread.lifecycle === 'open'
     ? [
         { label: words.value.rename, run: rename },
