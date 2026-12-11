@@ -82,9 +82,8 @@ export function sessionWorktree(
 ): { name: string; state: string; branch: string } | undefined {
   const path = session?.worktree
   if (!path) return session?.worktreeRemoved ? { name: tileWorktree(session), state: '', branch: '' } : undefined
-  const known = worktrees.find((worktree) => worktree.path === path)
-  const state = known ? worktreeStateText(known, ticketDone(known.owner, tickets)) : ''
-  return { name: worktreeName(path), state, branch: known?.branch ?? '' }
+  const branch = worktrees.find((worktree) => worktree.path === path)?.branch ?? ''
+  return { name: worktreeName(path), state: worktreeStateAt(path, worktrees, tickets), branch }
 }
 
 /**
