@@ -23,3 +23,5 @@ Die bisherige Entscheidung aus `terminal/51` gilt ohne Messnachweis weiter. Ein 
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+
+- 2026-12-11, Für diesen Lauf geparkt. `terminal/67` hat einen Windows-Teillauf dokumentiert. Die dort gemessene Abweichung im Leerlauf ist dem Attach-Ausgabepfad nicht zugeordnet. Damit fehlt der Nachweis für den Pilot.
