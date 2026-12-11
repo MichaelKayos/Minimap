@@ -1,36 +1,44 @@
 import { watch } from 'vue'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
+import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
-import { resolveWith, type Resolve } from '../frame/layout-memory'
+import { resolveWith } from '../frame/layout-memory'
 import { workspaceReferences } from '../frame/workspace-plan'
 import { useSessionsStore } from '../stores/sessions'
 import { useShellsStore } from '../stores/shells'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 
+/** Wartet auf die Session-Liste oder ihren Ladefehler. */
+export function useWorkspaceSessionList(): (needed: boolean) => Promise<Session[] | undefined> {
+  const sessions = useSessionsStore()
+  return async (needed) => {
+    if (!needed) return []
+    if (!sessions.sessions && !sessions.failure) {
+      await new Promise<void>((resolve) =>
+        watch([() => sessions.sessions, () => sessions.failure], () => resolve(), { once: true })
+      )
+    }
+    return sessions.sessions
+  }
+}
+
 /** Die Ressourcen eines Arbeitsstands werden geprüft, bevor er sichtbar wird. */
 export function useWorkspaceRestore() {
-  const sessions = useSessionsStore()
+  const sessionList = useWorkspaceSessionList()
   const shells = useShellsStore()
   const terminals = useTerminalsStore()
-
-  function sessionFacts(): Promise<void> {
-    if (sessions.sessions || sessions.failure) return Promise.resolve()
-    return new Promise((resolve) =>
-      watch([() => sessions.sessions, () => sessions.failure], () => resolve(), { once: true })
-    )
-  }
-
-  return async (layout: StoredLayout): Promise<Resolve> => {
+  return async (layout: StoredLayout) => {
     const { files, hasSession } = workspaceReferences(layout)
-    const [missing] = await Promise.all([
+    const [missing, sessions] = await Promise.all([
       files.length ? api.app.missingFiles(files).catch(() => files) : [],
-      shells.restore(),
-      hasSession ? sessionFacts() : undefined
+      sessionList(hasSession),
+      shells.restore()
     ])
-    return resolveWith(
-      sessions.sessions ?? [],
+    const resolve = resolveWith(
+      sessions ?? [],
       (session) => isReadOnly(session) || !terminals.openIds.includes(session.id),
       { missing: new Set<string>(missing ?? files), shells: shells.ids }
     )
+    return { resolve, sessionListFailed: sessions === undefined }
   }
 }

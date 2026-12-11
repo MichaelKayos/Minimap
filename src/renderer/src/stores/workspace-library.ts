@@ -50,6 +50,8 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
   const nextLoad = latest()
   const nextPresetRead = latest()
   let persistedDraftId: string | undefined
+  let retryDraft: { original: WorkspaceDraft; previous: WorkspaceDraft | null } | undefined
+  let hydrated = Promise.resolve(false)
   let requests: Promise<unknown> = Promise.resolve()
 
   const presetOf = (id: string) => presets.value.find((entry) => entry.id === id)
@@ -82,7 +84,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       : [entry, ...views.value]
   }
 
-  function capture(): void {
+  function capture(): Promise<Result> | undefined {
     if (!ready.value) return
     const id = activeId.value
     if (id === null) {
@@ -100,9 +102,23 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     }
     if (same(lastSent.get(id), layout) || (isDraft && persistedDraftId !== id)) return
     lastSent.set(id, layout)
-    void write({ kind: isDraft ? 'update-draft' : 'update-view', id, layout }).then((result) => {
+    return write({ kind: isDraft ? 'update-draft' : 'update-view', id, layout }).then((result) => {
       if (!result.ok && lastSent.get(id) === layout) lastSent.delete(id)
+      return result
     })
+  }
+
+  async function persistDraft(): Promise<Result> {
+    if (retryDraft) {
+      const { original, previous } = retryDraft
+      // Dieselbe Anfrage darf nach einem verlorenen Ergebnis erneut geschrieben werden.
+      const result = await write({ kind: 'open-draft', draft: original, ...(previous && { previousId: previous.id }) })
+      if (!result.ok) return result
+      persistedDraftId = original.id
+      retryDraft = undefined
+      lastSent.set(original.id, original.layout)
+    }
+    return (await capture()) ?? ok
   }
 
   /** Ein veraltetes Ergebnis aus Datei- oder Session-Abfragen wechselt keine Ansicht. */
@@ -113,28 +129,42 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       view.arrangement === arrangement && view.view === page && view.maximized === maximized && activeId.value === id
   }
 
+  async function reopen(): Promise<Result> {
+    if (!(await view.navigate({ type: 'workspace' }))) return fail('cancelled')
+    return draft.value?.id === activeId.value ? persistDraft() : ok
+  }
+
   async function select(id: string | null): Promise<Result> {
     const sameView = id === activeId.value
-    if (sameView && (view.arrangement || !memory.remembered))
-      return (await view.navigate({ type: 'workspace' })) ? ok : fail('cancelled')
     const entry = find(id)
     if (id && !entry) return fail('not-found')
-    const valid = stillHere()
     const stored = entry?.layout ?? memory.remembered
-    const target = stored ? fromStored(stored, 1, await resolve(stored), !!entry) : undefined
+    if (sameView && (view.arrangement || !stored)) return reopen()
+    const valid = stillHere()
+    const facts = stored ? await resolve(stored) : undefined
+    const uncertain = id === null && !!facts?.sessionListFailed
+    const target = stored && facts ? fromStored(stored, 1, facts.resolve, !!entry || uncertain) : undefined
     const switched = await view.switchWorkspace(target, {
       history: 'reset',
       valid,
       onCommit: () => {
         if (!sameView) capture()
+        if (uncertain) memory.preserveProjection(target)
         activeId.value = id
       }
     })
     if (!switched) return fail('cancelled')
+    if (retryDraft?.original.id === id) return persistDraft()
     return sameView ? ok : write({ kind: 'activate', id })
   }
 
   const openView = (id: string | null): Promise<Result> => whileReady(() => select(id))
+
+  /** Die Hauptaktion öffnet erst den geladenen Arbeitsstand. */
+  async function openActive(): Promise<Result> {
+    if (!ready.value && !(await hydrated)) return fail('cancelled')
+    return openView(activeId.value)
+  }
 
   function presetUsage(id: string) {
     const preset = presetOf(id)
@@ -156,7 +186,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       const layout = mode === 'keep' && source ? fillWorkspace(initial, source) : initial
       if (!layout) return fail('capacity')
       const previous = draft.value
-      if (previous?.id === activeId.value && previous.presetId === id && mode === 'keep' && same(layoutNow(), layout))
+      if (previous?.id === activeId.value && previous.presetId === id && same(layoutNow(), layout))
         return select(previous.id)
       if (!replaceDraft && presetUsage(id)?.replacesDraft) return fail('draft-exists')
       const next = { id: crypto.randomUUID(), name: preset.name, presetId: id, initial, layout }
@@ -166,23 +196,16 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
 
   async function applyDraft(next: WorkspaceDraft): Promise<Result> {
     const target = fromStored(next.layout, 1, (content) => content, true)
-    let writing: Promise<Result> | undefined
     const switched = await view.switchWorkspace(target, {
       onCommit: () => {
         capture()
+        const previous = retryDraft ? retryDraft.previous : draft.value
+        retryDraft = { original: next, previous }
         draft.value = next
         activeId.value = next.id
-        lastSent.set(next.id, next.layout)
-        writing = write({ kind: 'open-draft', draft: next, ...(persistedDraftId && { previousId: persistedDraftId }) })
       }
     })
-    if (!switched || !writing) return fail('cancelled')
-    const result = await writing
-    if (result.ok) {
-      persistedDraftId = next.id
-      capture()
-    }
-    return result
+    return switched ? persistDraft() : fail('cancelled')
   }
 
   function saveView(name: string): Promise<Result> {
@@ -201,8 +224,9 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       lastSent.set(entry.id, layout)
       if (fromDraft) {
         lastSent.delete(draft.value!.id)
-        draft.value = null
-        persistedDraftId = undefined
+        draft.value = retryDraft?.previous ?? null
+        retryDraft = undefined
+        if (draftId) persistedDraftId = undefined
       }
       activeId.value = entry.id
       view.retainWorkspaceSlots()
@@ -308,7 +332,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     const facts = await resolve(entry.layout)
     if (!valid() || view.arrangement) return
     activeId.value = entry.id
-    view.offerRemembered(entry.layout, facts, true)
+    view.offerRemembered(entry.layout, facts.resolve, true)
   }
 
   const follow = followOnce(() => {
@@ -316,8 +340,10 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     ready.value = false
     const loaded = load(valid)
     const readUnnamed = memory.follow({ ready: loaded, isUnnamed: () => activeId.value === null })
-    void Promise.allSettled([loaded, readUnnamed]).then(() => {
-      if (valid()) ready.value = true
+    hydrated = Promise.allSettled([loaded, readUnnamed]).then(() => {
+      if (!valid()) return false
+      ready.value = true
+      return true
     })
     watch([() => view.arrangement, () => view.dividerMoving], () => {
       if (activeId.value !== null && !view.dividerMoving) capture()
@@ -341,6 +367,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
     loadFailure,
     follow,
     refreshPresets,
+    openActive,
     openView,
     presetUsage,
     applyPreset,

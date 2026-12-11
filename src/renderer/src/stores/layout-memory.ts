@@ -2,13 +2,13 @@ import { defineStore } from 'pinia'
 import * as v from 'valibot'
 import { shallowRef, watch } from 'vue'
 import { storedLayout, type StoredLayout } from '../../../shared/contract/stored-layout'
-import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useWorkspaceSessionList } from '../composables/use-workspace-restore'
 import { resolveWith, toStored } from '../frame/layout-memory'
+import { workspaceReferences } from '../frame/workspace-plan'
 import type { Layout } from '../frame/layout'
 import { reportError } from '../errors/report-error'
-import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
 import { isReadOnly } from './terminals'
 import { useViewStore } from './view'
@@ -27,28 +27,13 @@ interface LayoutOwner {
  */
 export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   const view = useViewStore()
-  const sessions = useSessionsStore()
+  const sessionList = useWorkspaceSessionList()
   const shells = useShellsStore()
   const remembered = shallowRef<StoredLayout | null>(null)
   let loaded = false
   let canWrite = false
   /** Was zuletzt an den Hauptprozess ging oder in der Datei steht, als JSON: Gleiches geht nicht noch einmal. */
   let sent = JSON.stringify(null)
-
-  /** Die Liste der Sessions, sobald sie da ist: Erst dann lässt sich entscheiden, was wegfällt. */
-  function sessionList(): Promise<Session[]> {
-    return new Promise((resolve) => {
-      const stop = watch(
-        () => sessions.sessions,
-        (list) => {
-          if (!list) return
-          queueMicrotask(() => stop())
-          resolve(list)
-        },
-        { immediate: true }
-      )
-    })
-  }
 
   /** Ob schon gemeldet ist, dass die Anordnung nicht in die Datei passt: einmal je Fenster. */
   let tooLargeReported = false
@@ -82,16 +67,24 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     await owner?.ready
     if (!found) return
     if (owner && !owner.isUnnamed()) return
-    const list = await sessionList()
+    const list = await sessionList(workspaceReferences(found.layout).hasSession)
     // Felder mit Shells kommen nach dem Neuladen zurück, wenn das Fenster die Shell noch hat (terminal/48).
     const kept = await shells.restore()
     if (owner && !owner.isUnnamed()) return
-    view.offerRemembered(found.layout, resolveWith(list, isReadOnly, { missing: new Set(found.missing), shells: kept }))
+    if (view.arrangement) return
+    const resolve = resolveWith(list ?? [], isReadOnly, { missing: new Set(found.missing), shells: kept })
+    view.offerRemembered(found.layout, resolve, list === undefined)
+    if (!list) preserveProjection(view.arrangement)
+  }
+
+  /** Eine Ansicht mit ungeklärten Sessions ersetzt beim Anzeigen nicht den gespeicherten Stand. */
+  function preserveProjection(layout: Layout | undefined): void {
+    sent = JSON.stringify((layout && toStored(layout)) ?? null)
   }
 
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */
   let owner: LayoutOwner | undefined
-  let readReady = Promise.resolve()
+  let restored = Promise.resolve()
   const start = followOnce(() => {
     loaded = false
     canWrite = false
@@ -101,11 +94,7 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     // Im Scope des Besitzers: Mit ihm endet das Merken.
     watch(() => view.arrangement, save)
     const read = readRemembered()
-    readReady = read.then(
-      () => undefined,
-      () => undefined
-    )
-    void load(owner, read)
+    restored = load(owner, read)
       .catch((error: unknown) => reportError('Anordnung laden', error))
       .finally(() => {
         loaded = true
@@ -117,8 +106,8 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   function follow(selected?: LayoutOwner): Promise<void> {
     owner = selected
     start()
-    return readReady
+    return restored
   }
 
-  return { remembered, capture, follow }
+  return { remembered, capture, follow, preserveProjection }
 })

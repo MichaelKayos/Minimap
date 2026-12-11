@@ -33,6 +33,7 @@ import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkspaceLibraryStore } from '../../stores/workspace-library'
 import { useWorkspaceSwitcherStore } from '../../stores/workspace-switcher'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
@@ -61,6 +62,7 @@ const mainView = useViewStore()
 const newSessions = useNewSessionStore()
 const navigation = useWorkflowNavigationStore()
 const workspaceSwitcher = useWorkspaceSwitcherStore()
+const workspace = useWorkspaceLibraryStore()
 const t = useMessages()
 /** Der Dialog „Neue Session“ liegt über dem Raster. */
 const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
@@ -171,7 +173,7 @@ async function openFound(path: string): Promise<void> {
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
-  if (await mainView.navigate({ type: 'workspace' })) await focusActiveWorkspace()
+  if ((await workspace.openActive()).ok) await focusActiveWorkspace()
 }
 
 async function focusActiveWorkspace(): Promise<void> {
