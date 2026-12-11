@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * Der Rahmen der Rückfragen an einem Worktree (worktree-management/11):
- * „Aufräumen“ (WorktreeCleanUpDialog.vue) und „Eintrag entfernen …“
- * (WorktreeRemoveEntriesDialog.vue). Kopf, die Angaben als Slot, eine Zeile
- * für Lesen, Arbeiten oder Grund und die Knöpfe; der Fokus liegt auf „Abbrechen“.
+ * „Aufräumen“ (WorktreeCleanUpDialog.vue), „Eintrag entfernen …“
+ * (WorktreeRemoveEntriesDialog.vue) und „Worktree entfernen …“
+ * (WorktreeRemoveDialog.vue, worktree-management/17). Kopf, die Angaben als
+ * Slot, eine Zeile für Lesen, Arbeiten oder Grund, darunter Git's erste Zeile,
+ * und die Knöpfe; der Fokus liegt auf „Abbrechen“.
  * Solange Git liest oder arbeitet, dreht sich eine Anzeige neben dem Wort.
  */
 import { useId } from 'vue'
