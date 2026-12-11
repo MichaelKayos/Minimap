@@ -6,7 +6,7 @@
 
 **Blocked by:** 03
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heutige Ports `src/main/ports/claude-cli.ts`, `src/main/ports/claude-data.ts`.
 
@@ -21,3 +21,8 @@ Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heu
 - [ ] Vertragstests, die gegen jeden Provider laufen (zuerst Claude und ein Ersatz-Provider); ESLint lässt TanStack AI und das Agent SDK nur in ihrem Adapter zu (Tabelle in `docs/architecture.md` ergänzt).
 
 ## Comments
+
+- Providervertrag, Valibot-Schemas, ADR und Einbindung der bisherigen Sessions gebaut. Die Tests verwenden ausschließlich Ersatz-CLI und Ersatz-Provider. Die Claude-Turns folgen in 09.
+- Die erste lokale Typprüfung meldete eine ES2023-inkompatible Test-Hilfsfunktion, die erste Prüfung der Importregel eine verschachtelte Musterkonfiguration. Beide Stellen wurden korrigiert.
+- `npm run check:fast`: Typprüfung und oxlint ohne Befund. 189 Testdateien mit 2579 bestandenen und vier übersprungenen Tests. Drei unbehandelte Fehler `ReferenceError: FontFace is not defined` in `EnvironmentView.worktrees.test.ts` führen zu Exit 1. Der gleiche Einzelfall scheitert im unveränderten Projektcheck­out ebenfalls dreimal an `FontFace`.
+- ESLint für die geänderten Dateien meldete zunächst einen ungenutzten Typimport in `shared/claude/claude-cli.ts`; der Import wurde entfernt.

@@ -4,41 +4,13 @@
  * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
-import { sessionIdFrom, type SessionId } from '../brands'
+import { sessionIdFrom } from '../brands'
 import { Failed } from '../failure'
 import type { Messages } from '../i18n'
-import type { NewSessionChoices, NewSessionRequest } from '../new-session'
+import type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
+
+export type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
 import { stripVTControlCharacters } from '../terminal/vt-control'
-
-/** Die kurze ID für `claude attach`, `stop` und `rm`. Wer sie hat, hat sie geprüft. */
-export type AttachId = string & { readonly __brand: 'AttachId' }
-
-export interface ShellResult {
-  stdout: string
-  stderr: string
-  exitCode: number
-}
-
-/** Ein Eintrag aus `claude agents --json`. Was die CLI nicht verlässlich liefert, bleibt `unknown`. */
-export interface ListedAgent {
-  sessionId: SessionId
-  /** Die ID für `claude attach`, nur bei Sessions im Hintergrund. */
-  attachId?: AttachId | undefined
-  cwd?: unknown
-  name?: unknown
-  startedAt?: unknown
-  pid?: unknown
-  kind?: unknown
-  /** `busy`, `waiting` oder `idle`, nur solange der Prozess lebt. */
-  status?: unknown
-  /** Nur im Hintergrund: `working`, `blocked`, `done`, `stopped`, `failed`, auch ohne Prozess. */
-  state?: unknown
-  /** Worauf sie wartet, etwa `permission prompt`. Nur bei `waiting`. */
-  waitingFor?: unknown
-}
-
-/** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
-export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
 /** So nennen Meldungen die Befehle. */
 export const commandNames = {

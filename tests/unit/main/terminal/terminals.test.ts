@@ -45,7 +45,7 @@ let current: { platform: typeof platform; port: PtyPort; log: Pick<typeof log, '
 }
 /** Die Terminals einmal für die Datei, wie im Zusammenbau. */
 const terminals = createTerminals({
-  platform: { claudeTerminal: (args) => current.platform.claudeTerminal(args) },
+  attachSession: (id) => current.platform.claudeTerminal(['attach', id]),
   pty: { ...current.port, spawn: (request) => current.port.spawn(request) },
   log: { info: (...args) => current.log.info(...args) },
   scopeOf: scopes.scopeOf
@@ -673,7 +673,7 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
 describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)', () => {
   /** Eigene Terminals mit den Worktrees von `/repo`, wie der Zusammenbau sie reicht. */
   const withWorktrees = createTerminals({
-    platform,
+    attachSession: (id) => platform.claudeTerminal(['attach', id]),
     pty: fakePtyPort().port,
     log,
     scopeOf: scopes.scopeOf,
@@ -727,7 +727,12 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
 })
 
 describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
-  const plain = createTerminals({ platform, pty: fakePtyPort().port, log, scopeOf: scopes.scopeOf })
+  const plain = createTerminals({
+    attachSession: (id) => platform.claudeTerminal(['attach', id]),
+    pty: fakePtyPort().port,
+    log,
+    scopeOf: scopes.scopeOf
+  })
 
   it('nennt offene Starts je Ordner: der vorhandene Worktree ja, der Ort eines neuen nur für sich (worktree-management/11)', () => {
     const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page

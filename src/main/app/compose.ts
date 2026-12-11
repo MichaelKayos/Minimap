@@ -44,8 +44,9 @@ import { folderLog, logUncaught, createStartReport, processStartClock, type Star
 import { checkClaude, createClaudeReady, claudeStatusKeeper } from '../claude-check'
 import { app as appContract } from '../../shared/contract/app'
 import type { AppData } from '../ports/app-data'
-import type { ClaudeCli } from '../ports/claude-cli'
-import type { ClaudeData } from '../ports/claude-data'
+import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
+import type { SessionPreferences } from '../ports/claude-data'
+import { sessionParts } from './session-parts'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
@@ -75,8 +76,6 @@ export interface AppParts {
   gitCli: GitCli
   /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
   setupShell: SetupShell
-  /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
-  cli: ClaudeCli
   /**
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
@@ -103,7 +102,8 @@ export interface AppParts {
 
 /** Was `AppParts.logged` mit dem Protokoll baut. */
 interface LoggedParts extends SystemHost {
-  claudeData: ClaudeData
+  agentProvider: AgentProvider & { sessions: AgentSessions }
+  sessionPreferences: SessionPreferences
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -170,7 +170,6 @@ function build(
     gitFiles,
     gitCli,
     setupShell,
-    cli,
     logged,
     startClock = processStartClock,
     ...parts
@@ -195,7 +194,8 @@ function build(
     }
   }
   own(logUncaught(process, log))
-  const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
+  const { agentProvider, sessionPreferences, dialog, shell: systemShell, clipboard } = logged(log)
+  const { cli, data: claudeData, attach } = sessionParts(agentProvider.sessions, sessionPreferences)
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
@@ -210,7 +210,7 @@ function build(
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
-    platform,
+    attachSession: attach,
     pty,
     log,
     scopeOf,

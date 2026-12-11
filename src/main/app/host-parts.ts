@@ -6,6 +6,7 @@
  */
 import { createAppData } from '../adapters/app-data'
 import { claudeCli } from '../adapters/claude-cli'
+import { claudeProvider } from '../adapters/claude-provider'
 import { electronAppShell } from '../adapters/electron/app-shell'
 import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
@@ -41,7 +42,6 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     gitFiles: nodeGitFiles,
     gitCli: gitCliOn(platform),
     setupShell: setupShellOn(platform),
-    cli: claudeCli(platform),
     // Unter Windows laufen alle Terminals im PTY-Helfer (`adapters/node-pty/win32/`),
     // unter macOS und Linux im Hauptprozess.
     pty: (log, appFiles) =>
@@ -57,12 +57,16 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     menus: electronMenuHost(platform.id),
     menu: installMenu,
     diagnostics: electronDiagnostics,
-    logged: (log) => ({
-      claudeData: claudeData(platform, log, fileWatcher),
-      dialog: electronDialog(windowOfPage),
-      shell: electronShell,
-      clipboard: electronClipboard(log)
-    })
+    logged: (log) => {
+      const data = claudeData(platform, log, fileWatcher)
+      return {
+        agentProvider: claudeProvider(platform, claudeCli(platform), data),
+        sessionPreferences: data,
+        dialog: electronDialog(windowOfPage),
+        shell: electronShell,
+        clipboard: electronClipboard(log)
+      }
+    }
   }
 }
 

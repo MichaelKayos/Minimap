@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
+import { claudeProvider } from '@src/main/adapters/claude-provider'
 import type { AppParts } from '@src/main/app/compose'
 import type { ScopeOf } from '@src/main/page/window-scope'
 import type { MenuParts } from '@src/main/menu/menu'
@@ -14,7 +15,7 @@ import type { Diagnostics } from '@src/main/ports/diagnostics'
 import type { MenuHost } from '@src/main/ports/menu-host'
 import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
-import type { ClaudeData } from '@src/main/ports/claude-data'
+import { fakeClaudeData } from '@tests/fakes/claude-data'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '@src/main/ports/git-files'
 import { fakeGitCli } from '@tests/fakes/git-cli'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
@@ -219,22 +220,27 @@ function platformFor(id: PlatformId): HostPlatform {
 export function parts(id: PlatformId = 'linux') {
   const system = fakeSystemHost()
   const pty = fakePty()
+  const platform = platformFor(id)
+  const { data } = fakeClaudeData()
   return {
     system,
     pty: vi.fn(() => pty),
-    platform: platformFor(id),
+    platform,
     files: memoryFiles({}),
     watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),
     setupShell: fakeSetupShell(),
-    cli: fakeCli(),
     appData: createAppData,
     windows: fakeWindows,
     menus: fakeMenus(),
     menu: fakeMenu,
     diagnostics: fakeDiagnostics,
-    logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
+    logged: vi.fn(() => ({
+      agentProvider: claudeProvider(platform, fakeCli(), data),
+      sessionPreferences: data,
+      ...system
+    }))
   } satisfies AppParts & { system: unknown }
 }
 
