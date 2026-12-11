@@ -303,6 +303,60 @@
       "expected": {
         "kind": "dirty"
       }
+    },
+    {
+      "name": "Commits voraus, deren Inhalt in der Basis steckt: zusammengeführt (Squash)",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": true
+      },
+      "expected": {
+        "kind": "merged",
+        "squash": true
+      }
+    },
+    {
+      "name": "Commits voraus, Inhalt nicht in der Basis: bleibt voraus",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": false
+      },
+      "expected": {
+        "kind": "ahead",
+        "commits": 3
+      }
+    },
+    {
+      "name": "Squash zählt nicht vor offenen Änderungen",
+      "facts": {
+        "folder": true,
+        "changes": 1,
+        "ahead": 3,
+        "hadCommits": true,
+        "squash": true
+      },
+      "expected": {
+        "kind": "dirty"
+      }
+    },
+    {
+      "name": "Squash zählt nicht ohne Commits voraus",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 0,
+        "hadCommits": false,
+        "squash": true
+      },
+      "expected": {
+        "kind": "clean"
+      }
     }
   ]
 }

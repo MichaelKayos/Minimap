@@ -25,12 +25,14 @@ export type WorktreeOwner =
 /**
  * Der Zustand als Wort (Q11). `missing`: Der Ordner fehlt, auch wenn Git den
  * Eintrag noch führt (ein gesperrter Worktree ohne Ordner ist nicht `prunable`).
+ * `merged` mit `squash`: Der Branch hat noch Commits voraus, sein Inhalt steckt
+ * aber in der Basis (Squash-Merge, Q37); Aufräumen löscht ihn dann mit `branch -D`.
  */
 export type WorktreeState =
   | { kind: 'clean' }
   | { kind: 'dirty' }
   | { kind: 'ahead'; commits: number }
-  | { kind: 'merged' }
+  | { kind: 'merged'; squash?: true }
   | { kind: 'missing' }
 
 /** Was über einen Worktree feststeht, aus Ordner, `git status` und `git rev-list --count`. */
@@ -46,6 +48,11 @@ export interface WorktreeFacts {
   ahead: number | 'no-base' | null
   /** War der Branch schon einmal voraus? Gemerkt im Benutzerdatenordner, Git weiß es nicht. */
   hadCommits: boolean
+  /**
+   * Steht jede Datei, die der Branch geändert hat, in der Basis genauso (Q37)?
+   * Gefragt nur bei Commits voraus; ohne Antwort nicht.
+   */
+  squash?: boolean
 }
 
 const PREFIX = 'minimap/'
@@ -113,16 +120,17 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
  * frischer Branch hat auch keine voraus, und `merge-base --is-ancestor` ist
  * für ihn wahr; Git allein unterscheidet ihn nicht von einem zusammengeführten.
  * Darum zählt, ob Minimap ihn schon einmal voraus sah (`hadCommits`). Im
- * Zweifel „sauber“: „zusammengeführt“ gibt später das Aufräumen frei. Squash-
- * Merges bleiben „n Commits voraus“.
+ * Zweifel „sauber“: „zusammengeführt“ gibt später das Aufräumen frei. Ein
+ * Branch mit Commits voraus, dessen Inhalt in der Basis steckt (`squash`), heißt
+ * „zusammengeführt (Squash)“ (Q37).
  */
-export function worktreeState({ folder, changes, ahead, hadCommits }: WorktreeFacts): WorktreeState | null {
+export function worktreeState({ folder, changes, ahead, hadCommits, squash }: WorktreeFacts): WorktreeState | null {
   if (!folder) return { kind: 'missing' }
   if (changes === null) return null
   if (changes > 0) return { kind: 'dirty' }
   if (ahead === null) return null
   if (ahead === 'no-base') return { kind: 'clean' }
-  if (ahead > 0) return { kind: 'ahead', commits: ahead }
+  if (ahead > 0) return squash ? { kind: 'merged', squash: true } : { kind: 'ahead', commits: ahead }
   return hadCommits ? { kind: 'merged' } : { kind: 'clean' }
 }
 
