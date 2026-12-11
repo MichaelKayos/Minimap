@@ -281,7 +281,10 @@ function build(
     locationOf: async (environmentPath) =>
       (await workflowState({ appData, files }, gitFolder(environmentPath))).config.worktreeLocation,
     // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
-    rootOf: async (environmentPath) => (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root
+    rootOf: async (environmentPath) =>
+      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root,
+    // Bewegt sich ein HEAD (Commit, Merge, Branch-Wechsel), sieht er gleich nach (worktree-management/21).
+    watcher
   })
   // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
   const preparation = own(

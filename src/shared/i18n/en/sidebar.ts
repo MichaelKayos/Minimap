@@ -30,6 +30,7 @@ export const sidebar: SidebarMessages = {
       removeEntry: 'Remove entry …'
     },
     openFailed: 'The folder could not be opened.',
+    mergeFailed: 'Could not start the merge.',
     cleanUpDialog: {
       title: (name) => `Clean up ${name}?`,
       folder: 'Folder',
