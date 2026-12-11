@@ -19,7 +19,8 @@ import {
   createCheckoutWatch,
   createSetupApprovals,
   createWorktreePreparation,
-  createWorktrees
+  createWorktrees,
+  readInboxCheckout
 } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
@@ -27,6 +28,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
+import { createInboxReadModel } from '../agent-inbox'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
@@ -208,6 +210,9 @@ function build(
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
+  const inbox = own(
+    createInboxReadModel({ files, watcher, log, branchOf: (root) => readInboxCheckout(root, gitFiles) })
+  )
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
     attachSession: attach,
@@ -363,6 +368,7 @@ function build(
         files,
         watcher,
         board,
+        inbox,
         leave,
         quit,
         registry,

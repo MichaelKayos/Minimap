@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §4, Q3, Q4, Q10, Q21, MI-01, MI-02, MI-11.
 
@@ -18,3 +18,8 @@ Plan: [spec.md](../spec.md), §4, Q3, Q4, Q10, Q21, MI-01, MI-02, MI-11.
 - [ ] Unit-Tests für Schemas und Pfadprüfung; Integrationstest mit echtem temporärem Ordner (atomares Umbenennen, Schreiben in Stücken, doppeltes Ereignis, gelöschter Chat).
 
 ## Comments
+
+- Der Hauptprozess liest YAML-Frontmatter mit gesperrten Aliasen und prüft das Dateimodell mit Valibot. Der erste Abruf über `inbox:list` hängt das Fenster an das gemeinsame Leseobjekt.
+- Sieben Tests für Parser und tatsächlichen Dateiwächter sowie zwei Tests zur IPC-Abdeckung bestanden. Der Zusteller aus 08 übernimmt den Aufruf für Journalverlust und die dauerhafte Deduplizierung. Der Leser prüft HEAD und Git-Sperrdateien vor und nach dem Scan. Nichtatomare externe Schreibfolgen können nach einer Ruhephase vollständig aussehen. Der dauerhafte Schreibweg veröffentlicht atomar.
+
+- Die integrierte Schnellprüfung meldete falsche Kanalnamen in `channels.test.ts` (`inbox:list`, `inbox:changed`); beide auf das Punktformat umgestellt. Außerdem traten drei bereits auf dem Ausgangsstand reproduzierte `FontFace is not defined`-Fehler auf.

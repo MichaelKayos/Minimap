@@ -1,0 +1,228 @@
+import * as v from 'valibot'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import {
+  inboxIdSchema,
+  profileIdSchema,
+  type AgentProfile,
+  type InboxDiagnostic,
+  type InboxMessage,
+  type Thread
+} from '../../shared/agent-inbox/model'
+import type { EnvironmentFiles, FolderEntry, Refused } from '../ports/environment-files'
+import { readMessage, readProfile, readThread } from './markdown'
+
+const metadataDir = childEntry(ROOT_ENTRY, '.minimap')
+const chatDir = childEntry(metadataDir, 'chats')
+const profileDir = childEntry(metadataDir, 'agents')
+const maxBytes = 65_536
+
+type MessageCandidate = Omit<InboxMessage, 'isNew'>
+type ScannedThread = Thread & { messages: MessageCandidate[] }
+
+export interface InboxScan {
+  threads: ScannedThread[]
+  profiles: AgentProfile[]
+  diagnostics: InboxDiagnostic[]
+  /** Auch unlesbare Nachrichten gehören bei der Baseline zur Historie. */
+  seenMessageIds: Set<string>
+  /** Bei einer unvollständigen Liste kann keine Baseline übernommen werden. */
+  complete: boolean
+}
+
+type ReadFiles = Pick<EnvironmentFiles, 'kind' | 'list' | 'readText' | 'checkReference'>
+type ReadProblem = { reason: InboxDiagnostic['reason'] }
+
+function isFile(entry: FolderEntry): boolean {
+  return entry.kind === 'file'
+}
+
+function filesWithSuffix(entries: FolderEntry[]): FolderEntry[] {
+  return entries.filter(({ name }) => name.endsWith('.md') && !name.startsWith('.'))
+}
+
+class Scan {
+  readonly result: InboxScan = {
+    threads: [],
+    profiles: [],
+    diagnostics: [],
+    seenMessageIds: new Set<string>(),
+    complete: true
+  }
+
+  constructor(files: ReadFiles, root: AbsolutePath) {
+    this.files = files
+    this.root = root
+  }
+
+  private readonly files: ReadFiles
+  private readonly root: AbsolutePath
+
+  problem(entry: EntryPath, kind: InboxDiagnostic['kind'], reason: InboxDiagnostic['reason']): void {
+    this.result.diagnostics.push({ entry, kind, reason })
+  }
+
+  private rejectFolder(entry: EntryPath, problem: Refused): FolderEntry[] {
+    if (problem.reason !== 'missing') {
+      this.result.complete = false
+      this.problem(entry, 'folder', problem.reason)
+    }
+    return []
+  }
+
+  async folder(entry: EntryPath): Promise<FolderEntry[]> {
+    const kind = await this.files.kind(this.root, entry, { follow: false })
+    if (typeof kind !== 'string') return this.rejectFolder(entry, kind)
+    if (kind !== 'folder') {
+      this.problem(entry, 'folder', kind === 'link' ? 'outside' : 'not-a-file')
+      return []
+    }
+    const items = await this.files.list(this.root, entry, { links: true })
+    return Array.isArray(items) ? items : this.rejectFolder(entry, items)
+  }
+
+  async read<T extends object>(
+    entry: EntryPath,
+    kind: InboxDiagnostic['kind'],
+    found: FolderEntry,
+    parse: (text: string) => T | ReadProblem
+  ): Promise<{ value: T; fingerprint: string } | undefined> {
+    if (!isFile(found)) {
+      this.problem(entry, kind, found.kind === 'link' ? 'outside' : 'not-a-file')
+      return
+    }
+    const text = await this.files.readText(this.root, entry, { maxBytes })
+    if ('reason' in text) {
+      this.problem(entry, kind, text.reason)
+      return
+    }
+    const value = parse(text.text)
+    if ('reason' in value) {
+      this.problem(entry, kind, value.reason)
+      return
+    }
+    return { value, fingerprint: text.version }
+  }
+
+  async safeReferences(
+    entry: EntryPath,
+    kind: 'thread' | 'message',
+    data: Pick<Thread, 'references'>
+  ): Promise<boolean> {
+    for (const reference of data.references) {
+      if (reference.kind !== 'epic' && (await this.files.checkReference(this.root, reference.path)) === undefined) {
+        this.problem(entry, kind, 'unsafe-reference')
+        return false
+      }
+    }
+    return true
+  }
+
+  async profile(found: FolderEntry): Promise<void> {
+    const id = found.name.slice(0, -3)
+    const entry = childEntry(profileDir, found.name)
+    if (!entry) return
+    if (!v.is(profileIdSchema, id)) {
+      this.problem(entry, 'profile', 'id-mismatch')
+      return
+    }
+    const profile = await this.read(entry, 'profile', found, readProfile)
+    if (!profile) return
+    if (profile.value.id === id) this.result.profiles.push(profile.value)
+    else this.problem(entry, 'profile', 'id-mismatch')
+  }
+
+  async message(folder: EntryPath, threadId: string, found: FolderEntry): Promise<MessageCandidate | undefined> {
+    const id = found.name.slice(0, -3)
+    const entry = childEntry(folder, found.name)
+    if (!entry) return
+    if (!v.is(inboxIdSchema, id)) {
+      this.problem(entry, 'message', 'id-mismatch')
+      return
+    }
+    const message = await this.read(entry, 'message', found, readMessage)
+    if (!message) return
+    if (message.value.id !== id || message.value.threadId !== threadId) {
+      this.problem(entry, 'message', 'id-mismatch')
+      return
+    }
+    if (!(await this.safeReferences(entry, 'message', message.value))) return
+    return { ...message.value, fingerprint: message.fingerprint }
+  }
+
+  async thread(found: FolderEntry): Promise<void> {
+    const folder = childEntry(chatDir, found.name)
+    if (!folder || !v.is(inboxIdSchema, found.name)) return
+    const entries = await this.folder(folder)
+    const messages = filesWithSuffix(entries).filter((entry) => entry.name !== 'thread.md')
+    for (const message of messages) {
+      const id = message.name.slice(0, -3)
+      if (v.is(inboxIdSchema, id)) this.result.seenMessageIds.add(id)
+    }
+    const metadata = entries.find((entry) => entry.name === 'thread.md')
+    const entry = childEntry(folder, 'thread.md')
+    if (!metadata) {
+      if (entries.length) this.problem(entry, 'thread', 'missing')
+      return
+    }
+    const thread = await this.read(entry, 'thread', metadata, readThread)
+    if (!thread) return
+    if (thread.value.id !== found.name) {
+      this.problem(entry, 'thread', 'id-mismatch')
+      return
+    }
+    if (!(await this.safeReferences(entry, 'thread', thread.value))) return
+    const accepted: MessageCandidate[] = []
+    for (const message of messages) {
+      const candidate = await this.message(folder, found.name, message)
+      if (candidate) accepted.push(candidate)
+    }
+    this.result.threads.push({ ...thread.value, messages: accepted })
+  }
+}
+
+function reviewMessages(scan: InboxScan): void {
+  const count = new Map<string, number>()
+  for (const thread of scan.threads) {
+    for (const message of thread.messages) count.set(message.id, (count.get(message.id) ?? 0) + 1)
+  }
+  for (const thread of scan.threads) {
+    const available = new Set(
+      thread.messages.filter((message) => count.get(message.id) === 1).map((message) => message.id)
+    )
+    thread.messages = thread.messages
+      .filter((message) => {
+        const reason = relationshipProblem(message, count, available)
+        if (!reason) return true
+        scan.diagnostics.push({ entry: `${chatDir}/${thread.id}/${message.id}.md`, kind: 'message', reason })
+        return false
+      })
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id))
+  }
+}
+
+function relationshipProblem(
+  message: MessageCandidate,
+  count: ReadonlyMap<string, number>,
+  available: ReadonlySet<string>
+): InboxDiagnostic['reason'] | undefined {
+  if (count.get(message.id) !== 1) return 'duplicate-id'
+  if (message.replyTo && message.replyTo !== message.id && available.has(message.replyTo)) return undefined
+  if (message.replyTo || message.kind === 'response' || message.kind === 'decision') return 'missing-reply'
+  return undefined
+}
+
+export async function scanInbox(files: ReadFiles, root: AbsolutePath): Promise<InboxScan> {
+  const scan = new Scan(files, root)
+  const metadata = await scan.folder(metadataDir)
+  if (metadata.some(({ name }) => name === 'agents')) {
+    for (const entry of filesWithSuffix(await scan.folder(profileDir))) await scan.profile(entry)
+  }
+  if (metadata.some(({ name }) => name === 'chats')) {
+    for (const entry of await scan.folder(chatDir)) await scan.thread(entry)
+  }
+  const { result } = scan
+  result.threads.sort((a, b) => a.id.localeCompare(b.id))
+  result.profiles.sort((a, b) => a.id.localeCompare(b.id))
+  reviewMessages(result)
+  return result
+}
