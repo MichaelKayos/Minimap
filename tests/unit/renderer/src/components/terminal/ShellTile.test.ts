@@ -91,7 +91,7 @@ describe('ShellPane (terminal/42)', () => {
     expect(api.shell.program).not.toHaveBeenCalled()
     expect(api.shell.close).not.toHaveBeenCalled()
 
-    shells.show('1')
+    await shells.show('1')
     await wrapper.setProps({ pane: view.activePane! })
     await wrapper.get('.pane-more').trigger('click')
     const close = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Terminal schließen')!

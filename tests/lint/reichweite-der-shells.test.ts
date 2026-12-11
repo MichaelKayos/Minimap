@@ -24,6 +24,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     .map((path) => relative(root, path).replaceAll('\\', '/'))
     .sort()
   expect(readers).toEqual([
+    // Name eines Terminals ändern (9c18bc14).
+    'components/dialogs/ShellRenameDialog.vue',
     'components/frame/EmptyPane.vue',
     'components/frame/EnvironmentView.vue',
     'components/frame/LayoutArea.vue',
