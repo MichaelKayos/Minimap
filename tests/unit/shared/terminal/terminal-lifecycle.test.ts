@@ -72,6 +72,20 @@ describe('Beenden: bitten, nach 3 s hart beenden (auch fürs Start-Terminal)', (
   })
 })
 
+it('eine fehlende kurze ID verknüpft keine fremde Session (terminal/70)', () => {
+  const sessionId = sid('alt')
+  // Ältere Ereignisdaten trugen die kurze ID noch nicht.
+  const opened = next(noTerminals, {
+    type: 'attach',
+    sessionId,
+    owner: 1,
+    size: { cols: 80, rows: 24 }
+  } as LifecycleEvent).state
+  const ending = next(opened, { type: 'detach', sessionId, owner: 1 }).state
+  expect(endingOf(ending, sessionId)).toEqual([1])
+  expect(endingOf(ending, sid('fremd'))).toEqual([])
+})
+
 it('die kurze ID eines ungeklärten Schreibers bleibt bis zum passenden Exit belegt (terminal/70)', () => {
   let state = noTerminals
   function apply(event: LifecycleEvent) {
