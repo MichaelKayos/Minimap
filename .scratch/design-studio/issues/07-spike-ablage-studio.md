@@ -14,5 +14,6 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md); Konzept §9, §
 - [ ] Zwei Fenster und ein externer Editor ändern dieselbe Rückmeldung: kein stiller Verlust.
 - [ ] Verhalten in einem Worktree festgelegt (welche `.minimap/studio/` gilt).
 - [ ] Unbekannte Schema-Version wird gelesen, nicht geschrieben.
+- [ ] Eingecheckte Dateien enthalten keine Session-, Lauf- oder Konto-IDs (N14).
 
 ## Comments

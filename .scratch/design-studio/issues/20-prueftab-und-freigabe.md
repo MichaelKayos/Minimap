@@ -15,6 +15,6 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md)
 - [ ] Dialog „Prüftab freigeben“ mit „Nur beobachten“ und „Lesen und testen“; neuer Umfang braucht neue Freigabe.
 - [ ] Widerruf, Ablauf (höchstens 15 Minuten), Crash und Wechsel der Umgebung beenden die Freigabe; danach keine Eingaben mehr.
 - [ ] App-geprüfte Belege zeigen Herkunft, Zeit und Viewport.
-- [ ] Entfällt, wenn 06 nicht grün ist.
+- [ ] Entfällt, wenn 06 nicht grün ist; je Anbieter nur, wenn er einen MCP-Server anhängen kann (N15).
 
 ## Comments

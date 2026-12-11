@@ -14,7 +14,7 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md)
 
 - [ ] Tabwechsel zeigt die zugehörige Session: Agenten-Session als Chat, Terminal-Session als Terminal (N1).
 - [ ] Im Studio ist die linke Seitenleiste eingeklappt; bei 1280 px Seite etwa 600, Rückmeldungen 300, Chat 380 px (N6).
-- [ ] Eine als Feld offene Session wird nicht verschoben; Seitenleiste zeigt Name und „Im Feld öffnen“.
+- [ ] Eine als Feld offene Terminal-Session wird nicht verschoben; Seitenleiste zeigt Name und „Im Feld öffnen“. Ein Agenten-Chat steht zugleich in Seitenleiste und Feld, mit einem Entwurf je Session (N13).
 - [ ] Von Hand belegte Seitenleiste bleibt bis zum nächsten Tabwechsel.
 
 ## Comments

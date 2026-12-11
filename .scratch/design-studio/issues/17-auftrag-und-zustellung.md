@@ -13,7 +13,7 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md)
 ## Abnahmekriterien
 
 - [ ] Vorschau über der Liste zeigt Session, Anweisung, Revisionen und Belege vor dem Senden; kein eigener Dialog (N2).
-- [ ] Session *frei*: Verweis-Prompt wird getippt und mit Enter gesendet.
+- [ ] Session *frei*: Verweis-Prompt wird getippt und mit Enter gesendet; Zustellung „Gesendet“ (N10).
 - [ ] Session *läuft* oder *braucht dich*: Auftrag steht als „Wartet“ und geht raus, sobald sie *frei* ist; „Zurückhalten“ bricht ab. Höchstens ein wartender Auftrag je Session; nach Neustart „Zurückgehalten“, nie automatisch gesendet (N5).
 - [ ] Beendete oder anderswo laufende Session: „Fortsetzen und senden“ nach `nextAccess`.
 - [ ] Doppelklick erzeugt genau einen Auftrag; nie zwei schreibende Prozesse.

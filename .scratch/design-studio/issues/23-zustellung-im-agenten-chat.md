@@ -15,6 +15,7 @@ Bezug: [Spec](../spec.md), [Recherche](../research/README.md), Konzept „Native
 - [ ] Auswahl in der Spalte erzeugt im Composer je Rückmeldung einen Chip mit Nummer; einzeln entfernbar; die Nachricht verweist auf `handoffs/<id>.md`.
 - [ ] „Zugestellt“ erst, wenn der Anbieter den Lauf angenommen hat; Verbindungsverlust davor zeigt „Unklar“ ohne automatische Wiederholung.
 - [ ] Session *läuft* oder *braucht dich*: „Wartet“ über der Eingabe, „Zurückhalten“; Versand bei *frei* über den normalen Start.
+- [ ] Profil „Nur lesen“: Vorschau zeigt das Profil als Wort, „Senden“ ist aus; keine Vorab-Erlaubnis für die Auftragsdatei (N12).
 - [ ] Ohne Fortsetzbarkeit beim Anbieter „Neue Session …“ statt „Fortsetzen und senden“.
 - [ ] Chat, Erlaubnis-Karte, Rückfrage und Eingabe bei 380 px Breite bedienbar.
 

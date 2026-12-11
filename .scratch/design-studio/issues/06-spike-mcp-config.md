@@ -13,6 +13,7 @@ Bezug: [Spec](../spec.md), [Konzept](../specs/design-studio.md); Konzept §8, §
 - [ ] Start und Fortsetzen mit `--mcp-config` an einer echten `claude`-Session demonstriert.
 - [ ] Bindung an Session und Umgebung, Widerruf und Ablauf nachgewiesen; eine Session-ID aus der Tool-Eingabe genügt nicht.
 - [ ] Keine Datei unter `~/.claude` oder `.claude/` geändert.
-- [ ] Entscheidung: Stufe 3 bauen oder entfallen lassen.
+- [ ] Dasselbe je Anbieter für Agenten-Sessions geprüft: Codex App Server und Antigravity ACP (N4, N15).
+- [ ] Entscheidung: Stufe 3 bauen oder entfallen lassen, je Anbieter.
 
 ## Comments
