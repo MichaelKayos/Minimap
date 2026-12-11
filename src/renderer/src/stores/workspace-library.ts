@@ -156,7 +156,7 @@ export const useWorkspaceLibraryStore = defineStore('workspaceLibrary', () => {
       if (!layout) return fail('capacity')
       const previous = draft.value
       if (previous?.id === activeId.value && previous.presetId === id && mode === 'keep' && same(layoutNow(), layout))
-        return ok
+        return select(previous.id)
       if (!replaceDraft && presetUsage(id)?.replacesDraft) return fail('draft-exists')
       const next = { id: crypto.randomUUID(), name: preset.name, presetId: id, initial, layout }
       return applyDraft(next)
