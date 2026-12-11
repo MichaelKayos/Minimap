@@ -82,9 +82,8 @@ const detachIncomplete = (): Failure => ({ kind: 'busy', message: messages().fai
  * Fenster reserviert. `hold`: ein Ordner, den der Start erst später kennt, etwa
  * der eines neuen Worktrees; ab dann zählt er für `isStartingIn`.
  */
-export type StartEnd = ((session?: { id: SessionId; attachId: AttachId }) => void) & {
-  hold: (folder: string) => void
-}
+type StartedSession = { id: SessionId; attachId: AttachId }
+export type StartEnd = ((session?: StartedSession) => void) & { hold: (folder: string) => void }
 
 export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
@@ -243,13 +242,12 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       folders: [...worktreeRootsOf(environment), ...also],
       platform: pathPlatform
     })
-    const end = (session?: { id: SessionId; attachId: AttachId }): void => {
+    const end = (session?: StartedSession): void => {
       openStarts.delete(start)
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
     }
-    // Der Ordner eines neuen Worktrees steht erst nach `git worktree add` fest (worktree-management/18).
     const hold = (folder: string): void => {
       const open = openStarts.get(start)
       if (open) openStarts.set(start, { ...open, folders: [...open.folders, folder] })
