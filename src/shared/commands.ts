@@ -11,31 +11,16 @@
  * Tasten stehen in einer Schreibweise: Accelerator von Electron, `Mod` ist Cmd
  * unter macOS und Strg sonst; wo die Systeme sich mehr unterscheiden, je System.
  */
-import { acceleratorOf, matchesKeys, type KeyPress, type KeySpec } from './command-keys'
+import { acceleratorOf, matchesKeys, type KeyPress } from './command-keys'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
+import type { Command, Group } from './command-types'
+import { paneMenuCommands } from './pane-menu-commands'
+
+export type { Command, Group } from './command-types'
+export { paneMenuCommands } from './pane-menu-commands'
 
 type PlatformId = HostInfo['id']
-
-export interface Command<S> {
-  title(m: Messages, state: S): string
-  keys?: KeySpec
-  /**
-   * Wo die Taste gilt; nur für die Prüfung, dass keine zwei Befehle im selben Bereich eine Taste teilen
-   * (`tests/unit/shared/commands.test.ts`). Ohne: Die Taste steht nur im Menü (etwa die eines Befehls aus „Gehe zu“ im ⋯-Menü).
-   */
-  scope?: string
-  visible?(state: S): boolean
-  enabled?(state: S): boolean
-  reason?(m: Messages, state: S): string | undefined
-  /** Titel gesperrt ohne Tooltip; sonst der Grund. */
-  blockedTitle?(m: Messages, reason: string): string
-  /** Der Abschnitt im Menü: Zwischen zwei Abschnitten steht ein Strich, nie zuoberst. */
-  section?: string
-  danger?: true
-}
-
-export type Group<Id extends string, S> = { readonly [id in Id]: Command<S> }
 
 /** Was ein Befehl tut, je Kennung; `false`: Er nimmt die Taste gerade nicht. */
 export type Handlers<Id extends string, C> = { readonly [id in Id]?: (context: C) => boolean | void }
@@ -66,6 +51,7 @@ export interface SessionMenuState {
   /** Ort bekannt oder Terminal offen. */
   openable: boolean
   canOpenBeside: boolean
+  canMoveToSidebar?: boolean
   renameBlocked: string | undefined
   /** Läuft nirgends mehr. */
   ended: boolean
@@ -93,6 +79,7 @@ export const sessionMenuCommands = {
     visible: (s) => inTree(s) || s.openable
   },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
+  'session-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'session-rename': {
     title: (m) => m.sidebar.menu.rename,
     enabled: (s) => !s.renameBlocked,
@@ -240,92 +227,6 @@ export const epicMenuCommands = {
 
 type EpicMenuCommandId = keyof typeof epicMenuCommands
 
-/** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
-export interface PaneMenuState {
-  locked?: boolean
-  /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
-  inPane: boolean
-  /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
-  session: boolean
-  shell: boolean
-  renameBlocked: string | undefined
-  /** Beenden geht (`stopOption`, nicht in der Leseansicht). */
-  stoppable: boolean
-  stopping: boolean
-  /** Mit „Eine Session daneben öffnen“; nicht im leeren Feld. */
-  popup: boolean
-  /** Mehr als ein Feld ist offen. */
-  closable: boolean
-  /** Dieses Feld füllt gerade den ganzen Hauptbereich (app-rahmen/42). */
-  maximized: boolean
-}
-
-const inPane = (s: PaneMenuState): boolean => s.inPane
-
-/**
- * Umbenennen zuerst; dann, was jedes Feld kann; Beenden ganz am Ende. Die Tasten sind
- * die der Befehle unter „Gehe zu“: Das App-Menü übernimmt sie von hier
- * (`app-menu-commands.ts`); im ⋯-Menü stehen sie nur zur Anzeige.
- */
-export const paneMenuCommands = {
-  'pane-rename': {
-    title: (m, s) => (s.shell ? m.environment.shell.rename : m.environment.pane.rename),
-    visible: (s) => s.session || s.shell,
-    enabled: (s) => !s.renameBlocked,
-    reason: (_m, s) => s.renameBlocked,
-    section: 'session'
-  },
-  'pane-beside': {
-    title: (m) => m.environment.split.openBeside,
-    visible: (s) => s.inPane && s.popup,
-    section: 'layout'
-  },
-  'pane-split-right': {
-    title: (m) => m.environment.pane.splitRight,
-    keys: 'Mod+Shift+D',
-    visible: inPane,
-    section: 'layout'
-  },
-  'pane-split-down': {
-    title: (m) => m.environment.pane.splitDown,
-    keys: 'Mod+Shift+U',
-    visible: inPane,
-    section: 'layout'
-  },
-  // Unter 330 px steht der Knopf nicht mehr in der Kopfzeile, nur noch hier.
-  'pane-maximize': {
-    title: (m, s) => (s.maximized ? m.environment.pane.restore : m.environment.pane.maximize),
-    keys: 'Mod+Shift+M',
-    visible: (s) => s.inPane && s.closable,
-    section: 'layout'
-  },
-  'pane-close': {
-    title: (m) => m.environment.pane.close,
-    visible: (s) => s.inPane && (s.closable || s.shell),
-    enabled: (s) => !s.locked,
-    section: 'close'
-  },
-  'pane-lock': {
-    title: (m, s) => (s.locked ? m.environment.pane.unlock : m.environment.pane.lock),
-    visible: inPane,
-    section: 'close'
-  },
-  'pane-close-shell': {
-    title: (m) => m.environment.shellClose.close,
-    visible: (s) => s.inPane && s.shell,
-    enabled: (s) => !s.locked,
-    section: 'stop',
-    danger: true
-  },
-  'pane-stop': {
-    title: (m) => m.environment.sessionHeader.stop,
-    visible: (s) => s.stoppable,
-    enabled: (s) => !s.stopping,
-    section: 'stop',
-    danger: true
-  }
-} as const satisfies Group<string, PaneMenuState>
-
 type PaneMenuCommandId = keyof typeof paneMenuCommands
 
 /**
@@ -385,6 +286,7 @@ type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {
+  canMoveToSidebar?: boolean
   locked?: boolean
   /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
   ended: boolean
@@ -394,6 +296,7 @@ interface ShellMenuState {
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
   'shell-rename': { title: (m) => m.environment.shell.rename },
+  'shell-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'shell-close': { title: (m) => m.environment.shellClose.close, enabled: (s) => !s.locked }
 } as const satisfies Group<string, ShellMenuState>
 
@@ -414,6 +317,15 @@ export const boardNewMenuCommands = {
 
 export type BoardNewMenuCommandId = keyof typeof boardNewMenuCommands
 
+/** Aktionen für gespeicherte Ansichten und Vorlagen im Workspace-Menü. */
+export const workspaceMenuCommands = {
+  'workspace-edit': { title: (m) => m.workspace.edit, visible: (kind) => kind === 'preset' },
+  'workspace-rename': { title: (m) => m.workspace.rename },
+  'workspace-duplicate': { title: (m) => m.workspace.duplicate },
+  'workspace-remove': { title: (m) => m.workspace.remove, danger: true }
+} as const satisfies Group<string, 'preset' | 'view'>
+
+type WorkspaceMenuCommandId = keyof typeof workspaceMenuCommands
 /**
  * Knöpfe und Kürzel der Oberfläche; Tasten in einem Widget (Baum, Liste, Menü)
  * sind keine Befehle. `scope` sagt, wo die Taste gilt: `window` im ganzen Fenster,
@@ -421,6 +333,7 @@ export type BoardNewMenuCommandId = keyof typeof boardNewMenuCommands
  * eine Taste des Fensters für sich nehmen (Strg+F in der Feature-Übersicht).
  */
 export const uiCommands = {
+  'workspace-switcher': { title: (m) => m.workspace.switch, keys: 'Mod+Shift+L', scope: 'window' },
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
   'board-new-ticket': { title: (m) => m.workflow.board.newTicket, keys: 'N', scope: 'board' },
   'board-filter': { title: (m) => m.workflow.board.search, keys: '/', scope: 'board' },
@@ -455,6 +368,7 @@ export type CommandId =
   | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId
+  | WorkspaceMenuCommandId
   | UiCommandId
 
 export interface MenuEntry<Id extends string> {

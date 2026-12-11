@@ -3,7 +3,7 @@
  * `.scratch/app-rahmen/specs/felder.md`, „Merken je Umgebung“): der Baum der
  * Felder mit ihren Inhalten und den Anteilen der Teiler, dazu das aktive Feld
  * als Stelle in Lesereihenfolge. Ohne IDs der Felder: Die vergibt das Fenster
- * beim Laden neu. Ohne leere Felder und ohne das Vergrößern. Shells stehen
+ * beim Laden neu. Dauerhafte Plätze können leer sein. Ohne das Vergrößern. Shells stehen
  * mit der Nummer ihres Fensters darin; nach einem Neustart gibt es sie nicht mehr.
  *
  * Steht in `layouts.json` im Benutzerdatenordner (`main/windows/layout-store.ts`)
@@ -13,6 +13,7 @@
 import * as v from 'valibot'
 import { MAX_PATH, sessionId } from './values'
 import type { SessionId } from '../brands'
+import { asObject } from '../util/as-object'
 
 /**
  * Was ein gemerktes Feld zeigt; wie `Content` in `renderer/src/frame/layout.ts`.
@@ -20,19 +21,20 @@ import type { SessionId } from '../brands'
  * (terminal/48); beim Laden bleibt sie nur, wenn das Fenster sie noch hat.
  * `Id` ist gelesen die Marke `SessionId`, ungelesen ein `string` (technik/186).
  */
-export type StoredContent<Id = SessionId> =
+type StoredContent<Id = SessionId> =
   | { kind: 'file'; path: string }
   | { kind: 'session'; id: Id; reading: boolean }
   | { kind: 'shell'; shell: string }
 
 export type StoredNode<Id = SessionId> =
-  | { kind: 'pane'; content: StoredContent<Id>; locked?: true }
+  | { kind: 'pane'; content?: StoredContent<Id>; locked?: true }
   | { kind: 'split'; direction: 'row' | 'column'; children: StoredNode<Id>[]; shares: number[] }
 
 export interface StoredLayout<Id = SessionId> {
   root: StoredNode<Id>
   /** Das aktive Feld: seine Stelle unter allen Feldern, von links nach rechts, von oben nach unten. */
   active: number
+  fixed?: true
 }
 
 /**
@@ -43,8 +45,6 @@ export interface StoredLayout<Id = SessionId> {
  * jedem Teilen eine Ebene tiefer geht.
  */
 export const MAX_STORED_PANES = 256
-/** So tief verschachtelt höchstens: Mit `n` Feldern geht es nicht tiefer als `n` Ebenen. */
-const MAX_DEPTH = MAX_STORED_PANES
 /** So viele Kinder hat eine Teilung höchstens. */
 const MAX_CHILDREN = MAX_STORED_PANES
 
@@ -66,7 +66,7 @@ const share = v.pipe(v.number(), v.minValue(0), v.maxValue(100))
 
 const node: v.GenericSchema<StoredNode<string>, StoredNode> = v.lazy(() =>
   v.variant('kind', [
-    v.object({ kind: v.literal('pane'), content, locked: v.exactOptional(v.literal(true)) }),
+    v.object({ kind: v.literal('pane'), content: v.exactOptional(content), locked: v.exactOptional(v.literal(true)) }),
     v.pipe(
       v.object({
         kind: v.literal('split'),
@@ -79,23 +79,33 @@ const node: v.GenericSchema<StoredNode<string>, StoredNode> = v.lazy(() =>
   ])
 )
 
-/** Wie viele Felder der Baum hat und wie tief er ist. */
-function measure(at: StoredNode<string>, depth = 1): { panes: number; depth: number } {
-  if (at.kind === 'pane') return { panes: 1, depth }
-  return at.children.reduce(
-    (sum, child) => {
-      const one = measure(child, depth + 1)
-      return { panes: sum.panes + one.panes, depth: Math.max(sum.depth, one.depth) }
-    },
-    { panes: 0, depth }
-  )
+/** Begrenzt die Baumtiefe vor der rekursiven Prüfung. Jede gültige Teilung hat mindestens zwei Kinder. */
+function countPanes(root: unknown): number {
+  const pending = [root]
+  let panes = 0
+  while (pending.length && panes + pending.length <= MAX_STORED_PANES) {
+    const { kind, children } = asObject(pending.pop())
+    if (kind === 'pane') {
+      panes++
+      continue
+    }
+    if (kind !== 'split' || !Array.isArray(children) || children.length < 2 || children.length > MAX_CHILDREN) return 0
+    pending.push(...children)
+  }
+  return pending.length ? 0 : panes
+}
+
+function fits(value: unknown): boolean {
+  const { root, active } = asObject(value)
+  return typeof active === 'number' && active >= 0 && active < countPanes(root)
 }
 
 /** Eine gemerkte Anordnung, wie sie die Datei und der Vertrag annehmen; alles andere ist kaputt. */
 export const storedLayout: v.GenericSchema<StoredLayout<string>, StoredLayout> = v.pipe(
-  v.object({ root: node, active: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_STORED_PANES - 1)) }),
-  v.check((layout) => {
-    const { panes, depth } = measure(layout.root)
-    return panes <= MAX_STORED_PANES && depth <= MAX_DEPTH && layout.active < panes
+  v.custom<StoredLayout<string>>(fits),
+  v.object({
+    root: node,
+    active: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_STORED_PANES - 1)),
+    fixed: v.exactOptional(v.literal(true))
   })
 )

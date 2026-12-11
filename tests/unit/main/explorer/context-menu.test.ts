@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { explorer } from '@src/shared/contract/explorer'
 import { showEntryMenu } from '@src/main/explorer/context-menu'
+import type { EntryMenuOffer } from '@src/shared/entry-menu-commands'
 import type { SystemHost } from '@src/main/host'
 import type { EntryKind, EnvironmentFiles, Resolved } from '@src/main/ports/environment-files'
 import type { Page } from '@src/main/ports/page'
@@ -22,7 +23,7 @@ const files = {
 const offer = { canInsert: false, canOpenBeside: true, inPane: false, newSession: false, newSessionFiles: 1 }
 
 /** Zeigt das Menü, wählt `choose` (wenn es dasteht) und nennt die Kennungen und was die Seite bekam. */
-async function menuFor(entry: string, choose?: string) {
+async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOffer['paneLayout']) {
   const page = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
   let ids: string[] = []
   const menus: Pick<MenuHost, 'popup'> = {
@@ -32,7 +33,7 @@ async function menuFor(entry: string, choose?: string) {
     }
   }
   const parts = { files, host: 'win32' as const, system: {} as SystemHost, menus, claudeReady: () => false }
-  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), offer, page)
+  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), { ...offer, paneLayout }, page)
   await new Promise((resolve) => setTimeout(resolve, 0))
   return { ids, sent: vi.mocked(page.send).mock.calls }
 }
@@ -48,5 +49,21 @@ describe('Rechtsklick-Menü im Explorer: „Terminal hier öffnen“ (terminal/4
     const { ids } = await menuFor('a.md')
     expect(ids).not.toContain('entry-terminal-here')
     expect(ids).toContain('entry-copy-path')
+    expect(ids).not.toContain('entry-move-pane')
+    expect(ids).not.toContain('entry-balance-panes')
+  })
+})
+
+describe('Feldaktionen im Dateikopf (app-rahmen/45)', () => {
+  it('schickt die Verschiebeaktion mit dem Dateipfad an die Oberfläche', async () => {
+    const { ids, sent } = await menuFor('a.md', 'entry-move-pane', 'free')
+    expect(ids).toContain('entry-balance-panes')
+    expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'move' }]])
+  })
+
+  it('bietet bei festen Plätzen nur die gleichmäßige Verteilung an', async () => {
+    const { ids, sent } = await menuFor('a.md', 'entry-balance-panes', 'fixed')
+    expect(ids).not.toContain('entry-move-pane')
+    expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'balance' }]])
   })
 })

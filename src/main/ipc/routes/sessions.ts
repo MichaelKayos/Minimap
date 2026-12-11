@@ -2,6 +2,7 @@
 import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
 import { timeOperation } from '../../../shared/util/timing'
+import { messages } from '../../../shared/i18n/current'
 import {
   archiveSession,
   type ArchiveDependencies,
@@ -40,7 +41,8 @@ export interface SessionsDependencies {
     | 'sessionHistory'
     | 'sessionOverviews'
     | 'sessionInEnvironment'
-  >
+  > &
+    Partial<Pick<Sessions, 'isInboxSession'>>
   registry: Pick<WindowRegistry, 'environmentOf'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
@@ -58,6 +60,8 @@ async function resumeFrom(
 ): Promise<ResumeSessionResult> {
   const scope = scopes.scopeOf(asking)
   const path = registry.environmentOf(asking)?.path
+  if (list.isInboxSession && (await list.isInboxSession(sessionId)))
+    return { outcome: 'failed', failure: { kind: 'gone', message: messages().failures.resume.noHistory } }
   const owner = terminals.terminalOwner(sessionId)
   const allowedElsewhere =
     owner !== undefined &&
@@ -105,11 +109,12 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     answerStop: ({ requestId, confirmed }, sender) =>
       dependencies.quit.stopAnswerReceived(requestId, confirmed, sender),
     stop: ({ sessionId, title, requestId }, sender) =>
-      timeOperation('sessions:stop', () =>
-        dependencies.quit.stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
+      timeOperation('sessions:stop', async () => {
+        if (await list.isInboxSession?.(sessionId)) return { ok: true as const, stopped: false }
+        return dependencies.quit.stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
           reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
         )
-      ),
+      }),
     rename: ({ sessionId, name }, sender) =>
       renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name),
     archive: (sessionId, sender) => archiveSession(dependencies.archive, environmentPathOf(sender), sessionId),

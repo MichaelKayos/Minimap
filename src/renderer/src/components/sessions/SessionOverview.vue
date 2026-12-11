@@ -10,6 +10,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
+import InboxAttentionLinks from '../agent-inbox/InboxAttentionLinks.vue'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { useMessages } from '../../composables/use-i18n'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -32,6 +33,7 @@ import SessionTile from './SessionTile.vue'
 import SessionOverviewTable from './SessionOverviewTable.vue'
 import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
+import WorktreeDetails from './WorktreeDetails.vue'
 import WorktreeEnded from './WorktreeEnded.vue'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -230,6 +232,7 @@ defineExpose({
       @toggle="toggleFilter"
       @show-all="showAll"
     />
+    <InboxAttentionLinks v-if="!worktreeShown && (!statusFilter || statusFilter === 'needs-you')" />
     <div class="raster" :class="{ empty: rasterEmpty, 'table-mode': tableMode }" @keydown="moveInRaster">
       <NewSessionCard :worktree="newSessionWorktree" :compact="tableMode" />
       <RasterNotice :empty="noticeEmpty" />
@@ -261,6 +264,12 @@ defineExpose({
       v-if="tableMode && visibleShells.length"
       :terminals="visibleShells"
       @focus-layout="focusLayout"
+    />
+    <WorktreeDetails
+      v-if="worktreeShown"
+      :path="worktreeShown.path"
+      :environment-path="environmentPath"
+      :hidden="hidden"
     />
     <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>
@@ -302,7 +311,8 @@ defineExpose({
 .raster {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr));
-  grid-auto-rows: minmax(240px, auto);
+  /* Alle Zeilen so hoch wie die höchste Kachel: Die Karte „Neue Session“ gibt die erste vor, die anderen folgen. */
+  grid-auto-rows: minmax(240px, 1fr);
   align-content: start;
   gap: 14px;
   padding-bottom: 36px;

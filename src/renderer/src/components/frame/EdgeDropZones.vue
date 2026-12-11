@@ -4,18 +4,19 @@
  * Seiten ein Streifen von 28 px, der den Randzonen der Felder vorgeht; in einer
  * Ecke gilt der nähere Rand (`edgeAt`). Loslassen links oder rechts öffnet den
  * Inhalt als Spalte über die ganze Höhe, oben oder unten als Zeile über die
- * ganze Breite. Gibt es schon Spalten bzw. Zeilen, bekommt der Neue einen
- * gleichen Anteil (`insertRoot`), sonst die Hälfte; so zeigt es die Vorschau.
+ * ganze Breite. Auf dieser Fläche liegt auch die Vorschau für die Randzonen
+ * einzelner Felder, weil deren neuer Platz über das bisherige Feld hinausgehen kann.
  */
 import { computed, useTemplateRef } from 'vue'
 import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
-import { rootShare, type Edge } from '../../frame/layout'
-import { boxStyle, EDGE_BAND, edgeAt, partAt } from '../../sessions/split-view'
+import type { Edge } from '../../frame/layout'
+import { boxStyle, EDGE_BAND, edgeAt } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import DropPreview from './DropPreview.vue'
 
+const props = defineProps<{ scroll?: { x: number; y: number } | undefined }>()
 const drag = useDragStore()
 const mainView = useViewStore()
 const t = useMessages()
@@ -24,13 +25,19 @@ const edges: Edge[] = ['left', 'right', 'top', 'bottom']
 
 const hovered = computed(() => (mainView.hovering?.pane === 'root' ? mainView.hovering.edge : undefined))
 
-/** Wo die Vorschau liegt: der Anteil, den das neue Feld am äußeren Rand bekäme. */
+/** Zeichnet den geplanten Platz in der sichtbaren Anordnung. */
 const preview = computed(() => {
-  const edge = hovered.value
-  const box = layer.value
-  if (!edge || !box || !mainView.layout) return undefined
-  const whole = { x: 0, y: 0, width: box.clientWidth, height: box.clientHeight }
-  return { edge, style: boxStyle(partAt(whole, edge, rootShare(mainView.layout, edge))) }
+  const target = mainView.hovering
+  const box = target && drag.edgePreview(target)
+  if (!target || !box) return undefined
+  const outer = target.pane === 'root'
+  return {
+    pane: target.pane,
+    className: outer ? 'edge-target' : 'zone-target',
+    key: outer ? 'outer-' + target.edge : target.edge,
+    label: (outer ? t.value.environment.split.outer : t.value.environment.split.zone)[target.edge],
+    style: boxStyle({ ...box, x: box.x - (props.scroll?.x ?? 0), y: box.y - (props.scroll?.y ?? 0) })
+  }
 })
 
 /** Der Rand unter dem Zeiger; in einer Ecke der nähere. */
@@ -47,7 +54,8 @@ function over(event: DragEvent): void {
   const edge = edgeOf(event)
   if (!edge) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect = drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
+  event.dataTransfer!.dropEffect =
+    drag.fromSidebar || drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
   if (hovered.value !== edge) drag.hoverEdge({ pane: 'root', edge })
 }
 
@@ -84,10 +92,11 @@ function dropped(event: DragEvent): void {
     ></div>
     <DropPreview
       v-if="preview"
-      class="edge-target"
-      :data-target="`outer-${preview.edge}`"
+      :class="preview.className"
+      :data-target="preview.key"
+      :data-preview-pane="preview.pane"
       :style="preview.style"
-      :label="t.environment.split.outer[preview.edge]"
+      :label="preview.label"
     />
   </div>
 </template>
@@ -97,6 +106,7 @@ function dropped(event: DragEvent): void {
   position: absolute;
   inset: 0;
   z-index: 25;
+  overflow: hidden;
   pointer-events: none;
 }
 

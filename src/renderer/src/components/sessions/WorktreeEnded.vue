@@ -8,6 +8,7 @@
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
+import './worktree-details.css'
 
 defineProps<{ sessions: Session[] }>()
 const emit = defineEmits<{ open: [session: Session] }>()
@@ -40,13 +41,6 @@ const t = useMessages()
   box-sizing: border-box;
   width: 100%;
   padding: 0 var(--overview-padding) 36px;
-}
-
-h2 {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
 }
 
 ul {

@@ -27,6 +27,7 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   quit: { quitAnswerReceived: vi.fn() },
   language: { chosenLanguage: vi.fn() },
   layouts: { remembered: vi.fn(), writer: vi.fn() },
+  workspaceLibrary: { read: vi.fn(), change: vi.fn() },
   files: { kind: vi.fn() },
   log,
   startReport: { rendered: vi.fn() }
@@ -45,6 +46,29 @@ function openRoute(): (url: string, sender: WebContents) => void {
   const route = routes({ showStartPage: vi.fn(), showMenu: vi.fn() })
   return (url, sender) => route.send(app.openExternal, { url }, sender)
 }
+
+it('liest und ändert die Workspace-Bibliothek nur für die Umgebung des Absenders', async () => {
+  const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  const route = routeHarness<WebContents>((router) => routeApp(router, deps))
+  const sender = page()
+  const edit = { kind: 'activate', id: null } as const
+  await expect(route.call(app.workspaceLibrary, undefined, sender)).resolves.toEqual({
+    ok: false,
+    reason: 'no-environment'
+  })
+  await expect(route.call(app.changeWorkspace, edit, sender)).resolves.toEqual({ ok: false, reason: 'no-environment' })
+  expect(deps.workspaceLibrary.change).not.toHaveBeenCalled()
+
+  const path = absolutePath('/nordlicht')
+  vi.mocked(deps.registry.environmentOf).mockReturnValue({ path, name: 'Nordlicht' })
+  const ready = { ok: true as const, library: { presets: [], views: [], draft: null, active: null } }
+  vi.mocked(deps.workspaceLibrary.read).mockReturnValue(ready)
+  vi.mocked(deps.workspaceLibrary.change).mockReturnValue({ ok: true })
+  await expect(route.call(app.workspaceLibrary, undefined, sender)).resolves.toEqual(ready)
+  await expect(route.call(app.changeWorkspace, edit, sender)).resolves.toEqual({ ok: true })
+  expect(deps.workspaceLibrary.read).toHaveBeenCalledWith(path)
+  expect(deps.workspaceLibrary.change).toHaveBeenCalledWith(path, edit)
+})
 
 beforeEach(() => {
   vi.clearAllMocks()

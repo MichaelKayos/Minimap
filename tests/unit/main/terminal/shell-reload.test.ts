@@ -11,7 +11,7 @@ function harness() {
   const ptys = fakePtyPort()
   const command = { file: '/bin/zsh', args: [], env: {}, name: 'zsh' }
   const terminals = createTerminals({
-    platform: { claudeTerminal: () => ({ ...command, startMarker: null }) },
+    attachSession: () => ({ ...command, startMarker: null }),
     pty: ptys.port,
     log: { info: vi.fn() },
     scopeOf: scopes.scopeOf

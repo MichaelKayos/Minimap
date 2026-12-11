@@ -73,7 +73,12 @@ export const files = {
     missing: 'Diese Datei gibt es nicht (mehr).',
     outside: 'Der Verweis führt zu einem Ziel außerhalb des Ordners.',
     unreadable: 'Die Datei ließ sich nicht lesen.',
-    imageBroken: 'Das Bild ließ sich nicht anzeigen.'
+    imageBroken: 'Das Bild ließ sich nicht anzeigen.',
+    frameTitle: (name: string) => `Gerenderte Seite ${name}`,
+    htmlTooLarge: (size: string) => `Die Datei ist größer als ${size}.`,
+    linkRequest: (address: string) => `Die Seite möchte ${address} öffnen.`,
+    openInBrowser: 'Im Browser öffnen',
+    dismissLink: 'Schließen'
   },
   /** Die Canvas-Ansicht (`components/canvas`). */
   canvas: {
@@ -232,12 +237,10 @@ export const files = {
     /** Was die App hier kann, solange die Session woanders läuft. */
     readOnly: 'Du liest mit, schreiben geht nur dort.',
     howTakeOver: 'Wie übernehmen?',
-    whyNoTakeOver: 'Warum nicht übernehmen?',
     /** Um `<code>/bg</code>` herum. */
     takeOverBefore: 'Tippe im Terminal',
     takeOverAfter:
       'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
-    hostAppOnly: 'Übernehmen geht nur aus einem Terminal. Fortsetzen kannst du sie hier, sobald sie beendet ist.',
     /** Nach `<code>/bg</code>` im Knopf. */
     copy: 'kopieren',
     copied: 'Kopiert. Füge es im Terminal ein.',

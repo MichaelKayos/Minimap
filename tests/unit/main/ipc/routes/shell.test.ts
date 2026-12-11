@@ -88,7 +88,7 @@ it.each(['Fristablauf', 'Ende mit Code 0'])('öffnet nach %s aus einer alten Lis
   const ptys = fakePtyPort()
   const scopes = createWindowScopes(vi.fn())
   const terminals = createTerminals({
-    platform: { claudeTerminal: () => ({ ...command, startMarker: null }) },
+    attachSession: () => ({ ...command, startMarker: null }),
     pty: ptys.port,
     log: { info: vi.fn() },
     scopeOf: scopes.scopeOf

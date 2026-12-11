@@ -217,6 +217,21 @@ describe('Texte der Rückfragen mit Terminals (terminal/44)', () => {
     expect(text.stop).toBeTruthy()
   })
 
+  it('nennt Inbox-Turns allein oder zusätzlich zu Sessions und Terminals', () => {
+    useLanguage('de')
+    expect(questionText(0, 0, 1)).toEqual({
+      message: '1 Inbox-Turn wird beendet. Minimap beenden?',
+      keep: 'Minimap beenden',
+      cancel: 'Abbrechen',
+      focusCancel: true
+    })
+    expect(questionText(2, 1, 3)).toMatchObject({
+      message: 'Minimap beenden? 2 Sessions arbeiten noch. 1 Terminal wird geschlossen. 3 Inbox-Turns werden beendet.',
+      stop: '2 laufende beenden',
+      focusCancel: true
+    })
+  })
+
   it('ohne Terminals genau wie vor terminal/44', () => {
     expect(questionText(2, 0)).toEqual({
       message: 'Minimap beenden? 2 Sessions arbeiten noch.',

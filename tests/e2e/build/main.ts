@@ -4,12 +4,18 @@
 import './profile'
 import { compose } from '../../../src/main/app/compose'
 import { hostParts, hostShell } from '../../../src/main/app/host-parts'
-import { platform } from '../../fakes/platform'
+import { fakeAutopilotQuestionRuns } from '../../fakes/autopilot-questions'
+import { fixtureRoot, platform } from '../../fakes/platform'
 import { replaceableSystemHost } from '../../fakes/system-host'
 
 const parts = hostParts(platform)
 const files = { ...parts.files }
 compose(
-  { ...parts, files, logged: (log) => ({ ...parts.logged(log), ...replaceableSystemHost(log, files) }) },
+  {
+    ...parts,
+    files,
+    autopilotQuestions: fakeAutopilotQuestionRuns(fixtureRoot),
+    logged: (log) => ({ ...parts.logged(log), ...replaceableSystemHost(log, files) })
+  },
   hostShell
 )

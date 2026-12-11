@@ -8,6 +8,7 @@ import { useViewStore } from '@src/renderer/src/stores/view'
 import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
 import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
 import { sid } from '@tests/fakes/session-id'
+import { arrange, boxStyle } from '@src/renderer/src/sessions/split-view'
 
 function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   const pinia = createPinia()
@@ -83,18 +84,9 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     expect(hoverEdge).not.toHaveBeenCalled()
   })
 
-  it('zeigt die Vorschau an der Seite, über der etwas schwebt, und gibt sie beim Verlassen frei', async () => {
+  it('gibt die Randzone nur beim Verlassen derselben Kante frei', () => {
     const { wrapper, mainView, hoverEdge } = mountZones(PaneDropZones)
-    mainView.hover({ pane: 'p1', edge: 'bottom' })
-    await wrapper.vm.$nextTick()
-    expect(wrapper.get('.zone-target').attributes('data-target')).toBe('bottom')
-    expect(wrapper.get('.zone-target').text()).toBe('Unten öffnen')
-    mainView.hover({ pane: 'p2', edge: 'left' })
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('.zone-target').exists()).toBe(false)
     mainView.hover({ pane: 'p1', edge: 'left' })
-    await wrapper.vm.$nextTick()
-
     drag('dragleave', wrapper.get('.zone.right').element, fileData())
     expect(hoverEdge).not.toHaveBeenCalled()
     drag('dragleave', wrapper.get('.zone.left').element, fileData())
@@ -140,8 +132,7 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
       bottom: 600,
       toJSON: () => ({})
     })
-    Object.defineProperty(layer, 'clientWidth', { value: 1000 })
-    Object.defineProperty(layer, 'clientHeight', { value: 600 })
+    mounted.mainView.measured({ width: 1000, height: 600 })
     return mounted
   }
 
@@ -177,9 +168,63 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
     const { wrapper, mainView } = sized()
     void mainView.navigate({ type: 'split', edge: 'right' })
     void mainView.navigate({ type: 'split', edge: 'right' })
+    mainView.balancePanes()
     mainView.hover({ pane: 'root', edge: 'left' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 250px')
+  })
+
+  it('zeigt ein verschobenes Feld am gleichgerichteten Außenrand nach dem Entfernen seines alten Platzes', async () => {
+    const { wrapper, mainView, dragStore } = sized()
+    void mainView.navigate({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
+    vi.useFakeTimers()
+    try {
+      dragStore.fileDragStarted('a.md')
+      vi.runOnlyPendingTimers()
+      mainView.hover({ pane: 'root', edge: 'right' })
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 304px')
+      expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3'])
+      await mainView.navigate({ type: 'move', pane: 'p1', target: 'root', edge: 'right' })
+      const committed = arrange(mainView.layout!.root, { width: 1000, height: 600 }).panes.get('p1')
+      expect(committed?.width).toBe(304)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zeichnet auch am Feldrand den Platz nach der Mindestgröße der Nachbarn', async () => {
+    const { wrapper, mainView } = sized()
+    mainView.measured({ width: 760, height: 600 })
+    void mainView.navigate({ type: 'split', edge: 'right' })
+    mainView.moveDivider([], 0, 20, () => 0)
+    mainView.hover({ pane: 'p1', edge: 'right' })
+    await wrapper.vm.$nextTick()
+    const preview = wrapper.get('.zone-target')
+    expect(preview.attributes('style')).toContain('left: 240px')
+    expect(preview.attributes('style')).toContain('width: 240px')
+  })
+
+  it('verwendet beim Detail die Geometrie nach der Rückkehr in den Workspace', async () => {
+    const { wrapper, mainView, dragStore } = sized()
+    await mainView.showDetail({ kind: 'file', path: 'detail.md' })
+    const target = { pane: mainView.activePane!, edge: 'bottom' } as const
+    vi.useFakeTimers()
+    try {
+      dragStore.fileDragStarted('notiz.md')
+      vi.runOnlyPendingTimers()
+      mainView.hover(target)
+      await wrapper.vm.$nextTick()
+      const preview = wrapper.get('.zone-target')
+      const committedPane = mainView.splitAt(target, { kind: 'file', path: 'notiz.md' })
+      const committed = arrange(mainView.layout!.root, { width: 1000, height: 600 }).panes.get(committedPane!)!
+      for (const [property, value] of Object.entries(boxStyle(committed))) {
+        expect(preview.attributes('style')).toContain(property + ': ' + value)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('beim Loslassen öffnet sich der Inhalt am äußeren Rand', () => {

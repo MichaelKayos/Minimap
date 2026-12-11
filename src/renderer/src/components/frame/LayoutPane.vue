@@ -12,6 +12,7 @@ import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
 import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
+import { paneElementId } from '../../frame/pane-element'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -25,6 +26,7 @@ import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
+const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 
 const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
@@ -106,6 +108,7 @@ function typeAhead(event: KeyboardEvent): void {
     :inert="covered"
     :style="box && boxStyle(box)"
     :tabindex="box ? undefined : -1"
+    :id="paneElementId(pane.id)"
     :data-pane="pane.id"
     @pointerdown.capture="activate"
     @focusin="activate"
@@ -154,8 +157,13 @@ function typeAhead(event: KeyboardEvent): void {
       :active="hasKeys"
       @back="emit('back')"
     />
-    <EmptyPane v-else :pane="pane.id" :class="{ current }" />
+    <EmptyPane v-else :pane="pane.id" :unresolved="pane.unresolved" :class="{ current }" />
     <PaneDropZones v-if="drag.zonesShown && drag.draggedPane !== pane.id" :pane="pane.id" />
+    <EmptyDropZone
+      v-if="drag.centerShown && !pane.content && !pane.locked"
+      :pane="pane.id"
+      :fixed="!!mainView.arrangement?.fixed"
+    />
   </section>
 </template>
 

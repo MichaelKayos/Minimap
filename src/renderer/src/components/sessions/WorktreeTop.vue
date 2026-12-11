@@ -2,7 +2,8 @@
 /**
  * Der Kopf über dem Raster in der Ansicht eines Worktrees (worktree-management/09,
  * Q28, wie im Clickdummy): der Name, darunter Zustand · Besitzer · `Branch ← Basis`,
- * die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
+ * darunter Commit, Zeit, Abstand zur Basis und Ordner (WorktreeFacts.vue,
+ * worktree-management/16), die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
  * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
  * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
  * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
@@ -18,6 +19,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore } from '../../stores/worktrees'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
+import WorktreeFacts from './WorktreeFacts.vue'
 import WorktreeMeta from './WorktreeMeta.vue'
 
 const props = defineProps<{
@@ -63,7 +65,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 <template>
   <div class="top raster-top worktree-top">
     <div class="overview-title">
-      <h1 ref="heading" tabindex="-1" class="page-title">
+      <h1 ref="heading" tabindex="-1" class="page-title inline-content">
         <AppIcon :name="path === null ? 'folder' : 'branch'" />
         <bdi class="truncate">{{ name }}</bdi>
       </h1>
@@ -94,6 +96,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
       </div>
     </div>
     <WorktreeMeta :worktree="worktree" :branch="branch" />
+    <WorktreeFacts :path="path" :folder="folder" />
     <StatusCounts
       v-if="showCounts"
       :counts="counts"
@@ -107,13 +110,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 <style scoped>
 .overview-title {
   margin-bottom: 8px;
-}
-
-.overview-title h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
 }
 
 .overview-title h1 svg {

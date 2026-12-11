@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
+import { claudeProvider } from '@src/main/adapters/claude-provider'
 import type { AppParts } from '@src/main/app/compose'
 import type { ScopeOf } from '@src/main/page/window-scope'
 import type { MenuParts } from '@src/main/menu/menu'
@@ -14,7 +15,7 @@ import type { Diagnostics } from '@src/main/ports/diagnostics'
 import type { MenuHost } from '@src/main/ports/menu-host'
 import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
-import type { ClaudeData } from '@src/main/ports/claude-data'
+import { fakeClaudeData } from '@tests/fakes/claude-data'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '@src/main/ports/git-files'
 import { fakeGitCli } from '@tests/fakes/git-cli'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
@@ -127,6 +128,7 @@ export function fakeShell({
   const listeners = new Map<string, unknown>()
   const events = new Map<keyof AppShellEvents, Set<Listener>>()
   const permissions = { active: 0, allows: undefined as ((permission: string) => boolean) | undefined }
+  const schemes = new Set<string>()
   let isReady = false
   const shell = {
     setAppUserModelId: vi.fn(() => void order.push('hülle.appId')),
@@ -170,6 +172,12 @@ export function fakeShell({
       events.set(event, set.add(listener))
       return { dispose: () => void set.delete(listener) }
     },
+    handleScheme: vi.fn((scheme: string) => {
+      order.push(`hülle.schema:${scheme}`)
+      schemes.add(scheme)
+      return { dispose: () => void schemes.delete(scheme) }
+    }),
+    frameOf: () => null,
     useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
     workAreas: () => [{ x: 0, y: 0, width: 1920, height: 1040 }],
     preferredLanguages: vi.fn(() => {
@@ -182,11 +190,12 @@ export function fakeShell({
   /** Löst ein Ereignis aus, wie die Hülle es täte. */
   const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
     (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und das Menü. */
+  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte, Schemata und das Menü. */
   const registered = () => ({
     ipc: handlers.size + listeners.size,
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
     permissions: permissions.active,
+    schemes: [...schemes],
     menus: host.menus
   })
   /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
@@ -219,22 +228,28 @@ function platformFor(id: PlatformId): HostPlatform {
 export function parts(id: PlatformId = 'linux') {
   const system = fakeSystemHost()
   const pty = fakePty()
+  const platform = platformFor(id)
+  const { data } = fakeClaudeData()
   return {
     system,
     pty: vi.fn(() => pty),
-    platform: platformFor(id),
+    platform,
     files: memoryFiles({}),
+    inboxJournal: () => async () => ({ reason: 'unavailable' }),
     watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),
     setupShell: fakeSetupShell(),
-    cli: fakeCli(),
     appData: createAppData,
     windows: fakeWindows,
     menus: fakeMenus(),
     menu: fakeMenu,
     diagnostics: fakeDiagnostics,
-    logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
+    logged: vi.fn(() => ({
+      agentProvider: claudeProvider(platform, fakeCli(), data),
+      sessionPreferences: data,
+      ...system
+    }))
   } satisfies AppParts & { system: unknown }
 }
 

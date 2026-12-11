@@ -24,6 +24,12 @@ export const dialogs = {
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
   },
   quit: {
+    inboxClosing: (count: number) =>
+      count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
+    inboxQuit: (count: number) =>
+      count === 1
+        ? '1 Inbox-Turn wird beendet. Minimap beenden?'
+        : `${count} Inbox-Turns werden beendet. Minimap beenden?`,
     stillRunning: (count: number) =>
       count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
     stillRunningDetail:

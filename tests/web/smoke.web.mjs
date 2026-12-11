@@ -48,7 +48,7 @@ test('Alle Sessions wechselt zwischen Karten und Tabelle mit demselben Statusfil
   const tableButton = page.getByRole('button', { name: 'Tabelle', exact: true })
   await expect(cards).toHaveAttribute('aria-pressed', 'true')
 
-  const running = page.getByRole('button', { name: /1 läuft/ })
+  const running = page.getByRole('button', { name: /3 laufen/ })
   await running.click()
   await tableButton.press('Enter')
   await expect(tableButton).toHaveAttribute('aria-pressed', 'true')

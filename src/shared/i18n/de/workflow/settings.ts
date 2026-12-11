@@ -127,6 +127,8 @@ export const settings = {
       /** Zugänglicher Name des Knopfs an Karte und Zeile. */
       startTicket: (name: string, id: string) => `${name}: Session für ${id} starten`,
       choose: 'Vorlage wählen …',
+      /** Der Knopf an der Karte „Neue Session“, neben „Mit Optionen“. */
+      withTemplate: 'Mit Vorlage',
       /** Worum es geht, unter dem Titel. */
       forTicket: (id: string, title: string) => `Für ${id} ${title}`,
       forFeature: (name: string) => `Im Feature „${name}“`,

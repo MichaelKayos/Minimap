@@ -133,6 +133,31 @@ export const environment: EnvironmentMessages = {
     removed: 'Worktree removed',
     view: {
       ended: (count) => `${count} ended`
+    },
+    details: {
+      reading: 'Reading …',
+      failed: { unknown: 'Unknown worktree', git: 'Git unreadable' },
+      unreadable: 'unreadable',
+      commits: 'Commits',
+      files: 'Changed files',
+      uncommitted: 'Uncommitted changes',
+      noCommits: 'No commits',
+      noChanges: 'No changes',
+      more: (count) => `and ${count} more`,
+      changes: {
+        added: 'added',
+        modified: 'modified',
+        deleted: 'deleted',
+        renamed: 'renamed',
+        untracked: 'untracked',
+        conflict: 'conflict'
+      },
+      staging: { staged: 'staged', partly: 'partly staged' },
+      binary: 'binary',
+      lines: (added, deleted) => `${added} added, ${deleted} removed`,
+      behind: (count) => (count === 1 ? '1 commit behind' : `${count} commits behind`),
+      locked: 'locked',
+      openFailed: 'The file could not be opened.'
     }
   },
   tile: {
@@ -205,10 +230,29 @@ export const environment: EnvironmentMessages = {
     }
   },
   pane: {
+    balance: 'Distribute panes evenly',
+    move: {
+      action: 'Move pane …',
+      title: 'Move pane',
+      submit: 'Move',
+      target: 'Target',
+      position: 'Position',
+      outer: 'Workspace edge',
+      field: (number: number) => `Pane ${number}`,
+      edges: { left: 'Left', right: 'Right', top: 'Top', bottom: 'Bottom' }
+    },
     empty: 'Empty pane',
     emptyFacts: 'Choose a session or file',
     emptyQuestion: 'What should go here?',
+    unavailableFile: (path: string) => path + ' · unavailable',
+    unavailableSession: 'Saved session unavailable',
+    unavailableTerminal: 'Saved terminal unavailable',
     chooseSession: 'Choose session or terminal',
+    chooseOnlySession: 'Choose session',
+    chooseTerminal: 'Choose terminal',
+    fill: 'Fill slot',
+    clear: 'Clear slot',
+    free: 'Continue with a free layout',
     newSession: 'New session',
     chooseFile: 'Choose file',
     starting: 'Starting a new session …',
@@ -228,6 +272,18 @@ export const environment: EnvironmentMessages = {
     maximize: 'Maximize',
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'
+  },
+  capacity: {
+    full: 'Workspace is full',
+    scarce: 'Not enough free panes',
+    occupied: (used: number, total: number) => `${used} of ${total} panes occupied`,
+    replace: 'Replace a pane',
+    keep: 'Keep fixed layout',
+    add: (count: number) => (count === 1 ? 'Add pane' : `Add ${count} panes`),
+    expand: 'Convert to a free layout',
+    field: 'Pane',
+    choose: 'Choose pane',
+    namedField: (index: number, title: string) => `Pane ${index} · ${title}`
   },
   /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
   shell: {

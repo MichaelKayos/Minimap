@@ -204,8 +204,9 @@ nordlicht(({ openProject }) => {
       expect(isHalf(now.fields[0], now.content, 'left')).toBe(true)
       await backToGrid()
 
-      // Die Kachel bringt die Anordnung zurück, ihr Feld wird aktiv (app-rahmen/43); die Datei geht mit ✕.
-      await tileOf(sessionTitles.finished).click()
+      // „Workspace öffnen“ bringt die Anordnung zurück, das Feld der Session bleibt aktiv (app-rahmen/43);
+      // die Datei geht mit ✕. Die Kachel zeigte die Session allein in der Detailansicht.
+      await find('button.open-layout').click()
       await expect(find('.pane:not(.preview) .host')).toBeVisible()
       await expect(fields()).toHaveCount(2)
       await expect(fields().nth(0)).toHaveClass(/\bactive\b/)

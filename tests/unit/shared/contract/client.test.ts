@@ -269,11 +269,13 @@ describe('createApi', () => {
       'onWorktreeSupport',
       'onWorktrees',
       'openFolder',
+      'openWorktreeFile',
       'removeEntries',
       'removeEntriesPreview',
       'watchBranch',
       'watchCheckout',
-      'watchWorktrees'
+      'watchWorktrees',
+      'worktreeDetails'
     ])
   })
 

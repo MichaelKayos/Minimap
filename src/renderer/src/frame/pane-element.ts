@@ -1,5 +1,7 @@
 import type { PaneId } from '../../../shared/pane'
 
+export const paneElementId = (pane: PaneId): string => 'workspace-pane-' + pane
+
 /** Das Feld `pane` im DOM; mit `inside` sein Terminal oder seine Vorschau, die die Tastatur nehmen. */
 export function activePaneElement(
   pane: PaneId | undefined,

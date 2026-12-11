@@ -48,7 +48,12 @@ export function world() {
     claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
   }
   // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
-  const terminals = createTerminals({ platform, pty: ptys.port, log, scopeOf: scopes.scopeOf })
+  const terminals = createTerminals({
+    attachSession: (id) => platform.claudeTerminal(['attach', id]),
+    pty: ptys.port,
+    log,
+    scopeOf: scopes.scopeOf
+  })
   const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, scopes, terminals, log }
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 

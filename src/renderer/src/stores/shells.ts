@@ -158,6 +158,7 @@ export const useShellsStore = defineStore('shells', () => {
    * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
    */
   function openNew(startIn?: string): void {
+    if (view.arrangement?.fixed) return void openFixed(undefined, startIn)
     void view.open({ kind: 'shell', shell: create(startIn) })
   }
 
@@ -174,13 +175,21 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
+    if (view.arrangement?.fixed) return void openFixed(target)
     view.splitAt(target, { kind: 'shell', shell: create() })
   }
 
+  async function openFixed(target?: DropTarget, startIn?: string): Promise<void> {
+    const owner = view.restorations
+    const label = m().environment.shell.newTerminal
+    const pane = await view.placeFixed({ label, ...(target && { target }) })
+    if (pane !== undefined && owner === view.restorations) openInto(pane, startIn)
+  }
+
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
-  function openInto(pane: PaneId): void {
-    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
-    view.activate(pane)
+  function openInto(pane: PaneId, startIn?: string): void {
+    if (!view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
+    void view.fillPane(pane, { kind: 'shell', shell: create(startIn) })
   }
 
   /** Ein Klick auf die Kachel zeigt die Shell in der Detailansicht. */
@@ -225,7 +234,8 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function remove(id: string): void {
     const pane = paneOf(id)
-    if (pane !== undefined) void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    if (pane !== undefined && !view.keepMissing([pane]))
+      void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
     view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
     sentNumbers.delete(id)
@@ -396,6 +406,7 @@ export const useShellsStore = defineStore('shells', () => {
     folderOf,
     retitled,
     restore,
+    create,
     openNew,
     openAt,
     follow,

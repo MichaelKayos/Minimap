@@ -103,7 +103,9 @@ describe('watchWorktrees', () => {
         base: 'main',
         owner: { kind: 'ticket', feature: 'board', number: '12' },
         state: { kind: 'dirty' },
-        since: SEEN
+        since: SEEN,
+        // Der Commit kommt mit: Ein neuer Commit ist eine neue Meldung (worktree-management/16).
+        head: 'b'.repeat(40)
       },
       {
         path: '/repo.worktrees/idle',
@@ -111,7 +113,8 @@ describe('watchWorktrees', () => {
         base: 'main',
         owner: { kind: 'none' },
         state: { kind: 'clean' },
-        since: SEEN
+        since: SEEN,
+        head: MAIN_HEAD
       },
       {
         path: '/repo.worktrees/gone',
@@ -119,7 +122,8 @@ describe('watchWorktrees', () => {
         base: 'main',
         owner: { kind: 'feature', feature: 'gone' },
         state: { kind: 'missing' },
-        since: SEEN
+        since: SEEN,
+        head: MAIN_HEAD
       }
     ])
     // Kein git im fehlenden Ordner.

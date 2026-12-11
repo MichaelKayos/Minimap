@@ -77,6 +77,7 @@ export const explorer = {
       insertTitle: v.optional(v.pipe(v.string(), v.maxLength(MAX_INSERT_TITLE))),
       canOpenBeside: v.boolean(),
       paneLocked: v.optional(v.boolean()),
+      paneLayout: v.optional(v.picklist(['fixed', 'free'])),
       inPane: v.optional(v.boolean()),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
@@ -87,6 +88,10 @@ export const explorer = {
   /** „Feld aktivieren“: Die Datei steht schon in einem Feld (`inPane`). */
   activateChosen: event('explorer.activate-chosen', v.string()),
   paneLockChosen: event('explorer.pane-lock-chosen', v.string()),
+  paneLayoutChosen: event(
+    'explorer.pane-layout-chosen',
+    v.object({ path: v.string(), action: v.picklist(['move', 'balance']) })
+  ),
   besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
   newSessionChosen: event('explorer.new-session-chosen', v.string()),
   /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */

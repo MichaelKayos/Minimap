@@ -32,9 +32,10 @@ function attach(
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
   if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
+  const environmentOfAsking = () => (asking.isDestroyed() ? undefined : registry.environmentOf(asking))
   return terminals.attachSession(sessionId, size, asking, {
     ...(connection !== undefined && { connection }),
-    environment: registry.environmentOf(asking)?.path,
+    environment: environmentOfAsking()?.path,
     // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
     lookUp: async () =>
       (await sessions.listedNow(sessionId))?.attachId ??
@@ -42,8 +43,9 @@ function attach(
       (await sessions.listedAfresh(sessionId))?.attachId ??
       (await data.liveJobAttachId(sessionId)),
     async check({ attachId, own }) {
+      if (await sessions.isInboxSession?.(sessionId)) return notInBackground()
       // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-      const environment = asking.isDestroyed() ? null : registry.environmentOf(asking)
+      const environment = environmentOfAsking()
       // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
       const owner = terminals.terminalOwner(sessionId)
       if (owner && owner.id !== asking.id) return false
@@ -65,7 +67,8 @@ function attach(
 
 export interface TerminalDependencies {
   data: Pick<ClaudeData, 'liveJobAttachId'>
-  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'>
+  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'> &
+    Partial<Pick<Sessions, 'isInboxSession'>>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pages'>
   scopes: Pick<WindowScopes, 'scopeOf'>
   /** Die Terminals und der Zugang zu den Sessions, einmal im Zusammenbau gebaut. */

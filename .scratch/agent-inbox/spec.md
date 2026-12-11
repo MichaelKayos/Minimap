@@ -31,7 +31,7 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 - **Q20 Ticket:** Nachrichten verlinken Tickets nur; Status und Spalte ändern sich nur über das Board.
 - **Q21 Aufbewahrung:** Nachrichten unveränderlich, Korrektur als neue Nachricht, Archivieren; Löschen nur archivierter Chats nach Bestätigung; kein Export in P0.
 - **Q22 Neustart:** bekannte *wartende* Zustellungen laufen nach dem Abgleich weiter; *unklar* und unterbrochene *in Arbeit* nur über „Erneut ausführen“ in „Was dich braucht“.
-- **Q23 Journal:** Entscheidung im Spike; `node:sqlite`, wenn Electron 45 es verlässlich mitbringt, sonst Append-only-Journal mit einem Schreiber; keine neue native Abhängigkeit.
+- **Q23 Journal:** Append-only-Journal mit einem Schreiber je Umgebung, ohne neue native Abhängigkeit. Die gepackte Electron-Laufzeit ist auf beiden Zielsystemen nicht bestätigt. Siehe [Spike 03](research/agent-inbox/spike-03.md).
 - **Q24/Q25 Anbieter:** Automatische Turns laufen mit der eigenen Anmeldung des Nutzers, ohne Prüf-Gate und ohne manuellen Ersatzmodus; nie API-Key, Minimap liest und speichert keine Anmeldedaten. Getragenes Risiko siehe §10.1.
 - **Q26 Lieferstufen:** siehe §2.1.
 - **Q27 Keine Erklärtexte:** leerer Zustand nur mit „Neuer Chat“ und „Agent anlegen“; Einstellungen nur mit beschrifteten Schaltern.
@@ -46,6 +46,8 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 
 - **Q33 Ein Vertrag für Agent-Provider:** Minimap spricht mit Claude Code heute auf zwei Wegen und bald mit Codex: *Sessions* (sichtbar, langlebig, übernehmbar: `claude --bg`, `--bg --resume`, `attach`, `agents --json`, `stop`, Transkripte lesen) und *Turns* (kurz, ohne Oberfläche: `-p` mit `--session-id`/`--resume`, Rechteprofil, strukturiertem Ergebnis, Abbruch). Beide werden Fähigkeiten eines providerneutralen Ports in `src/main/ports/`; Typen, Ereignisse eines Turns und Gründe (geschlossene Menge) liegen in `src/shared/`. Ein Provider meldet, welche Fähigkeiten er hat; Claude bringt beide, Codex zuerst Turns. Inbox, Autopilot und Sessions sprechen nur mit dem Port. Ticket [18](issues/18-gemeinsamer-provider-vertrag.md), ADR dazu.
 - **Q34 TanStack AI:** Kandidat für die Umsetzung der Fähigkeit *Turns* hinter dem Port (`@tanstack/ai-claude-code`, `@tanstack/ai-codex`), geprüft im Spike [03](issues/03-spike-journal-und-claude-cli.md). Typen von TanStack AI gehen nicht über den Port; das Paket steht nur in seinem Adapter (wie Agent SDK und chokidar). Bedingungen: Anmeldung des Nutzers (`authMode: 'host'`), nie API-Key (Q24); `permissionMode` immer gesetzt, nie `bypassPermissions` (die Vorgabe des Adapters, Q9); das mit der Login-Shell aufgelöste `claude` des Nutzers (ADR 0007), keine zweite Kopie; Lauf im Ordner der Umgebung ohne entfernte Sandbox; Fortsetzen per Session-ID, strukturiertes Ergebnis, Abbruch. Fällt eine Bedingung, setzt ein eigener Adapter die CLI direkt ein; der Port bleibt gleich.
+
+**Ergebnis aus Spike 03:** Eigener CLI-Adapter hinter dem Port. Die veröffentlichten TanStack-Adapter setzen eine Sandbox voraus, schreiben Laufdateien in den Zielordner und der Claude-Adapter hat einen permissiven Freigabe-Fallback. Die [Fähigkeitsmatrix](research/agent-inbox/spike-03.md) dokumentiert Claude Code 2.1.345 einschließlich der offenen Probe zur Hintergrund-Fortsetzung.
 
 ### Nach Clickdummy Runde 1 (2026-12-11)
 
@@ -498,7 +500,7 @@ PR20 nutzt Electron, Vue/Pinia, TypeScript, Valibot, chokidar, vorhandene Sessio
 | Attention Integration | Adapter zur bestehenden „Was dich braucht“-Sicht; eine Quelle, keine parallele globale Zahl |
 | Inbox IPC + UI | DTOs und schmale typisierte Befehle/Events; Main validiert Sender und Input, Renderer hat keine direkte FS-/Process-Macht |
 
-Persistenzoption: SQLite im userData für Transaktionen, unique keys, Suchindex und Leases ist sinnvoll; vorhandene Storage-Infrastruktur zuerst prüfen. Node 24/26 und Electron-Version können andere SQLite-Fähigkeiten haben; keine neue native Dependency ohne Packaging-Spike. Alternative ist ein zuverlässig synchronisiertes Write-ahead-Journal mit Recovery und genau einem Writer, nicht eine ungeschützte JSON-Datei je Fenster. Entscheidung über Storage vor Umsetzung. Markdown bleibt Quelle der Nachrichten, nicht SQLite; Journal ist jedoch maßgeblich für Ausführungszustand.
+Das Append-only-Journal aus Q23 liegt in den Benutzerdaten. Zustellungen werden vor dem Prozessstart dauerhaft reserviert; nach Abbruch wird eine unvollständige letzte Zeile erkannt. Markdown bleibt Quelle der Nachrichten, das Journal ist maßgeblich für den Ausführungszustand.
 
 ### 9.1 Sicherheit und Datenschutz
 
@@ -545,7 +547,7 @@ Teststrategie: Unit für reine Policy, Schemas, States, Kausalität, Context Bui
 | D05 | Codex jetzt oder später? | Vertrag jetzt, Adapter nach `release/07` (Q6). |
 | D06 | Chatverlauf in Git? | `.minimap/chats/` im Projektordner; Einrichtung bietet `.gitignore`-Eintrag an (Q4). |
 | D07 | Umgebung vs Worktree | Eine Inbox je Umgebung; Details im Spike. |
-| D08 | Journal-Technik | Spike: `node:sqlite` oder Append-only-Journal (Q23). |
+| D08 | Journal-Technik | Append-only-Journal im Nutzerdatenordner mit einem Schreiber je Umgebung (Q23, [Spike 03](research/agent-inbox/spike-03.md)). |
 | D09 | Dauerhafte Agentenidentität | Profil-ID; eine Session je Agent und Chat (Q8, Q15). |
 | D10 | Delegationsrechte | Nur `allowed_targets`, nie aus Nachrichten (Q18). |
 | D11 | Grenzen und Retries | Startwerte §5.4, einstellbar, *angehalten* bei Erreichen (Q19). |
@@ -561,6 +563,10 @@ Teststrategie: Unit für reine Policy, Schemas, States, Kausalität, Context Bui
 - **Gefälschte Absender (Q3):** Jeder lokale Prozess mit Schreibrecht kann Nachrichten mit beliebigem `from` anlegen und Agenten aktivieren. Grenzen, Routing und `capability_profile` begrenzen die Wirkung, verhindern sie nicht.
 
 Erfolg ist nicht die Zahl automatisch generierter Nachrichten, sondern zuverlässig geklärte Arbeitsübergaben ohne manuelles Kopieren. Nutzerprobe mit mindestens den sechs Szenarien; Messhypothesen: weniger manuelle Relay-Aktionen gegenüber Terminal-Workflow, 0 stille Verluste in kontrollierten Recovery-Tests, 0 ungebremste Aktivierungsketten, Nutzer findet offene Entscheidung und versteht Zustellstatus. Kleine qualitative Pilotstichprobe zunächst, keine behauptete Marktrepräsentativität.
+
+### 10.2 Lastmessung und Nutzerprobe
+
+[Messverfahren, Nachweis und Ablauf der Nutzerprobe](research/agent-inbox/lastmessung.md).
 
 ## 11. Hinweise aus der Produktrecherche (nicht entschieden)
 

@@ -8,7 +8,7 @@ import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
 import type { MenuHost } from '../ports/menu-host'
 import type { Page } from '../ports/page'
-import type { EntryMenuCommandId, EntryMenuOffer } from '../../shared/entry-menu-commands'
+import type { EntryMenuCommandId, EntryMenuOffer, EntryPaneAction } from '../../shared/entry-menu-commands'
 import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry, type OpenEntryParts } from './open-entry'
@@ -30,6 +30,7 @@ export async function showEntryMenu(
     canOpenBeside,
     inPane,
     paneLocked,
+    paneLayout,
     newSession,
     newSessionFiles
   }: Omit<EntryMenuOffer, 'canOpenDefault'>,
@@ -56,6 +57,9 @@ export async function showEntryMenu(
   const beside = (edge: 'right' | 'bottom'): void =>
     void withEntry(() => publish(contents, explorer.besideChosen, { path: entry, edge }))
 
+  const changeLayout = (action: EntryPaneAction): void =>
+    void withEntry(() => publish(contents, explorer.paneLayoutChosen, { path: entry, action }))
+
   const text = messages().dialogs.entryMenu
   const actions: { [id in EntryMenuCommandId]: () => void } = {
     'entry-insert': () => answer(explorer.insertChosen),
@@ -65,6 +69,8 @@ export async function showEntryMenu(
     // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
     'entry-activate': () => answer(explorer.activateChosen),
     'entry-lock-pane': () => answer(explorer.paneLockChosen),
+    'entry-move-pane': () => changeLayout('move'),
+    'entry-balance-panes': () => changeLayout('balance'),
     'entry-beside': () => beside('right'),
     'entry-below': () => beside('bottom'),
     'entry-open-default': () =>
@@ -86,6 +92,7 @@ export async function showEntryMenu(
       canOpenBeside,
       inPane,
       paneLocked,
+      paneLayout,
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),

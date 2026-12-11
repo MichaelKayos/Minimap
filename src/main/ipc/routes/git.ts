@@ -15,7 +15,7 @@ import type { Terminals } from '../../terminal'
 interface WorktreeRouteParts {
   worktrees: Pick<
     Worktrees,
-    'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
+    'show' | 'rootsOf' | 'details' | 'fileIn' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
   >
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
@@ -51,6 +51,17 @@ export function routeGit(
       if (!environment || (path !== environment.path && !worktrees.rootsOf(environment.path).includes(path)))
         return { ok: false, reason: 'unknown' }
       return (await shell.openPath(path)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+    },
+    worktreeDetails: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
+    },
+    // Nur eine Datei in einem Worktree, den das Fenster kennt, die kein Programm startet; welcher Pfad, bestimmt der Hauptprozess.
+    openWorktreeFile: async ({ path, file }, sender) => {
+      const environment = registry.environmentOf(sender)
+      const target = environment && (await worktrees.fileIn(environment.path, path, file))
+      if (!target) return { ok: false, reason: 'unknown' }
+      return (await shell.openPath(target)) === null ? { ok: true } : { ok: false, reason: 'failed' }
     },
     cleanUpPreview: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)

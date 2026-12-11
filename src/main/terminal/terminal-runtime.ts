@@ -19,8 +19,8 @@ import { shell } from '../../shared/contract/shell'
 import type { PtyExit, ShellData, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
-import { attachCommand, type AttachId } from '../adapters/claude-cli'
-import type { HostPlatform, ShellCommand } from '../ports/host-platform'
+import type { AttachId, TerminalCommand } from '../ports/claude-cli'
+import type { ShellCommand } from '../ports/host-platform'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
@@ -88,7 +88,7 @@ export interface AttachTarget {
 
 /** Was eine PTY zum Anhängen von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface PtyParts {
-  platform: Pick<HostPlatform, 'claudeTerminal'>
+  attachSession(id: AttachId): TerminalCommand
   pty: PtyPort
   log: Pick<Logger, 'info'>
 }
@@ -225,16 +225,16 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
 
 /** Startet `claude attach` für die Session in der PTY `id`; ihre Ausgabe geht an `owner`. */
 export function openAttachPty(
-  { platform, pty: ptyPort, log }: PtyParts,
+  { attachSession, pty: ptyPort, log }: PtyParts,
   session: AttachTarget,
   { pty: id, size, connection }: { pty: number; size: TerminalSize; connection?: string | undefined },
   owner: Page,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
-  let command: ReturnType<typeof attachCommand>
+  let command: TerminalCommand
   let env: Record<string, string>
   try {
-    command = attachCommand(platform, session.attachId)
+    command = attachSession(session.attachId)
     env = ptyEnvironment(command.env)
   } catch (error) {
     // Bis hier entstand kein Prozess. Nur die Schreibfreigabe dieser PTY ist wieder frei.

@@ -55,7 +55,7 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
     if ('focus' in action) return mainView.activateNeighbour(action.focus)
     // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
     drag.closePicker()
-    void mainView.navigate({ type: 'split', edge: action.split })
+    mainView.splitPane(action.split)
   }
 
   /** Je Schritt aus `planGo` sein Handler; eine Tabelle statt einer Weiche (CRAP-Grenze). */

@@ -35,6 +35,7 @@ describe('SplitDivider', () => {
       tabindex: '0',
       'aria-orientation': 'vertical',
       'aria-label': 'Teiler zwischen den Feldern',
+      'aria-controls': 'workspace-pane-p1',
       'aria-valuenow': '40',
       'aria-valuemin': '24',
       'aria-valuemax': '76'

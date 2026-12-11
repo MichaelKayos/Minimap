@@ -214,7 +214,7 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
   // Ein Ordner und eine Datei, die schon in einem Feld steht (app-rahmen/39), gehen nur
   // als `@pfad` ins Terminal: keine Randzonen.
-  if (row.kind === 'file' && !inField(row)) drag.fileDragStarted()
+  if (row.kind === 'file' && !inField(row)) drag.fileDragStarted(row.path)
 }
 
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */

@@ -1,0 +1,2192 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minimap – Agenten-Sessions</title>
+  <style>
+/* Kopiert aus src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* Kopiert aus src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* Kopiert aus src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Clickdummy-spezifische Anordnung und neue Agenten-Elemente. */
+    * { box-sizing: border-box; }
+    button, summary { touch-action: manipulation; }
+    button { font-size: var(--text-m); }
+    svg { width: 16px; height: 16px; flex: none; vertical-align: middle; }
+    p { margin: 0 0 10px; }
+    h1, h2, h3 { margin: 0; line-height: 1.28; }
+    h1 { font-size: var(--text-l); overflow-wrap: anywhere; }
+    h2 { font-size: var(--text-display); letter-spacing: -.025em; }
+    h3 { font-size: var(--text-base); }
+    code { font: var(--text-s)/1.5 var(--mono); overflow-wrap: anywhere; }
+    label { display: grid; gap: 5px; }
+    select, textarea, input[type="text"] { color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); padding: 8px 10px; max-width: 100%; }
+    select, input[type="text"] { min-height: 36px; }
+    textarea { width: 100%; resize: vertical; }
+    textarea::placeholder { color: var(--muted); }
+    input[type="radio"] { accent-color: var(--accent); }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .muted { color: var(--muted); }
+    .small { font-size: var(--text-s); }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .right { margin-left: auto; }
+    .wrap { flex-wrap: wrap; }
+    /* Fensterstruktur nach TitleBar.vue, SidePanel.vue und EnvironmentStatusBar.vue. */
+    .app { display: grid; grid-template: var(--title-bar-height) minmax(0, 1fr) 29px / 252px minmax(0, 1fr); height: 100dvh; }
+    .title-bar, .status-bar { grid-column: 1 / -1; background: var(--sidebar); padding: 0 16px; }
+    .title-bar { padding-inline: 6px 12px; gap: 2px; position: relative; z-index: 6; }
+    .title-bar .bar-button { width: 32px; height: 30px; }
+    .status-bar { border-top: 1px solid var(--line); color: var(--muted); }
+    .status-branch { min-width: 0; }
+    .status-bar .prototype-toggle { min-height: 24px; padding-block: 0; font-size: var(--text-s); }
+    .window-menu .picker-menu { left: 3px; right: auto; top: 34px; width: 220px; }
+    .wordmark { font-weight: 700; color: var(--text); min-height: 30px; margin-left: 9px; }
+    .wordmark svg:first-child { box-sizing: content-box; width: 13px; height: 13px; padding: 2px; border-radius: var(--radius-s); background: var(--logo-ground); color: var(--accent); }
+    .sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--sidebar); }
+    .side-tabs { display: flex; border: 1px solid var(--line); border-radius: var(--radius-m); margin: 0 12px 10px; padding: 2px; gap: 2px; background: var(--base); }
+    .side-tabs .button { flex: 1; min-height: 25px; padding: 3px 6px; border-radius: var(--radius-s); font-size: var(--text-s); }
+    .side-tabs [aria-selected="true"] { color: var(--text); background: var(--hover); font-weight: 650; }
+    .tree [aria-current="true"] { color: var(--text); background: var(--selected); }
+    .side-controls { padding: 0 12px 8px; }
+    .side-controls .button { justify-content: flex-start; }
+    .side-controls kbd { color: var(--muted); border-color: var(--line-strong); }
+    .tree { overflow: auto; padding: 2px 12px; }
+    .tree button { text-align: left; width: 100%; justify-content: flex-start; min-width: 0; }
+    .tree-item { margin: 0; }
+    .tree .button { min-height: 30px; padding-block: 3px; }
+    .tree-child { padding-left: 20px; }
+    .tree-depth { padding-left: 32px; }
+    .tree-heading { padding: 8px 9px; font-weight: 650; }
+    .file-line { display: flex; align-items: center; }
+    .file-line > .icon-button { width: 30px; }
+    .side-overview { padding: 0 12px 7px; }
+    .side-overview .button:first-child { flex: 1; justify-content: flex-start; }
+    .side-overview > .row { border-radius: var(--radius-s); gap: 1px; }
+    .side-overview > .row:has([aria-current="page"]) { background: var(--selected); }
+    .workspace { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .sidebar-closed { grid-template-columns: minmax(0, 1fr); }
+    .sidebar-closed .workspace { grid-area: 2 / 1; }
+    .picker { position: relative; }
+    .picker summary { list-style: none; }
+    .picker-menu { position: absolute; z-index: 4; right: 0; top: calc(100% + 6px); background: var(--surface); width: min(390px, 75vw); max-height: 45vh; overflow: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+    .picker-menu .button { width: 100%; justify-content: space-between; }
+    .pane { min-height: 0; flex: 1; display: flex; }
+    .session { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .session-header { background: var(--sidebar); border-block: 1px solid var(--line); padding: 9px 16px; min-height: 58px; }
+    .session-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: var(--text-s); }
+    .session-meta .status { padding-right: 8px; border-right: 1px solid var(--line-strong); }
+    .status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; font-size: var(--text-s); font-weight: 650; }
+    .status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .needs { color: var(--amber); }
+    .running { color: var(--blue); }
+    .free { color: var(--green); }
+    .history { min-height: 0; flex: 1; overflow: auto; padding: 30px 28px 20px; }
+    .chat-column { max-width: 720px; margin-inline: auto; min-width: 0; overflow-wrap: anywhere; }
+    .transcript { display: flex; flex-direction: column; gap: 12px; }
+    .message { display: grid; margin: 0; min-width: 0; font-size: var(--text-base); line-height: 1.65; }
+    .message p { margin: 0; white-space: pre-wrap; }
+    .message-agent { align-self: stretch; max-width: 68ch; }
+    .message-user { align-self: flex-end; max-width: min(91%, 57ch); }
+    .message-user .message-content { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
+    .message-actions { gap: 2px; min-height: 28px; padding-top: 2px; width: max-content; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
+    .message-user .message-actions { justify-self: end; }
+    .message:hover .message-actions, .message:focus-within .message-actions { opacity: 1; pointer-events: auto; }
+    .message-actions .button { min-height: 26px; width: 27px; }
+    .message-actions .button svg { width: 14px; height: 14px; }
+    .message-context { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .message-context .button { justify-content: flex-start; min-height: 27px; min-width: 0; padding: 2px 6px; white-space: normal; font-size: var(--text-s); text-align: left; }
+    .quote { color: var(--muted); font-size: var(--text-s); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 6px; }
+    .quote > .button:first-child { flex: 1; justify-content: flex-start; padding-inline: 5px; min-width: 0; }
+    .activity { align-self: flex-start; max-width: 100%; color: var(--muted); font-size: var(--text-m); }
+    .activity summary { cursor: pointer; display: flex; align-items: center; gap: 7px; min-height: 28px; padding-inline: 5px 8px; border-radius: var(--radius-m); list-style: none; }
+    .activity summary:hover { background: var(--hover); color: var(--text); }
+    .activity summary svg { width: 14px; height: 14px; }
+    .activity[open] summary svg:last-child { transform: rotate(180deg); }
+    .activity-body { margin-top: 3px; padding-left: 12px; }
+    .decision { background: var(--inset); border: 1px solid var(--amber-line-strong); border-radius: var(--radius-m); padding: 13px 15px; color: var(--text); }
+    .decision h3 { margin: 5px 0 5px; font-size: var(--text-base); }
+    .decision .path { margin: 8px 0 0; color: var(--muted); }
+    .decision .actions { justify-content: flex-end; margin-top: 12px; }
+    .decision fieldset { border: 0; padding: 0; margin: 8px 0 0; }
+    .decision fieldset label { display: flex; gap: 6px; align-items: center; min-height: 30px; }
+    .outcome { font-size: var(--text-s); color: var(--muted); }
+    .result { width: 100%; max-width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+    .file-facts { min-width: 0; }
+    .file-facts strong { display: block; overflow-wrap: anywhere; }
+    .composer { flex: none; padding: 0 28px 16px; background: var(--base); }
+    .composer .composer-note { margin: 0 auto 5px; padding: 0 2px; min-height: 20px; }
+    .input-box { border: 1px solid var(--field-line); border-radius: var(--radius-l); background: var(--surface); padding: 8px; }
+    .input-box textarea { display: block; min-height: 46px; max-height: 24vh; border: 0; background: transparent; padding: 5px 7px; resize: none; field-sizing: content; caret-color: var(--text); }
+    .input-box textarea:focus { outline: none; }
+    [data-keyboard-navigation] .input-box textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .input-box > .row { gap: 4px 7px; padding: 3px; }
+    .input-box .composer-icon { width: 32px; min-height: 32px; }
+    .composer-context { color: var(--muted); font-size: var(--text-s); }
+    .composer-context svg { width: 13px; height: 13px; }
+    .composer-options { min-width: 0; flex: 1 1 10rem; }
+    .composer-options .button { min-height: 28px; padding: 3px 6px; font-size: var(--text-s); white-space: normal; text-align: left; }
+    .session-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: 7px 12px; }
+    .session-facts dt { color: var(--muted); }
+    .session-facts dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+    .context-groups { display: grid; gap: 14px; min-width: 0; }
+    .context-groups section + section { border-top: 1px solid var(--line); padding-top: 12px; }
+    .context-groups h3 { margin-bottom: 7px; }
+    .context-links { margin: 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
+    .context-links li + li { margin-top: 3px; }
+    .empty-conversation { display: grid; align-content: center; justify-items: start; min-height: min(46vh, 320px); gap: 12px; }
+    .empty-conversation h2 { font-size: var(--text-l); }
+    .empty-conversation .button { min-width: 0; max-width: 100%; text-align: left; white-space: normal; }
+    .jump-latest { align-self: center; margin: 0 0 8px; }
+    .jump-latest[hidden] { display: none; }
+    .context-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding-left: 7px; margin: 3px 4px 3px 0; overflow-wrap: anywhere; }
+    .context-chip .line-context { min-height: 28px; padding: 2px 6px; white-space: normal; font-size: var(--text-s); text-align: left; }
+    .preview { flex: 0 0 var(--preview-size, 44%); min-width: 0; display: flex; flex-direction: column; background: var(--base); }
+    .preview .session-header > .truncate { flex: 1 1 0; }
+    .preview .session-header > .row { flex-shrink: 0; }
+    .pane.solo .preview { flex: 1; }
+    .pane.solo .split-divider { display: none; }
+    .pane.solo .preview-body { padding: 36px 40px; }
+    .pane.solo .preview-body h2 { font-size: var(--text-display); border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .preview-segment { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+    .preview-segment .button { min-height: 26px; padding: 3px 6px; font-size: var(--text-s); }
+    .preview-segment [aria-pressed="true"] { background: var(--selected); color: var(--text); }
+    .preview-source { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-s)/1.7 var(--mono); }
+    .code-card { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 11px 13px; }
+    .code-card h3 { margin-bottom: 6px; }
+    .code-card ul, .code-card ol { margin: 5px 0 8px; padding-left: 20px; }
+    .code-card .button { white-space: normal; }
+    .code-result-list { display: grid; gap: 5px; }
+    .code-result-list .button { justify-content: flex-start; text-align: left; }
+    .code-result-list .review-status { margin-left: auto; font-size: var(--text-s); color: var(--muted); }
+    .code-review-bar { justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+    .command-line, .code-line code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .code-line { display: grid; grid-template-columns: 35px minmax(0, 1fr) 28px; gap: 4px; padding: 3px 4px; min-height: 28px; align-items: start; border-bottom: 1px solid var(--line); }
+    .code-line.plus { background: color-mix(in srgb, var(--green) 12%, var(--inset)); }
+    .code-line.minus { background: var(--red-bg); }
+    .code-line.current { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+    .code-line .icon-button { min-height: 25px; height: 25px; }
+    .code-log { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-s)/1.6 var(--mono); }
+    .split-divider { flex: 0 0 5px; background: var(--base); border-left: 1px solid var(--line-strong); cursor: col-resize; touch-action: none; }
+    .split-divider:hover, .split-divider:focus-visible { background: var(--selected); }
+    .preview-body { overflow: auto; padding: 22px; overflow-wrap: anywhere; }
+    .preview-body h2 { font-size: var(--text-l); margin-bottom: 14px; }
+    .preview-body ul { padding-left: 20px; }
+    .terminal { margin: 0; padding: 20px; overflow: auto; flex: 1; white-space: pre-wrap; font: var(--text-m)/1.7 var(--mono); background: var(--inset); }
+    .terminal-command { color: var(--accent); }
+    .grid-page { flex: 1; overflow: auto; min-height: 0; min-width: 0; padding: 28px clamp(22px, 3.2vw, 48px); border-top: 1px solid var(--line); }
+    .grid-heading { margin-bottom: 17px; }
+    .filters { gap: 4px; margin: 0 0 10px -8px; }
+    .filters .button { min-height: 26px; padding: 3px 8px; }
+    .filters [aria-pressed="true"] { background: var(--selected); border-color: var(--line-accent); }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); gap: 14px; align-content: start; }
+    .tiles.empty { grid-template-columns: minmax(0, 428px); grid-auto-rows: auto; }
+    .tile { display: grid; gap: 6px; align-content: start; text-align: left; font-size: var(--text-base); color: var(--text); padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); cursor: pointer; min-width: 0; }
+    .tile:hover { background: var(--hover); border-color: var(--line-hover); }
+    .tile.tile-needs { border-color: var(--amber-line-strong); background: var(--amber-bg); }
+    .tile.tile-needs:hover { background: var(--amber-bg-strong); }
+    .tile.tile-running { border-color: var(--frame-blue); }
+    .tile .excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .new-card { display: flex; flex-direction: column; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--sidebar); min-height: 193px; }
+    .new-tile { min-height: 116px; display: grid; justify-items: center; align-content: center; gap: 9px; flex: 1; border: none; background: transparent; color: var(--text); font-weight: 700; cursor: pointer; border-radius: var(--radius-l); }
+    .new-tile svg { width: 32px; height: 32px; padding: 7px; background: var(--selected); border-radius: var(--radius-m); color: var(--accent); }
+    .new-actions { padding: 0 7px 7px; justify-content: center; gap: 4px; }
+    .new-actions .button { font-size: var(--text-s); min-height: 28px; padding-inline: 6px; }
+    .tile-preview { background: var(--inset); border-radius: var(--radius-m); padding: 7px 9px; min-height: 61px; }
+    dialog { width: min(528px, calc(100vw - 28px)); max-height: calc(100dvh - 30px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); }
+    dialog::backdrop { background: var(--backdrop); }
+    .dialog-head, .dialog-foot { padding: 12px 16px; }
+    .dialog-head { border-bottom: 1px solid var(--line); }
+    .dialog-foot { border-top: 1px solid var(--line); justify-content: flex-end; }
+    .dialog-body { padding: 15px 16px; display: grid; gap: 13px; }
+    .dialog-body fieldset { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 7px 12px; margin: 0; }
+    .radio-row { display: flex; align-items: center; gap: 7px; min-height: 30px; }
+    /* Neue Session: Breite und Reihenfolge nach NewSessionDialog.vue, Feldbeschriftung nach styles/forms.css. */
+    .new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: hidden; }
+    .new-session-dialog[open] { display: flex; flex-direction: column; }
+    .new-session-dialog .dialog-head, .new-session-dialog .dialog-foot { flex-shrink: 0; }
+    .new-session-dialog form { display: flex; flex-direction: column; min-height: 0; }
+    .new-session-fields { display: grid; gap: 11px; min-height: 0; overflow: auto; padding: 14px 16px; }
+    .new-session-fields .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .new-session-fields .caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+    .new-session-fields .caption small { font-size: inherit; font-weight: 400; }
+    .new-session-fields .field :is(select, input, textarea) { width: 100%; }
+    .new-session-fields textarea { min-height: 80px; }
+    .new-session-fields .divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+    .new-options { min-width: 0; }
+    .new-options > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 34px; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+    .new-options > summary:hover { border-color: var(--line-hover); }
+    .new-options[open] > summary { padding-inline: 0; border-color: transparent; }
+    .new-options[open] > summary svg { transform: rotate(180deg); }
+    .new-options[open] .new-option-summary { visibility: hidden; }
+    .options-fields { display: grid; gap: 11px; padding-top: 5px; }
+    .option-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-items: start; }
+    .provider-column { display: grid; gap: 5px; min-width: 0; }
+    .new-option-summary { font-size: var(--text-s); color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+    .provider-state { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: var(--text-s); }
+    .provider-state svg { width: 14px; height: 14px; }
+    .provider-state .button { min-height: 26px; padding: 2px 6px; font-size: var(--text-s); white-space: normal; }
+    .new-session-dialog .dialog-foot { flex-wrap: wrap; }
+    @media (hover: none) {
+      .message-actions { opacity: 1; pointer-events: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { .message-actions { transition: none; } }
+    .new-session-fields :disabled { opacity: .65; }
+    @media (max-width: 460px) {
+      .option-pair { grid-template-columns: minmax(0, 1fr); }
+    }
+    .notice { margin: 10px 0 0; border: 1px solid var(--line); border-radius: var(--radius-m); padding: 10px; background: var(--surface); }
+    .notice.error { border-color: var(--red-line); background: var(--red-bg); }
+    .app:has(.prototype-panel):not(.sidebar-closed) { grid-template-columns: 252px minmax(0, 1fr) min(290px, 30vw); }
+    .app.sidebar-closed:has(.prototype-panel) { grid-template-columns: minmax(0, 1fr) min(290px, 36vw); }
+    .prototype-panel { grid-row: 2; grid-column: -2; overflow: auto; background: var(--sidebar); border-left: 1px solid var(--line-strong); border-top: 1px solid var(--line); padding: 12px; }
+    .prototype-panel section { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .prototype-panel ul { padding-left: 20px; }
+    .scene-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+    .scene-grid button { white-space: normal; }
+    .demo-panel { display: flex; flex-direction: column; overflow: hidden; min-height: 0; padding: 14px; }
+    .demo-panel > :not(.demo-content) { flex-shrink: 0; }
+    .demo-content { min-height: 0; overflow: auto; }
+    .demo-panel .demo-intro { margin: 7px 0 0; }
+    .demo-chapters { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 11px; }
+    .demo-chapters .button { min-height: 34px; padding: 5px 7px; text-align: left; white-space: normal; justify-content: flex-start; }
+    .demo-chapters [aria-current="step"] { border-color: var(--line-accent); background: var(--selected); }
+    .demo-chapter-select { display: none; }
+    .demo-panel .demo-step { min-height: 139px; }
+    .demo-step h3 { margin: 5px 0 8px; font-size: var(--text-l); }
+    .demo-step p { margin: 0; color: var(--muted); }
+    .demo-step > .button { margin-top: 6px; white-space: normal; }
+    .demo-controls { margin-top: 11px; }
+    .demo-controls .button { min-width: 0; }
+    .demo-controls .button:last-child { white-space: normal; }
+    @media (max-width: 820px) {
+      .app, .app:has(.prototype-panel):not(.sidebar-closed) { grid-template-columns: minmax(0, 1fr); }
+      .app:has(.prototype-panel), .app.sidebar-closed:has(.prototype-panel), .app:has(.prototype-panel):not(.sidebar-closed) {
+        grid-template: var(--title-bar-height) minmax(0, 1fr) minmax(150px, 35vh) 29px / minmax(0, 1fr);
+      }
+      .prototype-panel { grid-area: 3 / 1; border-left: 0; }
+      .app:has(.demo-panel), .app.sidebar-closed:has(.demo-panel), .app:has(.demo-panel):not(.sidebar-closed) {
+        grid-template: var(--title-bar-height) minmax(0, 1fr) minmax(150px, 42vh) 29px / minmax(0, 1fr);
+      }
+      .demo-panel { grid-area: 3 / 1; border-left: 0; }
+      .demo-panel .demo-step { margin-top: 6px; min-height: 0; }
+      .demo-panel .demo-intro { margin-top: 4px; }
+      .demo-panel { padding-block: 9px; }
+      .demo-panel .demo-footer { margin-top: 6px; padding-top: 6px; }
+      .demo-chapters { display: none; }
+      .demo-chapter-select { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+      .demo-chapter-select select { min-height: 29px; padding-block: 4px; }
+      .sidebar { position: fixed; z-index: 5; inset: var(--title-bar-height) auto 29px 0; width: min(252px, 82vw); }
+      .workspace { grid-area: 2 / 1; }
+      .pane:has(.preview) .session, .pane:has(.preview) .grid-page { display: none; }
+      .split-divider { display: none; }
+      .preview { flex: 1; border-left: 0; }
+      .title-bar, .status-bar { padding-inline: 10px; }
+      .history, .composer { padding-inline: 16px; }
+      .session-header { padding-inline: 12px; }
+      .decision { padding-inline: 12px; }
+      .pane.solo .preview-body { padding-inline: 20px; }
+    }
+    @media (max-width: 450px) {
+      .session-header { flex-wrap: wrap; }
+      .session-header .header-actions { margin-left: 0; }
+      .scene-grid { grid-template-columns: 1fr; }
+      .wordmark { margin-left: 2px; }
+      .app:has(.demo-panel), .app.sidebar-closed:has(.demo-panel), .app:has(.demo-panel):not(.sidebar-closed) { grid-template-rows: var(--title-bar-height) minmax(0, 1fr) minmax(150px, 46vh) 29px; }
+      .tiles { grid-auto-rows: auto; }
+      .new-card { min-height: 145px; }
+      .new-tile { min-height: 95px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <dialog id="dialog" aria-labelledby="dialog-heading"></dialog>
+  <div id="live" class="sr" role="status"></div>
+  <script>
+    'use strict';
+    const root = document.querySelector('#app');
+    const dialog = document.querySelector('#dialog');
+    const symbols = {
+      minimap: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10M7 13h7"/>',
+      folder: '<path d="M3 19V5h6l2 3h10v11z"/>',
+      file: '<path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6m-6 4h6"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      arrow: '<path d="m10 5-7 7 7 7M3 12h18"/>',
+      close: '<path d="m6 6 12 12M6 18 18 6"/>',
+      settings: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--sidebar)"/><circle cx="16" cy="12" r="2" fill="var(--sidebar)"/><circle cx="10" cy="18" r="2" fill="var(--sidebar)"/>',
+      split: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>',
+      chevron: '<path d="m7 10 5 5 5-5"/>',
+      stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+      terminal: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
+      send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+      menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+      forward: '<path d="m14 5 7 7-7 7M21 12H3"/>',
+      search: '<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/>',
+      collapse: '<path d="M8 5h11v11M5 8h11v11H5zM8 13h5"/>',
+      clock: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
+      archive: '<path d="M4 5h16v4H4zM6 9v10h12V9m-8 4h4"/>',
+      branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m0-4h5a7 7 0 0 0 7-5"/>',
+      check: '<path d="m5 12 4 4L19 6"/>',
+      reply: '<path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/>',
+      copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5H6a2 2 0 0 0-2 2v10"/>'
+    };
+    const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name]}</svg>`;
+    const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+    const words = { needs: 'braucht dich', running: 'läuft', free: 'frei', ended: 'beendet' };
+    const providers = { google: 'Google Antigravity', codex: 'OpenAI Codex', claude: 'Claude Code' };
+    const effortLabels = { standard: 'Standard', low: 'Niedrig', high: 'Hoch' };
+    const chatModels = {
+      google: { pro: ['Gemini Pro', ['standard','high']], flash: ['Gemini Flash', ['standard']] },
+      codex: { codex: ['Codex', ['standard','low','high']], mini: ['Codex Mini', ['standard','low']] },
+      claude: { sonnet: ['Sonnet', ['standard','low','high']], opus: ['Opus', ['standard','high']] }
+    };
+    const accessLabels = { read: 'Nur lesen', review: 'Mit Freigabe' };
+    const types = { native: 'Agenten-Session', terminal: 'Terminal-Session' };
+    const order = ['needs', 'free', 'running', 'ended'];
+    const resultPath = 'Ergebnisse/Überblick.md';
+    const notesPath = 'Ergebnisse/Arbeitsnotiz.md';
+    const documents = {
+      'Rückmeldungen.md': '8 Rückmeldungen zum Sommerfest. Je drei Stimmen für Dienstag um 10 Uhr und Donnerstag um 14 Uhr. Für zwei Personen sind beide Termine möglich.',
+      'Budget.md': 'Vorgesehen sind 400 € für den Raum und 180 € für Verpflegung.',
+      'Ablauf.md': 'Begrüßung, Austausch in kleinen Gruppen und gemeinsamer Ausklang.',
+      [notesPath]: 'Arbeitsstand: acht Rückmeldungen, je drei feste Zusagen für Dienstag und Donnerstag, zwei flexible Rückmeldungen. Budgetrahmen: 580 €. Der Termin bleibt offen.',
+      [resultPath]: 'Dienstag um 10 Uhr und Donnerstag um 14 Uhr erhielten jeweils drei Stimmen. Zwei Personen sind an beiden Terminen verfügbar.'
+    };
+    const longHistory = [
+      { role: 'Du', text: 'Hilf mir, das Sommerfest vorzubereiten. Ich brauche eine belastbare Terminempfehlung und einen Überblick über das Budget.' },
+      { role: 'Agent', text: 'Ich prüfe die Rückmeldungen, das Budget und den vorhandenen Ablauf. Danach halte ich fest, was entschieden ist und welche Angaben noch fehlen.' },
+      { activity: '3 Dateien im Ordner gefunden', steps: [
+        { file: 'Rückmeldungen.md', text: 'Teilnahme' }, { file: 'Budget.md', text: 'Budgetrahmen' }, { file: 'Ablauf.md', text: 'Ablaufentwurf' }
+      ] },
+      { role: 'Du', text: 'Bitte achte darauf, dass flexible Rückmeldungen nicht als feste Zusagen zählen.', files: ['Rückmeldungen.md'] },
+      { activity: 'Rückmeldungen ausgewertet', steps: [
+        { file: 'Rückmeldungen.md', text: '8 Rückmeldungen gelesen' }, { text: '6 feste und 2 flexible Rückmeldungen getrennt' }
+      ] },
+      { role: 'Agent', text: 'Dienstag um 10 Uhr und Donnerstag um 14 Uhr haben jeweils drei feste Zusagen. Zwei Personen könnten an beiden Terminen. Keine der beiden Optionen liegt damit vorn.' },
+      { role: 'Du', text: 'Prüfe auch das Budget. Reicht es für einen zusätzlichen Raum?', files: ['Budget.md'] },
+      { activity: 'Budget geprüft · 1 Angabe fehlt', steps: [
+        { file: 'Budget.md', text: '400 € Raummiete und 180 € Verpflegung gelesen' }, { text: 'Kein Betrag für einen zusätzlichen Raum hinterlegt' }
+      ] },
+      { role: 'Agent', text: 'Die vorhandenen Positionen ergeben 580 €. Ein zusätzlicher Raum ist im Plan offen. Ohne ein Angebot kann ich noch nicht sagen, ob er ins Budget passt.' },
+      { role: 'Du', text: 'Der bestehende Ablauf ist mit dem Team abgestimmt. Ändere ihn bitte nicht, aber halte die offenen Punkte für uns fest.' },
+      { event: 'Änderung an Ablauf.md abgelehnt', detail: 'Die Originaldatei wurde nicht geändert.' },
+      { role: 'Agent', text: 'Ich habe den bisherigen Stand in einer separaten Arbeitsnotiz festgehalten. Der Ablauf bleibt unverändert.' },
+      { output: notesPath },
+      { role: 'Du', text: 'Vergleiche bitte noch die beiden Zeitfenster mit dem Ablauf. Die Begrüßung soll bei beiden gleich lang sein.', files: ['Ablauf.md'] },
+      { activity: 'Abgleich unterbrochen', steps: [
+        { file: 'Ablauf.md', text: 'Ablauf gelesen' }, { text: 'Unterbrechung bestätigt. Keine Dateiänderung.' }
+      ] },
+      { role: 'Du', text: 'Mach weiter. Donnerstag ist die Ausweichoption. Ich möchte vor dem Speichern entscheiden, welcher Termin im Überblick steht.' },
+      { role: 'Agent', text: 'Der Ablauf lässt sich zu beiden Terminen verwenden. Ich prüfe noch einmal, welche Angaben in den Überblick gehören.' }
+    ];
+    const availableFiles = () => state.coding ? Object.keys(codeFiles) : Object.keys(documents).filter(path => !path.startsWith('Ergebnisse/') || state.added[path]);
+    const filterFile = 'src/session-filter.ts';
+    const testFile = 'tests/session-filter.test.ts';
+    const codeBranch = 'minimap/filter-auswahl';
+    const codeTicket = 'Filterauswahl beim Neuladen behalten';
+    const testCommand = 'npm test -- session-filter';
+    const codeFiles = {
+      [filterFile]: 'export function restoreFilter(saved: string | null) {\n  return "all";\n}',
+      [testFile]: 'it("uses the default without a saved value", () => {\n  expect(restoreFilter(null)).toBe("all");\n});',
+      'README.md': '# Nordlicht\n\nBeispiel für eine Session-Übersicht.'
+    };
+    const codeDiffs = {
+      [filterFile]: [
+        [' ', 'export function restoreFilter(saved: string | null) {'],
+        ['−', '  return "all";'],
+        ['+', '  const known = ["all", "active", "ended"];'],
+        ['+', '  return saved && known.includes(saved) ? saved : "all";'],
+        [' ', '}']
+      ],
+      [testFile]: [
+        [' ', 'it("uses the default without a saved value", () => {'],
+        [' ', '  expect(restoreFilter(null)).toBe("all");'],
+        [' ', '});'],
+        ['+', 'it("restores a known filter", () => {'],
+        ['+', '  expect(restoreFilter("active")).toBe("active");'],
+        ['+', '});'],
+        ['+', 'it("falls back for a legacy filter", () => {'],
+        ['+', '  expect(restoreFilter("live")).toBe("all");'],
+        ['+', '});']
+      ]
+    };
+    const projectName = () => state.coding ? 'Nordlicht' : 'Sommerfest';
+    const codeScope = session => session?.scope === 'main' ? 'Hauptordner' : 'filter-auswahl';
+    const sample = [
+      { id: 'review', title: 'Rückmeldungen auswerten', kind: 'native', provider: 'google', status: 'needs', scene: 'approval' },
+      { id: 'terminal', title: 'Anmeldung auf der Website prüfen', kind: 'terminal', provider: 'claude', status: 'running', scene: 'terminal' },
+      { id: 'budget', title: 'Budget prüfen', kind: 'native', provider: 'codex', status: 'free', scene: 'budget' },
+      { id: 'question', title: 'Termin für das Vorbereitungstreffen', kind: 'native', provider: 'codex', status: 'needs', scene: 'question' },
+      { id: 'archive', title: 'Ablauf vom letzten Sommerfest', kind: 'native', provider: 'claude', status: 'ended', scene: 'ended' },
+      { id: 'kept', title: 'Einladung vom letzten Sommerfest', kind: 'native', provider: 'claude', status: 'ended', scene: 'ended', archived: true }
+    ];
+    const extra = ['Aushang für den Eingang vorbereiten', 'Zusagen und Absagen aus drei Listen abgleichen', 'Anreise mit Bus und Fahrrad prüfen', 'Eine barrierefreie Wegbeschreibung für den Veranstaltungsraum und den Seiteneingang verfassen', 'Einkaufsliste prüfen', 'Raumplan aktualisieren', 'Teilnahmebedingungen lesen', 'Ablauf mit Helfern abstimmen', 'Hinweise für Familien ergänzen', 'Licht und Lautsprecher prüfen', 'Sitzplätze zählen', 'Anmeldung überarbeiten'];
+    const scenarios = {
+      chat: 'Agenten-Chat', long: 'Langer Chat', approval: 'Dateifreigabe', question: 'Rückfrage', running: 'Laufender Auftrag',
+      result: 'Ergebnis', lost: 'Verbindung verloren', ended: 'Verlauf fortsetzen',
+      terminal: 'Terminal-Session', grid: 'Session-Raster', new: 'Neue Session',
+      code: 'Code-Auftrag', 'code-review': 'Code-Review',
+      setup: 'Anbieter einrichten', settings: 'Voreinstellung', quota: 'Kontingent erreicht',
+      empty: 'Leeres Raster', stress: 'Viele Sessions'
+    };
+    const demoChapters = {
+      start: 'Starten', message: 'Nachrichten', work: 'Agentenarbeit',
+      review: 'Ergebnisse', recovery: 'Wiederaufnahme', sessions: 'Session-Arten', coding: 'Code-Arbeit'
+    };
+    const demoSteps = [
+      { key: 'start', chapter: 'start', scene: 'grid', title: 'Finde die richtige Session', text: 'Öffne eine Kachel im gemeinsamen Raster oder filtere nach „braucht dich“.', workTab: true },
+      { key: 'first-message', chapter: 'start', scene: 'chat', title: 'Schick einen ersten Auftrag', text: 'Wähle einen Vorschlag oder schreibe selbst. Enter sendet, Umschalt+Enter fügt eine neue Zeile ein.', emptyChat: true },
+      { key: 'context', chapter: 'message', scene: 'chat', title: 'Antworte mit Kontext', text: 'Dieser Entwurf zitiert eine Antwort und bezieht sich auf Budget.md. Spring zum Original oder füge mit @ oder + eine weitere Datei hinzu. Die Bezüge lassen sich einzeln entfernen.', draft: true },
+      { key: 'message-actions', chapter: 'message', scene: 'chat', title: 'Kopiere oder zitiere eine Nachricht', text: 'Fahre über eine Nachricht oder gehe mit Tab zu ihren Aktionen. Die Leiste erscheint unter der Nachricht. Antworten öffnet einen Entwurf mit Bezug.' },
+      { key: 'live', chapter: 'work', scene: 'long', title: 'Verfolge die Arbeit im langen Chat', text: 'Öffne frühere Arbeitsschritte oder lies weiter oben. Die neue Rückfrage erscheint, ohne dich ans Ende zu ziehen. Du kannst die Prüfung unterbrechen und fortsetzen.', delay: 11500 },
+      { key: 'question', chapter: 'work', scene: 'question', title: 'Beantworte eine Rückfrage', text: 'Wähle einen Termin in der Karte und bestätige ihn. Einen Entwurf kannst du auch schreiben, solange der Agent wartet.' },
+      { key: 'approval', chapter: 'work', scene: 'approval', title: 'Prüfe eine Dateifreigabe', text: 'Öffne die Vorschau. Die Datei entsteht erst nach „Einmal erlauben“. Wähle „Ablehnen“, um den Chat ohne die Datei fortzusetzen.', delay: 9600 },
+      { key: 'result', chapter: 'review', scene: 'result', title: 'Vergleiche Chat und Ergebnis', text: 'Wechsle zwischen gerenderter Ansicht und Quelltext. In schmalen Fenstern schließt du die Datei, um zum Chat zurückzukehren.', split: true },
+      { key: 'workspace', chapter: 'review', scene: 'result', title: 'Kehre zu deinem Workspace zurück', text: 'Die Anordnung ist gemerkt. Öffne „Workspace“ im Work-Reiter oder prüfe eine Eingabedatei separat unter „Dateien“.', workTab: true, parked: true },
+      { key: 'connection', chapter: 'recovery', scene: 'lost', title: 'Setze eine getrennte Session fort', text: 'Der Verlauf bleibt lesbar. „Fortsetzen“ prüft die Verbindung, bevor du erneut schreiben kannst.' },
+      { key: 'quota', chapter: 'recovery', scene: 'quota', title: 'Behalte deinen Entwurf', text: 'Das Kontingent ist ausgeschöpft. Die Verbindung lässt sich prüfen. Der Entwurf bleibt stehen, bis du wieder senden kannst.', quotaDraft: true },
+      { key: 'ended', chapter: 'recovery', scene: 'ended', title: 'Öffne den Verlauf einer beendeten Session', text: 'Nachrichten lassen sich lesen und kopieren. „Fortsetzen“ öffnet die Session wieder für neue Nachrichten.' },
+      { key: 'terminal', chapter: 'sessions', scene: 'terminal', title: 'Arbeite bei Bedarf im Terminal', text: 'Die Terminal-Session hat ihr eigenes Feld. Über Work kommst du zurück zur Übersicht und kannst eine Agenten-Session öffnen.' },
+      { key: 'setup', chapter: 'sessions', scene: 'grid', title: 'Wähle, wie du starten möchtest', text: 'Öffne „Mit Optionen“ und wechsle die Session-Art. Zum Anmeldebeispiel führt „Anbieter einrichten“ unter Szenarien.', workTab: true },
+      { key: 'coding', chapter: 'coding', scene: 'code', codeSettings: true, pendingEdit: true, control: 'chat-model', controlLabel: 'Modell und Aufwand öffnen', title: 'Wähle Modell und Aufwand', text: 'Der Filter-Fix wartet auf Freigabe. Wähle Codex Mini und einen passenden Aufwand. Die Wahl gilt für den nächsten Auftrag.', delay: 11000 },
+      { key: 'code-context', chapter: 'coding', scene: 'code', codeSettings: true, pendingEdit: true, control: 'chat-context', controlLabel: 'Sessionkontext öffnen', title: 'Prüfe, womit die Session arbeitet', text: 'Öffne Kontext und vergleiche den aktiven Auftrag mit dem nächsten. Dort stehen auch Arbeitsordner, Branch und die Dateibezüge im Entwurf.' },
+      { key: 'code-permissions', chapter: 'coding', scene: 'code', codeSettings: true, control: 'chat-access', controlLabel: 'Berechtigungen öffnen', title: 'Ändere das Zugriffsprofil', text: 'Erledige oder lehne eine offene Freigabe zuerst ab. Wähle Nur lesen und frage die Umsetzung erneut an. Stelle anschließend Mit Freigabe wieder her.', delay: 11000 },
+      { key: 'code-run', chapter: 'coding', scene: 'code', codeSettings: true, title: 'Plane, ändere und teste Code', text: 'Fordere die Umsetzung an und entscheide getrennt über Dateiänderung und Testbefehl. Nach dem ersten Testfehler kannst du die Korrektur anfragen.', delay: 11000 },
+      { key: 'code-diff', chapter: 'coding', scene: 'code-review', title: 'Prüfe Änderungen und Testergebnis', text: 'Öffne einen Diff neben dem Chat, füge eine Zeile zum Entwurf hinzu oder klappe den Testlauf mit Exit-Code auf.' }
+    ];
+    const stored = key => { try { return localStorage.getItem('minimap-dummy:' + key); } catch { return null; } };
+    const save = (key, value) => { try { value === null ? localStorage.removeItem('minimap-dummy:' + key) : localStorage.setItem('minimap-dummy:' + key, value); } catch { /* Browser blockiert lokalen Speicher. */ } };
+    const newSessionDefaults = { newOptionsOpen: true, connectingProvider: '', model: 'default', effort: 'default', permission: 'default', scope: 'worktree' };
+    const state = {
+      ...newSessionDefaults,
+      route: 'approval', selected: 'review', view: 'session', tab: 'explorer', filter: 'active',
+      panel: false, stress: false, empty: false, preview: '', modal: '', preference: 'terminal',
+      kind: 'terminal', provider: 'google', connections: {}, task: '', title: '', sessions: [],
+      added: {}, log: [], generation: 0, dialogOpener: null, previewFocus: null, previewSource: false,
+      sidebarOpen: false, sidebarManual: false, folderExpanded: true, search: '',
+      back: [], forward: [], savedWorkspace: null, previewSize: 44,
+      demoIndex: -1, demoPlaying: false, demoTimer: null, coding: false, previewDiff: false, codeProposal: false, previewLine: null
+    };
+    const active = () => state.sessions.find(session => session.id === state.selected);
+    const button = (label, action, { glyph, style = '', value, disabled = false, aria = '', id = '' } = {}) =>
+      `<button type="button" class="button ${style}" data-action="${action}"${value === undefined ? '' : ` data-value="${escape(value)}"`}${disabled ? ' disabled' : ''}${aria ? ' ' + aria : ''}${id ? ` id="${id}"` : ''}>${glyph ? icon(glyph) : ''}${label}</button>`;
+    const status = (key, count) => `<span class="status ${key}">${count === undefined ? '' : count + ' '}${words[key]}</span>`;
+    const log = line => { state.log.unshift(line); };
+    function setupScenario(name, keepPanel = false, many = false, prepare = null) {
+      state.generation++;
+      Object.assign(state, {
+        ...newSessionDefaults,
+        route: name, selected: 'review', view: 'session', tab: 'explorer', filter: 'active', coding: name.startsWith('code'), previewDiff: false, codeProposal: false, previewLine: null,
+        panel: keepPanel, stress: many || name === 'stress', empty: name === 'empty', preview: '', modal: '',
+        preference: stored('preference') === 'native' ? 'native' : 'terminal',
+        provider: 'google', connections: { google: true, codex: true, claude: false }, task: '', title: '',
+        sessions: name === 'empty' ? [] : sample.map(session => ({ ...session, seed: session.scene, draft: '', files: [], messages: [] })),
+        added: {}, log: [], sidebarOpen: !matchMedia('(max-width: 820px)').matches, sidebarManual: false,
+        folderExpanded: true, search: '', previewFocus: null, previewSource: false, back: [], forward: [], savedWorkspace: null, previewSize: 44
+      });
+      state.kind = state.preference;
+      if (state.stress) extra.forEach((title, index) => state.sessions.push({
+        id: 'extra-' + index, title, kind: index % 3 || index % 4 === 0 ? 'native' : 'terminal',
+        provider: index % 3 || index % 4 === 0 ? 'codex' : 'claude', status: order[index % order.length],
+        scene: index % 4 === 0 ? 'question' : index % 4 === 1 ? 'budget' : index % 4 === 2 ? 'running' : 'ended',
+        draft: '', files: [], messages: []
+      }));
+      if (['grid', 'stress', 'empty', 'new', 'setup', 'settings'].includes(name)) state.view = 'grid';
+      if (name === 'settings') state.modal = 'settings';
+      if (name === 'new') state.modal = 'new';
+      if (name === 'setup') Object.assign(state, { modal: 'new', kind: 'native', provider: 'claude' });
+      if (['question', 'terminal', 'ended'].includes(name)) state.selected = name === 'ended' ? 'archive' : name;
+      if (['chat', 'running', 'result', 'lost', 'quota'].includes(name)) Object.assign(active(), {
+        scene: name === 'chat' ? 'result' : name, status: name === 'running' ? 'running' : name === 'lost' ? 'ended' : 'free',
+        decision: ['chat', 'result'].includes(name) ? 'Erlaubt' : ''
+      });
+      if (['running', 'lost', 'quota'].includes(name)) active().seed = name;
+      if (['chat', 'result'].includes(name)) state.added[resultPath] = documents[resultPath];
+      if (name === 'chat') active().messages.push(
+        { role: 'Du', text: 'Welchen Termin würdest du vorschlagen?' },
+        { role: 'Agent', text: 'Ich würde Dienstag um 10 Uhr vorschlagen und Donnerstag um 14 Uhr als Ausweichtermin offenhalten. Beide Termine haben gleich viele Stimmen.' }
+      );
+      if (name === 'long') {
+        Object.assign(active(), { long: true, scene: 'running' });
+        state.added[notesPath] = documents[notesPath];
+        run(active(), { review: true });
+      }
+      if (state.coding) {
+        state.sessions = [
+          { id: 'coding', title: codeTicket, kind: 'native', provider: 'codex', status: 'free', code: true,
+            phase: name === 'code-review' ? 'review' : 'plan', applied: name === 'code-review', repaired: name === 'code-review',
+            checks: name === 'code-review' ? ['failed','passed'] : [], draft: '', files: [], messages: [] },
+          { ...sample[1], title: 'Lokaler Entwicklungsserver', draft: '', files: [], messages: [] }
+        ];
+        state.selected = 'coding';
+      }
+      for (const session of state.sessions) {
+        if (session.kind === 'native' && ['running','needs'].includes(session.status)) snapshotTurn(session);
+      }
+      prepare?.();
+      render({ resetScroll: true });
+    }
+    function readHash() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      pauseDemo();
+      const step = demoSteps.findIndex(item => item.key === params.get('demo'));
+      if (step >= 0) return openDemoStep(step, false, false);
+      state.demoIndex = -1;
+      const name = params.get('scene');
+      setupScenario(Object.hasOwn(scenarios, name) ? name : 'chat', params.has('panel'), params.has('stress'), () => {
+        if (params.get('file') === 'result' && state.added[resultPath]) showResultWorkspace();
+      });
+    }
+    function showScenario(name) {
+      pauseDemo();
+      state.demoIndex = -1;
+      const params = new URLSearchParams({ scene: name });
+      if (state.panel) params.set('panel', '');
+      if (state.stress && name !== 'empty') params.set('stress', '');
+      const next = '#' + params.toString();
+      if (location.hash === next) readHash();
+      else location.hash = next;
+    }
+    function showResultWorkspace(parked = false) {
+      state.savedWorkspace = { selected: state.selected, preview: resultPath };
+      if (parked) state.view = 'grid';
+      else Object.assign(state, { view: 'workspace', preview: resultPath });
+    }
+    function prepareDemo(step) {
+      const session = active();
+      if (step.workTab) state.tab = 'sessions';
+      if (step.emptyChat) {
+        state.added = {};
+        Object.assign(session, { scene: 'new', title: 'Neue Agenten-Session', messages: [] });
+      }
+      if (step.draft) {
+        session.reply = { id: 'message-initial-answer', text: outputs.feedback };
+        session.draft = 'Passt der zusätzliche Raum noch in den Budgetrahmen?';
+        session.files = ['Budget.md'];
+      }
+      if (step.split || step.parked) showResultWorkspace(step.parked);
+      if (step.quotaDraft) session.draft = 'Ergänze bitte die Raumkosten.';
+      if (step.pendingEdit) {
+        Object.assign(session, { phase: 'edit', status: 'needs', files: [filterFile], draft: 'Prüfe anschließend auch den bisherigen Standardwert.' });
+        snapshotTurn(session);
+      }
+    }
+    function openDemoStep(index, focus = false, preserve = true) {
+      if (!demoSteps[index]) return;
+      clearTimeout(state.demoTimer);
+      const step = demoSteps[index];
+      const reuse = preserve && step.codeSettings && demoSteps[state.demoIndex]?.codeSettings && active()?.id === 'coding';
+      state.demoIndex = index;
+      history.replaceState(null, '', '#demo=' + step.key);
+      if (reuse) {
+        state.panel = true;
+        render();
+      } else setupScenario(step.scene, true, false, () => prepareDemo(step));
+      if (focus) document.querySelector('#demo-step-title')?.focus({ preventScroll: true });
+      if (state.demoPlaying) scheduleDemo();
+    }
+    function pauseDemo() {
+      clearTimeout(state.demoTimer);
+      state.demoTimer = null;
+      state.demoPlaying = false;
+      const play = document.querySelector('#demo-play');
+      if (play) play.textContent = 'Abspielen';
+      document.querySelector('.demo-step')?.setAttribute('aria-live', 'polite');
+    }
+    function scheduleDemo() {
+      const next = state.demoIndex + 1;
+      state.demoTimer = setTimeout(() => {
+        if (!state.demoPlaying) return;
+        if (demoSteps[next]) openDemoStep(next);
+        else pauseDemo();
+      }, demoSteps[state.demoIndex].delay ?? 7000);
+    }
+    function fileRow(path, depth = '') {
+      const canAdd = ['session', 'workspace'].includes(state.view) && active()?.kind === 'native' && ['free', 'running'].includes(active().status);
+      return `<div class="file-line">${button(`<span class="truncate">${escape(path.split('/').at(-1))}</span>${state.preview === path ? '<span class="muted small" aria-hidden="true">· im Feld</span>' : ''}`, 'file', { glyph: 'file', value: path, style: 'tree-item quiet ' + depth, aria: state.preview === path ? 'aria-current="true"' : '' })}${canAdd ? `<button class="icon-button" data-action="attach" data-value="${escape(path)}" aria-label="${escape(path)} zur Nachricht hinzufügen">${icon('plus')}</button>` : ''}</div>`;
+    }
+    function sidebar() {
+      const entries = [...state.sessions].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+      return `<aside class="sidebar" aria-label="Seitenleiste">
+        <div class="side-tabs" role="tablist" aria-label="Seitenleiste">
+          ${Object.entries({sessions:'Work', explorer:'Dateien', worktrees:'Worktrees'}).map(([key,label]) =>
+            button(label, 'tab', { value: key, style: 'quiet', aria: `role="tab" aria-selected="${state.tab === key}" tabindex="${state.tab === key ? 0 : -1}"` })).join('')}
+        </div>${state.tab !== 'worktrees' ? `<div class="side-controls row">${button(`${state.tab === 'explorer' ? 'Datei suchen' : 'Session suchen'} <kbd class="right">${state.tab === 'explorer' ? 'Ctrl+P' : 'Ctrl+F'}</kbd>`, 'search', { glyph: 'search', style: 'right', aria: 'style="width:100%"' })}
+          ${button(icon('collapse'), 'collapse', { style: 'square quiet', aria: 'aria-label="Alle zuklappen"' })}</div>` : ''}
+        ${state.tab === 'sessions' ? `<div class="side-overview">
+          <div class="row">${button(`Workspace <span class="right muted small">${state.savedWorkspace ? (state.savedWorkspace.preview ? 2 : 1) : 0}</span>`, 'arrangement', { style: 'quiet', aria: state.view === 'workspace' ? 'aria-current="page"' : '' })}</div>
+          <div class="row">${button(`Alle Sessions <span class="right muted small">${entries.filter(item => !item.shell && item.status !== 'ended' && !item.archived).length}</span>`, 'grid', { style: 'quiet', aria: state.view === 'grid' ? 'aria-current="page"' : '' })}
+            ${button(icon('plus'), 'new', { style: 'square quiet', aria: 'aria-label="Neue Session mit Optionen"' })}</div>
+          <div class="row">${button('Feature Backlog', 'features', { style: 'quiet', aria: state.view === 'features' ? 'aria-current="page"' : '' })}</div>
+        </div>` : ''}
+        <div class="tree" role="tabpanel">
+          ${state.tab === 'explorer' && state.coding ? `<div class="tree-heading row">${icon('folder')} Nordlicht</div>
+            <div class="tree-heading row tree-child">${icon('folder')} src</div>${fileRow(filterFile, 'tree-depth')}
+            <div class="tree-heading row tree-child">${icon('folder')} tests</div>${fileRow(testFile, 'tree-depth')}${fileRow('README.md', 'tree-child')}`
+            : state.tab === 'explorer' ? `
+            ${button('Unterlagen', 'folder', { glyph: 'folder', style: 'quiet', aria: `aria-expanded="${state.folderExpanded}"` })}
+            ${state.folderExpanded ? ['Rückmeldungen.md', 'Budget.md', 'Ablauf.md'].map(path => fileRow(path, 'tree-child')).join('') : ''}
+            ${Object.keys(state.added).length ? `<div class="tree-heading row">${icon('folder')} Ergebnisse</div>${Object.keys(state.added).map(path => fileRow(path, 'tree-child')).join('')}` : ''}`
+            : state.tab === 'worktrees' ? `<div class="tree-heading">Hauptordner</div>
+              ${state.coding ? button('filter-auswahl', 'session', { value: 'coding', style: 'quiet tree-child', glyph: 'branch' }) : '<div class="muted small tree-child">Keine Worktrees</div>'}`
+            : `${button('Ohne Ticket', 'folder', { style: 'quiet', aria: `aria-expanded="${state.folderExpanded}"` })}
+              ${state.folderExpanded && entries.length ? entries.filter(session => !session.shell && !session.archived && session.status !== 'ended').map(session => `<div class="tree-item">${button(`<span class="truncate">${escape(session.title)}</span><span class="right">${status(session.status)}</span>`, 'session', { value: session.id, style: 'quiet tree-child', aria: ['session', 'workspace'].includes(state.view) && state.selected === session.id ? 'aria-current="true"' : '' })}</div>`).join('') : ''}
+              ${entries.some(session => session.shell) ? `<div class="tree-heading">Terminals</div>${entries.filter(session => session.shell).map(session => button(escape(session.title), 'session', { value: session.id, glyph: 'terminal', style: 'quiet tree-child' })).join('')}` : ''}`}
+        </div>
+      </aside>`;
+    }
+    function grid() {
+      const counts = Object.fromEntries(order.map(key => [key, state.sessions.filter(session => !session.shell && !session.archived && session.status === key).length]));
+      const list = state.sessions.filter(session => state.filter === 'archive' ? session.archived : !session.archived && (state.filter === 'active' ? session.status !== 'ended' : !session.shell && session.status === state.filter));
+      list.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+      const listName = state.filter === 'ended' ? 'Beendet' : state.filter === 'archive' ? 'Archiv' : '';
+      return `<section class="grid-page">
+        ${listName ? button('Sessions', 'filter', { value: 'active', glyph: 'arrow', style: 'quiet back-link' }) : ''}
+        <div class="grid-heading row wrap"><h2 tabindex="-1" id="grid-heading">${listName || 'Sessions'}</h2>
+        ${listName ? '' : `<div class="row wrap right">
+          ${state.savedWorkspace ? button('Workspace öffnen', 'arrangement', { glyph: 'split' }) : ''}
+          ${button(`Beendet (${counts.ended})`, 'filter', { glyph: 'clock', value: 'ended', disabled: !counts.ended })}
+          ${button(`Archiv (${state.sessions.filter(item => item.archived).length})`, 'filter', { glyph: 'archive', value: 'archive', disabled: !state.sessions.some(item => item.archived) })}
+        </div>`}</div>
+        ${!listName && state.sessions.length ? `<div class="row wrap filters" aria-label="Sessions je Status">
+          ${order.filter(key => key !== 'ended').map(key => button(status(key, counts[key]), 'filter', { value: state.filter === key ? 'active' : key, style: 'quiet', disabled: !counts[key], aria: `aria-pressed="${state.filter === key}"` })).join('')}
+        </div>` : ''}<div class="tiles${state.sessions.length ? '' : ' empty'}">
+          ${state.filter === 'active' ? `<div class="new-card">
+            <button type="button" class="new-tile" data-action="new">${icon('plus')} Neue Session</button>
+            <div class="new-actions row wrap">${button('Mit Optionen', 'new', { style: 'quiet' })}
+            ${button('Vorlage wählen …', 'template', { style: 'quiet' })}
+            <span class="muted small row">${icon('branch')} Hauptordner</span>
+            ${button('Neues Terminal', 'shell', { glyph: 'terminal', style: 'quiet' })}</div>
+          </div>` : ''}
+          ${list.map(session => session.shell ? `<button class="tile" data-action="session" data-value="${escape(session.id)}">
+            <strong class="row">${icon('terminal')} ${escape(session.title)}</strong><span class="muted small">${session.status === 'ended' ? 'beendet' : 'offen'} · PowerShell</span>
+            <span class="tile-preview muted small">PS C:\\Projekte\\Sommerfest&gt;</span>
+          </button>` : `<button class="tile tile-${session.status}" data-action="session" data-value="${escape(session.id)}">
+            <strong class="excerpt">${escape(session.title)}</strong>
+            <span class="row wrap">${status(session.status)}<span class="right muted small">${providers[session.provider]}</span></span>
+            <span class="excerpt">${escape(excerpt(session))}</span>
+            <span class="tile-preview muted small">${types[session.kind] === 'Terminal-Session' ? 'Läuft in einem Terminal.' : 'Agenten-Session · App'}</span>
+          </button>`).join('')}
+          ${!list.length && state.filter !== 'active' ? '<p class="muted">Keine Sessions mit diesem Status.</p>' : ''}
+          ${!state.sessions.length ? '<p class="muted">Noch keine Sessions</p>' : ''}
+        </div></section>`;
+    }
+    function excerpt(session) {
+      if (session.code) return { plan: 'Plan zur Prüfung', edit: 'Freigabe für zwei Dateien', test: 'Testbefehl wartet auf Freigabe',
+        testing: 'Prüft Session-Filter', failed: 'Ein Test fehlgeschlagen', repair: 'Freigabe für die Korrektur', review: 'Zwei Dateien · Tests bestanden' }[session.phase] ?? 'Auftrag abgelehnt';
+      if (session.status === 'needs') return session.scene === 'question' ? 'Frage zum Termin' : 'Möchte Überblick.md erstellen';
+      if (session.status === 'running') return session.kind === 'terminal' ? 'Tests für das Anmeldeformular' : 'Liest die Rückmeldungen';
+      if (session.scene === 'lost') return 'Verbindung verloren';
+      if (session.scene === 'result') return 'Überblick.md wurde erstellt';
+      if (session.scene === 'budget') return 'Der Plan liegt bei 580 €';
+      if (session.scene === 'quota') return 'Kontingent erreicht';
+      return session.status === 'ended' ? 'Verlauf öffnen' : 'Neue Nachricht möglich';
+    }
+    function message(author, text, key, files = [], quote = null, references = []) {
+      const target = 'message-' + key;
+      return `<article class="message message-${author === 'Du' ? 'user' : 'agent'}" id="${target}" aria-label="${author}" tabindex="-1">
+        <div class="message-content">
+          ${quote ? `<div class="quote">${button(`<span class="truncate">${escape(quote.text)}</span>`, 'jump-message', { value: quote.id, glyph: 'reply', style: 'quiet', aria: 'aria-label="Zur zitierten Nachricht"' })}</div>` : ''}
+          <p class="message-body">${escape(text)}</p>
+          ${files.length || references.length ? `<div class="message-context">${files.map(path => button(escape(path), 'file', { value: path, glyph: 'file', style: 'quiet' })).join('')}
+            ${references.map(reference => referenceButton(active(), reference)).join('')}</div>` : ''}
+        </div>
+        <div class="message-actions row" role="group" aria-label="Nachrichtenaktionen">
+          ${button(icon('copy'), 'copy-message', { value: target, style: 'square quiet', aria: 'aria-label="Nachricht kopieren" title="Nachricht kopieren"' })}
+          ${active().status !== 'ended' ? button(icon('reply'), 'reply-message', { value: target, style: 'square quiet', aria: 'aria-label="Auf Nachricht antworten" title="Auf Nachricht antworten"' }) : ''}
+        </div>
+      </article>`;
+    }
+    function decision(session) {
+      const question = session.scene === 'question';
+      return `<section class="decision" id="decision" tabindex="-1" aria-label="${question ? 'Offene Rückfrage' : 'Offene Freigabe'}">
+        ${status('needs')}
+        <h3>${question ? 'Welchen Termin soll ich hervorheben?' : 'Überblick.md erstellen?'}</h3>
+        ${question ? `<form id="question-form"><fieldset><legend class="sr">Termin</legend>
+          <label><input type="radio" name="date" value="Dienstag um 10 Uhr" required> Dienstag, 10 Uhr</label>
+          <label><input type="radio" name="date" value="Donnerstag um 14 Uhr"> Donnerstag, 14 Uhr</label>
+        </fieldset><div class="row actions"><button class="button primary">Antwort senden</button></div></form>`
+        : `<p>Die Zusammenfassung wird als neue Datei gespeichert.</p><div class="row small wrap path">${icon('file')} <code>${resultPath}</code></div>
+        <div class="row wrap actions">${button('Vorschau', 'proposed-preview', { glyph: 'split', style: 'quiet' })}${button('Ablehnen', 'deny')}${button('Einmal erlauben', 'allow', { style: 'primary' })}</div>`}
+      </section>`;
+    }
+    const feedbackRequest = 'Fasse die Rückmeldungen zusammen und lege eine kurze Übersicht im Ordner „Ergebnisse“ ab.';
+    const prompts = {
+      question: 'Finde einen Termin für das Vorbereitungstreffen.',
+      budget: 'Wie viel kostet das Sommerfest laut Budgetplan?',
+      ended: 'Gib mir einen kurzen Überblick über den Ablauf.'
+    };
+    const outputs = {
+      question: 'Dienstag und Donnerstag haben gleich viele Zusagen.',
+      budget: 'Der Plan liegt bei 580 €: 400 € für den Raum und 180 € für die Verpflegung.',
+      ended: 'Begrüßung, Austausch in kleinen Gruppen und ein gemeinsamer Ausklang.',
+      feedback: 'Je drei Stimmen für Dienstag, 10 Uhr, und Donnerstag, 14 Uhr. Für zwei Personen sind beide Termine möglich.'
+    };
+    const canSend = session => session?.status === 'free' && session.scene !== 'quota';
+    const modelsFor = session => chatModels[session.provider];
+    function chatSettings(session) {
+      return session.chatSettings ??= {
+        model: Object.keys(modelsFor(session))[0], effort: 'standard',
+        access: session.code || session.id === 'review' && session.scene !== 'new' ? 'review' : 'read'
+      };
+    }
+    const modelName = (session, options) => modelsFor(session)[options.model]?.[0] ?? options.model;
+    const fileChangesAllowed = session => chatSettings(session).access === 'review';
+    function snapshotTurn(session) {
+      session.runSettings = { ...chatSettings(session) };
+    }
+    const codeRevision = (session, path) => !session?.applied ? 'base' : path === filterFile && session.repaired ? 'repair' : 'edit';
+    const checkedFile = (session, path) => session.reviewed?.[path] === codeRevision(session, path);
+    const pendingCodePreview = session => state.codeProposal && session?.status === 'needs' && ['edit', 'repair'].includes(session.phase);
+    const referenceKey = reference => reference.path + ':' + reference.line + '@' + reference.revision;
+    function referenceButton(session, reference) {
+      const stale = reference.revision !== codeRevision(session, reference.path);
+      const label = reference.path.split('/').at(-1) + ':' + reference.line + (stale ? ' · Veraltet' : '');
+      return button(escape(label), 'code-reference', { value: referenceKey(reference), glyph: 'file', style: 'quiet line-context', disabled: stale, aria: `title="${escape(reference.path)}"` });
+    }
+    function composer(session) {
+      if (session.status === 'ended') return '';
+      const blocked = session.status === 'needs';
+      const running = session.status === 'running';
+      const options = chatSettings(session);
+      const modelSummary = modelName(session, options) + ' · ' + effortLabels[options.effort];
+      const stagedModel = (blocked || running) && session.runSettings &&
+        (options.model !== session.runSettings.model || options.effort !== session.runSettings.effort);
+      const note = blocked ? (session.scene === 'question' ? 'Antwort erforderlich' : 'Freigabe erforderlich')
+        : running ? 'Entwurf für die nächste Nachricht' : session.scene === 'quota' ? 'Senden erst nach Erneuerung des Kontingents' : '';
+      return `<div class="composer">
+        ${note ? `<div class="chat-column composer-note row wrap small muted"><span>${note}</span>
+          ${stagedModel ? '<span>Neue Modellwahl ab nächstem Auftrag</span>' : ''}
+          ${blocked ? button('Zur Entscheidung', 'decision', { style: 'quiet right' }) : ''}</div>` : ''}
+        <form class="chat-column input-box" id="composer" aria-label="Nachricht schreiben">
+          ${session.reply ? `<div class="quote row">
+            ${button(`<span class="truncate">${escape(session.reply.text)}</span>`, 'jump-message', { value: session.reply.id, glyph: 'reply', style: 'quiet', aria: 'aria-label="Zur zitierten Nachricht"' })}
+            ${button(icon('close'), 'remove-reply', { style: 'quiet square', aria: 'aria-label="Antwortbezug entfernen"' })}
+          </div>` : ''}
+          <label class="sr" for="draft">Nachricht schreiben</label>
+          <textarea id="draft" rows="2" placeholder="Nachricht schreiben …"${note ? ' aria-describedby="composer-help"' : ''}>${escape(session.draft)}</textarea>
+          ${note ? `<span class="sr" id="composer-help">${note}</span>` : ''}
+          ${session.files.map(path => `<span class="context-chip small">${icon('file')}${escape(path)}<button class="icon-button" type="button" data-action="detach" data-value="${escape(path)}" aria-label="${escape(path)} entfernen">${icon('close')}</button></span>`).join('')}
+          ${(session.references ?? []).map(reference => `<span class="context-chip small">${referenceButton(session, reference)}
+            ${button(icon('close'), 'remove-reference', { value: referenceKey(reference), style: 'square quiet', aria: `aria-label="Zeilenbezug ${reference.line} entfernen"` })}</span>`).join('')}
+          <div class="row">
+            ${button(icon('plus'), 'pick-file', { style: 'quiet square composer-icon', aria: 'aria-label="Datei auswählen" title="Datei auswählen (@)"' })}
+            <div class="composer-options row wrap">
+              ${button(escape(modelSummary) + icon('chevron'), 'chat-model', { id: 'chat-model', style: 'quiet', aria: `aria-label="${escape(modelSummary)} · Modell und Aufwand ändern" aria-haspopup="dialog"` })}
+              ${button(accessLabels[options.access] + icon('chevron'), 'chat-access', { id: 'chat-access', style: 'quiet', disabled: blocked || running, aria: `aria-label="${accessLabels[options.access]} · Berechtigungen ändern" aria-haspopup="dialog" title="${blocked || running ? 'Nach dem laufenden Auftrag änderbar' : 'Berechtigungen ändern'}"` })}
+            </div>
+            ${running ? button(icon('stop'), 'stop', { style: 'square composer-icon right', aria: 'aria-label="Unterbrechen" title="Unterbrechen"' })
+              : `<button type="submit" class="button primary square composer-icon right" aria-label="Senden" title="Senden (Enter)" id="send" ${canSend(session) && session.draft.trim() ? '' : 'disabled'}>${icon('send')}</button>`}
+          </div>
+        </form></div>`;
+    }
+    function activity(session, source, completedFile) {
+      return `<details class="activity" id="activity" ${session.activityOpen ? 'open' : ''}><summary>${icon('clock')} ${completedFile ? '2 Arbeitsschritte' : '1 Datei gelesen'} ${icon('chevron')}</summary>
+        <div class="activity-body">
+          ${button(escape(source), 'file', { value: source, glyph: 'file', style: 'quiet' })}
+          ${completedFile ? `<div class="outcome">${resultPath} erstellt</div>` : ''}
+        </div>
+      </details>`;
+    }
+    function fileResult(path) {
+      return `<div class="result row wrap"><div class="row file-facts">${icon('file')}<div><strong>${escape(path.split('/').at(-1))}</strong>
+        <span class="muted small">Ergebnisse · erstellt</span></div></div>
+        ${button('Datei öffnen', 'file', { value: path, style: 'right' })}</div>`;
+    }
+    function codePlan(session) {
+      return `<details class="code-card" data-activity="code-plan" ${(session.openSteps?.['code-plan'] ?? session.phase === 'plan') ? 'open' : ''}>
+        <summary>Plan · ${icon('branch')} ${codeScope(session)}</summary>
+        <div class="small muted">Basis main</div>
+        <ol><li>Filter und vorhandene Tests lesen.</li>
+          <li>Bekannte Filter wiederherstellen und alte Werte auf „Alle“ zurücksetzen.</li>
+          <li>Regressionstest ergänzen und den gezielten Testlauf prüfen.</li></ol>
+        ${session.phase === 'plan' && session.status === 'free' ? button('Umsetzung anfragen', 'code-next', { value: 'implement', style: 'primary' }) : ''}
+      </details>`;
+    }
+    function codeApproval(session) {
+      const testing = session.phase === 'test';
+      const repair = session.phase === 'repair';
+      const paths = repair ? [filterFile] : [filterFile, testFile];
+      return `<section class="decision" id="decision" tabindex="-1" aria-label="Offene Freigabe">
+        ${status('needs')}
+        <h3>${testing ? 'Testbefehl ausführen?' : repair ? 'Korrektur anwenden?' : 'Filter und Testdatei ändern?'}</h3>
+        <div class="row wrap small muted">${icon('folder')} Nordlicht / ${codeScope(session)}</div>
+        ${testing ? `<p class="path command-line"><code>${testCommand}</code></p>`
+          : `<div class="code-result-list path">${paths.map(path => button(escape(path), 'code-diff', { value: path, glyph: 'file', style: 'quiet' })).join('')}</div>`}
+        <div class="row wrap actions">${button('Ablehnen', 'code-next', { value: 'deny' })}
+          ${button('Einmal erlauben', 'code-next', { value: 'allow', style: 'primary' })}</div>
+      </section>`;
+    }
+    function codeChecks(session) {
+      return session.checks.map((outcome, index) => {
+        const passed = outcome === 'passed';
+        const skipped = outcome === 'skipped';
+        return `<details class="activity code-card" data-activity="test-${index}" ${session.openSteps?.['test-' + index] ? 'open' : ''}>
+          <summary>${icon(passed ? 'check' : 'clock')} ${skipped ? 'Test nicht ausgeführt' : passed ? '3 Tests bestanden · Exit 0' : '1 Test fehlgeschlagen · Exit 1'} ${icon('chevron')}</summary>
+          <div class="activity-body">
+            <div class="small muted">Nordlicht / ${codeScope(session)}</div>
+            <pre class="code-log">${testCommand}\n\n${skipped ? 'Ausführung abgelehnt.' : passed ? '✓ Standardwert ohne Auswahl\n✓ Bekannten Filter wiederherstellen\n✓ Alter Filter live fällt auf all zurück' : '✓ Standardwert ohne Auswahl\n✓ Bekannten Filter wiederherstellen\n✗ Alter Filter live fällt auf all zurück\n  Erwartet: all\n  Erhalten: live'}</pre>
+          </div></details>`;
+      }).join('');
+    }
+    function codeConversation(session) {
+      let next = '';
+      if (session.status === 'needs') next = codeApproval(session);
+      else if (session.status === 'running') next = `<div class="row muted" id="current-task" tabindex="-1">${status('running')} ${session.phase === 'testing' ? testCommand : 'Prüft den Auftrag'}</div>`;
+      else if (session.stopped && session.phase === 'testing') next = `<div class="code-card row wrap">Testlauf unterbrochen. ${button('Test erneut anfragen', 'code-next', { value: 'test' })}</div>`;
+      else if (session.phase === 'failed') next = `<div class="code-card"><h3>Ein alter Wert fällt noch durch</h3>
+        <p>Der Test erhält <code>live</code> statt <code>all</code>.</p>
+        ${button('Korrektur anfragen', 'code-next', { value: 'repair', style: 'primary' })}</div>`;
+      else if (session.phase === 'review') next = `<section class="code-card row wrap">
+        <div><h3>Gezielte Prüfung abgeschlossen</h3><span class="small muted">3 Tests bestanden · Gesamtsuite nicht ausgeführt</span></div>
+        ${button('Erneut testen', 'code-next', { value: 'test', style: 'right' })}
+      </section>`;
+      else if (session.phase === 'denied') next = `<div class="code-card row wrap">Freigabe abgelehnt. ${button('Erneut anfragen', 'code-next', { value: session.deniedPhase })}</div>`;
+      const files = [filterFile, testFile];
+      const checked = files.filter(path => checkedFile(session, path)).length;
+      const changed = session.applied ? `<section class="code-card"><h3>Laufänderungen</h3>
+        <p class="small muted">Nordlicht / ${codeScope(session)} · vor der Session · ${checked} von ${files.length} geprüft</p>
+        <div class="code-result-list">
+          ${files.map(path => button(escape(path) + `<span class="review-status">${checkedFile(session, path) ? 'Geprüft' : 'Offen'}</span>`, 'code-diff', { value: path, glyph: 'file' })).join('')}
+        </div></section>` : '';
+      return `<div class="chat-column transcript">
+        ${message('Du', session.codePrompt || 'Die Auswahl des Session-Filters geht beim Neuladen verloren. Stelle bekannte Filter wieder her und sichere den Fall mit Tests ab.', 'code-prompt', [filterFile, testFile])}
+        ${message('Agent', 'Ich habe Filterlogik und Tests gefunden. Arbeitsordner: ' + codeScope(session) + '.', 'code-answer')}
+        ${codePlan(session)}
+        ${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply, entry.references)).join('')}
+        ${session.phase === 'plan' ? '' : changed}${codeChecks(session)}${session.status === 'ended' ? '' : next}
+      </div>`;
+    }
+    function codeDiff(session, path, proposal = false) {
+      if (path !== filterFile) return codeDiffs[path];
+      if (proposal && session.phase === 'repair') {
+        return codeDiffs[path].map(([change, line]) => [change, change === '−' ? '  return saved || "all";' : line]);
+      }
+      if (session.repaired) return codeDiffs[path];
+      return [[' ', 'export function restoreFilter(saved: string | null) {'], ['−', '  return "all";'], ['+', '  return saved || "all";'], [' ', '}']];
+    }
+    function codePreview(session, path) {
+      const proposal = pendingCodePreview(session);
+      const diff = state.previewDiff && codeDiff(session, path, proposal);
+      const content = session.applied
+        ? codeDiff(session, path).filter(([change]) => change !== '−').map(([, line]) => line).join('\n')
+        : codeFiles[path];
+      const lineMarkup = (change, line, number) => {
+        const current = change !== '−' && state.previewLine === number;
+        const canReference = change !== '−' && !proposal && active()?.id === session.id && session.status !== 'ended';
+        return `<div class="code-line ${change === '+' ? 'plus' : change === '−' ? 'minus' : ''}${current ? ' current' : ''}" ${change === '−' ? '' : `id="preview-line-${number}" tabindex="-1"`}>
+          <span class="muted small">${change} ${number}</span><code>${escape(line)}</code>
+          ${canReference ? button(icon('reply'), 'code-line', { value: path + ':' + number, style: 'square quiet', aria: `aria-label="Zeile ${number} zum Chat hinzufügen"` }) : ''}
+        </div>`;
+      };
+      if (!diff) return `<div aria-label="Quelltext">${content.split('\n').map((line, index) => lineMarkup(' ', line, index + 1)).join('')}</div>`;
+      let original = 0;
+      let updated = 0;
+      return `<div aria-label="Dateiänderungen"><div class="row wrap code-review-bar">
+        <span class="small muted">Basis · ${proposal && session.phase === 'repair' ? 'aktueller Stand' : 'vor der Session'} · ${proposal ? 'Vorgeschlagen' : 'Beobachtet'}</span>
+        ${session.applied && !proposal && active()?.id === session.id ? button(checkedFile(session, path) ? 'Geprüft' : 'Als geprüft markieren', 'code-reviewed', { value: path, style: 'quiet', aria: `aria-pressed="${checkedFile(session, path)}"` }) : ''}
+      </div>
+        ${diff.map(([change, line]) => {
+          if (change !== '+') original++;
+          if (change !== '−') updated++;
+          return lineMarkup(change, line, change === '−' ? original : updated);
+        }).join('')}
+      </div>`;
+    }
+    function longEntry(entry, key, session) {
+      if (entry.output) return fileResult(entry.output);
+      if (entry.event) return `<div class="outcome">${escape(entry.event)} · ${escape(entry.detail)}</div>`;
+      if (entry.activity) return `<details class="activity" data-activity="${key}" ${session.openSteps?.[key] ? 'open' : ''}>
+        <summary>${icon('clock')} ${escape(entry.activity)} ${icon('chevron')}</summary>
+        <div class="activity-body">${entry.steps.map(step => `<div class="row wrap small">${step.file ? button(escape(step.file), 'file', { value: step.file, glyph: 'file', style: 'quiet' }) : ''}<span>${escape(step.text)}</span></div>`).join('')}</div>
+      </details>`;
+      return message(entry.role, entry.text, key, entry.files);
+    }
+    function conversation(session) {
+      if (session.code) return codeConversation(session);
+      const demo = session.scene !== 'new';
+      const seed = session.seed ?? session.scene;
+      const completedFile = session.scene === 'result' && state.added[resultPath];
+      const source = seed === 'budget' ? 'Budget.md' : seed === 'ended' ? 'Ablauf.md' : 'Rückmeldungen.md';
+      if (!demo && !session.messages.length) {
+        return `<div class="chat-column empty-conversation"><h2>Woran möchtest du arbeiten?</h2>
+          <div class="row wrap">
+            ${button('Rückmeldungen zusammenfassen', 'suggest', { value: 'Fasse die Rückmeldungen zum Sommerfest zusammen.', style: 'quiet', glyph: 'file' })}
+            ${button('Budget prüfen', 'suggest', { value: prompts.budget, style: 'quiet', glyph: 'file' })}
+          </div></div>`;
+      }
+      const seedTurn = session.long ? longHistory.map((entry, index) => longEntry(entry, 'long-' + index, session)).join('') : demo ? [
+        message('Du', prompts[seed] || feedbackRequest, 'initial-prompt'),
+        ['running', 'quota'].includes(seed) ? '' : activity(session, source, completedFile),
+        ['running', 'quota', 'lost'].includes(seed) ? '' : message('Agent', outputs[seed] || outputs.feedback, 'initial-answer'),
+        completedFile ? fileResult(resultPath) : ''
+      ].join('') : '';
+      let stateRow = '';
+      if (session.status === 'needs') stateRow = decision(session);
+      else if (session.scene === 'lost') stateRow = `<section class="notice error" id="current-task" tabindex="-1"><h3>Verbindung verloren</h3>
+        <p>Zuletzt bestätigt: Rückmeldungen.md gelesen. Ob die Datei erstellt wurde, ist unbekannt.</p>
+        ${button(session.recovering ? 'Verbindung wird geprüft …' : 'Fortsetzen', 'resume', { disabled: session.recovering })}</section>`;
+      else if (session.scene === 'quota') stateRow = `<section class="notice error row wrap" id="current-task" tabindex="-1"><div><h3>Kontingent erreicht</h3>
+        <div>${session.quotaChecked ? 'Das Kontingent ist weiterhin ausgeschöpft.' : providers[session.provider]}</div></div>
+        ${button('Verbindung prüfen', 'check-quota', { style: 'right' })}</section>`;
+      else if (session.status === 'running') {
+        const progress = session.pending ? session.decision === 'Erlaubt' ? 'Erstellt Überblick.md' : 'Wartet auf Bestätigung der Freigabe'
+          : session.progress || (session.scene === 'running' ? 'Liest die Rückmeldungen' : 'Antwort wird erstellt');
+        stateRow = `<div class="row small muted" id="current-task" tabindex="-1">${status('running')} <span>${progress}</span></div>`;
+      } else if (session.stopped) stateRow = `<div class="outcome row wrap" id="current-task" tabindex="-1">Auftrag unterbrochen.
+        ${session.long && session.scene === 'running' ? button('Prüfung fortsetzen', 'resume-review') : ''}</div>`;
+      else if (session.reconnected) stateRow = '<div class="outcome" id="current-task" tabindex="-1">Verbindung wiederhergestellt.</div>';
+      return `<div class="chat-column transcript">
+        ${seedTurn}${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply)).join('')}
+        ${session.long && completedFile ? fileResult(resultPath) : ''}
+        ${session.scene === 'denied' ? '<div class="outcome">Dateifreigabe abgelehnt.</div>' : ''}
+        ${stateRow}
+      </div>`;
+    }
+    function sessionView(session) {
+      const actions = session.status === 'running' && session.kind === 'terminal'
+        ? button('Unterbrechen', 'stop', { glyph: 'stop' })
+        : session.status === 'ended'
+          ? session.scene === 'lost' ? '' : button('Fortsetzen', 'resume', { style: 'primary' })
+          : session.status === 'running' ? '' : button('Beenden', 'end');
+      return `<section class="pane"><div class="session">
+        <header class="session-header row">
+          <div><h1 id="session-title" tabindex="-1">${escape(session.title)}</h1>
+          <div class="session-meta">${session.shell ? `${session.status === 'ended' ? 'beendet' : 'offen'} · PowerShell` : `${status(session.status)} <span>${types[session.kind]}</span><span>· ${providers[session.provider]}</span>${session.code ? `<span>· ${codeScope(session)}</span>` : ''}`}</div></div>
+          <div class="row right header-actions">${session.kind === 'native' ? button('Kontext', 'chat-context', { id: 'chat-context', style: 'quiet', glyph: 'folder', aria: 'aria-haspopup="dialog"' }) : ''}${actions}</div>
+        </header>
+        ${session.shell ? `<pre class="terminal" aria-label="Terminal-Ausgabe">PS C:\\Projekte\\${projectName()}&gt;</pre>`
+          : session.kind === 'terminal' && state.coding ? `<pre class="terminal" aria-label="Terminal-Ausgabe"><span class="terminal-command">Nordlicht &gt; npm run dev</span>\n\nLokaler Entwicklungsserver läuft.</pre>`
+          : session.kind === 'terminal' ? `<pre class="terminal" aria-label="Terminal-Ausgabe"><span class="terminal-command">Sommerfest &gt; claude</span>
+
+Du: Prüfe das Formular für die Anmeldung.
+
+Claude: Ich überprüfe die Eingaben und teste den Ablauf.
+
+${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : 'Letzte Ausgabe gespeichert.'}</pre>`
+          : `<div class="history" id="history" aria-label="Chatverlauf" data-session="${escape(session.id)}">${conversation(session)}</div>
+             ${button('Zur neuesten Nachricht', 'latest', { style: 'jump-latest', id: 'latest-button', aria: 'hidden' })}
+             ${composer(session)}`}
+        </div>${preview()}</section>`;
+    }
+    function preview() {
+      if (!state.preview) return '';
+      const path = state.preview === 'proposal' ? resultPath : state.preview;
+      const name = path.split('/').at(-1);
+      const heading = path === resultPath ? 'Rückmeldungen zum Sommerfest' : name.replace(/\.md$/, '');
+      const content = state.preview === 'proposal' ? resultText(active()) : state.added[path] ?? documents[path];
+      const codeSource = state.coding && codeDiffs[path];
+      const standalone = state.view === 'file';
+      const beside = standalone && state.back.some(item => item.view === 'session' || item.view === 'workspace');
+      return `<div class="split-divider" role="separator" aria-label="Breite der Vorschau" aria-orientation="vertical" aria-valuemin="28" aria-valuemax="64" aria-valuenow="${state.previewSize}" tabindex="0"></div>
+      <aside class="preview" aria-label="Datei-Vorschau">
+        <div class="session-header row"><div class="truncate"><h3 class="row">${icon('file')} ${escape(name)}</h3><span class="small muted">${state.preview === 'proposal' ? 'Vorgeschlagene Datei' : escape(path)}</span></div>
+          <div class="row wrap right">
+            <div class="preview-segment" role="group" aria-label="Dateiansicht">${codeSource
+              ? button('Quelltext', 'preview-mode', { value: 'source', style: 'quiet', aria: `aria-pressed="${!state.previewDiff}"` }) +
+                button('Diff', 'preview-mode', { value: 'diff', style: 'quiet', disabled: !active()?.code || !active().applied && active().phase !== 'edit', aria: `aria-pressed="${state.previewDiff}"` })
+              : button('Gerendert', 'preview-mode', { value: 'rendered', style: 'quiet', aria: `aria-pressed="${!state.previewSource}"` }) +
+                button('Quelltext', 'preview-mode', { value: 'source', style: 'quiet', aria: `aria-pressed="${state.previewSource}"` })}</div>
+            ${beside ? button(icon('split'), 'preview-beside', { style: 'square quiet', aria: 'aria-label="Datei daneben öffnen"' }) : ''}
+            ${button(icon('close'), 'close-file', { style: 'square quiet', id: 'preview-close', aria: 'aria-label="Vorschau schließen"' })}
+          </div>
+        </div>
+        <article class="preview-body">${codeSource ? codePreview((active()?.code ? active() : state.sessions.find(item => item.code)) ?? {}, path) : state.previewSource ? `<pre class="preview-source">${escape(state.coding ? codeFiles[path] : '# ' + heading + '\n\n' + content)}</pre>`
+          : `<h2>${escape(heading)}</h2><p>${escape(content)}</p>
+            ${path === resultPath ? `<h3>Quellen</h3><ul><li>${button('Rückmeldungen.md', 'file', { value: 'Rückmeldungen.md', style: 'quiet', glyph: 'file' })}</li></ul>` : ''}`}
+        </article>
+      </aside>`;
+    }
+    function demoPanel() {
+      const step = demoSteps[state.demoIndex];
+      return `<aside class="prototype-panel demo-panel" aria-label="Geführte Demo">
+        <div class="row"><h3>Geführte Demo</h3>${button(icon('close'), 'demo-explore', { style: 'quiet square right', aria: 'aria-label="Demo ausblenden"' })}</div>
+        <p class="demo-intro muted small">Simulierte Beispieldaten</p>
+        <div class="demo-content" data-demo-step="${step.key}" tabindex="0" aria-label="Kapitelanleitung">
+          <nav class="demo-chapters" aria-label="Demo-Kapitel">
+            ${Object.entries(demoChapters).map(([key, title]) => button(title, 'demo-chapter', {
+              value: key, aria: step.chapter === key ? 'aria-current="step"' : ''
+            })).join('')}
+          </nav>
+          <div class="demo-chapter-select small"><label for="demo-chapter-select">Kapitel</label><select id="demo-chapter-select">
+            ${Object.entries(demoChapters).map(([key, title]) => `<option value="${key}" ${key === step.chapter ? 'selected' : ''}>${title}</option>`).join('')}
+          </select></div>
+          <section class="demo-step" aria-live="${state.demoPlaying ? 'off' : 'polite'}">
+            <div class="small muted">Schritt ${state.demoIndex + 1} von ${demoSteps.length}</div>
+            <h3 id="demo-step-title" tabindex="-1">${step.title}</h3>
+            <p>${step.text}</p>
+            ${step.control && (step.control !== 'chat-access' || active()?.status === 'free') ? button(step.controlLabel, 'demo-control', { value: step.control, id: 'demo-try-control', style: 'quiet' }) : ''}
+          </section>
+        </div>
+        <div class="demo-controls row wrap">
+          ${button('Zurück', 'demo-relative', { value: '-1', disabled: state.demoIndex === 0 })}
+          ${button('Weiter', 'demo-relative', { value: '1', disabled: state.demoIndex === demoSteps.length - 1 })}
+          ${button(state.demoPlaying ? 'Pause' : 'Abspielen', 'demo-play', { id: 'demo-play', style: 'quiet right' })}
+        </div>
+        <section class="row wrap demo-footer">
+          ${button('Szenarien', 'demo-scenarios', { style: 'quiet' })}
+          ${button('Selbst ausprobieren', 'demo-explore', { style: 'right' })}
+        </section>
+      </aside>`;
+    }
+    function panel() {
+      if (!state.panel) return '';
+      if (state.demoIndex >= 0) return demoPanel();
+      return `<aside class="prototype-panel" aria-label="Prototyp">
+        <div class="row"><h3>Prototyp</h3>${button(icon('close'), 'panel', { style: 'quiet square right', aria: 'aria-label="Prototyp schließen"' })}</div>
+        <section class="row wrap">${button('Geführte Demo öffnen', 'demo-open')}
+          ${button('Code-Arbeit ausprobieren', 'demo-chapter', { value: 'coding' })}</section>
+        <section><h3>Szenarien</h3><div class="scene-grid">${Object.entries(scenarios).map(([key, title]) => button(title, 'scenario', { value: key })).join('')}</div></section>
+        <section><h3>Aktionen der App</h3>${state.log.length ? `<ul class="small">${state.log.map(line => `<li>${escape(line)}</li>`).join('')}</ul>` : '<p class="small muted">Noch keine Aktionen.</p>'}</section>
+        <section>${button('Viele Sessions', 'toggle-stress', { aria: `aria-pressed="${state.stress}"` })} ${button('Alles zurücksetzen', 'reset', { style: 'quiet' })}</section>
+      </aside>`;
+    }
+    function radio(name, value, label, checked) {
+      return `<label class="radio-row"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}> ${label}</label>`;
+    }
+    const dialogTitle = { settings: 'Einstellungen', new: 'Neue Session', files: 'Datei auswählen', search: 'Suchen', template: 'Vorlage wählen', end: 'Session beenden?',
+      model: 'Modell und Aufwand', access: 'Berechtigungen', context: 'Sessionkontext' };
+    const dialogFooter = primary => `<div class="dialog-foot row">${button('Abbrechen', 'close-modal', { style: 'quiet' })}<button type="submit" class="button primary">${primary}</button></div>`;
+    const optionField = (caption, name, choices) => `<label class="field"><span class="caption">${caption}</span>
+      <select name="${name}">${Object.entries(choices).map(([value, label]) => `<option value="${value}" ${state[name] === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
+    </label>`;
+    function providerStatus() {
+      if (state.connections[state.provider]) {
+        return `<div class="provider-state" id="provider-state" role="status">${icon('check')} Angemeldet</div>`;
+      }
+      if (state.connectingProvider === state.provider) {
+        return `<div class="provider-state">
+          <span role="status">Wartet auf Anmeldung im Browser.</span>
+          ${button('Anmeldung abschließen', 'complete-provider', { id: 'connect-provider' })}
+          ${button('Abbrechen', 'cancel-provider', { style: 'quiet' })}
+        </div>`;
+      }
+      return `<div class="provider-state"><span>Anmeldung erforderlich</span>
+        ${button('Im Browser anmelden', 'connect-provider', { id: 'connect-provider' })}
+      </div>`;
+    }
+    function newSessionForm() {
+      const native = state.kind === 'native';
+      const startReady = !native || state.connections[state.provider];
+      return `<form id="new-form">
+        <div class="new-session-fields">
+          <label class="field"><span class="caption">Name <small>(optional)</small></span>
+            <input type="text" name="title" value="${escape(state.title)}" autocomplete="off"></label>
+          <label class="field"><span class="caption">Erste Nachricht <small>(optional)</small></span>
+            <textarea name="task" rows="4" autofocus>${escape(state.task)}</textarea></label>
+          <hr class="divider">
+          <details class="new-options" id="new-options" ${state.newOptionsOpen ? 'open' : ''}>
+            <summary><strong>Optionen</strong>
+              <span class="new-option-summary right">${types[state.kind]}${native ? ' · ' + providers[state.provider] : ''}</span>${icon('chevron')}
+            </summary>
+            <div class="options-fields">
+              ${native ? `<div class="option-pair">
+                ${optionField('Session-Art', 'kind', types)}
+                <div class="provider-column">${optionField('Anbieter', 'provider', providers)}${providerStatus()}</div>
+              </div>` : optionField('Session-Art', 'kind', types)}
+              ${native ? `<div class="provider-state"><span class="caption">Zugriff</span><span>${state.coding ? 'Planen · Änderungen mit Freigabe' : 'Nur lesen'}</span></div>`
+                : `<div class="option-pair">
+                    ${optionField('Modell', 'model', { default: 'Standard', sonnet: 'Sonnet', opus: 'Opus' })}
+                    ${optionField('Aufwand', 'effort', { default: 'Standard', low: 'Niedrig', high: 'Hoch' })}
+                  </div>
+                  ${optionField('Berechtigungsmodus', 'permission', { default: 'Standard', plan: 'Planen', edits: 'Dateiänderungen erlauben' })}`}
+            </div>
+          </details>
+          <label class="field"><span class="caption">Startordner</span>
+            <input type="text" value="${projectName()} (ganzer Ordner)" readonly></label>
+          ${native && state.coding ? optionField('Ausführungsort', 'scope', { worktree: 'Worktree filter-auswahl', main: 'Hauptordner' })
+            : native ? '' : '<label class="field"><span class="caption">Worktree</span><select disabled><option>Kein Worktree</option></select></label>'}
+        </div>
+        <div class="dialog-foot row">
+          ${!startReady && !state.newOptionsOpen ? button('Anmeldung erforderlich', 'show-provider', { style: 'quiet' }) : ''}
+          ${button('Abbrechen <kbd>Esc</kbd>', 'close-modal', { style: 'quiet' })}
+          <button type="submit" class="button primary" ${startReady ? '' : 'disabled'}>Starten <kbd>Ctrl+Enter</kbd></button>
+        </div>
+      </form>`;
+    }
+    function modelForm(session) {
+      const { model, effort } = state.chatEdit;
+      const models = modelsFor(session);
+      const efforts = models[model][1];
+      return `<form id="chat-model-form"><div class="dialog-body">
+        <p class="muted small">${providers[session.provider]} · Nächster Auftrag</p>
+        ${['running','needs'].includes(session.status) ? '<p class="muted small">Der laufende Auftrag behält seine Einstellungen.</p>' : ''}
+        <label>Modell<select id="chat-model-value" name="chatModel">
+          ${Object.entries(models).map(([id, [label]]) => `<option value="${id}" ${model === id ? 'selected' : ''}>${escape(label)}</option>`).join('')}
+        </select></label>
+        ${efforts.length > 1 ? `<label>Aufwand<select id="chat-effort-value" name="chatEffort">
+          ${efforts.map(id => `<option value="${id}" ${effort === id ? 'selected' : ''}>${effortLabels[id]}</option>`).join('')}
+        </select></label>` : '<div class="small muted">Aufwand · vom Modell vorgegeben</div>'}
+        ${state.chatEdit.adjusted ? '<p class="small muted" role="status">Die bisherige Stufe ist für dieses Modell nicht verfügbar. Der Aufwand wurde auf Standard gesetzt.</p>' : ''}
+      </div>${dialogFooter('Übernehmen')}</form>`;
+    }
+    const sessionFolder = session => 'C:\\Projekte\\' + projectName() +
+      (session.code && codeScope(session) !== 'Hauptordner' ? '.worktrees\\' + codeScope(session) : '');
+    function accessForm(session) {
+      return `<form id="chat-access-form"><div class="dialog-body">
+        <p class="small muted">${escape(sessionFolder(session))} · Nächster Auftrag</p>
+        <fieldset><legend>Zugriff in dieser Session</legend>
+          ${radio('chatAccess', 'read', 'Nur lesen', chatSettings(session).access === 'read')}
+          <p class="small muted">Dateien im Arbeitsordner lesen.</p>
+          ${radio('chatAccess', 'review', 'Änderungen und Befehle mit Freigabe', chatSettings(session).access === 'review')}
+          <p class="small muted">Jede Änderung und jeder Befehl braucht deine Zustimmung.</p>
+        </fieldset>
+      </div>${dialogFooter('Übernehmen')}</form>`;
+    }
+    function sessionContextGroups(session) {
+      const options = chatSettings(session);
+      const format = item => modelName(session, item) + ' · ' + effortLabels[item.effort] + ' · ' + accessLabels[item.access];
+      const facts = entries => `<dl class="session-facts">${entries.map(([label, value]) => {
+        const text = escape(value);
+        return `<dt>${label}</dt><dd>${label === 'Arbeitsordner' ? text.replaceAll('\\', '\\<wbr>') : text}</dd>`;
+      }).join('')}</dl>`;
+      const location = [
+        ['Session', session.title], ['Arbeitsordner', sessionFolder(session)],
+        ['Branch', session.code && codeScope(session) !== 'Hauptordner' ? codeBranch : 'main']
+      ];
+      const execution = [
+        ['Anbieter', providers[session.provider]],
+        ['Phase', session.code ? session.phase === 'plan' ? 'Planen' : 'Umsetzen und prüfen' : 'Dateiarbeit'],
+        ...(session.runSettings ? [[['running','needs'].includes(session.status) ? 'Aktiver Auftrag' : 'Letzter Auftrag', format(session.runSettings)]] : []),
+        ...(session.status !== 'ended' ? [['Nächster Auftrag', format(options)]] : [])
+      ];
+      const draftContext = [...session.files, ...(session.references ?? []).map(item =>
+        item.path + ':' + item.line + (item.revision !== codeRevision(session, item.path) ? ' (veraltet)' : '')),
+        ...(session.reply ? ['Antwort auf: ' + session.reply.text] : [])];
+      return `<section><h3>Arbeitsort</h3>${facts(location)}</section>
+        <section><h3>Ausführung</h3>${facts(execution)}</section>
+        ${session.status !== 'ended' ? `<section><h3>Kontext im Entwurf</h3>${draftContext.length ?
+          `<ul class="context-links">${draftContext.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` :
+          '<div class="muted small">Keine Bezüge hinzugefügt</div>'}</section>` : ''}`;
+    }
+    function sessionContext(session) {
+      return `<div class="dialog-body context-groups" id="session-context-groups">${sessionContextGroups(session)}</div>
+        <div class="dialog-foot row">${button('Schließen','close-modal')}</div>`;
+    }
+    function modalBody() {
+      const session = active();
+      switch (state.modal) {
+        case 'model': return modelForm(session);
+        case 'access': return accessForm(session);
+        case 'context': return sessionContext(session);
+        case 'settings':
+          return `<form id="settings-form"><div class="dialog-body"><fieldset><legend>Bevorzugte Session-Art</legend>
+            ${Object.entries(types).map(([value, name]) => radio('preference', value, name, state.preference === value)).join('')}
+            </fieldset></div>${dialogFooter('Speichern')}</form>`;
+        case 'new': return newSessionForm();
+        case 'files':
+          return `<div class="dialog-body">${availableFiles().map(path => button(escape(path), 'attach', { value: path, glyph: 'file' })).join('')}</div>`;
+        case 'search':
+          return `<div class="dialog-body"><label>${state.tab === 'sessions' ? 'Sessions suchen' : 'Datei suchen'}<input type="text" id="search-query" autocomplete="off"></label>
+            <div class="scene-grid" id="search-results">${searchResults('')}</div></div>`;
+        case 'template':
+          return `<div class="dialog-body">${button('Rückmeldungen zusammenfassen', 'use-template', { value: feedbackRequest, glyph: 'file' })}</div>`;
+        case 'end':
+          return `<form id="end-form"><div class="dialog-body"><p>${escape(session.title)} · Der bisherige Verlauf bleibt lesbar.</p></div>${dialogFooter('Beenden')}</form>`;
+        default: return '';
+      }
+    }
+    function searchResults(query) {
+      const entries = state.tab === 'sessions'
+        ? state.sessions.map(item => ({ label: item.title, value: item.id }))
+        : availableFiles().map(path => ({ label: path, value: path }));
+      return entries.filter(item => item.label.toLocaleLowerCase('de').includes(query.toLocaleLowerCase('de')))
+        .map(item => button(escape(item.label), state.tab === 'sessions' ? 'session' : 'file', { value: item.value, style: 'quiet' })).join('') || '<p class="muted">Keine Treffer.</p>';
+    }
+    function focusSelector(element) {
+      if (element?.id) return '#' + CSS.escape(element.id);
+      if (!element?.dataset.action) return '';
+      const scope = element.closest('dialog, .sidebar, .decision, .session-header, .grid-page, .chat-column, .prototype-panel, [data-activity], .message');
+      const region = scope?.id ? '#' + CSS.escape(scope.id) : scope?.dataset.activity
+        ? '[data-activity="' + CSS.escape(scope.dataset.activity) + '"]' : scope ? '.' + scope.classList[0] : '';
+      return (region ? region + ' ' : '') +
+        '[data-action="' + CSS.escape(element.dataset.action) + '"]' +
+        (element.dataset.value === undefined ? '' : '[data-value="' + CSS.escape(element.dataset.value) + '"]');
+    }
+    function render({ resetScroll = false, focus, preserveDialog = false } = {}) {
+      const focused = document.activeElement;
+      const previousFocus = focusSelector(focused);
+      const draftSelection = focused?.id === 'draft' ? [focused.selectionStart, focused.selectionEnd] : null;
+      const previousHistory = root.querySelector('#history');
+      const previousDemo = root.querySelector('.demo-content');
+      const session = active();
+      const sameHistory = !resetScroll && previousHistory?.clientHeight && previousHistory.dataset.session === session?.id ? previousHistory : null;
+      const readingPosition = sameHistory
+        ? (sameHistory.scrollHeight - sameHistory.clientHeight - sameHistory.scrollTop > 24 ? sameHistory.scrollTop : null)
+        : session?.readingPosition;
+      root.innerHTML = `<div class="app${state.sidebarOpen ? '' : ' sidebar-closed'}" style="--preview-size:${state.previewSize}%">
+        <header class="title-bar row">
+          <details class="picker window-menu"><summary class="icon-button bar-button" id="window-menu" aria-label="Menü">${icon('menu')}</summary>
+            <div class="picker-menu">${button('Einstellungen', 'settings', { glyph: 'settings', style: 'quiet' })}
+              ${button('Neue Session', 'new', { glyph: 'plus', style: 'quiet' })}${button('Neues Terminal', 'shell', { glyph: 'terminal', style: 'quiet' })}</div>
+          </details>
+          ${button(icon('split'), 'sidebar', { style: 'bar-button square quiet', id: 'sidebar-toggle', aria: `aria-label="Seitenleiste" aria-expanded="${state.sidebarOpen}"` })}
+          ${button(icon('arrow'), 'back', { style: 'bar-button square quiet', aria: 'aria-label="Zurück"', disabled: !state.back.length })}
+          ${button(icon('forward'), 'forward', { style: 'bar-button square quiet', aria: 'aria-label="Vorwärts"', disabled: !state.forward.length })}
+          ${button(icon('minimap') + ' ' + projectName() + ' ' + icon('chevron'), 'folder-menu', { style: 'wordmark quiet', aria: `aria-label="Ordner ${projectName()}"` })}
+        </header>
+        ${state.sidebarOpen ? sidebar() : ''}<main class="workspace">
+          ${(state.view === 'session' || state.view === 'workspace' && state.savedWorkspace) && session ? sessionView(session)
+            : state.view === 'workspace' ? `<section class="grid-page"><h2 tabindex="-1" id="grid-heading">Workspace</h2><p class="muted">Noch keine Felder.</p></section>`
+            : state.view === 'file' ? `<div class="pane solo">${preview()}</div>`
+            : state.view === 'features' ? `<section class="grid-page"><div class="grid-heading"><h2 tabindex="-1" id="grid-heading">Feature Backlog</h2></div>
+              <div class="result row wrap"><strong>${state.coding ? 'Session-Übersicht' : 'Sommerfest organisieren'}</strong>
+                ${state.coding ? button(codeTicket, 'session', { value: 'coding', style: 'right' }) : state.sessions.some(item => item.id === 'review') ? button('Rückmeldungen auswerten', 'session', { value: 'review', style: 'right' }) : ''}</div></section>`
+            : `<div class="pane">${grid()}${preview()}</div>`}
+        </main>${panel()}
+        <footer class="status-bar row small">${icon('folder')} <span class="truncate">C:\\Projekte\\${projectName()}</span>
+          <span class="row status-branch">${icon('branch')} <span class="truncate" title="${state.coding && codeScope(active()) !== 'Hauptordner' ? codeBranch : 'main'}">${state.coding && codeScope(active()) !== 'Hauptordner' ? codeBranch : 'main'}</span></span>
+          ${button('Demo', 'demo-open', { style: 'quiet right prototype-toggle', aria: `aria-expanded="${state.panel && state.demoIndex >= 0}"`, id: 'demo-button' })}
+          ${button('Prototyp', 'panel', { style: 'quiet prototype-toggle', aria: `aria-expanded="${state.panel && state.demoIndex < 0}"`, id: 'prototype-button' })}
+        </footer>
+      </div>`;
+      const newHistory = root.querySelector('#history');
+      if (newHistory) {
+        newHistory.scrollTop = readingPosition ?? newHistory.scrollHeight;
+        markScrollPosition(newHistory);
+      }
+      const newDemo = root.querySelector('.demo-content');
+      if (newDemo && previousDemo?.dataset.demoStep === newDemo.dataset.demoStep) {
+        newDemo.scrollTop = previousDemo.scrollTop;
+      }
+      if (state.modal === 'context' && preserveDialog && dialog.open && dialog.querySelector('#session-context-groups')) {
+        dialog.querySelector('#session-context-groups').innerHTML = sessionContextGroups(session);
+      } else if (state.modal && !(preserveDialog && dialog.open)) {
+        dialog.classList.toggle('new-session-dialog', state.modal === 'new');
+        dialog.innerHTML = `<header class="dialog-head row"><h1 id="dialog-heading">${dialogTitle[state.modal]}</h1>
+          ${button(icon('close'), 'close-modal', { style: 'square quiet right', aria: 'aria-label="Dialog schließen"' })}</header>${modalBody()}`;
+        if (!dialog.open) dialog.showModal();
+      } else if (!state.modal && dialog.open) {
+        dialog.close();
+      }
+      if (focus) document.querySelector(focus)?.focus();
+      else if (draftSelection && !state.modal) {
+        const draft = document.querySelector('#draft');
+        if (draft && !draft.disabled) {
+          draft.focus({ preventScroll: true });
+          draft.setSelectionRange(...draftSelection);
+        }
+      } else if (previousFocus && !state.modal) {
+        const target = document.querySelector(previousFocus);
+        const fallback = document.querySelector('#current-task, #session-title, #grid-heading');
+        (target && !target.disabled ? target : fallback)?.focus({ preventScroll: true });
+      }
+    }
+    const previewSettings = () => ({
+      preview: state.preview, previewSource: state.previewSource, previewDiff: state.previewDiff,
+      codeProposal: state.codeProposal, previewLine: state.previewLine
+    });
+    const locationState = () => ({ ...previewSettings(), view: state.view, selected: state.selected, filter: state.filter });
+    function navigate(next) {
+      if (Object.entries(next).every(([key, value]) => state[key] === value)) return;
+      state.back.push(locationState());
+      state.forward = [];
+      Object.assign(state, next);
+    }
+    function openSession(id) {
+      state.modal = '';
+      if (matchMedia('(max-width: 820px)').matches) state.sidebarOpen = false;
+      navigate({ selected: id, view: 'session', preview: '' });
+      render({ resetScroll: true, focus: '#session-title' });
+    }
+    function openPreview(name, path, opener, line = null) {
+      if (!state.preview || line) state.previewFocus = focusSelector(opener);
+      state.modal = '';
+      const diff = name === 'code-diff';
+      const proposal = diff && !!opener?.closest('.decision');
+      const standalone = opener?.closest('.sidebar, dialog') || !['session', 'workspace', 'file'].includes(state.view);
+      const view = standalone ? 'file' : state.view === 'file' || name === 'proposed-preview' || proposal ? state.view : 'workspace';
+      if (standalone && matchMedia('(max-width: 820px)').matches) state.sidebarOpen = false;
+      navigate({
+        view, preview: name === 'proposed-preview' ? 'proposal' : path, previewSource: false,
+        previewDiff: diff, codeProposal: proposal, previewLine: line
+      });
+      if (view === 'workspace' && !proposal && state.preview !== 'proposal') {
+        state.savedWorkspace = { selected: state.selected, ...previewSettings() };
+      }
+      render({ focus: line ? '#preview-line-' + line : '#preview-close' });
+    }
+    function openModal(which, opener) {
+      if (state.demoPlaying) pauseDemo();
+      state.dialogOpener = opener?.closest('.window-menu') ? '#window-menu' : focusSelector(opener);
+      state.modal = which;
+      render({ focus: which === 'search' ? '#search-query' : which === 'end' ? 'dialog [data-action="close-modal"]:last-of-type' : undefined });
+    }
+    function closeModal() {
+      const focus = state.dialogOpener || '#session-title, #grid-heading';
+      state.modal = '';
+      render({ focus });
+    }
+    function announce(text) {
+      document.querySelector('#live').textContent = text;
+    }
+    function markScrollPosition(history) {
+      if (!history.clientHeight) return;
+      const latest = document.querySelector('#latest-button');
+      const nearEnd = history.scrollHeight - history.clientHeight - history.scrollTop <= 24;
+      if (latest) latest.hidden = nearEnd;
+      const session = active();
+      if (session?.id === history.dataset.session) session.readingPosition = nearEnd ? null : history.scrollTop;
+    }
+    async function copyMessage(id, control) {
+      const text = document.getElementById(id)?.querySelector('.message-body')?.textContent;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (control.isConnected) {
+          control.innerHTML = icon('check');
+          control.title = 'Kopiert';
+        }
+        announce('Nachricht kopiert.');
+      } catch {
+        if (control.isConnected) control.title = 'Kopieren fehlgeschlagen';
+        announce('Kopieren fehlgeschlagen.');
+      }
+    }
+    function resultText(session) {
+      return session?.date ? `Empfehlung: ${session.date}. Beide Zeitfenster haben je drei feste Zusagen. Zwei Personen können an beiden Terminen. Der bestehende Ablauf bleibt unverändert.` : documents[resultPath];
+    }
+    function sampleReply(session) {
+      const prompt = session.messages.findLast(entry => entry.role === 'Du');
+      const text = prompt?.text ?? '';
+      if (session.code) return { role: 'Agent',
+        text: session.phase === 'review' ? 'Ich prüfe die Rückmeldung gegen den aktuellen Diff. Die drei gezielten Tests sind im letzten Lauf bestätigt. Ein vollständiger Testlauf steht noch aus.'
+          : 'Ich berücksichtige die Rückmeldung im Plan. Änderungen und Befehle brauchen weiterhin jeweils eine Freigabe.',
+        files: prompt?.files?.filter(path => Object.hasOwn(codeFiles, path)) ?? [] };
+      if (prompt?.files?.includes('Budget.md') || /budget|kosten|zusätzlichen raum/i.test(text)) {
+        return { role: 'Agent', text: 'Für Raum und Verpflegung sind zusammen 580 € eingeplant. Ein zweiter Raum steht nicht im Budget. Zum Vergleich brauche ich sein Angebot.', files: ['Budget.md'] };
+      }
+      if (prompt?.files?.includes('Ablauf.md') || /ablauf|begrüßung/i.test(text)) {
+        return { role: 'Agent', text: 'Der Ablauf sieht Begrüßung, Austausch in kleinen Gruppen und einen gemeinsamen Ausklang vor. Für die einzelnen Abschnitte stehen keine Uhrzeiten fest.', files: ['Ablauf.md'] };
+      }
+      if (prompt?.files?.includes('Rückmeldungen.md') || /rückmeld|sommerfest|termin|zusagen/i.test(text)) {
+        return { role: 'Agent', text: 'Ich habe die Angaben anhand von Rückmeldungen.md geprüft. Dienstag und Donnerstag erhielten jeweils drei Stimmen.', files: ['Rückmeldungen.md'] };
+      }
+      return { role: 'Agent', text: 'Ich kann dir mit den Rückmeldungen, dem Budget oder dem Ablauf im Beispielordner helfen. Welche Datei soll ich prüfen?' };
+    }
+    function run(session, { createFile = false, review = false } = {}) {
+      if (!createFile || !session.runSettings) snapshotTurn(session);
+      session.status = 'running';
+      session.pending = createFile;
+      session.stopped = false;
+      session.progress = review ? 'Vergleicht Rückmeldungen und Ablauf' : '';
+      const operation = (session.operation ?? 0) + 1;
+      session.operation = operation;
+      const generation = state.generation;
+      const current = () => generation === state.generation && session.operation === operation && session.status === 'running';
+      if (review) {
+        setTimeout(() => {
+          if (!current()) return;
+          session.progress = 'Prüft offene Terminentscheidung';
+          render({ preserveDialog: true });
+        }, 2600);
+        setTimeout(() => {
+          if (!current()) return;
+          session.scene = 'question';
+          session.status = 'needs';
+          session.progress = '';
+          session.messages.push({ role: 'Agent', text: 'Der Überblick ist vorbereitet. Welchen Termin soll ich als Empfehlung eintragen?' });
+          render({ preserveDialog: true });
+          announce('Eine Antwort zur Terminempfehlung ist erforderlich.');
+        }, 5600);
+        return;
+      }
+      if (createFile) setTimeout(() => {
+        if (!current()) return;
+        session.decision = 'Erlaubt';
+        log('Dateifreigabe: einmal erlaubt.');
+        render({ preserveDialog: true });
+        announce('Freigabe angenommen.');
+      }, 400);
+      setTimeout(() => {
+        if (!current()) return;
+        session.status = 'free';
+        if (createFile) {
+          session.scene = 'result';
+          state.added[resultPath] = resultText(session);
+          if (session.long) session.messages.push({ role: 'Agent', text: `Ich habe den Überblick mit ${session.date} als Empfehlung erstellt. Den bestehenden Ablauf habe ich unverändert gelassen.` });
+          if (state.selected === session.id && state.preview === 'proposal') {
+            state.preview = resultPath;
+            state.view = 'workspace';
+            state.savedWorkspace = { selected: session.id, preview: resultPath };
+          }
+          log(resultPath + ' würde erstellt.');
+        } else {
+          session.messages.push(sampleReply(session));
+        }
+        session.pending = false;
+        render({ preserveDialog: true });
+        announce(createFile ? 'Überblick.md wurde erstellt.' : 'Antwort fertig.');
+      }, 1100);
+    }
+    function interrupt(session) {
+      session.operation = (session.operation ?? 0) + 1;
+      session.pending = false;
+      session.status = 'free';
+      session.stopped = true;
+      if (session.scene === 'decision-running') session.scene = 'approval';
+      log(session.title + ': Auftrag unterbrochen.');
+    }
+    function advanceCode(value) {
+      const session = active();
+      if (!session?.code) return;
+      if (value === 'allow' && session.status === 'needs') {
+        if (session.runSettings?.access !== 'review') return;
+        if (session.phase === 'test') {
+          session.phase = 'testing';
+          session.status = 'running';
+          session.stopped = false;
+          const generation = state.generation;
+          const operation = session.operation = (session.operation ?? 0) + 1;
+          render({ focus: '#current-task' });
+          setTimeout(() => {
+            if (generation !== state.generation || session.operation !== operation || session.status !== 'running') return;
+            session.checks.push(session.repaired ? 'passed' : 'failed');
+            session.phase = session.repaired ? 'review' : 'failed';
+            session.status = 'free';
+            log(testCommand + (session.repaired ? ' · Exit 0' : ' · Exit 1'));
+            render({ preserveDialog: true });
+            announce(session.repaired ? 'Drei Tests bestanden.' : 'Ein Test fehlgeschlagen.');
+          }, 1250);
+          return;
+        }
+        session.repaired ||= session.phase === 'repair';
+        session.applied = true;
+        session.phase = 'test';
+        state.codeProposal = false;
+        log(session.repaired ? 'Die Filterkorrektur würde angewendet.' : 'Filterdatei und Regressionstest würden geändert.');
+      } else if (value === 'deny' && session.status === 'needs') {
+        session.deniedPhase = session.phase;
+        if (session.phase === 'test') session.checks.push('skipped');
+        else if (state.codeProposal) {
+          state.preview = '';
+          state.codeProposal = false;
+        }
+        session.phase = 'denied';
+        session.status = 'free';
+        log('Code-Freigabe abgelehnt.');
+      } else if (['implement','edit','test','repair'].includes(value) && session.status === 'free') {
+        if (!fileChangesAllowed(session)) return openModal('access', document.activeElement);
+        snapshotTurn(session);
+        session.phase = value === 'implement' ? 'edit' : value;
+        session.status = 'needs';
+        session.stopped = false;
+      } else return;
+      render({ focus: session.status === 'needs' && !state.preview ? '#decision' : undefined });
+    }
+    function action(name, value, opener) {
+      const session = active();
+      switch (name) {
+        case 'tab': state.tab = value; state.folderExpanded = true; break;
+        case 'sidebar': state.sidebarManual = true; state.sidebarOpen = !state.sidebarOpen; render({ focus: '#sidebar-toggle' }); return;
+        case 'collapse': state.folderExpanded = false; break;
+        case 'folder': state.folderExpanded = !state.folderExpanded; break;
+        case 'folder-menu': case 'grid':
+          navigate({ view: 'grid', preview: '', filter: 'active' }); render({ focus: '#grid-heading' }); return;
+        case 'arrangement':
+          if (matchMedia('(max-width: 820px)').matches) state.sidebarOpen = false;
+          navigate({ view: 'workspace', preview: '', ...state.savedWorkspace });
+          render({ focus: '#session-title, #grid-heading' }); return;
+        case 'features': navigate({ view: 'features', preview: '' }); render({ focus: '#grid-heading' }); return;
+        case 'back': case 'forward': {
+          const next = state[name].pop();
+          if (!next) return;
+          state[name === 'back' ? 'forward' : 'back'].push(locationState());
+          Object.assign(state, next);
+          render({ focus: next.preview ? '#preview-close' : '#session-title, #grid-heading' });
+          return;
+        }
+        case 'filter': state.filter = value; break;
+        case 'session': return openSession(value);
+        case 'decision': document.querySelector('#decision')?.focus(); return;
+        case 'latest': {
+          const history = document.querySelector('#history');
+          history?.scrollTo({ top: history.scrollHeight });
+          (document.querySelector('#draft') ?? document.querySelector('#session-title'))?.focus({ preventScroll: true });
+          return;
+        }
+        case 'settings': return openModal('settings', opener);
+        case 'new': Object.assign(state, newSessionDefaults, { kind: state.preference, provider: 'google', title: '', task: '' }); return openModal('new', opener);
+        case 'template': return openModal('template', opener);
+        case 'use-template':
+          Object.assign(state, newSessionDefaults, { modal: 'new', kind: state.preference, provider: 'google', title: '', task: value });
+          render({ focus: '[name="task"]' }); return;
+        case 'search': return openModal('search', opener);
+        case 'shell': {
+          const id = 'shell-' + state.sessions.length;
+          state.sessions.push({ id, title: 'Terminal', kind: 'terminal', shell: true, status: 'free', scene: 'shell', messages: [] });
+          return openSession(id);
+        }
+        case 'close-modal': return closeModal();
+        case 'show-provider':
+          state.newOptionsOpen = true;
+          render({ focus: '#connect-provider' }); return;
+        case 'connect-provider':
+          state.connectingProvider = state.provider;
+          render({ focus: '#connect-provider' }); return;
+        case 'cancel-provider':
+          state.connectingProvider = '';
+          render({ focus: '#connect-provider' }); return;
+        case 'complete-provider':
+          if (state.connectingProvider !== state.provider) return;
+          state.connections[state.provider] = true;
+          state.connectingProvider = '';
+          log(providers[state.provider] + ': Anmeldung simuliert.');
+          render({ focus: '#new-form button[type="submit"]' }); return;
+        case 'chat-model':
+          state.chatEdit = { ...chatSettings(session) }; return openModal('model', opener);
+        case 'chat-access':
+          if (session.status === 'free') return openModal('access', opener);
+          return;
+        case 'chat-context': return openModal('context', opener);
+        case 'pick-file': return openModal('files', opener);
+        case 'code-next': return advanceCode(value);
+        case 'code-reviewed': {
+          if (!session?.code || !session.applied || pendingCodePreview(session) || !Object.hasOwn(codeDiffs, value)) return;
+          (session.reviewed ??= {})[value] = checkedFile(session, value) ? null : codeRevision(session, value);
+          break;
+        }
+        case 'code-line': {
+          const split = value.lastIndexOf(':');
+          const path = value.slice(0, split);
+          if (!session?.code || pendingCodePreview(session) || !Object.hasOwn(codeDiffs, path)) return;
+          const reference = { path, line: Number(value.slice(split + 1)), revision: codeRevision(session, path) };
+          const references = (session.references ??= []);
+          if (!references.some(item => referenceKey(item) === referenceKey(reference))) references.push(reference);
+          if (matchMedia('(max-width: 820px)').matches) {
+            navigate({ view: 'session', preview: '' });
+          }
+          render({ focus: '#draft' }); return;
+        }
+        case 'code-reference': {
+          const references = [...(session?.references ?? []), ...(session?.messages.flatMap(entry => entry.references ?? []) ?? [])];
+          const reference = references.find(item => referenceKey(item) === value);
+          if (reference && reference.revision === codeRevision(session, reference.path)) {
+            return openPreview('file', reference.path, opener, reference.line);
+          }
+          return;
+        }
+        case 'remove-reference':
+          session.references = (session.references ?? []).filter(item => referenceKey(item) !== value);
+          render({ focus: '#draft' }); return;
+        case 'code-diff': case 'file': case 'proposed-preview':
+          return openPreview(name, value, opener);
+        case 'preview-mode':
+          state.previewSource = value === 'source'; state.previewDiff = value === 'diff';
+          if (state.savedWorkspace?.selected === state.selected && state.savedWorkspace.preview === state.preview && !state.codeProposal) {
+            Object.assign(state.savedWorkspace, previewSettings());
+          }
+          break;
+        case 'preview-beside': {
+          const previous = state.back.findLast(item => item.view === 'session' || item.view === 'workspace');
+          if (!previous) return;
+          state.savedWorkspace = { selected: previous.selected, ...previewSettings() };
+          navigate({ view: 'workspace', ...state.savedWorkspace });
+          render({ focus: '#preview-close' }); return;
+        }
+        case 'close-file':
+          if (state.view === 'file') return action('back');
+          if (state.savedWorkspace?.preview === state.preview) state.savedWorkspace.preview = '';
+          navigate({ preview: '' });
+          render({ focus: state.previewFocus || '#decision, #current-task, #session-title, #grid-heading' }); return;
+        case 'suggest': session.draft = value; render({ focus: '#draft' }); return;
+        case 'copy-message': void copyMessage(value, opener); return;
+        case 'reply-message': {
+          const text = document.getElementById(value)?.querySelector('.message-body')?.textContent;
+          if (!text) return;
+          const shortText = text.replace(/\s+/g, ' ').trim();
+          session.reply = { id: value, text: shortText.length > 120 ? shortText.slice(0, 119) + '…' : shortText };
+          render({ focus: '#draft' }); return;
+        }
+        case 'jump-message': {
+          const target = document.getElementById(value);
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'center' });
+          return;
+        }
+        case 'remove-reply': session.reply = null; render({ focus: '#draft' }); return;
+        case 'attach': if (!session.files.includes(value)) session.files.push(value); state.modal = ''; render({ focus: '#draft' }); return;
+        case 'detach': session.files = session.files.filter(path => path !== value); break;
+        case 'allow': if (session.status === 'needs' && session.runSettings?.access === 'review') { session.scene = 'decision-running'; run(session, { createFile: true }); } break;
+        case 'deny': if (session.status === 'needs') { session.status = 'free'; session.scene = 'denied'; session.decision = 'Dateifreigabe abgelehnt'; session.messages.push({ role: 'Agent', text: 'Die Rückmeldungen sind ausgewertet. Es wurde keine Datei erstellt.' }); state.preview = ''; log('Dateifreigabe: abgelehnt.'); announce('Dateifreigabe abgelehnt.'); } break;
+        case 'stop': interrupt(session); announce('Auftrag unterbrochen.'); break;
+        case 'resume-review': run(session, { review: true }); break;
+        case 'end': return openModal('end', opener);
+        case 'resume': {
+          if (session.recovering) return;
+          session.recovering = true;
+          const generation = state.generation;
+          setTimeout(() => {
+            if (generation !== state.generation) return;
+            if (session.scene === 'lost') { session.scene = 'recovered'; session.reconnected = true; }
+            session.recovering = false;
+            session.status = 'free';
+            session.stopped = false;
+            log(session.title + ': Session fortgesetzt.');
+            render({ preserveDialog: true });
+            announce('Session fortgesetzt.');
+          }, 450);
+          break;
+        }
+        case 'check-quota': session.quotaChecked = true; log('Anbieterstatus geprüft: Kontingent weiterhin erreicht.'); announce('Kontingent weiterhin erreicht.'); break;
+        case 'demo-open':
+          if (state.demoIndex < 0) return openDemoStep(0, true);
+          state.panel = true;
+          render({ focus: '#demo-step-title' }); return;
+        case 'demo-chapter': pauseDemo(); return openDemoStep(demoSteps.findIndex(step => step.chapter === value), opener?.id !== 'demo-chapter-select');
+        case 'demo-control': return action(value, undefined, opener);
+        case 'demo-relative': pauseDemo(); return openDemoStep(state.demoIndex + Number(value), true);
+        case 'demo-play':
+          if (state.demoPlaying) { pauseDemo(); return; }
+          state.demoPlaying = true;
+          if (state.demoIndex === demoSteps.length - 1) return openDemoStep(0);
+          opener.textContent = 'Pause';
+          document.querySelector('.demo-step')?.setAttribute('aria-live', 'off');
+          scheduleDemo();
+          return;
+        case 'demo-explore': {
+          pauseDemo(); state.panel = false;
+          render();
+          const draft = document.querySelector('#draft');
+          const target = draft?.getClientRects().length ? draft : document.querySelector('#preview-close') ??
+            document.querySelector('#session-title') ?? document.querySelector('#demo-button');
+          target?.focus({ preventScroll: true });
+          return;
+        }
+        case 'demo-scenarios':
+          pauseDemo(); state.demoIndex = -1;
+          history.replaceState(null, '', '#scene=' + state.route + '&panel');
+          render({ focus: '#prototype-button' }); return;
+        case 'panel':
+          if (state.demoIndex >= 0) { pauseDemo(); state.demoIndex = -1; state.panel = true; }
+          else state.panel = !state.panel;
+          render({ focus: '#prototype-button' }); return;
+        case 'scenario': return showScenario(value);
+        case 'toggle-stress': state.stress = !state.stress; return showScenario('grid');
+        case 'reset': save('preference', null); pauseDemo(); state.demoIndex = -1; return setupScenario('chat', true);
+        default: return;
+      }
+      render();
+    }
+    document.addEventListener('click', event => {
+      const target = event.target.closest('button[data-action]');
+      if (!target || target.disabled) return;
+      action(target.dataset.action, target.dataset.value, target);
+    });
+    document.addEventListener('input', event => {
+      const field = event.target;
+      if (field.id === 'draft') {
+        active().draft = field.value;
+        const send = document.querySelector('#send');
+        if (send) send.disabled = !canSend(active()) || !field.value.trim();
+      }
+      if (field.id === 'search-query') document.querySelector('#search-results').innerHTML = searchResults(field.value);
+      if (field.form?.id === 'new-form' && ['task', 'title'].includes(field.name)) state[field.name] = field.value;
+    });
+    document.addEventListener('change', event => {
+      const field = event.target;
+      if (field.id === 'chat-model-value') {
+        state.chatEdit.model = field.value;
+        state.chatEdit.adjusted = !modelsFor(active())[field.value][1].includes(state.chatEdit.effort);
+        if (state.chatEdit.adjusted) state.chatEdit.effort = 'standard';
+        render({ focus: '#chat-model-value' }); return;
+      }
+      if (field.id === 'chat-effort-value') {
+        state.chatEdit.effort = field.value;
+        state.chatEdit.adjusted = false;
+        field.form.querySelector('[role="status"]')?.remove();
+        return;
+      }
+      if (field.id === 'demo-chapter-select') {
+        action('demo-chapter', field.value, field);
+        return;
+      }
+      if (field.form?.id !== 'new-form' || !['kind', 'provider', 'model', 'effort', 'permission', 'scope'].includes(field.name)) return;
+      state[field.name] = field.value;
+      if (['kind', 'provider'].includes(field.name)) {
+        state.connectingProvider = '';
+        render({ focus: `#new-form [name="${field.name}"]` });
+      }
+    });
+    document.addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      const values = new FormData(form);
+      const session = active();
+      switch (form.id) {
+        case 'chat-model-form': {
+          const { model, effort } = state.chatEdit;
+          if (!modelsFor(session)[model]?.[1].includes(effort)) return;
+          Object.assign(chatSettings(session), { model, effort });
+          announce('Modell und Aufwand gelten für den nächsten Auftrag.');
+          return closeModal();
+        }
+        case 'chat-access-form': {
+          const access = values.get('chatAccess');
+          if (session.status !== 'free' || !Object.hasOwn(accessLabels, access)) return;
+          chatSettings(session).access = access;
+          announce('Berechtigungen für den nächsten Auftrag übernommen.');
+          return closeModal();
+        }
+        case 'settings-form':
+          state.preference = values.get('preference');
+          save('preference', state.preference);
+          log('settings.json · bevorzugte Session-Art: ' + types[state.preference]);
+          return closeModal();
+        case 'new-form': {
+          if (state.kind === 'native' && !state.connections[state.provider]) return;
+          const task = state.task.trim();
+          const created = {
+            id: 'local-' + state.sessions.length, title: state.title.trim() || task.slice(0, 70) || 'Neue Session',
+            kind: state.kind, provider: state.kind === 'terminal' ? 'claude' : state.provider, status: 'free',
+            scene: state.kind === 'terminal' ? 'terminal' : 'new',
+            draft: '', files: [], messages: task ? [{ role: 'Du', text: task }] : []
+          };
+          if (state.coding && created.kind === 'native') Object.assign(created, {
+            code: true, codePrompt: task, scope: state.scope, phase: 'plan', checks: [], messages: []
+          });
+          state.sessions.push(created);
+          state.modal = '';
+          log(types[state.kind] + ' im Ordner ' + projectName() + ' gestartet.' + (created.kind === 'terminal' ? ' Optionen: ' + [state.model, state.effort, state.permission].join(' · ') : ' Anbieter: ' + providers[created.provider]));
+          if (task && created.kind === 'native' && !created.code) run(created);
+          if (created.kind === 'terminal') created.status = 'running';
+          return openSession(created.id);
+        }
+        case 'question-form':
+          if (!values.get('date') || session.status !== 'needs') return;
+          if (session.long) {
+            session.date = values.get('date');
+            session.messages.push({ role: 'Du', text: session.date });
+            if (session.runSettings?.access === 'read') {
+              session.messages.push({ role: 'Agent', text: `Empfehlung: ${session.date}. Die Session kann im aktuellen Leseprofil keine Datei erstellen.` });
+              session.status = 'free';
+              announce('Antwort angenommen.');
+              break;
+            }
+            session.messages.push({ role: 'Agent', text: `Ich trage ${session.date} als Empfehlung ein. Dafür möchte ich eine neue Übersichtsdatei erstellen.` });
+            session.scene = 'approval';
+            announce('Eine Freigabe zum Speichern ist erforderlich.');
+            break;
+          }
+          session.decision = 'Antwort: ' + values.get('date');
+          session.messages.push({ role: 'Agent', text: 'Ich habe den Termin übernommen.' });
+          session.status = 'free';
+          announce('Antwort angenommen.');
+          break;
+        case 'end-form':
+          session.status = 'ended';
+          session.operation = (session.operation ?? 0) + 1;
+          state.modal = '';
+          log(session.title + ': Session beendet.');
+          announce('Session beendet.');
+          break;
+        case 'composer': {
+          const text = session.draft.trim();
+          if (!text || !canSend(session)) return;
+          session.messages.push({ role: 'Du', text, files: session.files, reply: session.reply, references: session.references ?? [] });
+          session.draft = '';
+          session.files = [];
+          session.reply = null;
+          session.references = [];
+          run(session);
+          break;
+        }
+        default: return;
+      }
+      render({ focus: ['question-form', 'composer'].includes(form.id) ? '#draft' : form.id === 'end-form' ? '#session-title' : undefined });
+    });
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeModal();
+    });
+    function resizePreview(divider, value) {
+      state.previewSize = Math.round(Math.max(28, Math.min(64, value)));
+      root.querySelector('.app').style.setProperty('--preview-size', state.previewSize + '%');
+      divider.setAttribute('aria-valuenow', state.previewSize);
+    }
+    root.addEventListener('pointerdown', event => {
+      const divider = event.target.closest('.split-divider');
+      if (!divider || event.button !== 0) return;
+      divider.setPointerCapture(event.pointerId);
+      divider.focus();
+    });
+    root.addEventListener('pointermove', event => {
+      const divider = event.target.closest('.split-divider');
+      if (!divider?.hasPointerCapture(event.pointerId)) return;
+      const rect = divider.parentElement.getBoundingClientRect();
+      resizePreview(divider, (rect.right - event.clientX) / rect.width * 100);
+    });
+    document.addEventListener('pointerdown', event => {
+      document.documentElement.removeAttribute('data-keyboard-navigation');
+      if (state.demoPlaying && !event.target.closest('.demo-panel')) pauseDemo();
+    }, true);
+    for (const eventName of ['pointerover', 'focusin']) {
+      root.addEventListener(eventName, event => {
+        if (state.demoPlaying && event.target.closest('.workspace, .sidebar')) pauseDemo();
+      });
+    }
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Tab') document.documentElement.setAttribute('data-keyboard-navigation', '');
+      if (!state.modal && !event.isComposing && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+        const searchTab = { p: 'explorer', f: 'sessions' }[event.key.toLowerCase()];
+        if (searchTab) {
+          event.preventDefault();
+          state.tab = searchTab;
+          openModal('search', event.target);
+          return;
+        }
+      }
+      if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && state.modal === 'new') {
+        event.preventDefault();
+        document.querySelector('#new-form button[type="submit"]')?.click();
+      }
+      if (!event.isComposing && event.target.id === 'draft') {
+        if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          document.querySelector('#send')?.click();
+        }
+        if (event.key === '@' && /(?:^|\s)$/.test(event.target.value.slice(0, event.target.selectionStart))) {
+          event.preventDefault();
+          openModal('files', event.target);
+        }
+      }
+      if (event.key === 'Escape' && !state.modal && event.target.id === 'draft' && active()?.reply) {
+        event.preventDefault();
+        action('remove-reply');
+      } else if (event.key === 'Escape' && !state.modal && state.preview) action('close-file');
+      if (event.target.matches?.('.split-divider') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        resizePreview(event.target, state.previewSize + (event.key === 'ArrowLeft' ? 3 : -3));
+      }
+      if (event.target.matches?.('[role="tab"]') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        const tabs = ['sessions', 'explorer', 'worktrees'];
+        const next = (tabs.indexOf(state.tab) + (event.key === 'ArrowRight' ? 1 : 2)) % tabs.length;
+        action('tab', tabs[next]);
+        document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
+      }
+    });
+    root.addEventListener('scroll', event => {
+      if (event.target.id === 'history') markScrollPosition(event.target);
+    }, true);
+    document.addEventListener('toggle', event => {
+      if (event.target.id === 'activity' && event.target.isConnected && active()) active().activityOpen = event.target.open;
+      if (event.target.dataset.activity && event.target.isConnected && active()) {
+        (active().openSteps ??= {})[event.target.dataset.activity] = event.target.open;
+      }
+      if (event.target.id === 'new-options' && event.target.isConnected && event.target.open !== state.newOptionsOpen) {
+        state.newOptionsOpen = event.target.open;
+        render({ focus: '#new-options > summary' });
+      }
+    }, true);
+    matchMedia('(max-width: 820px)').addEventListener('change', event => {
+      if (!state.sidebarManual) { state.sidebarOpen = !event.matches; render(); }
+    });
+    window.addEventListener('hashchange', readHash);
+    readHash();
+  </script>
+</body>
+</html>

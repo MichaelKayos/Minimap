@@ -29,6 +29,12 @@ const titles = {
 
 // Die Ansicht eines Worktrees in der Arbeitsfläche (worktree-management/09, Q28, Q29).
 
+// Die Ansicht prüft die Platzierung der Terminals. Happy DOM lädt keine Terminal-Schrift.
+vi.mock('@src/renderer/src/composables/use-terminal-font', async () => ({
+  terminalFontReady: (await import('vue')).ref(true),
+  loadTerminalFont: async () => undefined
+}))
+
 vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
   default: { render: () => null }
 }))
@@ -199,7 +205,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner; läuft dort eine, fragt sie erst (worktree-management/05)', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
-    // „Mit Optionen“ und „Vorlage wählen …“ wie im Raster, ohne Schalter: Es ist schon dieser Worktree.
+    // „Mit Optionen“ und „Mit Vorlage“ wie im Raster, ohne Schalter: Es ist schon dieser Worktree.
     expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(true)
     expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(false)
     const start = wrapper.get('.raster .new-card .new-session')

@@ -49,7 +49,7 @@ async function counting() {
   const node = fakeNodePty()
   const scopes = createWindowScopes(vi.fn())
   const terminals = createTerminals({
-    platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null }) },
+    attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
     // Ein System ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
     pty: unixPty(log, node.spawn, {
       self: 1,

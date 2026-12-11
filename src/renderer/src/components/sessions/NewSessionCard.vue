@@ -136,7 +136,7 @@ onBeforeUnmount(() => stopChoices?.())
         entry="session"
         :subject="() => ({ kind: 'session' })"
         arrow-class="button quiet new-options"
-        :label="t.workflow.templates.picker.choose"
+        :label="t.workflow.templates.picker.withTemplate"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
         :disabled="disabled"
@@ -232,13 +232,13 @@ onBeforeUnmount(() => stopChoices?.())
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  margin-top: -12px;
+  margin-top: -2px;
 }
 
 /* Über der Fläche von „Neue Session“ (::after), mittig unter dem Knopf; ein Klick schaltet nur. */
 .new-worktree {
   position: relative;
-  margin: -14px 0 6px;
+  margin: -14px 0 4px;
 }
 
 .compact .new-worktree {

@@ -42,13 +42,19 @@ import { resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../te
  * Vollbild um und hat an beiden Orten dieselbe, volle Größe. Die Kachel zeigt
  * davon verkleinert die unteren Zeilen und lässt nur zusehen.
  */
-const props = defineProps<{
-  sessionId: TerminalData['sessionId']
-  /** Im Vollbild, also bedienbar. */
-  fullscreen: boolean
-  /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
-  target?: HTMLElement | undefined
-}>()
+const props = withDefaults(
+  defineProps<{
+    sessionId: TerminalData['sessionId']
+    /** Im Vollbild, also bedienbar. */
+    fullscreen: boolean
+    sidebarActive?: boolean | undefined
+    /** Wohin das Terminal gehört. Ohne Ziel bleibt es unsichtbar, wo es ist. */
+    target?: HTMLElement | undefined
+  }>(),
+  // Ohne Angabe gilt die Tastatur des Hauptbereichs. Vue machte ein fehlendes Boolean sonst zu
+  // `false`, und das Terminal bekäme nie die Tastatur.
+  { sidebarActive: undefined }
+)
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
 /** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
@@ -60,6 +66,7 @@ const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
 const overlays = useOverlaysStore()
+const hasKeys = computed(() => props.sidebarActive ?? mainView.hasKeys(props.sessionId))
 const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
@@ -181,8 +188,8 @@ const focus = useTerminalFocus(
     holdsKeys,
     () => drag.pickerOpen,
     () => overlays.top?.id,
-    () => mainView.activePane,
-    () => mainView.hasKeys(props.sessionId),
+    () => (props.sidebarActive === undefined ? mainView.activePane : undefined),
+    hasKeys,
     currentMount,
     () => attachState.value === 'ended'
   ],
@@ -263,7 +270,7 @@ async function perform(action: TerminalAction): Promise<void> {
   } else if (action.kind === 'send') {
     api.terminal.write({ sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    if (!props.fullscreen || !mainView.hasKeys(sessionId) || overlays.covered || attachState.value === 'ended') return
+    if (!props.fullscreen || !hasKeys.value || overlays.covered || attachState.value === 'ended') return
     const stillWanted = focus.intent(true, terminal.element)
     const content = await api.clipboard.readPaste()
     if (!stillWanted()) return
@@ -437,7 +444,7 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!mainView.hasKeys(props.sessionId)) return terminal.blur()
+  if (!hasKeys.value) return terminal.blur()
   if (holdsFocus(props.target?.closest('.fullscreen'), '.start-steps')) return
   if (!holdsKeys.value && !drag.pickerOpen && !overlays.covered) terminal.focus()
 }

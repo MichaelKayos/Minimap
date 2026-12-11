@@ -70,7 +70,12 @@ function world({ startedAtOnce = true } = {}) {
     log,
     rootsChanged: vi.fn()
   })
-  const terminals = createTerminals({ platform, pty: ptys.port, scopeOf: scopes.scopeOf, log })
+  const terminals = createTerminals({
+    attachSession: (id) => platform.claudeTerminal(['attach', id]),
+    pty: ptys.port,
+    scopeOf: scopes.scopeOf,
+    log
+  })
   const mainWindow = fakePage(1)
   const worktreeWindow = fakePage(2)
   const registry = {

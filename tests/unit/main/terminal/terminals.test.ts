@@ -37,7 +37,7 @@ beforeEach(() => {
   scopes = createWindowScopes(vi.fn())
   current = { platform, port: fakePtyPort().port, log }
   terminals = createTerminals({
-    platform: { claudeTerminal: (args) => current.platform.claudeTerminal(args) },
+    attachSession: (id) => current.platform.claudeTerminal(['attach', id]),
     pty: {
       ...current.port,
       spawn(request) {
@@ -600,7 +600,7 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
   let withWorktrees: Terminals
   beforeEach(() => {
     withWorktrees = createTerminals({
-      platform,
+      attachSession: (id) => platform.claudeTerminal(['attach', id]),
       pty: fakePtyPort().port,
       log,
       scopeOf: scopes.scopeOf,

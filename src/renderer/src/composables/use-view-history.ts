@@ -14,7 +14,7 @@ import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'
 import { useShellsStore } from '../stores/shells'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
-import { useViewStore } from '../stores/view'
+import { useViewStore, type ViewChange } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
@@ -50,12 +50,16 @@ export function useViewHistory(): void {
    * weg, ebenso Shells, die es nicht mehr gibt (terminal/42). Solange die Liste
    * der Sessions fehlt, bleiben alle Sessions.
    */
-  function resolveToday(missing?: ReadonlySet<string>): Resolve {
-    return resolveWith(sessions.sessions ?? [], isReadOnly, {
-      keepUnknown: !sessions.sessions,
-      shells: shells.ids,
-      ...(missing ? { missing } : {})
-    })
+  function resolveToday(missing?: ReadonlySet<string>, workspace = false): Resolve {
+    return resolveWith(
+      sessions.sessions ?? [],
+      (session) => isReadOnly(session) || (workspace && !terminals.openIds.includes(session.id)),
+      {
+        keepUnknown: !sessions.sessions,
+        shells: shells.ids,
+        ...(missing ? { missing } : {})
+      }
+    )
   }
 
   const facts: PageFacts = { featureExists, epicExists }
@@ -87,7 +91,8 @@ export function useViewHistory(): void {
    */
   async function restored(view: View): Promise<View> {
     if (view.kind !== 'open' && view.kind !== 'detail') return view
-    const layout = refresh(view.layout, resolveToday(await missingFiles(view)))
+    const workspace = view.kind === 'open' && (view.restoreShares || view.layout.fixed || view.layout.durable)
+    const layout = refresh(view.layout, resolveToday(await missingFiles(view), workspace))
     if (layout) return { ...view, layout }
     return view.via ?? { kind: 'grid' }
   }
@@ -115,16 +120,26 @@ export function useViewHistory(): void {
     const stillWanted = terminals.newFocusIntent(true, (focused) =>
       focused.matches('button.history-back:disabled, button.history-forward:disabled')
     )
+    const origin = shown.view
+    const parked = shown.parked
+    const zoom = shown.maximized
+    const valid = (): boolean =>
+      stillWanted() && shown.view === origin && shown.parked === parked && shown.maximized === zoom
     const target = await restored(view)
-    if (!stillWanted() || (await shownElsewhere(target, stillWanted))) return false
-    if (!stillWanted()) return false
-    return shown.navigate({ type: 'restore', view: target })
+    if (!valid() || (await shownElsewhere(target, valid))) return false
+    if (!valid()) return false
+    return shown.navigate({ type: 'restore', view: target }, { valid })
   }
 
   // Jeder Wechsel kommt in den Verlauf, sobald er steht: Ein Weg über mehrere
   // Schritte (erst zurück zum Raster, dann das Board) ist ein Aufruf von
   // `navigate` und darum ein Eintrag.
-  const settle = (): void => {
+  const settle = (change?: ViewChange): void => {
+    const workspace = change?.workspaceHistory
+    if (change && workspace) {
+      history.recordWorkspace(workspace.mode, workspace.before, change.after)
+      return
+    }
     const view = current.value
     if (view) history.record(view)
   }
@@ -149,7 +164,7 @@ export function useViewHistory(): void {
   let detach: (() => void) | undefined
   let stopRecording: (() => void) | undefined
   onMounted(() => {
-    detach = history.attach({ resolves, show, current: () => current.value })
+    detach = history.attach({ resolves, show, current: () => shown.view })
     stopRecording = shown.onNavigated(settle)
     settle()
   })

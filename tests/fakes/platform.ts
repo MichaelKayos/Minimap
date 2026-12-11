@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
+import { fakeAutopilotPrint, visibleFakeAgents } from './autopilot-questions'
+import type { ClaudePrintResult, ShellResult } from '../../src/main/ports/claude-cli'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
@@ -71,7 +73,7 @@ async function addWorktree(args: readonly string[], answers: RecordedGit[], repo
   await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
 }
 
-/** Git nennt Ordner unter Windows mit `/`, das System mit `\`; Groß- und Kleinschreibung zählt dort nicht. */
+/** Git nennt Ordner unter Windows mit `/`, das System mit ``; Groß- und Kleinschreibung zählt dort nicht. */
 const sameFolder = (a: string, b: string | undefined): boolean => {
   const normal = (path: string) => (isWindows ? path.replaceAll('\\', '/').toLowerCase() : path)
   return b !== undefined && normal(a) === normal(b)
@@ -96,95 +98,154 @@ async function removeWorktree(args: readonly string[], answers: RecordedGit[]): 
   await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
 }
 
+// Die Print-Fixtures für Inbox arbeiten ausschließlich mit dem temporären Profil des E2E-Laufs.
+const failedPrintSessions = new Set<string>()
+
+function waitForPrintStop(signal: AbortSignal) {
+  return pause(120_000, undefined, { signal }).then(
+    () => ({ reason: 'timeout' as const }),
+    () => ({ reason: 'canceled' as const })
+  )
+}
+
+const agentsFile = join(fixtureRoot, 'agents.json')
+
+const claudeMissing = () =>
+  readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
+    () => true,
+    () => false
+  )
+
+async function appendBackground(
+  sessionId: string,
+  id: string,
+  cwd: string | undefined,
+  delay: number
+): Promise<ShellResult> {
+  await pause(delay)
+  const agents: unknown[] = JSON.parse(await readFile(agentsFile, 'utf8'))
+  const agent = { sessionId, id, kind: 'background', status: 'idle', cwd, startedAt: Date.now() }
+  await writeFile(agentsFile, JSON.stringify([...agents, agent]))
+  return { stdout: 'backgrounded · ' + id, stderr: '', exitCode: 0 }
+}
+
+async function startFakeBackground(args: readonly string[], cwd?: string): Promise<ShellResult> {
+  // Gelungene Starts erscheinen anschließend in `claude agents --json`.
+  if (args.includes(SLOW_START_PROMPT)) return appendBackground(SLOW_START_SESSION, 'langsam', cwd, 1000)
+  if (args[0] === '--resume' && args[1] === RESUMABLE_SESSION)
+    return appendBackground(RESUMABLE_SESSION, 'weiter16', cwd, 300)
+
+  await pause(2000)
+  return {
+    stdout: '',
+    stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
+    exitCode: 1
+  }
+}
+
+async function stopFakeBackground(attachId: string | undefined): Promise<ShellResult> {
+  if (attachId?.startsWith('stopfehler')) {
+    await pause(300)
+    return { stdout: '', stderr: 'Error: could not reach the session', exitCode: 1 }
+  }
+  await pause(1500)
+  const agents: { id: string }[] = JSON.parse(await readFile(agentsFile, 'utf8'))
+  await writeFile(agentsFile, JSON.stringify(agents.filter(({ id }) => id !== attachId)))
+  return { stdout: '', stderr: '', exitCode: 0 }
+}
+
+async function queryFakeClaude(args: readonly string[]): Promise<ShellResult> {
+  switch (JSON.stringify(args)) {
+    case '["agents","--json"]':
+    case '["agents","--json","--all"]':
+      return {
+        stdout: visibleFakeAgents(await readFile(agentsFile, 'utf8'), args.includes('--all')),
+        stderr: '',
+        exitCode: 0
+      }
+    case '["attach","--help"]':
+      return { stdout: 'Usage: claude attach', stderr: '', exitCode: 0 }
+    default:
+      throw new Error('Kein Testdatensatz für Claude Code: ' + args.join(' '))
+  }
+}
+
+function inboxDecision(args: readonly string[], stdin: string, reply: boolean) {
+  if (stdin.includes('INBOX_DELEGATE') && args.includes('inbox-relay')) {
+    return {
+      kind: 'delegate',
+      target: 'agent:e2e-inbox-review',
+      body: [
+        '## Ziel',
+        'INBOX_REPLY',
+        '## Entscheidungen',
+        'Keine',
+        '## Geänderte Artefakte',
+        'Keine',
+        '## Offene Fragen',
+        'Keine',
+        '## Nächster Schritt',
+        'Antworten'
+      ].join('\n')
+    }
+  }
+  return reply ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' } : { kind: 'no_reply' }
+}
+
+async function printInboxTurn(
+  args: readonly string[],
+  stdin: string,
+  signal: AbortSignal,
+  stdout: (text: string) => void
+): Promise<ClaudePrintResult> {
+  const sessionId = args[args.indexOf(args.includes('--resume') ? '--resume' : '--session-id') + 1]
+  if (!sessionId) return { reason: 'failed' }
+  if (signal.aborted) return { reason: 'canceled' }
+  const mode = /\bINBOX_(RETRY|WAIT|REPLY)\b/.exec(stdin)?.[1]
+  if (mode === 'RETRY' && !failedPrintSessions.has(sessionId)) {
+    failedPrintSessions.add(sessionId)
+    return { exitCode: 1, stderr: 'ENOTFOUND' }
+  }
+  stdout(JSON.stringify({ type: 'system', subtype: 'init', session_id: sessionId }) + '\n')
+  if (mode === 'WAIT') return waitForPrintStop(signal)
+  stdout(
+    JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      session_id: sessionId,
+      is_error: false,
+      structured_output: inboxDecision(args, stdin, mode !== undefined)
+    }) + '\n'
+  )
+  return { exitCode: 0, stderr: '' }
+}
+
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
   id: isWindows ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin',
   async findClaude() {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
-    const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
-      () => true,
-      () => false
-    )
+    const missing = await claudeMissing()
     // Wie die echte Suche unter Windows: ohne Meldung, die Seite zeigt dann keine.
     if (missing) return { stdout: '', stderr: '', exitCode: 1 }
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args, options) {
     // Ohne `claude` scheitert jeder Aufruf wie beim echten Fehlen (app-rahmen/32).
-    if (
-      await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
-        () => true,
-        () => false
-      )
-    ) {
-      throw new Error('spawn claude ENOENT')
+    if (await claudeMissing()) throw new Error('spawn claude ENOENT')
+    if (args[0] === '--bg') return startFakeBackground(args.slice(1), options?.cwd)
+    if (args[0] === 'stop') return stopFakeBackground(args[1])
+    return queryFakeClaude(args)
+  },
+  async printClaude(args, { stdin, signal }, stdout) {
+    const background = await fakeAutopilotPrint(fixtureRoot, args, stdout)
+    if (background) return background
+    if (args.includes('auth')) {
+      stdout(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }))
+      return { exitCode: 0, stderr: '' }
     }
-    // Ein gelungener Start: Die Session steht danach in `claude agents --json`.
-    if (args[0] === '--bg' && args.includes(SLOW_START_PROMPT)) {
-      await pause(1000)
-      const file = join(fixtureRoot, 'agents.json')
-      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
-      const agent = {
-        sessionId: SLOW_START_SESSION,
-        id: 'langsam',
-        kind: 'background',
-        status: 'idle',
-        cwd: options?.cwd,
-        startedAt: Date.now()
-      }
-      await writeFile(file, JSON.stringify([...agents, agent]))
-      return { stdout: 'backgrounded · langsam', stderr: '', exitCode: 0 }
-    }
-    // Diese Session lässt sich fortsetzen: „Fortsetzen“ im Hinweis nach dem Beenden (Feinschliff 16).
-    if (args[0] === '--bg' && args[1] === '--resume' && args[2] === RESUMABLE_SESSION) {
-      await pause(300)
-      const file = join(fixtureRoot, 'agents.json')
-      const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
-      const agent = {
-        sessionId: RESUMABLE_SESSION,
-        id: 'weiter16',
-        kind: 'background',
-        status: 'idle',
-        cwd: options?.cwd,
-        startedAt: Date.now()
-      }
-      await writeFile(file, JSON.stringify([...agents, agent]))
-      return { stdout: 'backgrounded · weiter16', stderr: '', exitCode: 0 }
-    }
-    if (args[0] === '--bg') {
-      await pause(2000)
-      return {
-        stdout: '',
-        stderr: 'Workspace not trusted. Run `claude` once and accept the trust prompt.',
-        exitCode: 1
-      }
-    }
-    // Eine Session, deren Beenden scheitert (Feinschliff 16).
-    if (args[0] === 'stop' && args[1]?.startsWith('stopfehler')) {
-      await pause(300)
-      return { stdout: '', stderr: 'Error: could not reach the session', exitCode: 1 }
-    }
-    if (args[0] === 'stop') {
-      await pause(1500)
-      const file = join(fixtureRoot, 'agents.json')
-      const agents: { id: string }[] = JSON.parse(await readFile(file, 'utf8'))
-      await writeFile(file, JSON.stringify(agents.filter(({ id }) => id !== args[1])))
-      return { stdout: '', stderr: '', exitCode: 0 }
-    }
-    switch (JSON.stringify(args)) {
-      case '["agents","--json"]':
-      case '["agents","--json","--all"]':
-        return {
-          stdout: await readFile(join(fixtureRoot, 'agents.json'), 'utf8'),
-          stderr: '',
-          exitCode: 0
-        }
-      case '["attach","--help"]':
-        return { stdout: 'Usage: claude attach', stderr: '', exitCode: 0 }
-      default:
-        throw new Error(`Kein Testdatensatz für Claude Code: ${args.join(' ')}`)
-    }
+    return printInboxTurn(args, stdin, signal, stdout)
   },
   claudeTerminal([command, attachId]) {
     const node = process.env['MINIMAP_E2E_NODE']

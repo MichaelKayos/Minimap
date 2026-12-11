@@ -35,6 +35,7 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
   /** Die Breite der Seitenleiste; die Schublade höchstens bis 24 px vor den Rand. */
   const sidebarStyle = computed(() => ({
     '--sidebar-width': `${sidebar.shown}px`,
+    '--right-sidebar-width': `${sidebar.right.shown}px`,
     '--drawer-width': `${drawerWidth(sidebar.width, sidebar.windowWidth)}px`
   }))
   const inSidebar = (target: unknown): boolean =>
@@ -48,6 +49,7 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
 
   /** Zeigt die Seitenleiste oder die Schublade. */
   async function revealSidebar(): Promise<void> {
+    drawer.closeRightDrawer()
     if (drawer.narrow && !drawerVisible.value) drawer.open = true
     else if (sidebarClosed.value) sidebar.setCollapsed(false)
     else return
@@ -83,6 +85,7 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
       return panel()?.focusCurrent()
     }
     if (drawerVisible.value) return closeSidebar(true)
+    drawer.closeRightDrawer()
     drawer.open = true
     await nextTick()
     if (!drawerVisible.value) return
@@ -110,18 +113,26 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
   /** Esc für die Schublade, im Erfassen; unter einem Overlay kommt sie nicht an (`useWindowKey`). */
   useWindowKey(
     (event) => {
-      if (!closesDrawerOn(event, drawerVisible.value)) return
+      if (!closesDrawerOn(event, drawerVisible.value || drawer.rightDrawerVisible)) return
       event.preventDefault()
-      closeSidebar(true)
+      dismissDrawer()
     },
     { capture: true }
   )
   // Strg+F im Erfassen: vor dem Terminal und vor der Suche der Feature-Übersicht.
   useKeys({ 'sessions-search': searchesSessions }, { capture: true })
 
+  function dismissDrawer(): void {
+    if (drawer.rightDrawerVisible) drawer.closeRightDrawer(true)
+    else closeSidebar(true)
+  }
+
   function updateLayout(event: MediaQueryListEvent): void {
     drawer.narrow = event.matches
-    if (!event.matches) drawer.open = false
+    if (!event.matches) {
+      drawer.open = false
+      drawer.closeRightDrawer()
+    }
   }
   let stopToggle: (() => void) | undefined
   onMounted(() => {
@@ -131,8 +142,9 @@ export function useSidebarDrawer(panel: () => SidebarPanel | undefined, focusWor
   onBeforeUnmount(() => {
     stopToggle?.()
     drawer.open = false
+    drawer.closeRightDrawer()
     layout.removeEventListener('change', updateLayout)
   })
 
-  return { drawerVisible, sidebarClosed, sidebarStyle, closeSidebar, toggleSidebar, showSidebarTab }
+  return { drawerVisible, sidebarClosed, sidebarStyle, dismissDrawer, toggleSidebar, showSidebarTab }
 }

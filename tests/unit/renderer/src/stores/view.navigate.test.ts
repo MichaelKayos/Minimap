@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '@tests/unit/api-module'
 import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
-import type { Content } from '@src/renderer/src/frame/layout'
+import { setShares, single, split, type Content } from '@src/renderer/src/frame/layout'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useViewStore, type ViewChange } from '@src/renderer/src/stores/view'
@@ -162,5 +162,71 @@ describe('Dateien im Hauptbereich', () => {
     await view.navigate({ type: 'leave' }, { ask: false })
     view.showFileBeside('c.md')
     expect(view.panes.map(({ content }) => content)).toEqual([file('c.md')])
+  })
+})
+
+describe('Workspace wechseln', () => {
+  it('übernimmt Zielgrößen und aktive Position, behält aber die Laufzeit-ID beider Dateien', async () => {
+    editing.register('p1', dirty('a.md'))
+    const target = split(single('p30', file('b.md')), 'p30', 'right', 'p31', file('a.md'))
+    const restored = setShares(target, [], [25, 75])
+    expect(await view.switchWorkspace({ ...restored, fixed: true })).toBe(true)
+    expect(view.layout).toMatchObject({ fixed: true, active: 'p1', root: { shares: [25, 75] } })
+    expect(view.panes.map(({ id }) => id)).toEqual(['p2', 'p1'])
+    expect(editing.asking).toBeUndefined()
+  })
+
+  it('„Abbrechen“ nach einer Speicherentscheidung lässt beide Entwürfe und den Zoom stehen', async () => {
+    const first = dirty('a.md')
+    const second = dirty('b.md')
+    editing.register(view.panes[0]!.id, first)
+    editing.register(view.panes[1]!.id, second)
+    view.toggleMaximized()
+    const before = view.view
+    const zoom = view.maximized
+    const onCommit = vi.fn()
+    const result = view.switchWorkspace(undefined, { history: 'reset', onCommit })
+    await answer('save')
+    await answer('cancel')
+    expect(await result).toBe(false)
+    expect(first.autoSave).not.toHaveBeenCalled()
+    expect(first.save).not.toHaveBeenCalled()
+    expect(second.save).not.toHaveBeenCalled()
+    expect(view.view).toBe(before)
+    expect(view.maximized).toBe(zoom)
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  it('ein inzwischen geändertes Ausgangslayout wird nach der Rückfrage nicht ersetzt', async () => {
+    const first = dirty('a.md')
+    editing.register(view.panes[0]!.id, first)
+    const result = view.switchWorkspace(undefined)
+    await vi.waitFor(() => expect(editing.asking).toBeDefined())
+    view.takeShares([], [25, 75])
+    editing.asking!.resolve('save')
+    expect(await result).toBe(false)
+    expect(view.layout?.root).toMatchObject({ shares: [25, 75] })
+    expect(first.autoSave).not.toHaveBeenCalled()
+    expect(first.save).not.toHaveBeenCalled()
+  })
+
+  it('verwirft eine Canvas erst, wenn alle Rückfragen bestätigt sind', async () => {
+    const discard = vi.fn()
+    guards.registerLeaveGuard(
+      view.panes[0]!.id,
+      () => Promise.resolve(true),
+      () => true,
+      () => Promise.resolve({ finish: discard })
+    )
+    editing.register(view.panes[1]!.id, dirty('b.md'))
+    const refused = view.switchWorkspace(undefined)
+    await answer('cancel')
+    expect(await refused).toBe(false)
+    expect(discard).not.toHaveBeenCalled()
+
+    const accepted = view.switchWorkspace(undefined)
+    await answer('discard')
+    expect(await accepted).toBe(true)
+    expect(discard).toHaveBeenCalledOnce()
   })
 })

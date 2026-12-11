@@ -21,31 +21,39 @@ import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
 import { useQuickStartHere } from '../../composables/use-quick-start-here'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
+import { useWorkspaceSidebarDrop } from '../../composables/use-workspace-sidebar-drop'
+import { useWorkspaceSwitcherKey } from '../../composables/use-workspace-switcher'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
 import { isSimplePage } from '../../frame/pages'
 import { activePaneElement } from '../../frame/pane-element'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
+import { useDrawerStore } from '../../stores/drawer'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkspaceLibraryStore } from '../../stores/workspace-library'
+import { useWorkspaceSwitcherStore } from '../../stores/workspace-switcher'
 import EnvironmentDialogs from '../dialogs/EnvironmentDialogs.vue'
 import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
+import DropPreview from './DropPreview.vue'
+import EnvironmentTerminals from './EnvironmentTerminals.vue'
 import LayoutArea from './LayoutArea.vue'
 import MainPages from './MainPages.vue'
 import OperationStack from './OperationStack.vue'
+import RightSidebarContent from './RightSidebarContent.vue'
+import RightSidebarDrop from './RightSidebarDrop.vue'
+import SidebarResizer from './SidebarResizer.vue'
 import SessionOverview from '../sessions/SessionOverview.vue'
 import SidePanel from './SidePanel.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
-import ShellTerminal from '../terminal/ShellTerminal.vue'
-import TerminalPane from '../terminal/TerminalPane.vue'
-import type { SessionId } from '../../../../shared/brands'
 
 /** Das Raster-Popup lädt erst, wenn es sich öffnet (Budget für den Einstieg, technik/142). */
 const SessionPicker = defineAsyncComponent(() => import('../sessions/SessionPicker.vue'))
+const WorkspaceSwitcher = defineAsyncComponent(() => import('./WorkspaceSwitcher.vue'))
 
 const props = defineProps<{ environment: Environment }>()
 
@@ -54,15 +62,19 @@ const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
+const drawer = useDrawerStore()
 const mainView = useViewStore()
 const newSessions = useNewSessionStore()
 const navigation = useWorkflowNavigationStore()
+const workspaceSwitcher = useWorkspaceSwitcherStore()
+const workspace = useWorkspaceLibraryStore()
 const t = useMessages()
 /** Der Dialog „Neue Session“ liegt über dem Raster. */
 const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
 const content = ref<HTMLElement>()
 const overview = useTemplateRef('overview')
 const sidePanel = useTemplateRef('sidePanel')
+const rightSidebar = useTemplateRef('rightSidebar')
 const pickerOpener = ref<HTMLElement>()
 const sessions = computed(() => store.sessions ?? [])
 
@@ -85,25 +97,8 @@ function setSlot(slots: Map<string, HTMLElement>, key: string, slot: HTMLElement
   else slots.delete(key)
 }
 
-/** Wohin das Terminal der Session gehört: in sein Feld, sonst auf seine Kachel. */
-function targetOf(sessionId: SessionId): HTMLElement | undefined {
-  const pane = mainView.paneOfTerminal(sessionId)
-  return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
-}
-
 /** Nach der Nummer der Shell die Stelle auf ihrer Kachel (`ShellTile.vue`, terminal/42). */
 const shellSlots = shallowReactive(new Map<string, HTMLElement>())
-
-/** Wohin das Terminal der Shell gehört: in ihr Feld, sonst auf ihre Kachel. */
-function shellTargetOf(shellId: string): HTMLElement | undefined {
-  const pane = shells.paneOf(shellId)
-  return pane === undefined ? shellSlots.get(shellId) : paneStages.get(pane)
-}
-
-/** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
-function terminalKey(sessionId: SessionId): string {
-  return `${sessionId}#${terminals.attempts.get(sessionId) ?? 0}`
-}
 
 // Auch beim Verlassen des Vollbilds: Ein gescheitertes Terminal ist dann weg,
 // und die App versucht es einmal neu. Erst nach dem Zeichnen, sonst behielte
@@ -147,17 +142,27 @@ function focusWorkspace(): boolean {
   return !fullscreen.value || !!target
 }
 
-const { drawerVisible, sidebarClosed, sidebarStyle, closeSidebar, toggleSidebar, showSidebarTab } = useSidebarDrawer(
+const { drawerVisible, sidebarClosed, sidebarStyle, dismissDrawer, toggleSidebar, showSidebarTab } = useSidebarDrawer(
   () => sidePanel.value ?? undefined,
   focusWorkspace
 )
+const anyDrawer = computed(() => drawerVisible.value || drawer.rightDrawerVisible)
+const drawerBlocksWorkspace = computed(() => anyDrawer.value && !drag.fromSidebar)
+const {
+  hovered: workspaceDropShown,
+  over: overWorkspace,
+  leave: leaveWorkspace,
+  drop: dropInWorkspace
+} = useWorkspaceSidebarDrop()
 
 const openFile = useOpenFile()
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen; der Fokus folgt der Vorschau. */
 async function openFound(path: string): Promise<void> {
+  const search = dialogs.open?.kind === 'search' ? dialogs.open.target : undefined
   dialogs.close('search')
-  await openFile(path)
+  if (search && search.owner !== mainView.restorations) return
+  await openFile(path, undefined, search?.pane)
 }
 
 /**
@@ -165,9 +170,14 @@ async function openFound(path: string): Promise<void> {
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
-  await mainView.unpark()
+  if ((await workspace.openActive()).ok) await focusActiveWorkspace()
+}
+
+async function focusActiveWorkspace(): Promise<void> {
+  drawer.close()
+  drawer.closeRightDrawer()
   await nextTick()
-  ;(activePane(true) ?? activePane())?.focus({ preventScroll: true })
+  ;(activePane(true) ?? activePane())?.focus()
 }
 
 /**
@@ -183,6 +193,7 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
+useWorkspaceSwitcherKey()
 useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
@@ -216,20 +227,28 @@ watch(
   () => props.environment.path,
   () => navigation.withoutEpic()
 )
-onBeforeUnmount(() => navigation.withoutEpic())
+onBeforeUnmount(() => {
+  navigation.withoutEpic()
+  workspaceSwitcher.close()
+})
 </script>
 
 <template>
-  <div class="environment" :class="{ 'side-closed': sidebarClosed }" :style="sidebarStyle">
+  <div
+    class="environment"
+    :class="{ 'side-closed': sidebarClosed, 'right-open': drawer.rightExpanded }"
+    :style="sidebarStyle"
+  >
     <button
-      v-if="drawerVisible"
+      v-if="drawerBlocksWorkspace"
       class="sidebar-scrim"
       tabindex="-1"
       aria-hidden="true"
       type="button"
-      @click="closeSidebar(true)"
+      @click="dismissDrawer"
     ></button>
     <aside
+      v-show="!sidebarClosed"
       id="environment-explorer"
       class="explorer"
       :class="{ 'drawer-open': drawerVisible }"
@@ -244,7 +263,14 @@ onBeforeUnmount(() => navigation.withoutEpic())
         :current-id="activeContextSessionId"
       />
     </aside>
-    <main class="workspace" :aria-label="t.environment.view.mainArea" :inert="drawerVisible">
+    <main
+      class="workspace"
+      :aria-label="t.environment.view.mainArea"
+      :inert="drawerBlocksWorkspace"
+      @dragover="overWorkspace"
+      @dragleave="leaveWorkspace"
+      @drop="dropInWorkspace"
+    >
       <div ref="content" class="content">
         <SessionOverview
           ref="overview"
@@ -288,26 +314,34 @@ onBeforeUnmount(() => navigation.withoutEpic())
         />
         <SessionPicker v-if="drag.pickerOpen" :sessions="store.inRaster ?? []" :opener="pickerOpener" />
         <EnvironmentDialogs @open-found="openFound" />
-        <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
-        <div class="parking" inert>
-          <TerminalPane
-            v-for="id in terminals.openIds"
-            :key="terminalKey(id)"
-            :session-id="id"
-            :fullscreen="mainView.paneOfTerminal(id) !== undefined"
-            :target="targetOf(id)"
-          />
-          <ShellTerminal
-            v-for="shell in shells.shells"
-            :key="`shell:${shell.id}`"
-            :shell-id="shell.id"
-            :fullscreen="shells.paneOf(shell.id) !== undefined"
-            :target="shellTargetOf(shell.id)"
-          />
-        </div>
+        <DropPreview v-if="workspaceDropShown" class="workspace-sidebar-drop" :label="t.sidebar.dropWorkspace" />
       </div>
     </main>
-    <EnvironmentStatusBar :path="environment.path" :inert="drawerVisible || drag.picker === 'open'" />
+    <WorkspaceSwitcher v-if="workspaceSwitcher.anchor" :folder-name="environment.name" @opened="focusActiveWorkspace" />
+    <EnvironmentTerminals
+      :tile-slots="tileSlots"
+      :shell-slots="shellSlots"
+      :pane-stages="paneStages"
+      :sidebar-stage="rightSidebar?.stage"
+    />
+    <aside
+      v-show="drawer.rightExpanded"
+      id="environment-right-sidebar"
+      class="right-sidebar"
+      :aria-label="t.sidebar.rightLabel"
+      :inert="drag.picker === 'open'"
+    >
+      <RightSidebarContent ref="rightSidebar" :sessions="sessions" />
+      <SidebarResizer
+        v-if="drawer.rightExpanded"
+        right
+        :label="t.sidebar.resizer.rightLabel"
+        :title="t.sidebar.resizer.title"
+        :value-text="t.sidebar.resizer.value"
+      />
+    </aside>
+    <RightSidebarDrop />
+    <EnvironmentStatusBar :path="environment.path" :inert="anyDrawer || drag.picker === 'open'" />
     <OperationStack />
   </div>
 </template>
@@ -315,13 +349,16 @@ onBeforeUnmount(() => navigation.withoutEpic())
 <style scoped>
 /* Unter der Titelzeile (TitleBar.vue in App.vue): Seitenleiste, Arbeitsbereich, Fußzeile. */
 .environment {
+  --side-width: var(--sidebar-width, 252px);
+  --left-track: var(--side-width);
+  --right-track: 0px;
   position: relative;
   display: grid;
   /* Siehe `.app-view.fixed` in styles/layout.css: Nichts in der Umgebung schiebt den Rahmen. */
   overflow: clip;
-  grid-template-columns: var(--sidebar-width, 252px) minmax(0, 1fr);
+  grid-template-columns: var(--left-track) minmax(0, 1fr) var(--right-track);
   grid-template-rows: minmax(0, 1fr) 30px;
-  grid-template-areas: 'explorer workspace' 'status status';
+  grid-template-areas: 'explorer workspace right' 'status status status';
   height: 100%;
 }
 
@@ -329,16 +366,29 @@ onBeforeUnmount(() => navigation.withoutEpic())
   display: none;
 }
 
-.explorer {
+.explorer,
+.right-sidebar {
   position: relative;
-  grid-area: explorer;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   /* Seamless mit der Titelzeile; zum Arbeitsbereich trennt eine Linie, die in der Titelzeile weiterläuft. */
   background: var(--sidebar);
+}
+
+.explorer {
+  grid-area: explorer;
   border-right: 1px solid var(--line);
+}
+
+.right-sidebar {
+  grid-area: right;
+  border-left: 1px solid var(--line);
+}
+
+.environment.right-open {
+  --right-track: var(--right-sidebar-width, 252px);
 }
 
 /*
@@ -357,11 +407,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
 
 /* Im breiten Fenster eingeklappt: keine Spalte, der Arbeitsbereich nimmt die volle Breite. */
 .environment.side-closed {
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-.environment.side-closed .explorer {
-  display: none;
+  --left-track: 0px;
 }
 
 .workspace {
@@ -389,8 +435,13 @@ onBeforeUnmount(() => navigation.withoutEpic())
 }
 
 /* Alle Ansichten liegen übereinander. */
-.content > :not(.parking) {
+.content > * {
   grid-area: 1 / 1;
+}
+
+.workspace-sidebar-drop {
+  inset: 0;
+  z-index: 20;
 }
 
 /* `.fullscreen` ist die Wurzel von PaneTerminal.vue; sie trägt auch den Scope dieser Datei. */
@@ -398,14 +449,6 @@ onBeforeUnmount(() => navigation.withoutEpic())
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.parking {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
 }
 
 @media (max-width: 760px) {
@@ -416,6 +459,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
 
   /* Ziehflächen kennen keinen z-index: Was über der Titelzeile liegen kann, zieht nie das Fenster. */
   .explorer,
+  .right-sidebar,
   .sidebar-scrim {
     position: absolute;
     inset: 0 0 30px;
@@ -429,11 +473,20 @@ onBeforeUnmount(() => navigation.withoutEpic())
     border: 0;
   }
 
+  .explorer,
+  .right-sidebar {
+    width: var(--drawer-width, 252px);
+    z-index: 41;
+  }
+
   .explorer {
     display: none;
     right: auto;
-    width: var(--drawer-width, 252px);
-    z-index: 41;
+  }
+
+  .right-sidebar {
+    left: auto;
+    width: var(--right-sidebar-width, 252px);
   }
 
   .explorer.drawer-open {

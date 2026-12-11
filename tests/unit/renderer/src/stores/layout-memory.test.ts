@@ -39,7 +39,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
   it('lädt die gemerkte Anordnung hinter das Raster, erst wenn die Sessions da sind, und schreibt vorher nichts', async () => {
     fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     expect(view.parked).toBeUndefined()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
@@ -78,7 +78,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     fakeApi().answer(shell.kept, () => [{ shellId: '2', shell: 'zsh', folder: '/u', ended: false }])
     useSessionsStore().sessions = []
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     expect(view.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'shell', shell: '2' }])
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
@@ -222,7 +222,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
     useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     const kept = view.parked
     void view.unpark()
@@ -236,7 +236,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     fakeApi().app.layout.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     useSessionsStore().sessions = []
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     void view.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'neu.md' }) })
     await flushPromises()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
@@ -252,7 +252,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
   it('merkt jede Änderung, auch hinter dem Raster; das Vergrößern nicht; ohne Felder null', async () => {
     fakeApi().app.layout.mockResolvedValue(null)
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
     void view.navigate({
@@ -276,7 +276,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
   it('passt eine Anordnung nicht mehr in die Datei, bleibt die gemerkte und die App meldet es einmal', async () => {
     fakeApi().app.layout.mockResolvedValue(null)
     const view = useViewStore()
-    useLayoutMemoryStore().follow()
+    void useLayoutMemoryStore().follow()
     await flushPromises()
     const columns = (count: number): Layout => ({
       root: {

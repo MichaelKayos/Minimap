@@ -30,10 +30,8 @@ function world({
   const scopes = createWindowScopes(vi.fn())
   const log = { info: vi.fn() }
   const terminals = createTerminals({
-    platform: {
-      claudeTerminal:
-        claudeTerminal ?? (() => ({ file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null }))
-    },
+    attachSession: (id) =>
+      claudeTerminal?.(['attach', id]) ?? { file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null },
     pty: ptys.port,
     log,
     scopeOf: scopes.scopeOf
