@@ -170,6 +170,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @open-beside="actions.openBeside"
         @open-ticket="actions.openTicket"
         @new-ticket-session="actions.newTicketSession"
+        @new-feature-session="actions.newFeatureSession"
         @new-session="actions.newSession"
       >
         <template #beside-search>

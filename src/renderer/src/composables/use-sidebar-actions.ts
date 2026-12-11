@@ -92,6 +92,11 @@ export function useSidebarActions() {
       openTicket(path)
       board.requestStart(path, true)
     },
+    /** „Neue Session hier starten“ an einem Feature übernimmt dessen Vorlage und Worktree. */
+    newFeatureSession(id: string): void {
+      drawer.close()
+      void board.startBoardSession(id)
+    },
     /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
     newSession(): void {
       drawer.close()

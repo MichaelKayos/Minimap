@@ -31,7 +31,7 @@ const props = defineProps<{
    */
   busy?: string | undefined
 }>()
-const emit = defineEmits<{ 'open-ticket': [path: string] }>()
+const emit = defineEmits<{ 'open-ticket': [path: string]; 'new-terminal': [] }>()
 
 const t = useMessages()
 
@@ -136,6 +136,16 @@ function ticketClicked(event: MouseEvent): void {
     </span>
     <span v-if="busy" class="busy-label"><span class="spinner" aria-hidden="true"></span>{{ busy }}</span>
     <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
+    <button
+      v-if="node.kind === 'terminals'"
+      type="button"
+      class="icon-button add-terminal"
+      :aria-label="t.environment.shell.newTerminal"
+      :title="t.environment.shell.newTerminal"
+      @click.stop="emit('new-terminal')"
+    >
+      <AppIcon name="plus" />
+    </button>
   </li>
 </template>
 
@@ -160,6 +170,19 @@ function ticketClicked(event: MouseEvent): void {
 .row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.row.kind-terminals {
+  padding-inline-end: var(--sidebar-action-inset);
+}
+
+.add-terminal {
+  width: 26px;
+  height: 26px;
+}
+
+.add-terminal:hover:not(:disabled) {
+  background: transparent;
 }
 
 .chevron {

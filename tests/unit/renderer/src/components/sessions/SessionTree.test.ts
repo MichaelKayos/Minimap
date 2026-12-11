@@ -57,7 +57,7 @@ describe('SessionTree', () => {
     setActivePinia(createPinia())
   })
 
-  it('zeigt das Suchfeld mit Tastenkürzel und beim Laden keinen Baum', async () => {
+  it('zeigt das Suchfeld mit Tastenkürzel und beim Laden die Terminal-Gruppe', async () => {
     const html = await render()
     expect(html).toMatch(
       /^<div class="session-tree-panel"> <div class="tools"> <label class="search-field"> <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true"> <circle cx="8.5" cy="8.5" r="4.7"> <\/circle> <path d="m12 12 4 4"> <\/path> <\/svg>/
@@ -73,9 +73,10 @@ describe('SessionTree', () => {
       spellcheck: 'false'
     })
     expect(html).toContain(
-      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller"> </div> </div>'
+      '<kbd class="key-hint" aria-hidden="true">Ctrl+F</kbd> </label> </div> <div class="scroller">'
     )
-    expect(html).not.toContain('role="tree"')
+    expect(html).toContain('role="tree"')
+    expect(html).toContain('data-key="f:terminals"')
     expect(html).not.toContain('class="empty"')
   })
 
@@ -89,7 +90,7 @@ describe('SessionTree', () => {
     useSessionsStore().sessions = []
     const html = await render()
     expect(html).toMatch(
-      /<div class="scroller"> <div class="empty"> <p>In diesem Ordner laufen keine Sessions\.<\/p> <button type="button" class="button quiet"> <svg[^>]*>.*?<\/svg> Neue Session<\/button> <\/div> <\/div> <\/div>$/
+      /<div class="scroller"> <div class="empty"> <p>In diesem Ordner laufen keine Sessions\.<\/p> <button type="button" class="button quiet"> <svg[^>]*>.*?<\/svg> Neue Session<\/button> <\/div>/
     )
   })
 
@@ -98,7 +99,7 @@ describe('SessionTree', () => {
     store.sessions = []
     store.failure = { text: 'Kaputt.' } as never
     const html = await render()
-    expect(html).toContain('<div class="scroller"> <div class="empty" role="alert"> <p>Kaputt.</p> </div> </div>')
+    expect(html).toContain('<div class="scroller"> <div class="empty" role="alert"> <p>Kaputt.</p> </div>')
     expect(html).not.toContain('Neue Session')
   })
 
@@ -117,7 +118,7 @@ describe('SessionTree', () => {
 
     expect(html).toContain('<div class="scroller"> <ul id="session-tree" role="tree" aria-label="Sessions">')
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['t:issues/01.md', 's:a', 's:b', 'f:loose', 's:c', 'fold:f:loose'])
+    expect(keys).toEqual(['t:issues/01.md', 's:a', 's:b', 'f:loose', 's:c', 'fold:f:loose', 'f:terminals'])
 
     // Ein Ticket allein im Feature: „Feature › Nr Titel“, mit Punkt, weil eine Session darunter dich braucht.
     expect(attributesOf(html, 'data-key="t:issues/01.md"')).toEqual({
@@ -125,7 +126,7 @@ describe('SessionTree', () => {
       class: 'kind-ticket row',
       tabindex: '-1',
       'aria-level': '1',
-      'aria-setsize': '2',
+      'aria-setsize': '3',
       'aria-posinset': '1',
       'aria-expanded': 'true',
       'aria-label': 'Baum, Ticket 01 Ansicht prüfen, 1 braucht dich',
@@ -206,7 +207,7 @@ describe('SessionTree', () => {
     ]
     const html = await render()
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app'])
+    expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app', 'f:terminals'])
     expect(attributesOf(html, 'data-key="f:hosted"')).toMatchObject({
       class: 'kind-hosted row',
       'aria-level': '1',
@@ -235,7 +236,7 @@ describe('SessionTree', () => {
     useSessionsStore().sessions = [session('a'), session('b', { status: 'needs-you' })]
     const html = await render()
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
-    expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b'])
+    expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b', 'f:terminals'])
     expect(attributesOf(html, 'data-key="f:baum"')).toMatchObject({
       class: 'kind-feature row',
       'aria-label': 'Baum, 1 braucht dich'

@@ -46,6 +46,7 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useDragStore } from '../../stores/drag'
+import { useDrawerStore } from '../../stores/drawer'
 import { useViewStore } from '../../stores/view'
 import { startSessionDrag } from '../../explorer/file-drag'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -68,6 +69,7 @@ const emit = defineEmits<{
   'open-beside': [session: Session]
   'open-ticket': [path: string]
   'new-ticket-session': [path: string]
+  'new-feature-session': [id: string]
   'new-session': []
 }>()
 
@@ -82,6 +84,7 @@ const sessionMenu = useSessionMenuStore()
 const startup = useStartupStore()
 const board = useWorkflowStateStore()
 const drag = useDragStore()
+const drawer = useDrawerStore()
 const linkDrag = useTreeLinkDrag()
 const mainView = useViewStore()
 const t = useMessages()
@@ -116,6 +119,7 @@ const nodes = computed(() =>
     { loose: t.value.sidebar.loose, hosted: t.value.sidebar.hosted, terminals: t.value.sidebar.shells.group }
   )
 )
+const hasEntries = computed(() => nodes.value.some((node) => node.kind !== 'terminals' || node.children.length > 0))
 
 const rows = computed(() =>
   visibleRows(nodes.value, {
@@ -344,6 +348,12 @@ function openShell(id: string): void {
   shells.show(id)
 }
 
+function newTerminal(node: TreeNode): void {
+  setOpen(node, true)
+  shells.openNew()
+  drawer.close({ focusWorkspace: true })
+}
+
 /** „Erneut versuchen“: Kennt Minimap den Ort inzwischen, geht sie auf. */
 function retry(sessionId: Session['id']): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
@@ -414,11 +424,11 @@ function apply<K extends Applied['kind']>(action: Extract<Applied, { kind: K }>)
   applying[action.kind as K](action)
 }
 
-/** In den Baum; ist er leer, auf seinen Knopf, sonst ins Suchfeld. */
+/** Auf die Aktion bei leerer Liste, sonst in den Baum oder ins Suchfeld. */
 function focusTree(): void {
   const key = activeKey.value
-  if (key) focusRow(key)
-  else if (emptyAction.value) emptyAction.value.focus()
+  if (emptyAction.value && !emptyAction.value.disabled) emptyAction.value.focus()
+  else if (key) focusRow(key)
   else focusSearch()
 }
 
@@ -562,9 +572,9 @@ onBeforeUnmount(() => clearTimeout(tipTimer))
 // ---------- Kontextmenü ----------
 
 /** Wo und für welche Zeile; `id` zählt die Menüs, damit ein neues frisch beginnt. */
-const menu = ref<{ id: number; key: string; x: number; y: number }>()
+const menu = ref<{ id: number; key: string; x: number; y: number; keyboard: boolean }>()
 let menuCount = 0
-/** Einträge und Name kommen live aus der Zeile, etwa ein gesperrtes „Beenden …“ oder „Aufklappen“. */
+/** Einträge und Name kommen live aus der Zeile, etwa ein gesperrtes „Session beenden“ oder „Aufklappen“. */
 const menuView = computed(() => {
   const row = rowOf(menu.value?.key)
   if (!row) return undefined
@@ -619,32 +629,38 @@ function headingItems(row: TreeRow): MenuItem[] {
   const fold = node.kind === 'fold' ? node : undefined
   const sessions = fold ? sessionsUnder(fold) : []
   const ticket = node.kind === 'ticket' ? node.ticket.path : undefined
+  const feature = node.kind === 'feature' ? board.features.find(({ id }) => id === node.feature) : undefined
   const state: TreeHeadingState = {
-    kind: fold ? 'fold' : ticket ? 'ticket' : 'other',
+    kind: node.kind === 'hosted' || node.kind === 'session' || node.kind === 'shell' ? 'other' : node.kind,
     expanded: row.expanded,
     searching: searching.value,
     count: sessions.length,
     archiving: !!fold && archivingFolds.value.has(fold.key),
-    startBlocked: startup.sessionBlockText
+    startBlocked: feature?.sunset ? t.value.workflow.features.menu.sunset : startup.sessionBlockText
   }
   return toMenuItems(menuEntries(treeHeadingCommands, t.value, state, api.host.id), {
     'tree-archive-all': () => fold && void archiveAll(fold.key, sessions),
     'ticket-open': () => ticket && emit('open-ticket', ticket),
-    'ticket-new-session': () => ticket && emit('new-ticket-session', ticket),
+    'tree-new-session': () => {
+      if (ticket) emit('new-ticket-session', ticket)
+      else if (feature) emit('new-feature-session', feature.id)
+      else if (node.kind === 'loose') emit('new-session')
+    },
+    'tree-new-terminal': () => newTerminal(node),
     'tree-toggle': () => toggle(row)
   })
 }
 
-function showMenu(row: TreeRow, x: number, y: number): void {
+function showMenu(row: TreeRow, x: number, y: number, keyboard = false): void {
   hideTip()
   focusKey.value = row.node.key
-  menu.value = { id: ++menuCount, key: row.node.key, x, y }
+  menu.value = { id: ++menuCount, key: row.node.key, x, y, keyboard }
 }
 
 function openMenuFromKeyboard(event: KeyboardEvent, row: TreeRow): void {
   event.preventDefault()
   const box = rowElement(row.node.key)?.getBoundingClientRect()
-  showMenu(row, (box?.left ?? 0) + 24, box?.bottom ?? 0)
+  showMenu(row, (box?.left ?? 0) + 24, box?.bottom ?? 0, true)
 }
 
 function closeMenu(restoreFocus: boolean): void {
@@ -732,8 +748,32 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">
         {{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}
       </p>
+      <template v-if="!hasEntries">
+        <!-- Ein Fehler beim Laden zählt vor der Suche: Sonst hieße er „Keine Session passt“. -->
+        <div v-if="store.failure" class="empty" role="alert">
+          <p>{{ store.failure.text }}</p>
+        </div>
+        <div v-else-if="searching" class="empty">
+          <p>{{ t.sidebar.noMatch(query.trim()) }}</p>
+          <button ref="emptyAction" type="button" class="button quiet" @click="clearSearch">
+            {{ t.sidebar.clearSearch }}
+          </button>
+        </div>
+        <div v-else-if="store.sessions" class="empty">
+          <p>{{ t.sidebar.empty }}</p>
+          <button
+            ref="emptyAction"
+            type="button"
+            class="button quiet"
+            :disabled="!!startup.sessionBlock"
+            :title="startup.sessionBlockText"
+            @click="emit('new-session')"
+          >
+            <AppIcon name="plus" /> {{ t.sidebar.newSession }}
+          </button>
+        </div>
+      </template>
       <ul
-        v-if="rows.length"
         id="session-tree"
         ref="tree"
         role="tree"
@@ -756,6 +796,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :aria-describedby="describedBy(row)"
             :class="{ 'drop-target': row.node.key === linkDrag.dropKey.value }"
             @open-ticket="emit('open-ticket', $event)"
+            @new-terminal="newTerminal(row.node)"
             @click="clicked(row, $event)"
             @contextmenu.prevent="showMenu(row, $event.clientX, $event.clientY)"
             @mouseenter="scheduleTip(row, $event.currentTarget as HTMLElement)"
@@ -776,29 +817,6 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
           </li>
         </template>
       </ul>
-      <!-- Ein Fehler beim Laden zählt vor der Suche: Sonst hieße er „Keine Session passt“. -->
-      <div v-else-if="store.failure" class="empty" role="alert">
-        <p>{{ store.failure.text }}</p>
-      </div>
-      <div v-else-if="searching" class="empty">
-        <p>{{ t.sidebar.noMatch(query.trim()) }}</p>
-        <button ref="emptyAction" type="button" class="button quiet" @click="clearSearch">
-          {{ t.sidebar.clearSearch }}
-        </button>
-      </div>
-      <div v-else-if="store.sessions" class="empty">
-        <p>{{ t.sidebar.empty }}</p>
-        <button
-          ref="emptyAction"
-          type="button"
-          class="button quiet"
-          :disabled="!!startup.sessionBlock"
-          :title="startup.sessionBlockText"
-          @click="emit('new-session')"
-        >
-          <AppIcon name="plus" /> {{ t.sidebar.newSession }}
-        </button>
-      </div>
     </div>
     <SessionTreeTip v-if="tip && tipNode" ref="tipBox" :node="tipNode" :top="tip.top" :left="tip.left" />
     <ContextMenu
@@ -808,6 +826,7 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       :x="menu.x"
       :y="menu.y"
       :label="menuView.label"
+      :focus-first="menu.keyboard"
       @close="closeMenu"
     />
   </div>
@@ -815,6 +834,8 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
 
 <style scoped>
 .session-tree-panel {
+  --sidebar-row-end: 4px;
+  --sidebar-action-inset: 2px;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -825,11 +846,13 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
 ul {
   margin: 0;
-  padding: 0 8px 8px;
+  padding: 0 var(--sidebar-row-end) 8px 8px;
   list-style: none;
 }
 

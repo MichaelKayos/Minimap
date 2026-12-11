@@ -97,13 +97,26 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   flex-direction: column;
   flex-shrink: 0;
   gap: 1px;
-  padding: 0 12px 8px;
+  padding: 0 var(--sidebar-row-end) 8px 8px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
 .view-line {
   display: flex;
   align-items: center;
   gap: 2px;
+  padding-inline-end: var(--sidebar-action-inset);
+  border-radius: var(--radius-s);
+}
+
+.view-line:hover {
+  background: var(--hover);
+}
+
+.view-line:has(> .view-row[aria-current='page']) {
+  background: var(--selected);
 }
 
 /* Klein und ruhig am Ende von „Alle Sessions“ und „Features“, wie „Alle zuklappen“. */
@@ -123,7 +136,6 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
 
 .view-add:hover:not(:disabled) {
   color: var(--text);
-  background: var(--hover);
 }
 
 .view-add:disabled {
@@ -139,7 +151,8 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 30px;
   padding: 0 8px;
   color: var(--text);
@@ -150,14 +163,6 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   font-size: var(--text-m);
   text-align: left;
   cursor: pointer;
-}
-
-.view-row:hover {
-  background: var(--hover);
-}
-
-.view-row[aria-current='page'] {
-  background: var(--selected);
 }
 
 .view-row:focus-visible {

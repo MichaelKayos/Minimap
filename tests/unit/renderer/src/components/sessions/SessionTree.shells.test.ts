@@ -51,9 +51,26 @@ async function twoShells() {
 const rowOf = (wrapper: VueWrapper, key: string) => wrapper.get(`[data-key="${key}"]`)
 
 describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
-  it('ohne Shells gibt es die Gruppe nicht', async () => {
-    const wrapper = await tree()
-    expect(wrapper.find('[data-key="f:terminals"]').exists()).toBe(false)
+  it('bleibt ohne Sessions und Treffer sichtbar und startet Shells über Plus und Rechtsklick', async () => {
+    const wrapper = await tree([])
+    const heading = rowOf(wrapper, 'f:terminals')
+    const shells = useShellsStore()
+    const add = heading.get('.add-terminal')
+    expect(add.attributes('aria-label')).toBe('Neues Terminal')
+    expect(heading.attributes('aria-expanded')).toBeUndefined()
+    await add.trigger('click')
+    expect(shells.shells).toHaveLength(1)
+    expect(heading.attributes('aria-expanded')).toBe('true')
+
+    await wrapper.get('input[type="search"]').setValue('keine Treffer')
+    expect(wrapper.findAll('[role="treeitem"]').map((row) => row.attributes('data-key'))).toEqual(['f:terminals'])
+    await heading.trigger('contextmenu')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[role="menu"]').element)
+    const items = wrapper.findAll('[role="menuitem"]')
+    expect(items.map((item) => item.text())).toEqual(['Neues Terminal'])
+    await items[0]!.trigger('click')
+    expect(shells.shells).toHaveLength(2)
   })
 
   it('zeigt die Shells unter „Terminals“ ganz unten, mit Titel, Zustand als Wort und „im Feld“', async () => {
