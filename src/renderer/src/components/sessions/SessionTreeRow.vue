@@ -100,7 +100,7 @@ function ticketClicked(event: MouseEvent): void {
 <template>
   <li
     role="treeitem"
-    class="row"
+    class="row side-row"
     :class="kindClass"
     :tabindex="active ? 0 : -1"
     :aria-level="row.depth + 1"
@@ -117,7 +117,7 @@ function ticketClicked(event: MouseEvent): void {
         <path :d="chevronPath" />
       </svg>
     </span>
-    <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon" />
+    <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon small" />
     <span class="title" :title="headingTitle(node)">
       <template v-if="entryTitle !== undefined">
         <MarkedText :text="entryTitle" :query="query" />
@@ -143,23 +143,6 @@ function ticketClicked(event: MouseEvent): void {
 /* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
 .row {
   height: 30px;
-}
-
-.row:hover {
-  background: var(--hover);
-}
-
-.row.current {
-  background: var(--selected);
-}
-
-.row:focus {
-  outline: none;
-}
-
-.row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .chevron {
@@ -250,29 +233,10 @@ function ticketClicked(event: MouseEvent): void {
 
 .shell-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 
 .entry-ended .dot {
   background: var(--hidden);
-}
-
-@media (forced-colors: active) {
-  /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
-  .dot {
-    forced-color-adjust: none;
-  }
-
-  .row.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
-
-  .row:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }
 </style>

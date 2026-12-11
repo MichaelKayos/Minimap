@@ -239,7 +239,6 @@ onBeforeUnmount(() => navigation.withoutEpic())
           ref="overview"
           :hidden="fullscreen || !!mainView.page"
           :environment-path="environment.path"
-          @back="backToGrid"
           @open-layout="openArrangement"
           @slot="(id, slot) => setSlot(tileSlots, id, slot)"
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"

@@ -44,12 +44,12 @@ defineExpose({ stage })
       <div class="identity">
         <h1 class="title" :title="title">
           <AppIcon name="terminal" />
-          <bdi>{{ title }}</bdi>
+          <bdi class="truncate">{{ title }}</bdi>
         </h1>
         <p class="facts">
           <span class="state-word" :class="shell.state">{{ stateWord }}</span>
           <span v-if="shell.shell" class="fact">{{ shell.shell }}</span>
-          <span v-if="folder" class="fact folder" :title="shell.folder">{{ folder }}</span>
+          <span v-if="folder" class="fact folder truncate" :title="shell.folder">{{ folder }}</span>
         </p>
       </div>
       <div class="end">
@@ -112,13 +112,6 @@ defineExpose({ stage })
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
-}
-
-.title bdi,
-.folder {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .title :deep(svg) {

@@ -122,7 +122,7 @@ describe('SessionTree', () => {
     // Ein Ticket allein im Feature: „Feature › Nr Titel“, mit Punkt, weil eine Session darunter dich braucht.
     expect(attributesOf(html, 'data-key="t:issues/01.md"')).toEqual({
       role: 'treeitem',
-      class: 'kind-ticket row',
+      class: 'kind-ticket row side-row',
       tabindex: '-1',
       'aria-level': '1',
       'aria-setsize': '2',
@@ -138,7 +138,7 @@ describe('SessionTree', () => {
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
     expect(attributesOf(html, 'data-key="s:a"')).toMatchObject({
-      class: 'kind-session row status-needs-you',
+      class: 'kind-session row side-row status-needs-you',
       tabindex: '-1',
       'aria-level': '2',
       'aria-setsize': '1',
@@ -154,7 +154,7 @@ describe('SessionTree', () => {
     // Ohne Kinder: kein Pfeil, kein aria-expanded; Subagents im Namen.
     const child = attributesOf(html, 'data-key="s:b"')
     expect(child).toMatchObject({
-      class: 'kind-session row status-running',
+      class: 'kind-session row side-row status-running',
       'aria-level': '3',
       'aria-label': 'Titel b, läuft, 2 Subagents'
     })
@@ -165,7 +165,7 @@ describe('SessionTree', () => {
 
     // „Ohne Ticket“: Überschrift mit Tooltip, ohne Punkt.
     expect(attributesOf(html, 'data-key="f:loose"')).toMatchObject({
-      class: 'kind-loose row',
+      class: 'kind-loose row side-row',
       'aria-level': '1',
       'aria-posinset': '2',
       'aria-label': 'Ohne Ticket'
@@ -176,7 +176,7 @@ describe('SessionTree', () => {
 
     // Die aktuelle Session trägt den Tabindex und aria-current.
     expect(attributesOf(html, 'data-key="s:c"')).toMatchObject({
-      class: 'current kind-session row status-free',
+      class: 'current kind-session row side-row status-free',
       tabindex: '0',
       'aria-current': 'true',
       'aria-level': '2'
@@ -184,7 +184,7 @@ describe('SessionTree', () => {
 
     // „n beendet“ ist zu.
     expect(attributesOf(html, 'data-key="fold:f:loose"')).toMatchObject({
-      class: 'kind-fold row',
+      class: 'kind-fold row side-row',
       tabindex: '-1',
       'aria-expanded': 'false',
       'aria-label': '1 beendete Session'
@@ -208,7 +208,7 @@ describe('SessionTree', () => {
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
     expect(keys).toEqual(['f:loose', 's:c', 'f:hosted', 's:app'])
     expect(attributesOf(html, 'data-key="f:hosted"')).toMatchObject({
-      class: 'kind-hosted row',
+      class: 'kind-hosted row side-row',
       'aria-level': '1',
       'aria-posinset': '2',
       'aria-label': 'In anderer App'
@@ -237,7 +237,7 @@ describe('SessionTree', () => {
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
     expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b'])
     expect(attributesOf(html, 'data-key="f:baum"')).toMatchObject({
-      class: 'kind-feature row',
+      class: 'kind-feature row side-row',
       'aria-label': 'Baum, 1 braucht dich'
     })
     expect(rowHtml(html, 'data-key="f:baum"')).toContain(

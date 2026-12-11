@@ -255,7 +255,7 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   })
 
   it('der Hauptordner: seine Sessions, sein Branch, die gewohnte Karte, ohne „Zusammenführen …“ (Q29)', async () => {
-    const { wrapper, open, visibleTiles } = await view()
+    const { wrapper, api, open, visibleTiles } = await view()
     await open(null)
     const top = wrapper.get('.worktree-top')
     expect(top.get('h1').text()).toBe('Hauptordner')
@@ -268,15 +268,15 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(true)
     // Wie in der Ansicht eines Worktrees ohne Schalter: Hier startet alles im Hauptordner.
     expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(false)
-    await wrapper.get('.worktree-top .back-link').trigger('click')
+    api.emit('app.commandRequested', 'go-backToGrid')
     await flushPromises()
     expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(true)
   })
 
-  it('„Raster“ führt zurück zu allen Sessions', async () => {
-    const { wrapper, open, visibleTiles } = await view()
+  it('„Zurück zum Raster“ führt zurück zu allen Sessions', async () => {
+    const { wrapper, api, open, visibleTiles } = await view()
     await open(board.path)
-    await wrapper.get('.worktree-top .back-link').trigger('click')
+    api.emit('app.commandRequested', 'go-backToGrid')
     await flushPromises()
     expect(useViewStore().view).toEqual({ kind: 'grid' })
     expect(wrapper.find('.worktree-top').exists()).toBe(false)
