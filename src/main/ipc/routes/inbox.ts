@@ -68,6 +68,10 @@ export function routeInbox(
       const root = followDelivery(sender)
       return root && delivery ? delivery.read(root) : emptyDeliverySnapshot
     },
+    deliveryProvider: (_input, sender) => {
+      const root = followDelivery(sender)
+      return root && delivery ? delivery.probeProvider() : { authStatus: 'unknown' as const }
+    },
     controlDelivery: (command, sender) => {
       const root = followDelivery(sender)
       return root && delivery ? delivery.control(root, command) : unavailable

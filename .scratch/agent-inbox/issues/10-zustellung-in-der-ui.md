@@ -6,7 +6,7 @@
 
 **Blocked by:** 06, 08
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §5.3, §7, Q12, Q13, Q19, Q27, MI-08, MI-10, MI-14. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -21,3 +21,9 @@ Plan: [spec.md](../spec.md), §5.3, §7, Q12, Q13, Q19, Q27, MI-08, MI-10, MI-14
 - [ ] Komponententests; e2e mit Ersatz-Runtime: senden, Antwort, Fehler, Erneut ausführen, Stoppen.
 
 ## Comments
+
+- Zustellwörter je Empfänger, Dialog und Aktionen, laufende Antwort, Kettenzähler, Inbox-Einstellungen und Zahl aktiver Inbox-Turns im Beenden-Dialog gebaut. Der Providerstatus wird beim Öffnen der Einstellungen neu gelesen.
+- Die gezielten Komponenten- und Beenden-Tests bestanden mit 49 Fällen. Ein Zeilenumbruch im ersten E2E-Entwurf verhinderte zunächst das Formatieren und wurde korrigiert.
+- Fake-E2E für Antwort, Fehler, Wiederholen und Stoppen aufgenommen. Ausführung und visueller Abgleich folgen in der integrierten Abnahme.
+
+- `npm run check:fast`: Typprüfung und oxlint bestanden, Testlauf mit Exit 1. Die unveränderte Worktree-Suite meldet im Einzellauf dreimal `FontFace is not defined` (12/12 Assertions bestanden). Gezieltes ESLint für die geänderten Dateien bestanden.

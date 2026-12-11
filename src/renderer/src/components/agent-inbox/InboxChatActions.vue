@@ -5,6 +5,7 @@ import type { InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useInboxChatWrites } from '../../stores/inbox-chat-writes'
+import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useInboxStore } from '../../stores/inbox'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -15,11 +16,13 @@ const words = computed(() => t.value.inbox.chatWrites)
 const writes = useInboxChatWrites()
 const dialogs = useDialogsStore()
 const store = useInboxStore()
+const delivery = useInboxDelivery()
 const opened = ref(false)
 const renaming = ref(false)
 const title = ref('')
 const failed = ref(false)
 const busy = ref(false)
+const paused = computed(() => delivery.snapshot.pausedThreads.includes(props.thread.id))
 
 async function change(change: ChangeChat['change']): Promise<void> {
   if (busy.value) return
@@ -30,6 +33,15 @@ async function change(change: ChangeChat['change']): Promise<void> {
   const result = await writes.change({ threadId, change })
   failed.value = 'reason' in result
   if (!failed.value) renaming.value = false
+  busy.value = false
+}
+
+async function togglePaused(): Promise<void> {
+  if (busy.value) return
+  opened.value = false
+  busy.value = true
+  const result = await delivery.pauseThread(props.thread.id, !paused.value)
+  failed.value = 'reason' in result
   busy.value = false
 }
 
@@ -96,6 +108,9 @@ function reveal(): void {
     <div v-if="opened" class="chat-menu">
       <template v-if="thread.lifecycle === 'open'">
         <button class="button quiet" type="button" @click="rename">{{ words.rename }}</button>
+        <button class="button quiet" type="button" :disabled="busy" @click="togglePaused">
+          {{ paused ? t.inbox.delivery.chain.resume : t.inbox.delivery.chain.pause }}
+        </button>
         <button class="button quiet" type="button" @click="reveal">{{ words.showFolder }}</button>
         <button class="button quiet" type="button" @click="archive">{{ words.archive }}</button>
       </template>

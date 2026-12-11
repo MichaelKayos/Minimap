@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import { chatDeliveryStatus } from '../../agent-inbox/delivery-state'
+import { useInboxDelivery } from '../../stores/inbox-delivery'
+import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
 import { inboxFilters, nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
@@ -16,6 +19,7 @@ const filter = defineModel<InboxFilter>('filter', { required: true })
 const search = defineModel<string>('search', { required: true })
 const emit = defineEmits<{ select: [row: InboxRow] }>()
 const t = useMessages()
+const delivery = useInboxDelivery()
 const references = useInboxReferences()
 
 function time(timestamp: string): string {
@@ -23,6 +27,10 @@ function time(timestamp: string): string {
   const options: Intl.DateTimeFormatOptions =
     date.toDateString() === new Date().toDateString() ? { timeStyle: 'short' } : { dateStyle: 'short' }
   return new Intl.DateTimeFormat(currentLocale(), options).format(date)
+}
+
+function dispatchState(threadId: string) {
+  return chatDeliveryStatus(delivery.byThread.get(threadId) ?? [])
 }
 
 function state({ invalid, questions, thread }: InboxRow) {
@@ -66,8 +74,12 @@ function state({ invalid, questions, thread }: InboxRow) {
             <b>{{ nameOf(row.latest.from, profiles, t.inbox.owner) }}:</b>
             {{ row.latest.body.slice(0, 256).replace(/\s+/g, ' ').trim() }}
           </span>
-          <span v-if="state(row) || row.unread || row.thread.references[0]" class="facts">
+          <span
+            v-if="state(row) || dispatchState(row.thread.id) || row.unread || row.thread.references[0]"
+            class="facts"
+          >
             <span v-if="state(row)" class="status" :class="state(row)">{{ t.inbox.states[state(row)!] }}</span>
+            <InboxDeliveryStatus v-else-if="dispatchState(row.thread.id)" :status="dispatchState(row.thread.id)!" />
             <span v-if="row.unread" class="new">{{ t.inbox.unread(row.unread) }}</span>
             <span v-if="row.thread.references[0]" class="reference truncate">{{
               references.label(row.thread.references[0])

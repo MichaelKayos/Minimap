@@ -443,12 +443,14 @@ function build(
           ...actions.stop,
           openSessions: sessions.openWindowSessions,
           runningShells: () => runningShells(terminals),
+          runningInboxTurns: inboxDelivery.runningCount,
           dialog,
           windows: registry,
           log
         }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
-      quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
+      quiet: () =>
+        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
       steps: lifecycle.quitSteps,
       log,
       stepLimitMs: QUIT_STEP_LIMIT_MS,

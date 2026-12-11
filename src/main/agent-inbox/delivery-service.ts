@@ -1,11 +1,13 @@
 import type {
   DeliveryCommandResult,
   DeliveryControl,
+  DeliveryProvider,
   DeliverySettings,
   DeliverySnapshot
 } from '../../shared/agent-inbox/delivery'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { AbsolutePath } from '../../shared/brands'
+import type { AgentProvider } from '../ports/agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { Logger } from '../ports/logger'
@@ -20,6 +22,7 @@ type WatchInbox = (
 ) => Disposable & { read(): Promise<InboxSnapshot> }
 
 interface DeliveryServiceParts extends DeliveryRuntime {
+  provider: DeliveryRuntime['provider'] & Pick<AgentProvider, 'sessions'>
   openJournal: OpenInboxJournal
   watchInbox: WatchInbox
   log: Pick<Logger, 'error'>
@@ -28,6 +31,7 @@ interface DeliveryServiceParts extends DeliveryRuntime {
 class EnvironmentDelivery {
   readonly listeners = new Set<Listener>()
   readonly engine: Promise<DeliveryEngine | undefined>
+  private current: DeliveryEngine | undefined
   private watch: Disposable | undefined
   private generation = 0
   private timer: NodeJS.Timeout | undefined
@@ -51,7 +55,12 @@ class EnvironmentDelivery {
       for (const listener of this.listeners) listener(snapshot)
     })
     await engine.initialize()
+    this.current = engine
     return engine
+  }
+
+  runningCount(): number {
+    return this.current?.runningCount() ?? 0
   }
 
   follow(): void {
@@ -122,6 +131,19 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
   const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
   return {
     name: 'inbox.shutdown',
+    runningCount(): number {
+      let count = 0
+      for (const environment of environments.values()) count += environment.runningCount()
+      return count
+    },
+    /** Nur auf ausdrückliche Anfrage im Einstellungsdialog. Der Probe folgt kein Modellaufruf. */
+    async probeProvider(): Promise<DeliveryProvider> {
+      const [authStatus, version] = await Promise.all([
+        parts.provider.authStatus().catch(() => 'unknown' as const),
+        parts.provider.sessions?.probes.version().catch(() => undefined)
+      ])
+      return { authStatus, version: version?.slice(0, 64) }
+    },
     subscribe,
     async read(root: AbsolutePath): Promise<DeliverySnapshot> {
       return (await environments.get(root)?.engine)?.snapshot() ?? emptyDeliverySnapshot

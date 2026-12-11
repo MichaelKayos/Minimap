@@ -5,6 +5,10 @@ import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
 import { useInboxStore } from '../../stores/inbox'
 import AppIcon from '../ui/AppIcon.vue'
+import InboxDeliveryLimits from './InboxDeliveryLimits.vue'
+import InboxDeliverySettings from './InboxDeliverySettings.vue'
+import InboxLiveDelivery from './InboxLiveDelivery.vue'
+import InboxMessageDeliveries from './InboxMessageDeliveries.vue'
 import InboxConversation from './InboxConversation.vue'
 import InboxChatActions from './InboxChatActions.vue'
 import InboxComposer from './InboxComposer.vue'
@@ -21,6 +25,7 @@ const filter = ref<InboxFilter>('all')
 const search = ref('')
 const selectedId = ref<string>()
 const newChat = ref(false)
+const deliverySettings = ref(false)
 const showConversation = ref(false)
 const showDetails = ref(false)
 const profileDialog = ref<'list' | 'new'>()
@@ -113,7 +118,11 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
           </button>
         </slot>
       </template>
-      <template v-if="$slots['settings']" #settings><slot name="settings" /></template>
+      <template #settings>
+        <slot name="settings">
+          <button class="button" type="button" @click="deliverySettings = true">{{ t.inbox.settings }}</button>
+        </slot>
+      </template>
       <template #new-chat>
         <slot name="new-chat">
           <button class="button" type="button" @click="newChat = true">
@@ -158,19 +167,12 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
         </template>
         <template #message-actions="scope">
           <slot name="message-actions" v-bind="scope">
-            <span
-              v-if="
-                scope.message.isNew &&
-                scope.message.expectsResponse &&
-                scope.message.to.some((id) => id.startsWith('agent:'))
-              "
-              class="waiting"
-            >
-              {{ t.inbox.chatWrites.queued }}
-            </span>
+            <InboxMessageDeliveries :message="scope.message" />
           </slot>
         </template>
-        <template #timeline-end="scope"><slot name="timeline-end" v-bind="scope" /></template>
+        <template #timeline-end="scope">
+          <slot name="timeline-end" v-bind="scope"><InboxLiveDelivery :thread="scope.thread" /></slot>
+        </template>
         <template #footer="scope">
           <slot name="footer" v-bind="scope">
             <InboxChatActions
@@ -185,19 +187,18 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
       </InboxConversation>
       <div v-else class="conversation empty">{{ t.inbox.noSelection }}</div>
       <InboxThreadDetails v-if="selected && showDetails" :row="selected" :profiles="store.profiles" @close="details">
-        <template #default="scope"><slot name="details" v-bind="scope" /></template>
+        <template #default="scope">
+          <slot name="details" v-bind="scope"><InboxDeliveryLimits :thread="scope.thread" /></slot>
+        </template>
       </InboxThreadDetails>
     </div>
+    <InboxDeliverySettings v-if="deliverySettings" @close="deliverySettings = false" />
     <InboxNewChat v-if="newChat" @close="newChat = false" @created="created" />
     <InboxProfileDialogs v-if="profileDialog" :initial="profileDialog" @close="profileDialog = undefined" />
   </div>
 </template>
 
 <style scoped>
-.waiting {
-  color: var(--muted);
-  font-size: 12px;
-}
 .profile-count {
   color: var(--muted);
 }

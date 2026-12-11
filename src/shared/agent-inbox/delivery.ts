@@ -5,6 +5,7 @@ import { inboxIdSchema, profileIdSchema } from './model'
 
 const count = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
 const timestamp = count(0, Number.MAX_SAFE_INTEGER)
+const instant = count(0, 8_640_000_000_000_000)
 const deliveryStatusSchema = v.picklist([
   'queued',
   'awaiting_approval',
@@ -57,9 +58,21 @@ export const deliverySchema = v.object({
   status: deliveryStatusSchema,
   reason: v.optional(deliveryReasonSchema),
   attempt: timestamp,
-  updatedAt: timestamp,
+  updatedAt: instant,
   sessionId: v.optional(sessionIdSchema),
   text: v.optional(v.string())
+})
+
+const deliveryChainSchema = v.object({
+  correlationId: inboxIdSchema,
+  activations: timestamp,
+  delegations: timestamp,
+  minutes: timestamp
+})
+
+export const deliveryProviderSchema = v.object({
+  authStatus: providerAuthStatusSchema,
+  version: v.optional(v.pipe(v.string(), v.maxLength(64)))
 })
 
 export const deliverySnapshotSchema = v.object({
@@ -68,7 +81,8 @@ export const deliverySnapshotSchema = v.object({
   settings: deliverySettingsSchema,
   pausedThreads: v.array(inboxIdSchema),
   authStatus: providerAuthStatusSchema,
-  journalAvailable: v.boolean()
+  journalAvailable: v.boolean(),
+  chains: v.optional(v.array(deliveryChainSchema))
 })
 
 export const deliveryControlSchema = v.object({
@@ -84,6 +98,8 @@ export const deliveryCommandResultSchema = v.union([
 export type Delivery = v.InferOutput<typeof deliverySchema>
 export type DeliveryStatus = Delivery['status']
 export type DeliveryReason = NonNullable<Delivery['reason']>
+export type DeliveryChain = v.InferOutput<typeof deliveryChainSchema>
+export type DeliveryProvider = v.InferOutput<typeof deliveryProviderSchema>
 export type DeliverySnapshot = v.InferOutput<typeof deliverySnapshotSchema>
 export type DeliverySettings = v.InferOutput<typeof deliverySettingsSchema>
 export type DeliveryControl = v.InferOutput<typeof deliveryControlSchema>

@@ -1,4 +1,4 @@
-import type { DeliveryReason, DeliverySettings, DeliveryStatus } from '../../shared/agent-inbox/delivery'
+import type { DeliveryChain, DeliveryReason, DeliverySettings, DeliveryStatus } from '../../shared/agent-inbox/delivery'
 import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 
@@ -56,6 +56,20 @@ export function authorized(
       row.recipient === sender.id &&
       (row.status === 'running' || row.status === 'completed')
   )
+}
+
+/** Zähler für das Read-Model aus denselben reservierten Versuchen wie die Grenzen. */
+export function deliveryChains(records: Iterable<DeliveryRecord>, now: number): DeliveryChain[] {
+  const chains = new Map<string, DeliveryChain>()
+  for (const { correlationId, attempt, delegated, firstStartedAt } of records) {
+    const current = chains.get(correlationId) ?? { correlationId, activations: 0, delegations: 0, minutes: 0 }
+    current.activations += attempt
+    if (delegated) current.delegations += attempt
+    if (firstStartedAt !== undefined)
+      current.minutes = Math.max(current.minutes, Math.floor((now - firstStartedAt) / 60_000))
+    chains.set(correlationId, current)
+  }
+  return [...chains.values()]
 }
 
 export function chainLimit(

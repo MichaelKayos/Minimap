@@ -12,7 +12,7 @@ import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/age
 import type { AgentTurns } from '../ports/agent-provider'
 import { deliveryView, previousSession, type DeliveryJournal, type DeliveryRecord } from './delivery-journal'
 import { DeliveryInput } from './delivery-input'
-import { chainLimit, nextCandidate, transition } from './delivery-policy'
+import { chainLimit, deliveryChains, nextCandidate, transition } from './delivery-policy'
 import {
   collectWithRebuild,
   finalizeTurn,
@@ -99,8 +99,13 @@ export class DeliveryEngine {
       settings: this.journal.settings,
       pausedThreads: this.journal.pausedThreads,
       authStatus: this.authStatus,
-      journalAvailable: this.journal.available
+      journalAvailable: this.journal.available,
+      chains: deliveryChains(this.journal.deliveries.values(), this.now())
     }
+  }
+
+  runningCount(): number {
+    return this.active.size
   }
 
   private changed(): void {
