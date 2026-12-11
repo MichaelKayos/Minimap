@@ -313,6 +313,22 @@ describe('TicketDetails', () => {
     expect(show).not.toHaveBeenCalled()
   })
 
+  it('eine Fassung aus einem Worktree nennt im Kopf „im Worktree <Name>“ wie die Karte (worktree-management/23)', async () => {
+    const tickets = standardTickets().map((one) =>
+      one.number === '02' ? { ...one, worktree: '/repo.worktrees/alpha' } : one
+    )
+    const { wrapper } = await openDetails('02', { tickets })
+    const hint = wrapper.get('.head .in-worktree')
+    expect(hint.get('.in-worktree-word').text()).toBe('im Worktree')
+    expect(hint.get('.worktree-name').text()).toBe('alpha')
+    expect(hint.attributes('title')).toContain('alpha')
+  })
+
+  it('ein Ticket aus dem Hauptordner zeigt keinen Worktree im Kopf', async () => {
+    const { wrapper } = await openDetails('02')
+    expect(wrapper.find('.in-worktree').exists()).toBe(false)
+  })
+
   it('„Datei öffnen“ im Hauptordner fragt den Hauptprozess nicht', async () => {
     const { wrapper, api } = await openDetails('02')
     vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
