@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eRoot, expect, find, inPage, test, waitUntil } from '../support/harness.mjs'
@@ -41,7 +42,7 @@ nordlicht(({ openProject }) => {
         ])
       )
       await openProject()
-      await find('button.view-row*=Inbox').click()
+      await showInbox()
       await waitUntil(() => inPage(async () => (await window.minimap.inbox.list()).baseline > 0))
       const checkout = await inPage(async () => (await window.minimap.inbox.list()).checkout)
       await writeFile(
@@ -101,7 +102,7 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await runPhase()) === 'waiting', { timeout: 20_000 })
       await find('.chat-item*=' + title).click()
       await find('.inbox-question textarea').fill(answer)
-      await find('.inbox-question button=Antworten').click()
+      await find('button=Antworten', find('.inbox-question')).click()
       await waitUntil(async () => (await runPhase()) === 'resumed', { timeout: 20_000 })
       expect(JSON.parse(await readFile(callFile, 'utf8')).slice(-5)).toEqual([
         '--bg',

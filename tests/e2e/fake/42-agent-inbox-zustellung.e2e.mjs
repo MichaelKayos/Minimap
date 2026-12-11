@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, find, inPage, test, waitUntil } from '../support/harness.mjs'
@@ -15,10 +16,10 @@ async function sendChat(text) {
     const current = await window.minimap.inbox.list()
     return !current.threads.length && (await window.minimap.inbox.ignoreOffered())
   })
-  await find('.inbox button=Neuer Chat').click()
+  await find('button=Neuer Chat', find('.inbox')).click()
   await find(`.new-inbox-chat .participant*=${agent}`).locator('input').check()
   await find('.new-inbox-chat textarea').fill(text)
-  await find('.new-inbox-chat button=Senden').click()
+  await find('button=Senden', find('.new-inbox-chat')).click()
   await expect(find(`.chat-item*=${text}`)).toBeVisible()
   const ignore = find('.chat-ignore-question')
   if (ignoreOffered) await find('button*=Abbrechen', ignore).click()
@@ -48,7 +49,7 @@ nordlicht(({ openProject }) => {
 
     try {
       await openProject()
-      await find('button.view-row*=Inbox').click()
+      await showInbox()
       await waitUntil(() => inPage(async () => (await window.minimap.inbox.list()).baseline > 0))
       const replied = await sendChat('INBOX_REPLY')
       await expect(replied).toContainText('erledigt')

@@ -70,7 +70,7 @@ nordlicht(({ openProject }) => {
     await fixture()
     try {
       await openProject()
-      await find('.inbox-attention-links button*=Offene Inbox-Probe').first().click()
+      await find('button*=Offene Inbox-Probe', find('.inbox-attention-links')).first().click()
       const [answer, forward, dismiss] = ids
       await expect(article(answer).locator('.inbox-question')).toBeVisible()
       await expect(article(answer).getByRole('button', { name: 'Entscheiden' })).toBeDisabled()
@@ -78,12 +78,12 @@ nordlicht(({ openProject }) => {
       await article(answer).getByRole('button', { name: 'Entscheiden' }).click()
       await expect(article(answer).locator('.inbox-question')).not.toBeAttached()
       await article(forward).getByRole('button', { name: 'Weitergeben …' }).click()
-      await find('.question-action-dialog button=Weitergeben').click()
+      await find('button=Weitergeben', find('.question-action-dialog')).click()
       await expect(article(forward).locator('.inbox-question')).not.toBeAttached()
       await article(dismiss).getByRole('button', { name: 'Erledigen …' }).click()
-      await expect(find('.question-action-dialog button=Erledigen')).toBeDisabled()
+      await expect(find('button=Erledigen', find('.question-action-dialog'))).toBeDisabled()
       await find('.question-action-dialog textarea').fill('Separat geklärt')
-      await find('.question-action-dialog button=Erledigen').click()
+      await find('button=Erledigen', find('.question-action-dialog')).click()
       await expect(article(dismiss).locator('.inbox-question')).not.toBeAttached()
       await expect(find('.timeline*=Separat geklärt')).toBeVisible()
     } finally {

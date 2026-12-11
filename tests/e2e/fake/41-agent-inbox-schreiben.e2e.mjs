@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, find, test } from '../support/harness.mjs'
@@ -21,24 +22,24 @@ nordlicht(({ openProject }) => {
     await writeFile(profilePath, profile)
     try {
       await openProject()
-      await find('button.view-row*=Inbox').click()
-      await find('.inbox button=Neuer Chat').click()
-      await expect(find('.new-inbox-chat .participant*=Prüfer')).toBeVisible()
-      await find('.new-inbox-chat .participant*=Prüfer').locator('input').check()
+      await showInbox()
+      await find('button=Neuer Chat', find('.inbox')).click()
+      await expect(find('.participant*=Prüfer', find('.new-inbox-chat'))).toBeVisible()
+      await find('.participant*=Prüfer', find('.new-inbox-chat')).locator('input').check()
       await find('.new-inbox-chat textarea').fill('Erste Frage')
-      await find('.new-inbox-chat button=Senden').click()
+      await find('button=Senden', find('.new-inbox-chat')).click()
       await expect(find('.chat-item*=Erste Frage')).toBeVisible()
-      await find('.chat-ignore-question button*=Abbrechen').click()
+      await find('button*=Abbrechen', find('.chat-ignore-question')).click()
       await find('.composer textarea').fill('Zweite Frage')
-      await find('.composer button*=Senden').click()
+      await find('button*=Senden', find('.composer')).click()
       await expect(find('.timeline*=Zweite Frage')).toBeVisible()
       await find('.chat-actions button[aria-label="Weitere Aktionen"]').click()
-      await find('.chat-menu button=Archivieren …').click()
-      await find('.chat-archive-question button=Archivieren').click()
-      await find('.filter-options button*=Archiv').click()
+      await find('button=Archivieren …', find('.chat-menu')).click()
+      await find('button=Archivieren', find('.chat-archive-question')).click()
+      await find('button*=Archiv', find('.filter-options')).click()
       await expect(find('.chat-item*=Erste Frage')).toBeVisible()
-      await find('.archive-actions button=Löschen …').click()
-      await find('.chat-delete-question button=Endgültig löschen').click()
+      await find('button=Löschen …', find('.archive-actions')).click()
+      await find('button=Endgültig löschen', find('.chat-delete-question')).click()
       await expect(find('.chat-item*=Erste Frage')).not.toBeAttached()
     } finally {
       await rm(profilePath, { force: true })

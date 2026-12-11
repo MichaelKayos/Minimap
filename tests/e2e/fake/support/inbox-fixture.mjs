@@ -89,8 +89,13 @@ export function inboxFixture() {
 export const snapshot = () => inPage(() => window.minimap.inbox.list())
 export const deliverySnapshot = () => inPage(() => window.minimap.inbox.deliveries())
 
-export async function openInbox() {
+export async function showInbox() {
+  await find('#sidebar-tab-sessions').click()
   await find('button.view-row*=Inbox').click()
+}
+
+export async function openInbox() {
+  await showInbox()
   await expect(find('h1=Inbox')).toBeVisible()
   await waitUntil(async () => (await snapshot()).baseline > 0)
 }

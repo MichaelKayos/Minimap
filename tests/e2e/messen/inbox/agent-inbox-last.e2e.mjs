@@ -9,6 +9,7 @@ import {
   messageFields,
   owner,
   publish,
+  showInbox,
   snapshot
 } from '../../fake/support/inbox-fixture.mjs'
 import { nordlicht } from '../../fake/support/nordlicht.mjs'
@@ -85,7 +86,7 @@ nordlicht(({ openProject }) => {
       phase = 'baseline'
       const firstRead = performance.now()
       await openProject()
-      await find('button.view-row*=Inbox').click()
+      await showInbox()
       await waitUntil(
         async () => {
           const model = await snapshot()

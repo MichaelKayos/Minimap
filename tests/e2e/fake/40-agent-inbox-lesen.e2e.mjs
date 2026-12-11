@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { cp, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,16 +14,16 @@ nordlicht(({ openProject }) => {
     const chats = join(project, '.minimap', 'chats')
     const destination = join(chats, id)
     await openProject()
-    await find('button.view-row*=Inbox').click()
+    await showInbox()
     await expect(find('h1=Inbox')).toBeVisible()
-    await expect(find('.inbox button=Neuer Chat')).toBeVisible()
+    await expect(find('button=Neuer Chat', find('.inbox'))).toBeVisible()
     try {
       await mkdir(chats, { recursive: true })
       await cp(fixture, destination, { recursive: true })
       await expect(find('.chat-item*=Projektübergabe')).toBeVisible()
       await find('.chat-item*=Projektübergabe').click()
-      await expect(find('.message-body strong=Projektübergabe')).toBeVisible()
-      await find('.conversation button=Details').click()
+      await expect(find('strong=Projektübergabe', find('.message-body'))).toBeVisible()
+      await find('button=Details', find('.conversation')).click()
       await expect(find('.thread-details')).toBeVisible()
       await find('.thread-details button[aria-label="Details schließen"]').click()
       await expect(find('.thread-details')).not.toBeAttached()

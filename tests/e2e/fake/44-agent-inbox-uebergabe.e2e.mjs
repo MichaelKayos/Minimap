@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { randomUUID } from 'node:crypto'
 import { link, mkdir, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -54,7 +55,7 @@ async function scenario(openProject, run) {
       created.push(path)
     }
     await openProject()
-    await find('button.view-row*=Inbox').click()
+    await showInbox()
     await waitUntil(() =>
       inPage(async () => {
         const model = await window.minimap.inbox.list()

@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, find, restartApp, test } from '../support/harness.mjs'
@@ -9,7 +10,7 @@ const profile = (id) => join(agents, `${id}.md`)
 const dialog = () => find('.profile-dialog')
 
 async function openProfiles() {
-  await find('button.view-row*=Inbox').click()
+  await showInbox()
   await find('button*=Agenten (', find('.inbox')).click()
 }
 

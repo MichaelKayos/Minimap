@@ -226,7 +226,7 @@ nordlicht(({ openProject }) => {
       })
       await openProject()
       await host.viewport.set(700, 760)
-      const attention = find('.inbox-attention-links button*=Tastaturprobe Inbox')
+      const attention = find('button*=Tastaturprobe Inbox', find('.inbox-attention-links'))
       await attention.press('Enter')
       const article = find('[data-inbox-message="' + question + '"]')
       await expect(article).toBeFocused()

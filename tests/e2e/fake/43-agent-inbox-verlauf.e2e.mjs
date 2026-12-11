@@ -1,3 +1,4 @@
+import { showInbox } from './support/inbox-fixture.mjs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eRoot, expect, find, inPage, test, waitUntil } from '../support/harness.mjs'
@@ -82,7 +83,7 @@ nordlicht(({ openProject }) => {
         '---\nschema_version: 1\nid: e2e-verlauf\nname: E2E Verlauf\nactivation: addressed\nallowed_targets: [human:owner]\n---\n'
       )
       await openProject()
-      await find('button.view-row*=Inbox').click()
+      await showInbox()
       await waitUntil(() =>
         inPage(async (id) => {
           const inbox = await window.minimap.inbox.list()
