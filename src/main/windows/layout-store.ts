@@ -94,7 +94,7 @@ export type LayoutStore = ReturnType<typeof createLayoutStore>
  */
 function filesOf(node: StoredNode): EntryPath[] {
   if (node.kind === 'split') return node.children.flatMap(filesOf)
-  const file = node.content.kind === 'file' ? v.safeParse(filledEntry, node.content.path) : undefined
+  const file = node.content?.kind === 'file' ? v.safeParse(filledEntry, node.content.path) : undefined
   return file?.success ? [file.output] : []
 }
 

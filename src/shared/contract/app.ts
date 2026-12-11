@@ -7,6 +7,7 @@ import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
 import { entry, MAX_PATH, requestId } from './values'
+import { workspaceChange, workspaceLibraryRead, workspaceWrite } from './workspace-library'
 
 /** Ein Fehler der Oberfläche für `main.log`: Art, Meldung, Aufrufstelle. Keine Inhalte. */
 const uiErrorReportSchema = v.object({
@@ -135,6 +136,10 @@ export const app = {
    * des Fensters (`main/windows/layout-store.ts`).
    */
   setLayout: message('app.set-layout', { in: v.nullable(storedLayout) }),
+  /** Lokale Vorlagen sowie gespeicherte Ansichten und der Vorlagenentwurf für die Umgebung des Fensters. */
+  workspaceLibrary: request('app.workspace-library', { in: none, out: workspaceLibraryRead, reads: true }),
+  /** Bestätigt die Änderung erst nach dem atomaren Schreiben der betroffenen Einträge. */
+  changeWorkspace: request('app.change-workspace', { in: workspaceChange, out: workspaceWrite }),
   /**
    * Ein Befehl des App-Menüs, den das Register ans Fenster schickt (`window: true` in
    * `app-menu-commands.ts`), gewählt im Menü oder über sein Kürzel. Das Fenster führt ihn
