@@ -97,22 +97,25 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     expect(second.attributes('aria-disabled')).toBeUndefined()
   })
 
-  it('ein Klick öffnet die Shell wie ihre Kachel: in einem neuen Feld neben dem aktiven', async () => {
+  it('ein Klick öffnet die Shell in der Detailansicht und behält den Workspace', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
+    const workspace = view.arrangement
     await rowOf(wrapper, 'sh:2').trigger('click')
     expect(shells.paneOf('2')).toBe(view.activePane)
-    expect(view.panes).toHaveLength(2)
+    expect(view.view.kind).toBe('detail')
+    expect(view.arrangement).toBe(workspace)
   })
 
-  it('steht die Shell schon in einem Feld, wird es aktiv', async () => {
+  it('zeigt die Shell aus dem Workspace in der Detailansicht und behält beide Felder', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
     void view.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'a.md' } })
     expect(shells.hasKeys('1')).toBe(false)
     await rowOf(wrapper, 'sh:1').trigger('click')
     expect(shells.hasKeys('1')).toBe(true)
-    expect(view.panes).toHaveLength(2)
+    expect(view.view.kind).toBe('detail')
+    expect(view.arrangementPanes).toHaveLength(2)
   })
 
   it('Enter auf der Zeile öffnet sie; Pfeil links klappt die Gruppe zu', async () => {
@@ -144,19 +147,19 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     await rowOf(wrapper, 'sh:1').trigger('contextmenu')
     const items = wrapper.findAll('[role="menuitem"]')
     expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Terminal · Minimap')
-    expect(items.map((item) => item.text())).toEqual(['Terminal schließen'])
-    await items[0]!.trigger('click')
+    expect(items.map((item) => item.text())).toEqual(['Terminal umbenennen', 'Terminal schließen'])
+    await items[1]!.trigger('click')
     await flushPromises()
     expect(shells.shells.map(({ id }) => id)).toEqual(['2'])
   })
 
-  it('Umschalt+F10 auf einer beendeten Shell: vorn „Neu öffnen“, dann „Terminal schließen“', async () => {
+  it('Umschalt+F10 auf einer beendeten Shell: vorn „Neu öffnen“', async () => {
     const wrapper = await tree()
     const { shells } = await twoShells()
     await rowOf(wrapper, 'sh:2').trigger('focus')
     await rowOf(wrapper, 'sh:2').trigger('keydown', { key: 'F10', shiftKey: true })
     const items = wrapper.findAll('[role="menuitem"]')
-    expect(items.map((item) => item.text())).toEqual(['Neu öffnen', 'Terminal schließen'])
+    expect(items.map((item) => item.text())).toEqual(['Neu öffnen', 'Terminal umbenennen', 'Terminal schließen'])
     await items[0]!.trigger('click')
     await flushPromises()
     expect(shells.shells.map(({ id, state }) => ({ id, state }))).toEqual([

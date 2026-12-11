@@ -134,4 +134,6 @@ export interface ShellKept {
   number?: number
   /** Der letzte Titel (OSC 0 und 2), roh: Mit ihm gilt die Nummer für denselben Titel wie vorher. */
   title?: string
+  /** Der vom Nutzer gewählte Name. */
+  name?: string
 }

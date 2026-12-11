@@ -32,6 +32,7 @@ const actions = useSidebarActions()
 
 /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
 const place = computed(() => {
+  if (mainView.view.kind === 'open') return 'workspace'
   if (isFullscreen(mainView) || isSimplePage(mainView.page) || mainView.worktree) return undefined
   return mainView.workflowView ? 'features' : 'grid'
 })
@@ -43,6 +44,17 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
 
 <template>
   <nav class="views" :aria-label="t.sidebar.nav.label">
+    <div class="view-line">
+      <button
+        type="button"
+        class="view-row"
+        :aria-current="place === 'workspace' ? 'page' : undefined"
+        @click="actions.workspace()"
+      >
+        <span class="name truncate">{{ t.environment.pane.workspace }}</span>
+        <span class="count">{{ mainView.arrangementPanes.length }}</span>
+      </button>
+    </div>
     <div class="view-line">
       <button
         type="button"
@@ -96,7 +108,6 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 1px;
   padding: 0 var(--sidebar-row-end) 8px 8px;
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -107,6 +118,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-bottom: 1px;
   padding-inline-end: var(--sidebar-action-inset);
   border-radius: var(--radius-s);
 }

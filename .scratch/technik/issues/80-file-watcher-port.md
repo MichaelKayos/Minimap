@@ -31,7 +31,7 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt D7. Plan: [T
 
 ## Risiken
 
-- Zeitabhängige Tests. `dateien/21` und `integrationen/03` (wacklige Wächter-Tests) und `codebase-quality/42` betreffen dieselben Dateien.
+- Zeitabhängige Tests. `dateien/21` und `git/03` (wacklige Wächter-Tests) und `codebase-quality/42` betreffen dieselben Dateien.
 - `explorer/watch.ts` nutzt `raw`-Ereignisse und folgt dem Ordner über die Inode; das Verhalten bei ersetztem Ordner erhalten.
 
 ## Abnahmekriterien

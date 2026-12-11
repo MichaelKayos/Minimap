@@ -129,7 +129,7 @@ function activePane(inside = false): HTMLElement | undefined {
 
 /** Nach der Schublade: ins aktive Feld oder zurück ins Raster; `false`, wenn es kein Ziel gibt. */
 function focusWorkspace(): boolean {
-  const target = fullscreen.value ? activePane(true) : undefined
+  const target = fullscreen.value ? (activePane(true) ?? (mainView.detail ? activePane() : undefined)) : undefined
   target?.focus({ preventScroll: true })
   // Eine Seite setzt den Fokus selbst auf ihre Überschrift (`MainPages.vue`).
   if (!fullscreen.value && !mainView.page) overview.value?.restoreFocus()
@@ -150,7 +150,7 @@ async function openFound(path: string): Promise<void> {
 }
 
 /**
- * „Anordnung öffnen“ (app-rahmen/43): die behaltene Anordnung, wie sie war; die
+ * „Workspace öffnen“ (app-rahmen/43): die behaltene Anordnung, wie sie war; die
  * Tastatur geht an ihr zuletzt aktives Feld.
  */
 async function openArrangement(): Promise<void> {
@@ -232,7 +232,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
         :current-id="activeContextSessionId"
       />
     </aside>
-    <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
+    <main class="workspace" :aria-label="t.environment.view.mainArea" :inert="drawerVisible">
       <div ref="content" class="content">
         <SessionOverview
           ref="overview"
@@ -268,7 +268,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
         />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
         <LayoutArea
-          v-if="mainView.arrangement"
+          v-if="mainView.arrangement || mainView.detail"
           :sessions="sessions"
           @back="backToGrid"
           @stage="(pane, stage) => setSlot(paneStages, pane, stage)"

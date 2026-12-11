@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
+import { cleanShellName } from '../../../shared/terminal/shell-name'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
@@ -47,6 +48,8 @@ export interface ShellEntry {
   startIn?: string
   /** Der Titel aus der Titel-Sequenz, bereinigt (terminal/47); ohne: „Terminal · Ordner“. */
   title?: string | undefined
+  /** Der Name des Nutzers hat Vorrang vor den Titeln der Shell. */
+  name?: string
   /** Sie überstand das Neuladen: Ihr Terminal bekommt zuerst ihren Puffer (terminal/48). */
   fromReload?: true
 }
@@ -119,7 +122,7 @@ export const useShellsStore = defineStore('shells', () => {
         shells.value = [
           ...kept
             .filter(({ shellId }) => !known.has(shellId))
-            .map(({ shellId, shell, folder, ended, number, title: raw }): ShellEntry => {
+            .map(({ shellId, shell, folder, ended, number, title: raw, name }): ShellEntry => {
               // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
               const startIn = startInOf(folder, environment.environment?.path)
               // Der Titel schon vor dem Puffer, damit die Nummer für denselben Schlüssel gilt wie vorher.
@@ -134,7 +137,8 @@ export const useShellsStore = defineStore('shells', () => {
                 folder,
                 fromReload: true,
                 ...(startIn ? { startIn } : {}),
-                ...(title === undefined ? {} : { title })
+                ...(title === undefined ? {} : { title }),
+                ...(name === undefined ? {} : { name })
               }
             }),
           ...shells.value
@@ -176,15 +180,17 @@ export const useShellsStore = defineStore('shells', () => {
     view.activate(pane)
   }
 
-  /** Ein Klick auf die Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
-  function show(id: string): void {
-    void view.open({ kind: 'shell', shell: id })
+  /** Ein Klick auf die Kachel zeigt die Shell in der Detailansicht. */
+  function show(id: string): Promise<boolean> {
+    return view.showDetail({ kind: 'shell', shell: id })
   }
 
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
   function opened(id: string, result: ShellOpened): void {
-    if (result.ok) change(id, { shell: result.shell, folder: result.folder })
-    else ended(id, { kind: 'start-failed' })
+    if (!result.ok) return ended(id, { kind: 'start-failed' })
+    change(id, { shell: result.shell, folder: result.folder })
+    const name = byId(id)?.name
+    if (name) api.shell.rename({ shellId: id, name })
   }
 
   /** Die erste Ausgabe ist da: Die Shell ist verbunden. */
@@ -271,7 +277,7 @@ export const useShellsStore = defineStore('shells', () => {
     if (old?.state !== 'ended') return
     api.shell.forget({ shellId: id })
     sentNumbers.delete(id)
-    const entry = fresh(old.startIn)
+    const entry = { ...fresh(old.startIn), ...(old.name ? { name: old.name } : {}) }
     shells.value = shells.value.map((shell) => (shell.id === id ? entry : shell))
     const content = { kind: 'shell' as const, shell: entry.id }
     const pane = paneOf(id)
@@ -318,7 +324,19 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
   function titleOf(id: string): string {
-    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, m().environment.shell)
+    const shell = byId(id)
+    return (
+      shell?.name ??
+      shellTitleText(shell ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, m().environment.shell)
+    )
+  }
+
+  function rename(id: string, raw: string): void {
+    const shell = byId(id)
+    const name = cleanShellName(raw)
+    if (!shell || !name || shell.name === name) return
+    change(id, { name })
+    if (shell.folder !== undefined) api.shell.rename({ shellId: id, name })
   }
 
   /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */
@@ -366,6 +384,7 @@ export const useShellsStore = defineStore('shells', () => {
     inArrangement,
     byId,
     titleOf,
+    rename,
     folderOf,
     retitled,
     restore,

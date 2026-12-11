@@ -24,6 +24,7 @@ interface ShellDependencies {
     | 'forgetShell'
     | 'closeShell'
     | 'numberShell'
+    | 'renameShell'
   >
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
@@ -67,6 +68,7 @@ export function routeShell(
     },
     kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
     numbered: ({ shellId, number }, sender) => terminals.numberShell(sender, shellId, number),
+    rename: ({ shellId, name }, sender) => terminals.renameShell(sender, shellId, name),
     forget: ({ shellId }, sender) => terminals.forgetShell(sender, shellId),
     close: ({ shellId }, sender) => terminals.closeShell(sender, shellId),
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),

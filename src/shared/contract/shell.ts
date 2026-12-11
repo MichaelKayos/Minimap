@@ -9,6 +9,7 @@
 import * as v from 'valibot'
 import type { ShellData, ShellExit, ShellKept, ShellOpened } from '../terminal'
 import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-program'
+import { cleanShellName, SHELL_NAME_MAX } from '../terminal/shell-name'
 import { event, message, none, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
 import { entry, size, terminalText } from './values'
@@ -59,7 +60,8 @@ export const shell = {
           folder: v.string(),
           ended: v.boolean(),
           number: v.exactOptional(v.number()),
-          title: v.exactOptional(v.string())
+          title: v.exactOptional(v.string()),
+          name: v.exactOptional(v.string())
         })
       )
     ),
@@ -73,6 +75,18 @@ export const shell = {
   numbered: message('shell.numbered', {
     in: v.object({ shellId, number: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10_000)) }),
     reads: true
+  }),
+  /** Behält den Namen beim Neuladen des Fensters. */
+  rename: message('shell.rename', {
+    in: v.object({
+      shellId,
+      name: v.pipe(
+        v.string(),
+        v.nonEmpty(),
+        v.maxLength(SHELL_NAME_MAX),
+        v.check((name) => name === cleanShellName(name))
+      )
+    })
   }),
   /** Das Fenster braucht die beendete Shell nicht mehr (etwa nach „Schließen“, terminal/43). */
   forget: message('shell.forget', { in: v.object({ shellId }), reads: true }),

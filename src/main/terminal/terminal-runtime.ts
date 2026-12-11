@@ -57,7 +57,7 @@ export interface Runtime {
    * nach dem Neuladen; `number` ist die Nummer gleicher Titel, die das Fenster
    * vergab (`shell.numbered`, Entscheidung 19).
    */
-  shellInfo?: { shell: string; folder: string; number?: number }
+  shellInfo?: { shell: string; folder: string; number?: number; name?: string }
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */

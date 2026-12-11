@@ -29,6 +29,7 @@ export type View =
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
   | { kind: 'open'; layout: Layout; via?: Via }
+  | { kind: 'detail'; layout: Layout; via?: Via }
   | { kind: 'starting'; via?: Via }
 
 /** Wie viele Ansichten der Verlauf behält; die ältesten fallen heraus. */
@@ -49,7 +50,9 @@ export const empty: History = { entries: [], index: -1 }
  * gibt es nur, wenn sich mehr als das aktive Feld ändert (`push`).
  */
 export function viewKey(view: View): string {
-  return JSON.stringify(view.kind === 'open' ? { ...view, layout: layoutKey(view.layout) } : view)
+  return JSON.stringify(
+    view.kind === 'open' || view.kind === 'detail' ? { ...view, layout: layoutKey(view.layout) } : view
+  )
 }
 
 /**
@@ -57,7 +60,9 @@ export function viewKey(view: View): string {
  * aktive Feld. Ändert sich nur das aktive Feld, bleibt es derselbe Eintrag.
  */
 function entryKey(view: View): string {
-  return JSON.stringify(view.kind === 'open' ? { ...view, layout: structureKey(view.layout) } : view)
+  return JSON.stringify(
+    view.kind === 'open' || view.kind === 'detail' ? { ...view, layout: structureKey(view.layout) } : view
+  )
 }
 
 /** Ob die Ansicht noch zu zeigen ist: Die Session gibt es, die Datei auch. */
@@ -65,7 +70,7 @@ export type Resolves = (view: View) => boolean
 
 /** Die Inhalte einer Ansicht, die auf etwas zeigen, das verschwinden kann. */
 export function contentsOf(view: View): Content[] {
-  if (view.kind !== 'open') return []
+  if (view.kind !== 'open' && view.kind !== 'detail') return []
   return panes(view.layout).flatMap((pane) => (pane.content ? [pane.content] : []))
 }
 

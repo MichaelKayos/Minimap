@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Der Reiter „Worktrees“ der Seitenleiste (worktree-management/09, Spec
- * „Anzeige und Verwaltung“, wie im Clickdummy): oben die Zahl, dann der
+ * „Anzeige und Verwaltung“, wie im Clickdummy): Suche und Anzahl, dann der
  * Hauptordner als schmale Zeile (zählt nicht mit, ohne Menü, Q29), die
  * Worktrees neueste zuerst und darunter „Zusammengeführt (n)“. Ohne Git steht
  * „Kein Git“. Die Liste ist eine Tab-Stelle: ↑/↓, Pos1/Ende wandern, Enter
@@ -23,6 +23,7 @@ import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
 import ContextMenu from '../ui/ContextMenu.vue'
+import SidebarSearch from '../ui/SidebarSearch.vue'
 import WorktreeItem from './WorktreeItem.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
@@ -40,13 +41,23 @@ const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
 const view = useViewStore()
 const list = useTemplateRef('list')
+const search = useTemplateRef('search')
+const query = ref('')
+const wanted = computed(() => query.value.trim().toLocaleLowerCase())
 
 /** Der Schlüssel des Hauptordners neben den Pfaden der Worktrees. */
 const MAIN = '\0main'
 
+function matchesSearch(...texts: (string | null)[]): boolean {
+  return !wanted.value || texts.some((text) => text?.toLocaleLowerCase().includes(wanted.value))
+}
+
+const showMain = computed(() => matchesSearch(t.value.sidebar.worktreeList.mainFolder, gitBranch.branch))
+const matches = computed(() => store.worktrees.filter(({ path, branch }) => matchesSearch(path, branch)))
+
 /** Offene Worktrees, darunter „Zusammengeführt (n)“; leere Gruppen fehlen. */
 const groups = computed(() => {
-  const { open, merged } = worktreeSections(store.worktrees)
+  const { open, merged } = worktreeSections(matches.value)
   return [
     { id: 'worktrees-open', heading: '', worktrees: open, aria: { 'aria-label': t.value.sidebar.worktreeList.label } },
     {
@@ -57,6 +68,10 @@ const groups = computed(() => {
     }
   ].filter(({ worktrees }) => worktrees.length)
 })
+const visibleKeys = computed(() => [
+  ...(showMain.value ? [MAIN] : []),
+  ...groups.value.flatMap(({ worktrees }) => worktrees.map(({ path }) => path))
+])
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
 /** Was läuft, steht im Raster; beendete nicht. */
@@ -68,13 +83,11 @@ const currentKey = computed(() => {
   const shown = view.worktree
   return shown ? (shown.path ?? MAIN) : undefined
 })
-/** Wer zuletzt den Fokus hatte; ohne ihn der Eintrag der offenen Ansicht, sonst der Hauptordner. */
+/** Unter den sichtbaren Einträgen: letzter Fokus, offene Ansicht, erster Eintrag. */
 const focusedKey = ref<string>()
 const activeKey = computed(() => {
-  const known = (key: string | undefined) =>
-    key !== undefined && (key === MAIN || store.worktrees.some(({ path }) => path === key))
-  if (known(focusedKey.value)) return focusedKey.value
-  return known(currentKey.value) ? currentKey.value : MAIN
+  const keys = visibleKeys.value
+  return [focusedKey.value, currentKey.value].find((key) => key !== undefined && keys.includes(key)) ?? keys[0]
 })
 
 const items = (): HTMLElement[] => [...(list.value?.querySelectorAll<HTMLElement>('[data-worktree-item]') ?? [])]
@@ -87,6 +100,27 @@ function rememberFocus(event: FocusEvent): void {
 
 function open(key: string): void {
   emit('open-worktree', key === MAIN ? null : key)
+}
+
+function clearSearch(): void {
+  query.value = ''
+  search.value?.focus()
+}
+
+function searchKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.key === 'Escape' && query.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    clearSearch()
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    items()[0]?.focus()
+  } else if (event.key === 'Enter' && visibleKeys.value[0] !== undefined) {
+    event.preventDefault()
+    if (event.target instanceof HTMLElement) event.target.blur()
+    open(visibleKeys.value[0])
+  }
 }
 
 /** Was eine Taste am Eintrag tut: wandern (wie auf der Startseite), öffnen oder das Menü. */
@@ -174,7 +208,9 @@ onBeforeUnmount(() => releaseBranch?.())
 
 /** Der Fokus in die Liste, etwa beim Wechsel auf den Reiter: auf ihre eine Tab-Stelle. */
 function focusList(): void {
-  list.value?.querySelector<HTMLElement>('[data-worktree-item][tabindex="0"]')?.focus()
+  const active = list.value?.querySelector<HTMLElement>('[data-worktree-item][tabindex="0"]')
+  if (active) active.focus()
+  else search.value?.focus()
 }
 
 defineExpose({ focusList })
@@ -184,15 +220,27 @@ defineExpose({ focusList })
   <div class="worktree-list">
     <p v-if="store.support === 'none'" class="empty">{{ t.sidebar.worktreeList.noGit }}</p>
     <template v-else-if="store.support === 'git'">
-      <p class="caption">{{ t.sidebar.worktreeList.count(store.worktrees.length) }}</p>
-      <div ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
+      <SidebarSearch
+        ref="search"
+        v-model="query"
+        :label="t.sidebar.worktreeList.search"
+        controls="sidebar-worktree-list"
+        @keydown="searchKeydown"
+      />
+      <p class="caption">{{ t.sidebar.worktreeList.count(matches.length) }}</p>
+      <div id="sidebar-worktree-list" ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
         <WorktreeMainRow
+          v-if="showMain"
           :sessions="mainSessions"
           :active="activeKey === MAIN"
           :current="currentKey === MAIN"
           @open="open(MAIN)"
         />
-        <p v-if="!store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
+        <div v-if="!visibleKeys.length" class="empty">
+          <p role="status">{{ t.sidebar.worktreeList.noMatch(query.trim()) }}</p>
+          <button type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
+        </div>
+        <p v-else-if="!wanted && !store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
         <template v-for="group in groups" :key="group.id">
           <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
           <ul class="items" v-bind="group.aria">
@@ -254,6 +302,11 @@ defineExpose({ focusList })
   padding: 24px;
   color: var(--muted);
   text-align: center;
+}
+
+.empty p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
 }
 
 .items {

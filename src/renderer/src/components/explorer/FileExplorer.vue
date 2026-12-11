@@ -251,7 +251,7 @@ function clicked(row: EntryRow): void {
   } else if (row.kind === 'file') {
     measureAfterPaint('minimap.explorer.open-file')
     // Eine Canvas mit Änderungen fragt erst; wer danach den Fokus setzt, kommt erst nach dem Wechsel dran.
-    void mainView.showFile(row.path).then(() => emit('open-file', row.path))
+    void mainView.showDetail({ kind: 'file', path: row.path }).then((shown) => shown && emit('open-file', row.path))
   }
 }
 

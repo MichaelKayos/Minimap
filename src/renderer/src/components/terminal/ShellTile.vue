@@ -7,6 +7,8 @@
  */
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
+import { useItemDetail } from '../../composables/use-item-detail'
+import { useDialogsStore } from '../../stores/dialogs'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
@@ -19,7 +21,9 @@ const emit = defineEmits<{
 }>()
 
 const shells = useShellsStore()
+const dialogs = useDialogsStore()
 const t = useMessages()
+const { focus } = useItemDetail()
 const title = computed(() => shells.titleOf(props.shell.id))
 /** Der Startordner relativ zur Umgebung, klein unter dem Titel (terminal/47). */
 const folder = computed(() => shells.folderOf(props.shell.id))
@@ -30,8 +34,8 @@ const slot = useTemplateRef('slot')
 watch(slot, (element) => emit('slot', props.shell.id, element ?? undefined), { flush: 'post' })
 onUnmounted(() => emit('slot', props.shell.id, undefined))
 
-function open(): void {
-  shells.show(props.shell.id)
+async function open(): Promise<void> {
+  if (await shells.show(props.shell.id)) await focus()
 }
 
 /** ✕, offen wie beendet: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
@@ -54,15 +58,26 @@ function close(): void {
           <span>{{ title }}</span>
         </button>
       </h2>
-      <button
-        type="button"
-        class="icon-button close-shell"
-        :title="t.environment.shellClose.close"
-        :aria-label="t.environment.shellClose.close"
-        @click.stop="close"
-      >
-        <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-      </button>
+      <div class="heading-actions">
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t.environment.shell.rename"
+          :title="t.environment.shell.rename"
+          @click.stop="dialogs.show({ kind: 'rename-shell', shellId: shell.id })"
+        >
+          <AppIcon name="rename" />
+        </button>
+        <button
+          type="button"
+          class="icon-button close-shell"
+          :title="t.environment.shellClose.close"
+          :aria-label="t.environment.shellClose.close"
+          @click.stop="close"
+        >
+          <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
     </div>
     <p class="facts">
       <span class="state-word">{{ stateWord }}</span>
@@ -97,6 +112,11 @@ function close(): void {
 .open-session {
   flex: 1;
   min-width: 0;
+}
+
+.heading-actions {
+  display: flex;
+  gap: 2px;
 }
 
 .facts {
@@ -142,6 +162,12 @@ function close(): void {
   margin-inline-start: auto;
   padding: 1px 9px;
   font-size: var(--text-s);
+}
+
+/* Etwas, das die Shell annimmt, schwebt darüber (terminal/61), wie beim Terminal einer Session. */
+.live:has(.drop-ready) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* Die letzte Ausgabe bleibt lesbar, etwas zurückgenommen. */

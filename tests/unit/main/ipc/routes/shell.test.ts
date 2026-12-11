@@ -50,7 +50,8 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
     shellsOf: vi.fn(() => [{ shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }]),
     forgetShell: vi.fn(),
     closeShell: vi.fn(),
-    numberShell: vi.fn()
+    numberShell: vi.fn(),
+    renameShell: vi.fn()
   }
   const scopes = createWindowScopes(vi.fn())
   const route = routeHarness<Page>((router) =>
@@ -204,6 +205,12 @@ it('reicht die Nummer gleicher Titel an die Shell des Fensters, das sie meldet (
   const { route, terminals } = harness(() => environment)
   route.send(shell.numbered, { shellId: '3', number: 2 }, page)
   expect(terminals.numberShell).toHaveBeenCalledExactlyOnceWith(page, '3', 2)
+})
+
+it('reicht den Namen an die Shell des Fensters, das sie umbenennt', () => {
+  const { route, terminals } = harness(() => environment)
+  route.send(shell.rename, { shellId: '3', name: 'Build' }, page)
+  expect(terminals.renameShell).toHaveBeenCalledExactlyOnceWith(page, '3', 'Build')
 })
 
 it('schließt die Shell des Fensters, das fragt (terminal/43)', () => {

@@ -27,6 +27,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     'components/frame/EmptyPane.vue',
     'components/frame/EnvironmentView.vue',
     'components/frame/LayoutArea.vue',
+    // „Terminal schließen“ im ⋯-Menü eines Feldes mit Shell (terminal/43).
+    'components/frame/PaneMenu.vue',
     'components/sessions/NewSessionCard.vue',
     // Das Raster, aus EnvironmentView.vue gezogen (app-rahmen/51).
     'components/sessions/SessionOverview.vue',
@@ -34,9 +36,8 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     'components/terminal/ShellPane.vue',
     'components/terminal/ShellTerminal.vue',
     'components/terminal/ShellTile.vue',
-    // Folgen dem Menü („Neues Terminal“) und „Gehe zu → Feld schließen“ (terminal/43, 46), aus EnvironmentView.vue gezogen.
+    // Folgt dem Menü „Neues Terminal“ (terminal/46), aus EnvironmentView.vue gezogen.
     'composables/use-environment-followers.ts',
-    'composables/use-go-commands.ts',
     'composables/use-view-history.ts',
     // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/56).
     'stores/drag.ts',

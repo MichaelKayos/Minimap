@@ -67,7 +67,10 @@ const items = computed(() => {
     if (pane !== undefined) void view.navigate({ type: 'split', pane, edge })
   }
   return toMenuItems(menuEntries(paneMenuCommands, t.value, state, api.host.id), {
-    'pane-rename': () => session && dialogs.openRename(session),
+    'pane-rename': () => {
+      if (shell !== undefined) dialogs.show({ kind: 'rename-shell', shellId: shell })
+      else if (session) dialogs.openRename(session)
+    },
     'pane-stop': () => session && void sessionMenu.stop(session),
     'pane-beside': () => pane !== undefined && drag.openPicker(pane),
     'pane-split-right': () => split('right'),

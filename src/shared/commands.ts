@@ -268,8 +268,8 @@ const inPane = (s: PaneMenuState): boolean => s.inPane
  */
 export const paneMenuCommands = {
   'pane-rename': {
-    title: (m) => m.environment.pane.rename,
-    visible: (s) => s.session,
+    title: (m, s) => (s.shell ? m.environment.shell.rename : m.environment.pane.rename),
+    visible: (s) => s.session || s.shell,
     enabled: (s) => !s.renameBlocked,
     reason: (_m, s) => s.renameBlocked,
     section: 'session'
@@ -384,6 +384,7 @@ interface ShellMenuState {
 /** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
+  'shell-rename': { title: (m) => m.environment.shell.rename },
   'shell-close': { title: (m) => m.environment.shellClose.close }
 } as const satisfies Group<string, ShellMenuState>
 

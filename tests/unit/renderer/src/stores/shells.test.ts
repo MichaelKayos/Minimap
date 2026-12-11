@@ -25,6 +25,23 @@ beforeEach(() => {
 const contents = (): (Content | undefined)[] => view.panes.map(({ content }) => content)
 
 describe('Shells des Fensters (terminal/42)', () => {
+  it('behält den eigenen Namen auch bei einem späteren Titel der Shell', () => {
+    shells.openNew()
+    shells.rename('1', '  Build  ')
+    shells.opened('1', { ok: true, shell: 'zsh', folder: '/repo' })
+    shells.retitled('1', 'vim')
+    expect(shells.titleOf('1')).toBe('Build')
+    expect(fakeApi().shell.rename).toHaveBeenCalledWith({ shellId: '1', name: 'Build' })
+  })
+
+  it('zeigt den eigenen Namen nach einem Neuladen', async () => {
+    fakeApi().answer(shellContract.kept, () => [
+      { shellId: '1', shell: 'zsh', folder: '/repo', ended: false, name: 'Build', title: 'vim' }
+    ])
+    await shells.restore()
+    expect(shells.titleOf('1')).toBe('Build')
+  })
+
   it('„Neues Terminal“ ohne Anordnung: die Shell im Vollbild, mit der Tastatur', () => {
     shells.openNew()
     expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false }])
@@ -49,12 +66,14 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect([...shells.ids]).toEqual(['1', '2'])
   })
 
-  it('ein Klick auf die Kachel macht ihr Feld aktiv, statt ein zweites zu öffnen', () => {
+  it('ein Klick auf die Kachel zeigt die Shell allein und behält den Workspace', async () => {
     shells.openNew()
     void view.navigate({ type: 'split', edge: 'right', content: file('a.md') })
     expect(shells.hasKeys('1')).toBe(false)
-    shells.show('1')
-    expect(contents()).toEqual([shell('1'), file('a.md')])
+    const workspace = view.arrangement
+    await shells.show('1')
+    expect(contents()).toEqual([shell('1')])
+    expect(view.arrangement).toBe(workspace)
     expect(shells.hasKeys('1')).toBe(true)
   })
 

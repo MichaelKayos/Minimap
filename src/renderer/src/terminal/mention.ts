@@ -3,12 +3,7 @@
  * Und wie die App einen Namen mit Zeichen zeigt, die dort nicht hindürfen.
  */
 
-/**
- * Zeichen, die im Terminal etwas abschicken oder auslösen könnten (Steuerzeichen
- * samt Zeilenumbruch und Escape, Zeilen- und Absatztrenner), und solche, die die
- * Schreibrichtung drehen und so etwas anderes zeigen, als dasteht.
- */
-const UNSAFE = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u
+import { UNSAFE_IN_TERMINAL as UNSAFE } from '../../../shared/terminal/shell-quote'
 
 /** Für die Anzeige eines Dateinamens: Solche Zeichen stehen als „�“ da. */
 export function visibleName(text: string): string {

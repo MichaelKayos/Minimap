@@ -26,6 +26,7 @@ vi.mock('@xyflow/vue', async () => {
   const { defineComponent: define, h: render } = await import('vue')
   const noop = (): void => undefined
   return {
+    VueFlowInjection: Symbol('VueFlow'),
     Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' },
     Background: define({ name: 'Background', setup: () => () => null }),
     Handle: define({ name: 'Handle', setup: () => () => null }),
@@ -62,6 +63,7 @@ vi.mock('@xyflow/vue', async () => {
       fitView: vi.fn(),
       screenToFlowPosition: (point: { x: number; y: number }) => point,
       updateNode: vi.fn(),
+      updateNodeDimensions: noop,
       getSelectedNodes: flow.selectedNodes,
       getSelectedEdges: flow.selectedEdges,
       addSelectedNodes: vi.fn((nodes: { id: string }[]) => (flow.selectedNodes.value = nodes)),

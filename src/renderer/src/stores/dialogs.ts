@@ -33,6 +33,7 @@ export type EpicDialog =
 type OpenDialog =
   | { kind: 'new-session'; preset?: DialogPreset | undefined }
   | { kind: 'rename'; sessionId: SessionId }
+  | { kind: 'rename-shell'; shellId: string }
   /** „Verknüpfen …“ bzw. „Verknüpfung ändern …“ aus dem Kontextmenü des Session-Baums (sessions/55). */
   | { kind: 'link'; sessionId: SessionId }
   /** Die Suche nach Dateinamen. Sie macht jedem anderen Dialog Platz. */

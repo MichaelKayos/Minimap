@@ -44,6 +44,14 @@ export function droppedMention(data: DataTransfer | null): string | undefined {
   return ownDrag(data)?.mention
 }
 
+/**
+ * Beim Loslassen auf einer Shell (terminal/61): der Eintrag relativ zur Umgebung,
+ * Datei wie Ordner. `undefined`: Das kommt nicht aus dem Baum dieses Fensters.
+ */
+export function droppedEntry(data: DataTransfer | null): string | undefined {
+  return ownDrag(data)?.path
+}
+
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
 export function droppedPath(data: DataTransfer | null): string | undefined {
   const drag = ownDrag(data)
@@ -121,4 +129,13 @@ export function terminalTakesDrop(
 ): boolean {
   if (!terminal.fullscreen || terminal.attachState !== 'running') return false
   return isFileDrag(data) || (terminal.windowsDrops && !!data?.types.includes('Files'))
+}
+
+/**
+ * Eine offene Shell nimmt Einträge aus dem Baum und Dateien von außen an, auf
+ * jedem System, im Feld wie in der Kachel (terminal/61). Sessions, Felder und
+ * Fremdes nicht.
+ */
+export function shellTakesDrop(shell: { open: boolean }, data: DataTransfer | null): boolean {
+  return shell.open && (isFileDrag(data) || !!data?.types.includes('Files'))
 }
