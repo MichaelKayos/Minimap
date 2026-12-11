@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { createTerminals } from '@src/main/terminal/terminals'
+import type { HostPlatform } from '@src/main/ports/host-platform'
 import { fakePage } from '@tests/fakes/page'
 import { fakePtyPort, type FakePtyOptions } from '@tests/fakes/pty'
 import { aid, sid } from '@tests/fakes/session-id'
@@ -17,12 +18,22 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-function world({ wrapper = false, ...options }: FakePtyOptions & { wrapper?: boolean } = {}) {
+function world({
+  wrapper = false,
+  claudeTerminal,
+  ...options
+}: FakePtyOptions & {
+  wrapper?: boolean
+  claudeTerminal?: HostPlatform['claudeTerminal']
+} = {}) {
   const ptys = fakePtyPort(options)
   const scopes = createWindowScopes(vi.fn())
   const log = { info: vi.fn() }
   const terminals = createTerminals({
-    platform: { claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null }) },
+    platform: {
+      claudeTerminal:
+        claudeTerminal ?? (() => ({ file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null }))
+    },
     pty: ptys.port,
     log,
     scopeOf: scopes.scopeOf
@@ -94,6 +105,31 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
     app.ptys.last().exit({ kind: 'open-failed', error: 'Start gescheitert' })
     await expect(app.attach(app.b)).resolves.toEqual(attached)
     expect(app.ptys.spawned).toHaveLength(2)
+  })
+
+  it('gibt nach einem Fehler beim Aufbauen des Startbefehls die Schreibfreigabe zurück', async () => {
+    const failure = new Error('Das Claude-Programm fehlt.')
+    const claudeTerminal = vi
+      .fn<HostPlatform['claudeTerminal']>((args) => ({
+        file: 'claude',
+        args: [...args],
+        env: {},
+        startMarker: null
+      }))
+      .mockImplementationOnce(() => {
+        throw failure
+      })
+    const app = world({ claudeTerminal })
+    try {
+      await expect(app.attach()).rejects.toBe(failure)
+      expect(app.ptys.spawned).toHaveLength(0)
+      await expect(app.attach(app.b)).resolves.toEqual(attached)
+      expect(app.ptys.spawned).toHaveLength(1)
+      expect(claudeTerminal).toHaveBeenCalledTimes(2)
+    } finally {
+      app.scopes.dispose()
+      for (const pty of app.ptys.spawned) pty.exit()
+    }
   })
 
   it('schließt beim Bereichsende das Ergebnis des wartenden Fortsetzens ab', async () => {
