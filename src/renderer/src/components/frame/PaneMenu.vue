@@ -3,8 +3,8 @@
  * ⋯ in der Kopfzeile eines Feldes (app-rahmen/38, Plan „Kopfzeile eines
  * Feldes“): öffnet die Aktionen des Feldes als Menü in der Oberfläche
  * (`ContextMenu.vue`). Jedes Feld hat das Raster-Popup, Rechts teilen, Unten
- * teilen und, wenn mehr als eins offen ist, Feld schließen; Umbenennen steht
- * davor, Beenden ganz am Ende. Die Einträge kommen aus dem Register
+ * teilen. „Feld schließen“ steht bei Teilung und in Shell-Feldern zur Verfügung;
+ * „Terminal schließen“ und „Beenden“ stehen am Ende. Die Einträge kommen aus dem Register
  * (`paneMenuCommands`, technik/140). Schließt das Menü mit Esc oder Tab, kommt
  * der Fokus zurück an ⋯.
  */
@@ -19,8 +19,10 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
+import { shellOf } from '../../frame/main-view'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 
@@ -42,15 +44,18 @@ const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const notices = useNoticesStore()
 const sessionMenu = useSessionMenuStore()
+const shells = useShellsStore()
 const t = useMessages()
 const button = useTemplateRef('button')
 const at = ref<{ x: number; y: number }>()
 
 const items = computed(() => {
   const { pane, session, popup } = props
+  const shell = shellOf(view.contentOf(pane))
   const state: PaneMenuState = {
     inPane: pane !== undefined,
     session: !!session,
+    shell: shell !== undefined,
     renameBlocked: session && renameBlock(session, t.value),
     stoppable: !!session && props.stoppable,
     stopping: !!session && notices.pendingStops.has(session.id),
@@ -68,7 +73,8 @@ const items = computed(() => {
     'pane-split-right': () => split('right'),
     'pane-split-down': () => split('bottom'),
     'pane-maximize': () => view.toggleMaximized(pane),
-    'pane-close': () => pane !== undefined && void terminals.closePane(pane)
+    'pane-close': () => pane !== undefined && void terminals.closePane(pane),
+    'pane-close-shell': () => shell !== undefined && void shells.close(shell)
   })
 })
 

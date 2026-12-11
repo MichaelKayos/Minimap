@@ -54,7 +54,7 @@ export function menuTemplate(
   const state: AppMenuState = { host, inEnvironment, claudeReady: true, recording }
   /** Was nicht nur Titel und Klick ist: Häkchen und die Sprachen. */
   const extras: Partial<Record<AppMenuCommandId, MenuItemConstructorOptions>> = {
-    // Das Kürzel erkennt das Fenster an der Lage der Taste (terminal/46); das Menü zeigt es nur.
+    // Das Fenster fängt das Kürzel vor dem Terminal ab; das Menü zeigt es an.
     'new-terminal': { registerAccelerator: false },
     'auto-save': { type: 'checkbox', checked: autoSave },
     // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu/menu.ts`).

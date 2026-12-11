@@ -25,8 +25,6 @@ type GoPlan =
   | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
   /** Am aktiven Feld: teilen (das neue Feld ist leer und aktiv, app-rahmen/38), vergrößern und wiederherstellen (app-rahmen/42), schließen oder das Nachbarfeld wählen (app-rahmen/41). */
   | { do: 'pane'; action: PaneAction }
-  /** Das aktive Feld zeigt eine Shell: Schließen schließt sie wie ihr ✕, auch ohne Teilung (terminal/43, Entscheidung 21). */
-  | { do: 'closeShell' }
 
 export interface GoState {
   /** Dialog oder Dateisuche liegt darüber (technik/137). */
@@ -57,7 +55,7 @@ export function nextNeedingYou(
   return next && next.id !== currentId ? next : undefined
 }
 
-/** Die Befehle am aktiven Feld und was sie tun; sie brauchen alle mehr als ein Feld. */
+/** Die Befehle am aktiven Feld und was sie tun. */
 const paneActions = {
   maximize: 'maximize',
   closePane: 'close',
@@ -82,12 +80,12 @@ export function goHandlers(run: (command: GoCommand) => void): { [id in GoComman
 type PaneCommand = keyof typeof paneActions
 
 /**
- * Am aktiven Feld: Zeigt es eine Shell, schließt Schließen sie wie ihr ✕, auch
- * ohne Teilung (terminal/43, Entscheidung 21); sonst braucht alles mehr als ein Feld.
+ * Ein Shell-Feld lässt sich auch ohne Teilung schließen. Die übrigen Aktionen
+ * brauchen mehr als ein Feld.
  */
 function planPane(command: PaneCommand, state: GoState): GoPlan {
-  if (command === 'closePane' && state.shellPane) return { do: 'closeShell' }
-  return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
+  const available = state.multiplePanes || (command === 'closePane' && state.shellPane)
+  return available ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
 }
 
 export function planGo(command: GoCommand, state: GoState): GoPlan {

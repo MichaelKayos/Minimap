@@ -474,14 +474,15 @@ describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/
     return event
   }
 
-  it('Strg+Umschalt an der Taste `Backquote` öffnet genau eine Shell, auch wenn sie ein anderes Zeichen trägt', async () => {
+  it('Strg+Umschalt+T öffnet genau eine Shell', async () => {
     await view()
-    const event = press({ code: 'Backquote', key: 'Dead', ctrlKey: true, shiftKey: true })
+    const event = press({ key: 'T', ctrlKey: true, shiftKey: true })
     await flushPromises()
     expect(event.defaultPrevented).toBe(true)
     expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
-    press({ code: 'Equal', key: '`', ctrlKey: true, shiftKey: true })
-    press({ code: 'Backquote', ctrlKey: true })
+    press({ key: 'Dead', code: 'Backquote', ctrlKey: true, shiftKey: true })
+    press({ key: 't', ctrlKey: true })
+    press({ key: 'T', ctrlKey: true, shiftKey: true, repeat: true })
     expect(useShellsStore().shells).toHaveLength(1)
   })
 

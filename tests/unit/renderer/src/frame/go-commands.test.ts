@@ -53,9 +53,12 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   it('Feld schließen und Nachbarfeld wählen brauchen mehr als ein Feld (app-rahmen/41)', () => {
     expect(planGo('closePane', state())).toEqual({ do: 'pane', action: 'close' })
     expect(planGo('closePane', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
-    // Im Feld einer Shell schließt das Kürzel die Shell, auch ohne Teilung (terminal/43, Entscheidung 21).
-    expect(planGo('closePane', state({ shellPane: true }))).toEqual({ do: 'closeShell' })
-    expect(planGo('closePane', state({ shellPane: true, multiplePanes: false }))).toEqual({ do: 'closeShell' })
+    // Ein Shell-Feld lässt sich auch ohne Teilung schließen.
+    expect(planGo('closePane', state({ shellPane: true }))).toEqual({ do: 'pane', action: 'close' })
+    expect(planGo('closePane', state({ shellPane: true, multiplePanes: false }))).toEqual({
+      do: 'pane',
+      action: 'close'
+    })
     expect(planGo('closePane', state({ shellPane: true, covered: true }))).toEqual({ do: 'nothing' })
     expect(planGo('maximize', state({ shellPane: true }))).toEqual({ do: 'pane', action: 'maximize' })
     expect(planGo('paneLeft', state())).toEqual({ do: 'pane', action: { focus: 'left' } })

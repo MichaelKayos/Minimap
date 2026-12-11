@@ -243,7 +243,7 @@ export const useShellsStore = defineStore('shells', () => {
   const closing = new Set<string>()
 
   /**
-   * „Schließen“, ✕ und `Strg+Umschalt+W` (terminal/43, Entscheidung 21): Die
+   * „Terminal schließen“ (terminal/43): Die
    * Shell endet mit allem, was in ihr läuft, Kachel und Feld gehen sofort.
    * Eine offene fragt, solange in ihr ein Programm läuft; ohne Zustimmung bleibt sie.
    */
@@ -259,14 +259,6 @@ export const useShellsStore = defineStore('shells', () => {
     } finally {
       closing.delete(id)
     }
-  }
-
-  /** Zeigt das Feld eine Shell, schließt sie diese wie ✕ in ihrer Kopfzeile; sonst `false`. */
-  function closeIn(pane: PaneId | undefined): boolean {
-    const id = pane === undefined ? undefined : shellOf(view.contentOf(pane))
-    if (id === undefined) return false
-    void close(id)
-    return true
   }
 
   /**
@@ -387,7 +379,6 @@ export const useShellsStore = defineStore('shells', () => {
     ended,
     exited,
     close,
-    closeIn,
     reopen,
     paneOf,
     hasKeys,
