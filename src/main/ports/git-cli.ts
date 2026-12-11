@@ -38,8 +38,8 @@ export interface GitCli {
   currentBranch(repo: string): Promise<GitRun>
   /** `git for-each-ref --format=%(refname) refs/heads`: die lokalen Branches, zur Wahl der Basis. */
   listBranches(repo: string): Promise<GitRun>
-  /** `git worktree add --no-track --lock -b <branch> -- <path> <base>`: legt an, ohne Upstream in die Konfiguration zu schreiben, und sperrt gegen `worktree prune`. */
-  addWorktree(repo: string, worktree: NewWorktree): Promise<GitRun>
+  /** `git worktree add --no-track --lock -b <branch> -- <path> <base>`: legt an, ohne Upstream in die Konfiguration zu schreiben, und sperrt gegen `worktree prune`. `signal` bricht ab (worktree-management/19). */
+  addWorktree(repo: string, worktree: NewWorktree, signal?: AbortSignal): Promise<GitRun>
   /** `git worktree list --porcelain`. */
   listWorktrees(repo: string): Promise<GitRun>
   /**

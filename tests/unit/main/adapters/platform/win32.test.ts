@@ -15,6 +15,7 @@ import {
   ClaudeNotStarted,
   createWindowsPlatform,
   readableWorkerFailure,
+  runGitInWorker,
   windowsPlatform
 } from '@src/main/adapters/platform/win32'
 import { claudeEnvironment } from '@src/main/adapters/platform/win32-launch'
@@ -260,6 +261,13 @@ describe('git unter Windows (ADR 0017)', () => {
     expect(deps.runGit).toHaveBeenLastCalledWith('C:/Git/cmd/git.exe', ['status'], 'C:/repo', 200)
   })
 
+  it('gibt ein Signal zum Abbrechen weiter, nur wenn es eins gibt (worktree-management/19)', async () => {
+    const { deps, platform } = platformWith('C:/Git/cmd/git.exe')
+    const stop = new AbortController()
+    await platform.runGit(['worktree', 'add'], { cwd: 'C:/repo', timeoutMs: 200, signal: stop.signal })
+    expect(deps.runGit).toHaveBeenLastCalledWith('C:/Git/cmd/git.exe', ['worktree', 'add'], 'C:/repo', 200, stop.signal)
+  })
+
   it('ohne git: „missing“, ohne etwas zu starten', async () => {
     const { deps, platform } = platformWith(undefined)
     expect(await platform.runGit(['--version'], { timeoutMs: 100 })).toEqual({ reason: 'missing' })
@@ -289,5 +297,17 @@ describe.runIf(process.platform === 'win32')('git unter Windows, echt (ADR 0017)
     expect('reason' in status ? status : parseCheckoutStatus(status.stdout)).toMatchObject({
       changes: expect.any(Number)
     })
+  }, 30_000)
+
+  it('Abbrechen beendet den Prozess im Worker samt Kindern, lange vor dem Zeitlimit (worktree-management/19)', async () => {
+    const stop = new AbortController()
+    const started = Date.now()
+    // Ein Kind, das länger liefe: `taskkill /T` beendet auch es.
+    const script =
+      "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)']); setTimeout(() => {}, 20000)"
+    const run = runGitInWorker(process.execPath, ['-e', script], process.cwd(), 20_000, stop.signal)
+    setTimeout(() => stop.abort(), 500)
+    expect(await run).toEqual({ reason: 'failed' })
+    expect(Date.now() - started).toBeLessThan(10_000)
   }, 30_000)
 })
