@@ -52,7 +52,7 @@ export interface WorktreeFacts {
    * Steht jede Datei, die der Branch geändert hat, in der Basis genauso (Q37)?
    * Gefragt nur bei Commits voraus; ohne Antwort nicht.
    */
-  squash?: boolean
+  squash?: boolean | undefined
 }
 
 const PREFIX = 'minimap/'

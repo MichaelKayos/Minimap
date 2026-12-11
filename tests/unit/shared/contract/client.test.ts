@@ -272,6 +272,7 @@ describe('createApi', () => {
       'openWorktreeFile',
       'removeEntries',
       'removeEntriesPreview',
+      'removeWorktree',
       'watchBranch',
       'watchCheckout',
       'watchWorktrees',

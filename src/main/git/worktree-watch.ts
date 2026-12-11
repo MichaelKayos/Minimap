@@ -48,6 +48,7 @@ import {
   sessionRunningIn,
   type SessionActivity
 } from './worktree-cleanup'
+import { removeWorktree } from './worktree-remove'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -495,6 +496,14 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     return result
   }
 
+  /** „Worktree entfernen …“ (worktree-management/17): wie `cleanUp`, der Branch bleibt. */
+  async function removeOne(environmentPath: string, path: string, activity: SessionActivity) {
+    const running = sessionRunningIn(environmentPath, activity, sources.platform)
+    const result = await removeWorktree(environmentPath, path, sources, memory, running)
+    if (result.ok || result.reason === 'timeout') changed(environmentPath)
+    return result
+  }
+
   /**
    * Entfernt die verwaisten Einträge, genau die bestätigten (worktree-management/11, Q30).
    * Lief `prune`, auch nur halb (`kept`, `unconfirmed`), ändern sich die Ordner.
@@ -536,6 +545,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     /** Was die Rückfrage beim Aufräumen nennt. */
     cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
     cleanUp,
+    removeWorktree: removeOne,
     /** Was die Rückfrage bei „Eintrag entfernen …“ nennt. */
     removeEntriesPreview: (environmentPath: string) => removeEntriesPreview(environmentPath, sources, memory),
     removeEntries: removeMissing,

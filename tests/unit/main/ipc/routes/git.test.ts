@@ -31,6 +31,11 @@ const worktrees = {
       ? { ok: false as const, reason: 'running' as const }
       : { ok: true as const }
   ),
+  removeWorktree: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>
+    (await sessionRunningIn(environment, activity, 'posix')(path))
+      ? { ok: false as const, reason: 'running' as const }
+      : { ok: false as const, reason: 'remove-refused' as const, gitMessage: 'fatal: nein' }
+  ),
   removeEntriesPreview: vi.fn(async () => ({ ok: true as const, entries: [] })),
   removeEntries: vi.fn(async () => ({ ok: true as const }))
 }
@@ -233,6 +238,25 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(await outside.call(git.removeEntriesPreview, undefined, page)).toEqual({ ok: false, reason: 'unknown' })
     expect(worktrees.cleanUp).not.toHaveBeenCalled()
     expect(worktrees.removeEntries).not.toHaveBeenCalled()
+  })
+
+  it("„Worktree entfernen …“ (worktree-management/17): frisch nach laufenden Sessions gefragt, mit Git's Zeile zurück", async () => {
+    page = pageWith(23)
+    expect(await route().call(git.removeWorktree, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'remove-refused',
+      gitMessage: 'fatal: nein'
+    })
+    expect(await route().call(git.removeWorktree, { path: '/repo.worktrees/b' }, page)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    worktrees.removeWorktree.mockClear()
+    expect(await route(() => null).call(git.removeWorktree, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+    expect(worktrees.removeWorktree).not.toHaveBeenCalled()
   })
 
   it('reicht die bestätigten Einträge an die Umgebung des Fensters', async () => {

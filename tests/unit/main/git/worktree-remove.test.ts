@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest'
+import { cleanUpWorktree } from '@src/main/git/worktree-cleanup'
+import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import { removeWorktree } from '@src/main/git/worktree-remove'
+import type { AppData } from '@src/main/ports/app-data'
+import type { GitRun } from '@src/main/ports/git-cli'
+import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { CLEAN, folders, listing } from './worktree-watch-fakes'
+
+const WORKTREE = '/repo.worktrees/board-12'
+const BRANCH = 'minimap/board/12-a'
+const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
+const REFUSED = "fatal: '/repo.worktrees/board-12' contains modified or untracked files, use --force to delete it\n"
+
+/** Das Gedächtnis mit einem Worktree, den Minimap angelegt hat und der schon Commits voraus hatte. */
+function memoryOf(
+  worktrees: Record<string, object> = { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } }
+) {
+  const appData = { read: () => ({ '/repo': worktrees }), setKey: vi.fn(), update: vi.fn() } as unknown as AppData
+  return createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+}
+
+const sourcesOf = (cli: ReturnType<typeof fakeGitCli>) => ({
+  cli,
+  files: folders('/repo', WORKTREE),
+  platform: 'posix' as const,
+  log: { error: vi.fn() }
+})
+
+/** Git für einen sauberen, gesperrten Worktree mit zwei Commits voraus; einzelne Antworten lassen sich ersetzen. */
+function aheadGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
+  return fakeGitCli({
+    listWorktrees: listing([{ path: WORKTREE, branch: BRANCH, locked: true }]),
+    status: CLEAN,
+    countCommits: gitOutput('2\n'),
+    committedPaths: gitOutput('a.txt\0'),
+    sameContent: gitOutput('', 1),
+    unlockWorktree: gitOutput(''),
+    lockWorktree: gitOutput(''),
+    removeWorktree: gitOutput(''),
+    deleteBranch: gitOutput(''),
+    forceDeleteBranch: gitOutput(''),
+    ...answers
+  })
+}
+
+const notRunning = async () => false
+/** Die Befehle, die etwas ändern, in ihrer Reihenfolge. */
+const changes = (cli: ReturnType<typeof fakeGitCli>) =>
+  cli.calls
+    .map(({ command }) => command)
+    .filter((command) =>
+      ['unlockWorktree', 'lockWorktree', 'removeWorktree', 'deleteBranch', 'forceDeleteBranch'].includes(command)
+    )
+
+describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', () => {
+  it('n Commits voraus: entsperrt, entfernt ohne --force, löscht keinen Branch, merkt ihn als entfernt', async () => {
+    const cli = aheadGit()
+    const memory = memoryOf()
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: true })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree'])
+    expect(memory.removedOf('/repo')).toEqual([WORKTREE])
+  })
+
+  it('sauber ohne Commits, fremd angelegt und ungesperrt: entfernt, ohne zu entsperren', async () => {
+    const cli = aheadGit({
+      listWorktrees: listing([{ path: WORKTREE, branch: BRANCH }]),
+      countCommits: gitOutput('0\n')
+    })
+    const memory = memoryOf({})
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: true })
+    expect(changes(cli)).toEqual(['removeWorktree'])
+  })
+
+  it.each([
+    ['inzwischen offene Änderungen', { status: DIRTY }, 'changed'],
+    ['zusammengeführt: dafür gibt es „Aufräumen“', { countCommits: gitOutput('0\n') }, 'changed'],
+    ['Git sagt zur Liste nichts Lesbares', { listWorktrees: { reason: 'timeout' } as GitRun }, 'git'],
+    ['das Entsperren verweigert', { unlockWorktree: gitOutput('', 128) }, 'git']
+  ])('vorher geprüft, nichts entfernt: %s', async (_name, answers, reason) => {
+    const cli = aheadGit(answers)
+    const memory = memoryOf()
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: false, reason })
+    expect(changes(cli).filter((command) => command !== 'unlockWorktree')).toEqual([])
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('eine Session läuft darin: nichts entfernt', async () => {
+    const cli = aheadGit()
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), async () => true)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('fremd gesperrt: keine fremde Sperre lösen', async () => {
+    const cli = aheadGit()
+    expect(
+      await removeWorktree(
+        '/repo',
+        WORKTREE,
+        sourcesOf(cli),
+        memoryOf({ [WORKTREE]: { commitsOn: BRANCH } }),
+        notRunning
+      )
+    ).toEqual({ ok: false, reason: 'locked' })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('kein Worktree dieses Fensters', async () => {
+    const cli = aheadGit()
+    expect(await removeWorktree('/repo', '/anderswo', sourcesOf(cli), memoryOf(), notRunning)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+  })
+
+  it("verweigert Git das Entfernen: wieder gesperrt, Git's erste Zeile im Ergebnis", async () => {
+    const cli = aheadGit({ removeWorktree: { stdout: '', stderr: REFUSED, exitCode: 128 } })
+    const memory = memoryOf()
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
+      ok: false,
+      reason: 'remove-refused',
+      gitMessage: REFUSED.trim()
+    })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'lockWorktree'])
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('nach dem Zeitlimit wieder gesperrt; der Ordner kann halb gelöscht sein', async () => {
+    const cli = aheadGit({ removeWorktree: { reason: 'timeout' } })
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
+      ok: false,
+      reason: 'timeout'
+    })
+  })
+})
+
+describe('Aufräumen nach einem Squash-Merge (worktree-management/17, Q37)', () => {
+  it('frisch bestätigt: entfernt und löscht den Branch mit -D, ohne am HEAD des Hauptordners zu messen', async () => {
+    const cli = aheadGit({ sameContent: gitOutput('', 0) })
+    const memory = memoryOf()
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: true })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'forceDeleteBranch'])
+    expect(cli.calls.find(({ command }) => command === 'forceDeleteBranch')?.args).toEqual(['/repo', BRANCH])
+    expect(cli.calls.find(({ command }) => command === 'committedPaths')?.args).toEqual(['/repo', 'main', BRANCH, '.'])
+    expect(cli.calls.find(({ command }) => command === 'sameContent')?.args).toEqual([
+      '/repo',
+      'main',
+      BRANCH,
+      ['a.txt']
+    ])
+    expect(memory.removedOf('/repo')).toEqual([WORKTREE])
+  })
+
+  it('die Seite meinte Squash, frisch ist der Inhalt nicht in der Basis: nichts geändert, nie -D', async () => {
+    const cli = aheadGit({ isMerged: gitOutput('', 1) })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
+      ok: false,
+      reason: 'changed'
+    })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('sagt Git zum Vergleich nichts Lesbares, gilt der Worktree nicht als zusammengeführt', async () => {
+    const cli = aheadGit({ sameContent: { reason: 'failed' } })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
+      ok: false,
+      reason: 'changed'
+    })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('zusammengeführt ohne Squash: branch -d, nie -D', async () => {
+    const cli = aheadGit({ countCommits: gitOutput('0\n'), isMerged: gitOutput('') })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({ ok: true })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'deleteBranch'])
+    expect(cli.calls.map(({ command }) => command)).not.toContain('sameContent')
+  })
+
+  it("verweigert Git beim Aufräumen das Entfernen, nennt das Ergebnis Git's erste Zeile", async () => {
+    const cli = aheadGit({
+      sameContent: gitOutput('', 0),
+      removeWorktree: { stdout: '', stderr: REFUSED, exitCode: 128 }
+    })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toEqual({
+      ok: false,
+      reason: 'remove-refused',
+      gitMessage: REFUSED.trim()
+    })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'lockWorktree'])
+  })
+})

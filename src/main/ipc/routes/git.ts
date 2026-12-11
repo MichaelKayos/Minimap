@@ -11,11 +11,19 @@ import type { ScopeOf } from '../../page/window-scope'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 
-/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11). */
+/** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17). */
 interface WorktreeRouteParts {
   worktrees: Pick<
     Worktrees,
-    'show' | 'rootsOf' | 'details' | 'fileIn' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
+    | 'show'
+    | 'rootsOf'
+    | 'details'
+    | 'fileIn'
+    | 'cleanUpPreview'
+    | 'cleanUp'
+    | 'removeWorktree'
+    | 'removeEntriesPreview'
+    | 'removeEntries'
   >
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
@@ -71,6 +79,11 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
       return worktrees.cleanUp(environment.path, path, { sessions, terminals })
+    },
+    removeWorktree: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return { ok: false, reason: 'unknown' }
+      return worktrees.removeWorktree(environment.path, path, { sessions, terminals })
     },
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
