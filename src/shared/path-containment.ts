@@ -148,3 +148,20 @@ export function isRelativeInside(path: string): boolean {
   if (path === '' || /^([a-z]:|[\\/])/i.test(path)) return false
   return !path.split(/[\\/]/).some((part) => part === '..' || part === '.')
 }
+
+/**
+ * Der Eintrag zu `candidate`, relativ zu `root` und mit `/`, in der
+ * Schreibweise von `candidate` (`.` und `..` aufgelöst); `''` für `root`
+ * selbst. `undefined`, wenn `candidate` nicht darin liegt (`containsPath`).
+ */
+export function entryInside(root: string, candidate: string, platform: PathPlatform): string | undefined {
+  if (!containsPath(root, candidate, platform)) return undefined
+  const outer = parse(root, platform)
+  const inner = parse(candidate, platform)
+  if (!outer || !inner) return undefined
+  const count = inner.segments.length - outer.segments.length
+  if (count === 0) return ''
+  // Unter Windows sind die Teile gefaltet: die letzten `count` Teile des Pfads, wie er dasteht.
+  const segments = platform === 'win32' ? resolveSegments(candidate.replaceAll('/', '\\').split('\\')) : inner.segments
+  return segments.slice(-count).join('/')
+}

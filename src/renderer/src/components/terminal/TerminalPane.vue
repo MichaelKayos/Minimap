@@ -5,6 +5,7 @@ import type { IBufferRange } from '@xterm/xterm'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../../shared/screen-settle'
 import { exitCodeOfPty, type PtyExit, type TerminalData } from '../../../../shared/terminal'
+import { pathPlatformFor } from '../../../../shared/path-containment'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { droppedMention, terminalTakesDrop } from '../../explorer/file-drag'
@@ -14,7 +15,9 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useViewStore } from '../../stores/view'
+import { useOpenFile } from '../../composables/use-open-file'
 import { useXterm } from '../../composables/use-xterm'
 import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
@@ -25,7 +28,8 @@ import {
   type TerminalAction
 } from '../../terminal/terminal-keys'
 import { isComplete } from '../../sessions/start-steps'
-import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
+import { fileLinkProvider, openFileUri, type FileLinkSetup } from '../../terminal/file-links'
+import { linkKindOf, linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
 import { fitScheduler, resizeThrottle, terminalSizingFor, type ResizeThrottle } from '../../terminal/terminal-sizing'
@@ -49,12 +53,29 @@ const holdsKeys = computed(() => dialogs.open?.kind === 'rename' || dialogs.open
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const environment = useEnvironmentStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
 /** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
 function openLink(_event: MouseEvent, uri: string): void {
   api.app.openExternal({ url: uri })
+}
+
+/**
+ * Dateipfade als Links (terminal/59): nur im Vollbild, relativ zum
+ * Arbeitsordner der Session oder zur Umgebung, nur vorhandene Dateien.
+ */
+const fileLinks: FileLinkSetup = {
+  buffer: () => terminal.buffer.active,
+  context: () => {
+    const root = environment.environment?.path
+    if (!props.fullscreen || !root) return undefined
+    return { root, cwd: store.known(props.sessionId)?.cwd, platform: pathPlatformFor(api.host.id) }
+  },
+  existing: (entries) => api.explorer.existingFiles(entries),
+  // Wie Cmd+P; `:42-50` geht zu Zeile 42, ohne Auswahl (terminal/60).
+  open: useOpenFile()
 }
 
 /** Das echte Ziel des Links unter der Maus (A2). */
@@ -64,10 +85,15 @@ const linkQuestion = ref<{ uri: string; text: string }>()
 
 /**
  * Ein Link, den das Programm selbst ausgibt (OSC 8). Sein Text kann ein anderes
- * Ziel nennen; dann fragt die App mit der vollen Adresse (A2).
+ * Ziel nennen; dann fragt die App mit der vollen Adresse (A2). Eine Datei
+ * (`file://`) öffnet wie ein Dateipfad in der App oder gar nicht, nie im
+ * System; jede andere Art von Adresse tut nichts (terminal/59).
  */
 function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void {
   linkTip.value = undefined
+  const kind = linkKindOf(uri)
+  if (kind === 'file') return void openFileUri(fileLinks, uri)
+  if (kind !== 'web') return
   const text = textInRange(terminal.buffer.active, range)
   if (linkNamesTarget(text, uri)) openLink(event, uri)
   else linkQuestion.value = { uri, text }
@@ -91,10 +117,15 @@ const {
   options: {
     // Claude Code nutzt die Maus selbst. Mit Option lässt sich trotzdem markieren.
     macOptionClickForcesSelection: true,
-    // Für Links, die das Programm selbst als Link ausgibt (OSC 8).
+    // Für Links, die das Programm selbst als Link ausgibt (OSC 8). Auch `file://`;
+    // was nicht ins Web führt, entscheidet `activateLink`.
     linkHandler: {
+      allowNonHttpProtocols: true,
       activate: activateLink,
-      hover: (event, uri) => (linkTip.value = { uri, x: event.clientX, y: event.clientY }),
+      hover: (event, uri) => {
+        // Nur Web-Links nennen ihr Ziel; ein Dateilink zeigt keinen Tooltip.
+        if (linkKindOf(uri) === 'web') linkTip.value = { uri, x: event.clientX, y: event.clientY }
+      },
       leave: () => (linkTip.value = undefined)
     }
   },
@@ -480,6 +511,8 @@ onMounted(async () => {
   terminal.onData(input)
   if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
+  const fileLinkRegistration = terminal.registerLinkProvider(fileLinkProvider(fileLinks))
+  cleanups.push(() => fileLinkRegistration.dispose())
   cleanups.push(() => {
     clearTimeout(fitTimer)
     fits.dispose()

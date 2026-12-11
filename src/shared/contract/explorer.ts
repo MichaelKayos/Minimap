@@ -8,6 +8,8 @@ import { MAX_SHOWN_FOLDERS, entry, filledEntry, revision } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
+/** So viele Einträge prüft `existingFiles` höchstens, die Kandidaten einer Zeile im Terminal. */
+export const MAX_CHECKED_FILES = 64
 /** Der Name der Session in „In … einfügen“; die Oberfläche kürzt ihn vorher. */
 const MAX_INSERT_TITLE = 200
 
@@ -89,6 +91,18 @@ export const explorer = {
   terminalChosen: event('explorer.terminal-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', v.string()),
+  /**
+   * Welche Einträge Dateien der Umgebung sind (terminal/59: Dateipfade im
+   * Terminal). Je Eintrag in derselben Reihenfolge der Eintrag der
+   * vorhandenen Datei, so geschrieben wie auf der Platte (unter Windows etwa
+   * `src/foo.ts` für `Src/Foo.ts`); ein Ordner, ein fehlender Eintrag und
+   * einer außerhalb der Umgebung sind `null`.
+   */
+  existingFiles: request('explorer.existing-files', {
+    in: v.pipe(v.array(filledEntry), v.maxLength(MAX_CHECKED_FILES)),
+    out: v.array(v.nullable(filledEntry)),
+    reads: true
+  }),
   /**
    * Löscht die Einträge, ohne zu fragen: Gefragt hat die Oberfläche. Ohne
    * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.

@@ -1,0 +1,65 @@
+/**
+ * Dateipfade in der Ausgabe einer Session (terminal/59): welcher Text ein
+ * Link sein könnte. Ob die Datei existiert und in der Umgebung liegt, klären
+ * `shared/terminal/file-paths.ts` und der Hauptprozess.
+ */
+import type { LineTarget } from '../preview/line-target'
+
+/** Ein Kandidat in einer Zeile: `start` bis vor `end` ist der Text des Links, mit Zusatz. */
+export interface PathCandidate {
+  start: number
+  end: number
+  /** Der Pfad ohne den Zusatz, wie er dasteht. */
+  path: string
+  /** Zeile oder Zeile und Spalte (terminal/60); von `:10-20` nur die erste Zeile. */
+  target?: LineTarget | undefined
+}
+
+/**
+ * Was zu einem Wort gehört. Leerraum, Anführungszeichen, Backticks und
+ * Klammern trennen; `,` `;` `|` `*` kommen in Dateinamen kaum vor und stehen
+ * meist nur dahinter oder davor.
+ */
+const WORD = /[^\s"'`‘’‚“”„«»()[\]{}<>|,;*]+/gu
+
+/** Zeichen, die am Ende eines Satzes stehen, nicht am Ende eines Pfads. */
+const TRAILING = /[.:!?]+$/
+
+/** `:42`, `:42:7`, `:10-20` am Ende. */
+const SUFFIX = /:(\d+)(?::(\d+)|-\d+)?$/
+
+/** Ein Dateiname ohne Ordner: mit einer Endung, die mit einem Buchstaben beginnt, oder eine Punktdatei. */
+const BARE_NAME = /^(?:\w[\w.-]*\.[a-z][a-z0-9]*|\.\w[\w.-]*)$/i
+
+/** Abkürzungen wie `e.g`, `i.e`, `z.B` (der Punkt am Ende ist schon weg). */
+const ABBREVIATION = /^(?:[a-z]\.)+[a-z]?$/i
+
+function targetOf(match: RegExpExecArray): LineTarget {
+  const [, line, column] = match
+  return column === undefined ? { line: Number(line) } : { line: Number(line), column: Number(column) }
+}
+
+/** Sieht `path` wie ein Pfad aus? Mit Trenner braucht es einen Namen, ohne eine Endung. */
+function looksLikePath(path: string): boolean {
+  if (path.includes('://')) return false
+  if (/[\\/]/.test(path)) return /\w/.test(path)
+  return BARE_NAME.test(path) && !ABBREVIATION.test(path)
+}
+
+function candidateOf(word: string, start: number): PathCandidate | undefined {
+  const text = word.replace(TRAILING, '')
+  const suffix = SUFFIX.exec(text)
+  const path = suffix ? text.slice(0, suffix.index) : text
+  if (!looksLikePath(path)) return undefined
+  return { start, end: start + text.length, path, target: suffix ? targetOf(suffix) : undefined }
+}
+
+/** Alles in `text`, was ein Dateipfad sein könnte, von links nach rechts. */
+export function pathCandidates(text: string): PathCandidate[] {
+  const found: PathCandidate[] = []
+  for (const match of text.matchAll(WORD)) {
+    const candidate = candidateOf(match[0], match.index)
+    if (candidate) found.push(candidate)
+  }
+  return found
+}

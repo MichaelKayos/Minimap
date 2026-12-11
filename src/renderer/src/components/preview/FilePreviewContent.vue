@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { useMessages } from '../../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../../preview/file-view'
+import type { LineTarget } from '../../preview/line-target'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import MarkdownView from './MarkdownView.vue'
@@ -31,8 +32,14 @@ const emit = defineEmits<{ open: []; input: [text: string] }>()
 
 const t = useMessages()
 const code = useTemplateRef('code')
-/** Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann. */
-defineExpose({ area: computed(() => code.value?.area ?? null) })
+/**
+ * Das Textfeld des Editors, damit die Vorschau beim Nachladen die Schreibmarke halten kann, und der
+ * Sprung zur Zeile (terminal/60): ohne Editor `undefined`.
+ */
+defineExpose({
+  area: computed(() => code.value?.area ?? null),
+  place: (target: LineTarget) => code.value?.place(target)
+})
 
 /** Das Bild als Adresse für `<img>`. Darin läuft auch in einem SVG kein Skript. */
 const imageUrl = ref<string>()

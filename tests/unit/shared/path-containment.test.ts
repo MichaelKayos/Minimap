@@ -3,6 +3,7 @@ import table from '../../../fixtures/path-containment/path-containment.json'
 import {
   containsPath,
   cwdMatches,
+  entryInside,
   folderKey,
   isRelativeInside,
   pathPlatformFor,
@@ -63,5 +64,25 @@ describe('isRelativeInside', () => {
     ['', false]
   ])('%s', (path, expected) => {
     expect(isRelativeInside(path)).toBe(expected)
+  })
+})
+
+describe('entryInside', () => {
+  it('gibt den Eintrag relativ zur Wurzel, mit / und in der Schreibweise des Pfads', () => {
+    expect(entryInside('C:\\Projekt', 'c:/projekt/Src\\Foo.ts', 'win32')).toBe('Src/Foo.ts')
+    expect(entryInside('/home/a/projekt', '/home/a/projekt/src/./x/../foo.ts', 'posix')).toBe('src/foo.ts')
+    expect(entryInside('\\\\server\\share\\p', '\\\\SERVER\\Share\\p\\Neu.md', 'win32')).toBe('Neu.md')
+    expect(entryInside('C:\\Projekt', '\\\\?\\c:\\projekt\\Src\\..\\Lib\\A.ts', 'win32')).toBe('Lib/A.ts')
+  })
+
+  it('gibt für die Wurzel selbst einen leeren Eintrag', () => {
+    expect(entryInside('/projekt', '/projekt/', 'posix')).toBe('')
+  })
+
+  it('kennt keinen Eintrag außerhalb der Wurzel, auch nicht über ..', () => {
+    expect(entryInside('/projekt', '/projekt/../anderes/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('/projekt', '/projekt-2/foo.ts', 'posix')).toBeUndefined()
+    expect(entryInside('C:\\projekt', 'D:\\projekt\\foo.ts', 'win32')).toBeUndefined()
+    expect(entryInside('/projekt', 'src/foo.ts', 'posix')).toBeUndefined()
   })
 })

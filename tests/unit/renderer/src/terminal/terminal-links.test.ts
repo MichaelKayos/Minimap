@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkNamesTarget, textInRange } from '@src/renderer/src/terminal/terminal-links'
+import { linkKindOf, linkNamesTarget, textInRange } from '@src/renderer/src/terminal/terminal-links'
 
 describe('Links im Terminal (A2)', () => {
   it('öffnet direkt, wenn der Text das Ziel ist', () => {
@@ -27,5 +27,16 @@ describe('Links im Terminal (A2)', () => {
     }
     expect(textInRange(buffer, { start: { x: 7, y: 1 }, end: { x: 18, y: 1 } })).toBe('docs.example')
     expect(textInRange(buffer, { start: { x: 7, y: 1 }, end: { x: 10, y: 2 } })).toBe('docs.example.com/hilfe')
+  })
+
+  it('unterscheidet Web-Links, Dateien und andere Adressen (terminal/59)', () => {
+    expect(['https://example.com', 'HTTP://example.com/a'].map(linkKindOf)).toEqual(['web', 'web'])
+    expect(['file:///C:/app/a.ts', 'FILE://server/x'].map(linkKindOf)).toEqual(['file', 'file'])
+    expect(['mailto:a@example.com', 'vscode://file/x', 'http:x', 'kein link'].map(linkKindOf)).toEqual([
+      'other',
+      'other',
+      'other',
+      'other'
+    ])
   })
 })

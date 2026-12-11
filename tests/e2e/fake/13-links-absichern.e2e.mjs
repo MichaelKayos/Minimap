@@ -155,6 +155,141 @@ nordlicht(({ openProject }) => {
       }
     })
 
+    /** Fährt über den Text, bis xterm ihn als Link zeigt (Handzeiger) oder `timeout` um ist. */
+    async function hoverFileLink(text, timeout = 10000) {
+      let point
+      const pointerShown = () => exists(find('.pane:not(.preview) .xterm-cursor-pointer'))
+      await waitUntil(
+        async () => {
+          point = await centerOf(text)
+          await pointer.move(point.x + 300, point.y)
+          await pause(50)
+          await pointer.move(point.x, point.y)
+          await pause(150)
+          return pointerShown()
+        },
+        { timeout, interval: 300 }
+      ).catch(() => undefined)
+      return { point, linked: await pointerShown() }
+    }
+
+    test('öffnet einen Dateipfad aus der Ausgabe im Feld daneben und zeigt ihn im Explorer (terminal/59)', async () => {
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          {
+            sessionId: '00000000-0000-4000-8000-000000000003',
+            id: 'datei55',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
+      const external = await host.mockShell('openUrl')
+      try {
+        await external.resolveWith(undefined)
+        await openProject()
+        await find('article.has-live').click()
+        await waitUntil(() =>
+          received('datei55').then(
+            () => true,
+            () => false
+          )
+        )
+        await waitUntil(async () => !!(await centerOf('src/navigation.ts')))
+
+        // Einen Pfad, den es nicht gibt, zeigt das Terminal nicht als Link.
+        expect((await hoverFileLink('fehlt/weg.ts', 2000)).linked).toBe(false)
+
+        // Unterstrichen und mit Handzeiger, ohne Tooltip; ein Klick öffnet die Datei im Feld daneben.
+        const { point, linked } = await hoverFileLink('src/navigation.ts')
+        expect(linked).toBe(true)
+        expect(await exists(find('.link-tip'))).toBe(false)
+        await clickAt(point)
+        await expect(find('.file-preview')).toBeVisible()
+        await expect(find('header .path')).toHaveText('src/navigation.ts', innerText)
+        await expect(find('.pane:not(.preview) .host')).toBeVisible()
+        await expect(find('[role="treeitem"][title="src/navigation.ts"][aria-selected="true"]')).toBeVisible()
+        expect(await external.calls()).toEqual([])
+      } finally {
+        await external.restore()
+        await writeFile(agentsFile, agents)
+        await backToGrid()
+      }
+    })
+
+    test('springt beim Klick auf pfad:zeile:spalte und pfad:zeile zu dieser Stelle im Editor (terminal/60)', async () => {
+      const lines = Array.from({ length: 80 }, (_, index) => `export const zeile${index + 1} = ${index + 1}`)
+      const file = join(project, 'src', 'zeilen.ts')
+      await writeFile(file, lines.join('\n') + '\n')
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          {
+            // Wie die Fälle davor eine Session der Fixtures, die nicht archiviert ist (…0004 ist es: keine Kachel).
+            sessionId: '00000000-0000-4000-8000-000000000003',
+            id: 'zeile56',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
+      try {
+        await openProject()
+        await find('article.has-live').click()
+        await waitUntil(() =>
+          received('zeile56').then(
+            () => true,
+            () => false
+          )
+        )
+        await waitUntil(async () => !!(await centerOf('src/zeilen.ts:42:7')))
+
+        const { point, linked } = await hoverFileLink('src/zeilen.ts:42:7')
+        expect(linked).toBe(true)
+        await clickAt(point)
+        await expect(find('.file-preview')).toBeVisible()
+        await expect(find('header .path')).toHaveText('src/zeilen.ts', innerText)
+
+        // Die Schreibmarke steht in Zeile 42 an Spalte 7, die Zeile oben im Bild.
+        const offset = lines.slice(0, 41).join('\n').length + 1 + 6
+        await waitUntil(async () => {
+          const caret = await inPage(() => document.querySelector('.file-preview textarea')?.selectionStart)
+          return caret === offset
+        })
+        const { top, height, scrolled } = await inPage(() => {
+          const scroller = document.querySelector('.file-preview .body')
+          return { top: scroller.scrollTop, height: scroller.clientHeight, scrolled: scroller.scrollHeight }
+        })
+        if (scrolled > height) {
+          const lineTop = 12 + 41 * 22
+          expect(lineTop - top).toBeGreaterThanOrEqual(0)
+          expect(lineTop - top).toBeLessThan(height / 3)
+        }
+
+        // pfad:zeile ohne Spalte: Die Schreibmarke steht am Anfang der Zeile 20, im schon offenen Feld.
+        const line20 = await hoverFileLink('src/zeilen.ts:20')
+        expect(line20.linked).toBe(true)
+        await clickAt(line20.point)
+        const start = lines.slice(0, 19).join('\n').length + 1
+        await waitUntil(async () => {
+          const caret = await inPage(() => document.querySelector('.file-preview textarea')?.selectionStart)
+          return caret === start
+        })
+        expect(await inPage(() => document.querySelectorAll('.file-preview').length)).toBe(1)
+      } finally {
+        await writeFile(agentsFile, agents)
+        await backToGrid()
+        await rm(file, { force: true })
+      }
+    })
+
     test('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
       const script = join(project, 'start18.bat')
       await writeFile(script, '@echo off\r\necho Hallo\r\n')
