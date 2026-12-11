@@ -4,6 +4,7 @@
  * die Login-Shell, alles vor der Startmarke wegschneiden (`afterMarker`).
  * Keine Flusskontrolle: Die Entscheidung dazu steht in `terminal/21`.
  */
+import { terminalStreamBoundary } from './stream-boundary'
 
 export interface OutputFilter {
   /** Für jedes Stück Ausgabe aus dem Terminal. */
@@ -69,6 +70,7 @@ export const OUTPUT_BATCH_MS = 5
 
 /** Der Anfang der beiden Folgen mit genau dem Parameter 25; dahinter `l` (verbergen) oder `h` (zeigen). */
 const CURSOR_VISIBILITY = '\x1b[?25'
+const C1_CURSOR_VISIBILITY = '\x9b?25'
 const HIDE_CURSOR = `${CURSOR_VISIBILITY}l`
 /** So lange darf die Schreibmarke verborgen sein, ohne dass man es sieht. Claude Code zeigt sie nach 100 ms wieder. */
 const HIDE_AFTER_MS = 150
@@ -78,57 +80,100 @@ const HIDE_AFTER_MS = 150
  * Bild und zeigt sie erst 100 ms später wieder. Das sah aus wie ein
  * unregelmäßiges Blinken, und beim Tippen kam die Marke erst nach dem Zeichen.
  * Ein Verbergen geht darum erst weiter, wenn nach `HIDE_AFTER_MS` kein Zeigen
- * kam; kommt es vorher, fallen beide weg. Alles andere geht sofort weiter.
- * Eine Folge, die über zwei Stücke geteilt ist, geht unverändert durch.
+ * kam; kommt es vorher, fallen beide weg. Ein fälliges Verbergen wartet
+ * bei geteilter Ausgabe bis zur nächsten Grenze zwischen vollständigen Folgen.
+ * Alle anderen Folgen gehen unverändert durch.
  */
 export function steadyCursor(send: (data: string) => void, timers: BatchTimers = globalTimers): OutputBatcher {
   /** Was das Terminal zuletzt bekommen hat. */
   let shown = true
-  /** Ein zurückgehaltenes Verbergen. */
+  const boundary = terminalStreamBoundary()
+  /** Ein am Stückende noch nicht eindeutig erkennbares Cursor-Kommando. */
+  let prefix = ''
   let timer: unknown
-  let held = false
+  let pending: 'idle' | 'waiting' | 'due' = 'idle'
 
   const release = (): void => {
-    held = false
+    pending = 'idle'
     shown = false
     send(HIDE_CURSOR)
   }
 
-  function replace(sequence: string, kind: string): string {
+  function releaseWhenSafe(): void {
+    if (pending === 'due' && !prefix && boundary.atBoundary()) release()
+  }
+
+  function cancel(): void {
+    if (pending === 'waiting') timers.clear(timer)
+    pending = 'idle'
+  }
+
+  function keep(kind: 'h' | 'l'): boolean {
     if (kind === 'l') {
-      if (!shown) return sequence
-      if (!held) {
-        held = true
-        timer = timers.set(release, HIDE_AFTER_MS)
+      if (!shown) return true
+      if (pending === 'idle') {
+        pending = 'waiting'
+        timer = timers.set(() => {
+          pending = 'due'
+          releaseWhenSafe()
+        }, HIDE_AFTER_MS)
       }
-      return ''
+      return false
     }
-    if (held) {
-      held = false
-      timers.clear(timer)
-      return ''
+    if (pending !== 'idle') {
+      cancel()
+      return false
     }
     shown = true
-    return sequence
+    return true
+  }
+
+  /** Eine nur durchgereichte Cursorfolge verwirft trotzdem ein älteres Verbergen. */
+  function observe(command: string, kind: 'h' | 'l'): void {
+    cancel()
+    shown = kind === 'h'
+    for (const char of command) boundary.read(char.charCodeAt(0))
   }
 
   return {
     push(data) {
-      const [first = '', ...rest] = data.split(CURSOR_VISIBILITY)
-      let out = first
-      for (const part of rest) {
-        const kind = part[0]
-        out +=
-          kind === 'l' || kind === 'h'
-            ? replace(CURSOR_VISIBILITY + kind, kind) + part.slice(1)
-            : CURSOR_VISIBILITY + part
+      const text = prefix + data
+      prefix = ''
+      let out = ''
+      let from = 0
+      for (let at = 0; at < text.length;) {
+        const code = text.charCodeAt(at)
+        const intro = code === 0x1b ? CURSOR_VISIBILITY : code === 0x9b ? C1_CURSOR_VISIBILITY : undefined
+        if (intro) {
+          const command = text.slice(at, at + intro.length + 1)
+          const kind = command.at(-1)
+          if ((kind === 'h' || kind === 'l') && command.slice(0, -1) === intro) {
+            if (intro !== CURSOR_VISIBILITY || !boundary.atBoundary()) observe(command, kind)
+            else if (!keep(kind)) {
+              out += text.slice(from, at)
+              from = at + command.length
+            }
+            at += command.length
+            continue
+          }
+          if (intro.startsWith(command)) {
+            prefix = command
+            break
+          }
+        }
+        boundary.read(code)
+        at++
       }
+      out += text.slice(from, text.length - prefix.length)
       if (out) send(out)
+      releaseWhenSafe()
     },
     end() {
-      if (!held) return
-      timers.clear(timer)
-      release()
+      const releasePending = pending !== 'idle' && !prefix && boundary.atBoundary()
+      cancel()
+      if (releasePending) release()
+      if (prefix) send(prefix)
+      prefix = ''
     }
   }
 }
