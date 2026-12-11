@@ -8,6 +8,7 @@ import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useWorktreePreparationStore } from '@src/renderer/src/stores/worktree-preparation'
 import { session, snapshot, ticket } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 
@@ -387,5 +388,25 @@ describe('Zustand im Reiter (worktree-management/24)', () => {
   it('fehlt mit fremder Sperre: „fehlt · fremd gesperrt“', async () => {
     const { wrapper } = await list({ worktrees: [{ ...old, state: { kind: 'missing' }, lockedByOther: true }] })
     expect(wrapper.get('.worktree-item .state').text()).toBe('fehlt · fremd gesperrt')
+  })
+})
+
+describe('„nicht vorbereitet“ im Reiter und „Vorbereiten“ im Menü ⋯ (worktree-management/20)', () => {
+  it('der Zustand steht am Eintrag; „Vorbereiten“ öffnet den Dialog für diesen Worktree', async () => {
+    const unprepared = { ...old, unprepared: true as const }
+    const { wrapper, api } = await list({ worktrees: [unprepared] })
+    expect(wrapper.get(`[data-path="${old.path}"]`).text()).toContain('sauber · nicht vorbereitet')
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('contextmenu')
+    const prepare = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Vorbereiten')!
+    expect(prepare.attributes('aria-disabled')).toBeUndefined()
+    api.git.prepareWorktree.mockReturnValue(new Promise(() => {}))
+    await prepare.trigger('click')
+    expect(useWorktreePreparationStore().preparing?.path).toBe(old.path)
+  })
+
+  it('vorbereitet: kein „Vorbereiten“', async () => {
+    const { wrapper } = await list({ worktrees: [old] })
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('contextmenu')
+    expect(wrapper.findAll('[role="menuitem"]').map((one) => one.text())).not.toContain('Vorbereiten')
   })
 })
