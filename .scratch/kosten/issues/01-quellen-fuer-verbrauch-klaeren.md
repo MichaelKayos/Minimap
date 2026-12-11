@@ -16,7 +16,7 @@ description: "Welche Quellen melden Tokens und Kosten einer Session, und woran l
 - [ ] `costUSD`: Wo steht das Feld, in welchen Versionen, und ist es ein echter Betrag oder nur Text in einem Werkzeug-Ergebnis? Bei der Sichtung kam es in 141 Transkripten vor, ohne dass klar ist, wo.
 - [ ] Der Schlüssel für die Doppelzählung ist geklärt: `message.id` je Antwort, auch über *Fortsetzen* (`--resume`, `--continue`) und kopierte Verläufe hinweg. Außerdem: Was bedeutet `usage.iterations`?
 - [ ] Geklärt ist, ob der Verbrauch von Subagenten auch im Transkript der Session steht (dann würde er doppelt gezählt) oder nur in `subagents/`.
-- [ ] Geklärt ist, wann Claude Code Transkripte löscht (`cleanupPeriodDays`) und wo Sessions aus Git-Worktrees liegen (vgl. `integrationen/06`).
+- [ ] Geklärt ist, wann Claude Code Transkripte löscht (`cleanupPeriodDays`) und wo Sessions aus Git-Worktrees liegen (vgl. `worktree-management/01`, früher `integrationen/06`).
 - [ ] Die Antwort steht unter `## Answer` und in `research/verbrauch-quellen.md`. Die Tickets 02, 03 und 05 sind danach angepasst.
 
 ## Comments

@@ -2,6 +2,8 @@
 
 Erzeugt von `scripts/scratch-migration/mapping.mjs` vor dem Verschieben (`move.mjs`) und Umschreiben (`rewrite.mjs`); die Skripte lassen sich danach nicht erneut ausführen. Zwei Zeilen „Blocked by“ sind danach von Hand berichtigt (`technik/13`, `technik/19`).
 
+**Nachtrag 2026-12-11:** Der Bereich `integrationen` heißt jetzt `git` (`.scratch/git/`), Feature im Epic „Integrations“. Die Tabellen unten und die TSV-Dateien zeigen den Stand der Umstellung und bleiben so; `integrationen/NN` ist heute `git/NN`.
+
 | Bereich | Tickets | offen | davon Blocker in anderem Bereich |
 |---|---|---|---|
 | `sessions` | 39 | 4 | 7 |
