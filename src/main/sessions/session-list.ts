@@ -71,10 +71,7 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
       return read()
     },
     beganSince(when: number): boolean {
-      return (
-        (pending?.version === version && pending.startedAt >= when) ||
-        (cached?.version === version && cached.startedAt >= when)
-      )
+      return [pending, cached].some((entry) => entry?.version === version && entry.startedAt >= when)
     }
   }
 }
