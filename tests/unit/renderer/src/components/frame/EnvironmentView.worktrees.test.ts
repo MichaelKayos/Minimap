@@ -214,6 +214,21 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(wrapper.get('.raster .new-card .new-terminal').attributes('disabled')).toBeDefined()
   })
 
+  it('„Aufräumen“ im Kopf fehlt, solange ein Terminal im Worktree offen ist (worktree-management/22)', async () => {
+    const { wrapper, api, open } = await view()
+    const merged: WorktreeView = { ...board, path: '/projekte/demo.worktrees/fertig', state: { kind: 'merged' } }
+    api.emit('git.worktrees', [board, merged])
+    await open(merged.path)
+    const buttons = () => wrapper.findAll('.worktree-top .list-buttons button').map((button) => button.text())
+    expect(buttons()).toContain('Aufräumen')
+    await wrapper
+      .findAll('.worktree-top .list-buttons button')
+      .find((one) => one.text() === 'Im Terminal öffnen')!
+      .trigger('click')
+    await open(merged.path)
+    expect(buttons()).not.toContain('Aufräumen')
+  })
+
   it('der Pfad „Alle Sessions › Name“ im Kopf führt über „Alle Sessions“ zurück ins ganze Raster (worktree-management/22)', async () => {
     const { wrapper, open, visibleTiles } = await view()
     await open(board.path)

@@ -64,6 +64,19 @@ export function keptShellsOf(shells: Shells, runtimes: Runtimes, owner: Page): S
     })
 }
 
+/**
+ * Die Startordner aller Shells, die noch nicht beendet sind, aus allen
+ * Fenstern: offene, endende und die beim Neuladen gehaltenen. Für das
+ * Aufräumen eines Worktrees (worktree-management/22): Solange eine darin
+ * steht, läuft er.
+ */
+export function shellFoldersOf(shells: Shells, runtimes: Runtimes): string[] {
+  return Object.entries(shells).flatMap(([pty, { exited }]) => {
+    const folder = runtimes.get(Number(pty))?.shellInfo?.folder
+    return exited === undefined && folder !== undefined ? [folder] : []
+  })
+}
+
 /** Was `shellsOf` über eine offene Shell des Fensters weiß; eine unbekannte oder endende hat nichts. */
 export function openShellInfo(shells: Shells, runtimes: Runtimes, owner: Page, shellId: string): Runtime['shellInfo'] {
   const pty = Object.keys(shells)

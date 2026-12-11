@@ -85,7 +85,11 @@ export function ownerParts(
   return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
 }
 
-/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */
-export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
-  return cleanUpOffered(worktree.state, running.length)
+/**
+ * „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine
+ * Session läuft darin (`cleanUpOffered`); auch kein Terminal ist darin offen
+ * (`openShells`, worktree-management/22).
+ */
+export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[], openShells = 0): boolean {
+  return cleanUpOffered(worktree.state, running.length + openShells)
 }

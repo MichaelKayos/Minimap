@@ -305,6 +305,23 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
   })
 
+  it('ist ein Terminal darin offen, gesperrt und ohne Knopf; ein beendetes zählt nicht (worktree-management/22)', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    useShellsStore().$patch({
+      shells: [{ id: 't1', state: 'ended', connected: true, folder: done.path }]
+    })
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
+    useShellsStore().$patch({
+      shells: [{ id: 't2', state: 'open', connected: false, worktree: done.path }]
+    })
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+  })
+
   it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {
     const gone = worktree('weg', 4, { kind: 'missing' })
     const { wrapper } = await list({ worktrees: [gone] })

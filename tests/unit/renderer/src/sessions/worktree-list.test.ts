@@ -128,6 +128,10 @@ describe('Aufräumen anbieten (Q17)', () => {
     expect(cleanable({ state: { kind: 'merged' } }, [session({ status: 'running' })])).toBe(false)
   })
 
+  it('nicht, solange ein Terminal darin offen ist (worktree-management/22)', () => {
+    expect(cleanable({ state: { kind: 'merged' } }, [], 1)).toBe(false)
+  })
+
   it('nicht, solange er nicht zusammengeführt ist', () => {
     expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
     expect(cleanable({ state: null }, [])).toBe(false)

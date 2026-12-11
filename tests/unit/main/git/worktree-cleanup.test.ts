@@ -5,7 +5,8 @@ import {
   cleanUpWorktree,
   removeEntries,
   removeEntriesPreview,
-  sessionRunningIn
+  sessionRunningIn,
+  shellOpenIn
 } from '@src/main/git/worktree-cleanup'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
@@ -404,5 +405,16 @@ describe('Läuft eine Session im Worktree? (Q17)', () => {
     const sources = activity('/anderswo')
     sources.terminals.isStartingIn.mockReturnValue(true)
     expect(await sessionRunningIn('/repo', sources, 'posix')('/repo.worktrees/a')).toBe(true)
+  })
+})
+
+describe('Ist eine Shell im Worktree offen? (worktree-management/22)', () => {
+  const terminals = (...folders: string[]) => ({ terminals: { shellFolders: () => folders } })
+
+  it('im Ordner des Worktrees oder darunter, in jeder Schreibweise; nicht daneben', () => {
+    const open = shellOpenIn(terminals('C:/repo.worktrees/a/src', 'C:\\repo'), 'win32')
+    expect(open('c:\\Repo.worktrees\\A')).toBe(true)
+    expect(open('C:\\repo.worktrees\\b')).toBe(false)
+    expect(shellOpenIn(terminals('/repo.worktrees/ab'), 'posix')('/repo.worktrees/a')).toBe(false)
   })
 })

@@ -52,7 +52,11 @@ const offerCleanUp = computed(
   () =>
     store.offers.cleanUp &&
     !!worktree.value &&
-    cleanable(worktree.value, sessionsIn(sessions.inRaster, worktree.value.path))
+    cleanable(
+      worktree.value,
+      sessionsIn(sessions.inRaster, worktree.value.path),
+      store.openShellsIn(worktree.value.path)
+    )
 )
 const folder = computed(() => props.path ?? props.environmentPath)
 

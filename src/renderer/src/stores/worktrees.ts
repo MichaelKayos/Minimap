@@ -13,6 +13,8 @@ import { currentLanguage, m } from '../composables/use-i18n'
 import type { SessionLink } from '../sessions/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../errors/report-error'
+import { pathPlatformFor } from '../../../shared/path-containment'
+import { shellsIn } from '../sessions/worktree-list'
 import {
   NEW_WORKTREE,
   NO_WORKTREE,
@@ -119,6 +121,18 @@ export const useWorktreesStore = defineStore('worktrees', () => {
    */
   function openShell(path: string | null): void {
     useShellsStore().openNew(path === null ? undefined : { worktree: path })
+  }
+
+  /**
+   * Wie viele offene Terminals im Worktree `path` stehen (worktree-management/22):
+   * Solange eines offen ist, gibt es kein „Aufräumen“, wie bei einer laufenden Session.
+   */
+  function openShellsIn(path: string): number {
+    const open = useShellsStore().shells.filter(({ state }) => state === 'open')
+    const roots = worktrees.value.map((one) => one.path)
+    const inside = new Set(shellsIn(open, path, roots, pathPlatformFor(api.host.id)))
+    // Eine Shell aus „Im Terminal öffnen“ gehört zu ihrem Worktree, wie Git ihn nennt, auch bevor ihr Ordner kommt.
+    return open.filter((shell) => shell.worktree === path || inside.has(shell)).length
   }
 
   /**
@@ -386,6 +400,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     openFolder,
     copyPath,
     openShell,
+    openShellsIn,
     merging,
     merge,
     closeMerge,
