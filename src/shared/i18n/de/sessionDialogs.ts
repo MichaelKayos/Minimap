@@ -16,7 +16,7 @@ export const sessionDialogs = {
       existing: 'Vorhanden',
       base: 'Basis',
       branch: 'Branch',
-      dirty: 'Ungespeicherte Änderungen bleiben im Hauptordner',
+      dirty: 'Offene Änderungen bleiben im Hauptordner',
       /** Warum sich keiner wählen lässt, als Wort. */
       unavailable: {
         'no-git': 'Kein Git',

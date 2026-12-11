@@ -4,7 +4,7 @@
     { "name": "zusammengeführt, keine läuft", "state": { "kind": "merged" }, "running": 0, "expected": true },
     { "name": "zusammengeführt, aber eine Session läuft", "state": { "kind": "merged" }, "running": 1, "expected": false },
     { "name": "sauber, aber nie voraus: kein Angebot", "state": { "kind": "clean" }, "running": 0, "expected": false },
-    { "name": "ungespeicherte Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
+    { "name": "offene Änderungen", "state": { "kind": "dirty" }, "running": 0, "expected": false },
     { "name": "Commits voraus", "state": { "kind": "ahead", "commits": 2 }, "running": 0, "expected": false },
     { "name": "fehlt: dafür gibt es „Eintrag entfernen …“", "state": { "kind": "missing" }, "running": 0, "expected": false },
     { "name": "Zustand unbekannt", "state": null, "running": 0, "expected": false },
@@ -17,7 +17,7 @@
       "expected": null
     },
     {
-      "name": "inzwischen ungespeicherte Änderungen",
+      "name": "inzwischen offene Änderungen",
       "facts": { "state": { "kind": "dirty" }, "locked": true, "own": true, "running": false, "mergedIntoMain": true },
       "expected": "changed"
     },

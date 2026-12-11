@@ -84,7 +84,7 @@ export interface GitCli {
    * Entsperren verweigerte (worktree-management/11); so bleibt alles, wie es war.
    */
   lockWorktree(repo: string, path: string): Promise<GitRun>
-  /** `git worktree remove -- <path>`, ohne `--force`: Git verweigert es bei ungespeicherter Arbeit und Sperre. */
+  /** `git worktree remove -- <path>`, ohne `--force`: Git verweigert es bei offenen Änderungen und Sperre. */
   removeWorktree(repo: string, path: string): Promise<GitRun>
   /**
    * `git worktree remove --force -- <path>` (worktree-management/17, Q42): nur

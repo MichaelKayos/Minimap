@@ -12,7 +12,7 @@ import { worktreeName, type WorktreeView } from '../../../../shared/git/worktree
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
-import { worktreeStateWord } from '../../sessions/worktree-facts'
+import { worktreeStateText } from '../../sessions/worktree-facts'
 import { ownerParts, sessionPreview } from '../../sessions/worktree-list'
 import AppIcon from '../ui/AppIcon.vue'
 
@@ -28,6 +28,8 @@ const props = defineProps<{
   current: boolean
   /** Der Knopf „Aufräumen“ steht da (Q17, worktree-management/11). */
   offerCleanUp: boolean
+  /** Sein Ticket ist im Board geschlossen (worktree-management/24, Q17). */
+  ticketDone?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -39,7 +41,7 @@ const emit = defineEmits<{
 const t = useMessages()
 
 const name = computed(() => worktreeName(props.worktree.path))
-const state = computed(() => worktreeStateWord(props.worktree.state))
+const state = computed(() => worktreeStateText(props.worktree, props.ticketDone))
 const owner = computed(() => ownerParts(props.worktree.owner, props.featureTitle))
 const ownerText = computed(() =>
   owner.value
