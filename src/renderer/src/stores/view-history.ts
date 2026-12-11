@@ -66,7 +66,7 @@ export const useViewHistoryStore = defineStore('viewHistory', () => {
     history.value = target.history
     restoring = pending
     let shown = false
-    let current = false
+    let current: boolean
     try {
       shown = await attached.show(target.view)
     } finally {
