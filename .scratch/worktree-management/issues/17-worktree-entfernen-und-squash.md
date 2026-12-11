@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 17: Worktree entfernen, auch wenn er nie „zusammengeführt“ wird
 
 **What to build:** Ein Worktree, der nie „zusammengeführt“ wird (Squash- oder Rebase-Merge, Merge nur auf dem Remote, keine Commits, aufgegebene Arbeit, fremd angelegt), lässt sich in Minimap entfernen, ohne committete Arbeit zu verlieren.
@@ -30,11 +34,15 @@ Nach gescheitertem Anlegen (Zeitüberschreitung, Fehler von `worktree add`) legt
 
 ## Abnahmekriterien
 
-- [ ] Ein Worktree im Zustand „sauber“ oder „n Commits voraus“ ohne laufende Session und ohne uncommittete Änderungen lässt sich über „Worktree entfernen …“ entfernen; der Branch bleibt und die Rückfrage nennt ihn.
-- [ ] Ein Worktree, dessen Inhalt per Squash in der Basis steckt, zeigt „zusammengeführt (Squash)“ und bietet Aufräumen an.
+- [x] Ein Worktree im Zustand „sauber“ oder „n Commits voraus“ ohne laufende Session und ohne uncommittete Änderungen lässt sich über „Worktree entfernen …“ entfernen; der Branch bleibt und die Rückfrage nennt ihn.
+- [x] Ein Worktree, dessen Inhalt per Squash in der Basis steckt, zeigt „zusammengeführt (Squash)“ und bietet Aufräumen an.
 - [ ] Nach gescheitertem Anlegen entsteht beim erneuten Versuch kein zweiter Worktree; der halbe erste lässt sich entfernen.
-- [ ] Git's Grund für ein Scheitern beim Anlegen und beim Entfernen ist im Schritt bzw. in der Rückfrage lesbar.
+- [x] Git's Grund für ein Scheitern beim Anlegen und beim Entfernen ist im Schritt bzw. in der Rückfrage lesbar.
 
 ## Comments
 
 - 2026-12-11, aus dem UX-Review der Worktree-Abläufe.
+
+**2026-12-11:** Gebaut in Welle 1, Prüfung am Ende (Commits `b6948eb9`..`3473c846` auf `feature/worktree-ux-17`). Neu im Port `GitCli`: `sameContent` (`diff --quiet --no-ext-diff --no-textconv <basis> <branch> -- <dateien>`) und `forceDeleteBranch` (`branch -D`, nur nach frisch bestätigtem Squash); beides in ADR 0016 unter „Umsetzung“. „Worktree entfernen …“ nutzt die vorhandenen Befehle (unlock, remove ohne `--force`, lock).
+Offen (Kriterium 3 nicht abgehakt): Ein halb angelegter Worktree, dessen Checkout abbrach, hat offene oder fehlende Dateien; `worktree remove` ohne `--force` verweigert ihn dann („contains modified or untracked files“, mit git 2.48.1 nachgestellt). Minimap zeigt den Grund mit Git's Zeile, entfernt ihn aber nicht; ohne `--force` (ADR 0016) bleibt nur der Weg von Hand. Entscheidung nötig. Kein zweiter Worktree entsteht in jedem Fall: „Erneut versuchen“ ist dort durch „Entfernen“ und „Erneut anlegen“ ersetzt. Nach „Entfernen“ bleibt der Branch, ein neues Anlegen bekommt daher einen Namen mit `-2`.
+Prüfungen: `check:fast` grün bis auf Zeitlimits unter Last (`setup.test.ts`, `workflow.test.ts`, `ProjectSetup.test.ts`, `branch-watch.test.ts`, `MainPages.test.ts`), alle allein grün; `quality:change -- --base feature/worktree-ux` ohne Befund; ESLint der geänderten Dateien ohne Fehler; E2E-Fall Squash in `25-worktree-aufraeumen.e2e.mjs` ergänzt, nicht ausgeführt.
