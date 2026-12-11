@@ -376,6 +376,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function openSessionAt(target: DropTarget, sessionId: SessionId): void {
     const session = openable(sessionId)
     if (!session || !view.layout) return
+    if (view.arrangement?.fixed) {
+      void view.placeFixed({ content: contentFor(session), label: titleOf(session), target })
+      return
+    }
     const existing = view.paneOfSession(sessionId)
     if (existing !== undefined) return view.activate(existing)
     view.splitAt(target, contentFor(session))
@@ -390,13 +394,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
   function openSessionInto(pane: PaneId, sessionId: SessionId): void {
     const session = openable(sessionId)
-    if (!session || view.contentOf(pane) !== undefined) return
-    const existing = view.paneOfSession(sessionId)
-    if (existing !== undefined) return view.activate(existing)
-    void view.navigate([
-      { type: 'replace', pane, content: contentFor(session) },
-      { type: 'activate', pane }
-    ])
+    if (session) view.fillPane(pane, contentFor(session))
   }
 
   /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */

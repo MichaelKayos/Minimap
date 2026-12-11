@@ -230,6 +230,11 @@ export const environment = {
     emptyFacts: 'Session oder Datei wählen',
     emptyQuestion: 'Was soll hier stehen?',
     chooseSession: 'Session oder Terminal wählen',
+    chooseOnlySession: 'Session wählen',
+    chooseTerminal: 'Terminal wählen',
+    fill: 'Platz füllen',
+    clear: 'Platz leeren',
+    free: 'Als freie Anordnung weiterarbeiten',
     newSession: 'Neue Session',
     chooseFile: 'Datei wählen',
     starting: 'Neue Session startet …',
@@ -249,6 +254,18 @@ export const environment = {
     maximize: 'Vergrößern',
     restore: 'Anordnung wiederherstellen',
     handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
+  },
+  capacity: {
+    full: 'Workspace ist voll',
+    scarce: 'Zu wenig freie Felder',
+    occupied: (used: number, total: number) => `${used} von ${total} Feldern belegt`,
+    replace: 'Ein Feld ersetzen',
+    keep: 'Feste Aufteilung beibehalten',
+    add: (count: number) => (count === 1 ? 'Feld hinzufügen' : `${count} Felder hinzufügen`),
+    expand: 'Feste Aufteilung aufheben',
+    field: 'Feld',
+    choose: 'Feld wählen',
+    namedField: (index: number, title: string) => `Feld ${index} · ${title}`
   },
   /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
   shell: {

@@ -50,7 +50,7 @@ import { useSessionMenuStore } from '../../stores/session-menu'
 import { useDragStore } from '../../stores/drag'
 import { useDrawerStore } from '../../stores/drawer'
 import { useViewStore } from '../../stores/view'
-import { startSessionDrag } from '../../explorer/file-drag'
+import { startSessionDrag, startShellDrag } from '../../explorer/file-drag'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useTreeLinkDrag } from '../../composables/use-tree-link-drag'
 import { linkableRow } from '../../sessions/session-tree-link'
@@ -208,7 +208,7 @@ function shellLabel(node: ShellNode): string {
 /** Eine Session, die in keinem Feld steht und sich öffnen lässt, kann man an den Rand eines Feldes ziehen. */
 function draggableSession(row: TreeRow): boolean {
   const session = sessionOf(row.node)
-  if (!session || inField(session) || !mainView.layout) return false
+  if (!session || (inField(session) && !mainView.arrangement?.fixed) || !mainView.layout) return false
   return canOpen(session) || terminals.openIds.includes(session.id)
 }
 
@@ -217,9 +217,19 @@ const linkableSession = (row: TreeRow): boolean => linkableRow(row) && !inFieldR
 
 /** Nur Sessions tragen das Attribut; Überschriften nicht. Ziehbar an den Rand eines Feldes oder zum Verknüpfen. */
 const draggableRow = (row: TreeRow): boolean | undefined =>
-  sessionOf(row.node) ? draggableSession(row) || linkableSession(row) : undefined
+  shellOf(row.node)
+    ? !!mainView.arrangement?.fixed
+    : sessionOf(row.node)
+      ? draggableSession(row) || linkableSession(row)
+      : undefined
 
 function dragStarted(row: TreeRow, event: DragEvent): void {
+  const shell = shellOf(row.node)
+  if (shell && mainView.arrangement?.fixed && event.dataTransfer) {
+    startShellDrag(event.dataTransfer, shell.shell.id)
+    drag.treeSessionDragStarted()
+    return
+  }
   const session = sessionOf(row.node)
   if (!session || !event.dataTransfer) return event.preventDefault()
   const toEdge = draggableSession(row)

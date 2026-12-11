@@ -27,7 +27,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
 
   return computed(() => {
     const id = pane()
-    if (id === undefined || !view.isSplit) return {}
+    if (id === undefined || !view.isSplit || view.layout?.fixed) return {}
     return {
       draggable: 'true',
       role: 'group',

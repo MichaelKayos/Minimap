@@ -25,6 +25,7 @@ import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
+const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 
 const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
@@ -156,6 +157,11 @@ function typeAhead(event: KeyboardEvent): void {
     />
     <EmptyPane v-else :pane="pane.id" :class="{ current }" />
     <PaneDropZones v-if="drag.zonesShown && drag.draggedPane !== pane.id" :pane="pane.id" />
+    <EmptyDropZone
+      v-if="drag.centerShown && !pane.content && !pane.locked"
+      :pane="pane.id"
+      :fixed="!!mainView.arrangement?.fixed"
+    />
   </section>
 </template>
 

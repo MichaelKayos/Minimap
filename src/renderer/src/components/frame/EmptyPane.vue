@@ -30,14 +30,14 @@ const starting = computed(() => newSessions.startingPanes.has(props.pane))
 const handle = usePaneHandle(() => props.pane)
 const active = computed(() => mainView.isSplit && mainView.activePane === props.pane)
 
-function chooseSession(): void {
+function chooseSession(kind?: 'session' | 'shell'): void {
   mainView.activate(props.pane)
-  drag.openPicker(props.pane, 'into')
+  drag.openPicker(props.pane, 'into', kind)
 }
 
 function chooseFile(): void {
   mainView.activate(props.pane)
-  dialogs.openSearch()
+  dialogs.openSearchIn(props.pane, mainView.restorations)
 }
 </script>
 
@@ -55,8 +55,20 @@ function chooseFile(): void {
       <template v-else>
         <p class="question">{{ t.environment.pane.emptyQuestion }}</p>
         <div class="choices">
-          <button type="button" class="button choose-session" @click="chooseSession">
-            {{ t.environment.pane.chooseSession }}
+          <button
+            type="button"
+            class="button choose-session"
+            @click="chooseSession(mainView.layout?.fixed ? 'session' : undefined)"
+          >
+            {{ mainView.layout?.fixed ? t.environment.pane.chooseOnlySession : t.environment.pane.chooseSession }}
+          </button>
+          <button
+            v-if="mainView.layout?.fixed"
+            type="button"
+            class="button choose-terminal"
+            @click="chooseSession('shell')"
+          >
+            {{ t.environment.pane.chooseTerminal }}
           </button>
           <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
             {{ t.environment.pane.newSession }}
