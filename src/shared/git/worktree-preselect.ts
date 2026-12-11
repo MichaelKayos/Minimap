@@ -6,7 +6,8 @@
  * Worktree schon eine Session, fragt Minimap zuerst. Reine Funktionen; Fälle
  * in `fixtures/git/worktree-preselect.json`.
  */
-import { isLiveSession } from '../workflow/board'
+import { isClosed, isLiveSession } from '../workflow/board'
+import type { Ticket } from '../workflow/model'
 import { sessionStatuses, type Session } from '../session'
 import { slugOf } from './new-worktree'
 import type { WorktreeOwner, WorktreeView } from './worktrees'
@@ -34,6 +35,21 @@ function ownsTicket(owner: WorktreeOwner, ticket: { feature: string; number: str
 
 function ownsFeature(owner: WorktreeOwner, feature: string): boolean {
   return owner.kind === 'feature' && sameFeature(owner.feature, feature)
+}
+
+/**
+ * Ist das Ticket, dem der Worktree gehört, im Board geschlossen
+ * (worktree-management/24, Q17)? Das Board zeigt schon die Fassung aus dem
+ * Worktree (worktree-management/12). Dieselbe Zuordnung wie die Vorauswahl
+ * (`ownsTicket`): das Feature über seinen Slug, die Nummer als Zahl („4“ ist
+ * „04“); archiviert zählt nicht. Ohne Ticket als Besitzer nie.
+ */
+export function ticketDone(
+  owner: WorktreeOwner,
+  tickets: readonly Pick<Ticket, 'feature' | 'number' | 'status'>[]
+): boolean {
+  const own = tickets.find((ticket) => ownsTicket(owner, ticket))
+  return !!own && isClosed(own)
 }
 
 /** Fehlt der Ordner oder ist er zusammengeführt (auch mit Squash), steht ein Worktree nicht zur Wahl. */

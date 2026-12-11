@@ -8,7 +8,7 @@ import { worktreeName, type WorktreeState, type WorktreeView } from '../../../sh
 import type { Session } from '../../../shared/session'
 import type { Ticket } from '../../../shared/workflow/model'
 import { m } from '../composables/use-i18n'
-import { ticketDone } from './worktree-list'
+import { ticketDone } from '../../../shared/git/worktree-preselect'
 
 /** Der Zustand als Wort; leer, solange er nicht feststeht. */
 export function worktreeStateWord(state: WorktreeState | null | undefined): string {

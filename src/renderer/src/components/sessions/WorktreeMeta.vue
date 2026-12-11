@@ -8,7 +8,8 @@ import { computed } from 'vue'
 import type { WorktreeView } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
 import { worktreeStateText } from '../../sessions/worktree-facts'
-import { ownerParts, ticketDone } from '../../sessions/worktree-list'
+import { ticketDone } from '../../../../shared/git/worktree-preselect'
+import { ownerParts } from '../../sessions/worktree-list'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 
 const props = defineProps<{
