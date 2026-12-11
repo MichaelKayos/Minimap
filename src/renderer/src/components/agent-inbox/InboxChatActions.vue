@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { Delivery } from '../../../../shared/agent-inbox/delivery'
 import type { ChangeChat } from '../../../../shared/agent-inbox/chat-writes'
 import type { InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
@@ -52,18 +53,22 @@ function rename(): void {
   renaming.value = true
 }
 
+function pendingForChat(rows: readonly Delivery[], id: string): number {
+  return rows.filter(({ threadId, status }) => threadId === id && !['completed', 'canceled'].includes(status)).length
+}
+
+function openQuestionCount(): number {
+  return store.rows.find(({ thread }) => thread.id === props.thread.id)?.questions ?? 0
+}
+
 async function archive(): Promise<void> {
   opened.value = false
   const saved = await writes.deliveries()
-  const questions = store.rows.find(({ thread }) => thread.id === props.thread.id)?.questions ?? 0
-  const pending =
-    saved?.deliveries.filter(
-      (item) => item.threadId === props.thread.id && !['completed', 'canceled'].includes(item.status)
-    )?.length ?? 0
+  const pending = pendingForChat(saved?.deliveries ?? [], props.thread.id)
   const confirmed = await dialogs.confirm({
     title: words.value.archiveTitle,
     action: words.value.archiveAction,
-    body: words.value.archiveOpen(questions, pending),
+    body: words.value.archiveOpen(openQuestionCount(), pending),
     name: 'chat-archive-question'
   })
   if (confirmed) await change({ kind: 'archive' })

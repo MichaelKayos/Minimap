@@ -43,17 +43,18 @@ async function send(): Promise<void> {
     return
   }
   emit('created', result.id)
-  if (
-    first &&
-    (await writes.ignoreOffered()) &&
-    (await dialogs.confirm({
-      title: words.value.ignoreTitle,
-      action: words.value.ignoreAction,
-      body: words.value.ignoreBody,
-      name: 'chat-ignore-question'
-    }))
-  )
-    await writes.ignore()
+  await offerIgnore(first)
+}
+
+async function offerIgnore(first: boolean): Promise<void> {
+  if (!first || !(await writes.ignoreOffered())) return
+  const confirmed = await dialogs.confirm({
+    title: words.value.ignoreTitle,
+    action: words.value.ignoreAction,
+    body: words.value.ignoreBody,
+    name: 'chat-ignore-question'
+  })
+  if (confirmed) await writes.ignore()
 }
 </script>
 

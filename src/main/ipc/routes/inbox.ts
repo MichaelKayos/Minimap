@@ -1,4 +1,5 @@
-import { inbox } from '../../../shared/contract/inbox'
+import { inbox, type InboxTranscriptResult } from '../../../shared/contract/inbox'
+import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import type { Sessions } from '../../sessions'
 import {
   answerInboxQuestion,
@@ -13,7 +14,7 @@ import {
   type InboxThreadWriter
 } from '../../agent-inbox'
 import { safeParse } from 'valibot'
-import { chatDraftSchema } from '../../../shared/agent-inbox/chat-writes'
+import { chatDraftSchema, type ChatDraft, type IgnoreChatResult } from '../../../shared/agent-inbox/chat-writes'
 import { isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
 import type { DeliveryCommandResult } from '../../../shared/agent-inbox/delivery'
@@ -24,6 +25,29 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Page } from '../../ports/page'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
+
+function draftKey(root: AbsolutePath, threadId: string): string {
+  return JSON.stringify([root, threadId])
+}
+
+function readDraft(data: AppData, key: string): ChatDraft | null {
+  try {
+    const drafts = data.read(APP_FILES.inboxDrafts)
+    const parsed = safeParse(chatDraftSchema, isRecord(drafts) ? drafts[key] : undefined)
+    return parsed.success ? parsed.output : null
+  } catch {
+    return null
+  }
+}
+
+function writeDraft(data: AppData, key: string, draft: ChatDraft | null): IgnoreChatResult {
+  try {
+    data.setKey(APP_FILES.inboxDrafts, key, draft ?? undefined)
+    return { ok: true }
+  } catch {
+    return { reason: 'failed' }
+  }
+}
 
 export function routeInbox(
   router: AppRouter,
@@ -51,6 +75,28 @@ export function routeInbox(
     return environment.path
   }
 
+  function sameEnvironment(sender: Page, root: AbsolutePath): boolean {
+    return !sender.isDestroyed() && rootOf(sender) === root
+  }
+
+  async function ownsTranscript(root: AbsolutePath | undefined, id: SessionId): Promise<boolean> {
+    return root !== undefined && Boolean(await delivery?.ownsSession(root, id))
+  }
+
+  async function readTranscript(
+    sender: Page,
+    root: AbsolutePath | undefined,
+    id: SessionId,
+    historyOf: Sessions['sessionHistory']
+  ): Promise<InboxTranscriptResult> {
+    if (!root || !sameEnvironment(sender, root)) return { reason: 'missing' }
+    try {
+      return { ok: true, history: await historyOf(id) }
+    } catch {
+      return { reason: 'unavailable' }
+    }
+  }
+
   return router.area(inbox, {
     openProfile: ({ id }, sender) => {
       const root = rootOf(sender)
@@ -73,15 +119,10 @@ export function routeInbox(
       const root = followDelivery(sender)
       return root && delivery ? delivery.read(root) : emptyDeliverySnapshot
     },
-    transcript: async (id, sender) => {
+    transcript: async (id, sender): Promise<InboxTranscriptResult> => {
       const root = followDelivery(sender)
-      if (!root || !readHistory || !(await delivery?.ownsSession(root, id))) return { reason: 'missing' as const }
-      if (sender.isDestroyed() || rootOf(sender) !== root) return { reason: 'missing' as const }
-      try {
-        return { ok: true as const, history: await readHistory(id) }
-      } catch {
-        return { reason: 'unavailable' as const }
-      }
+      if (!readHistory || !(await ownsTranscript(root, id))) return { reason: 'missing' }
+      return readTranscript(sender, root, id, readHistory)
     },
     deliveryProvider: (_input, sender) => {
       const root = followDelivery(sender)
@@ -121,17 +162,7 @@ export function routeInbox(
     },
     chatDraft: ({ threadId }, sender) => {
       const root = rootOf(sender)
-      if (!root || !appData) return null
-      try {
-        const drafts = appData.read(APP_FILES.inboxDrafts)
-        const parsed = safeParse(
-          chatDraftSchema,
-          isRecord(drafts) ? drafts[JSON.stringify([root, threadId])] : undefined
-        )
-        return parsed.success ? parsed.output : null
-      } catch {
-        return null
-      }
+      return root && appData ? readDraft(appData, draftKey(root, threadId)) : null
     },
     answerQuestion: async (input, sender) => {
       const root = rootOf(sender)
@@ -143,13 +174,7 @@ export function routeInbox(
     },
     saveChatDraft: ({ threadId, draft }, sender) => {
       const root = rootOf(sender)
-      if (!root || !appData) return { reason: 'unavailable' as const }
-      try {
-        appData.setKey(APP_FILES.inboxDrafts, JSON.stringify([root, threadId]), draft ?? undefined)
-        return { ok: true as const }
-      } catch {
-        return { reason: 'failed' as const }
-      }
+      return root && appData ? writeDraft(appData, draftKey(root, threadId), draft) : { reason: 'unavailable' as const }
     }
   })
 }

@@ -53,10 +53,15 @@ async function open(): Promise<void> {
   }
 }
 
+function focusIndex(key: string, current: number, count: number): number {
+  if (key === 'ArrowDown') return current + 1
+  return current < 0 ? count - 1 : current - 1
+}
+
 function move(event: KeyboardEvent): void {
   const buttons = Array.from(options.value?.querySelectorAll('button') ?? [])
   const at = buttons.findIndex((button) => button === event.target)
-  const next = event.key === 'ArrowDown' ? at + 1 : at < 0 ? buttons.length - 1 : at - 1
+  const next = focusIndex(event.key, at, buttons.length)
   if (next < 0) search.value?.focus()
   else buttons[Math.min(next, buttons.length - 1)]?.focus()
 }
