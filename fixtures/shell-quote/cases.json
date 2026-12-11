@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für quotePath() aus src/shared/terminal/shell-quote.ts (terminal/59): ein absoluter Pfad in der Schreibweise der Shell, die die App für die Shell startete (Name wie in der Kopfzeile, ohne .exe). Geprüft am 2026-12-11 mit powershell.exe 5.1 und cmd.exe unter Windows 11 sowie bash (Git Bash) über ein Programm, das seine Argumente ausgibt; fish nicht.",
+  "about": "Fälle für quotePath() aus src/shared/terminal/shell-quote.ts (terminal/59): ein absoluter Pfad in der Schreibweise der Shell, die die App für die Shell startete (Name wie in der Kopfzeile, ohne .exe). Geprüft am 2026-12-11 mit powershell.exe 5.1 und cmd.exe unter Windows 11 sowie bash (Git Bash) über ein Programm, das seine Argumente ausgibt; bei cmd.exe der Fall mit Nicht-ASCII nicht (die Eingabe über stdin scheiterte an der Codepage), fish nicht.",
   "cases": [
     {
       "shell": "pwsh",
