@@ -60,6 +60,10 @@ const kindClass = computed(() => [
   node.value.kind === 'session' && statusClass(node.value.session.status),
   { current: props.current, 'in-field': props.inField, 'entry-ended': ended.value, busy: !!props.busy }
 ])
+/** Der Baum ist eine Tab-Stelle: nur die aktive Zeile ist mit Tab erreichbar. */
+const tabindex = computed(() => (props.active ? 0 : -1))
+const ariaCurrent = computed(() => (props.current ? 'true' : undefined))
+const ariaBusy = computed(() => (props.busy ? 'true' : undefined))
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /**
  * Sessions zeigen immer ihren Punkt, Shells keinen. Eine Überschrift zeigt ihn nur eingeklappt,
@@ -103,14 +107,14 @@ function ticketClicked(event: MouseEvent): void {
     role="treeitem"
     class="row side-row"
     :class="kindClass"
-    :tabindex="active ? 0 : -1"
+    :tabindex="tabindex"
     :aria-level="row.depth + 1"
     :aria-setsize="row.siblings"
     :aria-posinset="row.position"
     :aria-expanded="row.expanded"
-    :aria-current="current ? 'true' : undefined"
+    :aria-current="ariaCurrent"
     :data-key="node.key"
-    :aria-busy="busy ? 'true' : undefined"
+    :aria-busy="ariaBusy"
     :style="{ '--depth': row.depth }"
   >
     <span class="chevron" aria-hidden="true">

@@ -4,7 +4,7 @@ import type { FolderList } from '../../../../shared/new-session'
 import { fuzzyMatches } from '../../explorer/fuzzy'
 import { useCombobox } from '../../composables/use-combobox'
 import { useMessages } from '../../composables/use-i18n'
-import { fieldText, hitsNote, listAria, SHOWN_FOLDER_HITS } from '../../search/folder-search-logic'
+import { fieldText, hitsHints, listAria, SHOWN_FOLDER_HITS, type HitsHint } from '../../search/folder-search-logic'
 import AppIcon from '../ui/AppIcon.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 
@@ -29,6 +29,13 @@ const { query, highlighted, listOpen, hits, pick, settle, fieldBinding } = useCo
 
 function label(path: string): string {
   return path || t.value.files.folderSearch.wholeEnvironment(props.environmentName)
+}
+
+const hints = computed(() => (props.list ? hitsHints(hits.value.length, props.list.truncated) : []))
+function hintText(kind: HitsHint['kind']): string {
+  const words = t.value.files.folderSearch
+  if (kind === 'noMatch') return words.noMatch
+  return kind === 'firstHits' ? words.firstHits(SHOWN_HITS) : words.tooManyFolders
 }
 
 const listAriaState = computed(() => listAria(listOpen.value, !!props.list, hits.value.length, highlighted.value))
@@ -65,14 +72,8 @@ defineExpose({ settle })
             <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="hitsNote(hits.length) === 'noMatch'" id="folder-search-hint" class="hint" role="status">
-          {{ t.files.folderSearch.noMatch }}
-        </p>
-        <p v-else-if="hitsNote(hits.length) === 'firstHits'" class="hint">
-          {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
-        </p>
-        <p v-if="list.truncated" class="hint">
-          {{ t.files.folderSearch.tooManyFolders }}
+        <p v-for="hint in hints" :id="hint.id" :key="hint.kind" class="hint" :role="hint.role">
+          {{ hintText(hint.kind) }}
         </p>
       </template>
     </div>

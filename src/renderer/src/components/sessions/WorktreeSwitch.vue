@@ -35,33 +35,42 @@ const pressed = computed(() => choice.value !== NO_WORKTREE)
 const name = computed(() => (pressed.value && choice.value !== NEW_WORKTREE ? worktreeName(choice.value) : undefined))
 /** Ohne Git: das Wort, warum es nicht geht; solange der Hauptprozess schweigt, nichts. */
 const unavailable = computed(() => (worktrees.support === 'none' ? words.value.unavailable['no-git'] : undefined))
+/** Ohne Namen das Wort: warum es nicht geht, sonst „Worktree“. */
+const word = computed(() => unavailable.value ?? words.value.label)
+/** Der volle Name, auch wenn er sichtbar gekürzt ist. */
+const ariaLabel = computed(() => (name.value ? words.value.switchNamed(name.value) : undefined))
+/** Gesperrt von außen oder ohne Worktrees (kein Git). */
+const off = computed(() => props.disabled || !worktrees.available)
+const checked = computed(() => worktrees.available && pressed.value)
+/** Ohne Worktrees kein gedrückter Zustand, nur das Wort. */
+const shownPressed = computed(() => (worktrees.available ? pressed.value : undefined))
 </script>
 
 <template>
-  <label v-if="checkbox" class="worktree-switch worktree-check" :class="{ disabled: disabled || !worktrees.available }">
+  <label v-if="checkbox" class="worktree-switch worktree-check" :class="{ disabled: off }">
     <input
       type="checkbox"
-      :checked="worktrees.available && pressed"
-      :aria-label="name ? words.switchNamed(name) : undefined"
-      :disabled="disabled || !worktrees.available"
+      :checked="checked"
+      :aria-label="ariaLabel"
+      :disabled="off"
       @change="worktrees.toggle(subject, worktreeDefault)"
     />
     <AppIcon name="branch" />
     <span v-if="name" class="switch-name truncate">{{ name }}</span>
-    <template v-else>{{ unavailable ?? words.label }}</template>
+    <template v-else>{{ word }}</template>
   </label>
   <button
     v-else
     type="button"
     class="button worktree-switch"
-    :aria-pressed="worktrees.available ? pressed : undefined"
-    :aria-label="name ? words.switchNamed(name) : undefined"
-    :disabled="disabled || !worktrees.available"
+    :aria-pressed="shownPressed"
+    :aria-label="ariaLabel"
+    :disabled="off"
     @click="worktrees.toggle(subject, worktreeDefault)"
   >
     <AppIcon name="branch" />
     <span v-if="name" class="switch-name truncate">{{ name }}</span>
-    <template v-else>{{ unavailable ?? words.label }}</template>
+    <template v-else>{{ word }}</template>
   </button>
 </template>
 

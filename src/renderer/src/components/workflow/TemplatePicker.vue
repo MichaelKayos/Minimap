@@ -49,6 +49,7 @@ import {
   withoutEdit,
   type TemplateChip
 } from '../../workflow/template-picker'
+import TemplatePreviewInfo from './TemplatePreviewInfo.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -179,11 +180,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
         </label>
       </fieldset>
       <div v-if="selected" class="preview">
-        <p v-if="file || move" class="preview-info">
-          <span v-if="file" class="path">{{ file }}</span>
-          <span v-if="file && move"> · </span>
-          <span v-if="move">{{ move }}</span>
-        </p>
+        <TemplatePreviewInfo :file="file" :move="move" />
         <div class="field prompt-field">
           <div class="prompt-head">
             <label class="caption" :for="ids.prompt">{{ words.prompt }}</label>
@@ -330,13 +327,6 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
   align-items: center;
   gap: 8px;
   min-height: 26px;
-}
-
-.preview-info {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
 }
 
 .prompt-field textarea {

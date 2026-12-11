@@ -17,7 +17,7 @@ import {
   type PermissionMode
 } from '../../../shared/new-session'
 
-interface Option<Value extends string> {
+export interface Option<Value extends string> {
   /** `''` heißt „Standard“: kein Schalter. */
   value: Value | ''
   label: string
@@ -27,7 +27,7 @@ interface Option<Value extends string> {
   warning?: string | undefined
 }
 
-interface NewSessionOptions {
+export interface NewSessionOptions {
   models: Option<Model>[]
   efforts: Option<Effort>[]
   permissionModes: Option<PermissionMode>[]

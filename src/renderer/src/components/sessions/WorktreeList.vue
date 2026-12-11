@@ -15,7 +15,7 @@ import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { cleanable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { cleanable, sessionsIn, worktreeListEmpty, worktreeSections } from '../../sessions/worktree-list'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
@@ -25,6 +25,7 @@ import { useWorktreesStore } from '../../stores/worktrees'
 import ContextMenu from '../ui/ContextMenu.vue'
 import SidebarSearch from '../ui/SidebarSearch.vue'
 import WorktreeItem from './WorktreeItem.vue'
+import WorktreeListEmpty from './WorktreeListEmpty.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
 
@@ -72,6 +73,7 @@ const visibleKeys = computed(() => [
   ...(showMain.value ? [MAIN] : []),
   ...groups.value.flatMap(({ worktrees }) => worktrees.map(({ path }) => path))
 ])
+const emptyState = computed(() => worktreeListEmpty(visibleKeys.value.length, !!wanted.value, store.worktrees.length))
 const mainSessions = computed(() => sessionsIn(sessions.sessions, null))
 const sessionsOf = (path: string): Session[] => sessionsIn(sessions.sessions, path)
 /** Was läuft, steht im Raster; beendete nicht. */
@@ -236,11 +238,7 @@ defineExpose({ focusList })
           :current="currentKey === MAIN"
           @open="open(MAIN)"
         />
-        <div v-if="!visibleKeys.length" class="empty">
-          <p role="status">{{ t.sidebar.worktreeList.noMatch(query.trim()) }}</p>
-          <button type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
-        </div>
-        <p v-else-if="!wanted && !store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
+        <WorktreeListEmpty :state="emptyState" :query="query.trim()" @clear="clearSearch" />
         <template v-for="group in groups" :key="group.id">
           <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
           <ul class="items" v-bind="group.aria">
@@ -274,6 +272,8 @@ defineExpose({ focusList })
   </div>
 </template>
 
+<style scoped src="./worktree-list-empty.css"></style>
+
 <style scoped>
 .worktree-list {
   display: flex;
@@ -295,18 +295,6 @@ defineExpose({ focusList })
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.empty {
-  margin: 0;
-  padding: 24px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.empty p {
-  margin: 0 0 8px;
-  overflow-wrap: anywhere;
 }
 
 .items {

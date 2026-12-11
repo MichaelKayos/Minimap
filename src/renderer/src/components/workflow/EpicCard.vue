@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import { attentionLine, type EpicCard } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
+import EpicAttention from './EpicAttention.vue'
 import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 
@@ -37,24 +38,7 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
         </span>
         <span v-if="card.listed && card.description" class="description">{{ card.description }}</span>
         <span v-else-if="!card.listed" class="description epic-note">{{ words.unlistedNote }}</span>
-        <span v-if="hasLine" class="epic-attention">
-          <span v-if="line.needsYou" class="grp">
-            <span class="chip status-needs-you">
-              <span class="dot status-dot" aria-hidden="true"></span>
-              <span class="status-word">{{ words.needsYou }}</span>
-            </span>
-            <span class="names">{{ line.needsYou.names.join(', ') }}</span>
-            <span v-if="line.needsYou.more" class="more">{{ words.more(line.needsYou.more) }}</span>
-          </span>
-          <span v-if="line.running" class="grp">
-            <span class="chip status-running">
-              <span class="dot status-dot" aria-hidden="true"></span>
-              <span class="status-word">{{ words.running }}</span>
-            </span>
-            <span class="names">{{ line.running.names.join(', ') }}</span>
-            <span v-if="line.running.more" class="more">{{ words.more(line.running.more) }}</span>
-          </span>
-        </span>
+        <EpicAttention v-if="hasLine" :line="line" />
       </span>
       <span class="progress">
         <span v-if="card.state === 'empty'" class="epic-state">{{ words.noFeatures }}</span>
@@ -178,39 +162,6 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   line-clamp: 1;
-}
-
-/* Wer im Epic dich braucht oder läuft: eine Zeile, höchstens zwei Namen je Gruppe. */
-.epic-attention {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  margin-top: 4px;
-  font-size: var(--text-s);
-}
-
-.grp {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.names {
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.more {
-  color: var(--muted);
 }
 
 /* Rechts: der Stand der Tickets. */

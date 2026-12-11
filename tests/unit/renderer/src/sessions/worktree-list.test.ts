@@ -5,6 +5,7 @@ import {
   ownerParts,
   sessionPreview,
   sessionsIn,
+  worktreeListEmpty,
   worktreeSections
 } from '@src/renderer/src/sessions/worktree-list'
 import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
@@ -152,5 +153,19 @@ describe('Terminals in der Ansicht eines Worktrees', () => {
 
   it('zeigt im Hauptordner die übrigen, auch ohne bekannten Ordner, aber keins aus einem Worktree darin', () => {
     expect(ids(null)).toEqual(['haupt', 'unterordner', 'unbekannt'])
+  })
+})
+
+describe('Leerer Zustand im Reiter „Worktrees“', () => {
+  it('meldet keine Treffer, solange nichts sichtbar ist', () => {
+    expect(worktreeListEmpty(0, true, 3)).toBe('noMatch')
+    expect(worktreeListEmpty(0, false, 0)).toBe('noMatch')
+  })
+  it('sagt ohne Suche und ohne Worktrees „keine Worktrees“', () => {
+    expect(worktreeListEmpty(1, false, 0)).toBe('none')
+  })
+  it('zeigt sonst keinen leeren Zustand', () => {
+    expect(worktreeListEmpty(1, true, 0)).toBeUndefined()
+    expect(worktreeListEmpty(2, false, 1)).toBeUndefined()
   })
 })

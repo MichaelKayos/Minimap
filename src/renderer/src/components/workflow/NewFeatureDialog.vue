@@ -66,6 +66,8 @@ const epic = ref<EpicChoice>(
   )
 )
 const epicInvalid = ref(false)
+/** Rot erst nach einem Versuch, und nur, solange die Wahl nicht reicht. */
+const epicShownInvalid = computed(() => epicInvalid.value && !epicChoiceReady(epic.value))
 const madeEpic = useMadeEpic()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
@@ -221,7 +223,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       >
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
-    <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
+    <EpicField v-if="board.config" v-model="epic" :invalid="epicShownInvalid" />
     <StartSessionToggle
       v-model="startSession"
       :label="t.workflow.newFeature.startSession"

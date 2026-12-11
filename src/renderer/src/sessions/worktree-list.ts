@@ -86,3 +86,16 @@ export function ownerParts(
 export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
   return cleanUpOffered(worktree.state, running.length)
 }
+
+/**
+ * Der leere Zustand unter dem Hauptordner: keine Treffer, solange nichts sichtbar ist;
+ * ohne Suche und ohne Worktrees „keine Worktrees“; sonst keiner.
+ */
+export function worktreeListEmpty(
+  visibleCount: number,
+  searching: boolean,
+  worktreeCount: number
+): 'noMatch' | 'none' | undefined {
+  if (!visibleCount) return 'noMatch'
+  return !searching && !worktreeCount ? 'none' : undefined
+}
