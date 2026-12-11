@@ -1,4 +1,5 @@
 ---
+resolved_from: ready-for-agent
 stage: verify
 ---
 
@@ -10,7 +11,7 @@ stage: verify
 
 **Blocked by:** 06, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Plan: [spec.md](../spec.md), §5.3, §7, Q12, Q13, Q19, Q27, MI-08, MI-10, MI-14. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -33,3 +34,5 @@ Plan: [spec.md](../spec.md), §5.3, §7, Q12, Q13, Q19, Q27, MI-08, MI-10, MI-14
 - `npm run check:fast`: Typprüfung und oxlint bestanden, Testlauf mit Exit 1. Die unveränderte Worktree-Suite meldet im Einzellauf dreimal `FontFace is not defined` (12/12 Assertions bestanden). Gezieltes ESLint für die geänderten Dateien bestanden.
 
 - Fake-E2E für Antwort, Fehler, Wiederholen und Stoppen und die Komponenten- und Quit-Tests bestanden. Einstellungen bei 1280 und 1030 px mit dem Clickdummy verglichen.
+
+- Nachprüfung auf `427124dc`: Die Zustellansicht bestand ihre drei Komponententests. Fake-E2E 42 bestätigte Senden, Wiederholen und Stoppen (`run-n1VuMQ`). 06 und 08 sind geschlossen.
