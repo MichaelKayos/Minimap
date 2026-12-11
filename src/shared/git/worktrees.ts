@@ -112,7 +112,7 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
 }
 
 /**
- * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), ungespeicherte
+ * Der Zustand, in dieser Reihenfolge: fehlt (Ordner), offene
  * Änderungen, n Commits voraus, zusammengeführt, sauber. `null`, wenn Git
  * nichts Lesbares sagte: Ein Fehler ist nie „sauber“.
  *

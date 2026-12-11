@@ -145,7 +145,7 @@ export const environment = {
     label: 'Worktree',
     states: {
       clean: 'sauber',
-      dirty: 'ungespeicherte Änderungen',
+      dirty: 'offene Änderungen',
       ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
       merged: 'zusammengeführt',
       /** Commits voraus, deren Inhalt in der Basis steckt (worktree-management/17, Q37). */

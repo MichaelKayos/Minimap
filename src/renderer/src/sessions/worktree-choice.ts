@@ -57,7 +57,7 @@ export function choiceKind(choice: WorktreeChoice): WorktreeChoiceKind {
   return choice === NO_WORKTREE ? 'none' : choice === NEW_WORKTREE ? 'new' : 'existing'
 }
 
-/** Warnt das Feld „Ungespeicherte Änderungen bleiben im Hauptordner“? */
+/** Warnt das Feld „Offene Änderungen bleiben im Hauptordner“? */
 export function dirtyWarning(choice: WorktreeChoice, form: WorktreeForm | undefined): boolean {
   return !!form && !form.unavailable && showsDirtyWarning(choiceKind(choice), form.dirty ? 1 : 0)
 }

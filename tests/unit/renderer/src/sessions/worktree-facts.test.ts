@@ -5,7 +5,7 @@ import type { WorktreeView } from '@src/shared/git/worktrees'
 describe('Zustand eines Worktrees als Wort (Q11)', () => {
   it.each([
     [{ kind: 'clean' } as const, 'sauber'],
-    [{ kind: 'dirty' } as const, 'ungespeicherte Änderungen'],
+    [{ kind: 'dirty' } as const, 'offene Änderungen'],
     [{ kind: 'ahead', commits: 1 } as const, '1 Commit voraus'],
     [{ kind: 'ahead', commits: 4 } as const, '4 Commits voraus'],
     [{ kind: 'merged' } as const, 'zusammengeführt'],
@@ -35,7 +35,7 @@ describe('Worktree einer Session', () => {
   it('Name, Zustand und Branch', () => {
     expect(sessionWorktree({ worktree: '/repo.worktrees/a' }, [view])).toEqual({
       name: 'a',
-      state: 'ungespeicherte Änderungen',
+      state: 'offene Änderungen',
       branch: 'minimap/a'
     })
   })
