@@ -37,6 +37,13 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 - **Q27 Keine Erklärtexte:** leerer Zustand nur mit „Neuer Chat“ und „Agent anlegen“; Einstellungen nur mit beschrifteten Schaltern.
 - **Q28 Clickdummy:** siehe §7.5.
 
+### Vor dem Clickdummy (2026-12-11)
+
+- **Q29 Ort:** Die Inbox ist eine dritte Zeile „Inbox“ in der Seitenleiste unter „Alle Sessions“ und „Features“ und öffnet eine Seite im Hauptbereich: Liste links, Verlauf rechts, Details als Leiste.
+- **Q30 Zählung:** Offene Fragen stehen als „n brauchen dich“ in Amber an der Zeile „Inbox“, in der Titelzeile und in der Taskleiste; die Zähler über dem Session-Raster zählen weiter nur Sessions.
+
+Clickdummy: [`prototype/message-inbox/`](prototype/message-inbox/README.md), Ticket [02](issues/02-clickdummy-message-inbox.md).
+
 ## 1. Vision und Problem
 
 Minimap erhält einen lokalen, persistenten Kommunikationsraum für menschliche und agentische Mitarbeitende. Ein Agent kann einem anderen Agenten eine Frage stellen, einen Auftrag erteilen, eine Übergabe hinterlassen, eine Entscheidung anfragen oder einen Menschen informieren. Der Mensch kann Chats eröffnen, mit einzelnen oder mehreren Agenten sprechen und jederzeit eingreifen. Nachrichten bleiben lesbare Markdown-Dateien mit Frontmatter; ein Thread ist ein Ordner unter `.minimap/chats/`. Agenten können unabhängig vom UI neue Threads und Nachrichten als Dateien veröffentlichen. Ein lokaler Zusteller erkennt Nachrichten, prüft Adressierung und Regeln, stellt sie zu und aktiviert gegebenenfalls die zugeordneten LLM-Ausführungen. Der UI-Zugriff ist chatartig, die technische Grundlage asynchron.
