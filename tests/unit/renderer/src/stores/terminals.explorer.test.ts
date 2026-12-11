@@ -5,6 +5,8 @@ import type { FakeApi } from '../../../fake-api'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useViewStore } from '@src/renderer/src/stores/view'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -19,6 +21,22 @@ beforeEach(() => {
   setActivePinia(createPinia())
   dialogs = useDialogsStore()
   newSessions = useNewSessionStore()
+})
+
+it('sperrt das Feld nur aus dem Dateimenü der Vorschau', async () => {
+  const menu = useEntryMenuStore()
+  const view = useViewStore()
+  menu.follow()
+  await view.showDetail({ kind: 'file', path: 'a.md' })
+  const pane = view.activePane
+  menu.showEntryMenu('a.md', undefined, false)
+  expect(api.explorer.showMenu.mock.lastCall?.[0]).not.toHaveProperty('paneLocked')
+  menu.showEntryMenu('a.md', undefined, false, { pane })
+  expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ paneLocked: false }))
+  api.emit('explorer.paneLockChosen', 'a.md')
+  expect(view.isPaneLocked(pane)).toBe(true)
+  menu.showEntryMenu('a.md', undefined, false, { pane })
+  expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ paneLocked: true }))
 })
 
 describe('Datei suchen über Dialogen (dateien/23)', () => {

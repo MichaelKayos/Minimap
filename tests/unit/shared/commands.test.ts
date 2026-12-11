@@ -122,8 +122,15 @@ describe('Befehls-Register (technik/140)', () => {
     }
     const entries = menuEntries(paneMenuCommands, de, pane, 'win32')
     // Beenden steht ganz am Ende, mit Strich davor.
-    expect(ids(entries)).toEqual(['pane-rename', 'pane-beside', 'pane-split-right', 'pane-split-down', 'pane-stop'])
-    expect(entries.map(({ separated }) => separated)).toEqual([false, true, false, false, true])
+    expect(ids(entries)).toEqual([
+      'pane-rename',
+      'pane-beside',
+      'pane-split-right',
+      'pane-split-down',
+      'pane-lock',
+      'pane-stop'
+    ])
+    expect(entries.map(({ separated }) => separated)).toEqual([false, true, false, false, true, true])
     expect(entries.find(({ id }) => id === 'pane-split-right')?.keys).toBe('Control+Shift+D')
     expect(menuEntries(paneMenuCommands, de, pane, 'darwin').find(({ id }) => id === 'pane-split-down')?.keys).toBe(
       'Command+Shift+U'
@@ -134,7 +141,8 @@ describe('Befehls-Register (technik/140)', () => {
       'pane-split-right',
       'pane-split-down',
       'pane-maximize',
-      'pane-close'
+      'pane-close',
+      'pane-lock'
     ])
     expect(
       menuEntries(paneMenuCommands, de, { ...empty, maximized: true }, 'win32').find(({ id }) => id === 'pane-maximize')
@@ -152,9 +160,13 @@ describe('Befehls-Register (technik/140)', () => {
       'pane-split-right',
       'pane-split-down',
       'pane-close',
+      'pane-lock',
       'pane-close-shell'
     ])
     expect(shellEntries.at(-1)).toMatchObject({ label: 'Close terminal', separated: true, danger: true })
+    const locked = menuEntries(paneMenuCommands, en, { ...shell, locked: true }, 'win32')
+    expect(locked.find(({ id }) => id === 'pane-lock')).toMatchObject({ label: 'Unlock pane', enabled: true })
+    expect(locked.find(({ id }) => id === 'pane-close')).toMatchObject({ enabled: false })
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {

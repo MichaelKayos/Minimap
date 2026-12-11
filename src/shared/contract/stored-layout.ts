@@ -26,7 +26,7 @@ export type StoredContent<Id = SessionId> =
   | { kind: 'shell'; shell: string }
 
 export type StoredNode<Id = SessionId> =
-  | { kind: 'pane'; content: StoredContent<Id> }
+  | { kind: 'pane'; content: StoredContent<Id>; locked?: true }
   | { kind: 'split'; direction: 'row' | 'column'; children: StoredNode<Id>[]; shares: number[] }
 
 export interface StoredLayout<Id = SessionId> {
@@ -66,7 +66,7 @@ const share = v.pipe(v.number(), v.minValue(0), v.maxValue(100))
 
 const node: v.GenericSchema<StoredNode<string>, StoredNode> = v.lazy(() =>
   v.variant('kind', [
-    v.object({ kind: v.literal('pane'), content }),
+    v.object({ kind: v.literal('pane'), content, locked: v.exactOptional(v.literal(true)) }),
     v.pipe(
       v.object({
         kind: v.literal('split'),

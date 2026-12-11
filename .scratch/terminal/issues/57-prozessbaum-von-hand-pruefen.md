@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 25
+**Blocked by:** 25, 70, 71, sessions/61
 
 **Status:** ready-for-human — braucht einen Mac und ein gebautes Windows-Paket
 
@@ -21,3 +21,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 15. ADR: [0018](../../../docs/adr
 ## Comments
 
 - 2026-12-10, angelegt aus `terminal/25`: Unter Linux prüft die Konformitätssuite den Baum mit echtem node-pty (Docker gemessen), unter Windows `job-object.pty.test.ts` mit echtem ConPTY unter Node, der gebaute Helfer lud das Addon in Electron 45.5.0. Nicht geprüft: macOS von Hand, das gepackte Windows-Programm.
+
+- 2026-12-11, technisches Grilling: Gemeinsame P0-Abnahme für [sessions/61](../../sessions/issues/61-attach-freigabe-mit-stopp-serialisieren.md), [terminal/70](70-schreiber-erst-nach-exit-freigeben.md) und [terminal/71](71-shell-start-beim-schliessen-widerrufen.md). Installiertes Windows-x64- und macOS-Apple-Silicon-Paket prüfen. Linux-Smoke ergänzt die Abnahme. Host- und Prozessidentität, Zugehörigkeit, Zeit ab Close und ab Beendigungsanforderung dokumentieren. P0 gilt erst nach dem Paketnachweis als verifiziert.

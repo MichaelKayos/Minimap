@@ -1,0 +1,35 @@
+# 61: Anhängen und Session-Stopp abschließend synchronisieren
+
+**What to build:** Ein begonnenes Anhängen kann nach einer verspäteten Prüfung noch eine PTY starten, obwohl dieselbe Session gerade beendet wird.
+
+**Type:** bug
+
+**Status:** needs-triage
+
+Priorität P0. [Bestätigter Plan](../../terminal/research/terminal-session-p0-lebenszyklus.md).
+
+## Was passiert
+
+Ein begonnenes Anhängen kann nach einer verspäteten Prüfung noch eine PTY starten, obwohl dieselbe Session gerade beendet wird.
+
+## Was passieren sollte
+
+Die letzte Freigabe berücksichtigt den aktuellen Stopp, Fensterbereich und Versuch. Nach einem erfolgreichen Beenden erhält ein älteres Anhängen keine Freigabe.
+
+## Schritte zum Nachstellen
+
+Attach nach dem Lookup an einer zurückgehaltenen Prüfung anhalten, den Stopp für dieselbe Session beginnen und die Prüfung danach abschließen. Auch einen vollständig zwischen Prüfung und finaler Freigabe liegenden Stopp abdecken.
+
+## Entwurf
+
+In `nextAccess` den letzten gültigen Versuch und die Stop-Runde atomar gegen die vorhandene Zustandsmaschine prüfen. `createTerminals` führt nur den resultierenden Effekt aus. Die vorhandene Warteordnung für laufende Fortsetzungen bleibt erhalten. Bezug: `sessions/48`, `sessions/50`, `terminal/32`.
+
+## Abnahmekriterien
+
+- [ ] Ein zunächst fehlschlagender Reducer- und Main-Test belegt, dass während des Stopps sowie nach einem erfolgreichen Stopp aus einer älteren Anfrage kein Spawn folgt.
+- [ ] Nach abgebrochenem oder fehlgeschlagenem Stopp kann nur ein noch gewünschter Versuch nach aktuellem Lookup und erneuter Prüfung weitergehen.
+- [ ] Überholte Prüfungsergebnisse, Fenster-Reload und `/clear` lösen keinen zweiten Schreiber aus. Ein späterer ausdrücklicher Öffnungswunsch nutzt den bestehenden Öffnungsweg.
+
+## Comments
+
+- 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.

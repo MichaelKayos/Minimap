@@ -17,6 +17,7 @@ import StatusCounts from './StatusCounts.vue'
 import type { SimplePage } from '../../frame/pages'
 
 defineProps<{
+  tableMode: boolean
   counts: { status: SessionStatus; count: number | undefined }[]
   showCounts: boolean
   statusFilter: SessionStatus | undefined
@@ -90,18 +91,10 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         @show-all="emit('showAll')"
       />
       <div class="view-switch" role="group" :aria-label="t.environment.view.sessionsLayout.label">
-        <button
-          type="button"
-          :aria-pressed="settings.values.sessionsLayout === 'cards'"
-          @click="settings.set('sessionsLayout', 'cards')"
-        >
+        <button type="button" :aria-pressed="!tableMode" @click="settings.set('sessionsLayout', 'cards')">
           <AppIcon name="cards" class="small" /> {{ t.environment.view.sessionsLayout.cards }}
         </button>
-        <button
-          type="button"
-          :aria-pressed="settings.values.sessionsLayout === 'table'"
-          @click="settings.set('sessionsLayout', 'table')"
-        >
+        <button type="button" :aria-pressed="tableMode" @click="settings.set('sessionsLayout', 'table')">
           <AppIcon name="table" class="small" /> {{ t.environment.view.sessionsLayout.table }}
         </button>
       </div>

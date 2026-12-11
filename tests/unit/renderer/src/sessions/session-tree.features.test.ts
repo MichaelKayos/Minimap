@@ -127,7 +127,7 @@ describe('Sessions am Feature im Session-Baum (sessions/54)', () => {
       '  ticket:t:tickets/alpha/01.md',
       '    session:s:c'
     ])
-    expect(nodes[0]).toMatchObject({ needsYou: true })
+    expect(nodes[0]).toMatchObject({ activity: 'needs-you' })
   })
 
   it('die Suche nach dem Feature zeigt alle seine Sessions, die nach einer Session nur sie', () => {

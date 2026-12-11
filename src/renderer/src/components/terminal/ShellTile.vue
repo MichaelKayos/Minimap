@@ -73,6 +73,7 @@ function close(): void {
           class="icon-button close-shell"
           :title="t.environment.shellClose.close"
           :aria-label="t.environment.shellClose.close"
+          :disabled="shells.isLocked(shell.id)"
           @click.stop="close"
         >
           <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>

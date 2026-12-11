@@ -33,10 +33,12 @@ import {
   type TreeRow as AnyTreeRow
 } from '../../sessions/session-tree'
 import { treeKey, type TreeKeyAction } from '../../sessions/session-tree-keys'
+import { activityWords, descendantActivityCounts, groupActivityWords } from '../../sessions/tree-activity'
 import { tipSpot, tipTop } from '../../sessions/session-tree-tip'
 import { TypedWord } from '../../terminal/typed-word'
 import { sessionStatusWord, titleOf, waitingWord } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
+import { useSessionTreeCollapsedStore } from '../../stores/session-tree-collapsed'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
 import { useStartupStore } from '../../stores/startup'
@@ -63,7 +65,11 @@ type TreeRow = AnyTreeRow<Session>
 type SessionRow = TreeRow & { node: Extract<TreeNode, { kind: 'session' }> }
 type ShellNode = Extract<TreeNode, { kind: 'shell' }>
 
-const props = defineProps<{ currentId?: string | undefined }>()
+const props = defineProps<{
+  currentId?: string | undefined
+  /** Bezug für die gemerkten zugeklappten Zeilen; ohne sie gilt der Zustand nur, solange das Fenster offen ist. */
+  environmentPath?: string | undefined
+}>()
 const emit = defineEmits<{
   open: [session: Session]
   'open-beside': [session: Session]
@@ -96,7 +102,12 @@ const search = useTemplateRef('search')
 const emptyAction = useTemplateRef('emptyAction')
 const query = ref('')
 const searching = computed(() => !!query.value.trim())
-const collapsed = ref(new Set<string>())
+const collapsedStore = useSessionTreeCollapsedStore()
+/** Zugeklappte Überschriften und Sessions, gemerkt je Umgebung. „n beendet“ ist neu immer zu. */
+const collapsed = computed<ReadonlySet<string>>({
+  get: () => collapsedStore.collapsedOf(props.environmentPath),
+  set: (keys) => collapsedStore.setCollapsed(props.environmentPath, keys)
+})
 const openFolds = ref(new Set<string>())
 /** Die Zeile mit dem wandernden Tabindex. */
 const focusKey = ref<string>()
@@ -194,12 +205,6 @@ function shellLabel(node: ShellNode): string {
   return [node.title, t.value.sidebar.shells.kind, shellWord(node.shell.id), placed].filter(Boolean).join(', ')
 }
 
-/** Der Tooltip einer Shell: Titel und Zustand, ohne Erklärtext (Entscheidung 20). */
-const shellTip = (row: TreeRow): string | undefined => {
-  const shell = shellOf(row.node)
-  return shell && `${shell.title} · ${shellWord(shell.shell.id)}`
-}
-
 /** Eine Session, die in keinem Feld steht und sich öffnen lässt, kann man an den Rand eines Feldes ziehen. */
 function draggableSession(row: TreeRow): boolean {
   const session = sessionOf(row.node)
@@ -253,24 +258,29 @@ function sessionLabel(session: Session, title: string): string {
 function labelOf(row: TreeRow): string {
   const { node } = row
   const words = t.value.sidebar
-  if (node.kind === 'session') return sessionLabel(node.session, node.title)
+  if (node.kind === 'session') {
+    // Eingeklappt sagt sie auch, was unter ihr geschieht: Ihr Punkt fasst es zusammen.
+    const below = row.expanded === false ? activityWords(descendantActivityCounts(node), t.value).join(', ') : ''
+    return [sessionLabel(node.session, node.title), below && `${words.beneath} ${below}`].filter(Boolean).join(', ')
+  }
   if (node.kind === 'shell') return shellLabel(node)
   if (node.kind === 'fold') {
     const busy = busyWord(node)
     return [words.endedLabel(node.children.length), busy].filter(Boolean).join(', ')
   }
-  const waiting = countNeeds(node)
-  const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
+  const activity = headingActivity(node)
   if (node.kind === 'ticket') {
     const prefix = node.featureTitle ? `${node.featureTitle}, ` : ''
-    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${needs}`
+    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${activity}`
   }
-  return `${node.title}${needs}`
+  return `${node.title}${activity}`
 }
 
-function countNeeds(node: TreeNode): number {
-  const own = node.kind === 'session' && node.session.status === 'needs-you' ? 1 : 0
-  return own + node.children.reduce((sum, child) => sum + countNeeds(child), 0)
+/** Was unter einer Überschrift geschieht, als Wörter zum Punkt: „, 1 braucht dich, 2 laufen“. */
+function headingActivity(node: TreeNode): string {
+  return groupActivityWords(node, t.value)
+    .map((part) => `, ${part}`)
+    .join('')
 }
 
 // ---------- Auf- und Zuklappen ----------
@@ -491,7 +501,9 @@ watch(
 
 function carryRenamed(renamed: ReadonlyMap<string, string>): void {
   const moved = (key: string): string => renamed.get(key) ?? key
-  collapsed.value = carriedKeys(collapsed.value, renamed) ?? collapsed.value
+  // Nur bei einer Änderung schreiben: Jedes Setzen landet in den Einstellungen.
+  const carried = carriedKeys(collapsed.value, renamed)
+  if (carried) collapsed.value = carried
   openFolds.value = carriedKeys(openFolds.value, renamed) ?? openFolds.value
   if (focusKey.value) focusKey.value = moved(focusKey.value)
   if (failedId.value) failedId.value = moved(`s:${failedId.value}`).slice(2)
@@ -510,8 +522,11 @@ function dropStaleFailure(sessions: readonly Session[] | undefined): void {
 /** Nur die Stelle; was der Tooltip zeigt, kommt live aus der Zeile. */
 const tip = ref<{ key: string; top: number; left: number }>()
 const tipBox = useTemplateRef('tipBox')
-const sessionNodeOf = (row: TreeRow | undefined) => (row?.node.kind === 'session' ? row.node : undefined)
-const tipNode = computed(() => sessionNodeOf(rowOf(tip.value?.key)))
+/** Jede Zeile hat einen Tooltip, nur „n beendet“ nicht: Ihr Text sagt schon alles. */
+const tipNodeOf = (row: TreeRow | undefined) => (row && row.node.kind !== 'fold' ? row.node : undefined)
+const tipNode = computed(() => tipNodeOf(rowOf(tip.value?.key)))
+/** Der Zustand der Shell im Tooltip, als Wort. */
+const tipShellWord = computed(() => (tipNode.value?.kind === 'shell' ? shellWord(tipNode.value.shell.id) : undefined))
 let tipTimer: ReturnType<typeof setTimeout> | undefined
 const TIP_DELAY_MS = 500
 
@@ -523,7 +538,7 @@ watch(tipNode, (node) => {
 function scheduleTip(row: TreeRow, element: HTMLElement | null): void {
   clearTimeout(tipTimer)
   if (tip.value?.key !== row.node.key) tip.value = undefined
-  if (row.node.kind !== 'session' || !element || menu.value) return
+  if (!tipNodeOf(row) || !element || menu.value) return
   const key = row.node.key
   tipTimer = setTimeout(() => {
     // Nur, wenn die Zeile noch da ist und Maus oder Fokus noch auf ihr stehen.
@@ -620,7 +635,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
 /** Wie ✕ und „Neu öffnen“ auf Kachel und Feld (terminal/45): Schließen fragt, solange ein Programm läuft. */
 function shellItems(id: string): MenuItem[] {
   const ended = shells.byId(id)?.state === 'ended'
-  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended }, api.host.id), {
+  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended, locked: shells.isLocked(id) }, api.host.id), {
     'shell-rename': () => {
       rowElement(shellKey(id))?.focus()
       dialogs.show({ kind: 'rename-shell', shellId: id })
@@ -798,7 +813,6 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
             :busy="busyWord(row.node)"
             :draggable="draggableRow(row)"
             :aria-label="labelOf(row)"
-            :title="shellTip(row)"
             :aria-describedby="describedBy(row)"
             :class="{ 'drop-target': row.node.key === linkDrag.dropKey.value }"
             @open-ticket="emit('open-ticket', $event)"
@@ -824,7 +838,14 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
         </template>
       </ul>
     </div>
-    <SessionTreeTip v-if="tip && tipNode" ref="tipBox" :node="tipNode" :top="tip.top" :left="tip.left" />
+    <SessionTreeTip
+      v-if="tip && tipNode"
+      ref="tipBox"
+      :node="tipNode"
+      :top="tip.top"
+      :left="tip.left"
+      :shell-word="tipShellWord"
+    />
     <ContextMenu
       v-if="menu && menuView"
       :key="menu.id"

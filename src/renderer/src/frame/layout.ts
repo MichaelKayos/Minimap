@@ -27,6 +27,7 @@ export interface Pane {
   kind: 'pane'
   id: PaneId
   content?: Content
+  locked?: true
 }
 
 /** `row`: Kinder nebeneinander, `column`: untereinander. */
@@ -64,13 +65,13 @@ const MIN_PANE = { width: 240, height: 160 } as const
 const directionOf = (edge: Edge): Direction => (edge === 'left' || edge === 'right' ? 'row' : 'column')
 const comesFirst = (edge: Edge): boolean => edge === 'left' || edge === 'top'
 
-function paneOf(id: PaneId, content: Content | undefined): Pane {
-  return content ? { kind: 'pane', id, content } : { kind: 'pane', id }
+function paneOf(id: PaneId, content: Content | undefined, locked = false): Pane {
+  return { kind: 'pane', id, ...(content && { content }), ...(locked && { locked: true }) }
 }
 
 /** Eine Anordnung mit einem Feld: das Vollbild. */
-export function single(id: PaneId, content?: Content): Layout {
-  return { root: paneOf(id, content), active: id }
+export function single(id: PaneId, content?: Content, locked = false): Layout {
+  return { root: paneOf(id, content, locked), active: id }
 }
 
 function leaves(node: LayoutNode): Pane[] {
@@ -128,7 +129,16 @@ export function replace(layout: Layout, id: PaneId, content: Content | undefined
   return withRoot(
     layout,
     mapPanes(layout.root, (pane) =>
-      pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content) : pane
+      pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content, pane.locked) : pane
+    )
+  )
+}
+
+export function setPaneLocked(layout: Layout, id: PaneId, locked: boolean): Layout {
+  return withRoot(
+    layout,
+    mapPanes(layout.root, (pane) =>
+      pane.id === id && !!pane.locked !== locked ? paneOf(id, pane.content, locked) : pane
     )
   )
 }
@@ -146,7 +156,9 @@ export function followSession(layout: Layout, from: SessionId, to: SessionId): L
   return withRoot(
     layout,
     mapPanes(layout.root, (pane) =>
-      pane.content?.kind === 'session' && pane.content.id === from ? paneOf(pane.id, { ...pane.content, id: to }) : pane
+      pane.content?.kind === 'session' && pane.content.id === from
+        ? paneOf(pane.id, { ...pane.content, id: to }, pane.locked)
+        : pane
     )
   )
 }
@@ -497,8 +509,9 @@ export function adoptIds(layout: Layout, current: Layout | undefined, fresh: () 
     const content = pane.content
     const same = content && known.find((one) => one.content && sameThing(one.content, content))
     const id = same ? same.id : fresh()
+    const locked = same ? same.locked : pane.locked
     if (pane.id === layout.active) active = id
-    return id === pane.id ? pane : paneOf(id, content)
+    return id === pane.id && locked === pane.locked ? pane : paneOf(id, content, locked)
   })
   return { root, active }
 }

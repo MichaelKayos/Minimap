@@ -247,6 +247,8 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Die Shells, deren Schließen gerade fragt: Ein zweiter Klick fragt nicht noch einmal. */
   const closing = new Set<string>()
+  const isLocked = (id: string): boolean =>
+    view.retainedPanes.some(({ content, locked }) => locked && shellOf(content) === id)
 
   /**
    * „Terminal schließen“ (terminal/43): Die
@@ -255,11 +257,11 @@ export const useShellsStore = defineStore('shells', () => {
    */
   async function close(id: string): Promise<void> {
     const shell = byId(id)
-    if (!shell || closing.has(id)) return
+    if (!shell || closing.has(id) || isLocked(id)) return
     closing.add(id)
     try {
       if (shell.state === 'open' && !(await agreesToClose(id))) return
-      if (!byId(id)) return
+      if (!byId(id) || isLocked(id)) return
       api.shell.close({ shellId: id })
       remove(id)
     } finally {
@@ -398,6 +400,7 @@ export const useShellsStore = defineStore('shells', () => {
     ended,
     exited,
     close,
+    isLocked,
     reopen,
     paneOf,
     hasKeys,

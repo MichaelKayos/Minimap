@@ -14,6 +14,7 @@ defineProps<{
   /** Die Ansicht eines Worktrees (`null`: der Hauptordner); ohne sie das ganze Raster. */
   worktree: { path: string | null } | undefined
   environmentPath: string
+  tableMode: boolean
   counts: { status: SessionStatus; count: number | undefined }[]
   showCounts: boolean
   statusFilter: SessionStatus | undefined
@@ -47,6 +48,7 @@ defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.foc
   <OverviewTop
     v-else
     ref="overviewTop"
+    :table-mode="tableMode"
     :counts="counts"
     :show-counts="showCounts"
     :status-filter="statusFilter"
