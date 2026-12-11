@@ -2,11 +2,12 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { workspaceGeometry } from '@src/renderer/src/frame/layout-memory'
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkspaceLibraryStore } from '@src/renderer/src/stores/workspace-library'
 import type { StoredLayout } from '@src/shared/contract/stored-layout'
-import type { WorkspaceLibrary } from '@src/shared/contract/workspace-library'
+import type { WorkspaceLibrary, WorkspaceLibraryRead } from '@src/shared/contract/workspace-library'
 import { sid } from '@tests/fakes/session-id'
 import { fakeApi } from '../../../api-module'
 
@@ -133,6 +134,104 @@ describe('Gespeicherte Arbeitsansichten (app-rahmen/59)', () => {
     expect(await workspace.openView(null)).toEqual({ ok: true })
     expect(view.activeFile).toBe('arbeit.md')
     expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+  })
+
+  it('öffnet über die Workspace-Hauptaktion erst die geladene aktive Ansicht', async () => {
+    let readLibrary: (value: WorkspaceLibraryRead) => void = () => {}
+    let readUnnamed: (value: { layout: StoredLayout; missing: string[] }) => void = () => {}
+    fakeApi().app.workspaceLibrary.mockReturnValue(new Promise((resolve) => (readLibrary = resolve)))
+    fakeApi().app.layout.mockReturnValue(new Promise((resolve) => (readUnnamed = resolve)))
+    fakeApi().app.missingFiles.mockResolvedValue([])
+    fakeApi().app.changeWorkspace.mockResolvedValue({ ok: true })
+    const workspace = useWorkspaceLibraryStore()
+    const view = useViewStore()
+    workspace.follow()
+    const opening = workspace.openActive()
+    await flushPromises()
+    expect(view.arrangement).toBeUndefined()
+    const namedLayout = { root: file('review.md'), active: 0 }
+    readLibrary({
+      ok: true,
+      library: { active: first, presets: [], draft: null, views: [{ id: first, name: 'Review', layout: namedLayout }] }
+    })
+    readUnnamed({ layout: unnamed, missing: [] })
+    expect(await opening).toEqual({ ok: true })
+    expect(view.activeFile).toBe('review.md')
+    expect(await workspace.openView(null)).toEqual({ ok: true })
+    expect(view.activeFile).toBe('arbeit.md')
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+  })
+
+  it('öffnet die unbenannte Anordnung trotz eines Fehlers der Session-Liste und behält ihre Referenz', async () => {
+    const remembered = row(file('arbeit.md'), {
+      kind: 'pane',
+      content: { kind: 'session', id: sid('unbekannt'), reading: false }
+    })
+    fakeApi().app.workspaceLibrary.mockResolvedValue({
+      ok: true,
+      library: { active: null, presets: [], draft: null, views: [] }
+    })
+    fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
+    const workspace = useWorkspaceLibraryStore()
+    const view = useViewStore()
+    workspace.follow()
+    const opening = workspace.openActive()
+    await flushPromises()
+    expect(view.arrangement).toBeUndefined()
+    useSessionsStore().failure = { text: 'Sitzungen konnten nicht geladen werden', details: undefined }
+    expect(await opening).toEqual({ ok: true })
+    expect(view.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'arbeit.md' }, undefined])
+    expect(view.panes[1]?.unresolved).toEqual({ kind: 'session', id: sid('unbekannt'), reading: false })
+    await flushPromises()
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+  })
+
+  it('wiederholt einen fehlgeschlagenen Vorlagenwechsel und speichert danach Änderungen am Entwurf', async () => {
+    const previous = { id: first, name: 'Alt', presetId, initial: geometry, layout: geometry }
+    const { workspace, view } = await setup({
+      draft: previous,
+      presets: [{ id: presetId, name: 'Vorlage', layout: geometry }]
+    })
+    await workspace.openActive()
+    const change = fakeApi().app.changeWorkspace
+    change.mockResolvedValueOnce({ ok: false, reason: 'io' })
+    expect(await workspace.applyPreset(presetId, 'empty')).toEqual({ ok: false, reason: 'io' })
+    const open = change.mock.lastCall?.[0]
+    expect(open).toMatchObject({ kind: 'open-draft', previousId: previous.id })
+    const next = workspace.draft!.id
+    await view.navigate({ type: 'replace', pane: view.activePane!, content: { kind: 'file', path: 'neu.md' } })
+    const edited = workspace.draft!.layout
+    expect(await workspace.applyPreset(presetId, 'keep')).toEqual({ ok: true })
+    expect(change.mock.calls.slice(-2).map(([change]) => change)).toEqual([
+      open,
+      { kind: 'update-draft', id: next, layout: edited }
+    ])
+    expect(workspace.activeId).toBe(next)
+    expect(view.activeFile).toBe('neu.md')
+  })
+
+  it('wiederholt den Schreibvorgang beim Abbruch eines erneuten Öffnens nicht', async () => {
+    const previous = { id: first, name: 'Alt', presetId, initial: geometry, layout: geometry }
+    const { workspace, view } = await setup({
+      draft: previous,
+      presets: [{ id: presetId, name: 'Vorlage', layout: geometry }]
+    })
+    await workspace.openActive()
+    const change = fakeApi().app.changeWorkspace
+    change.mockResolvedValueOnce({ ok: false, reason: 'io' })
+    await workspace.applyPreset(presetId, 'empty')
+    const next = workspace.draft!.id
+    await workspace.openView(null)
+    useLeaveGuardsStore().registerLeaveGuard(
+      view.activePane!,
+      async () => false,
+      () => true
+    )
+    const before = change.mock.calls.length
+    expect(await workspace.openView(next)).toEqual({ ok: false, reason: 'cancelled' })
+    expect(change.mock.calls).toHaveLength(before)
+    expect(workspace.activeId).toBeNull()
+    expect(view.activeFile).toBe('arbeit.md')
   })
 
   it('öffnet eine bewusst geleerte Ansicht ohne ihre vorige Belegung', async () => {

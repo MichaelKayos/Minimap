@@ -9,6 +9,7 @@ import { useViewStore } from '../stores/view'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
+import { useWorkspaceLibraryStore } from '../stores/workspace-library'
 import { measureAfterPaint } from '../util/performance'
 import { useItemDetail } from './use-item-detail'
 import { useQuickStartHere } from './use-quick-start-here'
@@ -50,6 +51,7 @@ const toGrid = [{ type: 'park' }, { type: 'grid' }] as const
 export function useSidebarActions() {
   const terminals = useTerminalsStore()
   const mainView = useViewStore()
+  const workspace = useWorkspaceLibraryStore()
   const drawer = useDrawerStore()
   const drag = useDragStore()
   const navigation = useWorkflowNavigationStore()
@@ -113,7 +115,7 @@ export function useSidebarActions() {
     },
     async workspace(): Promise<void> {
       drag.closePicker()
-      if (await mainView.navigate({ type: 'workspace' })) await focusItem()
+      if ((await workspace.openActive()).ok) await focusItem()
     },
     /** „Alle Sessions“ über dem Baum; der Fokus geht danach ins Raster. */
     async allSessions(): Promise<void> {
