@@ -205,6 +205,7 @@ export const environment: EnvironmentMessages = {
     }
   },
   pane: {
+    balance: 'Distribute panes evenly',
     move: {
       action: 'Move pane …',
       title: 'Move pane',
@@ -218,6 +219,9 @@ export const environment: EnvironmentMessages = {
     empty: 'Empty pane',
     emptyFacts: 'Choose a session or file',
     emptyQuestion: 'What should go here?',
+    unavailableFile: (path: string) => path + ' · unavailable',
+    unavailableSession: 'Saved session unavailable',
+    unavailableTerminal: 'Saved terminal unavailable',
     chooseSession: 'Choose session or terminal',
     chooseOnlySession: 'Choose session',
     chooseTerminal: 'Choose terminal',

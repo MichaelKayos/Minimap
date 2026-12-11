@@ -345,7 +345,7 @@ export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: 
   )
 }
 
-/** Ein Rechteck im Hauptbereich, als Bruchteil seiner Breite und Höhe. */
+/** Ein Rechteck im Hauptbereich, in Pixeln oder in relativen Anteilen. */
 interface Rect {
   x: number
   y: number
@@ -386,10 +386,20 @@ function contact(from: Rect, other: Rect, edge: Edge): number {
     : Math.min(from.x + from.width, other.x + other.width) - Math.max(from.x, other.x)
 }
 
-/** Das Feld, das an der Seite `edge` des Feldes `id` am längsten anliegt, oder keins. */
-export function neighbour(layout: Layout, id: PaneId, edge: Edge): PaneId | undefined {
+function relativeRects(root: LayoutNode): Map<PaneId, Rect> {
   const rects = new Map<PaneId, Rect>()
-  place(layout.root, { x: 0, y: 0, width: 1, height: 1 }, rects)
+  place(root, { x: 0, y: 0, width: 1, height: 1 }, rects)
+  return rects
+}
+
+/** Das Feld, das an der Seite `edge` des Feldes `id` am längsten anliegt, oder keins. */
+export function neighbour(
+  layout: Layout,
+  id: PaneId,
+  edge: Edge,
+  measured?: ReadonlyMap<PaneId, Rect>
+): PaneId | undefined {
+  const rects = measured ?? relativeRects(layout.root)
   const from = rects.get(id)
   if (!from) return undefined
   let best: PaneId | undefined

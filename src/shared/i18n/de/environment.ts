@@ -226,6 +226,7 @@ export const environment = {
   },
   /** Ein Feld im Hauptbereich (app-rahmen/38, Begriff **Feld** in GLOSSARY.md). */
   pane: {
+    balance: 'Felder gleichmäßig verteilen',
     move: {
       action: 'Feld verschieben …',
       title: 'Feld verschieben',
@@ -239,6 +240,9 @@ export const environment = {
     empty: 'Leeres Feld',
     emptyFacts: 'Session oder Datei wählen',
     emptyQuestion: 'Was soll hier stehen?',
+    unavailableFile: (path: string) => path + ' · nicht verfügbar',
+    unavailableSession: 'Gespeicherte Session nicht verfügbar',
+    unavailableTerminal: 'Gespeichertes Terminal nicht verfügbar',
     chooseSession: 'Session oder Terminal wählen',
     chooseOnlySession: 'Session wählen',
     chooseTerminal: 'Terminal wählen',

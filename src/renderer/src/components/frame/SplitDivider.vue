@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { dividerKeyTarget, dividerShareAt } from '../../frame/divider-keys'
 import { minSize, type LayoutNode } from '../../frame/layout'
+import { paneElementId } from '../../frame/pane-element'
 import type { DividerBox } from '../../sessions/split-view'
 import { useViewStore } from '../../stores/view'
 
@@ -94,6 +95,7 @@ onBeforeUnmount(end)
     tabindex="0"
     :aria-orientation="vertical ? 'vertical' : 'horizontal'"
     :aria-label="t.environment.split.divider"
+    :aria-controls="paneElementId(divider.primaryPane)"
     :aria-valuenow="Math.round(divider.position)"
     :aria-valuemin="Math.round(divider.low)"
     :aria-valuemax="Math.round(divider.high)"

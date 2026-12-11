@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import {
+  evenShares,
   neighbour,
   paneById,
   paneOfFile as findFilePane,
@@ -38,7 +39,7 @@ import {
 import { pageOf } from '../frame/pages'
 import type { LineTarget } from '../preview/line-target'
 import type { View } from '../frame/view-history'
-import { sideFor } from '../sessions/split-view'
+import { arrange, sideFor } from '../sessions/split-view'
 import { createFixedPlacement } from '../composables/use-fixed-placement'
 import { m } from '../composables/use-i18n'
 import { paneShowing } from '../frame/fixed-layout'
@@ -389,8 +390,10 @@ export const useViewStore = defineStore('view', () => {
    */
   function activateNeighbour(edge: Edge): void {
     const now = layout.value
-    const next = now && neighbour(now, now.active, edge)
-    if (next !== undefined) activate(next)
+    if (!now) return
+    const size = viewport.value
+    const boxes = size.width && size.height ? arrange(now.root, size).panes : undefined
+    activate(neighbour(now, now.active, edge, boxes))
   }
 
   /** Die Anordnung ändert sich ohne neues Feld, etwa am Teiler: kein Weg, der fragt. */
@@ -651,6 +654,7 @@ export const useViewStore = defineStore('view', () => {
     restore,
     /** Nur zum Lesen: Ändern geht über `setDividerMoving`. */
     dividerMoving: computed(() => dividerMoving.value),
+    balancePanes: () => changeLayout(evenShares),
     moveDivider,
     takeShares,
     setDividerMoving,

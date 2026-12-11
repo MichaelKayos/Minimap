@@ -37,7 +37,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     const { wrapper, mainView } = mountEmpty()
     await wrapper.get('button.choose-session').trigger('click')
     expect(mainView.activePane).toBe('p2')
-    expect(useDragStore().pickerFor).toEqual({ pane: 'p2', mode: 'into' })
+    expect(useDragStore().pickerFor).toEqual({ pane: 'p2', mode: 'into', owner: mainView.restorations })
   })
 
   it('„Neues Terminal“ füllt dieses Feld mit einer neuen Shell und macht es aktiv (terminal/42)', async () => {
