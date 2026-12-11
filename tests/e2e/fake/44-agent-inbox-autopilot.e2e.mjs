@@ -100,7 +100,7 @@ nordlicht(({ openProject }) => {
 
       await waitUntil(async () => (await runPhase()) === 'waiting', {
         timeout: 20_000,
-        message: 'Der freie Orchestrator hielt nicht an.'
+        timeoutMsg: 'Der freie Orchestrator hielt nicht an.'
       })
       await find('button.view-row*=Alle Sessions').click()
       const attention = find('button*=' + title, find('.inbox-attention-links'))
@@ -110,7 +110,7 @@ nordlicht(({ openProject }) => {
       await find('button=Antworten', find('.inbox-question')).click()
       await waitUntil(async () => (await runPhase()) === 'resumed', {
         timeout: 20_000,
-        message: 'Der Orchestrator wurde nicht fortgesetzt.'
+        timeoutMsg: 'Der Orchestrator wurde nicht fortgesetzt.'
       })
       expect(JSON.parse(await readFile(callFile, 'utf8')).slice(-5)).toEqual([
         '--bg',

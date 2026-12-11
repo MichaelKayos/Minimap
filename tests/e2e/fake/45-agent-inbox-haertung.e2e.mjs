@@ -128,7 +128,7 @@ nordlicht(({ openProject }) => {
       before = (await deliverySnapshot()).settings
       await changeLimits({ activations: 1 })
       const start = await files.thread('Kette beginnen')
-      const seed = await files.message(start, 'Bitte vorbereiten')
+      const seed = await files.message(start, 'Bitte vorbereiten INBOX_REPLY')
       await completed(seed)
       const follow = await files.thread('Grenze über Chat hinweg', { created_by: qaAgent })
       const blocked = await files.message(follow, 'Weitergabe in einen neuen Chat', {
