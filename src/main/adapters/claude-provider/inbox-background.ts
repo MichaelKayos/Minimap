@@ -5,16 +5,6 @@ import { claudePrintAuth } from './turns'
 import type { ClaudeTurnSettings } from './turn-settings'
 
 type Print = NonNullable<ClaudeProcess['printClaude']>
-const safeArgs = [
-  '--setting-sources',
-  '',
-  '--settings',
-  JSON.stringify({ disableAllHooks: true }),
-  '--strict-mcp-config',
-  '--permission-mode',
-  'dontAsk'
-]
-
 export function createInboxBackground(print: Print, policy: ClaudeTurnSettings): InboxBackgroundControl {
   async function run(
     args: string[],
@@ -34,7 +24,7 @@ export function createInboxBackground(print: Print, policy: ClaudeTurnSettings):
           ? { reason: 'unavailable' }
           : { reason: 'unclear' }
       }
-      return result.exitCode === 0 ? { value: output } : { reason: 'failed' }
+      return result.exitCode === 0 ? { value: output + '\n' + result.stderr } : { reason: 'failed' }
     } catch {
       return { reason: 'unclear' }
     }
@@ -46,9 +36,9 @@ export function createInboxBackground(print: Print, policy: ClaudeTurnSettings):
       const result = await run(['stop', attachId], cwd)
       return 'value' in result ? { value: true } : result
     },
-    async resume(sessionId, cwd, answer, stillStopped) {
+    async resume(sessionId, stoppedId, cwd, answer, stillStopped) {
       if (
-        !/^[\w-]+$/.test(sessionId) ||
+        !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId) ||
         !answer.trim() ||
         answer.includes('\0') ||
         Buffer.byteLength(answer) > 32_000
@@ -63,7 +53,13 @@ export function createInboxBackground(print: Print, policy: ClaudeTurnSettings):
         signal: new AbortController().signal
       }).catch(() => 'failed' as const)
       if (auth !== 'signed-in') return { reason: 'unavailable' }
-      const result = await run([...safeArgs, '--bg', '--resume', sessionId, '--', answer], cwd, stillStopped)
+      // Zusätzliche Flags verzweigen die Unterhaltung. Die gespeicherten Optionen müssen vor dem Senden feststehen.
+      const result = await run(
+        ['--bg', '--resume', sessionId, '--', answer],
+        cwd,
+        async () =>
+          (await stillStopped()) && (await policy.savedBackgroundOptions?.(stoppedId, sessionId, cwd)) === true
+      )
       if ('reason' in result) return result
       const attachId = backgroundedAttachId(result.value)
       return attachId ? { value: { attachId, copy: announcedCopy(result.value) === attachId } } : { reason: 'unclear' }

@@ -5,7 +5,8 @@ import { e2eRoot, expect, find, inPage, test, waitUntil } from '../support/harne
 import { nordlicht } from './support/nordlicht.mjs'
 import { project } from './support/shared.mjs'
 
-const sessionId = '00000000-0000-4000-8000-000000000415'
+const sessionId = '13a70caf-0000-4000-8000-000000000415'
+const attachId = sessionId.slice(0, 8)
 const threadId = '00000000-0000-4000-8000-000000000413'
 const questionId = '00000000-0000-4000-8000-000000000414'
 const actor = 'agent:orchestrator'
@@ -17,6 +18,8 @@ const runFile = join(e2eRoot, 'inbox-autopilot-run.json')
 const callFile = join(e2eRoot, 'inbox-autopilot-argv.json')
 const agentsFile = join(e2eRoot, 'agents.json')
 const transcriptFolder = join(e2eRoot, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
+const jobFolder = join(e2eRoot, 'claude', 'jobs', attachId)
+const jobFile = join(jobFolder, 'state.json')
 const transcriptFile = join(transcriptFolder, sessionId + '.jsonl')
 const runPhase = async () => JSON.parse(await readFile(runFile, 'utf8')).run.phase
 
@@ -49,7 +52,7 @@ nordlicht(({ openProject }) => {
         JSON.stringify([
           ...JSON.parse(agents),
           {
-            id: 'inbox-orchestrator',
+            id: attachId,
             sessionId,
             cwd,
             kind: 'background',
@@ -129,18 +132,31 @@ nordlicht(({ openProject }) => {
       await expect(attention).toBeVisible()
       await attention.click()
       await find('.inbox-question textarea').fill(answer)
+      await mkdir(jobFolder, { recursive: true })
+      await writeFile(
+        jobFile,
+        JSON.stringify({
+          backend: 'daemon',
+          cwd,
+          sessionId,
+          state: 'stopped',
+          respawnFlags: [
+            '--setting-sources',
+            '',
+            '--settings',
+            JSON.stringify({ disableAllHooks: true }),
+            '--strict-mcp-config',
+            '--permission-mode',
+            'dontAsk'
+          ]
+        })
+      )
       await find('button=Antworten', find('.inbox-question')).click()
       await waitUntil(async () => (await runPhase()) === 'resumed', {
         timeout: 20_000,
         timeoutMsg: 'Der Orchestrator wurde nicht fortgesetzt.'
       })
-      expect(JSON.parse(await readFile(callFile, 'utf8')).slice(-5)).toEqual([
-        '--bg',
-        '--resume',
-        sessionId,
-        '--',
-        answer
-      ])
+      expect(JSON.parse(await readFile(callFile, 'utf8'))).toEqual(['--bg', '--resume', sessionId, '--', answer])
       expect(
         JSON.parse(await readFile(agentsFile, 'utf8')).find((entry) => entry.sessionId === sessionId)?.status
       ).toBe('busy')
@@ -148,6 +164,7 @@ nordlicht(({ openProject }) => {
       await rm(transcriptFile, { force: true })
       await rm(runFile, { force: true })
       await rm(callFile, { force: true })
+      await rm(jobFile, { force: true })
       await rm(chat, { recursive: true, force: true })
       await rm(join(project, ticket), { force: true })
       await writeFile(agentsFile, agents)

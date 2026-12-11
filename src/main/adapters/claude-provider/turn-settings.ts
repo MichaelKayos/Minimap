@@ -1,8 +1,21 @@
-import { lstat, readFile } from 'node:fs/promises'
+import { lstat, open, readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { safeParse, array, object, optional, pipe, string, maxLength, union, literal, boolean } from 'valibot'
+import {
+  safeParse,
+  array,
+  object,
+  optional,
+  pipe,
+  string,
+  maxLength,
+  union,
+  literal,
+  boolean,
+  strictObject
+} from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { HostPlatform } from '../../ports/host-platform'
+import { savedBackgroundOptions } from './background-options'
 
 const rules = optional(array(pipe(string(), maxLength(2048))))
 const userPolicy = object({
@@ -24,6 +37,7 @@ type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'> & Partial<P
 export interface ClaudeTurnSettings {
   available(): Promise<boolean>
   permissions(): Promise<object | undefined>
+  savedBackgroundOptions?(attachId: string, sessionId: string, cwd: string): Promise<boolean>
 }
 
 async function absent(file: string): Promise<boolean> {
@@ -32,6 +46,28 @@ async function absent(file: string): Promise<boolean> {
     return false
   } catch (error) {
     return safeParse(object({ code: union([literal('ENOENT'), literal('ENOTDIR')]) }), error).success
+  }
+}
+
+const emptyPolicy = strictObject({})
+
+async function noRemotePolicy(file: string): Promise<boolean> {
+  if (await absent(file)) return true
+  try {
+    if (!(await lstat(file)).isFile()) return false
+    const handle = await open(file, 'r')
+    try {
+      // Claude legt den Cache auch ohne Richtlinie als leeres JSON-Objekt an.
+      const buffer = Buffer.alloc(256)
+      const { bytesRead } = await handle.read(buffer)
+      return (
+        bytesRead < buffer.length && safeParse(emptyPolicy, parsedJson(buffer.toString('utf8', 0, bytesRead))).success
+      )
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return false
   }
 }
 
@@ -44,6 +80,10 @@ export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
   }
 
   return {
+    async savedBackgroundOptions(attachId, sessionId, cwd) {
+      const folder = await configDir()
+      return folder !== undefined && savedBackgroundOptions(folder, attachId, sessionId, cwd)
+    },
     async available() {
       const user = await configDir()
       if (!user) return false
@@ -52,7 +92,7 @@ export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
         ...['managed-settings.json', 'managed-settings.d', 'managed-mcp.json'].map((name) =>
           absent(join(managed, name))
         ),
-        absent(join(user, 'remote-settings.json'))
+        noRemotePolicy(join(user, 'remote-settings.json'))
       ])
       return checks.every(Boolean)
     },

@@ -41,9 +41,10 @@ export interface InboxBackgroundControl {
   stop(attachId: AttachId, cwd: string): Promise<InboxBackgroundResult<true>>
   resume(
     sessionId: SessionId,
+    attachId: AttachId,
     cwd: string,
     answer: string,
-    stillStopped?: () => Promise<boolean>
+    stillStopped: () => Promise<boolean>
   ): Promise<InboxBackgroundResult<{ attachId: AttachId; copy: boolean }>>
 }
 

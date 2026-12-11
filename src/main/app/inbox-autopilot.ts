@@ -137,9 +137,10 @@ function backgroundSessions(
       return 'value' in (await background.stop(attachId, run.cwd))
     },
     async resume(root, run, live) {
-      if (!run.answer) return false
-      const result = await background.resume(run.sessionId, run.cwd, run.answer.body, () =>
-        stillStopped(() => inspect(root, run), run.stoppedId, live)
+      const { stoppedId, answer } = run
+      if (!answer || !stoppedId) return false
+      const result = await background.resume(run.sessionId, stoppedId, run.cwd, answer.body, () =>
+        stillStopped(() => inspect(root, run), stoppedId, live)
       )
       return 'reason' in result ? false : confirmResume(sessions, background, run, result.value)
     }

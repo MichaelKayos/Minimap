@@ -39,7 +39,7 @@ const agent = v.object({
   startedAt: v.optional(v.number())
 })
 const actors = v.array(agent)
-export const AUTOPILOT_FIXTURE_ID = 'inbox-orchestrator'
+export const AUTOPILOT_FIXTURE_ID = '13a70caf'
 
 export function fakeAutopilotQuestionRuns(directory: string): AutopilotQuestionRuns {
   const file = join(directory, 'inbox-autopilot-run.json')
@@ -98,7 +98,14 @@ export async function fakeAutopilotPrint(
   if (stopping) {
     originals[index] = { ...found, status: undefined, state: 'stopped' }
   } else {
-    const match = args[args.indexOf('--resume') + 1] === found.sessionId && found.state === 'stopped'
+    const [background, resume, sessionId, separator] = args
+    const match =
+      args.length === 5 &&
+      background === '--bg' &&
+      resume === '--resume' &&
+      sessionId === found.sessionId &&
+      separator === '--' &&
+      found.state === 'stopped'
     if (!match) return { exitCode: 1, stderr: '' }
     originals[index] = { ...found, status: 'busy', state: 'working' }
     await writeFile(join(directory, 'inbox-autopilot-argv.json'), JSON.stringify(args))
