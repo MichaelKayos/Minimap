@@ -58,25 +58,72 @@ describe('SessionTreeRow', () => {
       })
     )
     expect(html).toContain(
-      '<span class="title" title="07 Baum zeigen · 1 braucht dich"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> <span class="dot status-dot group-dot status-needs-you" aria-hidden="true"> </span> </li>'
+      '<span class="title"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> <span class="dot status-dot group-dot status-needs-you" aria-hidden="true"> </span> </li>'
     )
     expect(html).toContain('<path d="m8 5 5 5-5 5">')
+  })
+
+  it('zeigt den Punkt einer Überschrift nur eingeklappt', async () => {
+    const ticket: TreeNode<Session> = {
+      kind: 'ticket',
+      key: 't:x.md',
+      ticket: { path: entryPath('x.md'), number: '07', title: 'Baum zeigen' },
+      activity: 'running',
+      hit: false,
+      children: [sessionNode({ status: 'running' })]
+    }
+    const render = async (expanded: boolean) =>
+      squeeze(
+        await renderHtml(SessionTreeRow, { row: row(ticket, { expanded }), query: '', active: false, current: false })
+      )
+    expect(await render(false)).toContain('<span class="dot status-dot group-dot status-running" aria-hidden="true">')
+    expect(await render(true)).not.toContain('class="dot')
   })
 })
 
 describe('SessionTreeTip', () => {
-  it('zeigt Titel, Status, Grund, Subagents, letzte Nachricht und Hinweis', async () => {
+  it('zeigt Titel, Status, Grund, Subagents und letzte Nachricht, ohne Erklärtext', async () => {
     const node = sessionNode({ subagents: [{}, {}] as never, lastMessage: 'Darf ich?' })
     const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 10, left: 20 }))
     expect(html).toMatch(
-      /^<div id="session-tree-tip" class="tip" role="tooltip" style="top:10px;left:20px;"> <strong>Datei prüfen<\/strong> <span> <span class="status-needs-you status-word">braucht dich<\/span> · wartet auf deine Erlaubnis · 2 Subagents<\/span> <span class="last">„Darf ich\?“<\/span> <span class="hint">[^<]+<\/span> <\/div>$/
+      /^<div id="session-tree-tip" class="tip" role="tooltip" style="top:10px;left:20px;"> <strong>Datei prüfen<\/strong> <span> <span class="status-needs-you status-word">braucht dich<\/span> · wartet auf deine Erlaubnis · 2 Subagents<\/span> <span class="last">„Darf ich\?“<\/span> <\/div>$/
     )
   })
 
   it('lässt Grund, Subagents und Nachricht weg, wenn es sie nicht gibt', async () => {
     const node = sessionNode({ status: 'running', waitingFor: undefined })
     const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 0, left: 8 }))
-    expect(html).toContain('<span> <span class="status-running status-word">läuft</span> </span> <span class="hint">')
+    expect(html).toContain('<span> <span class="status-running status-word">läuft</span> </span>')
     expect(html).not.toContain('class="last"')
+  })
+
+  it('zeigt bei einer Überschrift den vollen Titel und je Status Zahl und Wort in seiner Farbe', async () => {
+    const node: TreeNode<Session> = {
+      kind: 'ticket',
+      key: 't:x.md',
+      ticket: { path: entryPath('x.md'), number: '07', title: 'Baum zeigen' },
+      featureTitle: 'Wald',
+      activity: 'needs-you',
+      hit: false,
+      children: [sessionNode(), { ...sessionNode({ status: 'free' }), key: 's:b' }]
+    }
+    const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 0, left: 8 }))
+    expect(html).toContain('<strong>Wald › 07 Baum zeigen</strong>')
+    expect(html).toContain(
+      '<span class="status-needs-you status-word">1 braucht dich</span> · <span class="status-free status-word">1 frei</span>'
+    )
+  })
+
+  it('zeigt bei einer Shell Titel und Zustand als Wort', async () => {
+    const node: TreeNode<Session> = {
+      kind: 'shell',
+      key: 'sh:1',
+      shell: { id: '1', title: 'Terminal · src', ended: false },
+      title: 'Terminal · src',
+      hit: false,
+      children: []
+    }
+    const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 0, left: 8, shellWord: 'offen' }))
+    expect(html).toContain('<strong>Terminal · src</strong> <span>offen</span>')
   })
 })

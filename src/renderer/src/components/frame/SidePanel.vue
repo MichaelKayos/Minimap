@@ -166,6 +166,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       <SessionTree
         ref="sessionTree"
         :current-id="currentId"
+        :environment-path="environmentPath"
         @open="actions.open"
         @open-beside="actions.openBeside"
         @open-ticket="actions.openTicket"

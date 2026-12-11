@@ -97,7 +97,6 @@ export const sidebar = {
   /** Hinter Session oder „n beendet“, solange sie archiviert bzw. fortgesetzt wird. */
   archiving: 'wird archiviert …',
   resuming: 'wird fortgesetzt …',
-  tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',
   retryHint: 'Enter versucht es erneut.',

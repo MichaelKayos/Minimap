@@ -31,7 +31,9 @@ describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
   it('liest eine settings.json des heutigen Stands unverändert, ohne Eintrag im Protokoll', () => {
     copyFileSync(fixture, file())
     const { version: _version, ...stored } = JSON.parse(readFileSync(fixture, 'utf8')) as Record<string, unknown>
-    expect(fresh().all()).toEqual(stored)
+    // Schlüssel, die jünger sind als die Datei, haben ihre Vorgabe.
+    const younger = { sessionTreeCollapsed: {} }
+    expect(fresh().all()).toEqual({ ...younger, ...stored })
     expect(log.info).not.toHaveBeenCalled()
     expect(log.error).not.toHaveBeenCalled()
   })

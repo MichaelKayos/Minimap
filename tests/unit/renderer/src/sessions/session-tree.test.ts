@@ -376,7 +376,7 @@ describe('Beendete im Session-Baum', () => {
 
   it('Überschriften zeigen braucht dich, wenn irgendeine Session darunter dich braucht', () => {
     const tree = build({
-      sessions: [session('s1', { status: 'needs-you' }), session('s2')],
+      sessions: [session('s1', { status: 'needs-you' }), session('s2', { status: 'ended' })],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2'])],
       features
     })
@@ -392,8 +392,8 @@ describe('Beendete im Session-Baum', () => {
 
     const deep = build({
       sessions: [
-        session('a'),
-        session('b', { startedFrom: sid('a') }),
+        session('a', { status: 'ended' }),
+        session('b', { startedFrom: sid('a'), status: 'ended' }),
         session('c', { startedFrom: sid('b'), status: 'needs-you' })
       ],
       tickets: [ticket('1', 'a', ['a'])],
@@ -409,7 +409,11 @@ describe('Beendete im Session-Baum', () => {
 
   it('Überschriften zeigen läuft, wenn darunter eine Session läuft, auch tief unten', () => {
     const tree = build({
-      sessions: [session('a'), session('b', { startedFrom: sid('a'), status: 'running' }), session('c')],
+      sessions: [
+        session('a', { status: 'ended' }),
+        session('b', { startedFrom: sid('a'), status: 'running' }),
+        session('c', { status: 'ended' })
+      ],
       tickets: [ticket('1', 'a', ['a']), ticket('2', 'a', ['c'])],
       features
     })
@@ -418,11 +422,15 @@ describe('Beendete im Session-Baum', () => {
     expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ activity: undefined })
   })
 
-  it('braucht dich geht vor läuft; frei allein zeigt keinen Punkt', () => {
+  it('braucht dich geht vor läuft vor frei; nur Beendete zeigen keinen Punkt', () => {
     const both = build({ sessions: [session('a', { status: 'running' }), session('b', { status: 'needs-you' })] })
     expect(both[0]).toMatchObject({ kind: 'loose', activity: 'needs-you' })
+    const runningAndFree = build({ sessions: [session('a'), session('b', { status: 'running' })] })
+    expect(runningAndFree[0]).toMatchObject({ kind: 'loose', activity: 'running' })
     const idle = build({ sessions: [session('a'), session('b', { status: 'ended' })] })
-    expect(idle[0]).toMatchObject({ kind: 'loose', activity: undefined })
+    expect(idle[0]).toMatchObject({ kind: 'loose', activity: 'free' })
+    const ended = build({ sessions: [session('b', { status: 'ended' })] })
+    expect(ended[0]).toMatchObject({ kind: 'loose', activity: undefined })
   })
 
   it('auch „In anderer App“ zeigt, dass dort etwas läuft', () => {
@@ -430,17 +438,40 @@ describe('Beendete im Session-Baum', () => {
     expect(tree[0]).toMatchObject({ kind: 'hosted', activity: 'running' })
   })
 
-  it('groupActivityWords nennt beide Zahlen in der Sprache der App', () => {
+  it('groupActivityWords nennt je Status die Zahl in der Sprache der App', () => {
     const tree = build({
       sessions: [
+        session('f'),
         session('a', { status: 'needs-you' }),
         session('b', { status: 'running' }),
         session('c', { status: 'running' })
       ]
     })
-    expect(groupActivityWords(tree[0]!, messagesFor('de'))).toEqual(['1 braucht dich', '2 laufen'])
-    expect(groupActivityWords(tree[0]!, messagesFor('en'))).toEqual(['1 needs you', '2 running'])
-    expect(groupActivityWords(build({ sessions: [session('a')] })[0]!, messagesFor('de'))).toEqual([])
+    expect(groupActivityWords(tree[0]!, messagesFor('de'))).toEqual(['1 braucht dich', '2 laufen', '1 frei'])
+    expect(groupActivityWords(tree[0]!, messagesFor('en'))).toEqual(['1 needs you', '2 running', '1 ready'])
+    const ended = build({ sessions: [session('a', { status: 'ended' })] })
+    expect(groupActivityWords(ended[0]!, messagesFor('de'))).toEqual([])
+  })
+
+  it('sortiert je Ebene: braucht dich, läuft, frei; sonst bleibt die Reihenfolge', () => {
+    const tree = build({
+      sessions: [
+        session('frei1'),
+        session('laeuft', { status: 'running' }),
+        session('frei2'),
+        session('wartet', { status: 'needs-you' }),
+        session('eltern'),
+        session('kind', { startedFrom: sid('eltern'), status: 'needs-you' })
+      ]
+    })
+    // „eltern“ ist selbst frei, aber ein Kind braucht dich: Es zählt das Dringendste darunter.
+    expect(tree[0]!.children.map((node) => node.key)).toEqual([
+      's:wartet',
+      's:eltern',
+      's:laeuft',
+      's:frei1',
+      's:frei2'
+    ])
   })
 })
 

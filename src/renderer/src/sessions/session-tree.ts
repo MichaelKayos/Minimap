@@ -78,10 +78,13 @@ interface GroupNode<S extends TreeSession = TreeSession> {
 }
 
 /**
- * Was eine Überschrift als Punkt zeigt: den dringendsten Status unter ihr, auch
- * eingeklappt, aber nur, solange dort etwas geschieht. *frei* und *beendet* zeigen keinen.
+ * Was eine eingeklappte Überschrift als Punkt zeigt: den dringendsten Status unter
+ * ihr, solange dort eine Session nicht beendet ist. Beendete zeigen keinen.
  */
-export type GroupActivity = Extract<SessionStatus, 'needs-you' | 'running'>
+export type GroupActivity = Exclude<SessionStatus, 'ended'>
+
+/** Die Reihenfolge im Baum und für den Punkt einer Überschrift: braucht dich, läuft, frei. */
+const ACTIVITY_ORDER: readonly GroupActivity[] = ['needs-you', 'running', 'free']
 
 export type TreeNode<S extends TreeSession = TreeSession> =
   | SessionNode<S>
@@ -168,11 +171,25 @@ function parents<S extends TreeSession>(sessions: readonly S[]): Map<string, S> 
 const hasLive = (node: SessionNode): boolean =>
   !isEnded(node.session) || node.children.some((child) => child.kind === 'session' && hasLive(child))
 
-/** Beendete ohne laufende Nachkommen fassen sich zu einer Zeile zusammen, die am Ende steht. */
+/** Der Rang einer Session samt Nachkommen: kleiner heißt dringender, Beendete zuletzt. */
+function urgency(node: SessionNode): number {
+  const activity = activityIn([node])
+  return activity ? ACTIVITY_ORDER.indexOf(activity) : ACTIVITY_ORDER.length
+}
+
+/**
+ * Je Ebene zuerst, was dich braucht, dann was läuft, dann was frei ist; sonst bleibt
+ * die Reihenfolge. Beendete ohne laufende Nachkommen fassen sich zu einer Zeile
+ * zusammen, die am Ende steht.
+ */
 function fold<S extends TreeSession>(nodes: SessionNode<S>[], parentKey: string, searching: boolean): TreeNode<S>[] {
-  if (searching) return nodes
-  const live = nodes.filter(hasLive)
-  const ended = nodes.filter((node) => !hasLive(node))
+  const sorted = nodes
+    .map((node) => ({ node, rank: urgency(node) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ node }) => node)
+  if (searching) return sorted
+  const live = sorted.filter(hasLive)
+  const ended = sorted.filter((node) => !hasLive(node))
   return ended.length ? [...live, { kind: 'fold', key: `fold:${parentKey}`, children: ended }] : live
 }
 
@@ -218,20 +235,21 @@ export function countStatus(node: TreeNode, status: SessionStatus): number {
   return own + node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
 }
 
-/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „2 laufen“; leer, wenn nichts geschieht. */
-export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'sidebar' | 'status'>): string[] {
-  const waiting = countStatus(node, 'needs-you')
-  const running = countStatus(node, 'running')
-  return [
-    waiting ? text.sidebar.needsYou(waiting) : '',
-    running ? `${running} ${text.status.sessionCount.running(running)}` : ''
-  ].filter(Boolean)
+/** Je Status unter einer Überschrift seine Zahl, in der Reihenfolge des Baums; ohne die, die fehlen. */
+export function groupActivityCounts(node: TreeNode): { status: GroupActivity; count: number }[] {
+  return ACTIVITY_ORDER.map((status) => ({ status, count: countStatus(node, status) })).filter(({ count }) => count)
 }
 
-/** Der Punkt einer Überschrift: *braucht dich* vor *läuft*, sonst keiner. */
+/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „2 laufen“, „1 frei“; leer, wenn nichts geschieht. */
+export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'sidebar' | 'status'>): string[] {
+  return groupActivityCounts(node).map(({ status, count }) =>
+    status === 'needs-you' ? text.sidebar.needsYou(count) : `${count} ${text.status.sessionCount[status](count)}`
+  )
+}
+
+/** Der Punkt einer Überschrift: *braucht dich* vor *läuft* vor *frei*, sonst keiner. */
 function activityIn(nodes: readonly TreeNode[]): GroupActivity | undefined {
-  if (hasStatus(nodes, 'needs-you')) return 'needs-you'
-  return hasStatus(nodes, 'running') ? 'running' : undefined
+  return ACTIVITY_ORDER.find((status) => hasStatus(nodes, status))
 }
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]

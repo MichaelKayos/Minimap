@@ -119,7 +119,7 @@ describe('SessionTree', () => {
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key)
     expect(keys).toEqual(['t:issues/01.md', 's:a', 's:b', 'f:loose', 's:c', 'fold:f:loose'])
 
-    // Ein Ticket allein im Feature: „Feature › Nr Titel“, mit Punkt, weil eine Session darunter dich braucht.
+    // Ein Ticket allein im Feature: „Feature › Nr Titel“; aufgeklappt ohne Punkt, die Sessions zeigen ihren eigenen.
     expect(attributesOf(html, 'data-key="t:issues/01.md"')).toEqual({
       role: 'treeitem',
       class: 'kind-ticket row',
@@ -133,7 +133,7 @@ describe('SessionTree', () => {
       style: '--depth:0;'
     })
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen · 1 braucht dich, 1 läuft">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot group-dot status-dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <\/li>$/
     )
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
@@ -162,17 +162,14 @@ describe('SessionTree', () => {
     expect(rowHtml(html, 'data-key="s:b"')).toContain(
       '<span class="chevron" aria-hidden="true"> </span> <span class="title">Titel b</span> <span class="dot status-dot" aria-hidden="true"> </span> </li>'
     )
-
-    // „Ohne Ticket“: Überschrift mit Tooltip, ohne Punkt.
+    // „Ohne Ticket“: aufgeklappt ohne Punkt; das Wort zur freien Session darunter steht im Namen.
     expect(attributesOf(html, 'data-key="f:loose"')).toMatchObject({
       class: 'kind-loose row',
       'aria-level': '1',
       'aria-posinset': '2',
-      'aria-label': 'Ohne Ticket'
+      'aria-label': 'Ohne Ticket, 1 frei'
     })
-    expect(rowHtml(html, 'data-key="f:loose"')).toContain(
-      '<span class="title" title="Ohne Ticket">Ohne Ticket</span> </li>'
-    )
+    expect(rowHtml(html, 'data-key="f:loose"')).toContain('<span class="title">Ohne Ticket</span> </li>')
 
     // Die aktuelle Session trägt den Tabindex und aria-current.
     expect(attributesOf(html, 'data-key="s:c"')).toMatchObject({
@@ -213,9 +210,7 @@ describe('SessionTree', () => {
       'aria-posinset': '2',
       'aria-label': 'In anderer App, 1 läuft'
     })
-    expect(rowHtml(html, 'data-key="f:hosted"')).toContain(
-      '<span class="title" title="In anderer App · 1 läuft">In anderer App</span> <span class="dot group-dot status-dot status-running" aria-hidden="true"> </span> </li>'
-    )
+    expect(rowHtml(html, 'data-key="f:hosted"')).toContain('<span class="title">In anderer App</span> </li>')
   })
 
   it('setzt ohne aktuelle Session den Tabindex auf die erste Zeile', async () => {
@@ -240,11 +235,9 @@ describe('SessionTree', () => {
       class: 'kind-feature row',
       'aria-label': 'Baum, 1 braucht dich, 1 läuft'
     })
-    expect(rowHtml(html, 'data-key="f:baum"')).toContain(
-      '<span class="title" title="Baum · 1 braucht dich, 1 läuft">Baum</span> <span class="dot group-dot status-dot status-needs-you" aria-hidden="true"> </span> </li>'
-    )
+    expect(rowHtml(html, 'data-key="f:baum"')).toContain('<span class="title">Baum</span> </li>')
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toContain(
-      '<span class="title" title="01 Eins · 1 läuft"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> <span class="dot group-dot status-dot status-running" aria-hidden="true"> </span> </li>'
+      '<span class="title"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> </li>'
     )
   })
 })

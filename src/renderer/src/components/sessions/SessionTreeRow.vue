@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { groupActivityWords, type TreeNode, type TreeRow } from '../../sessions/session-tree'
+import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
 import MarkedText from './MarkedText.vue'
 import AppIcon from '../ui/AppIcon.vue'
@@ -61,13 +61,15 @@ const kindClass = computed(() => [
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /**
- * Sessions zeigen immer ihren Punkt, Shells keinen. Überschriften zeigen ihn, solange darunter
- * etwas geschieht: *braucht dich* vor *läuft*. Er pulsiert nicht: Es pulsiert nur die Session selbst.
+ * Sessions zeigen immer ihren Punkt, Shells keinen. Eine Überschrift zeigt ihn nur eingeklappt,
+ * wenn darunter eine Session nicht beendet ist: *braucht dich* vor *läuft* vor *frei*. Aufgeklappt
+ * stehen die Punkte der Sessions selbst darunter. Er pulsiert nicht: Es pulsiert nur die Session.
  */
 const dotClass = computed(() => {
   const shown = node.value
   if (shown.kind === 'session') return 'dot status-dot'
-  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.activity) return undefined
+  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.activity || props.row.expanded !== false)
+    return undefined
   return `dot status-dot group-dot ${statusClass(shown.activity)}`
 })
 /** Sessions und Shells zeigen ihren Titel mit dem Gesuchten markiert und „im Feld“. */
@@ -81,19 +83,6 @@ const sessionSuffix = computed(() => {
   const removed = shown.kind === 'session' && shown.session.worktreeRemoved ? t.value.environment.worktree.removed : ''
   return [props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
 })
-
-/** Der volle Text einer Überschrift als Tooltip, dazu das Wort zum Punkt. Sessions haben ihren eigenen. */
-function headingTitle(node: TreeNode<Session>): string | undefined {
-  const activity = groupActivityWords(node, t.value).join(', ')
-  const withActivity = (text: string): string => (activity ? `${text} · ${activity}` : text)
-  if (node.kind === 'ticket') {
-    const text = `${node.ticket.number} ${node.ticket.title}`
-    return withActivity(node.featureTitle ? `${node.featureTitle} › ${text}` : text)
-  }
-  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' || node.kind === 'terminals'
-    ? withActivity(node.title)
-    : undefined
-}
 
 function ticketClicked(event: MouseEvent): void {
   if (node.value.kind !== 'ticket') return
@@ -123,7 +112,7 @@ function ticketClicked(event: MouseEvent): void {
       </svg>
     </span>
     <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon" />
-    <span class="title" :title="headingTitle(node)">
+    <span class="title">
       <template v-if="entryTitle !== undefined">
         <MarkedText :text="entryTitle" :query="query" />
         <span v-if="sessionSuffix" class="in-field-label"> · {{ sessionSuffix }}</span>

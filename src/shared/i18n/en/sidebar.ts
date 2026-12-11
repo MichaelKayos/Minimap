@@ -91,7 +91,6 @@ export const sidebar: SidebarMessages = {
   inField: 'in a pane',
   archiving: 'archiving …',
   resuming: 'resuming …',
-  tipHint: 'Click opens full screen · right-click for more',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
   retry: 'Try again',
   retryHint: 'Press Enter to try again.',
