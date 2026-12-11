@@ -117,12 +117,26 @@ export async function endFreeSessions(
     const ended = await guard.end(sessionId)
     if (ended !== 'ended') return ended === 'working' ? 'running' : 'stop-failed'
   }
+  return settled(path, guard, ending)
+}
+
+/** Wartet, bis keine der beendeten Sessions `ending` mehr läuft; hält inzwischen etwas anderes den Worktree: `running`. */
+async function settled(
+  path: string,
+  guard: Pick<WorktreeGuard, 'holds' | 'wait'>,
+  ending: readonly SessionId[]
+): Promise<'ended' | 'running' | 'stop-failed'> {
   const wait = guard.wait ?? pause
-  for (let tries = 1; ; tries++) {
-    const after = await guard.holds(path)
-    if (blocked(after) || after.ending.some((sessionId) => !ending.includes(sessionId))) return 'running'
-    if (after.ending.length === 0) return 'ended'
-    if (tries >= SETTLE_TRIES) return 'stop-failed'
-    await wait(SETTLE_INTERVAL_MS)
+  for (let tries = 1; tries <= SETTLE_TRIES; tries++) {
+    if (tries > 1) await wait(SETTLE_INTERVAL_MS)
+    const step = settleStep(await guard.holds(path), ending)
+    if (step !== 'waiting') return step
   }
+  return 'stop-failed'
+}
+
+/** Ein Blick nach dem Beenden: Läuft noch eine der beendeten Sessions, wird weiter gewartet. */
+function settleStep(after: WorktreeHolds, ending: readonly SessionId[]): 'ended' | 'running' | 'waiting' {
+  if (blocked(after) || after.ending.some((sessionId) => !ending.includes(sessionId))) return 'running'
+  return after.ending.length === 0 ? 'ended' : 'waiting'
 }

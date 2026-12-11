@@ -20,7 +20,7 @@ export function onlyDeletions(output: string): boolean {
 }
 
 /** Was der neue Versuch frisch feststellt. */
-export interface RetryFacts {
+interface RetryFacts {
   /** Führt Git den Worktree noch? */
   listed: boolean
   /** Liegt im Ordner noch die Datei `.git`, die ihn mit dem Repo verbindet? */

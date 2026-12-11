@@ -16,7 +16,7 @@ import { listOf } from './worktree-list'
  * ausgecheckt hat; `undefined`: nicht versucht (ohne Commit, ausgecheckt, Git
  * sagte nichts Lesbares). Sonst der Lauf von Git; nur der Exit-Code zählt.
  */
-export async function deleteSquashedBranch(
+async function deleteSquashedBranch(
   environmentPath: string,
   branch: string,
   tip: string | null,

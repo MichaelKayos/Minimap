@@ -83,7 +83,7 @@ const detachIncomplete = (): Failure => ({ kind: 'busy', message: messages().fai
  * der eines neuen Worktrees; ab dann zählt er für `isStartingIn`.
  */
 type StartedSession = { id: SessionId; attachId: AttachId }
-export type StartEnd = ((session?: StartedSession) => void) & { hold: (folder: string) => void }
+type StartEnd = ((session?: StartedSession) => void) & { hold: (folder: string) => void }
 
 export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */

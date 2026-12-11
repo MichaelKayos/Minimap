@@ -47,7 +47,7 @@ function removable(state: WorktreeState | null | undefined, baseCheckedOut: bool
 }
 
 /** Was neben `OfferFacts` über „Worktree entfernen …“ entscheidet. */
-export interface RemoveOfferFacts extends OfferFacts {
+interface RemoveOfferFacts extends OfferFacts {
   /** Ohne Branch (detached HEAD): nie, „der Branch bleibt“ hielte seine Commits nicht. */
   detached: boolean
 }
