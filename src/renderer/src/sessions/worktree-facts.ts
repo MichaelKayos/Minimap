@@ -86,3 +86,17 @@ export function sessionWorktree(
   const state = known ? worktreeStateText(known, ticketDone(known.owner, tickets)) : ''
   return { name: worktreeName(path), state, branch: known?.branch ?? '' }
 }
+
+/**
+ * Der Zustand des Worktrees `path` wie im Reiter (`worktreeStateText`), mit den
+ * Tickets des Boards; leer, solange er unbekannt ist. Für den Schalter am
+ * Einstieg: „⑂ 07-slug · 2 Commits voraus“ (worktree-management/20).
+ */
+export function worktreeStateAt(
+  path: string,
+  worktrees: readonly WorktreeView[],
+  tickets: readonly Pick<Ticket, 'feature' | 'number' | 'status'>[] = []
+): string {
+  const known = worktrees.find((worktree) => worktree.path === path)
+  return known ? worktreeStateText(known, ticketDone(known.owner, tickets)) : ''
+}

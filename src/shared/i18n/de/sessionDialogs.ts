@@ -27,6 +27,8 @@ export const sessionDialogs = {
       },
       /** Der Schalter an den Einstiegen (worktree-management/05), mit dem Namen eines vorausgewählten Worktrees. */
       switchNamed: (name: string) => `Worktree ${name}`,
+      /** Dazu sein Zustand wie im Reiter (worktree-management/20): der volle zugängliche Name. */
+      switchNamedState: (name: string, state: string) => `Worktree ${name} · ${state}`,
       /** Ein neuer Worktree ließ sich für den Start nicht vorbereiten: das Wort, warum. */
       newFailed: (reason: string) => `Kein neuer Worktree: ${reason}`,
       /** Kein freier Name oder kein nutzbarer Ort für einen neuen Worktree. */
