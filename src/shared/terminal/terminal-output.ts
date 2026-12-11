@@ -171,34 +171,30 @@ export const SMALL_OUTPUT_CHARS = 4096
  */
 export const EAGER_SENDS = 16
 
-const ESC = 0x1b
+const HIDE_CURSOR_PARAMS = '?25'
 
-/**
- * Wo die Escape-Folge ab `start` endet (Index ihres letzten Zeichens): CSI bis zum
- * Endzeichen, OSC bis BEL oder ST, Zeichensatz zwei Zeichen, sonst das Zeichen nach ESC.
- */
-function sequenceEnd(data: string, start: number): number {
-  const kind = data[start + 1]
-  if (kind === '[') {
-    let index = start + 2
-    while (index < data.length && data.charCodeAt(index) < 0x40) index++
-    return index
-  }
-  // Zeichensatz (`ESC ( B`) hat ein Zeichen mehr als die übrigen kurzen Folgen.
-  if (kind === '(' || kind === ')') return start + 2
-  if (kind !== ']') return start + 1
-  const ends = [data.indexOf('\x07', start), data.indexOf('\x1b\\', start) + 1].filter((end) => end > start)
-  return ends.length ? Math.min(...ends) : data.length
+/** Index des Endzeichens der CSI-Folge, die bei `start` beginnt (`ESC [`); `data.length`, wenn sie noch nicht endet. */
+function csiEnd(data: string, start: number): number {
+  let index = start + 2
+  while (index < data.length && data.charCodeAt(index) < 0x40) index++
+  return index
 }
 
-/** Ob in der Ausgabe etwas Sichtbares steht: ein Zeichen außerhalb einer Escape-Folge, kein Steuerzeichen. */
-function hasText(data: string): boolean {
+/**
+ * Ob die Ausgabe nur aus dem besteht, was PSReadLine vor das Zeichen eines Echos
+ * stellt und was allein nichts zeigt: Verbergen der Schreibmarke (`ESC[?25l`) und
+ * Farben (`ESC[…m`). Eine CSI-Folge, die noch nicht endet, zählt dazu.
+ */
+function onlyPreamble(data: string): boolean {
   for (let index = 0; index < data.length; index++) {
-    const code = data.charCodeAt(index)
-    if (code === ESC) index = sequenceEnd(data, index)
-    else if (code >= 0x20 && code !== 0x7f) return true
+    if (data[index] !== '\x1b' || data[index + 1] !== '[') return false
+    const end = csiEnd(data, index)
+    const final = data[end]
+    const hide = final === 'l' && data.slice(index + 2, end) === HIDE_CURSOR_PARAMS
+    if (final !== undefined && final !== 'm' && !hide) return false
+    index = end
   }
-  return false
+  return true
 }
 
 /**
@@ -206,10 +202,12 @@ function hasText(data: string): boolean {
  * danach kommt, sammelt der Bündler `milliseconds` lang und schickt es als ein
  * Stück. Ausnahme (terminal/62): Ist alles Wartende klein (`SMALL_OUTPUT_CHARS`),
  * geht es sofort, höchstens `EAGER_SENDS`-mal, bis ein Takt ganz ruhig war.
- * Kleine Ausgabe aus reinen Steuerfolgen am Anfang eines Takts wartet auf den
- * ersten Text, höchstens bis zum Takt: Nur die erste Sendung nach einer Taste
- * verarbeitet xterm.js sofort, jede weitere nach einem `setTimeout`; das Zeichen
- * des Echos gehört in sie (PSReadLine schickt erst `ESC[?25l` allein).
+ * Kleine Ausgabe am Anfang eines Takts, die nur die Schreibmarke verbirgt oder
+ * Farben setzt, wartet auf das nächste Stück, höchstens bis zum Takt: Nur die
+ * erste Sendung nach einer Taste verarbeitet xterm.js sofort, jede weitere nach
+ * einem `setTimeout`; das Zeichen des Echos gehört in sie (PSReadLine schickt
+ * erst `ESC[?25l` allein, dann die Farbe, dann das Zeichen). Alles andere, auch
+ * Steuerfolgen ohne Text (Pfeiltasten, Rückschritt), geht sofort.
  * Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
  */
 export function outputBatcher(
@@ -224,7 +222,7 @@ export function outputBatcher(
   let eager = EAGER_SENDS
   /** In diesem Takt ging etwas sofort: Er war nicht ruhig. */
   let eagerInTick = false
-  /** In diesem Takt ging schon etwas; danach wartet nichts mehr auf Text. */
+  /** In diesem Takt ging schon etwas; danach wartet nichts mehr auf das Zeichen. */
   let started = false
 
   /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte. `true`: Es ging etwas. */
@@ -264,8 +262,8 @@ export function outputBatcher(
       // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
       // Windows feuert ein Timer frühestens nach rund 15 ms.
       const small = pending.length <= SMALL_OUTPUT_CHARS
-      // Nur Steuerfolgen am Anfang eines Takts: Sie warten auf den Text, längstens bis zum Takt.
-      const ready = !small || started || hasText(pending)
+      // Verbergen und Farben am Anfang eines Takts warten auf das Zeichen, längstens bis zum Takt.
+      const ready = !small || started || !onlyPreamble(pending)
       if (!waiting) {
         if (ready) flush(false)
         schedule()

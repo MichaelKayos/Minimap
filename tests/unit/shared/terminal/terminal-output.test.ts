@@ -143,24 +143,30 @@ describe('Kleine Ausgabe geht sofort (terminal/62)', () => {
     expect(out).toEqual([...SENT_ECHO, ...SENT_ECHO])
   })
 
-  it('nur Steuerfolgen nach einer Pause gehen spätestens mit dem Takt', () => {
-    const { out, clock } = run([{ push: '\x1b]0;Titel\x07' }, { push: '\x1b[?25h' }], 16)
+  it('Verbergen der Schreibmarke und Farben allein warten auf den Text, längstens bis zum Takt', () => {
+    const { out, clock } = run([{ push: '\x1b[?25l' }, { push: '\x1b[0;93m' }], 16)
     expect(out).toEqual([])
     clock.advance(16)
-    expect(out).toEqual(['\x1b]0;Titel\x07\x1b[?25h'])
+    expect(out).toEqual(['\x1b[?25l\x1b[0;93m'])
   })
 
-  it('Zeilenende und Steuerzeichen allein sind kein Text', () => {
-    const { out } = run([{ push: '\r\n' }, { push: '\x1b[K' }, { push: '$ ' }], 16)
-    expect(out).toEqual(['\r\n\x1b[K$ '])
-    const sequences = ['\x1b]0;Titel\x1b\\', '\x1b(B', '\x1b7', '\x1b]8;;offen']
-    const held = run(
-      sequences.map((push) => ({ push })),
-      16
-    )
-    expect(held.out).toEqual([])
-    held.clock.advance(16)
-    expect(held.out).toEqual([sequences.join('')])
+  it.each<{ name: string; chunks: string[]; sent: string[] }>([
+    { name: 'Pfeil nach links', chunks: ['\x1b[D'], sent: ['\x1b[D'] },
+    { name: 'Rückschritt', chunks: ['\b'], sent: ['\b'] },
+    { name: 'Zeilenende', chunks: ['\r\n'], sent: ['\r\n'] },
+    { name: 'Titel', chunks: ['\x1b]0;Titel\x07'], sent: ['\x1b]0;Titel\x07'] },
+    {
+      name: 'Schreibmarke bewegen, verborgen',
+      chunks: ['\x1b[?25l', '\x1b[1;5H', '\x1b[?25h'],
+      sent: ['\x1b[?25l\x1b[1;5H', '\x1b[?25h']
+    }
+  ])('ohne Text, der nichts zeigt, geht sofort: $name', ({ chunks, sent }) => {
+    expect(
+      run(
+        chunks.map((push) => ({ push })),
+        16
+      ).out
+    ).toEqual(sent)
   })
 
   it('ein kleines Stück überholt keine wartende Ausgabe', () => {
