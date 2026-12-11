@@ -1,13 +1,21 @@
+import { isAbsolute, relative, sep } from 'node:path'
+import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
-import type { InboxDiagnostic, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import {
+  inboxIdSchema,
+  type InboxDiagnostic,
+  type InboxMessage,
+  type InboxSnapshot
+} from '../../shared/agent-inbox/model'
 import { collect } from '../../shared/util/collect'
 import { follow, poll } from '../../shared/util/follow'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher, WatchRule } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
-import { scanInbox, type InboxScan } from './scan'
+import { createInboxScanner, type InboxScan } from './scan'
 
+const reconciliationMs = 120_000
 const undecidedCheckout = Symbol('checkout')
 
 const rule: WatchRule = {
@@ -87,14 +95,25 @@ function sortDiagnostics(diagnostics: InboxDiagnostic[]): void {
   diagnostics.sort((a, b) => a.entry.localeCompare(b.entry) || a.reason.localeCompare(b.reason))
 }
 
+/** Nur Pfade, die eindeutig zu einem Chat gehören, erlauben die Wiederverwendung anderer Chats. */
+function touchedChat(root: AbsolutePath, path: string): string | undefined {
+  if (!isAbsolute(path)) return undefined
+  const [metadata, chats, id] = relative(root, path).split(sep)
+  return metadata === '.minimap' && chats === 'chats' && v.is(inboxIdSchema, id) ? id : undefined
+}
+
 function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
   const listeners = new Set<InboxListener>()
   const baseline = new Baseline()
+  const scanInbox = createInboxScanner(parts.files, root)
   let snapshot = emptyInboxSnapshot
   let published = ''
   let oldBranch: string | null | undefined
   let watchReady = false
   let generation = 0
+  let dirtyChats: Set<string> | undefined
+  let scannedCheckout: string | null | undefined
+  let reconciliation: ReturnType<typeof setTimeout> | undefined
 
   const route = () => parts.branchOf(root)
   const failed = (error: unknown) => parts.log.error('Inbox lesen', error)
@@ -111,22 +130,34 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     async read() {
       const current = generation
       const ready = watchReady
+      const changes = dirtyChats
+      dirtyChats = new Set()
       const before = await route()
-      const scan = await scanInbox(parts.files, root)
+      const reusable = ready && before !== undefined && before === scannedCheckout ? changes : undefined
+      const scan = await scanInbox(reusable)
+      const full = reusable === undefined
       const after = await route()
       if (before !== after || current !== generation) {
         baseline.reset()
+        scannedCheckout = undefined
+        dirtyChats = undefined
         follower.touch()
         return undefined
       }
-      if (after === undefined) return { scan, ready: false }
+      scannedCheckout = after
+      if (dirtyChats === undefined || dirtyChats.size > 0) {
+        follower.touch()
+        return undefined
+      }
+      if (after === undefined) return { scan, ready: false, full }
       if (oldBranch !== after) baseline.reset()
       oldBranch = after
-      return { scan, ready: ready && watchReady, checkout: after }
+      return { scan, ready: ready && watchReady, checkout: after, full }
     },
     same: () => false,
     publish(result) {
       if (result !== undefined) {
+        if (result.full) reconcileLater()
         const resultSnapshot = baseline.apply(result.scan, result.ready)
         if ('checkout' in result && result.ready && result.scan.complete) resultSnapshot.checkout = result.checkout
         setSnapshot(resultSnapshot)
@@ -138,7 +169,18 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
 
   // Direkte Schreiber sollen atomar veröffentlichen. Die Ruhezeit fängt kurze Schreibfolgen im Editor ab.
   const afterWrites = collect(180, () => void follower.refresh(), { restart: true })
+  function reconcileLater(): void {
+    clearTimeout(reconciliation)
+    reconciliation = setTimeout(() => {
+      dirtyChats = undefined
+      afterWrites.touch()
+    }, reconciliationMs)
+  }
+
   const watch = parts.watcher.watch(root, rule, (event) => {
+    const chat = event.kind === 'touched' ? touchedChat(root, event.path) : undefined
+    if (chat === undefined) dirtyChats = undefined
+    else dirtyChats?.add(chat)
     if (event.kind === 'error') {
       watchReady = false
       afterWrites.touch()
@@ -168,6 +210,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     },
     async resetBaseline(): Promise<void> {
       generation++
+      dirtyChats = undefined
       baseline.reset()
       const { revision: _revision, ...content } = snapshot
       setSnapshot({
@@ -181,6 +224,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
       await follower.now()
     },
     dispose() {
+      clearTimeout(reconciliation)
       afterWrites.cancel()
       watch.close()
       branch.close()

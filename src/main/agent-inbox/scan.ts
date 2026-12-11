@@ -150,7 +150,28 @@ class Scan {
     return { ...message.value, fingerprint: message.fingerprint }
   }
 
-  async thread(found: FolderEntry): Promise<void> {
+  async addThread(found: FolderEntry, cached: InboxScan | undefined, remember: Map<string, InboxScan>): Promise<void> {
+    if (cached) {
+      this.mergeThread(cached)
+      remember.set(found.name, cached)
+      return
+    }
+    const reader = new Scan(this.files, this.root)
+    await reader.readThread(found)
+    const result = reader.result
+    this.mergeThread(result)
+    if (found.kind === 'folder' && reusableThread(result)) remember.set(found.name, result)
+  }
+
+  private mergeThread(result: InboxScan): void {
+    this.result.complete &&= result.complete
+    for (const id of result.seenMessageIds) this.result.seenMessageIds.add(id)
+    for (const diagnostic of result.diagnostics) this.result.diagnostics.push(diagnostic)
+    // Die globale Prüfung ersetzt Nachrichtenlisten. Im Cache bleiben die ungefilterten Dateien.
+    for (const thread of result.threads) this.result.threads.push({ ...thread, messages: [...thread.messages] })
+  }
+
+  private async readThread(found: FolderEntry): Promise<void> {
     const folder = childEntry(chatDir, found.name)
     if (!folder || !v.is(inboxIdSchema, found.name)) return
     const entries = await this.folder(folder)
@@ -221,7 +242,26 @@ function relationshipProblem(
   return undefined
 }
 
-export async function scanInbox(files: ReadFiles, root: AbsolutePath): Promise<InboxScan> {
+const hasFileReference = (item: Pick<Thread, 'references'>): boolean =>
+  item.references.some((reference) => reference.kind !== 'epic')
+
+function reusableThread(result: InboxScan): boolean {
+  const thread = result.threads[0]
+  return (
+    result.complete &&
+    result.diagnostics.length === 0 &&
+    thread !== undefined &&
+    !hasFileReference(thread) &&
+    !thread.messages.some(hasFileReference)
+  )
+}
+
+async function scanInbox(
+  files: ReadFiles,
+  root: AbsolutePath,
+  reuse: (entry: FolderEntry) => InboxScan | undefined,
+  remember: Map<string, InboxScan>
+): Promise<InboxScan> {
   const scan = new Scan(files, root)
   const metadata = await scan.folder(metadataDir)
   if (metadata.some(({ name }) => name === 'agents')) {
@@ -231,7 +271,9 @@ export async function scanInbox(files: ReadFiles, root: AbsolutePath): Promise<I
     const entries = await scan.folder(chatDir)
     // Ein Chat liest seine Dateien weiterhin nacheinander. Nur die Chats einer Gruppe lesen parallel.
     for (let at = 0; at < entries.length; at += threadBatchSize) {
-      await Promise.all(entries.slice(at, at + threadBatchSize).map((entry) => scan.thread(entry)))
+      await Promise.all(
+        entries.slice(at, at + threadBatchSize).map((entry) => scan.addThread(entry, reuse(entry), remember))
+      )
     }
   }
   const { result } = scan
@@ -239,4 +281,21 @@ export async function scanInbox(files: ReadFiles, root: AbsolutePath): Promise<I
   result.profiles.sort((a, b) => a.id.localeCompare(b.id))
   reviewMessages(result)
   return result
+}
+
+/** Vollscan ohne Änderungsliste, sonst Lesezugriffe nur auf geänderte oder ungeeignete Chats. */
+export function createInboxScanner(files: ReadFiles, root: AbsolutePath) {
+  let safeChats = new Map<string, InboxScan>()
+  return async (dirty?: ReadonlySet<string>): Promise<InboxScan> => {
+    const remember = new Map<string, InboxScan>()
+    const reuse = (entry: FolderEntry) =>
+      dirty && entry.kind === 'folder' && !dirty.has(entry.name) ? safeChats.get(entry.name) : undefined
+    const result = await scanInbox(files, root, reuse, remember)
+    for (const thread of result.threads) {
+      const raw = remember.get(thread.id)?.threads[0]
+      if (raw && raw.messages.length !== thread.messages.length) remember.delete(thread.id)
+    }
+    safeChats = result.complete ? remember : new Map()
+    return result
+  }
 }

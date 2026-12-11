@@ -7,9 +7,10 @@ import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import { readInboxCheckout } from '@src/main/git'
-import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { InboxSnapshot } from '@src/shared/agent-inbox/model'
-import { scanInbox } from '@src/main/agent-inbox/scan'
+import type { WatchEvent } from '@src/main/ports/file-watcher'
+import { createInboxScanner } from '@src/main/agent-inbox/scan'
 import { memoryFiles } from '@tests/fakes/memory-files'
 
 const threadId = 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c'
@@ -208,7 +209,7 @@ it('liest begrenzt viele Chats gleichzeitig und liefert sie geordnet', async () 
   )
   let active = 0
   let peak = 0
-  const scan = await scanInbox(
+  const scan = await createInboxScanner(
     {
       ...files,
       async readText(...args) {
@@ -222,8 +223,92 @@ it('liest begrenzt viele Chats gleichzeitig und liefert sie geordnet', async () 
       }
     },
     absolutePath('/projekt')
-  )
+  )()
   expect(peak).toBe(8)
   expect(scan.threads.map(({ id }) => id)).toEqual(ids)
   expect(scan.diagnostics).toEqual([])
+})
+
+it('liest nach einer Dateimeldung nur den betroffenen Chat und nach einem Baseline-Wechsel alle Chats', async () => {
+  const root = absolutePath(join(tmpdir(), 'inbox-ersatz'))
+  const otherId = '93ea6465-8ee8-498d-a40b-826fcd958a01'
+  const changedThread = entryPath('.minimap', 'chats', threadId, 'thread.md')
+  const otherThread = entryPath('.minimap', 'chats', otherId, 'thread.md')
+  const files = memoryFiles({
+    [changedThread]: metadata,
+    [otherThread]: metadata.replace(threadId, otherId),
+    '.minimap/agents/reviewer.md': '---\nschema_version: 1\nid: reviewer\nname: Prüfung\n---\n',
+    '.minimap/agents/falsch.md': '---\nschema_version: 1\nid: abweichend\nname: Prüfung\n---\n'
+  })
+  const readText = vi.fn(files.readText)
+  let changed: ((event: WatchEvent) => void) | undefined
+  const model = createInboxReadModel({
+    files: { ...files, readText },
+    watcher: {
+      watch(_root, _rule, on) {
+        changed = on
+        on({ kind: 'ready' })
+        return { close() {} }
+      }
+    },
+    branchOf: async () => null,
+    log: { error: vi.fn() }
+  })
+  try {
+    const subscription = model.subscribe(root, vi.fn())
+    const initial = await subscription.read()
+    expect(initial.baseline).toBe(1)
+    expect(initial.profiles).toMatchObject([{ id: 'reviewer', name: 'Prüfung' }])
+    expect(initial.diagnostics).toContainEqual({
+      entry: '.minimap/agents/falsch.md',
+      kind: 'profile',
+      reason: 'id-mismatch'
+    })
+    readText.mockClear()
+
+    await files.writeText(root, changedThread, metadata.replace('title: Review', 'title: Neuer Titel'), 'any')
+    changed?.({ kind: 'touched', path: join(root, changedThread) })
+    await vi.waitFor(async () => {
+      expect((await subscription.read()).threads).toContainEqual(expect.objectContaining({ title: 'Neuer Titel' }))
+    }, waitForOptions)
+    expect(readText.mock.calls.some(([, entry]) => entry === changedThread)).toBe(true)
+    expect(readText.mock.calls.some(([, entry]) => entry === otherThread)).toBe(false)
+
+    readText.mockClear()
+    await model.resetBaseline(root)
+    expect((await subscription.read()).baseline).toBe(2)
+    expect(readText.mock.calls.some(([, entry]) => entry === otherThread)).toBe(true)
+  } finally {
+    model.dispose()
+  }
+})
+
+it('prüft doppelte IDs auch in wiederverwendeten Chats und liest Dateiverweise erneut', async () => {
+  const root = absolutePath(join(tmpdir(), 'inbox-ersatz'))
+  const otherId = '93ea6465-8ee8-498d-a40b-826fcd958a01'
+  const refId = '93ea6465-8ee8-498d-a40b-826fcd958a02'
+  const firstMessage = entryPath('.minimap', 'chats', threadId, first + '.md')
+  const duplicate = entryPath('.minimap', 'chats', otherId, first + '.md')
+  const referenced = entryPath('.minimap', 'chats', refId, 'thread.md')
+  const files = memoryFiles({
+    [firstMessage]: message(first) + 'Frage',
+    [entryPath('.minimap', 'chats', threadId, 'thread.md')]: metadata,
+    [entryPath('.minimap', 'chats', otherId, 'thread.md')]: metadata.replace(threadId, otherId),
+    [referenced]: metadata
+      .replace(threadId, refId)
+      .replace('participants:', 'references: [{kind: artifact, path: file.md}]\nparticipants:')
+  })
+  const readText = vi.fn(files.readText)
+  const scanner = createInboxScanner({ ...files, readText, checkReference: async () => entryPath('file.md') }, root)
+  await scanner()
+  readText.mockClear()
+
+  expect(
+    await files.writeText(root, duplicate, message(first).replace(threadId, otherId) + 'Kopie', 'absent')
+  ).toMatchObject({ version: expect.any(String) })
+  const result = await scanner(new Set([otherId]))
+  expect(readText.mock.calls.some(([, entry]) => entry === firstMessage)).toBe(false)
+  expect(readText.mock.calls.some(([, entry]) => entry === referenced)).toBe(true)
+  expect(result.diagnostics.filter(({ reason }) => reason === 'duplicate-id')).toHaveLength(2)
+  expect(result.threads.every(({ messages }) => messages.length === 0)).toBe(true)
 })
