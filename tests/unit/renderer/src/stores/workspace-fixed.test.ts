@@ -137,6 +137,19 @@ describe('Feste Arbeitsanordnung füllen', () => {
 })
 
 describe('Start mit neuem Worktree im festen Workspace', () => {
+  it('bewahrt den gespeicherten Verweis des freien Platzes bei gescheitertem Start', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace({
+      root: { kind: 'pane', id: 'p1', unresolved: file('vorher.md') },
+      active: 'p1',
+      fixed: true
+    })
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'kaputt' } })
+    await useNewSessionStore().startNewSession(worktree)
+    expect(view.parked?.root).toMatchObject({ unresolved: file('vorher.md') })
+  })
+
   it('legt bei Abbruch der Platzauswahl keinen Worktree an', async () => {
     const api = fakeApi()
     const view = useViewStore()
