@@ -1,10 +1,10 @@
 # 09: Inbox-Turn mit Claude Code
 
-**What to build:** Ein Runtime-Adapter führt Zustellungen als kurze `claude -p`-Turns aus, mit festen Flags je Rechteprofil; Minimap schreibt die Antwort aus dem strukturierten Ergebnis.
+**What to build:** Die Fähigkeit *Turns* des Claude-Providers (Q33) führt Zustellungen als kurze `claude -p`-Turns aus, mit festen Flags je Rechteprofil; Minimap schreibt die Antwort aus dem strukturierten Ergebnis.
 
 **Type:** task
 
-**Blocked by:** 03, 07, 08
+**Blocked by:** 03, 07, 08, 18
 
 **Status:** needs-triage
 
