@@ -12,6 +12,7 @@ import {
 } from '../../sessions'
 import { renameSession, type RenameDependencies } from '../../rename'
 import { showSessionMenu } from '../../menu'
+import type { WindowScopes } from '../../page/window-scope'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
@@ -44,6 +45,7 @@ export interface SessionsDependencies {
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
+  scopes: Pick<WindowScopes, 'scopeOf'>
   terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
   log: Pick<Logger, 'error'>
 }
@@ -107,6 +109,7 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     rename: ({ sessionId, name }, sender) =>
       renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name),
     archive: (sessionId, sender) => archiveSession(dependencies.archive, environmentPathOf(sender), sessionId),
-    showMenu: ({ sessionId, entries }, sender) => void showSessionMenu(dependencies.menus, sessionId, entries, sender)
+    showMenu: ({ sessionId, entries }, sender) =>
+      void showSessionMenu(dependencies.menus, sessionId, entries, sender, dependencies.scopes.scopeOf(sender))
   })
 }
