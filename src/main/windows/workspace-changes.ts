@@ -100,7 +100,11 @@ function createView(
   if (!next.entries) return {}
   if (change.draftId && folder.draft?.id !== change.draftId) return refusal('conflict')
   return {
-    patch: { views: next.entries, active: change.view.id, ...(change.draftId && { draft: null }) }
+    patch: {
+      views: next.entries,
+      ...(change.activate !== false && { active: change.view.id }),
+      ...(change.draftId && { draft: null })
+    }
   }
 }
 

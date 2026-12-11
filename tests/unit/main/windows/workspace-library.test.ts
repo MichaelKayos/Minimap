@@ -99,6 +99,17 @@ describe('Workspace-Bibliothek', () => {
     })
   })
 
+  it('legt eine Kopie an und behält die aktive Ansicht', () => {
+    const library = createWorkspaceLibrary(data, log)
+    expect(library.change(north, { kind: 'create-view', view })).toEqual({ ok: true })
+    const copy = { ...view, id: third, name: 'Kopie' }
+    expect(library.change(north, { kind: 'create-view', view: copy, activate: false })).toEqual({ ok: true })
+    expect(library.read(north)).toEqual({
+      ok: true,
+      library: { presets: [], views: [copy, view], active: second, draft: null }
+    })
+  })
+
   it('erhält lesbare Einträge neben kaputten und setzt einen unbekannten aktiven Eintrag zurück', () => {
     writeFileSync(
       file,

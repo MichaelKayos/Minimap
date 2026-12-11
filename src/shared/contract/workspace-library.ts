@@ -31,7 +31,15 @@ const presetChange = v.variant('kind', [
 ])
 
 const viewChange = v.variant('kind', [
-  v.object({ kind: v.literal('create-view'), view: savedView, draftId: v.exactOptional(id) }),
+  v.pipe(
+    v.object({
+      kind: v.literal('create-view'),
+      view: savedView,
+      draftId: v.exactOptional(id),
+      activate: v.exactOptional(v.literal(false))
+    }),
+    v.check((change) => change.activate !== false || !change.draftId)
+  ),
   v.object({ kind: v.literal('rename-view'), id, name }),
   v.object({ kind: v.literal('update-view'), id, layout: storedLayout }),
   v.object({ kind: v.literal('delete-view'), id })
