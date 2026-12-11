@@ -6,11 +6,22 @@
 
 /**
  * Warum kein Worktree entstand: `unavailable` Git taugt hier nicht (mehr),
- * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung von
- * Git nur im Protokoll, nie im Text für den Nutzer), sonst der Grund des Ports
- * (`missing`, `timeout`, `failed`, `refused`).
+ * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung im
+ * Protokoll, Git's erste Zeile als `gitMessage` unter dem Schritt,
+ * worktree-management/17), sonst der Grund des Ports (`missing`, `timeout`,
+ * `failed`, `refused`).
  */
 export type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
+
+/**
+ * Wie Anlegen scheiterte (worktree-management/17): ein Grund, dazu Git's erste
+ * Zeile, wenn es eine gab. `incomplete`: `worktree add` scheiterte oder lief zu
+ * lange, aber Git führt den Ordner `worktree` jetzt doch als Worktree; ein
+ * neuer Versuch legt dann keinen zweiten an, erst muss dieser weg.
+ */
+export type NewWorktreeFailure =
+  | { reason: NewWorktreeReason; gitMessage?: string }
+  | { reason: 'incomplete'; worktree: string; gitMessage?: string }
 
 /**
  * Warum ein Befehl der Vorbereitung kein Ergebnis gab: `missing` die Shell

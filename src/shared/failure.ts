@@ -45,6 +45,11 @@ const FAILURE_KINDS = [
    * Vorbereitung starten“.
    */
   'setup-approval',
+  /**
+   * `worktree add` scheiterte, Git führt den Ordner aber als Worktree
+   * (worktree-management/17): „Entfernen“ oder „Erneut anlegen“, kein zweiter.
+   */
+  'worktree-incomplete',
   /** Alles andere. */
   'unexpected'
 ] as const

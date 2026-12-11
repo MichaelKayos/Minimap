@@ -91,9 +91,47 @@ describe('Start im Worktree (worktree-management/04)', () => {
       ok: false,
       failure: {
         kind: 'cli-failed',
-        // Die Meldung von Git steht nur im Protokoll.
+        // Die Meldung von Git steht ganz im Protokoll; hier ohne Zeile von Git.
         message: 'Der Worktree wurde nicht angelegt: Git lehnte ab.'
       }
+    })
+    expect(viaTerminal).not.toHaveBeenCalled()
+  })
+
+  it("Git's erste Zeile kommt mit dem Grund (worktree-management/17)", async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const result = await startNewSession(
+      withWorktrees(async () => ({ reason: 'exit' as const, gitMessage: 'fatal: invalid reference: nope' })),
+      folder,
+      { folder: '' },
+      owner,
+      () => {},
+      vi.fn(started),
+      { kind: 'new', base: 'nope', short: '7f3a' }
+    )
+    expect(result).toMatchObject({
+      ok: false,
+      failure: { kind: 'cli-failed' },
+      gitMessage: 'fatal: invalid reference: nope'
+    })
+  })
+
+  it('halb angelegt: kein Start, kein Versuch darin, das Ergebnis nennt den halben Worktree (worktree-management/17)', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const viaTerminal = vi.fn(started)
+    const result = await startNewSession(
+      withWorktrees(async () => ({ reason: 'incomplete' as const, worktree: '/repo.worktrees/session-7f3a' })),
+      folder,
+      { folder: '' },
+      owner,
+      () => {},
+      viaTerminal,
+      { kind: 'new', base: 'main', short: '7f3a' }
+    )
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'worktree-incomplete', message: 'Git hat den Worktree nicht fertig angelegt.' },
+      incomplete: '/repo.worktrees/session-7f3a'
     })
     expect(viaTerminal).not.toHaveBeenCalled()
   })

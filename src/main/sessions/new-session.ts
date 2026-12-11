@@ -11,7 +11,7 @@ import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
 import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
 import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
-import type { NewWorktreeReason, PrepareResult } from '../../shared/git/worktree-preparation'
+import type { NewWorktreeFailure, PrepareResult } from '../../shared/git/worktree-preparation'
 import { gitFolder } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
 import {
@@ -61,7 +61,7 @@ export interface NewSessionDependencies {
     create(
       environmentPath: string,
       request: Extract<WorktreeRequest, { kind: 'new' }>
-    ): Promise<{ path: string; branch: string; base: string } | { reason: NewWorktreeReason }>
+    ): Promise<{ path: string; branch: string; base: string } | NewWorktreeFailure>
     /**
      * Bereitet einen Worktree vor (worktree-management/06): Dateien nach
      * `.worktreeinclude`, dann die Befehle, mit den Variablen des Worktrees
@@ -176,11 +176,14 @@ function preparationMessage(result: Exclude<PrepareResult, { ok: true } | { appr
 
 /**
  * Was ein gescheiterter Start noch nennt: den Worktree, den er schon anlegte
- * (er bleibt), und die Befehle der Vorbereitung, die auf Zustimmung warten (Q34).
+ * (er bleibt), die Befehle der Vorbereitung, die auf Zustimmung warten (Q34),
+ * den halb angelegten Worktree und Git's erste Zeile (worktree-management/17).
  */
 interface StartNotes {
   created?: string | undefined
   approval?: string[] | undefined
+  incomplete?: string | undefined
+  gitMessage?: string | undefined
 }
 
 /**
@@ -216,6 +219,12 @@ async function placeOf(
   progress('worktree')
   const result = await timeOperation('sessions:start.worktree', () => worktrees.create(environmentPath, worktree))
   if ('reason' in result) {
+    notes.gitMessage = result.gitMessage
+    // Halb angelegt (worktree-management/17): kein neuer Versuch darin, erst „Entfernen“ oder „Erneut anlegen“.
+    if (result.reason === 'incomplete') {
+      notes.incomplete = result.worktree
+      throw new Failed('worktree-incomplete', text.worktreeIncomplete)
+    }
     throw new Failed('cli-failed', text.worktreeFailed(text.worktreeReasons[result.reason]))
   }
   notes.created = result.path
@@ -376,7 +385,9 @@ export function startNewSession(
         ok: false,
         failure: failureOf(error),
         ...(notes.created !== undefined && { worktree: notes.created }),
-        ...(notes.approval !== undefined && { setup: notes.approval })
+        ...(notes.approval !== undefined && { setup: notes.approval }),
+        ...(notes.incomplete !== undefined && { incomplete: notes.incomplete }),
+        ...(notes.gitMessage !== undefined && { gitMessage: notes.gitMessage })
       }
     }
   )

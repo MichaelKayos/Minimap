@@ -167,6 +167,10 @@ interface StartSessionFailure {
   worktree?: string | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Fehler `setup-approval`, Q34). */
   setup?: string[] | undefined
+  /** Der halb angelegte Worktree (Fehler `worktree-incomplete`, worktree-management/17): „Entfernen“ entfernt ihn. */
+  incomplete?: string | undefined
+  /** Git's erste Zeile, wenn Anlegen scheiterte (worktree-management/17). */
+  gitMessage?: string | undefined
 }
 
 /**

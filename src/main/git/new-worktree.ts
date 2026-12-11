@@ -20,11 +20,12 @@ import {
   worktreePurpose,
   worktreeUnavailable
 } from '../../shared/git/new-worktree'
+import { gitMessageOf } from '../../shared/git/git-message'
 import { currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
-import type { NewWorktreeReason } from '../../shared/git/worktree-preparation'
+import type { NewWorktreeFailure } from '../../shared/git/worktree-preparation'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
-import { isRelativeInside, type PathPlatform } from '../../shared/path-containment'
+import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -46,8 +47,8 @@ export interface NewWorktreeSources {
   locationOf?: (environmentPath: string) => Promise<string>
 }
 
-/** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06). */
-export type NewWorktreeResult = { path: string; branch: string; base: string } | { reason: NewWorktreeReason }
+/** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06), sonst wie es scheiterte. */
+export type NewWorktreeResult = { path: string; branch: string; base: string } | NewWorktreeFailure
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
@@ -140,6 +141,17 @@ export async function worktreeForm(
   }
 }
 
+/**
+ * Führt Git den Ordner `path` nach einem gescheiterten `worktree add` doch als
+ * Worktree (worktree-management/17)? Nach einem Zeitlimit oder Abbruch mitten
+ * im Auschecken kann er stehen bleiben; ein neuer Versuch legte sonst einen
+ * zweiten an. Sagt Git nichts Lesbares, nein.
+ */
+async function listedNow(environmentPath: string, path: string, sources: NewWorktreeSources): Promise<boolean> {
+  const list = await listOf(environmentPath, sources)
+  return typeof list === 'object' && list.linked.some((entry) => sameFolder(entry.path, path, sources.platform))
+}
+
 /** Die Datei des Tickets in den Worktree, wenn sie im Hauptordner neu oder geändert und nicht committet ist (Q15). */
 async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
   const status = await sources.cli.status(environmentPath)
@@ -182,13 +194,19 @@ export async function createWorktree(
     branch: names.branch,
     base: request.base
   })
-  if ('reason' in run) return { reason: run.reason }
-  if (run.exitCode !== 0) {
-    // Freier Text von Git, übersetzt und mit Pfaden: nur ins Protokoll.
-    sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
-    return { reason: 'exit' }
+  const remembered = { owner: worktreeOwnerOf(purpose), base: request.base }
+  if ('reason' in run || run.exitCode !== 0) {
+    // Ganz ins Protokoll; unter dem Schritt nur Git's erste Zeile.
+    if (!('reason' in run))
+      sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
+    const gitMessage = gitMessageOf(run)
+    const failed = { reason: 'reason' in run ? run.reason : ('exit' as const), ...(gitMessage && { gitMessage }) }
+    if (!(await listedNow(environmentPath, names.path, sources))) return failed
+    // Halb angelegt: als eigener gemerkt, so löst „Entfernen“ seine Sperre.
+    memory.remember(environmentPath, names.path, remembered)
+    return { ...failed, reason: 'incomplete', worktree: names.path }
   }
-  memory.remember(environmentPath, names.path, { owner: worktreeOwnerOf(purpose), base: request.base })
+  memory.remember(environmentPath, names.path, remembered)
   if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
   return { path: names.path, branch: names.branch, base: request.base }
 }

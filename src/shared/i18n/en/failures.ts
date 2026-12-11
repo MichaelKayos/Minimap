@@ -60,6 +60,7 @@ export const failures: FailuresMessages = {
       failed: 'Git did not finish',
       refused: 'name refused'
     },
+    worktreeIncomplete: 'Git did not finish creating the worktree.',
     notAWorktree: 'This worktree does not belong to the open folder.',
     ignoredUnknown: 'Git did not list the ignored files. Nothing from .worktreeinclude was copied.',
     copyFailed: (files) => `Not copied: ${files}.`,
