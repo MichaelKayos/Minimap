@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { link, mkdir, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
-import { expect, find, inPage, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, findAll, inPage, test, waitUntil } from '../support/harness.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 import { project } from './support/shared.mjs'
 
@@ -195,7 +195,7 @@ nordlicht(({ openProject }) => {
       await waitUntil(
         async () => (await deliveries(threadId)).filter(({ status }) => status === 'completed').length === 3
       )
-      await expect(find('.message-body*=Antwort der Ersatz-CLI')).toHaveCount(3)
+      await expect(findAll('.message-body*=Antwort der Ersatz-CLI')).toHaveCount(3)
       const replies = (await thread(threadId))?.messages.filter(({ kind }) => kind === 'response') ?? []
       expect(replies.map(({ from }) => from).sort()).toEqual([relay, reviewer, third].sort())
       expect(replies.every(({ replyTo, expectsResponse }) => replyTo === messageId && !expectsResponse)).toBe(true)

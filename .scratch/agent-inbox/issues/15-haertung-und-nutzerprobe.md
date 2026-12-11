@@ -26,3 +26,5 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 - Der [opt-in Lastlauf und die Nutzerprobe](../research/agent-inbox/lastmessung.md) sind beschrieben. Lastmessungen, Screenreader auf den Zielplattformen, menschliche Nutzerprobe und integrierte Abnahme folgen.
 
 - Der erste gefilterte Fake-Lauf meldete vier Zeitüberschreitungen beim Klick auf die Inbox im ausgeblendeten Bereich „Work“ und einen ungültigen zusammengesetzten Textselektor in der Tastaturprobe. Die Fälle wählen jetzt den richtigen Seitenleistenbereich und verwenden auf Teilbereiche begrenzte Textselektoren.
+
+- Vollständige Fake-Stufe: 178 von 200 Fällen bestanden. Fünf Inbox-Fälle meldeten nicht übertragbare Formulardaten, einen zusammengesetzten Textselektor, eine im Chat ausgeblendete Session-Übersicht oder eine Zählung über einen Einzeltreffer. Die Selektoren und der Weg über „Was dich braucht“ sind korrigiert. Die übrigen Fehler betreffen bestehende Bereiche und werden gegen den Ausgangsstand eingeordnet.

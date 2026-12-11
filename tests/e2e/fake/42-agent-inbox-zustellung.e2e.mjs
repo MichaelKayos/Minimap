@@ -17,7 +17,7 @@ async function sendChat(text) {
     return !current.threads.length && (await window.minimap.inbox.ignoreOffered())
   })
   await find('button=Neuer Chat', find('.inbox')).click()
-  await find(`.new-inbox-chat .participant*=${agent}`).locator('input').check()
+  await find(`.participant*=${agent}`, find('.new-inbox-chat')).locator('input').check()
   await find('.new-inbox-chat textarea').fill(text)
   await find('button=Senden', find('.new-inbox-chat')).click()
   await expect(find(`.chat-item*=${text}`)).toBeVisible()

@@ -98,9 +98,11 @@ nordlicht(({ openProject }) => {
         ].join('\n')
       )
 
-      await expect(find('.inbox-attention-links*=' + title)).toBeVisible()
       await waitUntil(async () => (await runPhase()) === 'waiting', { timeout: 20_000 })
-      await find('.chat-item*=' + title).click()
+      await find('button.view-row*=Alle Sessions').click()
+      const attention = find('button*=' + title, find('.inbox-attention-links'))
+      await expect(attention).toBeVisible()
+      await attention.click()
       await find('.inbox-question textarea').fill(answer)
       await find('button=Antworten', find('.inbox-question')).click()
       await waitUntil(async () => (await runPhase()) === 'resumed', { timeout: 20_000 })
