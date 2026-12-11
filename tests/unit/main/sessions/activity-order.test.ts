@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import recording from '../../../../fixtures/claude-cli/2.1.336/agents.json'
-import laterRecording from '../../../../fixtures/claude-cli/2.1.337/agents-states.json'
+import recording from '@fixtures/claude-cli/2.1.336/agents.json'
+import laterRecording from '@fixtures/claude-cli/2.1.337/agents-states.json'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
