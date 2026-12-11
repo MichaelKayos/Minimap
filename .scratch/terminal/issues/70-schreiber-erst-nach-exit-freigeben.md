@@ -47,3 +47,5 @@ In Terminal-Lifecycle und Session-Zugriff den Ablauf einer Wartefrist vom Prozes
 - 2026-12-11, Windows-x64-Nachlauf. Die Paketbasis startete den ConPTY-Helfer neu, blieb aber beim Attach der Session ohne alten Exit-Nachweis gesperrt. Der Helfer meldet jetzt die bestätigte Job-Zuordnung zur konkreten PTY. Nach Helfer-Exit prüft Main diese PID berührungslos und gibt den direkten Schreiber nur bei `ESRCH` frei. Eine noch lebende oder nicht bestätigte PID liefert keinen Beleg. Das neue Paket verband automatisch in 2.355 ms, mit neuer Helfer-PID und sichtbarer Ausgabe. Siehe [terminal/57](57-prozessbaum-von-hand-pruefen.md).
 
 - Paketwiederholung: Der alte Schreiber 46400 war beendet, der neue Helfer 50112 startete eine neue PTY (51396) und die Ausgabe war ohne Klick nach 2.409 ms sichtbar. `artifacts/windows-lifecycle-followup/helper-repeat.log`.
+
+- 2026-12-11, vollständiges `npm run check` auf Windows x64 für `8297be3e` mit vier Vitest-Workern bestanden (7.947 Tests bestanden, 31 übersprungen). Protokoll und Plattformstand in [terminal/57](57-prozessbaum-von-hand-pruefen.md).
