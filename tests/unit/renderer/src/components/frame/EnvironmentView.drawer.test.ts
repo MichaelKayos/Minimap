@@ -9,6 +9,7 @@ import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-act
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorkspaceSwitcherStore } from '@src/renderer/src/stores/workspace-switcher'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
@@ -127,4 +128,44 @@ it('der Workspace-Eintrag zählt die behaltenen Felder und stellt dieselbe Anord
   expect(main.arrangement).toBe(workspace)
   expect(wrapper.get(`[data-pane="${main.activePane}"]`).element).toBe(pane)
   expect(row.attributes('aria-current')).toBe('page')
+})
+
+it('öffnet den Workspace-Umschalter aus einem Feld vor dessen Tastaturbehandlung', async () => {
+  const { wrapper } = await view()
+  await useViewStore().navigate({ type: 'workspace' })
+  await flushPromises()
+
+  const opener = await vi.waitFor(() => wrapper.get<HTMLButtonElement>('button.choose-session').element)
+  const heading = wrapper.get('.empty-pane header').element
+  // happy-dom gibt auch für die ausgeblendete Übersicht ein Rechteck zurück.
+  const overview = wrapper.get('[data-workspace-quick]').element
+  vi.spyOn(overview, 'getClientRects').mockReturnValue(Object.assign([], { item: () => null }))
+  const fieldHandler = vi.fn()
+  opener.addEventListener('keydown', fieldHandler, { once: true })
+  opener.focus()
+  const keyboard = new KeyboardEvent('keydown', {
+    key: 'L',
+    ctrlKey: true,
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true
+  })
+  opener.dispatchEvent(keyboard)
+  await flushPromises()
+
+  const switcher = useWorkspaceSwitcherStore()
+  expect(switcher.open).toBe(true)
+  expect(switcher.anchor).toEqual({ origin: opener, element: heading, align: 'start' })
+  expect(keyboard.defaultPrevented).toBe(true)
+  expect(fieldHandler).not.toHaveBeenCalled()
+  const search = await vi.waitFor(() => {
+    const field = document.querySelector<HTMLInputElement>('.workspace-picker input[type="search"]')
+    expect(field).not.toBeNull()
+    return field!
+  })
+  expect(document.activeElement).toBe(search)
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  await flushPromises()
+  expect(switcher.open).toBe(false)
+  expect(document.activeElement).toBe(opener)
 })
