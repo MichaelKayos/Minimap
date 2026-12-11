@@ -37,13 +37,22 @@ function afterCode(sequence: Sequence, code: number): Sequence {
   if (code === 0x18 || code === 0x1a || code === 0x9c) return 'text' // CAN, SUB, ST
   const start = introducer(code)
   if (start) return start
-  if (sequence === 'osc') return code === 0x07 ? 'text' : 'osc'
-  if (sequence === 'string') return 'string'
+  if (sequence === 'osc') return code === 0x07 ? 'text' : sequence
+  return continueSequence(sequence, code)
+}
+
+function continueSequence(sequence: Sequence, code: number): Sequence {
   if (code < 0x20 || code === 0x7f) return sequence
-  if (sequence === 'escape') return afterEscape(code)
-  if (sequence === 'escape-intermediate') return code >= 0x30 ? 'text' : sequence
-  if (sequence === 'csi') return code >= 0x40 && code < 0x7f ? 'text' : sequence
-  return 'text'
+  switch (sequence) {
+    case 'escape':
+      return afterEscape(code)
+    case 'escape-intermediate':
+      return code >= 0x30 ? 'text' : sequence
+    case 'csi':
+      return code >= 0x40 && code < 0x7f ? 'text' : sequence
+    default:
+      return sequence
+  }
 }
 
 /** Verfolgt Folge- und Zeichengrenzen ohne Rückhalt von Ausgabedaten. */
