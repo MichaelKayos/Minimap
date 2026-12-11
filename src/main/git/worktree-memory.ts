@@ -52,7 +52,9 @@ interface Remembered {
    * Nicht vorbereitet (worktree-management/19, gelesen von Ticket 20): Die
    * Vorbereitung beim Start lief nicht bis zum Ende, abgebrochen, gescheitert
    * oder ohne Zustimmung (Q34, auch „Ohne Vorbereitung starten“). Fehlt die
-   * Angabe, lief sie oder gab es keine; ein neuer Worktree (`remember`) beginnt ohne.
+   * Angabe, lief sie oder gab es keine (so auch Einträge aus älteren Läufen); ein
+   * neuer Worktree (`remember`) beginnt mit `false`, bis seine erste Vorbereitung
+   * gelingt: Endet Minimap mittendrin, bleibt er „nicht vorbereitet“.
    */
   prepared?: false | undefined
 }
@@ -120,9 +122,10 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
   }
 
   /**
-   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04);
-   * was er schon über Commits wusste, gilt für einen neuen Worktree nicht mehr,
-   * wann Minimap ihn zuerst sah, schon.
+   * Merkt Besitzer und Basis eines neuen Worktrees (worktree-management/04),
+   * noch nicht vorbereitet (`prepared: false`, bis `markPrepared`); was er
+   * schon über Commits wusste, gilt für einen neuen Worktree nicht mehr, wann
+   * Minimap ihn zuerst sah, schon.
    */
   function remember(
     environmentPath: string,
@@ -131,7 +134,12 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
   ): void {
     const environment = { ...all()[key(environmentPath)] }
     const seen = environment[key(worktreePath)]?.seen
-    environment[key(worktreePath)] = { owner: known.owner, base: known.base, ...(seen === undefined ? {} : { seen }) }
+    environment[key(worktreePath)] = {
+      owner: known.owner,
+      base: known.base,
+      ...(seen === undefined ? {} : { seen }),
+      prepared: false
+    }
     write(environmentPath, environment)
   }
 

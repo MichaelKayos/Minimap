@@ -39,7 +39,7 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
       hadCommits: false
     })
     expect(setKey).toHaveBeenCalledWith('worktrees.json', '/repo', {
-      '/repo.worktrees/a': { owner: { kind: 'feature', feature: 'board' }, base: 'main' },
+      '/repo.worktrees/a': { owner: { kind: 'feature', feature: 'board' }, base: 'main', prepared: false },
       '/x': {}
     })
   })
@@ -231,10 +231,20 @@ describe('Nicht vorbereitet (worktree-management/19, für Ticket 20)', () => {
     })
   })
 
-  it('liest `prepared: false` aus der Datei; ein neuer Worktree am selben Ort beginnt ohne', () => {
-    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { prepared: false } } })
+  it('liest `prepared: false` aus der Datei; ein Eintrag ohne die Angabe (aus älteren Läufen) gilt als vorbereitet', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { prepared: false }, '/repo.worktrees/alt': {} } })
     expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(false)
+    expect(memory.isPrepared('/repo', '/repo.worktrees/alt')).toBe(true)
+  })
+
+  it('ein neuer Worktree beginnt nicht vorbereitet: Endet Minimap während der ersten Vorbereitung, bleibt es so', () => {
+    const { memory, setKey } = memoryOf({})
     memory.remember('/repo', '/repo.worktrees/a', { owner: { kind: 'none' }, base: 'main' })
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(false)
+    expect(setKey).toHaveBeenLastCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { owner: { kind: 'none' }, base: 'main', prepared: false }
+    })
+    memory.markPrepared('/repo', '/repo.worktrees/a', true)
     expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(true)
   })
 
