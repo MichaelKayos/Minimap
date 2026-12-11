@@ -110,6 +110,30 @@ describe('Feste Arbeitsanordnung füllen', () => {
     expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), undefined])
     expect(useTerminalsStore().openIds).toEqual(['neu'])
   })
+
+  it('füllt nach der Vertrauensfrage den gewählten Platz und behält den anderen frei', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    const terminals = useTerminalsStore()
+    const newSessions = useNewSessionStore()
+    await view.switchWorkspace({ ...split(single('p1'), 'p1', 'right', 'p2'), active: 'p1', fixed: true })
+    const first = view.activePane
+    const second = view.panes[1]!.id
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'workspace-trust', message: 'Ordner vertrauen?' }
+    })
+    await newSessions.startInPane(second)
+    expect(view.newSessionShown).toBe(true)
+    expect(terminals.newSession?.inTerminal).toBe(true)
+    expect(terminals.newSession?.placement?.pane).toBe(second)
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
+    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    await vi.waitFor(() => expect(view.activePane).toBe(second))
+    expect(view.contentOf(first)).toBeUndefined()
+    expect(view.contentOf(second)).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(useDialogsStore().open).toBeUndefined()
+  })
 })
 
 describe('Start mit neuem Worktree im festen Workspace', () => {
