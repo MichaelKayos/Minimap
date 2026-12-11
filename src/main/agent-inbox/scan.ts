@@ -15,6 +15,7 @@ const metadataDir = childEntry(ROOT_ENTRY, '.minimap')
 const chatDir = childEntry(metadataDir, 'chats')
 const profileDir = childEntry(metadataDir, 'agents')
 const maxBytes = 65_536
+const threadBatchSize = 8
 
 type MessageCandidate = Omit<InboxMessage, 'isNew'>
 type ScannedThread = Thread & { messages: MessageCandidate[] }
@@ -227,7 +228,11 @@ export async function scanInbox(files: ReadFiles, root: AbsolutePath): Promise<I
     for (const entry of filesWithSuffix(await scan.folder(profileDir))) await scan.profile(entry)
   }
   if (metadata.some(({ name }) => name === 'chats')) {
-    for (const entry of await scan.folder(chatDir)) await scan.thread(entry)
+    const entries = await scan.folder(chatDir)
+    // Ein Chat liest seine Dateien weiterhin nacheinander. Nur die Chats einer Gruppe lesen parallel.
+    for (let at = 0; at < entries.length; at += threadBatchSize) {
+      await Promise.all(entries.slice(at, at + threadBatchSize).map((entry) => scan.thread(entry)))
+    }
   }
   const { result } = scan
   result.threads.sort((a, b) => a.id.localeCompare(b.id))

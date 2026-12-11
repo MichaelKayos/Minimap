@@ -9,6 +9,8 @@ import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import { readInboxCheckout } from '@src/main/git'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import type { InboxSnapshot } from '@src/shared/agent-inbox/model'
+import { scanInbox } from '@src/main/agent-inbox/scan'
+import { memoryFiles } from '@tests/fakes/memory-files'
 
 const threadId = 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c'
 const first = '5c4eedad-4d24-42b7-a205-d609c7c24b78'
@@ -197,4 +199,31 @@ describe('Dateien und Wächter der Inbox', () => {
       ])
     }, waitForOptions)
   })
+})
+
+it('liest begrenzt viele Chats gleichzeitig und liefert sie geordnet', async () => {
+  const ids = Array.from({ length: 11 }, (_, at) => String(at).padStart(8, '0') + '-bd3a-49fd-ae35-140fc9919d6c')
+  const files = memoryFiles(
+    Object.fromEntries(ids.toReversed().map((id) => [`.minimap/chats/${id}/thread.md`, metadata.replace(threadId, id)]))
+  )
+  let active = 0
+  let peak = 0
+  const scan = await scanInbox(
+    {
+      ...files,
+      async readText(...args) {
+        active++
+        peak = Math.max(peak, active)
+        try {
+          return await files.readText(...args)
+        } finally {
+          active--
+        }
+      }
+    },
+    absolutePath('/projekt')
+  )
+  expect(peak).toBe(8)
+  expect(scan.threads.map(({ id }) => id)).toEqual(ids)
+  expect(scan.diagnostics).toEqual([])
 })

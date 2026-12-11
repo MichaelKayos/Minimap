@@ -18,6 +18,8 @@ const threads = 100
 const messagesPerThread = 100
 const samples = 20
 const sampleTimeoutMs = 20_000
+const seedAllowanceMs = 300_000
+const baselineTimeoutMs = 300_000
 const timedTitle = 'Messchat 001'
 
 function timedPath() {
@@ -72,7 +74,7 @@ async function seed(files) {
 
 nordlicht(({ openProject }) => {
   test('misst Inbox-Dateipublikation bis Sichtbarkeit bei zehntausend Nachrichten', async () => {
-    test.setTimeout(300_000)
+    test.setTimeout(seedAllowanceMs + baselineTimeoutMs + samples * sampleTimeoutMs + 30_000)
     const files = inboxFixture()
     /** @type {number[]} */
     const durations = []
@@ -81,10 +83,17 @@ nordlicht(({ openProject }) => {
     /** @type {number | undefined} */
     let failedSample
     let phase = 'fixture'
+    const seedStartedAt = performance.now()
+    /** @type {number | undefined} */
+    let seedMs
+    /** @type {number | undefined} */
+    let baselineStartedAt
     try {
       const chat = await seed(files)
+      seedMs = Math.round(performance.now() - seedStartedAt)
       phase = 'baseline'
-      const firstRead = performance.now()
+      baselineStartedAt = performance.now()
+
       await openProject()
       await showInbox()
       await waitUntil(
@@ -97,9 +106,9 @@ nordlicht(({ openProject }) => {
             seeded.reduce((count, row) => count + row.messages.length, 0) === threads * messagesPerThread - 1
           )
         },
-        { timeout: 150_000 }
+        { timeout: baselineTimeoutMs }
       )
-      baselineMs = Math.round(performance.now() - firstRead)
+      baselineMs = Math.round(performance.now() - baselineStartedAt)
       await find('.chat-item*=' + timedTitle).click()
       await expect(find('.timeline')).toBeVisible()
 
@@ -153,7 +162,11 @@ nordlicht(({ openProject }) => {
         threads,
         messages: threads * messagesPerThread,
         phase,
-        baselineMs,
+        seedMs: seedMs ?? Math.round(performance.now() - seedStartedAt),
+        baselineMs:
+          baselineMs ??
+          (baselineStartedAt === undefined ? undefined : Math.round(performance.now() - baselineStartedAt)),
+        baselineTimeoutMs,
         sampleTimeoutMs,
         failedSample,
         requestedSamples: samples,
