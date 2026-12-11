@@ -411,4 +411,28 @@ describe('„Vorbereiten“ (worktree-management/20)', () => {
     })
     expect(worktrees.prepare).not.toHaveBeenCalled()
   })
+
+  it('Rückfrage nach den Befehlen (Q34) über den Vertrag; mit `approved` danach fertig', async () => {
+    const sender = pageWith(32)
+    page = sender
+    const harness = route()
+    worktrees.prepare.mockImplementationOnce(async () => ({
+      ok: false,
+      step: 'setup',
+      approval: ['npm ci'],
+      origins: [{ file: 'package-lock.json', command: 'npm ci' }]
+    }))
+    expect(await harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 4 }, sender)).toEqual({
+      ok: false,
+      reason: 'approval',
+      commands: ['npm ci'],
+      origins: [{ file: 'package-lock.json', command: 'npm ci' }]
+    })
+    worktrees.prepare.mockImplementationOnce(async () => ({ ok: true }))
+    expect(
+      await harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 5, approved: ['npm ci'] }, sender)
+    ).toEqual({ ok: true })
+    expect(worktrees.prepare.mock.lastCall?.[3]).toMatchObject({ approved: ['npm ci'] })
+    expect(worktrees.markPrepared).toHaveBeenCalledWith('/repo', '/repo.worktrees/a', true)
+  })
 })
