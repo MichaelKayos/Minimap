@@ -26,9 +26,10 @@ const failure = ref<RemoveEntriesReason>()
 const running = ref(false)
 
 const kept = computed(() => keptBranches(entries.value ?? []))
-/** Unter den Angaben: der Grund, sonst ob sie noch liest oder nichts fand. */
+/** Unter den Angaben: der Grund, sonst ob sie gerade entfernt, noch liest oder nichts fand. */
 const detail = computed(() => {
   if (failure.value) return words.value.failed[failure.value]
+  if (running.value) return words.value.running
   if (!entries.value) return words.value.reading
   return entries.value.length ? undefined : words.value.none
 })
@@ -59,6 +60,7 @@ async function confirm(): Promise<void> {
     :ready="!!entries?.length && !failure"
     :running="running"
     :detail="detail"
+    :waiting="!failure && (running || !entries)"
     :failure="!!failure"
     @close="emit('close')"
     @confirm="confirm"

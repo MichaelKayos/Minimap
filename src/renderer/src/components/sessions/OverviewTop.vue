@@ -48,7 +48,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </script>
 
 <template>
-  <div class="top">
+  <div class="top raster-top">
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1" class="page-title">{{ t.environment.view.sessions }}</h1>
       <div class="list-buttons">
@@ -125,13 +125,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </template>
 
 <style scoped>
-.top {
-  box-sizing: border-box;
-  width: 100%;
-  padding-inline: var(--overview-padding);
-  padding-top: var(--page-top);
-}
-
 .overview-title {
   margin-bottom: 14px;
 }

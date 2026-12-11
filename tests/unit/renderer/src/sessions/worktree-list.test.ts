@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  shellsIn,
   cleanable,
   ownerParts,
   sessionPreview,
@@ -130,5 +131,26 @@ describe('Aufräumen anbieten (Q17)', () => {
   it('nicht, solange er nicht zusammengeführt ist', () => {
     expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
     expect(cleanable({ state: null }, [])).toBe(false)
+  })
+})
+
+describe('Terminals in der Ansicht eines Worktrees', () => {
+  const roots = ['C:\\p\\app.worktrees\\a', 'C:\\p\\app\\.claude\\worktrees\\b']
+  const shells = [
+    { id: 'haupt', folder: 'C:\\p\\app' },
+    { id: 'unterordner', folder: 'C:\\p\\app\\src' },
+    { id: 'a', folder: 'C:\\p\\app.worktrees\\a\\src' },
+    { id: 'b', folder: 'C:\\p\\app\\.claude\\worktrees\\b' },
+    { id: 'unbekannt' }
+  ]
+  const ids = (path: string | null) => shellsIn(shells, path, roots, 'win32').map((one) => one.id)
+
+  it('zeigt im Worktree nur die Terminals, die in ihm starten, auch in Unterordnern', () => {
+    expect(ids(roots[0]!)).toEqual(['a'])
+    expect(ids(roots[1]!)).toEqual(['b'])
+  })
+
+  it('zeigt im Hauptordner die übrigen, auch ohne bekannten Ordner, aber keins aus einem Worktree darin', () => {
+    expect(ids(null)).toEqual(['haupt', 'unterordner', 'unbekannt'])
   })
 })

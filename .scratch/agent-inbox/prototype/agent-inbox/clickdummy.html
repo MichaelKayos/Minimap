@@ -1,0 +1,2082 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clickdummy Agent Inbox</title>
+<style>
+/* Rahmen, Tokens, Knöpfe, Seitenleiste, Kacheln, Dialoge, Kontextmenü und Prototyp-Leiste unverändert aus
+   .scratch/always-on-agents/prototype/autopilot/clickdummy.html (dort mit Quelle je Block aus src/renderer/src/). */
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 6px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+.row.ended-group { color: var(--muted); }
+.row .place { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.row.ended .title { color: var(--muted); }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .ui-icon { color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Übersicht (EnvironmentView.vue, OverviewTop.vue, StatusCounts.vue) */
+.overview { --overview-padding: var(--page-inline); flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.top, .raster { width: 100%; padding-inline: var(--overview-padding); }
+.top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts li { display: flex; align-items: center; gap: 6px; }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+}
+
+/* Karte „Neue Session“ (NewSessionCard.vue) */
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-session:focus-visible { outline: 0; }
+.new-session:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.quick-choices { max-width: 100%; overflow: hidden; color: var(--muted); font: 400 var(--text-s) var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; padding-inline: 12px; }
+.new-options { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+
+/* Neu: Schalter „Worktree“. Ein Knopf mit aria-pressed; an: Grund und Rahmen wie eine Auswahl (selected, line-accent).
+   Mit vorhandenem Worktree trägt er dessen Namen. Ohne Git aus und mit „Kein Git“. */
+.wt-switch { gap: 5px; }
+.wt-switch .ui-icon { width: 13px; height: 13px; }
+.wt-switch[aria-pressed='true'] { color: var(--text); background: var(--selected); border-color: var(--line-accent); }
+.wt-switch[aria-pressed='true']:hover:not(:disabled) { background: var(--selected); border-color: var(--accent); }
+.wt-switch .wt-switch-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+
+/* Kachel einer Session (SessionTile.vue) */
+.session { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session:hover { border-color: var(--status-color, var(--line-hover)); }
+.session.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session.status-running { --frame: var(--frame-blue); }
+.session.status-free { --frame: var(--frame-green); }
+.session .title, .session .message { margin: 0; overflow-wrap: anywhere; }
+.session .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session .title { min-width: 0; font-size: var(--text-l); font-weight: 670; }
+.session .title .text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-session { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; min-width: 0; }
+.session:has(.open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+/* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
+   Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
+.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: baseline; }
+/* Inline statt Flex, damit alle Angaben dieselbe Grundlinie haben: Ein Flex-Element mit dem Punkt als erstem Kind
+   nimmt dessen Unterkante als Grundlinie, dann steht „läuft“ tiefer. Punkt und Zeichen sitzen per vertical-align. */
+.session .facts .status-word { display: inline; white-space: nowrap; }
+.session .facts .status-word::before { display: inline-block; margin-inline-end: 5px; vertical-align: 1px; }
+.session .facts .wt-fact { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session .facts .wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
+.session .facts .wt-name { display: inline; }
+.session .facts .wt-fact { overflow: hidden; }
+.facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facts .model:not(:empty) + time::before { margin-inline-end: 8px; content: '·'; }
+.message { flex-shrink: 0; min-height: 1lh; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
+.tile-meta { display: flex; flex-shrink: 0; min-height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.tile-meta .ticket { margin-left: auto; font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+/* Fußzeile wie SessionTile.vue: Herkunft, Subagents (kompakt), Ticket. */
+.tile-meta .location { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin: 0; }
+.tile-meta .location .ui-icon { width: 13px; height: 13px; }
+.tile-meta .subagents { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session.status-ended .live { opacity: .72; }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .ok { color: var(--green); }
+
+/* Neu: Worktree als Angabe (Kachel, Kopfzeile, Seitenleiste): Zeichen, Name in Mono, Zustand als Wort.
+   Zustände sind keine Session-Status: keine Statusfarbe; nur „fehlt“ ist rot (Fehler). */
+/* Inline, nicht Flex: So teilt die Angabe die Grundlinie mit dem Text daneben (Statuswort, Modell, Zeit). */
+.wt-fact { display: inline; min-width: 0; white-space: nowrap; }
+.wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; color: var(--hidden); vertical-align: -1px; }
+.wt-fact .wt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--muted); }
+.wt-state { color: var(--text); font-weight: 600; white-space: nowrap; }
+.wt-fact + .wt-state::before { margin-inline: 6px; color: var(--muted); font-weight: 400; content: '·'; }
+.wt-state.removed { color: var(--muted); font-weight: 400; }
+.tile-meta .wt-fact { min-width: 0; overflow: hidden; }
+.tile-meta .small { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+
+/* Feld einer Session (LayoutPane.vue, SessionHeader.vue), hier ein Feld */
+.field { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; background: var(--base); }
+.bar { box-sizing: border-box; flex: 0 0 62px; min-width: 0; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sidebar); container-type: inline-size; }
+.bar-content { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bar .identity { min-width: 0; overflow: hidden; }
+.bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.bar .title bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar .facts { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts > * { flex: none; }
+.bar .status-word { display: inline; }
+.bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+.bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.bar .fact.mono { font-family: var(--mono); }
+.bar .actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.bar .actions .button { min-height: 29px; padding: 3px 7px; font-size: var(--text-s); }
+@container (max-width: 520px) { .bar .facts .fact.mono { display: none; } }
+.term-frame { position: relative; flex: 1; min-height: 0; margin: 8px; padding: 12px; background: var(--base); border-radius: var(--radius-m); overflow: auto; }
+.term-frame .screen { padding: 0; font-size: 13px; overflow: visible; white-space: pre-wrap; }
+
+/* Aufbau (StartSteps.vue) */
+.start-steps { position: absolute; inset: 0; z-index: 1; padding: 12px; overflow: auto; color: var(--muted); background: var(--base); line-height: 1.6; font: 13px/1.6 var(--mono); }
+.steps { display: grid; grid-template-columns: 1.4em minmax(0, 70ch); gap: 0 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: contents; }
+.mark { display: inline-grid; place-items: center; }
+.open .mark::before { content: '·'; }
+.done { color: var(--text); }
+.done .mark::before { color: var(--green); content: '✓'; }
+.running { color: var(--text); }
+.running .mark::before { width: .8em; height: .8em; box-sizing: border-box; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; content: ''; animation: turn .9s linear infinite; }
+.failed { color: var(--text); }
+.failed .mark::before { color: var(--red); content: '✕'; }
+.duration { margin-inline-start: .6em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.failure { grid-column: 2 / -1; max-width: 70ch; margin: 4px 0 12px; font-family: var(--sans); }
+.failure p { margin: 6px 0 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.failure .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .running .mark::before { animation: none; } }
+/* Neu: aufklappbare Ausgabe eines Schritts der Vorbereitung. */
+.output-toggle { margin-inline-start: .8em; padding: 0 6px; color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); font: var(--text-s) var(--sans); cursor: pointer; }
+.output-toggle:hover { background: var(--hover); }
+.step-output { grid-column: 2 / -1; max-width: 90ch; margin: 2px 0 8px; padding: 8px 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; }
+
+/* Dialoge (shell/dialog.css, NewSessionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.new-session-dialog[open] { display: flex; flex-direction: column; }
+.fields { display: flex; flex-direction: column; flex-shrink: 0; gap: 11px; padding: 14px 16px; }
+.heading-text { min-width: 0; }
+.subtitle { margin: 2px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.caption small { font-weight: 400; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.mode-note { color: var(--muted); font-size: var(--text-s); }
+.move-ticket { display: flex; align-items: center; gap: 8px; }
+.dlg select, .dlg textarea, .dlg input[type='text'] { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.dlg input[readonly] { color: var(--muted); }
+.dlg select { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px; cursor: pointer; }
+.dlg select:disabled { cursor: default; opacity: .6; }
+.dlg select:hover:not(:disabled) { border-color: var(--line-hover); }
+.dlg textarea { resize: vertical; }
+.dlg .mono { font-family: var(--mono); font-size: var(--text-m); }
+/* Neu: Warnung im Startdialog, Wortlaut aus der Spec (Q15). Rot wie andere Warnungen im Dialog (mode-note.danger). */
+.wt-warning { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+/* Rückfragen (QuitQuestionDialog.vue) mit Angaben als Liste */
+.question-dialog .facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.question-dialog dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.question-dialog dd ul { margin: 0; padding: 0; list-style: none; }
+.question-dialog .mono { font-family: var(--mono); font-size: var(--text-m); }
+.actions .left { margin-inline-end: auto; }
+.busy-question { width: min(660px, calc(100vw - 24px)); }
+/* Vorlagenauswahl, angedeutet (TemplatePicker.vue) */
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Neu: Reiter „Worktrees“. Ein Block je Worktree: Kopf mit Name und ⋯, eine Zeile Besitzer · Zustand, eine Zeile Branch,
+   darunter seine Sessions wie Zeilen im Baum (höchstens drei, dann „+n“). Höhe wächst nicht mit den Sessions. */
+.wt-list { margin: 0; padding: 0 8px 12px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.wt-item { min-width: 0; padding: 6px 4px 6px 8px; border-radius: var(--radius-s); }
+.wt-item:hover { background: var(--hover); }
+.wt-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wt-item.current { background: var(--selected); }
+.wt-head { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; }
+.wt-head .ui-icon { width: 14px; height: 14px; color: var(--hidden); }
+.wt-head .wt-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-m) var(--mono); }
+.wt-head .icon-button { width: 24px; height: 24px; }
+.wt-head .icon-button .ui-icon { fill: currentColor; stroke: none; color: inherit; }
+.wt-line { display: flex; gap: 6px; padding-left: 21px; min-width: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.wt-line .owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line .owner .number { font-family: var(--mono); color: var(--hidden); }
+.wt-line.branch { font-family: var(--mono); color: var(--hidden); gap: 5px; }
+.wt-line.branch .b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line.branch .base { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.wt-sessions { margin: 2px 0 0; padding: 0; list-style: none; }
+.wt-sessions .row { --depth: 1; height: 26px; }
+.wt-sessions .more { display: block; padding: 2px 0 2px 34px; color: var(--muted); font-size: var(--text-s); cursor: pointer; }
+.wt-sessions .more:hover { color: var(--text); }
+.wt-section { margin: 12px 0 4px; padding: 0 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-offer { display: flex; padding: 4px 0 0 21px; }
+.wt-offer .button { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+.wt-main { display: flex; align-items: center; gap: 7px; height: 30px; margin: 0 8px 6px; padding: 0 8px; color: var(--text); font-size: var(--text-m); white-space: nowrap; }
+.wt-main .ui-icon { flex: none; width: 14px; height: 14px; color: var(--hidden); }
+.wt-main .wt-main-name { flex: none; font-weight: 600; }
+.wt-main .wt-main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.wt-main .count { flex: none; color: var(--muted); font-size: var(--text-s); }
+.wt-caption { flex-shrink: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-item { cursor: pointer; }
+/* Neu: Ansicht eines Worktrees in der Arbeitsfläche (wie „Alle Sessions“, nur seine Sessions). */
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.wt-view-title h1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wt-view-title h1 .ui-icon { width: 22px; height: 22px; color: var(--hidden); stroke-width: 1.3; }
+.wt-view-title h1 bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-view-meta { margin: -8px 0 17px; color: var(--muted); font-size: var(--text-m); overflow-wrap: anywhere; }
+.wt-view-meta .mono { font-family: var(--mono); font-size: var(--text-s); }
+.wt-view-meta .sep { margin-inline: 6px; }
+.panel-empty { display: grid; place-items: center; flex: 1; color: var(--muted); padding: 24px; }
+
+/* Board (BoardColumns.vue, BoardCard.vue, BoardHint.vue, BoardTicketNumber.vue), vereinfacht */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.board-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; padding: var(--page-top) var(--page-inline) 24px; }
+.board-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 18px; }
+.board-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.board-title .group { display: flex; flex-wrap: wrap; gap: 8px; }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 10px; align-items: start; }
+.column { display: flex; flex-direction: column; min-width: 0; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.column-head { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 10px 10px 6px 12px; }
+.column-head h2 { margin: 0; font-size: var(--text-m); font-weight: 650; }
+.column-head .count { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--stage); flex: none; }
+.cards { display: grid; gap: 6px; padding: 4px 8px 10px; }
+.card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.card:hover { border-color: var(--line-hover); }
+.card.selected { background: var(--selected); border-color: var(--line-accent); }
+.card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 20px; color: var(--muted); font-size: var(--text-s); }
+.ticket-id { font-family: var(--mono); font-size: var(--text-s); color: var(--muted); }
+.hint { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.hint .ui-icon { width: 12px; height: 12px; }
+.card h3 { margin: 0; font-size: var(--text-m); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* Neu: Hinweis „im Worktree <Name>“ auf der Karte; Name in Mono, wie im Reiter. */
+.hint.in-worktree { flex: 1 1 100%; order: 3; white-space: nowrap; overflow: hidden; }
+.hint.in-worktree .wt-name { min-width: 0; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ticket-Details, angedeutet */
+.details { width: 340px; min-height: 0; overflow: auto; padding: 20px 18px; background: var(--sidebar); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.details h2 { margin: 0; font-size: var(--text-l); line-height: 1.35; }
+.details .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: var(--text-s); }
+.details p { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.details .start-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.split { display: inline-flex; }
+.split .button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split .button + .button { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 8px; }
+.split .button.primary + .button.primary { border-left-color: #a9bde6; }
+.details .close-details { align-self: flex-end; }
+@media (max-width: 1100px) { .board { grid-template-columns: minmax(0, 1fr); } .details { width: auto; border-left: 0; border-top: 1px solid var(--line); } .columns { grid-template-columns: repeat(2, minmax(180px, 1fr)); } }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+
+/* ===================== Neu für den Autopilot ===================== */
+
+/* Kopf von „Sessions“ (OverviewTop.vue): Knöpfe rechts neben dem Titel. */
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-buttons .button .count { color: var(--muted); }
+
+/* Eingabefelder: Platzhalter wie fields.css der App. */
+.dlg input::placeholder { color: var(--muted); }
+
+/* Neu: Knopf „Autopilot“ vor „Beendet (n)“. Farbe nur, wo sie Status ist (DESIGN.md „Farbe ist Status“):
+   Punkt blau nur neben „läuft“, rot bei „angehalten“ (Fehler), sonst neutral. */
+.ap-button { gap: 7px; }
+.ap-button .ap-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.ap-button.ap-off { color: var(--muted); }
+.ap-button.ap-off .ap-dot { background: transparent; border: 1px solid var(--muted); }
+.ap-button .ap-word { color: var(--status-color, inherit); font-weight: 600; }
+.ap-button .ap-rest { color: var(--muted); font-variant-numeric: tabular-nums; }
+.status-failed { --status-color: var(--red); }
+
+/* Dialog „Autopilot“: Rahmen wie WorkflowConfigDialog.vue (Kopf und Fuß stehen, Inhalt scrollt), Reiter wie dort.
+   Feste Höhe, damit Kopf und Reiter beim Wechsel des Reiters nicht springen. */
+.ap-dialog { width: min(720px, calc(100vw - 24px)); height: min(780px, calc(100vh - 32px)); overflow: hidden; }
+.ap-dialog[open] { display: flex; flex-direction: column; }
+.ap-dialog .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ap-dialog .subtitle .on-word { color: var(--text); }
+.config-tabs { display: inline-flex; flex-shrink: 0; align-self: flex-start; margin: 12px 16px 0; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.config-tabs button { min-height: 28px; padding: 4px 14px; font: inherit; font-size: var(--text-m); color: var(--muted); background: none; border: 0; cursor: pointer; outline-offset: -2px; }
+.config-tabs button + button { border-left: 1px solid var(--line); }
+.config-tabs button:hover { color: var(--text); background: var(--hover); }
+.config-tabs button[aria-selected='true'] { color: var(--text); background: var(--selected); }
+.group { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; }
+.group + .group { border-top: 1px solid var(--line); }
+.group h2 { margin: 0; font-size: var(--text-base); font-weight: 600; line-height: 1.3; }
+.group h2 .n { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Neu: Zeilen im Reiter „Tickets“. Nummer in Mono, Titel kürzt, rechts Angaben und höchstens ein Knopf.
+   Kein Hover-Grund: Eine Zeile ist keine Aktion, nur ihr Knopf. */
+.ap-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ap-list.scroll { max-height: calc(6 * 36px); overflow-y: auto; }
+.ap-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 34px; padding: 3px 8px; border-radius: var(--radius-s); }
+.ap-row .ticket-id { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); white-space: nowrap; }
+.ap-row .ticket-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-row .ticket-title .chip { margin-inline-start: 6px; }
+.ap-row .right { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.ap-row .right .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.ap-row .right .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.ap-row .right .wt-name { font-family: var(--mono); }
+.ap-row .right .ui-icon { width: 12px; height: 12px; vertical-align: -1px; margin-inline-end: 3px; }
+.ap-row .right .button { min-height: 26px; padding: 2px 10px; font-size: var(--text-s); }
+.ap-row time { font-variant-numeric: tabular-nums; }
+/* Hängengeblieben: zwei Zeilen, damit der Titel lesbar bleibt; darunter Ursache, Zeit, Worktree und die Knöpfe rechts. */
+.ap-row.stacked { grid-template-columns: auto minmax(0, 1fr); padding-block: 5px; }
+.ap-row.stacked .right { grid-column: 1 / -1; flex-wrap: wrap; }
+.ap-row.stacked .right .push { margin-inline-start: auto; display: flex; gap: 6px; }
+.ap-row .output-toggle .ui-icon { width: 12px; height: 12px; margin: 0 0 0 3px; transition: transform .12s ease-out; }
+.ap-row .output-toggle[aria-expanded='true'] .ui-icon { transform: rotate(180deg); }
+/* Ausgabe eines gescheiterten Schritts, wie die aufklappbare Ausgabe im Aufbau (StartSteps.vue). */
+.ap-output { margin: 0 8px 6px; padding: 8px 10px; max-height: 160px; overflow: auto; color: var(--muted); background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.45 var(--mono); white-space: pre-wrap; }
+.ap-empty { margin: 0; color: var(--muted); font-size: var(--text-s); }
+/* „Blockiert“ zugeklappt, Pfeil als Strichsymbol (i-down) wie im Aufbau. */
+.ap-dialog details.group { display: block; }
+.ap-dialog details > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; border-radius: var(--radius-s); }
+.ap-dialog details > summary::-webkit-details-marker { display: none; }
+.ap-dialog details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ap-dialog details > summary .ui-icon { width: 13px; height: 13px; color: var(--muted); transform: rotate(-90deg); transition: transform .12s ease-out; }
+.ap-dialog details[open] > summary .ui-icon { transform: none; }
+.ap-dialog details[open] > summary { margin-bottom: 10px; }
+.ap-dialog .actions .left { display: flex; gap: 7px; }
+
+/* Neu: Reiter „Einstellungen“. Felder wie im Dialog „Neue Session“ (.dfield, .pair). */
+.radio-row { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.radio-row label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.feature-pick { display: flex; flex-direction: column; gap: 6px; }
+.feature-pick .pick-head { display: flex; align-items: center; gap: 10px; }
+.feature-pick .pick-head input { flex: 1; }
+.feature-pick .pick-count { color: var(--muted); font-size: var(--text-s); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.feature-pick .pick-list { max-height: 220px; overflow-y: auto; padding: 4px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.feature-pick .pick-group { padding: 6px 6px 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.feature-pick .pick-list label { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: var(--radius-s); cursor: pointer; }
+.feature-pick .pick-list label:hover { background: var(--hover); }
+.feature-pick .pick-list label.epic { font-weight: 600; }
+.feature-pick .pick-list label.in-epic { padding-left: 30px; }
+.triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pair-narrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.dlg input[type='checkbox'], .dlg input[type='radio'] { accent-color: var(--accent); }
+.dlg input[type='checkbox']:focus-visible, .dlg input[type='radio']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .triple, .pair-narrow { grid-template-columns: minmax(0, 1fr); }
+  /* Schmal: Der Worktree steht schon auf der Kachel; in den Zeilen bleibt Platz für den Titel. */
+  .ap-row:not(.stacked) .right .wt { display: none; }
+}
+
+/* Neu: Zusatz „automatisch“ im Session-Baum, wie „Worktree entfernt“ (.place). */
+.row .place { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
+
+/* ===================== Neu für die Agent Inbox ===================== */
+
+/* Benannt, damit die Abfragen unten nicht an der Kopfzeile (.bar, auch ein Container) hängen. */
+.workspace { container-name: ws; }
+
+.title-bar .attention { color: var(--amber); font-weight: 600; white-space: nowrap; }
+
+/* Zeile „Inbox“ in der Seitenleiste wie „Alle Sessions“ und „Features“ (SidebarViews.vue). Offene Fragen als Wort
+   mit Farbe (DESIGN.md: Farbe nur mit Wort); ohne offene Fragen die Zahl offener Chats wie bei den anderen Zeilen. */
+.view-row .count.needs { color: var(--amber); font-weight: 600; }
+.view-row .count.needs::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+
+/* Wörter einer Zustellung (Q13). Farbe nur, wo sie Status ist: amber braucht dich, blau in Arbeit, rot Fehler und
+   angehalten (wie der Autopilot, Q34 dort), sonst ohne Farbe. */
+.d-queued, .d-done, .d-canceled { --status-color: var(--muted); }
+.d-approval, .d-needs { --status-color: var(--amber); }
+.d-running { --status-color: var(--blue); }
+.d-failed, .d-uncertain, .d-halted, .d-invalid { --status-color: var(--red); }
+.dword { display: inline-flex; align-items: center; gap: 5px; color: var(--status-color, var(--muted)); font-weight: 600; white-space: nowrap; }
+.dword::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; content: ''; }
+.d-queued .dword::before, .dword.d-queued::before, .dword.d-done::before, .dword.d-canceled::before { background: transparent; border: 1px solid currentColor; box-sizing: border-box; }
+
+/* Seite „Inbox“: Kopf wie die Übersicht (OverviewTop.vue), darunter Liste und Verlauf nebeneinander. */
+/* Seitenrand wie die Übersicht (.overview in EnvironmentView.vue): Der Kopf liegt nicht in .overview, darum hier. */
+.inbox { --overview-padding: var(--page-inline); display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@container ws (max-width: 560px) { .inbox { --overview-padding: 14px; } }
+.inbox .top { flex: none; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.inbox .overview-title { margin-bottom: 0; }
+.inbox-body { position: relative; display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.chat-pane .filters { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
+.chat-pane .config-tabs { margin: 0; align-self: stretch; display: flex; }
+.chat-pane .config-tabs button { flex: 1; padding-inline: 6px; white-space: nowrap; }
+.chat-pane .config-tabs .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chat-pane .config-tabs .n.needs { color: var(--amber); font-weight: 600; }
+.search { width: 100%; min-height: 32px; padding: 5px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.search::placeholder { color: var(--muted); }
+.chat-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 12px; overflow-y: auto; list-style: none; display: grid; align-content: start; gap: 4px; }
+.chat-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; width: 100%; padding: 10px 10px 11px; color: var(--text); background: none; border: 0; border-radius: var(--radius-m); text-align: left; cursor: pointer; }
+.chat-item:hover { background: var(--hover); }
+.chat-item[aria-current='true'] { background: var(--selected); }
+.chat-item .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-m); font-weight: 600; }
+.chat-item.unread .t { font-weight: 700; }
+.chat-item time { color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.chat-item .snip { grid-column: 1 / -1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); text-overflow: ellipsis; white-space: nowrap; }
+.chat-item .snip b { color: var(--text); font-weight: 600; }
+.chat-item .state { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; min-width: 0; font-size: var(--text-s); }
+.chat-item .state .new { color: var(--text); font-weight: 600; }
+.chat-item .state .ref { min-width: 0; overflow: hidden; color: var(--hidden); font-family: var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.list-empty { margin: 8px 12px; color: var(--muted); font-size: var(--text-s); }
+
+/* Verlauf eines Chats. Keine Blasen und keine Avatare (DESIGN.md „Don't make it look like a chat app“):
+   Zeilen mit Name, Art und Zeit, getrennt durch Linien. */
+.conv { --conv-col: 860px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Eine Lesespalte für Kopf, Verlauf und Composer, links bündig und nie breiter als --conv-col: Auf breiten Fenstern
+   bleibt rechts Platz für die Details, die dann nichts verschieben. */
+.conv .bar-content, .messages > *, .composer > * { max-width: var(--conv-col); }
+.conv .bar .identity { flex: 1; }
+.conv .bar { flex: 0 0 62px; padding-inline: var(--page-inline); background: var(--base); }
+.conv .bar .back { margin-inline-start: -8px; }
+.conv .bar .facts .ref-link { color: var(--accent); font-family: var(--mono); background: none; border: 0; padding: 0; cursor: pointer; font-size: var(--text-s); }
+.conv .bar .facts .ref-link:hover { text-decoration: underline; }
+.back { display: none; }
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 4px var(--page-inline) 16px; }
+.day { margin: 14px 0 4px; color: var(--hidden); font-size: var(--text-s); font-weight: 600; text-align: center; }
+.msg { padding: 12px 0; border-top: 1px solid var(--line); }
+.day + .msg { border-top: 0; }
+.msg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.msg-head .who { font-weight: 650; }
+.msg-head .role { color: var(--muted); font-size: var(--text-s); }
+.msg-head .kind { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.msg-head .kind::before { margin-inline-end: 8px; color: var(--hidden); font-weight: 400; content: '·'; }
+.msg-head .to { color: var(--muted); font-size: var(--text-s); }
+.msg-head time { margin-inline-start: auto; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.msg-head .ext { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+.msg-body { margin-top: 4px; overflow-wrap: anywhere; }
+.msg-body p { margin: 0 0 6px; }
+.msg-body p:last-child { margin-bottom: 0; }
+.msg-body h4 { margin: 10px 0 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.msg-body h4:first-child { margin-top: 2px; }
+.msg-body ul { margin: 0 0 6px; padding-left: 20px; }
+.msg-body code { padding: 0 4px; font: var(--text-m) var(--mono); background: var(--inset); border-radius: var(--radius-s); }
+.msg-body .reply-ref { color: var(--muted); font-size: var(--text-s); }
+.msg-refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ref-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 1px 8px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font: var(--text-s) var(--mono); cursor: pointer; }
+.ref-chip:hover { color: var(--text); border-color: var(--line-hover); }
+.deliveries { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding: 0; list-style: none; font-size: var(--text-s); }
+.deliveries button { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; margin-left: -6px; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-s); cursor: pointer; }
+.deliveries button:hover { background: var(--hover); }
+.deliveries .reason { color: var(--muted); }
+.preview-text { color: var(--muted); }
+.msg.streaming .msg-body { color: var(--muted); }
+.round-mark { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.round-mark::before, .round-mark::after { flex: 1; border-top: 1px solid var(--line); content: ''; }
+.chain-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 0; padding: 10px 12px; background: var(--red-bg); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.chain-stop .facts-inline { color: var(--muted); font-size: var(--text-s); }
+
+/* Frage oder Entscheidung an dich (UI05): ganzer Rahmen und Grund wie eine Kachel, die dich braucht (session-tile-needs-you). */
+.ask { margin-top: 10px; padding: 12px 14px; background: var(--amber-bg); border: 1px solid var(--amber-line-strong); border-radius: var(--radius-l); }
+.ask.resolved { background: var(--surface); border-color: var(--line); }
+.ask-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ask-head strong { font-size: var(--text-base); }
+.ask dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 10px 0; font-size: var(--text-m); }
+.ask dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.ask dd { margin: 0; overflow-wrap: anywhere; }
+.options { display: grid; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
+.options label { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--base); cursor: pointer; }
+.options label:hover { border-color: var(--line-hover); }
+.options input { margin-top: 4px; accent-color: var(--accent); }
+.options label:has(input:checked) { border-color: var(--line-accent); background: var(--selected); }
+.ask textarea { width: 100%; min-height: 56px; margin-bottom: 10px; padding: 6px 8px; color: var(--text); background: var(--base); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.ask-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-actions .button { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.ask .resolution { color: var(--muted); font-size: var(--text-m); }
+
+/* Eingabe unten (Composer). Empfänger als Chips, kein versteckter @-Auslöser im Text. */
+.composer { flex: none; display: grid; gap: 8px; padding: 10px var(--page-inline) 12px; border-top: 1px solid var(--line); background: var(--base); }
+.to-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; font-size: var(--text-s); }
+.to-row .lbl { color: var(--muted); font-weight: 600; }
+.rcpt { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 4px 0 9px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-round); font-size: var(--text-s); }
+.rcpt button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.rcpt button:hover { color: var(--text); background: var(--hover); }
+.rcpt .ui-icon { width: 12px; height: 12px; }
+.add-rcpt { min-height: 24px; padding: 0 9px; font-size: var(--text-s); }
+.composer textarea { width: 100%; min-height: 64px; max-height: 200px; padding: 8px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.composer textarea::placeholder { color: var(--muted); }
+.composer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--text-s); }
+.composer-foot select { min-height: 30px; padding: 3px 30px 3px 8px; font-size: var(--text-m); color: var(--text); background-color: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
+.composer-foot label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
+.composer-foot input[type='checkbox'] { accent-color: var(--accent); }
+.composer-foot .spacer { flex: 1; }
+.composer-foot .activates { color: var(--muted); font-variant-numeric: tabular-nums; }
+.composer-foot .button { min-height: 30px; }
+.reply-to { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-s); }
+.archived-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px var(--page-inline); border-top: 1px solid var(--line); }
+
+/* Details eines Chats (UI08): Leiste rechts wie die Ticket-Details des Boards (.details). */
+.conv-details { position: absolute; inset: 0 0 0 auto; z-index: 5; width: 300px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--sidebar); border-left: 1px solid var(--line); }
+@container ws (min-width: 1540px) { .conv-details { position: static; } }
+@container ws (max-width: 560px) { .bar .facts .fact:has(.ref-link) { display: none; } }
+.conv-details .details-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -4px 6px 0; }
+.conv-details h2 { margin: 0; font-size: var(--text-l); }
+.conv-details h3 { margin: 16px 0 6px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.conv-details ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.conv-details li { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--text-m); }
+.conv-details li .sub { color: var(--muted); font-size: var(--text-s); }
+.conv-details li .push { margin-left: auto; }
+.conv-details .meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: var(--text-m); }
+.conv-details .meter span:nth-child(even) { color: var(--muted); font-variant-numeric: tabular-nums; }
+.conv-details .meter .over { color: var(--red); font-weight: 600; }
+.conv-details .stack { display: grid; gap: 6px; margin-top: 16px; }
+.conv-details .stack .button { justify-content: flex-start; }
+.conv-details .icon-button .ui-icon { width: 14px; height: 14px; }
+
+/* Tickets verknüpfen: Aufklapper am Knopf „Referenz“, Rahmen wie .context-menu; Suche, Bereiche, Mehrfachwahl. */
+.ref-pick { position: fixed; z-index: 60; display: flex; flex-direction: column; width: 380px; max-width: calc(100vw - 16px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.ref-pick[hidden] { display: none; }
+.ref-pick .rp-search { padding: 8px; border-bottom: 1px solid var(--line); }
+.ref-pick .rp-search input { width: 100%; min-height: 30px; padding: 4px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.ref-pick .rp-search input:focus { outline: none; border-color: var(--accent); }
+.ref-pick .rp-list { height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.ref-pick .rp-area { padding: 8px 8px 4px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.ref-pick .rp-item { font-weight: 400; display: grid; grid-template-columns: 16px 56px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.ref-pick .rp-item:hover, .ref-pick .rp-item.active { background: var(--hover); }
+.ref-pick .rp-item .num { color: var(--muted); font: var(--text-s) var(--mono); }
+.ref-pick .rp-item .ttl { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-pick .rp-item .ui-icon { width: 14px; height: 14px; color: var(--accent); }
+.ref-pick .rp-item[aria-checked='true'] .ttl { font-weight: 600; }
+.ref-pick .rp-none { padding: 16px 8px; color: var(--muted); font-size: var(--text-m); }
+.ref-pick .rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-s); }
+.ref-pick .rp-foot .button { min-height: 28px; }
+
+.ref-pick.inline { position: static; width: auto; max-width: none; background: var(--inset); border-color: var(--field-line); }
+.ref-pick.inline { margin-top: 6px; }
+.ref-pick.inline .rp-list { height: 220px; }
+.ref-pick .rp-item.feat .ttl { font-weight: 600; }
+.ref-pick .rp-item.sub { padding-inline-start: 22px; grid-template-columns: 16px 34px minmax(0, 1fr); }
+.ref-pick .rp-item:not(.sub) .num { font-family: inherit; }
+.ref-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 5px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.ref-trigger:hover { border-color: var(--line-hover); }
+.ref-trigger .ui-icon { width: 14px; height: 14px; color: var(--muted); transition: transform 0.12s; }
+.ref-trigger[aria-expanded='true'] .ui-icon { transform: rotate(180deg); }
+.nc-refs .nc-rchips { padding: 8px 0 0; border: 0; }
+.rcpt .kind:not(:empty) { margin-inline-end: 4px; color: var(--muted); }
+.ref-pick.inline .rp-search input { background: var(--base); }
+.nc-rchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px; }
+
+/* Leerer Zustand (UI01, Q27): nur die zwei Handlungen, kein Erklärtext. */
+.inbox-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 24px; }
+
+/* Dialoge der Inbox: Rahmen wie WorkflowConfigDialog.vue (Kopf und Fuß stehen, Inhalt scrollt). */
+.ib-dialog { width: min(640px, calc(100vw - 24px)); max-height: min(820px, calc(100vh - 32px)); overflow: hidden; }
+.ib-dialog[open] { display: flex; flex-direction: column; }
+.ib-dialog .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ib-dialog.narrow { width: min(480px, calc(100vw - 24px)); }
+.ib-dialog.wide { width: min(760px, calc(100vw - 24px)); }
+.check-list { display: grid; gap: 2px; max-height: 210px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.check-list label { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: var(--radius-s); cursor: pointer; }
+.check-list label:hover { background: var(--hover); }
+.check-list .sub { margin-left: auto; color: var(--muted); font-size: var(--text-s); }
+.agent-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.agent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px; border-radius: var(--radius-s); }
+.agent-row:hover { background: var(--hover); }
+.agent-row .name { font-weight: 600; }
+.agent-row .name .id { margin-inline-start: 6px; color: var(--hidden); font: 400 var(--text-s) var(--mono); }
+.agent-row .line { grid-column: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); text-overflow: ellipsis; white-space: nowrap; }
+.agent-row .line span + span::before { margin-inline: 6px; content: '·'; }
+.agent-row .right { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; }
+.agent-row .right .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.agent-row .invalid { color: var(--red); font-weight: 600; }
+.delivery-table { width: 100%; border-collapse: collapse; font-size: var(--text-m); }
+.delivery-table th { padding: 6px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; text-align: left; border-bottom: 1px solid var(--line); }
+.delivery-table td { padding: 8px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.delivery-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delivery-table .acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.delivery-table .acts .button { min-height: 26px; padding: 2px 9px; font-size: var(--text-s); }
+.delivery-table .mono { font: var(--text-s) var(--mono); color: var(--muted); }
+.transcript { margin: 0; padding: 12px 16px; color: #c9d1dc; background: var(--base); font: var(--text-s)/1.55 var(--mono); white-space: pre-wrap; }
+.transcript .dim { color: var(--hidden); }
+.limit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dlg input[type='number'] { width: 100%; min-height: 34px; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-variant-numeric: tabular-nums; }
+.provider-line { display: flex; align-items: center; gap: 8px; font-size: var(--text-m); }
+.provider-line .bad { color: var(--red); font-weight: 600; }
+.toggle-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+/* Autopilot-Dialog, vereinfacht (Journey G): Zeilen wie .ap-row im Clickdummy des Autopilots. */
+.ap-row .hint-inbox { color: var(--muted); }
+
+@container ws (max-width: 760px) {
+  .inbox-body { grid-template-columns: minmax(0, 1fr); }
+  .inbox-body.show-conv .chat-pane, .inbox-body:not(.show-conv) .conv { display: none; }
+  .chat-pane { border-right: 0; }
+  .back { display: inline-flex; }
+  .conv-details { width: 100%; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/frame/AppIcon.vue; i-more, i-back und i-file wie dort gezeichnet -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="m5 10.5 3.2 3L15 6.5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><circle cx="5" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15" cy="10" r="1.3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5.5 2.5h6l3 3v12h-9zM11.5 2.5v3h3"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span id="title-attention"></span>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Agent Inbox</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Bereiche und Tickets aus diesem Repo (11.12.2026); Agenten, Chats, Zustellungen und Antworten sind erfunden. Antworten kommen nach etwa 3 s. Nichts wird gespeichert.</p>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-fail"> Nächster Turn scheitert</label>
+      <label><input type="checkbox" id="opt-offline"> Claude Code abgemeldet</label>
+    </div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-errors"> Fehlerfälle</label>
+      <label><input type="checkbox" id="opt-stress"> Viele (60 Chats)</label>
+    </div>
+    <h2>Ereignisse</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-sim="restart">App neu gestartet</button>
+      <button type="button" class="button" data-sim="agent-writes">Agent schreibt Datei</button>
+      <button type="button" class="button" data-sim="checkout">Branch gewechselt</button>
+    </div>
+    <h2>Springen</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-jump="#empty">Leer</button>
+      <button type="button" class="button" data-jump="#chat=review">Frage an dich</button>
+      <button type="button" class="button" data-jump="#chat=waechter">Orchestrator</button>
+      <button type="button" class="button" data-jump="#chat=runde">Runde</button>
+      <button type="button" class="button" data-jump="#chat=kette">Grenze</button>
+      <button type="button" class="button" data-jump="#view=sessions&dialog=autopilot">Autopilot</button>
+    </div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was der Hauptprozess täte</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<dialog id="dialog" class="modal-dialog simple-dialog dlg ib-dialog"></dialog>
+<div class="context-menu" id="menu" role="menu" hidden></div>
+<div class="ref-pick" id="refpick" role="dialog" aria-label="Referenzen" hidden></div>
+<script>
+'use strict'
+
+/* ---------- Grundlagen ---------- */
+
+const $ = (sel) => document.querySelector(sel)
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const icon = (n) => `<svg class="ui-icon" aria-hidden="true"><use href="#i-${n}"/></svg>`
+const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('')
+const uuid = () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`
+const now = () => new Date().toTimeString().slice(0, 5)
+const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+const MAIN_BRANCH = 'feature/new-areas-codebase-quality-session-templates'
+const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
+
+/* Wörter einer Zustellung (Q13); Code-Zustand → Wort. */
+const DWORD = { queued: 'wartet', approval: 'wartet auf Freigabe', running: 'in Arbeit', done: 'erledigt', failed: 'gescheitert', uncertain: 'unklar', halted: 'angehalten', canceled: 'abgebrochen' }
+const KIND = { message: 'Nachricht', question: 'Frage', decision_request: 'Entscheidung angefragt', assignment: 'Auftrag', handoff: 'Übergabe', response: 'Antwort', decision: 'Entscheidung', status: 'Status' }
+const RIGHTS = { 'read-only': 'nur lesen', edit: 'bearbeiten', full: 'eigene Einstellungen' }
+const ACTIVATION = { addressed: 'bei Adressierung', manual: 'manuell', disabled: 'deaktiviert' }
+/* Q9: feste Flags je Rechte-Profil; nie --dangerously-skip-permissions. */
+const FLAGS = { 'read-only': '--allowedTools "Read,Grep,Glob"', edit: '--permission-mode acceptEdits', full: '' }
+
+/* Bereiche und Tickets aus .scratch/<Bereich>/ dieses Repos (Stand 11.12.2026). */
+const TICKETS = {
+  'always-on-agents/02': 'Welche Tickets der Wächter holt',
+  'always-on-agents/04': 'Der Wächter',
+  'always-on-agents/07': 'Verlauf der Läufe',
+  'always-on-agents/08': 'Knopf und Dialog „Autopilot“',
+  'app-rahmen/09': 'Fehlermeldungen (Failure.message)',
+  'kosten/06': 'Übersicht „Kosten“',
+  'agent-inbox/01': 'Grilling Agent Inbox',
+  'sessions/34': 'Merken, wenn eine Session dich braucht',
+  'workflow-board/33': 'Was dich braucht, im ganzen Workflow',
+  'worktree-management/06': 'Worktree vorbereiten',
+  'worktree-management/07': 'Was der Agent erfährt',
+}
+/* Epics aus .minimap/workflow.json, Features aus dem Frontmatter der spec.md (Stand dieses Repos). */
+const EPICS = { 'agentic-development': 'Agentic Development', 'early-access-release': 'Early-Access-Release', 'feature-backlog': 'Feature Backlog', integrations: 'Integrations' }
+const FEATURES = {
+  'agent-inbox': ['Agent Inbox', 'agentic-development'],
+  'always-on-agents': ['Always on Agents', 'agentic-development'],
+  'app-rahmen': ['App-Rahmen', ''],
+  kosten: ['Kosten und Analytics', ''],
+  sessions: ['Sessions', ''],
+  'workflow-board': ['Workflow-Board', 'feature-backlog'],
+  'worktree-management': ['Worktree Management', 'agentic-development'],
+}
+const refKind = (ref) => (ref.startsWith('epic:') ? 'epic' : ref.startsWith('feature:') ? 'feature' : 'ticket')
+const ticketPath = (ref) => {
+  if (refKind(ref) === 'epic') return `.minimap/workflow.json (Epic ${ref.slice(5)})`
+  if (refKind(ref) === 'feature') return `.scratch/${ref.slice(8)}/spec.md`
+  const [a, n] = ref.split('/'); return `.scratch/${a}/issues/${n}-….md`
+}
+const ticketLabel = (ref) => (refKind(ref) === 'epic' ? EPICS[ref.slice(5)] || ref.slice(5) : refKind(ref) === 'feature' ? (FEATURES[ref.slice(8)] || [ref.slice(8)])[0] : ref.replace('/', ' #'))
+const refTitle = (ref) => (refKind(ref) === 'epic' ? 'Epic' : refKind(ref) === 'feature' ? 'Feature' : TICKETS[ref] || '')
+const refFmKind = (ref) => refKind(ref)
+
+/* Zeilen der Auswahl: erst Epics, dann je Feature die Zeile des Features und darunter seine Tickets.
+   Ein Feature steht da, wenn es selbst oder eines seiner Tickets passt. */
+function refRows(query) {
+  const q = query.trim().toLowerCase()
+  const hit = (...xs) => !q || xs.join(' ').toLowerCase().includes(q)
+  const rows = []
+  const epics = Object.entries(EPICS).filter(([id, t]) => hit(id, t, 'epic'))
+  if (epics.length) { rows.push({ head: 'Epics' }); epics.forEach(([id, t]) => rows.push({ ref: `epic:${id}`, kind: 'Epic', title: t })) }
+  const blocks = []
+  Object.entries(FEATURES).forEach(([a, [t, e]]) => {
+    const own = hit(a, t, 'feature', EPICS[e] || '')
+    const tickets = Object.entries(TICKETS).filter(([r, tt]) => r.startsWith(`${a}/`) && (own || hit(r, ticketLabel(r), tt)))
+    if (own || tickets.length) blocks.push([a, t, tickets])
+  })
+  if (blocks.length) rows.push({ head: 'Features und Tickets' })
+  blocks.forEach(([a, t, tickets]) => {
+    rows.push({ ref: `feature:${a}`, kind: 'Feature', title: t })
+    tickets.forEach(([r, tt]) => rows.push({ ref: r, kind: `#${r.split('/')[1]}`, title: tt, sub: true }))
+  })
+  return rows
+}
+function refListHtml(rows, selected, active, data) {
+  let i = 0
+  return rows.map((row) => {
+    if (row.head) return `<div class="rp-area" role="presentation">${esc(row.head)}</div>`
+    const on = selected.includes(row.ref)
+    const html = `<button type="button" class="rp-item${row.sub ? ' sub' : ''}${row.kind === 'Feature' ? ' feat' : ''}${i === active ? ' active' : ''}" role="option" aria-checked="${on}" aria-selected="${on}" ${data}="${row.ref}">${on ? icon('check') : '<span></span>'}<span class="num">${esc(row.kind)}</span><span class="ttl">${esc(row.title)}</span></button>`
+    i++
+    return html
+  }).join('') || '<div class="rp-none">Nichts gefunden</div>'
+}
+
+/* ---------- Daten ---------- */
+
+function baseAgents() {
+  return [
+    { id: 'architect', name: 'Architekt', desc: 'Entwirft Schnittstellen und prüft Konzepte.', model: 'Opus 5.5', effort: 'Hoch', activation: 'addressed', rights: 'read-only', targets: ['human:owner', 'agent:implementer', 'agent:reviewer'], template: '', max: 1, prompt: 'Du entwirfst Schnittstellen und prüfst Konzepte gegen docs/architecture.md. Unterscheide Befund, Annahme und Empfehlung. Ändere keine Dateien.' },
+    { id: 'implementer', name: 'Umsetzer', desc: 'Setzt Tickets im Worktree um.', model: 'Sonnet 5.5', effort: 'Standard', activation: 'addressed', rights: 'edit', targets: ['human:owner', 'agent:architect', 'agent:reviewer', 'agent:tester'], template: 'implement-ticket', max: 1, prompt: 'Du setzt das genannte Ticket um und hältst dich an CLAUDE.md. Bei offenen Fachfragen frage den Architekten, bei Entscheidungen den Nutzer.' },
+    { id: 'reviewer', name: 'Prüfer', desc: 'Prüft Änderungen auf Risiken und Tests.', model: 'Opus 5.5', effort: 'Hoch', activation: 'addressed', rights: 'read-only', targets: ['human:owner', 'agent:implementer'], template: '', max: 1, prompt: 'Du prüfst die angeforderten Änderungen. Unterscheide Befunde, Annahmen und getestete Ergebnisse. Fordere eine Entscheidung nur mit Begründung an.' },
+    { id: 'tester', name: 'Tester', desc: 'Schreibt und startet Tests.', model: 'Sonnet 5.5', effort: 'Standard', activation: 'manual', rights: 'edit', targets: ['human:owner', 'agent:implementer'], template: '', max: 1, prompt: 'Du schreibst Tests unter tests/ und startest npm run check:fast.' },
+  ]
+}
+
+const ORCH = { id: 'session:orch04', name: 'Orchestrator', role: 'always-on-agents #04 · automatisch', sid: '7d1e0c42-91aa-4c1f-b0e2-6f3a9d1c0b77', short: '7d1e0c42' }
+
+function H(sections) {
+  return sections.map(([h, t]) => (h ? `<h4>${esc(h)}</h4>` : '') + t).join('')
+}
+
+function baseChats() {
+  const c = []
+  c.push({
+    id: 'review', uuid: 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c', title: 'Review: Knopf und Dialog „Autopilot“', participants: ['human:owner', 'agent:implementer', 'agent:reviewer'], mode: 'addressed', lifecycle: 'open', refs: ['always-on-agents/08'], unread: 1, chain: { acts: 2, hops: 1, min: 9 },
+    messages: [
+      { id: 'r1', day: 'Heute', time: '10:01', from: 'agent:implementer', to: ['agent:reviewer'], kind: 'handoff', expects: true, refs: ['always-on-agents/08'],
+        body: H([['Ziel', '<p>Bitte prüfe Knopf und Dialog „Autopilot“ gegen Q20–Q37 der Spezifikation.</p>'], ['Geänderte Artefakte', '<ul><li><code>src/renderer/src/components/autopilot/AutopilotButton.vue</code></li><li><code>src/renderer/src/components/autopilot/AutopilotDialog.vue</code></li></ul>'], ['Offene Fragen', '<p>Farbe von „angehalten“ auf dem Knopf.</p>'], ['Nächster Schritt', '<p>Befunde mit Testhinweisen zurück an mich.</p>']]),
+        deliveries: { 'agent:reviewer': { s: 'done', attempt: 1, at: '10:04', sid: '0b2bcfa8-3f8e-4d0e-9a51-2c1d7e6f4a10' } } },
+      { id: 'r2', day: 'Heute', time: '10:06', from: 'agent:reviewer', to: ['agent:implementer'], kind: 'response', replyTo: 'r1', expects: false,
+        body: '<p>Zwei Befunde:</p><ul><li>„Übernehmen“ ist aktiv, obwohl nichts geändert ist (Q31).</li><li>Der Zähler „in Ready“ zählt blockierte Tickets mit.</li></ul><p>Die Farbe von „angehalten“ lege ich dem Nutzer vor.</p>',
+        deliveries: { 'agent:implementer': { s: 'done', attempt: 1, at: '10:06', note: 'ohne Aktivierung' } } },
+      { id: 'r3', day: 'Heute', time: '10:07', from: 'agent:reviewer', to: ['human:owner'], kind: 'decision_request', expects: true,
+        body: '<p>Welche Farbe bekommt „angehalten“ auf dem Knopf „Autopilot“?</p>',
+        ask: { reason: 'Der Umsetzer hat Amber verwendet; DESIGN.md reserviert Amber für braucht dich.', impact: 'Ticket 08 bleibt in Build, bis entschieden ist.', options: ['Rot wie andere Fehler', 'Amber wie braucht dich', 'Ohne Farbe, nur das Wort'], state: 'open' } },
+    ],
+  })
+  c.push({
+    id: 'waechter', uuid: '91c2a7e0-5d4b-4e8a-8f1c-2b6d0e9a7c31', title: 'Orchestrator · #04 Der Wächter', participants: ['human:owner', ORCH.id], mode: 'addressed', lifecycle: 'open', refs: ['always-on-agents/04', 'always-on-agents/02'], unread: 1, chain: { acts: 0, hops: 0, min: 0 },
+    messages: [
+      { id: 'w1', day: 'Heute', time: '09:42', from: ORCH.id, to: ['human:owner'], kind: 'question', expects: true, refs: ['always-on-agents/02'],
+        body: '<p>Was tut der Wächter mit einem Ticket in Ready, dessen Blocker noch in Build steht?</p>',
+        ask: { reason: 'Davon hängt die Reihenfolge in <code>pickNext()</code> ab; Ticket 02 sagt es nicht.', impact: 'Die Session ist angehalten; das Ticket bleibt im Worktree aa-04-waechter beansprucht.', options: ['Überspringen und das nächste nehmen', 'Warten, bis der Blocker in Verify steht'], state: 'open' } },
+    ],
+  })
+  c.push({
+    id: 'konzept', uuid: '4a7e19d2-0c3b-4f6e-b8a5-9e2d1c7f0a44', title: 'Zählung „Was dich braucht“', participants: ['human:owner', 'agent:architect'], mode: 'addressed', lifecycle: 'open', refs: ['workflow-board/33', 'sessions/34'], unread: 0, chain: { acts: 1, hops: 0, min: 1 },
+    messages: [
+      { id: 'k1', day: 'Heute', time: '10:12', from: 'human:owner', to: ['agent:architect'], kind: 'question', expects: true, refs: ['workflow-board/33', 'sessions/34'],
+        body: '<p>Zählt eine Frage aus der Inbox im selben Zähler wie <em>braucht dich</em> von Sessions oder getrennt? Bitte mit Blick auf beide Tickets.</p>',
+        deliveries: { 'agent:architect': { s: 'running', attempt: 1, at: '10:12', sid: '5e9b2d10-7a4c-4b3e-9f0d-1c8e2a6b4d55' } } },
+    ],
+  })
+  c.push({
+    id: 'runde', uuid: 'b3d8f0a1-6e2c-4d9b-a7f4-0c5e1b8d2a66', title: 'Runde: Fehlermeldungen prüfen', participants: ['human:owner', 'agent:architect', 'agent:reviewer', 'agent:tester'], mode: 'round', lifecycle: 'open', refs: ['app-rahmen/09'], unread: 2, chain: { acts: 2, hops: 0, min: 6 },
+    messages: [
+      { id: 'u1', day: 'Heute', time: '09:10', from: 'human:owner', to: ['agent:architect', 'agent:reviewer', 'agent:tester'], kind: 'message', expects: true, round: 1, refs: ['app-rahmen/09'],
+        body: '<p>Prüft jeweils die Texte in <code>src/shared/i18n/de/failures.ts</code> gegen app-rahmen #09: Was ist unklar, was fehlt?</p>',
+        deliveries: { 'agent:architect': { s: 'done', attempt: 1, at: '09:13', sid: '2c4e6a80-1b3d-4f5a-8c7e-9d0b2f4a6c77' }, 'agent:reviewer': { s: 'done', attempt: 1, at: '09:15', sid: '8a0c2e4f-6b1d-4a3c-9e5f-7d2b4c6e8a88' }, 'agent:tester': { s: 'approval', attempt: 0, at: '09:10', reason: 'Agent startet manuell' } } },
+      { id: 'u2', day: 'Heute', time: '09:13', from: 'agent:architect', to: ['human:owner'], kind: 'response', replyTo: 'u1', round: 1,
+        body: '<p>„Ordner nicht lesbar“ nennt keinen Grund; <code>FileReason</code> kennt <code>permission</code> und <code>missing</code>. Ich würde beide Gründe einzeln benennen.</p>' },
+      { id: 'u3', day: 'Heute', time: '09:15', from: 'agent:reviewer', to: ['human:owner'], kind: 'response', replyTo: 'u1', round: 1,
+        body: '<p>Drei Texte enden mit Punkt, die übrigen nicht. „Start gescheitert“ fehlt im englischen Katalog.</p>' },
+    ],
+  })
+  c.push({
+    id: 'uebergabe', uuid: 'e1f3a5c7-9b2d-4e6f-8a0c-3d5e7f9b1c99', title: 'Übergabe: Übersicht „Kosten“ testen', participants: ['human:owner', 'agent:implementer', 'agent:tester'], mode: 'addressed', lifecycle: 'open', refs: ['kosten/06'], unread: 0, chain: { acts: 1, hops: 1, min: 14 },
+    messages: [
+      { id: 'g1', day: 'Heute', time: '08:31', from: 'agent:implementer', to: ['agent:tester'], kind: 'assignment', expects: true, refs: ['kosten/06'],
+        body: H([['Ziel', '<p>E2E für die Übersicht „Kosten“: Ordner, Feature, Ticket.</p>'], ['Geänderte Artefakte', '<ul><li><code>src/renderer/src/components/costs/CostOverview.vue</code></li></ul>'], ['Nächster Schritt', '<p>Ergebnis von <code>npm run test:e2e</code> zurück an mich.</p>']]),
+        deliveries: { 'agent:tester': { s: 'uncertain', attempt: 1, at: '08:44', reason: 'App beendet während des Turns', sid: '6f8a0c2e-4d1b-4c3a-b5e7-9f1d3b5c7e00' } } },
+    ],
+  })
+  const chainMsgs = []
+  const q = ['Reicht eine Junction für node_modules, oder brauchen wir npm ci?', 'Junction reicht, solange package-lock.json gleich ist. Prüfst du das?', 'Gleich. Wohin gehört die Prüfung, Vorbereitung oder Start?', 'In die Vorbereitung. Hast du die Reihenfolge der Schritte?', 'Ja: Junction, dann Prüfung. Und wenn die Prüfung scheitert?', 'Dann npm ci als Rückfall. Ist das in setup.json beschreibbar?', 'Nur als eigener Schritt. Soll ich ihn anlegen?', 'Ja, mit Namen „Abhängigkeiten“. Und unter macOS?']
+  q.forEach((t, i) => {
+    const from = i % 2 ? 'agent:architect' : 'agent:implementer'
+    const to = i % 2 ? 'agent:implementer' : 'agent:architect'
+    const last = i === q.length - 1
+    chainMsgs.push({ id: `x${i}`, day: 'Heute', time: `07:${String(50 + i * 3).padStart(2, '0')}`.replace(/07:(\d\d)/, (m, mm) => (mm >= 60 ? `08:${String(mm - 60).padStart(2, '0')}` : m)), from, to: [to], kind: i ? 'response' : 'question', expects: true, replyTo: i ? `x${i - 1}` : undefined,
+      body: `<p>${esc(t)}</p>`, deliveries: { [to]: last ? { s: 'halted', attempt: 0, at: '08:12', reason: 'Grenze erreicht: 8 von 8 Aktivierungen' } : { s: 'done', attempt: 1, at: '', sid: to === 'agent:architect' ? '1d3f5b7a-9c2e-4a6c-8e0a-2b4d6f8a1c11' : '3b5d7f9a-1c4e-4b6d-8f2a-4c6e8a0b2d22' } } })
+  })
+  c.push({ id: 'kette', uuid: '0d2f4b6a-8c1e-4a3d-9b5f-7e9a1c3e5b33', title: 'Worktree vorbereiten: Junction oder npm ci?', participants: ['human:owner', 'agent:implementer', 'agent:architect'], mode: 'addressed', lifecycle: 'open', refs: ['worktree-management/06'], unread: 0, chain: { acts: 8, hops: 1, min: 22, stopped: true }, messages: chainMsgs })
+  c.push({
+    id: 'frage', uuid: '7c9e1a3b-5d2f-4c8e-a0b4-6d8f0b2c4e44', title: 'Was erfährt der Agent im Worktree?', participants: ['human:owner', 'agent:implementer', 'agent:architect'], mode: 'addressed', lifecycle: 'open', refs: ['worktree-management/07'], unread: 0, chain: { acts: 1, hops: 0, min: 4 },
+    messages: [
+      { id: 'f1', day: 'Gestern', time: '16:40', from: 'agent:implementer', to: ['agent:architect'], kind: 'question', expects: true, refs: ['worktree-management/07'],
+        body: '<p>Bekommt der Agent im Worktree den Namen des Hauptordners mit, oder nur den Pfad?</p>', deliveries: { 'agent:architect': { s: 'done', attempt: 1, at: '16:44', sid: '9e1b3d5f-7a2c-4e4a-b6d8-0f2a4c6e8b55' } } },
+      { id: 'f2', day: 'Gestern', time: '16:44', from: 'agent:architect', to: ['agent:implementer'], kind: 'response', replyTo: 'f1', expects: false,
+        body: '<p>Beides: <code>MINIMAP_MAIN_FOLDER</code> und den Pfad aus <code>git worktree list</code>. Steht so in Ticket 07, Kriterium 2.</p>', deliveries: { 'agent:implementer': { s: 'done', attempt: 0, at: '16:44', note: 'ohne Aktivierung' } } },
+      { id: 'f3', day: 'Gestern', time: '16:45', from: 'agent:implementer', to: ['agent:architect'], kind: 'status', body: '<p>Übernommen.</p>' },
+    ],
+  })
+  c.push({
+    id: 'archiv', uuid: 'a2c4e6f8-0b1d-4f3a-8c5e-7a9c1e3b5d66', title: 'Grilling Agent Inbox vorbereiten', participants: ['human:owner', 'agent:architect'], mode: 'addressed', lifecycle: 'archived', refs: ['agent-inbox/01'], unread: 0, chain: { acts: 1, hops: 0, min: 3 },
+    messages: [
+      { id: 'a1', day: '10.12.', time: '17:02', from: 'human:owner', to: ['agent:architect'], kind: 'question', expects: true, body: '<p>Welche Entscheidungen der Spezifikation hängen voneinander ab?</p>', deliveries: { 'agent:architect': { s: 'done', attempt: 1, at: '17:05', sid: '4d6f8b0a-2c3e-4a5c-9e7a-1b3d5f7a9c77' } } },
+      { id: 'a2', day: '10.12.', time: '17:05', from: 'agent:architect', to: ['human:owner'], kind: 'response', replyTo: 'a1', body: '<p>Die Laufzeit zuerst: Von ihr hängen Vertrauen, Identität und die Zustände ab.</p>' },
+    ],
+  })
+  return c
+}
+
+function errorChats() {
+  return [{
+    id: 'kaputt', uuid: '3f1c9a20-7b4e-4d2a-9c6f-8e0a2b4d6f88', title: '3f1c9a20-7b4e-4d2a-9c6f-8e0a2b4d6f88', participants: ['human:owner', 'agent:architect'], mode: 'addressed', lifecycle: 'open', refs: [], unread: 1, invalid: 'thread.md: Feld „participants“ fehlt', chain: { acts: 0, hops: 0, min: 0 },
+    messages: [
+      { id: 'e1', day: 'Heute', time: '10:20', from: 'agent:ghost', to: ['agent:architect'], kind: 'question', expects: true, unknownAuthor: true, body: '<p>Kannst du die Migration des Journals planen?</p>', deliveries: { 'agent:architect': { s: 'canceled', attempt: 0, at: '10:20', reason: 'Absender agent:ghost unbekannt' } } },
+      { id: 'e2', day: 'Heute', time: '10:21', from: 'agent:implementer', to: [], kind: 'message', invalidFile: 'Frontmatter: Feld „to“ fehlt', body: '' },
+    ],
+  }]
+}
+
+function stressChats() {
+  const words = ['Session-Baum', 'Worktree', 'Kosten', 'Board', 'Explorer', 'Terminal', 'Vorlage', 'Autopilot', 'Fehlerseite', 'Startseite', 'Einrichtung', 'Seitenleiste']
+  const states = ['done', 'running', 'queued', 'failed', 'halted', 'done', 'done', 'approval']
+  const ids = ['agent:architect', 'agent:implementer', 'agent:reviewer', 'agent:tester']
+  const out = []
+  for (let i = 0; i < 60; i++) {
+    const w = words[i % words.length]
+    const long = i % 7 === 3
+    const title = long ? `Sehr lange Abstimmung über ${w}, Zustände, Übergaben, Tastaturbedienung und die englischen Texte im Katalog (Teil ${i})` : `${w}: Abstimmung ${i + 1}`
+    const to = ids[i % 4]
+    const from = ids[(i + 1) % 4]
+    const s = states[i % states.length]
+    const ask = i % 11 === 0
+    out.push({
+      id: `s${i}`, uuid: uuid(), title, participants: ['human:owner', to, from], mode: i % 9 === 0 ? 'round' : 'addressed', lifecycle: i % 13 === 12 ? 'archived' : 'open', refs: [Object.keys(TICKETS)[i % 11]], unread: i % 5 === 0 ? 1 + (i % 3) : 0, chain: { acts: 1, hops: 0, min: 2 },
+      messages: [
+        { id: `s${i}a`, day: 'Heute', time: `0${7 + (i % 3)}:${String(i % 60).padStart(2, '0')}`, from, to: [to], kind: 'question', expects: true, body: `<p>Frage ${i + 1} zu ${esc(w)}.</p>`, deliveries: { [to]: { s, attempt: s === 'queued' || s === 'approval' ? 0 : 1, at: '', reason: s === 'failed' ? 'Claude Code: Rate limit erreicht' : s === 'halted' ? 'Inbox angehalten' : s === 'approval' ? 'Agent startet manuell' : '', sid: uuid() } } },
+        ...(ask ? [{ id: `s${i}b`, day: 'Heute', time: '10:30', from: to, to: ['human:owner'], kind: 'question', expects: true, body: `<p>Darf ich ${esc(w)} umbenennen?</p>`, ask: { reason: 'Der Name kollidiert mit dem Glossar.', impact: 'Die Arbeit an diesem Teil wartet.', options: ['Ja', 'Nein'], state: 'open' } }] : []),
+      ],
+    })
+  }
+  return out
+}
+
+function stressAgents() {
+  const extra = ['Dokumentar', 'Übersetzer', 'Sicherheitsprüfer', 'Release-Manager', 'Designer', 'Performance-Prüfer', 'Datenbank-Spezialist mit sehr langem Namen', 'Barrierefreiheit']
+  return baseAgents().concat(extra.map((n, i) => ({ id: `extra${i}`, name: n, desc: `Zuständig für ${n}.`, model: 'Sonnet 5.5', effort: 'Standard', activation: i % 3 ? 'addressed' : 'disabled', rights: 'read-only', targets: ['human:owner'], template: '', max: 1, prompt: '', invalid: i === 5 ? 'model: „gpt-9“ unbekannt' : '' })))
+}
+
+/* Antworten der Agenten, reihum (erfunden). */
+const REPLIES = {
+  architect: ['Getrennt zählen wäre eine zweite Wahrheit. Ich empfehle einen Zähler: Sessions und offene Fragen der Inbox zusammen im Fenstertitel, getrennt nur in ihren Ansichten.', 'Ja, so passt es zu docs/architecture.md. Der Port gehört nach src/main/ports/, der Adapter nach adapters/claude-cli/.', 'Ich sehe kein Risiko für bestehende Sessions.'],
+  implementer: ['Erledigt. Der Knopf ist jetzt rot bei „angehalten“; npm run check:fast ist grün.', 'Übernommen, ich passe das Ticket an.', 'Ich setze das im Worktree um und melde mich mit dem Ergebnis.'],
+  reviewer: ['Geprüft: Die Änderung deckt beide Befunde ab. Ein Test für „Übernehmen“ ohne Änderung fehlt noch.', 'Keine weiteren Befunde.', 'Zwei Texte sind noch ohne englische Fassung.'],
+  tester: ['npm run test:e2e: 14 bestanden, 0 gescheitert.', 'Die Übersicht lädt in 0,8 s; die Tabelle springt nicht mehr.', 'Ein Test scheitert unter Windows am Pfad mit Leerzeichen.'],
+}
+
+/* ---------- Zustand ---------- */
+
+const S = {}
+function reset() {
+  Object.assign(S, {
+    view: 'inbox', filter: 'all', chatId: 'review', showConv: true, details: false, search: '', dialog: null, dialogDraft: null,
+    agents: baseAgents(), chats: baseChats(), drafts: {}, log: [], paused: false, offline: false, failNext: false, errors: false, stress: false, empty: false,
+    limits: { parallel: 2, perChain: 8, hops: 4, turnMin: 10, chainMin: 30 },
+    orch: 'waiting', replyIdx: {}, menu: null, stopping: {}, askDraft: {},
+  })
+  try { localStorage.removeItem('mi-proto') } catch (e) { /* ohne Speicher */ }
+}
+
+const agentOf = (p) => S.agents.find((a) => `agent:${a.id}` === p)
+function nameOf(p) {
+  if (p === 'human:owner') return 'Du'
+  if (p === ORCH.id) return ORCH.name
+  const a = agentOf(p)
+  return a ? a.name : p.replace(/^agent:/, '')
+}
+function roleOf(p) {
+  if (p === ORCH.id) return ORCH.role
+  const a = agentOf(p)
+  return a ? a.desc : ''
+}
+const chatOf = (id) => S.chats.find((c) => c.id === id)
+const isAgent = (p) => p.startsWith('agent:') && !!agentOf(p)
+const lastTime = (c) => (c.messages.length ? c.messages[c.messages.length - 1].time : '')
+const DAYW = { Heute: '3', Gestern: '2' }
+const lastKey = (c) => { const m = c.messages[c.messages.length - 1]; return m ? (DAYW[m.day] || '1') + m.time : '0' }
+
+/* ---------- Ableitungen: Aufmerksamkeit und Zustand (Q17) ---------- */
+
+/* Was dich braucht: offene Fragen an dich, Zustellungen, über die du entscheiden musst (unklar, gescheitert,
+   wartet auf Freigabe). Ungelesen zählt nicht. */
+function attentionItems(c) {
+  if (c.lifecycle !== 'open') return []
+  const items = []
+  c.messages.forEach((m) => {
+    if (m.ask && m.ask.state === 'open' && m.to.includes('human:owner')) items.push({ kind: 'ask', m })
+    Object.entries(m.deliveries || {}).forEach(([r, d]) => { if (['uncertain', 'failed', 'approval'].includes(d.s)) items.push({ kind: 'delivery', m, r, d }) })
+  })
+  return items
+}
+const attentionCount = () => S.chats.reduce((n, c) => n + attentionItems(c).length, 0)
+
+/* Ein Wort je Chat in der Liste, das wichtigste zuerst. */
+function chatState(c) {
+  if (c.invalid) return ['invalid', 'Datei ungültig']
+  if (c.messages.some((m) => m.ask && m.ask.state === 'open' && m.to.includes('human:owner'))) return ['needs', 'braucht dich']
+  const all = c.messages.flatMap((m) => Object.values(m.deliveries || {}))
+  for (const s of ['uncertain', 'failed', 'approval', 'halted', 'running', 'queued']) if (all.some((d) => d.s === s)) return [s, DWORD[s]]
+  return null
+}
+
+function visibleChats() {
+  const q = S.search.trim().toLowerCase()
+  let list = S.chats.filter((c) => (S.filter === 'archive' ? c.lifecycle === 'archived' : c.lifecycle === 'open'))
+  if (S.filter === 'needs') list = list.filter((c) => attentionItems(c).length)
+  if (S.filter === 'unread') list = list.filter((c) => c.unread)
+  if (q) list = list.filter((c) => c.title.toLowerCase().includes(q) || c.participants.some((p) => nameOf(p).toLowerCase().includes(q)) || c.refs.some((r) => r.includes(q)))
+  const order = (c) => (S.filter === 'needs' ? (c.messages.some((m) => m.ask && m.ask.state === 'open') ? 0 : 1) : 0)
+  return list.slice().sort((a, b) => order(a) - order(b) || (b.touched || 0) - (a.touched || 0) || lastKey(b).localeCompare(lastKey(a)))
+}
+
+/* ---------- Protokoll: was der Hauptprozess täte ---------- */
+
+function log(file, text) { S.log.unshift({ file, text }); if (S.log.length > 40) S.log.pop(); renderLog() }
+function msgFile(c, m) {
+  const fm = [`schema_version: 1`, `id: "${m.uuid || (m.uuid = uuid())}"`, `thread_id: "${c.uuid}"`, `created_at: "2026-12-11T${m.time}:00Z"`, `from: "${m.from}"`, `to: [${m.to.map((t) => `"${t}"`).join(', ')}]`, `kind: "${m.kind}"`]
+  if (m.replyTo) fm.push(`reply_to: "${(c.messages.find((x) => x.id === m.replyTo) || {}).uuid || m.replyTo}"`)
+  fm.push(`expects_response: ${!!m.expects}`)
+  if (m.refs && m.refs.length) fm.push('references:', ...m.refs.map((r) => `  - kind: "${refFmKind(r)}"\n    ${refKind(r) === 'epic' ? `id: "${r.slice(5)}"` : `path: "${ticketPath(r)}"`}`))
+  log(`.minimap/chats/${c.uuid}/${m.uuid}.md`, `---\n${fm.join('\n')}\n---\n\n${(m.text || m.body.replace(/<[^>]+>/g, '')).slice(0, 160)}`)
+}
+
+/* ---------- Zustellung (Zusteller, §5.2) ---------- */
+
+const timers = new Set()
+function later(ms, fn) { const t = setTimeout(() => { timers.delete(t); fn() }, ms); timers.add(t) }
+function clearTimers() { timers.forEach(clearTimeout); timers.clear() }
+
+function runningCount() { return S.chats.reduce((n, c) => n + c.messages.reduce((k, m) => k + Object.values(m.deliveries || {}).filter((d) => d.s === 'running').length, 0), 0) }
+
+/* Neue Nachricht: je Agent-Empfänger eine Zustellung im Journal. Status an Agenten weckt nicht (§4.4). */
+function dispatch(c, m) {
+  m.deliveries = m.deliveries || {}
+  if (m.to.includes(ORCH.id)) {
+    m.deliveries[ORCH.id] = { s: 'done', attempt: 1, at: now(), sid: ORCH.sid }
+    log('Session des Orchestrators', `claude --bg --resume ${ORCH.sid} "${(m.text || '').slice(0, 60)}"`)
+    S.orch = 'running'
+  }
+  const agents = m.to.filter(isAgent)
+  agents.forEach((r, i) => {
+    const a = agentOf(r)
+    const d = { s: 'queued', attempt: 0, at: now() }
+    m.deliveries[r] = d
+    if (m.kind === 'status' || (m.kind === 'message' && !m.expects)) { d.s = 'done'; d.note = 'ohne Aktivierung'; return }
+    if (a.activation === 'disabled') { d.s = 'canceled'; d.reason = 'Agent deaktiviert'; return }
+    if (a.activation === 'manual') { d.s = 'approval'; d.reason = 'Agent startet manuell'; return }
+    log('Journal (Benutzerdatenordner)', `delivery ${c.uuid.slice(0, 8)}/${(m.uuid || '').slice(0, 8)} → ${r}: queued`)
+    later(700 + i * (m.round ? 3600 : 400), () => tryRun(c, m, r))
+  })
+  render()
+}
+
+function blockReason(c) {
+  if (S.paused) return 'Inbox angehalten'
+  if (c.paused) return 'Chat angehalten'
+  if (S.offline) return 'Claude Code nicht angemeldet'
+  if (c.chain.acts >= S.limits.perChain) return `Grenze erreicht: ${c.chain.acts} von ${S.limits.perChain} Aktivierungen`
+  return ''
+}
+
+function tryRun(c, m, r) {
+  const d = m.deliveries[r]
+  if (!d || !['queued', 'halted'].includes(d.s) || c.lifecycle !== 'open') return
+  const why = blockReason(c)
+  if (why) { d.s = 'halted'; d.reason = why; if (why.startsWith('Grenze')) c.chain.stopped = true; render(); return }
+  if (runningCount() >= S.limits.parallel) { d.s = 'queued'; d.reason = `${S.limits.parallel} Turns laufen schon`; render(); later(1500, () => tryRun(c, m, r)); return }
+  const a = agentOf(r)
+  c.sessions = c.sessions || {}
+  const fresh = !c.sessions[a.id]
+  if (fresh) c.sessions[a.id] = uuid()
+  d.s = 'running'; d.reason = ''; d.attempt += 1; d.at = now(); d.sid = c.sessions[a.id]; d.run = hex(8)
+  c.chain.acts += 1
+  log(`Turn ${d.run} (Kindprozess)`, `claude -p ${fresh ? `--session-id ${d.sid}` : `--resume ${d.sid}`} --output-format stream-json ${FLAGS[a.rights]}`.trim() + `\n  cwd: C:\\Projects\\Minimap · Agent ${a.id} · Versuch ${d.attempt}`)
+  c.streaming = { from: r, replyTo: m.id, text: '', round: m.round }
+  render()
+  const pool = REPLIES[a.id] || ['Erledigt.']
+  S.replyIdx[a.id] = (S.replyIdx[a.id] || 0) + 1
+  const full = c.id === 'konzept' && a.id === 'architect' ? pool[0] : pool[S.replyIdx[a.id] % pool.length]
+  const words = full.split(' ')
+  let i = 0
+  const step = () => {
+    if (d.s !== 'running') { c.streaming = null; render(); return }
+    i = Math.min(words.length, i + Math.ceil(words.length / 6))
+    c.streaming = { from: r, replyTo: m.id, text: words.slice(0, i).join(' '), round: m.round }
+    if (i < words.length) { updateStream(c); later(380, step); return }
+    c.streaming = null
+    if (S.failNext) {
+      S.failNext = false; $('#opt-fail').checked = false
+      d.s = 'failed'; d.reason = 'Claude Code: Rate limit erreicht, wieder ab 14:20'
+      log(`Turn ${d.run}`, 'Ende: Fehler rate_limit → Zustellung gescheitert')
+      render(); return
+    }
+    const reply = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: r, to: [m.from], kind: 'response', replyTo: m.id, expects: false, round: m.round, body: `<p>${esc(full)}</p>`, text: full }
+    c.messages.push(reply); c.touched = Date.now()
+    if (S.chatId !== c.id || S.view !== 'inbox') c.unread += 1
+    msgFile(c, reply)
+    reply.deliveries = {}
+    if (isAgent(m.from)) reply.deliveries[m.from] = { s: 'done', attempt: 0, at: now(), note: 'ohne Aktivierung' }
+    d.s = 'done'; d.at = now()
+    log('Journal (Benutzerdatenordner)', `run ${d.run}: result reply → completed`)
+    render()
+  }
+  later(600, step)
+}
+
+/* Während des Streamens nur den Text tauschen, nicht die Ansicht neu bauen: Sonst gehen Klicks verloren. */
+function updateStream(c) {
+  const el = document.getElementById('stream-text')
+  if (el && S.chatId === c.id && S.view === 'inbox') el.textContent = `${c.streaming.text} …`
+  else if (!el && S.chatId === c.id && S.view === 'inbox') render()
+}
+
+/* Mensch schreibt: neue Nachricht, setzt eine angehaltene Kette zurück (Q19). */
+function send(c, draft) {
+  const text = draft.text.trim()
+  const m = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: 'human:owner', to: draft.to.slice(), kind: draft.kind, expects: draft.expects, refs: draft.refs.slice(), body: text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>')}</p>`).join(''), text }
+  if (draft.round) { c.roundNo = (c.roundNo || Math.max(0, ...c.messages.map((x) => x.round || 0))) + 1; m.round = c.roundNo }
+  if (c.chain.stopped || c.chain.acts >= S.limits.perChain) { c.chain = { acts: 0, hops: 0, min: 0 }; c.messages.forEach((x) => Object.values(x.deliveries || {}).forEach((d) => { if (d.s === 'halted' && String(d.reason).startsWith('Grenze')) { d.s = 'canceled'; d.reason = 'Kette neu begonnen' } })); log('Journal (Benutzerdatenordner)', `Kette ${c.uuid.slice(0, 8)}: neue menschliche Nachricht → Grenzen zurückgesetzt`) }
+  c.messages.push(m); c.touched = Date.now()
+  msgFile(c, m)
+  S.drafts[c.id] = null
+  dispatch(c, m)
+}
+
+/* Antwort auf eine Frage an dich (UI05). Beim Orchestrator: Session fortsetzen (Q16). */
+function answer(c, m, option, note) {
+  const text = [option, note].filter(Boolean).join('\n\n')
+  m.ask.state = 'resolved'; m.ask.resolution = `beantwortet: ${option || note}`; m.ask.at = now()
+  const reply = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: 'human:owner', to: [m.from], kind: m.kind === 'decision_request' ? 'decision' : 'response', replyTo: m.id, expects: m.from !== ORCH.id, body: `<p>${esc(option || '')}</p>${note ? `<p>${esc(note)}</p>` : ''}`, text }
+  c.messages.push(reply); c.touched = Date.now()
+  msgFile(c, reply)
+  if (m.from === ORCH.id) {
+    reply.deliveries = { [ORCH.id]: { s: 'done', attempt: 1, at: now(), sid: ORCH.sid } }
+    log('Session des Orchestrators', `claude --bg --resume ${ORCH.sid} "Antwort aus der Inbox: ${option}"`)
+    S.orch = 'running'
+    render(); return
+  }
+  dispatch(c, reply)
+}
+
+/* ---------- Darstellung: Kopf und Seitenleiste ---------- */
+
+function sessionsData() {
+  return [
+    { title: '#07 Verlauf der Läufe', status: 'running', auto: true, f: 'always-on-agents', n: '07', model: 'Opus 5.5', time: 'seit 12 min', message: 'Schreibt Tests für den Verlauf der Läufe' },
+    { title: 'Kosten-Ansicht feinschleifen', status: 'needs-you', f: 'kosten', model: 'Opus 5.5', time: '3 min', message: 'Darf ich npm install ausführen?' },
+    { title: '#04 Der Wächter', status: S.orch === 'waiting' ? 'ended' : 'running', auto: true, f: 'always-on-agents', n: '04', model: 'Opus 5.5', time: S.orch === 'waiting' ? '09:42' : 'gerade', message: S.orch === 'waiting' ? 'Was tut der Wächter mit einem Ticket in Ready, dessen Blocker noch in Build steht?' : 'Setzt pickNext() mit der Antwort fort' },
+    { title: 'Startseite: Liste springt nicht mehr', status: 'free', f: 'app-rahmen', model: 'Sonnet 5.5', time: '25 min', message: 'Fertig. npm run check ist grün.' },
+  ]
+}
+
+function renderTitle() {
+  const n = attentionCount() + sessionsData().filter((s) => s.status === 'needs-you').length
+  $('#title-attention').innerHTML = n ? `<span class="attention">${n} ${n === 1 ? 'braucht dich' : 'brauchen dich'}</span>` : ''
+}
+
+function renderSidebar() {
+  const tabs = [['sessions', 'Sessions'], ['explorer', 'Explorer'], ['worktrees', 'Worktrees']]
+  const head = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === 'sessions'}">${label}</button>`).join('')}</div></div>`
+  const need = attentionCount()
+  const open = S.chats.filter((c) => c.lifecycle === 'open').length
+  const sessions = sessionsData()
+  const inboxCount = need ? `<span class="count needs">${need} ${need === 1 ? 'braucht dich' : 'brauchen dich'}</span>` : `<span class="count">${open}</span>`
+  const views = `<div class="views">
+    <button type="button" class="view-row" data-view="sessions" ${S.view === 'sessions' ? 'aria-current="page"' : ''}><span class="name">Alle Sessions</span><span class="count">${sessions.filter((s) => s.status !== 'ended').length}</span></button>
+    <button type="button" class="view-row"><span class="name">Features</span><span class="count">23</span></button>
+    <button type="button" class="view-row" data-view="inbox" ${S.view === 'inbox' ? 'aria-current="page"' : ''}><span class="name">Inbox</span>${inboxCount}</button>
+  </div>`
+  const groups = new Map()
+  sessions.forEach((s) => { if (!groups.has(s.f)) groups.set(s.f, []); groups.get(s.f).push(s) })
+  let rows = ''
+  for (const [f, list] of groups) {
+    rows += `<li><div class="row kind-feature" style="--depth:0"><span class="title">${esc(f)}</span></div></li>`
+    list.forEach((s) => { rows += `<li><div class="row status-${s.status}${s.status === 'ended' ? ' ended' : ''}" style="--depth:1" aria-label="${esc(s.title)}, ${STATUS[s.status]}"><span class="dot"></span><span class="title">${esc(s.title)}</span>${s.auto ? '<span class="place">automatisch</span>' : ''}</div></li>` })
+  }
+  $('#sidebar').innerHTML = head + `<div class="tab-panel" role="tabpanel">${views}<div class="scroller"><ul class="tree">${rows}</ul></div></div>`
+}
+
+function renderStatusBar() {
+  const pausedNote = S.paused ? '<span class="dword d-halted">Inbox angehalten</span>' : ''
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}<span>${esc(MAIN_BRANCH)}</span></span>${pausedNote}<span class="spacer"></span><span>Claude Code 2.1.340</span>`
+}
+function renderLog() {
+  $('#write-log').innerHTML = S.log.length ? S.log.map((e) => `<li><div class="file">${esc(e.file)}</div><pre>${esc(e.text)}</pre></li>`).join('') : '<li><pre>Noch nichts.</pre></li>'
+}
+
+/* ---------- Darstellung: Sessions (nur, damit der Autopilot erreichbar ist) ---------- */
+
+function renderSessions() {
+  const list = sessionsData()
+  const counts = { 'needs-you': 0, free: 0, running: 0, ended: 0 }
+  list.forEach((s) => { counts[s.status]++ })
+  const apRunning = S.orch === 'running' ? 2 : 1
+  $('#workspace').innerHTML = `<div class="overview"><div class="top">
+      <div class="overview-title"><h1>Sessions</h1><div class="list-buttons">
+        <button type="button" class="button ap-button status-running" data-act="open-autopilot"><span class="ap-dot"></span><span>Autopilot</span><span class="ap-rest">· <span class="ap-word">${apRunning} von 2 läuft</span> · 7 in Ready</span></button>
+        <button type="button" class="button">Beendet <span class="count">(4)</span></button></div></div>
+      <ul class="counts">${Object.entries(counts).map(([k, n]) => `<li class="status-${k}"><span class="status-dot"></span><strong>${n}</strong> ${STATUS[k]}</li>`).join('')}</ul>
+    </div>
+    <div class="raster">${list.filter((s) => s.status !== 'ended').concat(list.filter((s) => s.status === 'ended')).map((s) => `<article class="session status-${s.status}">
+      <div class="heading"><h2 class="title"><button type="button" class="open-session"><span class="text">${esc(s.title)}</span></button></h2></div>
+      <p class="facts"><span class="status-word">${STATUS[s.status]}</span><span></span><span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
+      <p class="message">${esc(s.message)}</p>
+      <div class="live"><pre class="screen"><span class="dim">›</span> ${esc(s.message)}</pre></div>
+      <div class="tile-meta">${s.auto ? `<p class="location">${icon('terminal')}CLI · Hintergrund · automatisch</p>` : '<p class="location">App</p>'}${s.n ? `<span class="ticket">${esc(s.f)} #${esc(s.n)}</span>` : ''}</div>
+    </article>`).join('')}</div></div>`
+}
+
+/* ---------- Darstellung: Inbox ---------- */
+
+function renderInbox() {
+  const ws = $('#workspace')
+  const prev = ws.querySelector('.messages')
+  const keep = prev ? { top: prev.scrollTop, bottom: prev.scrollHeight - prev.scrollTop - prev.clientHeight < 40, chat: prev.dataset.chat } : null
+  const listPrev = ws.querySelector('.chat-list')
+  const listTop = listPrev ? listPrev.scrollTop : 0
+  const open = S.chats.filter((c) => c.lifecycle === 'open')
+  const top = `<div class="top"><div class="overview-title"><h1>Inbox</h1><div class="list-buttons">
+      <button type="button" class="button opt" data-dialog="agents">Agenten <span class="count">(${S.agents.length})</span></button>
+      <button type="button" class="button opt" data-dialog="settings">Einstellungen</button>
+      ${!S.chats.length ? '' : '<button type="button" class="button" data-dialog="new">' + icon('plus') + 'Neuer Chat</button>'}
+    </div></div></div>`
+  if (!S.chats.length) {
+    ws.innerHTML = `<div class="inbox">${top}<div class="inbox-empty"><button type="button" class="button primary" data-dialog="new">${icon('plus')}Neuer Chat</button><button type="button" class="button" data-dialog="agent:new">Agent anlegen</button></div></div>`
+    return
+  }
+  const needN = open.reduce((n, c) => n + attentionItems(c).length, 0)
+  const unreadN = open.filter((c) => c.unread).length
+  const archN = S.chats.length - open.length
+  const tabs = [['needs', 'Braucht dich', needN, true], ['unread', 'Ungelesen', unreadN], ['all', 'Alle', open.length], ['archive', 'Archiv', archN]]
+  const list = visibleChats()
+  const items = list.map((c) => {
+    const st = chatState(c)
+    const last = c.messages[c.messages.length - 1]
+    const snip = last ? `<b>${esc(nameOf(last.from))}:</b> ${esc((last.text || last.body.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() || 'Datei ungültig')}` : ''
+    return `<li><button type="button" class="chat-item${c.unread ? ' unread' : ''}" data-chat="${c.id}" ${c.id === S.chatId ? 'aria-current="true"' : ''}>
+      <span class="t">${esc(c.title)}</span><time>${esc(lastTime(c))}</time>
+      <span class="snip">${snip}</span>
+      <span class="state">${st ? `<span class="dword d-${st[0]}">${esc(st[1])}</span>` : ''}${c.unread ? `<span class="new">${c.unread} neu</span>` : ''}${c.refs[0] ? `<span class="ref">${esc(ticketLabel(c.refs[0]))}</span>` : ''}</span>
+    </button></li>`
+  }).join('')
+  const pane = `<div class="chat-pane">
+    <div class="filters">
+      <div class="config-tabs" role="tablist" aria-label="Filter">${tabs.map(([id, label, n, needs]) => `<button type="button" role="tab" data-filter="${id}" aria-selected="${S.filter === id}">${label} <span class="n${needs && n ? ' needs' : ''}">${n}</span></button>`).join('')}</div>
+      <input class="search" id="search" type="search" placeholder="Chats durchsuchen" value="${esc(S.search)}" aria-label="Chats durchsuchen">
+    </div>
+    <ul class="chat-list">${items || `<li class="list-empty">${S.search ? 'Keine Treffer' : 'Keine Chats'}</li>`}</ul>
+  </div>`
+  const c = chatOf(S.chatId)
+  const conv = c ? convHtml(c) : '<div class="conv"><div class="panel-empty">Kein Chat gewählt</div></div>'
+  const details = c && S.details ? detailsHtml(c) : ''
+  ws.innerHTML = `<div class="inbox">${top}<div class="inbox-body${S.showConv ? ' show-conv' : ''}">${pane}${conv}${details}</div></div>`
+  const box = ws.querySelector('.messages')
+  if (box) {
+    box.dataset.chat = S.chatId
+    if (!keep || keep.chat !== S.chatId || keep.bottom) box.scrollTop = box.scrollHeight
+    else box.scrollTop = keep.top
+  }
+  const lst = ws.querySelector('.chat-list'); if (lst) lst.scrollTop = listTop
+}
+
+function deliveryLine(c, m) {
+  const entries = Object.entries(m.deliveries || {})
+  if (!entries.length) return ''
+  return `<ul class="deliveries">${entries.map(([r, d]) => `<li><button type="button" data-delivery="${m.id}" title="Zustellung an ${esc(nameOf(r))}">an ${esc(nameOf(r))} <span class="dword d-${d.s === 'approval' ? 'approval' : d.s}">${DWORD[d.s]}</span>${d.reason ? `<span class="reason">${esc(d.reason)}</span>` : ''}</button></li>`).join('')}</ul>`
+}
+
+function askHtml(c, m) {
+  const a = m.ask
+  if (a.state !== 'open') return `<div class="ask resolved"><span class="resolution">${esc(a.resolution)} · ${esc(a.at || '')}</span></div>`
+  const draft = (S.askDraft && S.askDraft[m.id]) || {}
+  return `<div class="ask" data-ask="${m.id}">
+    <div class="ask-head"><strong>${m.kind === 'decision_request' ? 'Entscheidung' : 'Frage'}</strong><span class="dword d-needs">braucht dich</span></div>
+    <dl><dt>Grund</dt><dd>${a.reason}</dd><dt>Wenn es wartet</dt><dd>${esc(a.impact)}</dd>${c.refs.length ? `<dt>Ticket</dt><dd>${c.refs.map((r) => `<button type="button" class="ref-chip" data-ref="${r}">${esc(ticketLabel(r))}</button>`).join(' ')}</dd>` : ''}</dl>
+    <ul class="options">${a.options.map((o, i) => `<li><label><input type="radio" name="opt-${m.id}" value="${i}" ${draft.opt === i ? 'checked' : ''}><span>${esc(o)}</span></label></li>`).join('')}</ul>
+    <textarea id="note-${m.id}" data-ask-note="${m.id}" placeholder="Anmerkung" aria-label="Anmerkung">${esc(draft.note || '')}</textarea>
+    <div class="ask-actions"><button type="button" class="button" data-ask-act="answer" data-m="${m.id}" ${draft.opt === undefined && !draft.note ? 'disabled' : ''}>${m.kind === 'decision_request' ? 'Entscheiden' : 'Antworten'}</button><button type="button" class="button" data-ask-act="forward" data-m="${m.id}">Weitergeben …</button><button type="button" class="button quiet" data-ask-act="dismiss" data-m="${m.id}">Erledigen …</button></div>
+  </div>`
+}
+
+function messageHtml(c, m) {
+  if (m.invalidFile) {
+    return `<article class="msg"><div class="msg-head"><span class="who">${esc(m.uuid || 'b7e2…')}.md</span><span class="dword d-invalid">Datei ungültig</span><time>${esc(m.time)}</time></div>
+      <div class="msg-body"><p class="preview-text">${esc(m.invalidFile)}</p></div><div class="msg-refs"><button type="button" class="ref-chip" data-act="open-file">${icon('file')}Datei öffnen</button></div></article>`
+  }
+  const reply = m.replyTo ? c.messages.find((x) => x.id === m.replyTo) : null
+  const to = m.to.length ? `an ${m.to.map((p) => (p === 'human:owner' ? 'dich' : nameOf(p))).join(', ')}` : ''
+  return `<article class="msg" id="msg-${m.id}">
+    <div class="msg-head"><span class="who">${esc(nameOf(m.from))}</span>${roleOf(m.from) && m.from !== 'human:owner' ? `<span class="role">${esc(roleOf(m.from))}</span>` : ''}<span class="kind">${KIND[m.kind]}</span><span class="to">${esc(to)}</span>${m.unknownAuthor ? '<span class="ext">unbekannter Absender</span>' : ''}<time>${esc(m.time)}</time></div>
+    <div class="msg-body">${reply ? `<p class="reply-ref">↪ ${esc(nameOf(reply.from))}, ${esc(reply.time)}</p>` : ''}${m.body}</div>
+    ${m.refs && m.refs.length && !m.ask ? `<div class="msg-refs">${m.refs.map((r) => `<button type="button" class="ref-chip" data-ref="${r}">${esc(ticketLabel(r))}</button>`).join('')}</div>` : ''}
+    ${m.ask ? askHtml(c, m) : ''}
+    ${deliveryLine(c, m)}
+  </article>`
+}
+
+function convHtml(c) {
+  const st = chatState(c)
+  const parts = c.participants.map(nameOf).join(' · ')
+  const facts = [`<span>${esc(parts)}</span>`, `<span class="fact">${c.mode === 'round' ? 'Runde' : 'Adressiert'}</span>`]
+  if (c.lifecycle === 'archived') facts.push('<span class="fact">archiviert</span>')
+  if (c.paused) facts.push('<span class="fact"><span class="dword d-halted">angehalten</span></span>')
+  c.refs.forEach((r) => facts.push(`<span class="fact"><button type="button" class="ref-link" data-ref="${r}">${esc(ticketLabel(r))}</button></span>`))
+  const bar = `<header class="bar"><div class="bar-content">
+      <button type="button" class="icon-button back" data-act="back" aria-label="Zurück zur Liste">${icon('back')}</button>
+      <div class="identity"><h2 class="title"><bdi>${esc(c.title)}</bdi></h2><p class="facts">${facts.join('')}</p></div>
+      <div class="actions"><button type="button" class="button" data-act="details" aria-pressed="${S.details}">Details</button><button type="button" class="icon-button" data-act="menu" aria-label="Weitere Aktionen" aria-haspopup="menu">${icon('more')}</button></div>
+    </div></header>`
+  let body = ''
+  let day = ''
+  let round = 0
+  c.messages.forEach((m) => {
+    if (m.day !== day) { day = m.day; body += `<div class="day">${esc(day)}</div>` }
+    if (m.round && m.round !== round && m.from === 'human:owner') {
+      round = m.round
+      const ds = Object.values(m.deliveries || {})
+      body += `<div class="round-mark">Runde ${m.round} · ${ds.filter((d) => d.s === 'done').length} von ${ds.length} geantwortet</div>`
+    }
+    body += messageHtml(c, m)
+  })
+  if (c.streaming) body += `<article class="msg streaming"><div class="msg-head"><span class="who">${esc(nameOf(c.streaming.from))}</span><span class="kind">Antwort</span><span class="dword d-running">in Arbeit</span></div><div class="msg-body"><p id="stream-text">${esc(c.streaming.text)}${c.streaming.text ? ' …' : '…'}</p></div></article>`
+  if (c.chain.stopped && c.chain.acts >= S.limits.perChain) body += `<div class="chain-stop"><span class="dword d-halted">angehalten</span><span>Grenze erreicht</span><span class="facts-inline">${c.chain.acts} von ${S.limits.perChain} Aktivierungen · ${c.chain.min} von ${S.limits.chainMin} min</span></div>`
+  if (c.invalid) body = `<div class="chain-stop"><span class="dword d-invalid">Datei ungültig</span><span class="facts-inline">${esc(c.invalid)}</span><button type="button" class="button" data-act="open-file">Datei öffnen</button></div>` + body
+  return `<div class="conv">${bar}<div class="messages">${body}</div>${c.lifecycle === 'archived' ? archivedFoot(c) : composerHtml(c)}</div>`
+}
+
+function archivedFoot(c) {
+  return `<div class="archived-foot"><button type="button" class="button" data-act="unarchive">Wieder öffnen</button><button type="button" class="button quiet" data-act="delete">Löschen …</button></div>`
+}
+
+function defaultDraft(c) {
+  const agents = c.participants.filter(isAgent)
+  if (c.mode === 'round') return { text: '', to: agents, kind: 'message', expects: true, refs: [], round: true }
+  const lastAgent = [...c.messages].reverse().find((m) => (isAgent(m.from) || m.from === ORCH.id) && m.to.includes('human:owner'))
+  return { text: '', to: lastAgent ? [lastAgent.from] : agents.slice(0, 1), kind: 'message', expects: true, refs: [], round: false }
+}
+const draftOf = (c) => S.drafts[c.id] || (S.drafts[c.id] = defaultDraft(c))
+
+function activationText(c, d) {
+  const n = d.to.filter((r) => { const a = agentOf(r); return a && a.activation !== 'disabled' }).length
+  if (d.to.includes(ORCH.id)) return 'setzt die Session fort'
+  if (!d.to.some(isAgent)) return ''
+  if (S.paused) return 'Inbox angehalten'
+  if (d.kind === 'message' && !d.expects) return 'aktiviert keinen Agenten'
+  if (d.round) return `Runde · ${plural(n, 'Agent', 'Agenten')} je einmal`
+  return `aktiviert ${plural(n, 'Agenten', 'Agenten')}`
+}
+
+function composerHtml(c) {
+  const d = draftOf(c)
+  const chips = d.round
+    ? `<span class="rcpt">Alle Agenten (${d.to.length}) · Runde<button type="button" data-act="unround" aria-label="Runde aufheben">${icon('close')}</button></span>`
+    : d.to.map((r) => `<span class="rcpt">${esc(nameOf(r))}<button type="button" data-rm="${r}" aria-label="${esc(nameOf(r))} entfernen">${icon('close')}</button></span>`).join('')
+  const refs = d.refs.map((r) => `<span class="rcpt">${refKind(r) !== 'ticket' ? `<span class="kind">${refTitle(r)}</span>` : ''}${esc(ticketLabel(r))}<button type="button" data-rmref="${r}" aria-label="Referenz entfernen">${icon('close')}</button></span>`).join('')
+  const canSend = d.text.trim() && d.to.length
+  return `<div class="composer">
+    <div class="to-row"><span class="lbl">An</span>${chips}<button type="button" class="button add-rcpt" data-act="add-rcpt" aria-haspopup="menu">${icon('plus')}Empfänger</button>${refs}</div>
+    <textarea id="composer" placeholder="Nachricht an ${esc(d.round ? 'alle Agenten' : d.to.map(nameOf).join(', ') || '…')}" aria-label="Nachricht">${esc(d.text)}</textarea>
+    <div class="composer-foot">
+      <select id="kind" aria-label="Art">${['message', 'question', 'assignment', 'handoff'].map((k) => `<option value="${k}" ${d.kind === k ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select>
+      <label><input type="checkbox" id="expects" ${d.expects ? 'checked' : ''}> Antwort erwartet</label>
+      <button type="button" class="button quiet" data-act="add-ref" aria-haspopup="menu">Referenz</button>
+      <span class="spacer"></span>
+      <span class="activates">${esc(activationText(c, d))}</span>
+      <button type="button" class="button primary" data-act="send" ${canSend ? '' : 'disabled'}>Senden <kbd>Strg ↵</kbd></button>
+    </div>
+  </div>`
+}
+
+function detailsHtml(c) {
+  const openQ = c.messages.filter((m) => m.ask && m.ask.state === 'open').length
+  const queued = c.messages.flatMap((m) => Object.values(m.deliveries || {})).filter((d) => ['queued', 'running', 'approval', 'halted'].includes(d.s)).length
+  const over = (a, b) => (a >= b ? ' class="over"' : '')
+  return `<aside class="conv-details" aria-label="Details">
+    <div class="details-head"><h2>Details</h2><button type="button" class="icon-button" data-act="details" aria-label="Details schließen" title="Details schließen">${icon('close')}</button></div>
+    <h3>Teilnehmer</h3>
+    <ul>${c.participants.map((p) => `<li><span>${esc(nameOf(p))}</span><span class="sub">${p === 'human:owner' ? '' : esc(isAgent(p) ? ACTIVATION[agentOf(p).activation] : 'automatisch')}</span>${isAgent(p) && c.lifecycle === 'open' ? `<button type="button" class="icon-button push" data-rmpart="${p}" aria-label="${esc(nameOf(p))} entfernen">${icon('close')}</button>` : ''}</li>`).join('')}</ul>
+    ${c.lifecycle === 'open' ? '<div class="stack"><button type="button" class="button" data-act="add-part" aria-haspopup="menu">' + icon('plus') + 'Teilnehmer</button></div>' : ''}
+    <h3>Modus</h3><ul><li>${c.mode === 'round' ? 'Runde' : 'Adressiert'}</li></ul>
+    <h3>Verknüpft</h3><ul>${c.refs.length ? c.refs.map((r) => `<li><button type="button" class="ref-chip" data-ref="${r}">${esc(ticketLabel(r))}</button><span class="sub">${esc(refTitle(r))}</span></li>`).join('') : '<li class="sub">–</li>'}</ul>
+    <h3>Offen</h3><div class="meter"><span>Fragen an dich</span><span>${openQ}</span><span>Zustellungen</span><span>${queued}</span></div>
+    <h3>Grenzen der Kette</h3><div class="meter"><span>Aktivierungen</span><span${over(c.chain.acts, S.limits.perChain)}>${c.chain.acts} von ${S.limits.perChain}</span><span>Weitergaben</span><span${over(c.chain.hops, S.limits.hops)}>${c.chain.hops} von ${S.limits.hops}</span><span>Dauer</span><span${over(c.chain.min, S.limits.chainMin)}>${c.chain.min} von ${S.limits.chainMin} min</span></div>
+    <h3>Ordner</h3><div class="meter"><span class="mono" style="font:var(--text-s) var(--mono);overflow-wrap:anywhere">.minimap/chats/${esc(c.uuid)}/</span><span></span></div>
+  </aside>`
+}
+
+/* ---------- Dialoge ---------- */
+
+const dlg = () => $('#dialog')
+function openDialog(kind, arg) {
+  S.dialog = kind; S.dialogArg = arg; S.dialogDraft = null
+  buildDialog()
+  if (!dlg().open) dlg().showModal()
+  const f = dlg().querySelector('[autofocus]') || dlg().querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select')
+  if (f) f.focus()
+}
+function closeDialog() { S.dialog = null; S.dialogDraft = null; if (dlg().open) dlg().close() }
+
+function frame(title, subtitle, body, foot, cls) {
+  dlg().className = `modal-dialog simple-dialog dlg ib-dialog ${cls || ''}`
+  dlg().setAttribute('aria-labelledby', 'dlg-title')
+  dlg().innerHTML = `<header class="dialog-heading"><div class="heading-text"><h1 id="dlg-title">${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div><button type="button" class="button quiet close" data-act="close-dialog" aria-label="Schließen">${icon('close')}</button></header><div class="dialog-body">${body}</div><footer class="actions">${foot}</footer>`
+}
+
+function buildDialog() {
+  const k = S.dialog
+  if (!k) return
+  if (k === 'new') return newChatDialog()
+  if (k === 'agents') return agentsDialog()
+  if (k.startsWith('agent:')) return agentDialog(k.slice(6))
+  if (k === 'settings') return settingsDialog()
+  if (k === 'delivery') return deliveryDialog()
+  if (k === 'transcript') return transcriptDialog()
+  if (k === 'forward') return forwardDialog()
+  if (k === 'dismiss') return dismissDialog()
+  if (k === 'archive') return archiveDialog()
+  if (k === 'delete') return deleteDialog()
+  if (k === 'rename') return renameDialog()
+  if (k === 'stop') return stopDialog()
+  if (k === 'autopilot') return autopilotDialog()
+}
+
+/* UI03 Neuer Chat */
+function newChatDialog() {
+  const d = S.dialogDraft || (S.dialogDraft = { title: '', parts: ['agent:architect'], mode: 'addressed', kind: 'question', expects: true, refs: [], rq: '', ra: 0, text: '' })
+  const n = d.parts.filter((p) => agentOf(p) && agentOf(p).activation !== 'disabled').length
+  const act = S.paused ? 'Inbox angehalten' : d.mode === 'round' ? `Runde · ${plural(n, 'Agent', 'Agenten')} je einmal` : `aktiviert ${plural(n, 'Agenten', 'Agenten')}`
+  frame('Neuer Chat', '', `<div class="fields">
+    <label class="dfield"><span class="caption">Titel <small>optional</small></span><input type="text" id="nc-title" value="${esc(d.title)}" placeholder="aus der ersten Nachricht"></label>
+    <div class="dfield"><span class="caption">Teilnehmer</span><ul class="check-list">${S.agents.map((a) => `<li><label><input type="checkbox" data-nc-part="agent:${a.id}" ${d.parts.includes(`agent:${a.id}`) ? 'checked' : ''} ${a.activation === 'disabled' || a.invalid ? 'disabled' : ''}><span>${esc(a.name)}</span><span class="sub">${a.invalid ? 'Profil ungültig' : ACTIVATION[a.activation]}</span></label></li>`).join('')}</ul></div>
+    <div class="pair"><div class="dfield"><span class="caption">Modus</span><div class="radio-row"><label><input type="radio" name="nc-mode" value="addressed" ${d.mode === 'addressed' ? 'checked' : ''}> Adressiert</label><label><input type="radio" name="nc-mode" value="round" ${d.mode === 'round' ? 'checked' : ''}> Runde</label></div></div>
+    <label class="dfield"><span class="caption">Art</span><select id="nc-kind">${['message', 'question', 'assignment', 'handoff'].map((x) => `<option value="${x}" ${d.kind === x ? 'selected' : ''}>${KIND[x]}</option>`).join('')}</select></label></div>
+    <label class="dfield"><span class="caption">Nachricht</span><textarea id="nc-text" rows="5" autofocus>${esc(d.text)}</textarea></label>
+    <label class="toggle-row"><input type="checkbox" id="nc-expects" ${d.expects ? 'checked' : ''}> Antwort erwartet</label>
+    <div class="dfield"><span class="caption">Referenzen <small>optional</small></span><div class="nc-refs" id="nc-refs"></div></div>
+  </div>`, `<span class="mode-note left" id="nc-act">${esc(act)}</span><button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="nc-send" ${d.text.trim() && d.parts.length ? '' : 'disabled'}>Senden</button>`)
+  renderNcRefs()
+}
+
+/* UI06 Agenten */
+function ncRefMatches(d) { return refRows(d.rq).filter((x) => x.ref).map((x) => [x.ref]) }
+/* Tickets im Dialog „Neuer Chat“: dieselbe Auswahl wie am Knopf „Referenz“, hier fest im Dialog. */
+function renderNcRefs() {
+  const d = S.dialogDraft; const box = $('#nc-refs'); if (!d || !box) return
+  const rows = refRows(d.rq); const n = rows.filter((x) => x.ref).length
+  d.ra = Math.max(0, Math.min(d.ra, n - 1))
+  const summary = d.refs.length ? plural(d.refs.length, 'Referenz', 'Referenzen') : 'Keine'
+  box.innerHTML = `<button type="button" class="ref-trigger" data-act="nc-ref-toggle" aria-expanded="${!!d.rOpen}" aria-controls="nc-rpanel"><span>${esc(summary)}</span>${icon('down')}</button>
+    ${d.refs.length ? `<div class="nc-rchips">${d.refs.map((r) => `<span class="rcpt"><span class="kind">${esc(refTitle(r) && refKind(r) !== 'ticket' ? refTitle(r) : '')}</span>${esc(ticketLabel(r))}<button type="button" data-ncref="${r}" aria-label="${esc(ticketLabel(r))} entfernen">${icon('close')}</button></span>`).join('')}</div>` : ''}
+    ${d.rOpen ? `<div class="ref-pick inline" id="nc-rpanel"><div class="rp-search"><input id="nc-rq" type="search" placeholder="Epics, Features, Tickets" aria-label="Referenzen durchsuchen" autocomplete="off" value="${esc(d.rq)}"></div><div class="rp-list" id="nc-rlist" role="listbox" aria-multiselectable="true" aria-label="Referenzen">${refListHtml(rows, d.refs, d.rq || d.nav ? d.ra : -1, 'data-ncref')}</div></div>` : ''}`
+  const act = box.querySelector('.rp-item.active'); if (act) act.scrollIntoView({ block: 'nearest' })
+}
+function toggleNcRef(r) { const d = S.dialogDraft; const q = document.activeElement && document.activeElement.id === 'nc-rq'; d.refs = d.refs.includes(r) ? d.refs.filter((x) => x !== r) : [...d.refs, r]; renderNcRefs(); if (q) { const el = $('#nc-rq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
+
+function agentsDialog() {
+  frame('Agenten', `${S.agents.length} in <span class="mono">.minimap/agents/</span>`, `<div class="group"><ul class="agent-list">${S.agents.map((a) => `<li class="agent-row">
+    <span class="name">${esc(a.name)}<span class="id">${esc(a.id)}</span></span>
+    <span class="line">${a.invalid ? `<span class="invalid">Profil ungültig</span><span>${esc(a.invalid)}</span>` : `<span>${esc(a.desc)}</span><span>Claude Code · ${esc(a.model)}</span><span>${ACTIVATION[a.activation]}</span><span>${RIGHTS[a.rights]}</span>`}</span>
+    <span class="right"><button type="button" class="button" data-agent-edit="${a.id}">Bearbeiten</button></span>
+  </li>`).join('')}</ul></div>`, `<button type="button" class="button left" data-dialog="agent:new">${icon('plus')}Agent anlegen</button><button type="button" class="button" data-act="close-dialog">Schließen</button>`, 'wide')
+}
+
+/* UI07 Agentenprofil */
+function agentDialog(id) {
+  const base = id === 'new' ? { id: '', name: '', desc: '', model: 'Standard', effort: 'Standard', activation: 'addressed', rights: 'read-only', targets: ['human:owner'], template: '', max: 1, prompt: '' } : S.agents.find((a) => a.id === id)
+  const d = S.dialogDraft || (S.dialogDraft = JSON.parse(JSON.stringify(base)))
+  const slug = (d.id || d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) || 'neu'
+  const others = [['human:owner', 'Du']].concat(S.agents.filter((a) => a.id !== id).map((a) => [`agent:${a.id}`, a.name]))
+  frame(id === 'new' ? 'Agent anlegen' : esc(d.name), `<span class="mono">.minimap/agents/${esc(slug)}.md</span>`, `<div class="fields">
+    <div class="pair"><label class="dfield"><span class="caption">Name</span><input type="text" data-ag="name" value="${esc(d.name)}" autofocus></label>
+    <label class="dfield"><span class="caption">ID</span><input type="text" class="mono" value="${esc(slug)}" readonly></label></div>
+    <label class="dfield"><span class="caption">Beschreibung</span><input type="text" data-ag="desc" value="${esc(d.desc)}"></label>
+    <label class="dfield"><span class="caption">Rollenprompt</span><textarea data-ag="prompt" rows="4">${esc(d.prompt)}</textarea></label>
+    <div class="triple"><label class="dfield"><span class="caption">Provider</span><select disabled><option>Claude Code</option></select></label>
+    <label class="dfield"><span class="caption">Modell</span><select data-ag="model">${['Standard', 'Fable 5.2', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5'].map((m) => `<option ${d.model === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+    <label class="dfield"><span class="caption">Aufwand</span><select data-ag="effort">${['Standard', 'Niedrig', 'Mittel', 'Hoch', 'Sehr hoch'].map((m) => `<option ${d.effort === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>
+    <label class="dfield"><span class="caption">Vorlage <small>optional</small></span><select data-ag="template"><option value="">–</option>${[['implement-ticket', 'Umsetzen (Repo)'], ['review', 'Prüfen (Repo)'], ['auto-ticket', 'Automatisch umsetzen (Vorgabe)']].map(([v, l]) => `<option value="${v}" ${d.template === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <hr class="divider">
+    <div class="dfield"><span class="caption">Aktivierung</span><div class="radio-row">${Object.entries(ACTIVATION).map(([v, l]) => `<label><input type="radio" name="ag-act" data-ag-radio="activation" value="${v}" ${d.activation === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+    <div class="dfield"><span class="caption">Rechte</span><div class="radio-row">${Object.entries(RIGHTS).map(([v, l]) => `<label><input type="radio" name="ag-rights" data-ag-radio="rights" value="${v}" ${d.rights === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+    <div class="dfield"><span class="caption">Darf schreiben an</span><ul class="check-list">${others.map(([p, n]) => `<li><label><input type="checkbox" data-ag-target="${p}" ${d.targets.includes(p) ? 'checked' : ''}><span>${esc(n)}</span></label></li>`).join('')}</ul></div>
+  </div>`, `${id === 'new' ? '' : '<button type="button" class="button quiet left" data-act="open-file">' + icon('file') + 'Datei öffnen</button>'}<button type="button" class="button" data-dialog="agents">Abbrechen</button><button type="button" class="button primary" data-act="ag-save" ${d.name.trim() ? '' : 'disabled'}>Speichern</button>`)
+}
+
+/* UI10 Einstellungen der Inbox */
+function settingsDialog() {
+  const d = S.dialogDraft || (S.dialogDraft = { paused: S.paused, ...S.limits })
+  const changed = d.paused !== S.paused || Object.keys(S.limits).some((k) => +d[k] !== S.limits[k])
+  const num = (k, label) => `<label class="dfield"><span class="caption">${label}</span><input type="number" min="1" data-lim="${k}" value="${esc(d[k])}"></label>`
+  frame('Inbox-Einstellungen', 'Minimap · lokal', `<div class="group"><label class="toggle-row"><input type="checkbox" id="set-paused" ${d.paused ? 'checked' : ''}> Alle Inbox-Turns anhalten</label></div>
+    <div class="group"><h2>Grenzen</h2><div class="limit-grid">${num('parallel', 'Turns gleichzeitig')}${num('perChain', 'Aktivierungen je Kette')}${num('hops', 'Weitergaben je Kette')}${num('turnMin', 'Minuten je Turn')}${num('chainMin', 'Minuten je Kette')}</div></div>
+    <div class="group"><h2>Provider</h2><div class="provider-line">Claude Code 2.1.340 · ${S.offline ? '<span class="bad">nicht angemeldet</span>' : 'angemeldet'}</div></div>`,
+  changed ? `<button type="button" class="button" data-act="set-discard">Verwerfen</button><button type="button" class="button primary" data-act="set-apply">Übernehmen</button>` : `<button type="button" class="button" data-act="close-dialog">Schließen</button>`, 'narrow')
+}
+
+/* UI09 Zustelldetails */
+function deliveryDialog() {
+  const c = chatOf(S.chatId)
+  const m = c && c.messages.find((x) => x.id === S.dialogArg)
+  if (!m) return closeDialog()
+  const rows = Object.entries(m.deliveries || {}).map(([r, d]) => {
+    const acts = []
+    if (d.s === 'approval') acts.push(`<button type="button" class="button" data-d-act="run" data-r="${r}">Ausführen</button>`)
+    if (['uncertain', 'failed'].includes(d.s)) acts.push(`<button type="button" class="button" data-d-act="retry" data-r="${r}">Erneut ausführen</button>`)
+    if (d.s === 'running') acts.push(`<button type="button" class="button" data-d-act="stop" data-r="${r}" ${S.stopping[r + m.id] ? 'disabled' : ''}>${S.stopping[r + m.id] ? 'Stoppt …' : 'Stoppen'}</button>`)
+    if (['queued', 'halted', 'approval', 'uncertain', 'failed'].includes(d.s)) acts.push(`<button type="button" class="button quiet" data-d-act="cancel" data-r="${r}">Abbrechen</button>`)
+    if (d.sid && isAgent(r)) acts.push(`<button type="button" class="button quiet" data-d-act="transcript" data-r="${r}">Verlauf ansehen</button>`)
+    return `<tr><td>${esc(nameOf(r))}${d.sid ? `<div class="mono">${esc(d.sid.slice(0, 8))}</div>` : ''}</td><td><span class="dword d-${d.s}">${DWORD[d.s]}</span>${d.reason || d.note ? `<div class="mono" style="font-family:var(--sans)">${esc(d.reason || d.note)}</div>` : ''}</td><td class="num">${d.attempt || '–'}</td><td class="num">${esc(d.at || '–')}</td><td><div class="acts">${acts.join('')}</div></td></tr>`
+  }).join('')
+  frame('Zustellung', `${esc(KIND[m.kind])} von ${esc(nameOf(m.from))} · ${esc(m.time)}`, `<div class="group"><table class="delivery-table"><thead><tr><th>Empfänger</th><th>Zustand</th><th>Versuch</th><th>Zeit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="group"><span class="caption">Datei</span><span class="mono" style="font:var(--text-s) var(--mono);color:var(--muted);overflow-wrap:anywhere">.minimap/chats/${esc(c.uuid)}/${esc(m.uuid || (m.uuid = uuid()))}.md</span></div>`,
+  `<button type="button" class="button" data-act="close-dialog">Schließen</button>`, 'wide')
+}
+
+function transcriptDialog() {
+  const c = chatOf(S.chatId)
+  const { m, r } = S.dialogArg
+  const msg = c.messages.find((x) => x.id === m)
+  const d = msg.deliveries[r]
+  const reply = c.messages.find((x) => x.replyTo === m && x.from === r)
+  const lines = [`<span class="dim">Session ${esc(d.sid)} · ${esc(nameOf(r))} · nur lesen</span>`, '', `<span class="dim">user</span>`, esc((msg.text || msg.body.replace(/<[^>]+>/g, ' ')).trim()), '', `<span class="dim">assistant · Read src/shared/i18n/de/failures.ts</span>`, `<span class="dim">assistant · Grep "FileReason"</span>`, '', `<span class="dim">assistant</span>`, esc(reply ? (reply.text || reply.body.replace(/<[^>]+>/g, ' ')).trim() : d.s === 'running' ? '…' : '(kein Ergebnis)'), '', `<span class="dim">result: ${reply ? 'reply' : d.s === 'uncertain' ? '–' : 'no_reply'}</span>`]
+  frame('Verlauf', `${esc(nameOf(r))} · Versuch ${d.attempt}`, `<pre class="transcript">${lines.join('\n')}</pre>`, `<button type="button" class="button" data-act="back-delivery">Zurück</button><button type="button" class="button" data-act="close-dialog">Schließen</button>`, 'wide')
+}
+
+function forwardDialog() {
+  const c = chatOf(S.chatId)
+  const m = c.messages.find((x) => x.id === S.dialogArg)
+  const d = S.dialogDraft || (S.dialogDraft = { to: 'agent:architect', note: '' })
+  frame('Weitergeben', esc(m.ask ? (m.body.replace(/<[^>]+>/g, '')) : ''), `<div class="fields">
+    <label class="dfield"><span class="caption">An</span><select id="fw-to">${S.agents.filter((a) => `agent:${a.id}` !== m.from && !a.invalid).map((a) => `<option value="agent:${a.id}" ${d.to === `agent:${a.id}` ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+    <label class="dfield"><span class="caption">Anmerkung <small>optional</small></span><textarea id="fw-note" rows="3">${esc(d.note)}</textarea></label></div>`,
+  `<button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="fw-send">Weitergeben</button>`, 'narrow')
+}
+
+function dismissDialog() {
+  const d = S.dialogDraft || (S.dialogDraft = { reason: '', inform: true })
+  frame('Erledigen ohne Antwort', '', `<div class="fields">
+    <label class="dfield"><span class="caption">Grund</span><textarea id="ds-reason" rows="3" autofocus>${esc(d.reason)}</textarea></label>
+    <label class="toggle-row"><input type="checkbox" id="ds-inform" ${d.inform ? 'checked' : ''}> Absender informieren</label></div>`,
+  `<button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="ds-ok" ${d.reason.trim() ? '' : 'disabled'}>Erledigen</button>`, 'narrow')
+}
+
+function archiveDialog() {
+  const c = chatOf(S.chatId)
+  const openQ = c.messages.filter((m) => m.ask && m.ask.state === 'open').length
+  const pending = c.messages.flatMap((m) => Object.values(m.deliveries || {})).filter((d) => ['queued', 'running', 'approval', 'halted', 'uncertain'].includes(d.s)).length
+  dlg().classList.add('question-dialog')
+  frame('Chat archivieren?', esc(c.title), `<dl class="facts-list" style="display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0;padding:14px 16px"><dt class="caption">Offene Fragen</dt><dd style="margin:0">${openQ}</dd><dt class="caption">Offene Zustellungen</dt><dd style="margin:0">${pending}${pending ? ' · werden abgebrochen' : ''}</dd></dl>`,
+  `<button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="archive-ok">Archivieren</button>`, 'narrow')
+}
+
+function deleteDialog() {
+  const c = chatOf(S.chatId)
+  frame('Chat löschen?', esc(c.title), `<dl style="display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0;padding:14px 16px"><dt class="caption">Ordner</dt><dd style="margin:0;font:var(--text-s) var(--mono);overflow-wrap:anywhere">.minimap/chats/${esc(c.uuid)}/</dd><dt class="caption">Nachrichten</dt><dd style="margin:0">${c.messages.length}</dd></dl>`,
+  `<button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button danger" data-act="delete-ok">Löschen</button>`, 'narrow')
+}
+
+function renameDialog() {
+  const c = chatOf(S.chatId)
+  frame('Chat umbenennen', '', `<div class="fields"><label class="dfield"><span class="caption">Titel</span><input type="text" id="rn-title" value="${esc(c.title)}" autofocus></label></div>`,
+    `<button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="rn-ok">Umbenennen</button>`, 'narrow')
+}
+
+function stopDialog() {
+  frame('Turn stoppen?', esc(nameOf(S.dialogArg.r)), '<div class="fields"></div>', `<button type="button" class="button" data-act="back-delivery">Abbrechen</button><button type="button" class="button danger" data-act="stop-ok">Stoppen</button>`, 'narrow')
+}
+
+/* Autopilot, vereinfacht aus .scratch/always-on-agents/prototype/autopilot/ (Journey G). */
+function autopilotDialog() {
+  const waiting = S.orch === 'waiting'
+  const row = (id, title, word, cls, extra, after) => `<li class="ap-row"><span class="ticket-id">${id}</span><span class="ticket-title">${esc(title)}</span><span class="right">${extra || ''}${word ? `<span class="dword ${cls}">${word}</span>` : ''}${after || ''}</span></li>`
+  frame('Autopilot', `<span class="on-word">an</span> · ${waiting ? 1 : 2} von 2 läuft · 7 in Ready`, `<div class="config-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">Tickets</button><button type="button" role="tab" aria-selected="false">Einstellungen</button></div>
+    <section class="group"><h2>In Arbeit <span class="n">2</span></h2><ul class="ap-list">
+      ${waiting ? row('always-on-agents #04', 'Der Wächter', 'braucht dich', 'd-needs', '<span class="hint-inbox">Frage in der Inbox</span>', '<button type="button" class="button" data-act="ap-to-question">Zur Frage</button>') : row('always-on-agents #04', 'Der Wächter', 'läuft', 'd-running', '<span class="wt-name">aa-04-waechter</span>')}
+      ${row('always-on-agents #07', 'Verlauf der Läufe', 'läuft', 'd-running', '<span class="wt-name">aa-07-verlauf</span>')}
+    </ul></section>
+    <section class="group"><h2>Als Nächstes aus Ready <span class="n">7</span></h2><ul class="ap-list">${row('kosten #06', 'Übersicht „Kosten“', '', '')}${row('worktree-management #06', 'Worktree vorbereiten', '', '')}${row('sessions #34', 'Merken, wenn eine Session dich braucht', '', '')}</ul></section>`,
+  `<div class="left"><button type="button" class="button">Ausschalten</button></div><button type="button" class="button" data-act="close-dialog">Schließen</button>`, 'wide')
+}
+
+/* ---------- Menüs ---------- */
+
+function openMenu(anchor, items) {
+  const menu = $('#menu')
+  menu.innerHTML = items.map((it) => (it === '-' ? '<div class="separator"></div>' : `<button type="button" role="menuitem" data-menu="${esc(it.id)}" class="${it.danger ? 'danger' : ''}" ${it.disabled ? 'aria-disabled="true"' : ''}>${esc(it.label)}${it.sub ? `<span style="color:var(--muted);font-size:var(--text-s)">${esc(it.sub)}</span>` : ''}</button>`)).join('')
+  menu.hidden = false
+  const r = anchor.getBoundingClientRect()
+  const w = menu.offsetWidth
+  const h = menu.offsetHeight
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`
+  menu.style.top = `${r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4}px`
+  S.menu = items
+  const first = menu.querySelector('[role=menuitem]:not([aria-disabled])'); if (first) first.focus()
+}
+function closeMenu() { $('#menu').hidden = true; S.menu = null }
+
+/* Tickets verknüpfen (Referenz): bleibt offen, bis Esc, „Fertig“ oder ein Klick daneben. */
+function openRefPick(anchor) {
+  const p = $('#refpick')
+  S.refPick = { q: '', active: 0, anchor }
+  p.innerHTML = `<div class="rp-search"><input id="rp-q" type="search" placeholder="Epics, Features, Tickets" aria-label="Referenzen durchsuchen" autocomplete="off"></div>
+    <div class="rp-list" id="rp-list" role="listbox" aria-multiselectable="true"></div>
+    <div class="rp-foot"><span id="rp-count"></span><button type="button" class="button" data-act="rp-done">Fertig</button></div>`
+  p.hidden = false
+  renderRefPick()
+  const r = anchor.getBoundingClientRect()
+  const w = p.offsetWidth, h = p.offsetHeight
+  p.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`
+  p.style.top = `${r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)}px`
+  const q = $('#rp-q')
+  q.addEventListener('input', () => { S.refPick.q = q.value; S.refPick.active = 0; renderRefPick() })
+  q.focus()
+}
+function refMatches() { return refRows(S.refPick.q).filter((x) => x.ref).map((x) => [x.ref]) }
+function renderRefPick() {
+  const c = chatOf(S.chatId); const d = draftOf(c)
+  const rows = refRows(S.refPick.q); const n = rows.filter((x) => x.ref).length
+  S.refPick.active = Math.max(0, Math.min(S.refPick.active, n - 1))
+  $('#rp-list').innerHTML = refListHtml(rows, d.refs, S.refPick.active, 'data-rp')
+  $('#rp-count').textContent = d.refs.length ? `${d.refs.length} verknüpft` : ''
+  const act = $('#rp-list .rp-item.active'); if (act) act.scrollIntoView({ block: 'nearest' })
+}
+function toggleRef(r) {
+  const c = chatOf(S.chatId); const d = draftOf(c)
+  d.refs = d.refs.includes(r) ? d.refs.filter((x) => x !== r) : [...d.refs, r]
+  renderRefPick()
+  const keep = S.refPick; const q = $('#rp-q').value
+  render()
+  S.refPick = keep; $('#rp-q').value = q; $('#rp-q').focus()
+}
+function closeRefPick() { if (!S.refPick) return; const a = S.refPick.anchor; $('#refpick').hidden = true; S.refPick = null; const b = document.querySelector('[data-act=add-ref]') || a; if (b && b.focus) b.focus() }
+
+function chatMenu(anchor) {
+  const c = chatOf(S.chatId)
+  if (c.lifecycle === 'archived') return openMenu(anchor, [{ id: 'unarchive', label: 'Wieder öffnen' }, { id: 'folder', label: 'Ordner zeigen' }, '-', { id: 'delete', label: 'Löschen …', danger: true }])
+  openMenu(anchor, [{ id: 'rename', label: 'Umbenennen …' }, { id: 'pause', label: c.paused ? 'Fortsetzen' : 'Anhalten' }, { id: 'folder', label: 'Ordner zeigen' }, '-', { id: 'archive', label: 'Archivieren …' }])
+}
+
+/* ---------- Darstellung gesamt ---------- */
+
+function render() {
+  const a = document.activeElement
+  const keep = a && a.id && !dlg().contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null
+  renderTitle(); renderSidebar(); renderStatusBar()
+  if (S.view === 'sessions') renderSessions(); else renderInbox()
+  if (keep) { const el = document.getElementById(keep.id); if (el && el !== document.activeElement) { el.focus(); if (keep.s != null && el.setSelectionRange) try { el.setSelectionRange(keep.s, keep.e) } catch (e) { /* kein Textfeld */ } } }
+  if (S.dialog && dlg().open && ['delivery', 'autopilot', 'agents'].includes(S.dialog)) buildDialog()
+}
+
+function selectChat(id) {
+  const c = chatOf(id); if (!c) return
+  S.chatId = id; S.showConv = true; c.unread = 0; S.view = 'inbox'
+  render()
+}
+
+/* ---------- Ereignisse ---------- */
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('button, [data-menu]')
+  if (!$('#menu').hidden && !ev.target.closest('#menu')) closeMenu()
+  const ncr = ev.target.closest('[data-ncref]'); if (ncr) { toggleNcRef(ncr.dataset.ncref); return }
+  if (S.refPick && !ev.target.closest('#refpick') && !ev.target.closest('[data-act=add-ref]')) closeRefPick()
+  const rp = ev.target.closest('[data-rp]'); if (rp) { toggleRef(rp.dataset.rp); return }
+  if (!t) return
+  const ds = t.dataset
+  if (ds.view) { S.view = ds.view; render(); return }
+  if (ds.chat) { selectChat(ds.chat); return }
+  if (ds.filter) { S.filter = ds.filter; render(); return }
+  if (ds.dialog) { if (ds.dialog === 'agent:new' || ds.dialog === 'agents' || S.dialog !== ds.dialog) openDialog(ds.dialog); return }
+  if (ds.agentEdit) { openDialog(`agent:${ds.agentEdit}`); return }
+  if (ds.jump) { if (location.hash === ds.jump) applyHash(); else location.hash = ds.jump; return }
+  if (ds.delivery) { openDialog('delivery', ds.delivery); return }
+  if (ds.ref) { log('Explorer', `öffnet ${ticketPath(ds.ref)} in der Vorschau`); return }
+  if (ds.menu) { const item = ds.menu; closeMenu(); menuAction(item); return }
+  if (ds.rm) { const c = chatOf(S.chatId); const d = draftOf(c); d.to = d.to.filter((r) => r !== ds.rm); render(); return }
+  if (ds.rmref) { const c = chatOf(S.chatId); const d = draftOf(c); d.refs = d.refs.filter((r) => r !== ds.rmref); render(); return }
+  if (ds.rmpart) { const c = chatOf(S.chatId); c.participants = c.participants.filter((p) => p !== ds.rmpart); const d = draftOf(c); d.to = d.to.filter((r) => r !== ds.rmpart); log(`.minimap/chats/${c.uuid}/thread.md`, `participants: [${c.participants.map((p) => `"${p}"`).join(', ')}]`); render(); return }
+  if (ds.askAct) { askAction(ds.askAct, ds.m); return }
+  if (ds.dAct) { deliveryAction(ds.dAct, ds.r); return }
+  if (ds.sim) { simulate(ds.sim); return }
+  if (ds.act) action(ds.act, t)
+})
+
+function action(act, t) {
+  const c = chatOf(S.chatId)
+  switch (act) {
+    case 'close-dialog': closeDialog(); break
+    case 'back': S.showConv = false; render(); break
+    case 'details': S.details = !S.details; render(); break
+    case 'menu': chatMenu(t); break
+    case 'send': { const d = draftOf(c); if (d.text.trim() && d.to.length) send(c, d) } break
+    case 'unround': { const d = draftOf(c); d.round = false; d.to = d.to.slice(0, 1); render() } break
+    case 'add-rcpt': {
+      const d = draftOf(c)
+      const items = c.participants.filter((p) => p !== 'human:owner' && !d.to.includes(p)).map((p) => ({ id: `rcpt:${p}`, label: nameOf(p), sub: isAgent(p) ? ACTIVATION[agentOf(p).activation] : '' }))
+      const agents = c.participants.filter(isAgent)
+      if (agents.length > 1) items.push('-', { id: 'rcpt:round', label: `Alle Agenten (${agents.length}) · Runde` })
+      openMenu(t, items.length ? items : [{ id: 'none', label: 'Alle Teilnehmer gewählt', disabled: true }])
+    } break
+    case 'add-ref': if (S.refPick) closeRefPick(); else openRefPick(t); break
+    case 'rp-done': closeRefPick(); break
+    case 'nc-ref-toggle': { const d = S.dialogDraft; d.rOpen = !d.rOpen; renderNcRefs(); if (d.rOpen) $('#nc-rq').focus(); else $('[data-act=nc-ref-toggle]').focus() } break
+    case 'add-part': openMenu(t, S.agents.filter((a) => !c.participants.includes(`agent:${a.id}`) && !a.invalid).map((a) => ({ id: `part:agent:${a.id}`, label: a.name, sub: ACTIVATION[a.activation] }))); break
+    case 'unarchive': c.lifecycle = 'open'; S.filter = 'all'; log(`.minimap/chats/${c.uuid}/thread.md`, 'lifecycle: "open"'); render(); break
+    case 'delete': openDialog('delete'); break
+    case 'open-file': log('System', 'öffnet die Datei im Explorer der App'); break
+    case 'open-autopilot': openDialog('autopilot'); break
+    case 'ap-to-question': closeDialog(); S.filter = 'all'; selectChat('waechter'); break
+    case 'nc-send': newChatSend(); break
+    case 'ag-save': agentSave(); break
+    case 'set-discard': S.dialogDraft = null; buildDialog(); break
+    case 'set-apply': { const d = S.dialogDraft; const wasPaused = S.paused; S.paused = d.paused; Object.keys(S.limits).forEach((k) => { S.limits[k] = Math.max(1, +d[k] || 1) }); S.dialogDraft = null; log('Einstellungen (Benutzerdatenordner)', `inbox: { paused: ${S.paused}, limits: ${JSON.stringify(S.limits)} }`); if (wasPaused && !S.paused) resumeHalted(); render(); buildDialog() } break
+    case 'fw-send': forwardSend(); break
+    case 'ds-ok': dismissOk(); break
+    case 'archive-ok': archiveOk(); break
+    case 'delete-ok': { log(`.minimap/chats/${c.uuid}/`, 'Ordner gelöscht'); S.chats = S.chats.filter((x) => x !== c); S.chatId = (visibleChats()[0] || S.chats[0] || {}).id; closeDialog(); render() } break
+    case 'rn-ok': { const v = $('#rn-title').value.trim(); if (v) { c.title = v; log(`.minimap/chats/${c.uuid}/thread.md`, `title: "${v}"`) } closeDialog(); render() } break
+    case 'back-delivery': openDialog('delivery', typeof S.dialogArg === 'object' ? S.dialogArg.m : S.dialogArg); break
+    case 'stop-ok': { const { m, r } = S.dialogArg; const msg = c.messages.find((x) => x.id === m); S.stopping[r + m] = true; log('Turn (Kindprozess)', `SIGINT an claude -p (${msg.deliveries[r].run || ''}); warte auf Ende`); openDialog('delivery', m); later(1200, () => { msg.deliveries[r].s = 'canceled'; msg.deliveries[r].reason = 'gestoppt'; c.streaming = null; delete S.stopping[r + m]; render() }) } break
+  }
+}
+
+function menuAction(id) {
+  const c = chatOf(S.chatId)
+  if (id.startsWith('rcpt:')) {
+    const d = draftOf(c)
+    if (id === 'rcpt:round') { d.round = true; d.to = c.participants.filter(isAgent) } else { d.round = false; d.to.push(id.slice(5)) }
+    render(); $('#composer') && $('#composer').focus(); return
+  }
+  if (id.startsWith('ref:')) { const d = draftOf(c); if (!d.refs.includes(id.slice(4))) d.refs.push(id.slice(4)); render(); return }
+  if (id.startsWith('part:')) { c.participants.push(id.slice(5)); log(`.minimap/chats/${c.uuid}/thread.md`, `participants: [${c.participants.map((p) => `"${p}"`).join(', ')}]`); render(); return }
+  if (id === 'rename') openDialog('rename')
+  if (id === 'pause') { c.paused = !c.paused; log('Journal (Benutzerdatenordner)', `chat ${c.uuid.slice(0, 8)}: ${c.paused ? 'paused' : 'resumed'}`); if (!c.paused) resumeHalted(); render() }
+  if (id === 'folder') log('System', `zeigt .minimap/chats/${c.uuid}/ im Explorer`)
+  if (id === 'archive') openDialog('archive')
+  if (id === 'unarchive') action('unarchive')
+  if (id === 'delete') openDialog('delete')
+}
+
+function resumeHalted() {
+  S.chats.forEach((c) => c.messages.forEach((m) => Object.entries(m.deliveries || {}).forEach(([r, d]) => { if (d.s === 'halted' && !String(d.reason).startsWith('Grenze')) { d.s = 'queued'; d.reason = ''; later(500, () => tryRun(c, m, r)) } })))
+}
+
+function askAction(act, mid) {
+  const c = chatOf(S.chatId)
+  const m = c.messages.find((x) => x.id === mid)
+  if (act === 'answer') { const d = (S.askDraft || {})[mid] || {}; answer(c, m, d.opt !== undefined ? m.ask.options[d.opt] : '', d.note || ''); if (S.askDraft) delete S.askDraft[mid]; return }
+  openDialog(act === 'forward' ? 'forward' : 'dismiss', mid)
+}
+
+function forwardSend() {
+  const c = chatOf(S.chatId)
+  const m = c.messages.find((x) => x.id === S.dialogArg)
+  const to = $('#fw-to').value
+  const note = $('#fw-note').value.trim()
+  m.ask.state = 'resolved'; m.ask.resolution = `weitergegeben an ${nameOf(to)}`; m.ask.at = now()
+  if (!c.participants.includes(to)) c.participants.push(to)
+  const fw = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: 'human:owner', to: [to], kind: m.kind === 'decision_request' ? 'decision_request' : 'question', replyTo: m.id, expects: true, body: `<p>${m.body.replace(/<\/?p>/g, '')}</p>${note ? `<p>${esc(note)}</p>` : ''}`, text: note }
+  c.messages.push(fw); c.chain.hops += 1
+  msgFile(c, fw); closeDialog(); dispatch(c, fw)
+}
+
+function dismissOk() {
+  const c = chatOf(S.chatId)
+  const m = c.messages.find((x) => x.id === S.dialogArg)
+  const reason = $('#ds-reason').value.trim()
+  const inform = $('#ds-inform').checked
+  m.ask.state = 'resolved'; m.ask.resolution = `erledigt ohne Antwort: ${reason}`; m.ask.at = now()
+  log('Journal (Benutzerdatenordner)', `attention ${c.uuid.slice(0, 8)}/${m.id}: resolved (dismissed)`)
+  if (inform && m.from !== ORCH.id) { const st = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: 'human:owner', to: [m.from], kind: 'status', replyTo: m.id, body: `<p>Erledigt ohne Antwort: ${esc(reason)}</p>`, text: reason }; c.messages.push(st); msgFile(c, st); st.deliveries = { [m.from]: { s: 'done', attempt: 0, at: now(), note: 'ohne Aktivierung' } } }
+  closeDialog(); render()
+}
+
+function archiveOk() {
+  const c = chatOf(S.chatId)
+  c.messages.forEach((m) => Object.values(m.deliveries || {}).forEach((d) => { if (['queued', 'running', 'approval', 'halted', 'uncertain'].includes(d.s)) { d.s = 'canceled'; d.reason = 'Chat archiviert' } }))
+  c.streaming = null; c.lifecycle = 'archived'
+  log(`.minimap/chats/${c.uuid}/thread.md`, 'lifecycle: "archived"')
+  closeDialog(); S.chatId = (visibleChats()[0] || {}).id; render()
+}
+
+function deliveryAction(act, r) {
+  const c = chatOf(S.chatId)
+  const m = c.messages.find((x) => x.id === S.dialogArg)
+  const d = m.deliveries[r]
+  if (act === 'transcript') { openDialog('transcript', { m: m.id, r }); return }
+  if (act === 'stop') { openDialog('stop', { m: m.id, r }); return }
+  if (act === 'cancel') { d.s = 'canceled'; d.reason = 'abgebrochen von dir'; log('Journal (Benutzerdatenordner)', `delivery → ${r}: canceled`); render(); buildDialog(); return }
+  if (act === 'run' || act === 'retry') {
+    d.s = 'queued'; d.reason = ''
+    log('Journal (Benutzerdatenordner)', `delivery → ${r}: ${act === 'retry' ? `retry, neuer Versuch ${d.attempt + 1}` : 'freigegeben'}`)
+    render(); buildDialog(); later(500, () => tryRun(c, m, r))
+  }
+}
+
+function newChatSend() {
+  const d = S.dialogDraft
+  const text = d.text.trim()
+  const title = d.title.trim() || text.split(/[.?!\n]/)[0].slice(0, 60)
+  const c = { id: `c${hex(5)}`, uuid: uuid(), title, participants: ['human:owner', ...d.parts], mode: d.mode, lifecycle: 'open', refs: d.refs.slice(), unread: 0, chain: { acts: 0, hops: 0, min: 0 }, messages: [], touched: Date.now() }
+  S.chats.unshift(c)
+  log(`.minimap/chats/${c.uuid}/thread.md`, `---\nschema_version: 1\nid: "${c.uuid}"\ntitle: "${title}"\ncreated_by: "human:owner"\nparticipants: [${c.participants.map((p) => `"${p}"`).join(', ')}]\nmode: "${c.mode}"\nlifecycle: "open"\n---`)
+  closeDialog()
+  S.filter = 'all'; S.chatId = c.id; S.showConv = true; S.empty = false
+  send(c, { text, to: d.parts.slice(), kind: d.kind, expects: d.expects, refs: c.refs, round: d.mode === 'round' })
+}
+
+function agentSave() {
+  const d = S.dialogDraft
+  const isNew = S.dialog === 'agent:new'
+  if (isNew) { d.id = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `agent-${hex(3)}`; S.agents.push(d) } else Object.assign(S.agents.find((a) => a.id === S.dialog.slice(6)), d)
+  log(`.minimap/agents/${d.id}.md`, `---\nschema_version: 1\nid: "${d.id}"\nname: "${d.name}"\ndescription: "${d.desc}"\nprovider: "claude-code"\nmodel: "${d.model}"\nactivation: "${d.activation}"\nallowed_targets: [${d.targets.map((x) => `"${x}"`).join(', ')}]\ncapability_profile: "${d.rights}"\n---\n\n${d.prompt}`)
+  openDialog('agents'); render()
+}
+
+/* Eingaben: Entwurf im Zustand, ohne die Ansicht neu zu bauen, außer wo sich Knöpfe ändern. */
+document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'nc-rq' && S.dialogDraft) { S.dialogDraft.rq = ev.target.value; S.dialogDraft.ra = 0; S.dialogDraft.nav = false; renderNcRefs(); const el = $('#nc-rq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); return }
+  const t = ev.target
+  const c = chatOf(S.chatId)
+  if (t.id === 'search') { S.search = t.value; render(); return }
+  if (t.id === 'composer') { const d = draftOf(c); const had = !!d.text.trim(); d.text = t.value; if (had !== !!d.text.trim()) render(); return }
+  if (t.dataset.askNote) { S.askDraft = S.askDraft || {}; const d = (S.askDraft[t.dataset.askNote] = S.askDraft[t.dataset.askNote] || {}); const had = !!d.note; d.note = t.value; if (had !== !!t.value) render(); return }
+  if (!S.dialogDraft) return
+  const d = S.dialogDraft
+  if (t.id === 'nc-title') d.title = t.value
+  if (t.id === 'nc-text') { const had = !!d.text.trim(); d.text = t.value; if (had !== !!d.text.trim()) { buildDialog(); $('#nc-text').focus(); $('#nc-text').setSelectionRange(t.value.length, t.value.length) } }
+  if (t.dataset.ag) { const had = !!d.name.trim(); d[t.dataset.ag] = t.value; if (t.dataset.ag === 'name' && had !== !!t.value.trim()) { const pos = t.selectionStart; buildDialog(); const el = dlg().querySelector('[data-ag=name]'); el.focus(); el.setSelectionRange(pos, pos) } }
+  if (t.dataset.lim) { d[t.dataset.lim] = t.value; const pos = t.value.length; buildDialog(); const el = dlg().querySelector(`[data-lim=${t.dataset.lim}]`); el.focus(); try { el.setSelectionRange(pos, pos) } catch (e) { /* number */ } }
+  if (t.id === 'ds-reason') { const had = !!d.reason.trim(); d.reason = t.value; if (had !== !!t.value.trim()) { buildDialog(); const el = $('#ds-reason'); el.focus(); el.setSelectionRange(t.value.length, t.value.length) } }
+  if (t.id === 'fw-note') d.note = t.value
+})
+
+document.addEventListener('change', (ev) => {
+  const t = ev.target
+  const c = chatOf(S.chatId)
+  if (t.id === 'kind') { draftOf(c).kind = t.value; render(); return }
+  if (t.id === 'expects') { draftOf(c).expects = t.checked; render(); return }
+  if (t.name && t.name.startsWith('opt-')) { S.askDraft = S.askDraft || {}; const mid = t.name.slice(4); (S.askDraft[mid] = S.askDraft[mid] || {}).opt = +t.value; render(); return }
+  if (t.id === 'opt-fail') { S.failNext = t.checked; return }
+  if (t.id === 'opt-offline') { S.offline = t.checked; if (!S.offline) resumeHalted(); render(); if (S.dialog === 'settings') buildDialog(); return }
+  if (t.id === 'opt-errors') { S.errors = t.checked; S.chats = S.chats.filter((x) => x.id !== 'kaputt'); if (S.errors) { S.chats.unshift(...errorChats()); S.agents = S.agents.concat(S.agents.some((a) => a.invalid) ? [] : [{ id: 'reviewer-alt', name: 'Prüfer (alt)', desc: '', model: '', effort: '', activation: 'addressed', rights: 'read-only', targets: [], template: '', max: 1, prompt: '', invalid: 'Frontmatter: „capability_profile: admin“ unbekannt' }]) } else S.agents = S.agents.filter((a) => a.id !== 'reviewer-alt'); render(); return }
+  if (t.id === 'opt-stress') { S.stress = t.checked; S.chats = S.chats.filter((x) => !/^s\d+$/.test(x.id)); if (S.stress) { S.chats.push(...stressChats()); S.agents = stressAgents() } else S.agents = baseAgents(); render(); return }
+  if (!S.dialogDraft) return
+  const d = S.dialogDraft
+  if (t.dataset.ncPart) { d.parts = t.checked ? d.parts.concat(t.dataset.ncPart) : d.parts.filter((p) => p !== t.dataset.ncPart); buildDialog() }
+  if (t.name === 'nc-mode') { d.mode = t.value; buildDialog() }
+  if (t.id === 'nc-kind') d.kind = t.value
+  if (t.id === 'nc-expects') d.expects = t.checked
+  if (t.dataset.agRadio) d[t.dataset.agRadio] = t.value
+  if (t.dataset.ag) d[t.dataset.ag] = t.value
+  if (t.dataset.agTarget) d.targets = t.checked ? d.targets.concat(t.dataset.agTarget) : d.targets.filter((x) => x !== t.dataset.agTarget)
+  if (t.id === 'set-paused') { d.paused = t.checked; buildDialog() }
+  if (t.id === 'ds-inform') d.inform = t.checked
+  if (t.id === 'fw-to') d.to = t.value
+})
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && !$('#menu').hidden) { closeMenu(); return }
+  if (ev.target.id === 'nc-rq' && S.dialogDraft) {
+    if (ev.key === 'Escape') { ev.preventDefault(); S.dialogDraft.rOpen = false; renderNcRefs(); $('[data-act=nc-ref-toggle]').focus(); return }
+    const d = S.dialogDraft; const n = ncRefMatches(d).length
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) { ev.preventDefault(); d.ra = d.nav ? (d.ra + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n : 0; d.nav = true; renderNcRefs(); $('#nc-rq').focus(); return }
+    if (ev.key === 'Enter') { ev.preventDefault(); const hit = ncRefMatches(d)[d.ra]; if (hit) toggleNcRef(hit[0]); return }
+  }
+  if (S.refPick) {
+    if (ev.key === 'Escape') { ev.preventDefault(); closeRefPick(); return }
+    const n = refMatches().length
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) { ev.preventDefault(); S.refPick.active = (S.refPick.active + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n; renderRefPick(); return }
+    if (ev.key === 'Enter' && ev.target.id === 'rp-q') { ev.preventDefault(); const hit = refMatches()[S.refPick.active]; if (hit) toggleRef(hit[0]); return }
+  }
+  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && ev.target.id === 'composer') { ev.preventDefault(); action('send') }
+  if (!$('#menu').hidden && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    const items = [...document.querySelectorAll('#menu [role=menuitem]:not([aria-disabled])')]
+    const i = items.indexOf(document.activeElement)
+    const n = items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]
+    if (n) { ev.preventDefault(); n.focus() }
+  }
+})
+dlg().addEventListener('close', () => { S.dialog = null; S.dialogDraft = null })
+
+/* ---------- Ereignisse aus der Prototyp-Leiste ---------- */
+
+function simulate(kind) {
+  if (kind === 'restart') {
+    clearTimers()
+    let unclear = 0
+    let resumed = 0
+    S.chats.forEach((c) => { c.streaming = null; c.messages.forEach((m) => Object.entries(m.deliveries || {}).forEach(([r, d]) => {
+      if (d.s === 'running') { d.s = 'uncertain'; d.reason = 'App beendet während des Turns'; unclear++ }
+      else if (d.s === 'queued') { resumed++; later(900, () => tryRun(c, m, r)) }
+    })) })
+    log('Zusteller (Start)', `Abgleich Journal ↔ .minimap/chats/: ${unclear} unklar, ${resumed} wartende Zustellungen laufen weiter; nichts wird wiederholt`)
+    render(); return
+  }
+  if (kind === 'agent-writes') {
+    const c = { id: `c${hex(5)}`, uuid: uuid(), title: 'Junction unter macOS?', participants: ['human:owner', 'agent:implementer', 'agent:architect'], mode: 'addressed', lifecycle: 'open', refs: ['worktree-management/06'], unread: 1, chain: { acts: 0, hops: 0, min: 0 }, messages: [], touched: Date.now() }
+    S.chats.unshift(c)
+    log('Watcher', `add .minimap/chats/${c.uuid}/thread.md (von außen, nach der Baseline)`)
+    const m = { id: `m${hex(6)}`, day: 'Heute', time: now(), from: 'agent:implementer', to: ['agent:architect'], kind: 'question', expects: true, refs: c.refs, body: '<p>Unter macOS gibt es keine Junction. Symlink oder Kopie für <code>node_modules</code>?</p>', text: 'Unter macOS gibt es keine Junction. Symlink oder Kopie?' }
+    c.messages.push(m); msgFile(c, m); dispatch(c, m); return
+  }
+  if (kind === 'checkout') {
+    const c = { id: `c${hex(5)}`, uuid: uuid(), title: 'Aus feature/terminal-60: Eingabelatenz', participants: ['human:owner', 'agent:implementer'], mode: 'addressed', lifecycle: 'open', refs: [], unread: 0, chain: { acts: 0, hops: 0, min: 0 }, messages: [{ id: `m${hex(6)}`, day: '09.12.', time: '15:20', from: 'agent:implementer', to: ['agent:reviewer'], kind: 'question', expects: true, body: '<p>Ist 16 ms Latenz im Terminal noch in Ordnung?</p>' }] }
+    S.chats.push(c)
+    log('Zusteller (Branchwechsel)', `neue Baseline: 1 Chat aus dem Checkout als Historie übernommen, 0 Zustellungen`)
+    render()
+  }
+}
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+
+function applyHash() {
+  clearTimers(); reset()
+  const parts = location.hash.replace(/^#/, '').split('&').filter(Boolean)
+  const kv = {}
+  parts.forEach((p) => { const [k, v] = p.split('='); kv[k] = v === undefined ? true : decodeURIComponent(v) })
+  if (kv.stress) { S.stress = true; S.chats.push(...stressChats()); S.agents = stressAgents() }
+  if (kv.errors) { S.errors = true; S.chats.unshift(...errorChats()) }
+  if (kv.empty) { S.empty = true; S.chats = [] }
+  if (kv.paused) S.paused = true
+  if (kv.offline) S.offline = true
+  if (kv.view) S.view = kv.view
+  if (kv.filter) S.filter = kv.filter
+  if (kv.chat) { S.chatId = kv.chat; S.showConv = true; const c = chatOf(kv.chat); if (c) { c.unread = 0; if (c.lifecycle === 'archived') S.filter = 'archive' } }
+  else if (kv.list) S.showConv = false
+  if (kv.details) S.details = true
+  if (kv.round) { const c = chatOf('runde'); if (c) S.drafts.runde = { ...defaultDraft(c), text: 'Bitte prüft auch die englischen Texte.' } }
+  $('#opt-stress').checked = S.stress; $('#opt-errors').checked = S.errors; $('#opt-offline').checked = S.offline; $('#opt-fail').checked = false
+  $('#proto-panel').hidden = !kv.panel; $('#proto-toggle').setAttribute('aria-expanded', String(!!kv.panel))
+  closeDialog(); closeMenu()
+  render()
+  /* Die laufende Antwort im Chat „Zählung“ kommt nach dem Laden an. */
+  const k = chatOf('konzept')
+  if (k && !S.empty) { const m = k.messages[0]; const d = m.deliveries['agent:architect']; if (d.s === 'running') { d.s = 'queued'; k.chain.acts -= 1; later(1500, () => tryRun(k, m, 'agent:architect')) } }
+  if (kv.dialog) {
+    const [dk, arg] = String(kv.dialog).split(':')
+    if (dk === 'delivery') openDialog('delivery', arg || 'u1')
+    else if (dk === 'agent') openDialog(`agent:${arg || 'reviewer'}`)
+    else if (dk === 'transcript') { S.chatId = 'runde'; openDialog('transcript', { m: 'u1', r: 'agent:architect' }) }
+    else if (dk === 'forward' || dk === 'dismiss') openDialog(dk, arg || 'r3')
+    else openDialog(dk)
+  }
+}
+
+$('#proto-toggle').addEventListener('click', () => { const p = $('#proto-panel'); p.hidden = !p.hidden; $('#proto-toggle').setAttribute('aria-expanded', String(!p.hidden)) })
+$('#proto-close').addEventListener('click', () => { $('#proto-panel').hidden = true; $('#proto-toggle').setAttribute('aria-expanded', 'false') })
+$('#proto-reset').addEventListener('click', () => { location.hash = ''; applyHash() })
+window.addEventListener('hashchange', applyHash)
+applyHash()
+</script>
+</body>
+</html>

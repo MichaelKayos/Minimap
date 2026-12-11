@@ -5,7 +5,7 @@
  * die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
  * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
  * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
- * Abstände und Breite des Kopfs setzt EnvironmentView (`.top`), wie bei OverviewTop.vue.
+ * Abstände und Breite des Kopfs kommen aus `.raster-top` (styles/pages.css), wie bei OverviewTop.vue.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { worktreeName } from '../../../../shared/git/worktrees'
@@ -61,7 +61,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 </script>
 
 <template>
-  <div class="top worktree-top">
+  <div class="top raster-top worktree-top">
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1" class="page-title">
         <AppIcon :name="path === null ? 'folder' : 'branch'" />

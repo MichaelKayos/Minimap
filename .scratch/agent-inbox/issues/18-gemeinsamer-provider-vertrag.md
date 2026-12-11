@@ -1,0 +1,23 @@
+# 18: Gemeinsamer Vertrag für Agent-Provider
+
+**What to build:** Ein providerneutraler Port mit den Fähigkeiten *Sessions* und *Turns*, hinter dem Claude Code beide heutigen Wege bedient und Codex später andockt; Inbox, Autopilot und Sessions sprechen nur noch mit ihm.
+
+**Type:** task
+
+**Blocked by:** 03
+
+**Status:** needs-triage
+
+Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heutige Ports `src/main/ports/claude-cli.ts`, `src/main/ports/claude-data.ts`.
+
+## Abnahmekriterien
+
+- [ ] ADR „Ein Vertrag für Agent-Provider“: zwei Fähigkeiten, was je Provider gemeldet wird, warum TanStack AI (oder der eigene Adapter) nur hinter dem Port steht.
+- [ ] Port in `src/main/ports/` mit den Fähigkeiten *Sessions* (starten, fortsetzen, übernehmen, auflisten, stoppen, entfernen, Transkript lesen) und *Turns* (Turn mit neuer oder fortgesetzter Session, Rechteprofil, strukturiertes Ergebnis, Ereignisse während des Turns, Abbruch); ein Provider meldet seine Fähigkeiten und seinen Anmeldezustand.
+- [ ] Typen, Ereignisse eines Turns und Gründe als Schemas in `src/shared/` (geschlossene Menge, Ergebnisse statt Ausnahmen); keine Typen von TanStack AI, Agent SDK oder `claude` über den Port.
+- [ ] Der Claude-Provider setzt *Sessions* mit dem heutigen `ClaudeCli`/`ClaudeData` um, ohne Verhaltensänderung; die bestehenden Tests bleiben grün.
+- [ ] Rechteprofile (`read-only`, `edit`, `full`) sind Teil des Vertrags; kein Provider kann sie auf „alles erlauben“ abbilden (Q9).
+- [ ] Anmeldung nur über den Provider selbst; der Vertrag kennt keinen API-Key (Q24).
+- [ ] Vertragstests, die gegen jeden Provider laufen (zuerst Claude und ein Ersatz-Provider); ESLint lässt TanStack AI und das Agent SDK nur in ihrem Adapter zu (Tabelle in `docs/architecture.md` ergänzt).
+
+## Comments
