@@ -58,24 +58,26 @@ function close(): void {
           <span>{{ title }}</span>
         </button>
       </h2>
-      <button
-        type="button"
-        class="icon-button"
-        :aria-label="t.environment.shell.rename"
-        :title="t.environment.shell.rename"
-        @click.stop="dialogs.show({ kind: 'rename-shell', shellId: shell.id })"
-      >
-        <AppIcon name="rename" />
-      </button>
-      <button
-        type="button"
-        class="icon-button close-shell"
-        :title="t.environment.shellClose.close"
-        :aria-label="t.environment.shellClose.close"
-        @click.stop="close"
-      >
-        <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-      </button>
+      <div class="heading-actions">
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t.environment.shell.rename"
+          :title="t.environment.shell.rename"
+          @click.stop="dialogs.show({ kind: 'rename-shell', shellId: shell.id })"
+        >
+          <AppIcon name="rename" />
+        </button>
+        <button
+          type="button"
+          class="icon-button close-shell"
+          :title="t.environment.shellClose.close"
+          :aria-label="t.environment.shellClose.close"
+          @click.stop="close"
+        >
+          <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
     </div>
     <p class="facts">
       <span class="state-word">{{ stateWord }}</span>
@@ -110,6 +112,11 @@ function close(): void {
 .open-session {
   flex: 1;
   min-width: 0;
+}
+
+.heading-actions {
+  display: flex;
+  gap: 2px;
 }
 
 .facts {

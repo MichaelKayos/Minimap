@@ -21,6 +21,7 @@ const ticks = async () => [...(await bufferText()).matchAll(/tick (\d+)/g)].map(
 
 nordlicht(({ openProject }) => {
   test('Neuladen mit laufender Shell', async () => {
+    const name = 'Build für alle Pakete mit ausführlichen Protokollen und allen Prüfungen des aktuellen Projekts'
     await openProject()
     await find('.new-actions button.new-terminal').click()
     await expect(find('.shell-pane')).toBeVisible()
@@ -28,10 +29,10 @@ nordlicht(({ openProject }) => {
     await find('.shell-pane .pane-more').click()
     await find('button=Terminal umbenennen').click()
     const rename = find('dialog.shell-rename-dialog')
-    await find('input', rename).fill('Build')
+    await find('input', rename).fill(name)
     await find('button.confirm', rename).click()
-    await expect(find('.shell-pane h1')).toHaveText('Build', innerText)
-    await waitUntil(async () => (await inPage(() => window.minimap.shell.kept()))[0]?.name === 'Build')
+    await expect(find('.shell-pane h1')).toHaveText(name, innerText)
+    await waitUntil(async () => (await inPage(() => window.minimap.shell.kept()))[0]?.name === name)
     await find('.shell-terminal .xterm-helper-textarea').focus()
     await keys('ticken', 'Enter')
     await waitUntil(async () => (await ticks()).length >= 3, { timeoutMsg: 'Das Programm schreibt nicht.' })
@@ -44,13 +45,32 @@ nordlicht(({ openProject }) => {
     // kommt wie die mit Sessions hinter dem Raster zurück.
     await expect(findAll('.raster > article.shell')).toHaveCount(1)
     const tile = find('.raster > article.shell')
-    await expect(tile.locator('h2')).toHaveText('Build', innerText)
+    await expect(tile.locator('h2')).toHaveText(name, innerText)
+    const position = await inPage(() => {
+      const heading = document.querySelector('.raster > article.shell .heading')
+      const title = heading?.querySelector('.open-session')
+      const rename = heading?.querySelector('button[aria-label="Terminal umbenennen"]')?.getBoundingClientRect()
+      const close = heading?.querySelector('.close-shell')?.getBoundingClientRect()
+      if (!title || !rename || !close) throw new Error('Titel oder Knöpfe der Shell fehlen.')
+      return {
+        truncated: title.scrollWidth > title.clientWidth,
+        titleRight: title.getBoundingClientRect().right,
+        renameLeft: rename.left,
+        renameTop: rename.top,
+        closeLeft: close.left,
+        closeTop: close.top
+      }
+    })
+    expect(position.truncated).toBe(true)
+    expect(position.titleRight).toBeLessThanOrEqual(position.renameLeft)
+    expect(position.renameTop).toBe(position.closeTop)
+    expect(position.renameLeft).toBeLessThan(position.closeLeft)
     await expect(tile.locator('.state-word')).toHaveText('offen', innerText)
     await expect(tile.locator('.in-layout')).toBeVisible()
     const kept = await inPage(() => window.minimap.shell.kept())
     expect(kept).toHaveLength(1)
     await sidebarTab('sessions').click()
-    await expect(treeRow('Build')).toBeVisible()
+    await expect(treeRow(name)).toBeVisible()
 
     // Die Ausgabe von vorher steht wieder da, das Programm lief weiter, und nichts fehlt dazwischen.
     await waitUntil(async () => (await bufferText()).includes('ticken'), { timeoutMsg: 'Der Puffer fehlt.' })
@@ -61,7 +81,7 @@ nordlicht(({ openProject }) => {
     // Im Feld nimmt sie wieder Eingabe an: ^C hält das Programm an, die Eingabezeile kommt.
     await tile.locator('.open-session').click()
     await expect(findAll('.shell-pane')).toHaveCount(1)
-    await expect(find('.shell-pane h1')).toHaveText('Build', innerText)
+    await expect(find('.shell-pane h1')).toHaveText(name, innerText)
     await inPage((shellId) => window.minimap.shell.write({ shellId, data: '\x03' }), kept[0]?.shellId ?? '')
     await waitUntil(async () => (await bufferText()).includes('TICKEN ENDE'), { timeoutMsg: '^C kommt nicht an.' })
 
