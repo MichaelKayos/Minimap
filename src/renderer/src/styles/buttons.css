@@ -124,7 +124,7 @@
 
 /*
  * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
- * Kopf einer Session (SessionWorktree.vue), gestaltet wie der Ticket-Chip (TicketLink.vue).
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
  */
 .chip-button {
   display: inline-flex;

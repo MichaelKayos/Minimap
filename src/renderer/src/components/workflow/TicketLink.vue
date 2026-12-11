@@ -38,7 +38,7 @@ const canLink = computed(() => state.value?.kind === 'offer')
   <button
     v-if="ticket && sessionId"
     type="button"
-    class="ticket-link"
+    class="chip-button ticket-link"
     :title="t.workflow.session.ticketIn(featureTitle(ticket.feature), `#${ticket.number}`, ticket.title)"
     :aria-label="t.workflow.session.openTicketIn(featureTitle(ticket.feature), `#${ticket.number}`)"
     @click.stop="navigation.openTicketOfSession(sessionId)"
@@ -50,7 +50,7 @@ const canLink = computed(() => state.value?.kind === 'offer')
   <button
     v-else-if="feature"
     type="button"
-    class="ticket-link"
+    class="chip-button ticket-link"
     :title="t.workflow.session.featureOf(feature.title)"
     :aria-label="t.workflow.session.openFeature(feature.title)"
     @click.stop="navigation.showBoard(feature.id)"
@@ -93,7 +93,7 @@ const canLink = computed(() => state.value?.kind === 'offer')
   <button
     v-else-if="canLink"
     type="button"
-    class="link-offer"
+    class="chip-button link-offer"
     :title="t.workflow.links.linkTo"
     :aria-label="t.workflow.links.linkTo"
     @click.stop="picking = true"
@@ -107,22 +107,10 @@ const canLink = computed(() => state.value?.kind === 'offer')
 </template>
 
 <style scoped>
+/* Grundform aus `.chip-button` (styles/buttons.css). */
 .ticket-link,
 .link-offer {
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 20px;
-  padding: 0 5px;
-  font: inherit;
-  font-size: var(--text-s);
-  color: var(--muted);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  cursor: pointer;
 }
 
 .ticket-link :deep(svg),
@@ -145,21 +133,17 @@ const canLink = computed(() => state.value?.kind === 'offer')
   font-variant-numeric: tabular-nums;
 }
 
-.ticket-link:hover,
-.link-offer:hover {
-  color: var(--accent);
-  border-color: var(--line-hover);
-}
-
-.ticket-link:focus-visible,
-.link-offer:focus-visible,
 .link-action:focus-visible {
   outline-offset: 1px;
 }
 
-/* Kein Rahmen: ein Angebot, kein Zustand. */
+/* Kein Rahmen: ein Angebot, kein Zustand; beim Darüberfahren wie der Chip. */
 .link-offer {
   border-color: transparent;
+}
+
+.link-offer:hover {
+  border-color: var(--line-hover);
 }
 
 .link-failed {
