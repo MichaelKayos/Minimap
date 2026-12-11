@@ -100,7 +100,6 @@ export const sessionMenuCommands = {
     blockedTitle: (m, reason) => m.environment.sessionMenu.renameBlocked(reason),
     section: 'edit'
   },
-  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'edit' },
   'session-ticket': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => inTree(s) && s.ticket, section: 'edit' },
   'session-link': {
     title: (m, s) => (s.linked ? m.sidebar.menu.changeLink : m.sidebar.menu.link),
@@ -115,13 +114,14 @@ export const sessionMenuCommands = {
     section: 'resume'
   },
   'session-stop': {
-    title: (m) => m.sidebar.menu.stop,
+    title: (m, s) => (inTree(s) ? m.sidebar.menu.endSession : m.sidebar.menu.stop),
     visible: (s) => !s.ended && (inTree(s) || !!s.stop),
     enabled: (s) => !!s.stop && !s.stop.blocked && !s.stopping,
     reason: (_m, s) => s.stop?.blocked,
     section: 'stop',
     danger: true
-  }
+  },
+  'session-archive': { title: (m) => m.sidebar.menu.archive, visible: inTree, section: 'stop' }
 } as const satisfies Group<string, SessionMenuState>
 
 export type SessionMenuCommandId = keyof typeof sessionMenuCommands
@@ -131,8 +131,8 @@ export const sessionMenuCommandIds = Object.keys(sessionMenuCommands) as [
 ]
 
 export interface TreeHeadingState {
-  /** Ordner, Ticket oder eine andere Gruppe. */
-  kind: 'fold' | 'ticket' | 'other'
+  /** Die Art der Überschrift bestimmt, was sich dort öffnen oder starten lässt. */
+  kind: 'fold' | 'ticket' | 'feature' | 'loose' | 'terminals' | 'other'
   /** `undefined`: nicht klappbar. */
   expanded: boolean | undefined
   searching: boolean
@@ -148,15 +148,20 @@ export const treeHeadingCommands = {
     enabled: (s) => !s.archiving
   },
   'ticket-open': { title: (m) => m.sidebar.menu.openTicket, visible: (s) => s.kind === 'ticket' },
-  'ticket-new-session': {
-    title: (m) => m.sidebar.menu.newSession,
-    visible: (s) => s.kind === 'ticket',
+  'tree-new-session': {
+    title: (m) => m.sidebar.menu.startSessionHere,
+    visible: (s) => s.kind === 'ticket' || s.kind === 'feature' || s.kind === 'loose',
     enabled: (s) => !s.startBlocked,
     reason: (_m, s) => s.startBlocked
   },
+  'tree-new-terminal': {
+    title: (m) => m.environment.shell.newTerminal,
+    visible: (s) => s.kind === 'terminals'
+  },
   'tree-toggle': {
     title: (m, s) => (s.expanded ? m.sidebar.menu.collapse : m.sidebar.menu.expand),
-    enabled: (s) => s.expanded !== undefined && !s.searching,
+    visible: (s) => s.expanded !== undefined,
+    enabled: (s) => !s.searching,
     section: 'toggle'
   }
 } as const satisfies Group<string, TreeHeadingState>
@@ -241,6 +246,7 @@ export interface PaneMenuState {
   inPane: boolean
   /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
   session: boolean
+  shell: boolean
   renameBlocked: string | undefined
   /** Beenden geht (`stopOption`, nicht in der Leseansicht). */
   stoppable: boolean
@@ -262,8 +268,8 @@ const inPane = (s: PaneMenuState): boolean => s.inPane
  */
 export const paneMenuCommands = {
   'pane-rename': {
-    title: (m) => m.environment.pane.rename,
-    visible: (s) => s.session,
+    title: (m, s) => (s.shell ? m.environment.shell.rename : m.environment.pane.rename),
+    visible: (s) => s.session || s.shell,
     enabled: (s) => !s.renameBlocked,
     reason: (_m, s) => s.renameBlocked,
     section: 'session'
@@ -294,8 +300,14 @@ export const paneMenuCommands = {
   },
   'pane-close': {
     title: (m) => m.environment.pane.close,
-    visible: (s) => s.inPane && s.closable,
+    visible: (s) => s.inPane && (s.closable || s.shell),
     section: 'close'
+  },
+  'pane-close-shell': {
+    title: (m) => m.environment.shellClose.close,
+    visible: (s) => s.inPane && s.shell,
+    section: 'stop',
+    danger: true
   },
   'pane-stop': {
     title: (m) => m.environment.sessionHeader.stop,
@@ -372,6 +384,7 @@ interface ShellMenuState {
 /** Rechtsklick und Umschalt+F10 auf einer Shell im Reiter „Sessions“: wie ✕ und „Neu öffnen“ auf Kachel und Feld. */
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
+  'shell-rename': { title: (m) => m.environment.shell.rename },
   'shell-close': { title: (m) => m.environment.shellClose.close }
 } as const satisfies Group<string, ShellMenuState>
 

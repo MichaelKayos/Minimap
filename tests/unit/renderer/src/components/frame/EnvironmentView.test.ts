@@ -384,11 +384,16 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(document.activeElement?.textContent).toBe('Live')
   })
 
-  it('eine Kachel öffnet ihre Session', async () => {
-    const { wrapper, terminals } = await view()
-    const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
+  it('eine Kachel öffnet ihre Session in der Detailansicht und behält den Workspace', async () => {
+    const { wrapper } = await view()
+    const main = useViewStore()
+    await main.open({ kind: 'file', path: 'a.md' })
+    await main.park()
+    const workspace = main.parked
     await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
-    expect(openSession).toHaveBeenCalledWith(finished)
+    expect(main.view.kind).toBe('detail')
+    expect(main.activeTerminal).toBe(finished.id)
+    expect(main.arrangement).toBe(workspace)
   })
 })
 
@@ -474,14 +479,15 @@ describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/
     return event
   }
 
-  it('Strg+Umschalt an der Taste `Backquote` öffnet genau eine Shell, auch wenn sie ein anderes Zeichen trägt', async () => {
+  it('Strg+Umschalt+T öffnet genau eine Shell', async () => {
     await view()
-    const event = press({ code: 'Backquote', key: 'Dead', ctrlKey: true, shiftKey: true })
+    const event = press({ key: 'T', ctrlKey: true, shiftKey: true })
     await flushPromises()
     expect(event.defaultPrevented).toBe(true)
     expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
-    press({ code: 'Equal', key: '`', ctrlKey: true, shiftKey: true })
-    press({ code: 'Backquote', ctrlKey: true })
+    press({ key: 'Dead', code: 'Backquote', ctrlKey: true, shiftKey: true })
+    press({ key: 't', ctrlKey: true })
+    press({ key: 'T', ctrlKey: true, shiftKey: true, repeat: true })
     expect(useShellsStore().shells).toHaveLength(1)
   })
 

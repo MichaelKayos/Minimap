@@ -25,6 +25,23 @@ beforeEach(() => {
 const contents = (): (Content | undefined)[] => view.panes.map(({ content }) => content)
 
 describe('Shells des Fensters (terminal/42)', () => {
+  it('behält den eigenen Namen auch bei einem späteren Titel der Shell', () => {
+    shells.openNew()
+    shells.rename('1', '  Build  ')
+    shells.opened('1', { ok: true, shell: 'zsh', folder: '/repo' })
+    shells.retitled('1', 'vim')
+    expect(shells.titleOf('1')).toBe('Build')
+    expect(fakeApi().shell.rename).toHaveBeenCalledWith({ shellId: '1', name: 'Build' })
+  })
+
+  it('zeigt den eigenen Namen nach einem Neuladen', async () => {
+    fakeApi().answer(shellContract.kept, () => [
+      { shellId: '1', shell: 'zsh', folder: '/repo', ended: false, name: 'Build', title: 'vim' }
+    ])
+    await shells.restore()
+    expect(shells.titleOf('1')).toBe('Build')
+  })
+
   it('„Neues Terminal“ ohne Anordnung: die Shell im Vollbild, mit der Tastatur', () => {
     shells.openNew()
     expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false }])
@@ -49,12 +66,14 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect([...shells.ids]).toEqual(['1', '2'])
   })
 
-  it('ein Klick auf die Kachel macht ihr Feld aktiv, statt ein zweites zu öffnen', () => {
+  it('ein Klick auf die Kachel zeigt die Shell allein und behält den Workspace', async () => {
     shells.openNew()
     void view.navigate({ type: 'split', edge: 'right', content: file('a.md') })
     expect(shells.hasKeys('1')).toBe(false)
-    shells.show('1')
-    expect(contents()).toEqual([shell('1'), file('a.md')])
+    const workspace = view.arrangement
+    await shells.show('1')
+    expect(contents()).toEqual([shell('1')])
+    expect(view.arrangement).toBe(workspace)
     expect(shells.hasKeys('1')).toBe(true)
   })
 
@@ -438,14 +457,13 @@ describe('Ende und Schließen (terminal/43)', () => {
     expect(shells.shells).toEqual([])
   })
 
-  it('das Kürzel schließt die Shell des Feldes; ein Feld ohne Shell bleibt dem Feld', async () => {
+  it('„Terminal schließen“ entfernt das Shell-Feld und lässt das Nachbarfeld stehen', async () => {
     const api = fakeApi()
     api.answer(contract.shell.program, () => ({ running: false }))
     void view.navigate({ type: 'show', content: file('a.md') })
-    expect(shells.closeIn(view.activePane)).toBe(false)
     shells.openNew()
-    expect(shells.closeIn(view.activePane)).toBe(true)
-    await vi.waitFor(() => expect(shells.shells).toEqual([]))
+    await shells.close('1')
+    expect(shells.shells).toEqual([])
     expect(contents()).toEqual([file('a.md')])
     expect(api.shell.close).toHaveBeenCalledOnce()
   })

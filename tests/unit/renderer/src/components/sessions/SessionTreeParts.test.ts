@@ -36,7 +36,7 @@ describe('SessionTreeRow', () => {
     const html = squeeze(
       await renderHtml(SessionTreeRow, { row: row(sessionNode()), query: 'prüf', active: true, current: false })
     )
-    expect(html).toContain('class="row kind-session status-needs-you" tabindex="0"')
+    expect(html).toContain('class="row side-row kind-session status-needs-you" tabindex="0"')
     expect(html).toContain('<span class="title">Datei <mark>prüf</mark>en</span>')
   })
 

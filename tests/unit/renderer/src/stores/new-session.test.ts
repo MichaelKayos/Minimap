@@ -141,7 +141,7 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
     expect(terminals.newSession?.inTerminal).toBe(true)
   })
 
-  it('auch dann bleibt die Anordnung behalten und kommt mit „Anordnung öffnen“ zurück', async () => {
+  it('auch dann bleibt die Anordnung behalten und kommt mit „Workspace öffnen“ zurück', async () => {
     api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
     const before = mainView.panes.map(({ id }) => id)
     await newSessions.startInPane('p2')

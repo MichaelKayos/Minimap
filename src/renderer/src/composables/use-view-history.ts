@@ -66,7 +66,7 @@ export function useViewHistory(): void {
 
   function resolves(view: View): boolean {
     if (view.kind === 'worktree') return worktreeExists(view.path)
-    if (view.kind !== 'open') return pageResolves(view, facts)
+    if (view.kind !== 'open' && view.kind !== 'detail') return pageResolves(view, facts)
     // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).
     if (view.via && !pageResolves(view.via, facts)) return false
     // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
@@ -86,7 +86,7 @@ export function useViewHistory(): void {
    * gibt es keine Anordnung, nur das Board darunter oder das Raster.
    */
   async function restored(view: View): Promise<View> {
-    if (view.kind !== 'open') return view
+    if (view.kind !== 'open' && view.kind !== 'detail') return view
     const layout = refresh(view.layout, resolveToday(await missingFiles(view)))
     if (layout) return { ...view, layout }
     return view.via ?? { kind: 'grid' }

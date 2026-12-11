@@ -26,7 +26,7 @@ import ReadingView from '../sessions/ReadingView.vue'
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 
-const props = defineProps<{ pane: Pane; box: Box; sessions: Session[] }>()
+const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
 
 const terminals = useTerminalsStore()
@@ -102,9 +102,10 @@ function typeAhead(event: KeyboardEvent): void {
 <template>
   <section
     class="field"
-    :class="{ active: current, covered, maximized: mainView.maximized === pane.id }"
+    :class="{ active: current, covered, maximized: mainView.maximized === pane.id, detail: !box }"
     :inert="covered"
-    :style="boxStyle(box)"
+    :style="box && boxStyle(box)"
+    :tabindex="box ? undefined : -1"
     :data-pane="pane.id"
     @pointerdown.capture="activate"
     @focusin="activate"
@@ -174,6 +175,10 @@ function typeAhead(event: KeyboardEvent): void {
 .field.active {
   outline: 1px solid var(--line-accent);
   outline-offset: -1px;
+}
+
+.field.detail {
+  inset: 0;
 }
 
 /* Nicht `display: none`: Das Terminal behält seine Größe und seinen Platz. */

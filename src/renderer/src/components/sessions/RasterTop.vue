@@ -8,6 +8,7 @@ import { useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../../shared/session'
 import OverviewTop from './OverviewTop.vue'
 import WorktreeTop from './WorktreeTop.vue'
+import './overview-top.css'
 
 defineProps<{
   /** Die Ansicht eines Worktrees (`null`: der Hauptordner); ohne sie das ganze Raster. */
@@ -18,7 +19,6 @@ defineProps<{
   statusFilter: SessionStatus | undefined
 }>()
 const emit = defineEmits<{
-  back: []
   list: [kind: 'archive' | 'ended']
   openLayout: []
   toggle: [status: SessionStatus]
@@ -41,7 +41,6 @@ defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.foc
     :counts="counts"
     :show-counts="showCounts"
     :status-filter="statusFilter"
-    @back="emit('back')"
     @toggle="emit('toggle', $event)"
     @show-all="emit('showAll')"
   />

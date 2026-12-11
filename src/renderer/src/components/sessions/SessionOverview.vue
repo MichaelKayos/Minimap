@@ -8,7 +8,7 @@
  * (worktree-management/09, Q28, Q29).
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useOpenSession } from '../../composables/use-sidebar-actions'
+import { useItemDetail } from '../../composables/use-item-detail'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -32,8 +32,7 @@ import type { SessionId } from '../../../../shared/brands'
 defineProps<{ hidden: boolean; environmentPath: string }>()
 const emit = defineEmits<{
   /** Aus der Ansicht eines Worktrees ins ganze Raster („◀“ in WorktreeTop.vue). */
-  back: []
-  /** „Anordnung öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
+  /** „Workspace öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
   openLayout: []
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
   slot: [sessionId: SessionId, element: HTMLElement | undefined]
@@ -47,7 +46,7 @@ const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
 const worktrees = useWorktreesStore()
-const openSession = useOpenSession()
+const { openSession } = useItemDetail()
 const overview = ref<HTMLElement>()
 const rasterTop = useTemplateRef('rasterTop')
 let overviewFocus: HTMLElement | undefined
@@ -117,8 +116,7 @@ function moveInRaster(event: KeyboardEvent): void {
 
 function openTile(tile: RasterTile): void {
   if (!hasId(tile.session)) newSessions.showStarting()
-  else if (tileAction(tile) === 'show') terminals.show(tile.session.id)
-  else void terminals.openSession(tile.session)
+  else void openSession(tile.session, tileAction(tile) === 'show')
 }
 
 function rememberOverviewFocus(event: FocusEvent): void {
@@ -194,7 +192,6 @@ defineExpose({
       :counts="counts"
       :show-counts="showCounts"
       :status-filter="statusFilter"
-      @back="emit('back')"
       @list="(kind) => mainView.navigate({ type: 'page', kind })"
       @open-layout="emit('openLayout')"
       @toggle="toggleFilter"

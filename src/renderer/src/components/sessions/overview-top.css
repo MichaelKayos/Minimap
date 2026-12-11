@@ -1,0 +1,18 @@
+/* Titelzeile über dem Raster: im ganzen Raster (OverviewTop.vue) und in der Ansicht eines Worktrees (WorktreeTop.vue). Den Abstand darunter setzt jede selbst. */
+.overview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.overview-title h1 {
+  font-weight: 690;
+}
+
+.list-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

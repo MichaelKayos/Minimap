@@ -57,7 +57,8 @@ export const environment = {
     switchFolder: 'Ordner wechseln',
     noneNeedsYou: 'Keine Session braucht dich gerade.',
     besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
-    workspace: 'Arbeitsbereich',
+    mainArea: 'Hauptbereich',
+    itemDetail: 'Detailansicht',
     /** Eine Seite des Hauptbereichs, deren Code noch lädt (MainPages.vue, workflow-board/56). */
     pageLoading: 'Wird geladen …',
     backToGrid: 'Zurück zu den Sessions',
@@ -71,9 +72,9 @@ export const environment = {
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
     /** Der Knopf vor „Beendet“, solange es eine gemerkte Anordnung gibt (app-rahmen/43). */
-    openLayout: 'Anordnung öffnen',
+    openLayout: 'Workspace öffnen',
     layoutPanes: (count: number) => `· ${count} ${count === 1 ? 'Feld' : 'Felder'}`,
-    openLayoutTitle: 'Die gemerkte Anordnung öffnen',
+    openLayoutTitle: 'Den Workspace mit der gemerkten Anordnung öffnen',
     /** Auf der Kachel einer Session, die in der Anordnung steht. */
     inLayout: 'in der Anordnung',
     countsLabel: 'Sessions je Status',
@@ -223,7 +224,7 @@ export const environment = {
     rename: 'Umbenennen …',
     splitRight: 'Rechts teilen',
     splitDown: 'Unten teilen',
-    arrangement: 'Anordnung der Felder',
+    workspace: 'Workspace',
     /** Ansage beim Wechsel des aktiven Feldes (app-rahmen/41); `status` ist das Wort, leer wenn es fehlt. */
     active: (number: number, count: number, title: string, status: string) =>
       `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`,
@@ -234,6 +235,8 @@ export const environment = {
   /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
   shell: {
     newTerminal: 'Neues Terminal',
+    rename: 'Terminal umbenennen',
+    name: 'Terminalname',
     /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
     title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
     open: 'offen',

@@ -69,16 +69,21 @@ describe('Befehls-Register (technik/140)', () => {
       'session-open',
       'session-beside',
       'session-rename',
-      'session-archive',
-      'session-stop'
+      'session-stop',
+      'session-archive'
     ])
     expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label)).toEqual([
       'Öffnen',
       'Daneben öffnen',
       'Umbenennen …',
-      'Archivieren',
-      'Beenden …'
+      'Session beenden',
+      'Archivieren'
     ])
+    expect(
+      menuEntries(sessionMenuCommands, en, session(), 'win32')
+        .slice(-2)
+        .map(({ label }) => label)
+    ).toEqual(['End session', 'Archive'])
     expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32'))).toEqual([
       'session-open',
       'session-rename',
@@ -107,6 +112,7 @@ describe('Befehls-Register (technik/140)', () => {
     const pane = {
       inPane: true,
       session: true,
+      shell: false,
       renameBlocked: undefined,
       stoppable: true,
       stopping: false,
@@ -138,6 +144,17 @@ describe('Befehls-Register (technik/140)', () => {
       'pane-rename',
       'pane-stop'
     ])
+    const shell = { ...pane, session: false, stoppable: false, shell: true }
+    const shellEntries = menuEntries(paneMenuCommands, en, shell, 'win32')
+    expect(ids(shellEntries)).toEqual([
+      'pane-rename',
+      'pane-beside',
+      'pane-split-right',
+      'pane-split-down',
+      'pane-close',
+      'pane-close-shell'
+    ])
+    expect(shellEntries.at(-1)).toMatchObject({ label: 'Close terminal', separated: true, danger: true })
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {
@@ -200,18 +217,26 @@ describe('Befehls-Register (technik/140)', () => {
     )
     expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual([
       'ticket-open',
-      'ticket-new-session',
+      'tree-new-session',
       'tree-toggle'
     ])
+    expect(
+      menuEntries(treeHeadingCommands, en, heading({ kind: 'feature', startBlocked: 'Blocked' }), 'win32')[0]
+    ).toMatchObject({ label: 'Start new session here', enabled: false, reason: 'Blocked' })
+    expect(
+      menuEntries(treeHeadingCommands, en, heading({ kind: 'terminals', expanded: undefined }), 'win32')
+    ).toMatchObject([{ id: 'tree-new-terminal', label: 'New terminal', enabled: true }])
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
-  it('das Menü einer Shell im Baum: „Terminal schließen“, beendet vorn „Neu öffnen“ (terminal/45)', () => {
+  it('das Menü einer Shell im Baum bietet Umbenennen und Schließen, bei beendeter Shell auch Neu öffnen', () => {
     expect(menuEntries(shellMenuCommands, de, { ended: false }, 'win32')).toMatchObject([
+      { id: 'shell-rename', label: 'Terminal umbenennen', enabled: true },
       { id: 'shell-close', label: 'Terminal schließen', enabled: true }
     ])
     expect(menuEntries(shellMenuCommands, en, { ended: true }, 'win32').map(({ label }) => label)).toEqual([
       'Reopen',
+      'Rename terminal',
       'Close terminal'
     ])
   })
@@ -273,11 +298,11 @@ describe('Befehls-Register (technik/140)', () => {
     expect(acceleratorOf({ darwin: 'Command+[', other: 'Alt+Left' }, 'linux')).toBe('Alt+Left')
   })
 
-  it('„Neues Terminal“ ist überall Strg+Umschalt+`, auch unter macOS (terminal/46, Entscheidung 17)', () => {
-    expect(appMenuKeys('win32', 'new-terminal')).toBe('Control+Shift+`')
-    expect(appMenuKeys('linux', 'new-terminal')).toBe('Control+Shift+`')
-    expect(appMenuKeys('darwin', 'new-terminal')).toBe('Control+Shift+`')
-    expect(keyLabel(appMenuKeys('darwin', 'new-terminal'))).toBe('Ctrl+Shift+`')
+  it('„Neues Terminal“ ist überall Strg+Umschalt+T, auch unter macOS', () => {
+    expect(appMenuKeys('win32', 'new-terminal')).toBe('Control+Shift+T')
+    expect(appMenuKeys('linux', 'new-terminal')).toBe('Control+Shift+T')
+    expect(appMenuKeys('darwin', 'new-terminal')).toBe('Control+Shift+T')
+    expect(keyLabel(appMenuKeys('darwin', 'new-terminal'))).toBe('Ctrl+Shift+T')
   })
 
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
@@ -291,11 +316,11 @@ describe('Befehls-Register (technik/140)', () => {
       'n',
       'o',
       's',
+      't',
       'u',
       'w'
     ])
-    // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.
-    expect(menuLettersWithCtrlShift('darwin').size).toBe(0)
+    expect([...menuLettersWithCtrlShift('darwin')]).toEqual(['t'])
   })
 
   it('„Gehe zu“ nimmt die Tasten des ⋯-Menüs: eine Taste, zwei Orte', () => {

@@ -82,7 +82,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     })
   })
 
-  it('„Anordnung öffnen“ bringt sie unverändert zurück, mit dem zuletzt aktiven Feld; ohne Vergrößern', async () => {
+  it('„Workspace öffnen“ bringt sie unverändert zurück, mit dem zuletzt aktiven Feld; ohne Vergrößern', async () => {
     fakeApi().app.layout.mockResolvedValue({ layout: remembered, missing: [] })
     useSessionsStore().sessions = [session({ id: 'a', location: 'background' })]
     const view = useViewStore()

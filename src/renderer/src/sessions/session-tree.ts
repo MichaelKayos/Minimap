@@ -89,7 +89,7 @@ export interface TreeInput<S extends TreeSession> {
   tickets: readonly Pick<Ticket, 'path' | 'feature' | 'number' | 'title' | 'sessions'>[]
   features: readonly (Pick<Feature, 'id' | 'title'> & Partial<Pick<Feature, 'sessions'>>)[]
   titleOf: (session: S) => string
-  /** Die Shells des Fensters in der Reihenfolge ihrer Erstellung, mit ihrem Titel (terminal/45). */
+  /** Die Shells des Fensters in der Reihenfolge ihrer Erstellung. Eine leere Liste zeigt die Gruppenüberschrift. */
   shells?: readonly TreeShell[] | undefined
   /** Die Suche, schon ohne Leerraum am Rand. Leer: keine Suche. */
   query?: string | undefined
@@ -320,15 +320,13 @@ function terminalsNode<S extends TreeSession>(
   title: string,
   shells: readonly TreeShell[],
   query: string | undefined
-): GroupNode<S>[] {
+): GroupNode<S> {
   const children = shells.flatMap((shell): ShellNode[] => {
     const hit = matches(shell.title, query)
     if (query && !hit) return []
     return [{ kind: 'shell', key: shellKey(shell.id), shell, title: shell.title, hit, children: [] }]
   })
-  return children.length
-    ? [{ kind: 'terminals', key: TERMINALS_KEY, title, activity: undefined, hit: false, children }]
-    : []
+  return { kind: 'terminals', key: TERMINALS_KEY, title, activity: undefined, hit: false, children }
 }
 
 /** Der ganze Baum. */
@@ -350,7 +348,7 @@ export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: 
     ...featureNodes(byTicket, byFeature, context),
     ...groupNode('loose', LOOSE_KEY, titles.loose, loose, context),
     ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context),
-    ...terminalsNode<S>(titles.terminals, input.shells ?? [], query)
+    ...(input.shells ? [terminalsNode<S>(titles.terminals, input.shells, query)] : [])
   ]
 }
 

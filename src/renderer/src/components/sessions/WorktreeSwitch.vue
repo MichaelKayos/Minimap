@@ -41,7 +41,7 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
     @click="worktrees.toggle(subject, worktreeDefault)"
   >
     <AppIcon name="branch" />
-    <span v-if="name" class="switch-name">{{ name }}</span>
+    <span v-if="name" class="switch-name truncate">{{ name }}</span>
     <template v-else>{{ unavailable ?? words.label }}</template>
   </button>
 </template>
@@ -74,9 +74,6 @@ const unavailable = computed(() => (worktrees.support === 'none' ? words.value.u
 /* Der Name in Mono wie im Reiter „Worktrees“; lange Namen gekürzt, der volle im zugänglichen Namen. */
 .switch-name {
   max-width: 190px;
-  overflow: hidden;
   font-family: var(--mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

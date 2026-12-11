@@ -28,7 +28,7 @@ const t = useMessages()
   <p class="facts" :class="{ 'with-worktree': worktree }">
     <span class="status-word" :class="{ empty: !status }" :title="statusTitle">{{ status }}</span>
     <!-- Gekürzt trägt der Tooltip den ganzen Namen. -->
-    <WorktreeName v-if="worktree" :name="worktree" :title="worktree" />
+    <WorktreeName v-if="worktree" class="truncate" :name="worktree" :title="worktree" />
     <span class="model truncate" :title="model">{{ modelText }}</span>
     <time
       v-if="lastActivity !== undefined"
@@ -92,12 +92,6 @@ const t = useMessages()
 .with-worktree .status-word::before {
   margin-inline-end: 5px;
   vertical-align: 1px;
-}
-
-.worktree {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 time {

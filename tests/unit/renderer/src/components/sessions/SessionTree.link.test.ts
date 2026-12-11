@@ -57,7 +57,8 @@ describe('SessionTree: Verknüpfen durch Ziehen (sessions/54, sessions/55)', () 
       't:.scratch/alpha/issues/01-t.md',
       's:am-ticket',
       'f:loose',
-      's:frei'
+      's:frei',
+      'f:terminals'
     ])
   })
 
@@ -85,6 +86,20 @@ describe('SessionTree: Verknüpfen durch Ziehen (sessions/54, sessions/55)', () 
     await wrapper.get('[data-key="s:frei"]').trigger('dragstart', { dataTransfer: transfer })
     await wrapper.get('[data-key="t:.scratch/alpha/issues/01-t.md"]').trigger('drop', { dataTransfer: transfer })
     expect(relink).toHaveBeenCalledWith('frei', { path: '.scratch/alpha/issues/01-t.md' })
+  })
+})
+
+describe('SessionTree: „Neue Session hier starten“', () => {
+  it('startet am Feature, am Ticket oder ohne Verknüpfung', async () => {
+    const { wrapper } = await tree()
+    for (const key of ['f:alpha', 't:.scratch/alpha/issues/01-t.md', 'f:loose']) {
+      await wrapper.get(`[data-key="${key}"]`).trigger('contextmenu')
+      const start = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Neue Session hier starten')!
+      await start.trigger('click')
+    }
+    expect(wrapper.emitted('new-feature-session')).toEqual([['alpha']])
+    expect(wrapper.emitted('new-ticket-session')).toEqual([['.scratch/alpha/issues/01-t.md']])
+    expect(wrapper.emitted('new-session')).toEqual([[]])
   })
 })
 

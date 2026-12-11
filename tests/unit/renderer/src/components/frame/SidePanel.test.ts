@@ -61,6 +61,24 @@ describe('SidePanel: Plus neben „Features“', () => {
 })
 
 describe('SidePanel: Reiter „Worktrees“ (worktree-management/09)', () => {
+  it('ordnet die Reiter für Maus und Tastatur als Work, Dateien, Worktrees', async () => {
+    const wrapper = await panel()
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.text())).toEqual(['Work', 'Dateien', 'Worktrees'])
+    expect(tabs.map((tab) => tab.attributes('id'))).toEqual([
+      'sidebar-tab-sessions',
+      'sidebar-tab-explorer',
+      'sidebar-tab-worktrees'
+    ])
+
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    await tabs[1]!.trigger('keydown', { key: 'End' })
+    expect(tabs[2]!.attributes('aria-selected')).toBe('true')
+    await tabs[2]!.trigger('keydown', { key: 'Home' })
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+  })
+
   it('dritter Reiter ohne Kürzel; ein Eintrag meldet die Ansicht des Worktrees', async () => {
     const wrapper = await panel()
     const tab = wrapper.get('#sidebar-tab-worktrees')

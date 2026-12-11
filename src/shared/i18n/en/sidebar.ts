@@ -3,11 +3,12 @@ import type { SidebarMessages } from '../de/sidebar'
 /** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
 export const sidebar: SidebarMessages = {
   label: 'Sidebar',
-  explorer: 'Explorer',
+  tabs: { sessions: 'Work', explorer: 'Files', worktrees: 'Worktrees' },
   sessions: 'Sessions',
-  worktrees: 'Worktrees',
   worktreeList: {
     label: 'Worktrees',
+    search: 'Search worktrees',
+    noMatch: (query) => `No worktree matches “${query}”.`,
     count: (count) => (count === 1 ? '1 worktree' : `${count} worktrees`),
     mainFolder: 'Main folder',
     mainLabel: (branch, sessions) =>
@@ -106,8 +107,9 @@ export const sidebar: SidebarMessages = {
     link: 'Link …',
     changeLink: 'Change link …',
     stop: 'Stop …',
+    endSession: 'End session',
     resume: 'Resume',
-    newSession: 'New session for ticket …',
+    startSessionHere: 'Start new session here',
     expand: 'Expand',
     collapse: 'Collapse'
   },

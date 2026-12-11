@@ -613,9 +613,13 @@ describe('Gruppe „Terminals“ (terminal/45)', () => {
     { id: '2', title: 'npm run dev', ended: true }
   ]
 
-  it('ohne Shells gibt es die Gruppe nicht', () => {
+  it('eine leere Shell-Liste zeigt die Gruppe am Ende', () => {
     expect(outline(build({ sessions: [session('a')] }))).toEqual([`loose:${LOOSE_KEY}`, '  session:s:a'])
-    expect(outline(build({ sessions: [session('a')], shells: [] }))).toEqual([`loose:${LOOSE_KEY}`, '  session:s:a'])
+    expect(outline(build({ sessions: [session('a')], shells: [] }))).toEqual([
+      `loose:${LOOSE_KEY}`,
+      '  session:s:a',
+      `terminals:${TERMINALS_KEY}`
+    ])
   })
 
   it('mit Shells steht sie ganz unten, auch nach „In anderer App“, die Shells in ihrer Reihenfolge', () => {
@@ -652,9 +656,9 @@ describe('Gruppe „Terminals“ (terminal/45)', () => {
     expect(row?.kind === 'shell' && row.hit).toBe(true)
   })
 
-  it('passt keine Shell, fehlt die Gruppe; ihr Name allein ist kein Treffer', () => {
-    expect(outline(build({ shells, query: 'Terminals' }))).toEqual([])
-    expect(outline(build({ shells, query: 'nichts' }))).toEqual([])
+  it('die Überschrift bleibt ohne passende Shells stehen', () => {
+    expect(outline(build({ shells, query: 'Terminals' }))).toEqual([`terminals:${TERMINALS_KEY}`])
+    expect(outline(build({ shells, query: 'nichts' }))).toEqual([`terminals:${TERMINALS_KEY}`])
   })
 
   it('zuklappen wie die anderen Gruppen; firstOpenable findet auch eine Shell', () => {

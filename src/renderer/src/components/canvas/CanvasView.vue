@@ -8,7 +8,6 @@
 import {
   Background,
   VueFlow,
-  setupVueFlow,
   useVueFlowStore,
   type ConnectEndEvent,
   type Connection,
@@ -45,6 +44,7 @@ import { useExternalOpen } from '../../composables/use-external-open'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
+import { useCanvasFlow } from '../../composables/use-canvas-flow'
 import { createCanvasDocument } from '../../composables/use-canvas-document'
 import type { CanvasMode } from '../../canvas/notice'
 import { createConnector, type ConnectAction } from '../../canvas/connect'
@@ -126,7 +126,7 @@ const canvas = createCanvasDocument({
 watch(canvas.mode, (mode) => emit('mode', mode), { immediate: true })
 
 const firstFit = createFirstFit()
-// Die Ansicht legt den Speicher selbst an (`setupVueFlow`), `<VueFlow>` darunter übernimmt ihn.
+// Die Ansicht legt den Speicher selbst an, `<VueFlow>` darunter übernimmt ihn.
 const {
   fitView,
   screenToFlowPosition,
@@ -140,7 +140,7 @@ const {
   getNode,
   getInternalNode,
   viewport
-} = setupVueFlow({ id: uid })
+} = useCanvasFlow(uid)
 /** Der rohe Zustand: alle Knoten und Kanten (auch außerhalb des Ausschnitts) und die Größe der Fläche. */
 const store = useVueFlowStore()
 /** Hebt die Auswahl auf, Knoten wie Kanten. */

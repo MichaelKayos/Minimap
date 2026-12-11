@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
- * „Beendet“ und „Archiv“, davor „Anordnung öffnen“, solange es eine gemerkte
+ * „Beendet“ und „Archiv“, davor „Workspace öffnen“, solange es eine gemerkte
  * Anordnung gibt (app-rahmen/43), die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Abstände und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
  */
@@ -98,22 +98,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 }
 
 .overview-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  flex-wrap: wrap;
   margin-bottom: 17px;
-}
-
-.overview-title h1 {
-  font-weight: 690;
-}
-
-.list-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .open-layout .count {

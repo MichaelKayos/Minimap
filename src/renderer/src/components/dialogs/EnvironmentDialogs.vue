@@ -32,6 +32,7 @@ import WorktreeMergePicker from '../sessions/WorktreeMergePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
 const FileSearch = defineAsyncComponent(() => import('../search/FileSearch.vue'))
+const ShellRenameDialog = defineAsyncComponent(() => import('./ShellRenameDialog.vue'))
 // Ebenso die Rückfragen beim Aufräumen eines Worktrees: selten und nie im ersten Bild.
 const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
 const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
@@ -103,6 +104,12 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     :key="open.sessionId"
     :session-id="open.sessionId"
     @close="dialogs.close('link')"
+  />
+  <ShellRenameDialog
+    v-else-if="open?.kind === 'rename-shell'"
+    :key="open.shellId"
+    :shell-id="open.shellId"
+    @close="dialogs.close('rename-shell')"
   />
   <FileSearch
     v-else-if="open?.kind === 'search'"

@@ -49,7 +49,10 @@ const props = defineProps<{
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
 /** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
-const holdsKeys = computed(() => dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search')
+const holdsKeys = computed(() => {
+  const kind = dialogs.open?.kind
+  return kind === 'rename' || kind === 'rename-shell' || kind === 'search'
+})
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()

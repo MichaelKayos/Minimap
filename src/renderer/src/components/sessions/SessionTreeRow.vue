@@ -32,7 +32,7 @@ const props = defineProps<{
    */
   busy?: string | undefined
 }>()
-const emit = defineEmits<{ 'open-ticket': [path: string] }>()
+const emit = defineEmits<{ 'open-ticket': [path: string]; 'new-terminal': [] }>()
 
 const t = useMessages()
 
@@ -101,7 +101,7 @@ function ticketClicked(event: MouseEvent): void {
 <template>
   <li
     role="treeitem"
-    class="row"
+    class="row side-row"
     :class="kindClass"
     :tabindex="active ? 0 : -1"
     :aria-level="row.depth + 1"
@@ -118,7 +118,7 @@ function ticketClicked(event: MouseEvent): void {
         <path :d="chevronPath" />
       </svg>
     </span>
-    <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon" />
+    <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon small" />
     <span class="title">
       <template v-if="entryTitle !== undefined">
         <MarkedText :text="entryTitle" :query="query" />
@@ -137,30 +137,37 @@ function ticketClicked(event: MouseEvent): void {
     </span>
     <span v-if="busy" class="busy-label"><span class="spinner" aria-hidden="true"></span>{{ busy }}</span>
     <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
+    <button
+      v-if="node.kind === 'terminals'"
+      type="button"
+      class="icon-button add-terminal"
+      :aria-label="t.environment.shell.newTerminal"
+      :title="t.environment.shell.newTerminal"
+      @click.stop="emit('new-terminal')"
+    >
+      <AppIcon name="plus" />
+    </button>
   </li>
 </template>
 
 <style scoped>
-/* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
+/* Darstellung der Zeile: gemeinsame Regel in styles/components.css. */
 .row {
   height: 30px;
+  margin-bottom: 1px;
 }
 
-.row:hover {
-  background: var(--hover);
+.row.kind-terminals {
+  padding-inline-end: var(--sidebar-action-inset);
 }
 
-.row.current {
-  background: var(--selected);
+.add-terminal {
+  width: 26px;
+  height: 26px;
 }
 
-.row:focus {
-  outline: none;
-}
-
-.row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.add-terminal:hover:not(:disabled) {
+  background: transparent;
 }
 
 .chevron {
@@ -251,8 +258,6 @@ function ticketClicked(event: MouseEvent): void {
 
 .shell-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 
@@ -263,22 +268,5 @@ function ticketClicked(event: MouseEvent): void {
 /* Der Punkt einer Überschrift fasst zusammen und bleibt ruhig; nur die Session selbst atmet. */
 .status-dot.group-dot {
   animation: none;
-}
-
-@media (forced-colors: active) {
-  /* Der Punkt ist das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
-  .dot {
-    forced-color-adjust: none;
-  }
-
-  .row.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
-
-  .row:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }
 </style>

@@ -5,7 +5,6 @@ import { planGo } from '@src/renderer/src/frame/go-commands'
 import { useGoCommands } from '@src/renderer/src/composables/use-go-commands'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
@@ -82,11 +81,11 @@ describe('useGoCommands: führt den Schritt aus planGo aus', () => {
     expect(showNotice).toHaveBeenCalledWith(useMessages().value.environment.view.noneNeedsYou)
   })
 
-  it('schließt die Shell im aktiven Feld wie ihr ✕', () => {
-    const { handlers } = setup({ do: 'closeShell' })
-    const closeIn = vi.spyOn(useShellsStore(), 'closeIn').mockReturnValue(true)
+  it('schließt das aktive Feld wie sein ✕', () => {
+    const { handlers } = setup({ do: 'pane', action: 'close' })
+    const closePane = vi.spyOn(useTerminalsStore(), 'closePane').mockResolvedValue()
     handlers['go-closePane']()
-    expect(closeIn).toHaveBeenCalledWith(useViewStore().activePane)
+    expect(closePane).toHaveBeenCalledWith(useViewStore().activePane)
   })
 
   it('führt die Aktion am aktiven Feld aus', () => {

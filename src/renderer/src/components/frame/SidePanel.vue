@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Die Seitenleiste (sessions/42, app-rahmen/31): oben eine Zeile mit dem
- * Umschalter „Explorer | Sessions“ über die volle Breite und „Alle zuklappen“
- * für den offenen Reiter, darunter der Explorer oder der Session-Baum. Suche und
+ * Umschalter „Work | Dateien | Worktrees“ über die volle Breite und „Alle zuklappen“
+ * für den offenen Reiter, darunter sein Inhalt. Suche und
  * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
  * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
@@ -62,11 +62,11 @@ async function show(next: SidebarTab, focus = false): Promise<void> {
   focusTree(next)
 }
 
-const TABS: readonly SidebarTab[] = ['explorer', 'sessions', 'worktrees']
+const TABS: readonly SidebarTab[] = ['sessions', 'explorer', 'worktrees']
 
 /** Kürzel haben nur Explorer und Sessions (Strg+Umschalt+E und S). */
 const tabTitle = (one: SidebarTab): string =>
-  one === 'worktrees' ? t.value.sidebar.worktrees : shortcut.titled(t.value.sidebar[one], `go-${one}`)
+  one === 'worktrees' ? t.value.sidebar.tabs[one] : shortcut.titled(t.value.sidebar.tabs[one], `go-${one}`)
 const tabKeys = (one: SidebarTab): string | undefined =>
   one === 'worktrees' ? undefined : ariaKeys(appMenuKeys(api.host.id, `go-${one}`))
 
@@ -131,7 +131,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           :aria-keyshortcuts="tabKeys(one)"
           @click="show(one)"
         >
-          {{ t.sidebar[one] }}
+          {{ t.sidebar.tabs[one] }}
         </button>
       </div>
     </div>
@@ -171,6 +171,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @open-beside="actions.openBeside"
         @open-ticket="actions.openTicket"
         @new-ticket-session="actions.newTicketSession"
+        @new-feature-session="actions.newFeatureSession"
         @new-session="actions.newSession"
       >
         <template #beside-search>

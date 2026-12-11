@@ -207,7 +207,7 @@ nordlicht(({ openProject }) => {
       )
       await tile().click()
       // Das Kürzel Strg+Umschalt+S gehört dem Reiter „Sessions“ der Seitenleiste (sessions/42).
-      await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
+      await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Work (${mod}+Shift+S)`)
       // Strg+Umschalt+D teilt rechts, Strg+Umschalt+U unten (app-rahmen/38); das ⋯-Menü nennt die Kürzel.
       await find('header.bar button.pane-more').click()
       await expect(find('.context-menu')).toContainText('Rechts teilen', innerText)
@@ -216,7 +216,7 @@ nordlicht(({ openProject }) => {
       await keys(Key.Escape)
       // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
       await backToGrid()
-      // Vor „Beendet“ steht jetzt „Anordnung öffnen“ (app-rahmen/43).
+      // Vor „Beendet“ steht jetzt „Workspace öffnen“ (app-rahmen/43).
       await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
       await expect(listBack()).toHaveAttribute('title', `Zurück zu den Sessions (${mod}+Shift+G)`)
       await listBack().click()
