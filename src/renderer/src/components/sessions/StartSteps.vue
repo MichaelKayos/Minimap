@@ -18,6 +18,7 @@ import { terminalLookFor } from '../../terminal/terminal-look'
 import StartApproval from './StartApproval.vue'
 import StartFailure from './StartFailure.vue'
 import StartIncomplete from './StartIncomplete.vue'
+import StartStop from './StartStop.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
@@ -30,7 +31,9 @@ import StartIncomplete from './StartIncomplete.vue'
  * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
  * starten“ und „Ausführen“ (Q34). Scheitert das Anlegen, steht Git's erste
  * Zeile zugeklappt darunter; steht der Worktree halb, „Entfernen“ und „Erneut
- * anlegen“ (worktree-management/17).
+ * anlegen“ (worktree-management/17). An den laufenden Schritten Anlegen,
+ * Kopieren, Vorbereiten steht „Abbrechen“, ein abgebrochener nennt, wie es
+ * weitergeht (worktree-management/19).
  */
 const props = defineProps<{
   build: Build
@@ -104,7 +107,9 @@ function keydown(event: KeyboardEvent): void {
 function mousedown(event: MouseEvent): void {
   if (
     event.target instanceof Element &&
-    event.target.closest('.failure, .approval, .incomplete-actions, .output-toggle, .step-output')
+    event.target.closest(
+      '.failure, .approval, .incomplete-actions, .stop-actions, .cancelled-actions, .output-toggle, .step-output'
+    )
   )
     return
   event.preventDefault()
@@ -139,11 +144,14 @@ onMounted(() => {
         >
         <pre v-for="detail in openDetails(step)" :key="detail.key" class="step-output">{{ detail.text }}</pre>
         <StartIncomplete v-if="step.state === 'incomplete'" :reason="build.failure" />
+        <StartStop :step="step" :build="build" :anyway="anyway" />
         <StartApproval
           v-if="step.state === 'asking'"
           :commands="build.failure"
+          :origins="build.setupOrigins"
           @anyway="emit('anyway')"
           @run="emit('run')"
+          @cancel="emit('cancel')"
         />
         <StartFailure
           v-if="step.state === 'failed'"
@@ -252,6 +260,16 @@ onMounted(() => {
 .incomplete .mark::before {
   color: var(--red);
   content: '✕';
+}
+
+/* Mit „Abbrechen“ beendet (worktree-management/19). */
+.cancelled {
+  color: var(--text);
+}
+
+.cancelled .mark::before {
+  color: var(--muted);
+  content: '■';
 }
 
 /* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */

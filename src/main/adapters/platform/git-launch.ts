@@ -27,7 +27,11 @@ export function isFile(path: string): boolean {
  */
 export function gitRunner<Launch>(
   find: () => Launch | undefined | Promise<Launch | undefined>,
-  run: (launch: Launch, args: readonly string[], options: { cwd?: string; timeoutMs: number }) => Promise<GitRun>
+  run: (
+    launch: Launch,
+    args: readonly string[],
+    options: { cwd?: string; timeoutMs: number; signal?: AbortSignal | undefined }
+  ) => Promise<GitRun>
 ): HostPlatform['runGit'] {
   let known: Launch | undefined
   return async (args, options) => {
@@ -73,18 +77,30 @@ export function findInFolders(
   return undefined
 }
 
-/** Startet `git` direkt und sammelt die Ausgabe; Gründe statt Ausnahmen. */
+/**
+ * Startet `git` direkt und sammelt die Ausgabe; Gründe statt Ausnahmen. Ein
+ * Abbruch über `signal` beendet `git` mit SIGTERM, so räumt `worktree add`
+ * seinen halben Ordner selbst weg; das Ergebnis kommt erst, wenn es zu ist.
+ */
 export function spawnGit(
   file: string,
   args: readonly string[],
-  options: { cwd?: string | undefined; env: Record<string, string | undefined>; timeoutMs: number }
+  options: {
+    cwd?: string | undefined
+    env: Record<string, string | undefined>
+    timeoutMs: number
+    signal?: AbortSignal | undefined
+  }
 ): Promise<GitRun> {
+  if (options.signal?.aborted) return Promise.resolve({ reason: 'failed' })
   return new Promise((resolve) => {
     let settled = false
+    const cancel = (): void => void child.kill('SIGTERM')
     const finish = (run: GitRun): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      options.signal?.removeEventListener('abort', cancel)
       resolve(run)
     }
     let child: ReturnType<typeof spawn>
@@ -103,7 +119,10 @@ export function spawnGit(
       child.kill('SIGKILL')
       finish({ reason: 'timeout' })
     }, options.timeoutMs)
+    options.signal?.addEventListener('abort', cancel, { once: true })
     child.on('error', (error: NodeJS.ErrnoException) => finish({ reason: spawnFailure(error) }))
-    child.on('close', (exitCode) => finish(exitCode === null ? { reason: 'failed' } : { stdout, stderr, exitCode }))
+    child.on('close', (exitCode) =>
+      finish(exitCode === null || options.signal?.aborted ? { reason: 'failed' } : { stdout, stderr, exitCode })
+    )
   })
 }

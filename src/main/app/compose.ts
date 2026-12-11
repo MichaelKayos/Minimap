@@ -286,6 +286,9 @@ function build(
     // Bewegt sich ein HEAD (Commit, Merge, Branch-Wechsel), sieht er gleich nach (worktree-management/21).
     watcher
   })
+  // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner;
+  // „Workflow konfigurieren › Worktrees“ zeigt und entzieht sie (worktree-management/19).
+  const setupApprovals = createSetupApprovals(appData, log, pathPlatformFor(platform.id))
   // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
   const preparation = own(
     createWorktreePreparation({
@@ -293,8 +296,7 @@ function build(
       files: gitFiles,
       setup: setupShell,
       platform: pathPlatformFor(platform.id),
-      // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner.
-      approvals: createSetupApprovals(appData, log, pathPlatformFor(platform.id))
+      approvals: setupApprovals
     })
   )
   // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
@@ -363,6 +365,7 @@ function build(
         gitFiles,
         gitCli,
         worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
+        setupApprovals,
         files,
         watcher,
         board,

@@ -27,6 +27,12 @@ export function createWorktreeRemoval(
   /** Je Umgebung die Branches, die Aufräumen in diesem Lauf stehen ließ: Nur sie löscht „Branch löschen …“. */
   const kept = new Map<string, Set<string>>()
 
+  /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42); darin läuft noch nichts. */
+  async function discardHalf(environmentPath: string, path: string) {
+    const result = await discardIncomplete(environmentPath, path, sources, memory, halfCreated)
+    if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
+    return result
+  }
   return {
     /**
      * Räumt einen Worktree auf; `activity` sagt, was ihn hält, und beendet
@@ -77,11 +83,16 @@ export function createWorktreeRemoval(
       const gitMessage = gitMessageOf(deleted)
       return gitMessage === undefined ? { ok: false, reason: 'refused' } : { ok: false, reason: 'refused', gitMessage }
     },
-    /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42); darin läuft noch nichts. */
-    async discardIncomplete(environmentPath: string, path: string) {
-      const result = await discardIncomplete(environmentPath, path, sources, memory, halfCreated)
-      if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
-      return result
+    discardIncomplete: discardHalf,
+    /**
+     * Nach abgebrochenem Anlegen (worktree-management/19): Ein halber Worktree
+     * geht gleich wieder, wie mit „Entfernen“ (Q42); bleibt nur der Branch,
+     * ist er trotzdem weg. Verweigert es, bleibt er unvollständig.
+     */
+    async discardCancelled(environmentPath: string, created: NewWorktreeResult): Promise<NewWorktreeResult> {
+      if (!('reason' in created) || created.reason !== 'incomplete') return created
+      const discarded = await discardHalf(environmentPath, created.worktree)
+      return discarded.ok || discarded.reason === 'branch-kept' ? { reason: 'cancelled' } : created
     },
     /** Merkt einen in diesem Lauf halb angelegten Worktree; nur ihn darf `discardIncomplete` verwerfen. */
     noteCreated(environmentPath: string, created: NewWorktreeResult): void {

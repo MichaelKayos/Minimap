@@ -57,6 +57,12 @@ export const start: StartMessages = {
       timeout: 'Removing was stopped after too long. The folder may be partly deleted.',
       'branch-kept': 'The worktree is removed, the branch stayed.'
     },
+    cancelled: {
+      worktree: 'Creation cancelled',
+      copying: 'Copying cancelled',
+      setup: 'Preparation cancelled'
+    },
+    setupFrom: (file, command) => `${file} → ${command}`,
     runSetup: 'Run',
     withoutSetup: 'Start without preparation',
     output: 'Output',
@@ -91,7 +97,8 @@ export const start: StartMessages = {
       skipped: 'failed, skipped',
       asking: 'waiting for you',
       declined: 'skipped',
-      incomplete: 'incomplete'
+      incomplete: 'incomplete',
+      cancelled: 'cancelled'
     },
     ready: 'Session ready'
   }

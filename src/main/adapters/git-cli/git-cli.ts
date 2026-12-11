@@ -42,13 +42,13 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     head: (repo) => inRepo(repo, ['rev-parse', '--verify', '--quiet', 'HEAD']),
     currentBranch: (repo) => inRepo(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
     listBranches: (repo) => inRepo(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads']),
-    addWorktree: (repo, { path, branch, base }) =>
+    addWorktree: (repo, { path, branch, base }, signal) =>
       withRefs([branch, base], () =>
-        inRepo(
-          repo,
-          [...WORKTREE, 'add', '--no-track', '--lock', '-b', branch, '--', path, base],
-          WORKTREE_WRITE_TIMEOUT_MS
-        )
+        platform.runGit([...WORKTREE, 'add', '--no-track', '--lock', '-b', branch, '--', path, base], {
+          cwd: repo,
+          timeoutMs: WORKTREE_WRITE_TIMEOUT_MS,
+          signal
+        })
       ),
     listWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'list', '--porcelain']),
     countCommits: (repo, base, branch) =>

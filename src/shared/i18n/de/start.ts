@@ -61,6 +61,14 @@ export const start = {
       timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
       'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
     },
+    /** Abgebrochen am laufenden Schritt (worktree-management/19). */
+    cancelled: {
+      worktree: 'Anlegen abgebrochen',
+      copying: 'Kopieren abgebrochen',
+      setup: 'Vorbereitung abgebrochen'
+    },
+    /** Über den Befehlen der Rückfrage: woher sie kommen, `package-lock.json → npm ci` (worktree-management/19). */
+    setupFrom: (file: string, command: string) => `${file} → ${command}`,
     runSetup: 'Ausführen',
     withoutSetup: 'Ohne Vorbereitung starten',
     output: 'Ausgabe',
@@ -100,7 +108,8 @@ export const start = {
       skipped: 'gescheitert, übergangen',
       asking: 'wartet auf dich',
       declined: 'übergangen',
-      incomplete: 'unvollständig'
+      incomplete: 'unvollständig',
+      cancelled: 'abgebrochen'
     },
     ready: 'Session bereit'
   }

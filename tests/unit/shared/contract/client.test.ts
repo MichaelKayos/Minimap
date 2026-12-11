@@ -275,6 +275,8 @@ describe('createApi', () => {
       'removeEntries',
       'removeEntriesPreview',
       'removeWorktree',
+      'revokeSetupApproval',
+      'setupApproval',
       'watchBranch',
       'watchCheckout',
       'watchWorktrees',

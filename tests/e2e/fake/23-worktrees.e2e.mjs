@@ -440,6 +440,7 @@ nordlicht(({ openProject }) => {
       const steps = find('.start-steps')
       await expect(find('li.asking', steps)).toContainText('Befehle der Vorbereitung ausführen?')
       await expect(find('.approval .commands', steps)).toHaveText(command)
+      await expect(find('.approval .origin', steps)).toHaveText('.minimap/worktree.json')
       await find('button*=Ohne Vorbereitung starten', steps).click()
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
