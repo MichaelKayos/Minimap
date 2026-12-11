@@ -82,7 +82,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 ### Aufräumen im Tracker
 
-- `integrationen/06` („Sessions und ihre Git Worktrees“) ist jetzt Ticket 01 dieses Bereichs, mit einem Verweis in `integrationen` (Q6).
+- `integrationen/06` („Sessions und ihre Git Worktrees“) ist jetzt Ticket 01 dieses Bereichs, mit einem Verweis in `integrationen` (heute [git](../git/spec.md)) (Q6).
 - Begriff im Glossar (**Worktree**, **Hauptordner**), Entscheidung zu `git` in [ADR 0016](../../docs/adr/0016-git-nur-fuer-worktrees.md).
 
 ## Später
