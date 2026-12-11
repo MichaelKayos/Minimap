@@ -88,11 +88,15 @@ describe('Feste Arbeitsanordnung füllen', () => {
     const api = fakeApi()
     const view = useViewStore()
     await view.switchWorkspace(two())
-    const { promise, resolve } = Promise.withResolvers<{ ok: true; sessionId: ReturnType<typeof sid> }>()
-    api.newSession.start.mockReturnValue(promise)
+    let finish!: () => void
+    api.newSession.start.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, sessionId: sid('neu') })
+      })
+    )
     const pending = useNewSessionStore().startInPane(view.activePane!)
     await view.switchWorkspace(two())
-    resolve({ ok: true, sessionId: sid('neu') })
+    finish()
     await pending
     expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), undefined])
     expect(useTerminalsStore().openIds).toEqual(['neu'])
