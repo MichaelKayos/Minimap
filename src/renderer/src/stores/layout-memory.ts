@@ -1,11 +1,11 @@
 import { defineStore } from 'pinia'
 import * as v from 'valibot'
 import { watch } from 'vue'
-import { storedLayout } from '../../../shared/contract/stored-layout'
+import { storedLayout, type StoredLayout } from '../../../shared/contract/stored-layout'
 import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { resolveWith, toStored } from '../frame/layout-memory'
+import { resolveWith, storedHas, storedPaneCount, toStored } from '../frame/layout-memory'
 import { reportError } from '../errors/report-error'
 import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
@@ -16,73 +16,104 @@ import { useViewStore } from './view'
  * Merkt sich die Anordnung je Umgebung (app-rahmen/43): lädt sie beim Öffnen
  * der Umgebung als behaltene Anordnung (das Raster bleibt vorn) und meldet jede
  * Änderung dem Hauptprozess, der gedrosselt in `layouts.json` schreibt.
- * Geschrieben wird erst, wenn das Laden fertig ist: Sonst löschte die noch
- * leere Anordnung die gemerkte.
+ * Nur ein vollständiger Stand wird automatisch gemerkt. Ein angezeigter
+ * Ausschnitt ersetzt die Datei erst durch eine bewusste Änderung.
  */
 export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
   const view = useViewStore()
   const sessions = useSessionsStore()
   const shells = useShellsStore()
-  let loaded = false
-  /** Was zuletzt an den Hauptprozess ging oder in der Datei steht, als JSON: Gleiches geht nicht noch einmal. */
-  let sent = JSON.stringify(null)
-
   /** Die Liste der Sessions, sobald sie da ist: Erst dann lässt sich entscheiden, was wegfällt. */
-  function sessionList(): Promise<Session[]> {
+  function sessionList(signal: AbortSignal): Promise<Session[] | undefined> {
+    if (signal.aborted || sessions.sessions) return Promise.resolve(sessions.sessions)
     return new Promise((resolve) => {
+      const finish = (list?: Session[]): void => {
+        stop()
+        signal.removeEventListener('abort', abort)
+        resolve(list)
+      }
+      const abort = (): void => finish()
       const stop = watch(
         () => sessions.sessions,
         (list) => {
-          if (!list) return
-          queueMicrotask(() => stop())
-          resolve(list)
-        },
-        { immediate: true }
+          if (list) finish(list)
+        }
       )
+      signal.addEventListener('abort', abort, { once: true })
     })
   }
 
-  /** Ob schon gemeldet ist, dass die Anordnung nicht in die Datei passt: einmal je Fenster. */
-  let tooLargeReported = false
-
-  function save(): void {
-    if (!loaded) return
+  function current(): StoredLayout | null {
     const arrangement = view.arrangement
-    const stored = arrangement ? (toStored(arrangement) ?? null) : null
-    // Mehr, als die Datei annimmt (`MAX_STORED_PANES`): Der Hauptprozess wiese es ab. Die gemerkte bleibt.
-    if (stored && !v.is(storedLayout, stored)) {
-      if (!tooLargeReported) reportError('Anordnung merken', new Error('Die Anordnung ist zu groß zum Merken.'))
-      tooLargeReported = true
-      return
-    }
-    const json = JSON.stringify(stored)
-    if (json === sent) return
-    sent = json
-    api.app.setLayout(stored)
+    return arrangement ? (toStored(arrangement) ?? null) : null
   }
 
-  async function load(): Promise<void> {
+  async function load(signal: AbortSignal) {
     const found = await api.app.layout()
-    if (!found) return
-    // Fällt beim Laden alles weg, verschwindet auch der Eintrag in der Datei.
-    sent = JSON.stringify(found.layout)
-    const list = await sessionList()
-    // Felder mit Shells kommen nach dem Neuladen zurück, wenn das Fenster die Shell noch hat (terminal/48).
-    const kept = await shells.restore()
-    view.offerRemembered(found.layout, resolveWith(list, isReadOnly, { missing: new Set(found.missing), shells: kept }))
+    if (signal.aborted || found === 'unavailable' || found === undefined) return undefined
+    if (found === null) return { confirmed: null, partial: false, normalising: false }
+    const { layout, missing, incomplete } = found
+    const [list, kept] = await Promise.all([
+      storedHas(layout.root, 'session') ? sessionList(signal) : [],
+      storedHas(layout.root, 'shell') ? shells.restore() : new Set<string>()
+    ])
+    if (signal.aborted) return undefined
+    const alreadyArranged = view.arrangement !== undefined
+    view.offerRemembered(layout, resolveWith(list ?? [], isReadOnly, { missing: new Set(missing), shells: kept }))
+    if (incomplete || !list || !kept) return undefined
+    const partial = !alreadyArranged && view.arrangementPanes.length < storedPaneCount(layout)
+    return { confirmed: layout, partial, normalising: !alreadyArranged }
   }
 
   /** Lädt die gemerkte Anordnung und merkt sich jede Änderung, solange das Fenster offen ist. */
   const follow = followOnce(() => {
-    // Im Scope des Besitzers: Mit ihm endet das Merken.
-    watch(() => view.arrangement, save)
-    void load()
-      .catch((error: unknown) => reportError('Anordnung laden', error))
-      .finally(() => {
-        loaded = true
-        save()
+    const scope = new AbortController()
+    let confirmed: string | undefined
+    let partialView: string | undefined
+    let pending: { json: string } | undefined
+    let tooLargeReported = false
+
+    async function save(ifStored?: StoredLayout): Promise<void> {
+      if (scope.signal.aborted || confirmed === undefined || partialView !== undefined) return
+      const stored = current()
+      if (stored && !v.is(storedLayout, stored)) {
+        if (!tooLargeReported) reportError('Anordnung merken', new Error('Die Anordnung ist zu groß zum Merken.'))
+        tooLargeReported = true
+        return
+      }
+      const json = JSON.stringify(stored)
+      if (json === (pending?.json ?? confirmed)) return
+      const write = { json }
+      pending = write
+      try {
+        const result = await api.app.setLayout(ifStored ? { layout: stored, ifStored } : stored)
+        if (!scope.signal.aborted && pending === write && result === 'stored') confirmed = json
+      } catch (error) {
+        if (!scope.signal.aborted && pending === write) reportError('Anordnung merken', error)
+      } finally {
+        if (pending === write) pending = undefined
+      }
+    }
+
+    const stopSaving = watch(
+      () => view.arrangement,
+      () => void save()
+    )
+    const stopFollowing = view.onNavigated(({ arrangementEdited }) => {
+      if (partialView === undefined || !arrangementEdited || partialView === JSON.stringify(current())) return
+      partialView = undefined
+    })
+    void load(scope.signal)
+      .then((loaded) => {
+        if (!loaded || scope.signal.aborted) return
+        confirmed = JSON.stringify(loaded.confirmed)
+        if (loaded.partial) partialView = JSON.stringify(current())
+        else void save(loaded.normalising ? (loaded.confirmed ?? undefined) : undefined)
       })
-    return []
+      .catch((error: unknown) => {
+        if (!scope.signal.aborted) reportError('Anordnung laden', error)
+      })
+    return [() => scope.abort(), stopSaving, stopFollowing]
   })
 
   return { follow }

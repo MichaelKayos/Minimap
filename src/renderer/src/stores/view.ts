@@ -56,6 +56,8 @@ export interface ViewChange {
   before: View
   after: View
   left: readonly Content[]
+  /** Eine bewusst veränderte Anordnung darf einen Teilstand der Wiederherstellung ersetzen. */
+  arrangementEdited: boolean
 }
 
 /**
@@ -118,7 +120,7 @@ export const useViewStore = defineStore('view', () => {
   })
 
   /** Setzt den neuen Stand, an der einen Stelle; hat sich die Anordnung oder Ansicht geändert, hören die Zuhörer davon. */
-  function commit(after: Frame): void {
+  function commit(after: Frame, edited = true): void {
     const before = frameNow()
     view.value = after.view
     parked.value = after.parked
@@ -129,7 +131,8 @@ export const useViewStore = defineStore('view', () => {
     const change = {
       before: before.view,
       after: after.view,
-      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after))
+      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after)),
+      arrangementEdited: edited && arrangementOf(before) !== arrangementOf(after)
     }
     for (const listener of [...listeners]) listener(change)
   }
@@ -149,15 +152,15 @@ export const useViewStore = defineStore('view', () => {
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
     const planned = run(list)
     const leaving = leavingOf(retainedLayoutOf(frameNow()), retainedLayoutOf(planned))
-    if (how.ask === false || !guards.hasUnsaved(leaving)) {
-      commit(planned)
+    const accept = (target: Frame): true => {
+      commit(target, how.ask !== false)
       if (list.some(({ type }) => type === 'restore')) restorations.value += 1
-      return Promise.resolve(true)
+      return true
     }
-    return guards.confirm(leaving).then((allowed) => {
-      if (allowed) return navigate(list as readonly NavigationStep[], { ask: false })
-      return false
-    })
+    if (how.ask === false || !guards.hasUnsaved(leaving)) {
+      return Promise.resolve(accept(planned))
+    }
+    return guards.confirm(leaving).then((allowed) => allowed && accept(run(list)))
   }
 
   /** Meldet einen Zuhörer an, der nach jedem Wechsel läuft; zurück kommt die Abmeldung. */
