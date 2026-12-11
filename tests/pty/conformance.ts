@@ -345,28 +345,56 @@ async function checkTerminal(seen: Observed, want: Expectation, whole: string | 
   checkStartedMatchesExit(seen)
 }
 
+/** Das Hauptprogramm, sobald es läuft: Das Aufräumen braucht es auch, wenn danach etwas scheitert. */
+interface Started {
+  main?: Observed
+}
+
 async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
   const session = driver.open()
-  let main: Observed | undefined
+  const started: Started = {}
   try {
-    const [cols, rows] = test.size ?? DEFAULT_SIZE
-    const tree = test.tree ?? 'session'
-    main = observe(session.spawn(test.program, cols, rows, tree))
-    const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows, tree))
-    const run: Run = { session, main, all: other ? [main, other] : [main] }
-    for (const step of test.steps ?? []) await playStep(run, step)
-    await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
-    await sleep(SETTLE_MS)
-    await checkTerminal(main, test.expect, printed(test.program, session.workDir))
-    await checkTree(session, main, test.expect)
-    if (other && test.alongside)
-      await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
+    await playCase(session, test, started)
   } finally {
-    // Was den Fall überlebt hat, endet hier hart.
-    const survivor = main && survivorOf(main)
-    if (survivor !== undefined) session.processes?.reap(survivor)
-    session.cleanup()
+    endCase(session, started.main)
   }
+}
+
+/** Startet das Programm des Falls und, mit `alongside`, ein zweites daneben. */
+function spawnCase(session: ConformanceSession, test: ConformanceCase, started: Started) {
+  const [cols, rows] = test.size ?? DEFAULT_SIZE
+  const tree = test.tree ?? 'session'
+  const main = observe(session.spawn(test.program, cols, rows, tree))
+  started.main = main
+  const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows, tree))
+  return { main, other }
+}
+
+async function playCase(session: ConformanceSession, test: ConformanceCase, started: Started): Promise<void> {
+  const { main, other } = spawnCase(session, test, started)
+  const run: Run = { session, main, all: other ? [main, other] : [main] }
+  for (const step of test.steps ?? []) await playStep(run, step)
+  await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
+  await sleep(SETTLE_MS)
+  await checkTerminal(main, test.expect, printed(test.program, session.workDir))
+  await checkTree(session, main, test.expect)
+  await checkAlongside(session, test, other)
+}
+
+async function checkAlongside(
+  session: ConformanceSession,
+  test: ConformanceCase,
+  other: Observed | undefined
+): Promise<void> {
+  if (other && test.alongside)
+    await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
+}
+
+/** Was den Fall überlebt hat, endet hier hart. */
+function endCase(session: ConformanceSession, main: Observed | undefined): void {
+  const survivor = main && survivorOf(main)
+  if (survivor !== undefined) session.processes?.reap(survivor)
+  session.cleanup()
 }
 
 /**

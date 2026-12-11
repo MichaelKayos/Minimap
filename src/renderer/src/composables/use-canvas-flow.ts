@@ -5,14 +5,15 @@ import { onScopeDispose, provide } from 'vue'
 export function useCanvasFlow(id: string): VueFlowInstance {
   const flow = setupVueFlow({ id })
   const measure = flow.updateNodeDimensions
-  const pending = new Map<string, Parameters<typeof measure>[0][number]>()
+  type Update = Parameters<typeof measure>[0][number]
+  const pending = new Map<string, Update>()
   let frame: number | undefined
+  /** Eine erzwungene Messung bleibt erzwungen, auch wenn im selben Frame eine gewöhnliche folgt. */
+  const merged = (previous: Update | undefined, update: Update): Update =>
+    previous?.forceUpdate ? { ...update, forceUpdate: true } : update
 
   const updateNodeDimensions: typeof measure = (updates) => {
-    for (const update of updates) {
-      const previous = pending.get(update.id)
-      pending.set(update.id, previous?.forceUpdate ? { ...update, forceUpdate: true } : update)
-    }
+    for (const update of updates) pending.set(update.id, merged(pending.get(update.id), update))
     if (frame !== undefined) return
     frame = requestAnimationFrame(() => {
       frame = undefined

@@ -14,7 +14,9 @@ import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from '../../workflow/assign-features'
+import AssignFeatureChoice from './AssignFeatureChoice.vue'
 import './choice-list.css'
+import DialogCancelButton from './DialogCancelButton.vue'
 import { visibleFeatures } from '../../workflow/feature-list'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -145,15 +147,13 @@ async function save(): Promise<void> {
             :aria-label="group.title"
           >
             <p class="choice-group">{{ group.title }} ({{ group.features.length }})</p>
-            <label v-for="feature in rows.get(group.epic)" :key="feature.id" class="choice line">
-              <input
-                type="checkbox"
-                :checked="checked.has(feature.id)"
-                @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)"
-              />
-              <span class="choice-title">{{ feature.title }}</span>
-              <span class="choice-sub">{{ feature.id }}/</span>
-            </label>
+            <AssignFeatureChoice
+              v-for="feature in rows.get(group.epic)"
+              :key="feature.id"
+              :feature="feature"
+              :checked="checked.has(feature.id)"
+              @check="check(group, feature.id, $event)"
+            />
           </div>
           <details
             v-else
@@ -169,15 +169,13 @@ async function save(): Promise<void> {
               {{ words.inEpic(group.title) }} ({{ group.features.length }})
               <span class="switch-note">· {{ words.switchHint }}</span>
             </summary>
-            <label v-for="feature in rows.get(group.epic)" :key="feature.id" class="choice line">
-              <input
-                type="checkbox"
-                :checked="checked.has(feature.id)"
-                @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)"
-              />
-              <span class="choice-title">{{ feature.title }}</span>
-              <span class="choice-sub">{{ feature.id }}/</span>
-            </label>
+            <AssignFeatureChoice
+              v-for="feature in rows.get(group.epic)"
+              :key="feature.id"
+              :feature="feature"
+              :checked="checked.has(feature.id)"
+              @check="check(group, feature.id, $event)"
+            />
           </details>
         </template>
         <p v-if="!shown" class="choice-empty">{{ words.noMatch }}</p>
@@ -190,9 +188,7 @@ async function save(): Promise<void> {
     <p v-else class="choice-empty">{{ words.none }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
-        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
-      </button>
+      <DialogCancelButton :shortcut="keys.cancel" :disabled="busy" @click="emit('close')" />
       <button type="submit" class="button primary" :disabled="busy || !checked.size">
         {{ busy ? words.busy : words.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>

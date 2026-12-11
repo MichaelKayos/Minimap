@@ -508,13 +508,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Ändert das vorab Getippte: ohne `sessionId` das der neuen Session ohne ID. */
   function changeTyped(sessionId: SessionId | undefined, change: (typed: string) => string): void {
-    if (sessionId === undefined) {
-      const state = newSession.value
-      if (!state || state.failure) return
-      const typed = change(state.build.typed)
-      if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
-      return
-    }
+    if (sessionId === undefined) changeNewTyped(change)
+    else changeBuildTyped(sessionId, change)
+  }
+
+  function changeNewTyped(change: (typed: string) => string): void {
+    const state = newSession.value
+    if (!state || state.failure) return
+    const typed = change(state.build.typed)
+    if (typed !== state.build.typed) newSession.value = { ...state, build: { ...state.build, typed } }
+  }
+
+  function changeBuildTyped(sessionId: SessionId, change: (typed: string) => string): void {
     const build = builds.get(sessionId)
     if (!build || build.failure !== undefined) return
     const typed = change(build.typed)

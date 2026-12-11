@@ -14,6 +14,7 @@ import { useViewStore } from '../../stores/view'
 import { formatTime, formatWhen } from '../../util/format'
 import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
+import OverviewTableHead from './OverviewTableHead.vue'
 import SubagentList from './SubagentList.vue'
 
 const props = defineProps<{ tiles: RasterTile[] }>()
@@ -59,15 +60,7 @@ const rows = computed(() =>
       <caption class="visually-hidden">
         {{ words.allSessions }}
       </caption>
-      <thead>
-        <tr>
-          <th scope="col">{{ words.name }}</th>
-          <th scope="col" class="state">{{ words.status }}</th>
-          <th scope="col" class="context">{{ words.context }}</th>
-          <th scope="col" class="activity">{{ words.activity }}</th>
-          <th scope="col" class="actions"><span class="visually-hidden">{{ words.actions }}</span></th>
-        </tr>
-      </thead>
+      <OverviewTableHead activity />
       <tbody v-if="rows.length">
         <tr
           v-for="(row, index) in rows"

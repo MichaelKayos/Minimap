@@ -18,13 +18,12 @@ const t = useMessages()
 const board = useWorkflowStateStore()
 const field = useTemplateRef('field')
 
-const { query, highlighted, invalid, listOpen, hits, open, close, escape, pick, move, enter, focus, blur, settle } =
-  useCombobox(
-    (words) => linkRows(board.features, board.tickets, words),
-    (row) => (link.value = row.link),
-    field,
-    useTemplateRef('options')
-  )
+const { query, highlighted, listOpen, hits, close, pick, settle, fieldBinding } = useCombobox(
+  (words) => linkRows(board.features, board.tickets, words),
+  (row) => (link.value = row.link),
+  field,
+  useTemplateRef('options')
+)
 
 const label = computed(() => linkLabel(link.value, board.features, board.tickets))
 const placeholder = computed(() =>
@@ -37,13 +36,10 @@ const listState = computed(() => {
     return { controls: 'link-hits', noMatch: t.value.workflow.links.noMatch(query.value?.trim() ?? '') }
   return { controls: 'link-hits', activeDescendant: `link-hit-${highlighted.value}` }
 })
+const binding = fieldBinding(() => listState.value)
 const canClear = computed(() => !!link.value && query.value === undefined)
 
 const selected = (index: number): boolean => index === highlighted.value
-
-function onEnter(event: KeyboardEvent): void {
-  if (!event.isComposing) enter()
-}
 
 function clear(): void {
   link.value = undefined
@@ -58,26 +54,10 @@ defineExpose({ settle })
   <div class="search">
     <input
       ref="field"
+      v-bind="binding"
       :value="fieldText(query, label)"
-      type="text"
-      role="combobox"
       :aria-label="t.sessionDialogs.newSession.link"
-      :aria-expanded="listOpen"
-      :aria-controls="listState.controls"
-      :aria-activedescendant="listState.activeDescendant"
-      :aria-invalid="invalid"
-      aria-autocomplete="list"
-      autocomplete="off"
-      spellcheck="false"
       :placeholder="placeholder"
-      @input="query = ($event.target as HTMLInputElement).value"
-      @focus="focus"
-      @click="open"
-      @blur="blur"
-      @keydown.down.prevent="move(1)"
-      @keydown.up.prevent="move(-1)"
-      @keydown.enter.exact.prevent="onEnter"
-      @keydown.esc="escape"
     />
     <button
       v-if="canClear"
@@ -89,7 +69,7 @@ defineExpose({ settle })
       <AppIcon name="close" />
     </button>
     <!-- Ohne „prevent“ nähme der Klick dem Feld den Fokus, und die Liste ginge zu. -->
-    <div v-if="listOpen" class="results" @mousedown.prevent>
+    <div v-if="listOpen" class="combobox-results" @mousedown.prevent>
       <ul id="link-hits" role="listbox" :aria-label="t.sessionDialogs.newSession.linkHits">
         <template v-for="(row, index) in hits" :key="row.key">
           <li v-if="row.group" role="presentation" class="group">{{ row.group }}</li>
@@ -135,25 +115,9 @@ input {
   transform: translateY(-50%);
 }
 
-/* Über den Feldern darunter. */
-.results {
-  position: absolute;
-  z-index: 1;
-  top: 100%;
-  right: 0;
-  left: 0;
+/* Mehr Platz als in der Ordnersuche: Features und Tickets mit Status. */
+.combobox-results {
   max-height: min(260px, 40vh);
-  margin-top: 4px;
-  overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-}
-
-ul {
-  margin: 0;
-  padding: 4px;
-  list-style: none;
 }
 
 li[role='option'] {

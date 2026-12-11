@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import type { PendingLink } from '../../../shared/contract/workflow'
 import { columnOf } from '../../../shared/workflow/board'
-import type { ManualStatus, Ticket, TicketChange } from '../../../shared/workflow/model'
+import type { Feature, ManualStatus, Ticket, TicketChange } from '../../../shared/workflow/model'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText, fileProblemMessage } from '../errors/readable-error'
@@ -229,15 +229,17 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   async function featureLinkWritten(id: string, sessionId: SessionId): Promise<boolean> {
     const result = await api.workflow.linkFeatureSession({ feature: id, sessionId }).catch(() => undefined)
     if (result?.kind !== 'saved') return false
-    // Sofort im Baum, bis der Wächter `spec.md` neu gelesen hat.
-    const current = state.snapshot
-    if (current) {
-      const features = current.features.map((one) =>
-        one.id === id && !one.sessions.includes(sessionId) ? { ...one, sessions: [...one.sessions, sessionId] } : one
-      )
-      state.snapshot = { ...current, features }
-    }
+    patchFeature(id, (one) =>
+      one.sessions.includes(sessionId) ? one : { ...one, sessions: [...one.sessions, sessionId] }
+    )
     return true
+  }
+
+  /** Sofort im Baum, bis der Wächter `spec.md` neu gelesen hat: das Feature `id` mit `change` im Stand des Boards. */
+  function patchFeature(id: string, change: (feature: Feature) => Feature): void {
+    const current = state.snapshot
+    if (!current) return
+    state.snapshot = { ...current, features: current.features.map((one) => (one.id === id ? change(one) : one)) }
   }
 
   /** Was sich das Fenster über eine gescheiterte Verknüpfung merkt. */
@@ -307,13 +309,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
       .unlinkFeatureSession({ feature: owner.feature, sessionIds: ids })
       .catch(() => undefined)
     if (result?.kind !== 'saved') return false
-    const current = state.snapshot
-    if (current) {
-      const features = current.features.map((one) =>
-        one.id === owner.feature ? { ...one, sessions: one.sessions.filter((id) => !ids.includes(id)) } : one
-      )
-      state.snapshot = { ...current, features }
-    }
+    patchFeature(owner.feature, (one) => ({ ...one, sessions: one.sessions.filter((id) => !ids.includes(id)) }))
     return true
   }
 

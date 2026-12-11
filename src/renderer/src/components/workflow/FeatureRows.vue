@@ -20,6 +20,7 @@ import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import AppIcon from '../ui/AppIcon.vue'
+import './row-more.css'
 import ContextMenu from '../ui/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
 import FeatureRow from './FeatureRow.vue'
@@ -217,26 +218,8 @@ function closeMenu(restoreFocus: boolean): void {
 }
 
 .row-more {
-  position: absolute;
   top: 50%;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
   transform: translateY(-50%);
-}
-
-.row-more:hover,
-.row-more.open {
-  color: var(--text);
-  background: var(--selected);
 }
 
 /* Auf dem ⋯-Knopf gehört die Zeile dazu, wie beim Zeigen auf die Zeile selbst. */
