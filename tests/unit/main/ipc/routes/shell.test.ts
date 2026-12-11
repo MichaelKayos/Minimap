@@ -4,10 +4,12 @@ import type { Page } from '@src/main/ports/page'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { routeShell } from '@src/main/ipc/routes/shell'
-import type { Terminals } from '@src/main/terminal'
+import { createTerminals, type Terminals } from '@src/main/terminal'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import type { EntryKind, Resolved } from '@src/main/ports/environment-files'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/page'
+import { fakePtyPort } from '@tests/fakes/pty'
 
 const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], env: {}, name: 'pwsh' }
 const environment = { name: 'Nordlicht', path: absolutePath('D:\\nordlicht') } as OpenEnvironment
@@ -77,6 +79,52 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChec
 }
 
 const page = { id: 7, isDestroyed: () => false } as Page
+
+it.each(['Fristablauf', 'Ende mit Code 0'])('öffnet nach %s aus einer alten Liste keine neue Shell', async (how) => {
+  vi.useFakeTimers()
+  const owner = fakePage(7)
+  const ptys = fakePtyPort()
+  const scopes = createWindowScopes(vi.fn())
+  const terminals = createTerminals({
+    platform: { claudeTerminal: () => ({ ...command, startMarker: null }) },
+    pty: ptys.port,
+    log: { info: vi.fn() },
+    scopeOf: scopes.scopeOf
+  })
+  const route = routeHarness<Page>((router) =>
+    routeShell(router, {
+      platform: { shellTerminal: () => command },
+      terminals,
+      registry: { environmentOf: () => environment },
+      files,
+      scopeOf: scopes.scopeOf
+    })
+  )
+  try {
+    const size = { cols: 80, rows: 24 }
+    await route.call(shell.open, { shellId: 'alt', size }, owner)
+    const process = ptys.last()
+    process.start()
+    scopes.endScopeOf(owner, 'reload')
+    await vi.advanceTimersByTimeAsync(59_000)
+    const [kept] = await route.call(shell.kept, undefined, owner)
+    expect(kept?.shellId).toBe('alt')
+    if (how === 'Fristablauf') await vi.advanceTimersByTimeAsync(2_000)
+    else process.exit({ code: 0 })
+
+    expect(await route.call(shell.open, { shellId: kept!.shellId, size, retained: true }, owner)).toEqual({
+      ok: false,
+      reason: 'cancelled'
+    })
+    expect(ptys.spawned).toEqual([process])
+    expect(await route.call(shell.open, { shellId: 'neu', size }, owner)).toMatchObject({ ok: true })
+    expect(ptys.spawned).toHaveLength(2)
+  } finally {
+    scopes.dispose()
+    for (const pty of ptys.spawned) pty.exit({ killed: true })
+    vi.useRealTimers()
+  }
+})
 
 it('öffnet die Shell im Wurzelordner der Umgebung des Fensters und nennt Shell und Ordner (terminal/42)', async () => {
   const { route, terminals } = harness(() => environment)
@@ -299,7 +347,7 @@ it('eine Shell, die schon läuft, prüft ihren Ordner nicht noch einmal: Er kann
   terminals.shellsOf.mockReturnValueOnce([{ shellId: '7', shell: 'pwsh', folder: 'D:\\nordlicht\\weg', ended: false }])
   terminals.openShell.mockReturnValueOnce({ shell: 'pwsh', folder: 'D:\\nordlicht\\weg' })
   const size = { cols: 80, rows: 24 }
-  expect(await route.call(shell.open, { shellId: '7', size, folder: 'weg' }, page)).toEqual({
+  expect(await route.call(shell.open, { shellId: '7', size, folder: 'weg', retained: true }, page)).toEqual({
     ok: true,
     shell: 'pwsh',
     folder: 'D:\\nordlicht\\weg'

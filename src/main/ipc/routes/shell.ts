@@ -103,7 +103,7 @@ export function routeShell(
   const pending = new WindowPart<ReturnType<typeof shellOpenings>>()
   return router.area(shell, {
     /** Im Wurzelordner der Umgebung des Fensters oder in einem ihrer Ordner; ohne Umgebung keine Shell. */
-    open: async ({ shellId, size, folder, connection }, sender): Promise<ShellOpened> => {
+    open: async ({ shellId, size, folder, connection, retained }, sender): Promise<ShellOpened> => {
       const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
       if (!environment) return NO_ENVIRONMENT
       const scope = scopeOf(sender)
@@ -120,6 +120,7 @@ export function routeShell(
 
       // Eine Shell, die schon läuft (etwa nach dem Neuladen, terminal/48), bleibt mit ihrem Ordner; nur eine neue prüft ihn.
       if (terminals.shellsOf(sender).some((kept) => kept.shellId === shellId)) return spawn(environment.path)
+      if (retained) return CANCELLED
 
       return pending.of(scope, shellOpenings).open(shellId, connection, async (isCurrent) => {
         const current = (): boolean => isCurrent() && scope.alive && !sender.isDestroyed()

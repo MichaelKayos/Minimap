@@ -8,6 +8,7 @@ import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import ShellTerminal from '@src/renderer/src/components/terminal/ShellTerminal.vue'
 import { xterm } from './xterm.testutil'
+import type { ShellOpened } from '@src/shared/terminal'
 
 vi.mock('@xterm/xterm', async () => ({ Terminal: (await import('./xterm.testutil')).FakeTerminal }))
 vi.mock('@xterm/addon-fit', () => ({
@@ -213,7 +214,7 @@ describe('ShellTerminal (terminal/42)', () => {
 
   describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     /** Eine Shell, die das Neuladen überstand; `open` schickt vor der Antwort ihren Puffer, wie der Hauptprozess. */
-    async function mountKept(replay: string, wait?: Promise<void>) {
+    async function mountKept(replay: string, wait?: Promise<void>, result: ShellOpened = opened) {
       const pinia = createPinia()
       setActivePinia(pinia)
       const api = useFakeApi(
@@ -222,8 +223,8 @@ describe('ShellTerminal (terminal/42)', () => {
             kept: () => Promise.resolve([{ shellId: '1', shell: 'pwsh', folder: 'C:\\arbeit\\projekt', ended: false }]),
             open: async () => {
               await wait
-              api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: replay })
-              return opened
+              if (result.ok) api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: replay })
+              return result
             }
           }
         })
@@ -239,6 +240,18 @@ describe('ShellTerminal (terminal/42)', () => {
       await flushPromises()
       return mounted
     }
+
+    it('fragt nur nach der gehaltenen Shell; fehlt sie, zeigt die Kachel den Verbindungsverlust', async () => {
+      const { wrapper, api } = await mountKept('', undefined, { ok: false, reason: 'cancelled' })
+      expect(api.shell.open).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        size: { cols: 80, rows: 24 },
+        connection: expect.any(String),
+        retained: true
+      })
+      expect(useShellsStore().byId('1')).toMatchObject({ state: 'ended', end: { kind: 'lost' } })
+      wrapper.unmount()
+    })
 
     it('was xterm.js auf Anfragen im Puffer antwortet, geht nicht an die Shell; nach dem Puffer wieder alles', async () => {
       const { wrapper, api } = await mountKept('PS C:\\arbeit> \x1b[c\x1b]11;?\x07')
