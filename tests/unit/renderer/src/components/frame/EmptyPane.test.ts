@@ -75,6 +75,23 @@ describe('EmptyPane (app-rahmen/38)', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('button.close-pane').exists()).toBe(false)
   })
+
+  it('sperrt das Feld im Menü, ersetzt das ✕ durch das Schloss und entsperrt es per Klick', async () => {
+    const { wrapper, mainView } = mountEmpty()
+    await wrapper.get('button.pane-more').trigger('click')
+    const lock = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Feld sperren')
+    expect(lock).toBeDefined()
+    await lock!.trigger('click')
+    expect(wrapper.find('button.close-pane').exists()).toBe(false)
+    const unlock = wrapper.get('button.unlock-pane')
+    expect(unlock.attributes('aria-label')).toBe('Feld entsperren')
+    await mainView.navigate({ type: 'close-pane', pane: 'p2' })
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2'])
+    await unlock.trigger('click')
+    await wrapper.get('button.close-pane').trigger('click')
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1'])
+    wrapper.unmount()
+  })
 })
 
 describe('die Kopfzeile als Griff zum Verschieben (app-rahmen/40)', () => {

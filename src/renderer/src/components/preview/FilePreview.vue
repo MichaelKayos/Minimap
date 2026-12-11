@@ -45,6 +45,7 @@ import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
 import MaximizeButton from '../frame/MaximizeButton.vue'
+import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
@@ -351,21 +352,11 @@ onBeforeUnmount(() => {
           :title="t.files.preview.more"
           :aria-label="t.files.preview.more"
           aria-haspopup="menu"
-          @click="entryMenu.showEntryMenu(path, fileMention(path), false)"
+          @click="entryMenu.showEntryMenu(path, fileMention(path), false, { pane })"
         >
           <AppIcon name="more" />
         </button>
-        <button
-          v-if="split"
-          type="button"
-          class="button quiet square close"
-          data-closes-pane
-          :title="t.files.preview.closePane"
-          :aria-label="t.files.preview.closePane"
-          @click="leave('close')"
-        >
-          <AppIcon name="close" />
-        </button>
+        <PaneCloseButton :pane="pane" :show-close="!!split" class="quiet square close" @close="leave('close')" />
       </div>
     </header>
     <p v-if="truncated" class="banner notice-banner">

@@ -242,6 +242,7 @@ type EpicMenuCommandId = keyof typeof epicMenuCommands
 
 /** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
 export interface PaneMenuState {
+  locked?: boolean
   /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
   inPane: boolean
   /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
@@ -301,11 +302,18 @@ export const paneMenuCommands = {
   'pane-close': {
     title: (m) => m.environment.pane.close,
     visible: (s) => s.inPane && (s.closable || s.shell),
+    enabled: (s) => !s.locked,
+    section: 'close'
+  },
+  'pane-lock': {
+    title: (m, s) => (s.locked ? m.environment.pane.unlock : m.environment.pane.lock),
+    visible: inPane,
     section: 'close'
   },
   'pane-close-shell': {
     title: (m) => m.environment.shellClose.close,
     visible: (s) => s.inPane && s.shell,
+    enabled: (s) => !s.locked,
     section: 'stop',
     danger: true
   },
@@ -377,6 +385,7 @@ type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {
+  locked?: boolean
   /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
   ended: boolean
 }
@@ -385,7 +394,7 @@ interface ShellMenuState {
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
   'shell-rename': { title: (m) => m.environment.shell.rename },
-  'shell-close': { title: (m) => m.environment.shellClose.close }
+  'shell-close': { title: (m) => m.environment.shellClose.close, enabled: (s) => !s.locked }
 } as const satisfies Group<string, ShellMenuState>
 
 type ShellMenuCommandId = keyof typeof shellMenuCommands

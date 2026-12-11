@@ -112,6 +112,7 @@ function reopenShell(id: string, index: number): void {
                 class="icon-button"
                 :aria-label="words.terminalAction(t.environment.shellClose.close, title)"
                 :title="t.environment.shellClose.close"
+                :disabled="shells.isLocked(shell.id)"
                 @click="closeShell(shell.id, index)"
               >
                 <AppIcon name="close" />

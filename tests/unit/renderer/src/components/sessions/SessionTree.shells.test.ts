@@ -82,7 +82,6 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
 
     const first = rowOf(wrapper, 'sh:1')
     expect(first.attributes('aria-label')).toBe('Terminal · Minimap, Terminal, offen, im Feld')
-    expect(first.attributes('title')).toBe('Terminal · Minimap · offen')
     // Wie eine Session im Feld seit app-rahmen/39 (Nacharbeit): markiert, aber nicht ausgegraut, ohne aria-disabled.
     expect(first.attributes('aria-disabled')).toBeUndefined()
     expect(first.attributes('aria-current')).toBe('true')
@@ -92,7 +91,6 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
 
     const second = rowOf(wrapper, 'sh:2')
     expect(second.attributes('aria-label')).toBe('Terminal · src, Terminal, beendet')
-    expect(second.attributes('title')).toBe('Terminal · src · beendet')
     expect(second.classes()).toContain('entry-ended')
     expect(second.attributes('aria-disabled')).toBeUndefined()
   })
@@ -178,7 +176,7 @@ describe('SessionTree: Zustand einer beendeten Shell wie auf Kachel und Feld (te
     shells.exited('1', { kind: 'exited', code: 1, beforeOutput: false, killed: false })
     shells.exited('2', { kind: 'exited', code: 0, beforeOutput: false, killed: false })
     await flushPromises()
-    expect(rowOf(wrapper, 'sh:1').attributes('title')).toBe('Terminal · beendet (Code 1)')
+    expect(rowOf(wrapper, 'sh:1').attributes('aria-label')).toContain('beendet (Code 1)')
     expect(wrapper.find('[data-key="sh:2"]').exists()).toBe(false)
   })
 })

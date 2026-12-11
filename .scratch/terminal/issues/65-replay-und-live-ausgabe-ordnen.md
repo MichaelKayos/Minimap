@@ -1,0 +1,25 @@
+# 65: Replay und Live-Ausgabe beim Reload ordnen
+
+**What to build:** Der bestehende Shell-Reload soll gepufferte Ausgabe und neue Ausgabe innerhalb der gleichen Verbindung eindeutig und geordnet weitergeben.
+
+**Type:** task
+
+**Blocked by:** 64
+
+**Status:** needs-triage
+
+Priorität P1. [Bestätigter Plan](../../terminal/research/terminal-session-p1-bedienung.md).
+
+## Entwurf
+
+Replay und Live-Beginn im bestehenden Shell-Vertrag als Daten markieren, einschließlich leerem Puffer. Im Main die Reihenfolge auch bei synchronem Resize-Output und Exit nachweisen. Renderer verarbeitet die Wiedergabe als solche und bindet Rückrufe an die passende Verbindung. Puffer und 60-Sekunden-Vertrag aus `terminal/48` bleiben maßgeblich.
+
+## Abnahmekriterien
+
+- [ ] Fake-PTY mit synchronem Resize-Output und Exit belegt den Puffer vor der Live-Ausgabe und dem Ende. Leerer und abgeschnittener Puffer sind abgedeckt.
+- [ ] Eine vollständig wiedergegebene Terminalabfrage sendet keine Eingabe an die Shell. Die erste echte Live-Abfrage kann genau einmal beantwortet werden.
+- [ ] Reload nach 59 s bzw. nach Ablauf bei 61 s mit steuerbarer Uhr prüfen. Gleiche Prozessidentität und bestehende Anzeige gelten beim rechtzeitigen Reload. Kein neuer Text für gekürzte Historie.
+
+## Comments
+
+- 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.

@@ -24,6 +24,9 @@ const folder = v.pipe(v.string(), v.minLength(1), v.maxLength(1000))
 /** Grenze für Listen und Objekte je Ordner, auch für die Eingabe über den Vertrag. */
 const MAX_ENTRIES = 10_000
 
+/** So viele zugeklappte Zeilen des Session-Baums merkt sich eine Umgebung; ältere fallen weg. */
+export const SESSION_TREE_COLLAPSED_MAX = 300
+
 const listOf = <S extends v.GenericSchema>(entry: S) => v.pipe(v.array(entry), v.maxLength(MAX_ENTRIES))
 const perFolder = <S extends v.GenericSchema>(entry: S) => v.pipe(v.record(folder, entry), v.maxEntries(MAX_ENTRIES))
 
@@ -47,6 +50,14 @@ export const SETTINGS = {
   /** Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49). */
   backlogCollapsed: v.optional(
     perFolder(v.pipe(v.array(v.picklist(BACKLOG_SECTIONS)), v.maxLength(BACKLOG_SECTIONS.length))),
+    () => ({})
+  ),
+  /**
+   * Die zugeklappten Zeilen des Session-Baums je Umgebung, als Schlüssel der Zeile
+   * (`f:…`, `t:…`, `s:…`). Höchstens `SESSION_TREE_COLLAPSED_MAX`, die jüngsten zuletzt.
+   */
+  sessionTreeCollapsed: v.optional(
+    perFolder(v.pipe(v.array(v.pipe(v.string(), v.maxLength(2000))), v.maxLength(SESSION_TREE_COLLAPSED_MAX))),
     () => ({})
   ),
   /** Board: „Nur offene“. */

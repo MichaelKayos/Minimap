@@ -52,8 +52,9 @@ defineExpose({
       <span>{{ t.start.overviewFailed }}</span>
       <button type="button" class="button quiet" @click="$emit('retry')">{{ t.start.retry }}</button>
     </p>
-    <LoadingNotice v-if="busy" class="visually-hidden" :label="t.start.opening" />
   </div>
+  <!-- Neben dem Kasten, nicht darin: Nur für Vorleser, die Liste darf dabei nicht rutschen. -->
+  <LoadingNotice v-if="busy" class="visually-hidden" :label="t.start.opening" />
 </template>
 
 <style scoped>

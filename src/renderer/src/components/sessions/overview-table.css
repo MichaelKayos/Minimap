@@ -153,15 +153,8 @@ button.row-title:hover {
 }
 
 .status-word.failed {
+  --status-color: var(--red);
   color: var(--red);
-}
-
-.status-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 .row-actions,
@@ -215,11 +208,5 @@ td.actions {
   }
   .has-ended-terminal .actions {
     width: 6.25rem;
-  }
-}
-
-@media (forced-colors: active) {
-  .status-dot {
-    border: 1px solid CanvasText;
   }
 }

@@ -1664,6 +1664,30 @@ nordlicht(({ openProject }) => {
       await expect(fields()).toHaveCount(2)
     })
 
+    test('sperrt ein Dateifeld im Menü und entsperrt es mit dem Schloss', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await goTo('splitRight')
+      await expect(fields()).toHaveCount(2)
+      const file = find('.file-preview')
+      await host.contextMenu.capture()
+      try {
+        await find('button.more', file).click()
+        await waitUntil(() => host.contextMenu.captured())
+        await chooseInEntryMenu('Feld sperren')
+      } finally {
+        await restoreMenus()
+      }
+      const unlock = find('button.unlock-pane', file)
+      await expect(unlock).toHaveAttribute('aria-label', 'Feld entsperren')
+      await expect(find('button.close-pane', file)).not.toBeAttached()
+      await goTo('closePane')
+      await expect(fields()).toHaveCount(2)
+      await unlock.click()
+      await find('button.close-pane', file).click()
+      await expect(fields()).toHaveCount(1)
+    })
+
     test('Esc schließt nie ein Feld: Es führt ohne Rückfrage zurück ins Raster, die Anordnung bleibt', async () => {
       await openProject()
       await fileRow('README.md').click()

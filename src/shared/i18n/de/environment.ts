@@ -235,6 +235,8 @@ export const environment = {
     starting: 'Neue Session startet …',
     startFailed: 'Die neue Session ließ sich nicht starten.',
     close: 'Feld schließen',
+    lock: 'Feld sperren',
+    unlock: 'Feld entsperren',
     more: 'Weitere Aktionen',
     menu: 'Aktionen des Feldes',
     rename: 'Umbenennen …',

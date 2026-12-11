@@ -1,0 +1,2346 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimap · Anordnungen</title>
+<style>
+/* src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* src/renderer/src/styles/fields.css */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* src/renderer/src/styles/dialogs.css */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+
+/* Rahmen und Feldkopf aus prototype/felder/clickdummy.html (TitleBar, SessionHeader, SplitDivider). */
+.title-bar { display: flex; flex: none; height: var(--title-bar-height); color: var(--muted); background: var(--sidebar); user-select: none; }
+.bar-button { display: inline-grid; flex: none; place-items: center; width: 32px; height: 30px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.bar-button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.fhead { flex: 0 0 62px; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 0 6px 0 12px; overflow: hidden; background: var(--sidebar); border-bottom: 1px solid var(--line); container-type: inline-size; }
+.field.active > .fhead { background: var(--accent-bg); box-shadow: inset 0 2px var(--accent); }
+.field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.fhead .ftitle-row { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.fhead .ftitle-row svg { flex: none; width: 15px; height: 15px; }
+.fhead .ftitle { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fhead .facts { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 3px 0 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.fhead .fpath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--text-s) var(--mono); }
+.fhead .acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex: none; }
+.fhead .acts > .pane-tool { min-height: 29px; width: 29px; padding: 0; }
+.fhead .acts .pane-mode { min-height: 25px; padding: 2px 6px; font-size: var(--text-s); }
+.pane-mode[aria-pressed='true'] { background: var(--hover); border-color: var(--line-strong); }
+.pane-modes { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+@container (max-width: 330px) {
+  .fhead .acts [data-action='beside'], .fhead .acts [data-action='zoom'], .fhead .pane-modes { display: none; }
+  .fhead .ftitle-row { font-size: var(--text-m); }
+}
+
+/* Anordnungsumschalter, Vorlagen und Zustände dieses Clickdummys. */
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-rows: 40px minmax(0, 1fr) 29px; overflow: hidden; color: var(--text); background: var(--base); font: var(--text-m)/1.45 var(--sans); }
+button, input, textarea { font: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg { flex: none; vertical-align: middle; }
+[hidden] { display: none !important; }
+.grow { flex: 1; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar { align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 700; font-size: var(--text-l); }
+.brand-icon { display: grid; place-items: center; width: 23px; height: 23px; border-radius: var(--radius-s); color: var(--accent); background: var(--logo-ground); }
+.folder-name { display: flex; align-items: center; gap: 7px; padding-left: 12px; border-left: 1px solid var(--line); }
+.app { position: relative; min-height: 0; display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+.app.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
+.app.sidebar-hidden aside { display: none; }
+aside { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--line); background: var(--sidebar); }
+/* SidePanel.vue, SidebarSearch.vue und SidebarViews.vue. */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.sidebar-tools { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 12px 12px; }
+.sidebar-search { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; min-height: 35px; padding: 0 8px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); text-align: left; }
+.sidebar-search:is(:hover, :focus-within) { border-color: var(--line-hover); }
+.sidebar-search input { flex: 1; min-width: 0; min-height: 0; padding: 0; border-radius: 0; color: var(--text); background: transparent; border: 0; outline: none; font: inherit; }
+.sidebar-search input::placeholder { color: var(--muted); }
+.sidebar-search span { flex: 1; }
+.sidebar-search kbd { color: var(--muted); border: 1px solid var(--line-strong); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--sans); padding: 0 4px; }
+.sidebar-search[data-action] { cursor: pointer; }
+.side-views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 8px 8px; }
+.view-line { display: flex; align-items: center; gap: 2px; padding-inline-end: 4px; border-radius: var(--radius-s); }
+.view-line:hover, .view-line:has([aria-expanded='true']) { background: var(--hover); }
+.view-line:has(> .view-row[aria-current='page']) { background: var(--selected); }
+.view-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; text-align: left; cursor: pointer; }
+.view-row .count { color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.view-line .icon-button { width: 26px; height: 26px; }
+.side-tab { display: flex; flex-direction: column; min-height: 0; }
+.side-scroll { overflow: auto; padding: 0 8px 12px; }
+.side-section + .side-section { margin-top: 8px; }
+.side-group { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 6px; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-s); text-align: left; cursor: pointer; }
+.side-group:hover { color: var(--text); background: var(--hover); }
+.side-group[aria-expanded='false'] svg { transform: rotate(-90deg); }
+.side-section .side-item { padding-inline-start: 17px; }
+.worktree-count { margin: 0; padding: 0 12px 8px; color: var(--muted); }
+.sidebar-scrim { display: none; }
+.side-item { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; width: 100%; min-height: 32px; border: 0; border-radius: var(--radius-s); padding: 6px; text-align: left; background: transparent; color: var(--text); cursor: pointer; }
+.side-item:hover, .side-item[data-open="true"] { background: var(--hover); }
+.side-item > svg { margin-top: 1px; color: var(--muted); }
+.side-value { display: grid; gap: 2px; min-width: 0; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-s); }
+.status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ''; }
+.status.needs { color: var(--amber); }
+.status.running { color: var(--blue); }
+.status.ready { color: var(--green); }
+.status.ended { color: var(--muted); }
+.workspace { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; }
+.layout-split { display: inline-flex; }
+.layout-split .layout-main { border-start-end-radius: 0; border-end-end-radius: 0; }
+.layout-split .layout-options { width: 34px; padding-inline: 0; border-inline-start: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+.layout-split .layout-options[aria-expanded="true"] { color: var(--accent); background: var(--accent-bg); }
+.status-bar { display: flex; align-items: center; gap: 7px; padding: 0 13px; border-top: 1px solid var(--line); background: var(--sidebar); color: var(--muted); font-size: var(--text-s); }
+.centre { position: relative; min-height: 0; min-width: 0; overflow: auto; }
+.pane-grid { position: relative; height: 100%; min-height: var(--min-h); min-width: var(--min-w); }
+.field { display: flex; position: relative; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border: 1px solid var(--line); background: var(--inset); }
+.field.drag-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fhead .handle[draggable='true'] { cursor: grab; }
+.fhead .handle[draggable='true']:active { cursor: grabbing; }
+.drop-preview { position: fixed; z-index: 3; box-sizing: border-box; pointer-events: none; background: var(--accent-bg); border: 2px solid var(--line-accent); opacity: .8; }
+.drag-source-dialog { opacity: 0; pointer-events: none; }
+.fhead .handle { min-width: 0; flex: 1; }
+.fhead .facts { min-height: 17px; }
+.pane-body { flex: 1; min-height: 0; overflow: auto; }
+.pane-body:has(.pane-empty) { container-type: size; }
+.term { margin: 0; padding: 14px 15px; font: var(--text-s)/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .dim { color: var(--muted); }
+.term .cursor { display: inline-block; vertical-align: text-bottom; width: 7px; height: 13px; background: var(--muted); }
+.file-edit { display: block; resize: none; height: 100%; width: 100%; padding: 15px 16px; border: 0; border-radius: 0; background: transparent; color: var(--text); font: var(--text-s)/1.7 var(--mono); }
+.file-edit:focus { outline: none; }
+.field:has(.file-edit:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.file-render { max-width: 72ch; padding: 15px 20px; font-size: var(--text-base); }
+.file-render h3 { margin: 0 0 12px; font-size: var(--text-l); }
+.file-render h4 { margin: 14px 0 6px; font-size: var(--text-base); }
+.file-render p { margin: 0 0 5px; }
+.file-render .file-list { padding-inline-start: 9px; }
+.item-detail { height: 100%; }
+.item-detail .field { height: 100%; }
+.pane-empty { display: grid; place-content: center; justify-items: center; gap: 10px; box-sizing: border-box; height: 100%; min-height: 84px; padding: 8px; text-align: center; }
+.pane-empty > svg { color: var(--muted); }
+.pane-empty .empty-detail { color: var(--muted); font-size: var(--text-s); }
+.open-pane { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.open-pane .button { padding: 4px 8px; min-height: 29px; font-size: var(--text-s); }
+@container (max-height: 135px) {
+  .pane-empty { gap: 4px; padding: 4px; }
+  .pane-empty > svg { display: none; }
+  .open-pane { gap: 4px; }
+  .open-pane .button { min-height: 26px; padding: 3px 6px; }
+}
+.divider { position: relative; z-index: 1; padding: 0; border: 0; background: transparent; touch-action: none; }
+/* Die Trefferfläche liegt auf der gemeinsamen Kante. Sie beansprucht keinen Platz im Raster. */
+.divider.col { width: 8px; justify-self: center; cursor: col-resize; }
+.divider.row { height: 8px; align-self: center; cursor: row-resize; }
+.divider:is(:hover, :focus-visible, .resizing)::before { position: absolute; background: var(--line-accent); content: ''; pointer-events: none; }
+.divider.col::before { inset: 0 3px; }
+.divider.row::before { inset: 3px 0; }
+.mini { position: relative; display: inline-block; flex: none; width: 40px; height: 29px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--base); color: var(--line-accent); }
+.mini span { position: absolute; border: 1px solid var(--line-strong); border-radius: calc(var(--radius-s) / 2); }
+.mini .filled { background: var(--line-strong); }
+.mini .selected { border-color: currentColor; background: var(--selected); }
+.current .mini { width: 23px; height: 17px; }
+.popover { position: fixed; inset: auto; margin: 0; overflow: hidden; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-l); background: var(--sidebar); color: var(--text); }
+#layout-picker:popover-open { display: flex; flex-direction: column; width: min(390px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); }
+.search-line { padding: 10px; border-bottom: 1px solid var(--line); }
+.search { width: 100%; min-height: 34px; padding: 6px 9px; border: 1px solid var(--field-line); border-radius: var(--radius-m); background: var(--inset); color: var(--text); }
+.search::placeholder { color: var(--muted); }
+.switch-list { min-height: 0; max-height: min(58vh, 480px); overflow: auto; padding: 5px 6px 7px; scroll-padding-top: 28px; }
+.group-label { position: sticky; top: 0; z-index: 1; padding: 7px 7px 3px; margin: 0; font-size: var(--text-s); font-weight: 650; color: var(--muted); background: var(--sidebar); }
+.switch-row { display: flex; align-items: center; gap: 3px; border-radius: var(--radius-m); }
+.switch-row.current-row { background: var(--accent-bg); }
+.choose-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: var(--radius-m); background: transparent; padding: 6px 7px; color: var(--text); cursor: pointer; }
+.choose-row:hover, .choose-row:focus-visible { background: var(--hover); }
+.choice-info { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.choice-info strong { font-weight: 650; }
+.choose-row:focus-visible .choice-info strong { white-space: normal; overflow-wrap: anywhere; }
+.choice-info small, .choice-meta { font-size: var(--text-s); color: var(--muted); }
+.current-indicator { color: var(--accent); }
+.picker-foot { flex-shrink: 0; padding: 5px 6px; border-top: 1px solid var(--line); }
+.search-line { flex-shrink: 0; }
+.workspace-status { min-width: 0; color: var(--muted); }
+.picker-foot .action-row, .action-row { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px; min-height: 32px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.action-row:hover { background: var(--hover); }
+.action-row:disabled { opacity: .48; cursor: default; }
+.action-row.danger-text { color: var(--red); }
+#context-menu { min-width: 200px; max-height: calc(100dvh - 16px); overflow: auto; padding: 5px; }
+.modal-dialog { width: min(495px, calc(100vw - 24px)); }
+.modal-dialog .body { padding: 14px 16px; display: grid; gap: 12px; }
+.modal-dialog label { display: grid; gap: 5px; }
+.modal-dialog .shape-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(99px, 1fr)); gap: 6px; }
+.shape-option { display: grid; justify-items: center; gap: 6px; min-height: 74px; padding: 7px; min-width: 0; white-space: normal; }
+.shape-option[aria-pressed="true"], .shape-option[aria-checked="true"] { border-color: var(--line-accent); background: var(--accent-bg); }
+.shape-option .mini { width: 53px; height: 34px; }
+.apply-preview { display: flex; align-items: center; gap: 10px; }
+.apply-preview .mini { width: 60px; height: 42px; }
+.apply-option { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 3px 8px; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+.apply-option small { grid-column: 2; color: var(--muted); font-size: var(--text-s); }
+.apply-option:has(input:checked) { border-color: var(--line-accent); }
+.apply-option:has(input:disabled) > span { color: var(--muted); }
+.apply-option:has(input:disabled) small { color: var(--text); }
+.modal-dialog label.apply-option { display: grid; }
+.capacity-summary { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.capacity-summary .mini { width: 52px; height: 36px; }
+.capacity-summary-text { display: grid; min-width: 0; gap: 1px; }
+.capacity-summary small, .capacity-option small, .capacity-request { color: var(--muted); font-size: var(--text-s); }
+.capacity-request { margin: 0; overflow-wrap: anywhere; }
+.capacity-options { display: grid; gap: 6px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.modal-dialog .capacity-option { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.capacity-option input { margin-top: 3px; }
+.capacity-option span { display: grid; }
+.capacity-option:has(input:checked) { border-color: var(--line-accent); background: var(--accent-bg); }
+.capacity-slot { min-width: 0; }
+.capacity-slot select { width: 100%; }
+.pick-results { max-height: 310px; overflow: auto; }
+.pick-results .choose-row { width: 100%; }
+.dialog-empty { color: var(--muted); margin: 5px 7px; }
+.prototype-panel { position: fixed; z-index: 3; right: 10px; top: 49px; width: min(345px, calc(100vw - 20px)); max-height: calc(100vh - 90px); overflow: auto; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); background: var(--sidebar); }
+.prototype-panel header { display: flex; align-items: center; gap: 8px; }
+.prototype-panel h2 { margin: 0 0 8px; font-size: var(--text-l); }
+.prototype-panel p { margin: 8px 4px; color: var(--muted); }
+.prototype-panel ol { padding-left: 24px; color: var(--muted); overflow-wrap: anywhere; }
+.overview { padding: 17px min(4vw, 40px); }
+.overview-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.overview h1 { font-size: var(--text-display); margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 15px; }
+.tile { display: grid; text-align: left; gap: 6px; min-height: 145px; align-content: start; padding: 13px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--sidebar); color: var(--text); cursor: pointer; }
+.tile:hover { border-color: var(--line-hover); }
+.tile strong { font-size: var(--text-l); }
+.tile pre { margin: 4px 0 0; white-space: pre-wrap; color: var(--muted); font: var(--text-s)/1.6 var(--mono); }
+.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.pane-grid > .field, .pane-grid > .split { height: 100%; }
+.pane-grid.zoomed { min-width: 240px; min-height: 160px; overflow: hidden; }
+.pane-grid.zoomed .field:not(.zoom-target), .pane-grid.zoomed .divider { visibility: hidden; }
+.pane-grid.zoomed .split-part { pointer-events: none; }
+.pane-grid.zoomed .zoom-target { position: absolute; inset: 0; pointer-events: auto; }
+.split { display: grid; min-width: 0; min-height: 0; }
+.split-x { grid-template-columns: minmax(var(--before-min), clamp(var(--before-min), var(--ratio), calc(100% - var(--after-min)))) 0 minmax(var(--after-min), 1fr); }
+.split-y { grid-template-rows: minmax(var(--before-min), clamp(var(--before-min), var(--ratio), calc(100% - var(--after-min)))) 0 minmax(var(--after-min), 1fr); }
+.split-part { min-width: 0; min-height: 0; display: grid; isolation: isolate; }
+@media (max-width: 850px) {
+  .app { grid-template-columns: 190px minmax(0, 1fr); }
+  .switch [role='tab'] { padding-inline: 5px; }
+  .panel-head { padding-inline: 8px; }
+}
+@media (max-width: 740px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .app:not(.sidebar-forced) aside { display: none; }
+  .app.sidebar-forced aside { position: absolute; z-index: 4; inset: 0 auto 0 0; width: 252px; }
+  .app.sidebar-forced .sidebar-scrim { display: block; position: absolute; z-index: 3; inset: 0; background: var(--backdrop); border: 0; }
+}
+</style>
+</head>
+<body>
+<header class="title-bar" id="titlebar"></header>
+<div id="app" class="app">
+  <aside id="sidebar" aria-label="Seitenleiste"></aside>
+  <button class="sidebar-scrim" type="button" aria-label="Seitenleiste schließen" data-action="sidebar"></button>
+  <main class="workspace" aria-label="Hauptbereich">
+    <div id="centre" class="centre"></div>
+  </main>
+</div>
+<footer class="status-bar" id="statusbar"></footer>
+<div id="announce" class="sr" role="status" aria-live="polite"></div>
+<div id="drop-preview" class="drop-preview" aria-hidden="true" hidden></div>
+<div class="popover" id="layout-picker" popover="auto" role="dialog" aria-label="Anordnungen"></div>
+<div class="popover" id="context-menu" popover="manual" role="menu" aria-label="Weitere Aktionen"></div>
+<dialog class="modal-dialog" id="dialog" aria-labelledby="dialog-heading"></dialog>
+<section class="prototype-panel" id="prototype-panel" aria-label="Prototyp" hidden></section>
+<script>
+'use strict'
+const $ = (selector, root = document) => root.querySelector(selector)
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)]
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char])
+const marks = {
+  panes: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16m0-8h9"/>',
+  beside: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>',
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  folder: '<path d="M3 7V5h7l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+  collapse: '<rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10M7 14h6"/>',
+  terminal: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
+  file: '<path d="M6 3h8l4 4v14H6zm8 0v5h4M9 12h6m-6 4h6"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  back: '<path d="m11 5-7 7 7 7m-7-7h16"/>',
+  grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4"/>',
+  save: '<path d="M5 3h12l4 4v14H3V3zm2 0v6h10V3M7 21v-8h10v8"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10m12-9c0 6-12 1-12 9"/>',
+  expand: '<path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/>',
+  restore: '<path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/>'
+}
+const icon = (name, size = 16) => '<svg aria-hidden="true" width="' + size + '" height="' + size +
+  '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">' + marks[name] + '</svg>'
+const attr = (id) => ' data-id="' + esc(id) + '"'
+const btn = (label, action, graphic, attrs = '', classes = 'button') =>
+  '<button type="button" class="' + classes + '" data-action="' + action + '" ' + attrs + '>' +
+  (graphic ? icon(graphic) : '') + esc(label) + '</button>'
+const ibtn = (label, action, graphic, attrs = '') =>
+  btn('', action, graphic, 'aria-label="' + esc(label) + '" title="' + esc(label) + '" ' + attrs, 'icon-button')
+const split = (axis, left, right, ratio = 50) => ({ axis, children: [left, right], ratio })
+const shapes = [
+  { title: 'Ein Feld', tree: 0 },
+  { title: 'Nebeneinander', tree: split('x', 0, 1) },
+  { title: 'Übereinander', tree: split('y', 0, 1) },
+  { title: 'Groß links', tree: split('x', 0, split('y', 1, 2), 58) },
+  { title: 'Vier Felder', tree: split('x', split('y', 0, 1), split('y', 2, 3)) }
+]
+const leaves = (tree) => typeof tree === 'number' ? [tree] : tree.children.flatMap(leaves)
+const clone = (value) => structuredClone(value)
+const spec = '# Feste Anordnungsvorlagen\n\nEine Vorlage legt die Aufteilung und Anzahl der Felder fest.\nEine gespeicherte Ansicht merkt sich die konkrete Belegung.\n\n## Durchlauf\n\n- Vorlage mit drei Feldern öffnen\n- Session, Datei und Terminal wählen\n- Anordnung als Ansicht speichern\n- Zwischen Review und Umsetzung wechseln'
+const samples = [
+  { id: 'review', type: 'session', title: 'Anordnungen prüfen', status: 'needs', path: 'App · App-Rahmen', text: '● Die beiden Einstiege sind im Entwurf.\n\n  Als Vorlage speichern → freie Plätze\n  Als Ansicht speichern → aktuelle Belegung\n\n  Soll die Review-Ansicht so geöffnet werden?\n\n  1. Mit Inhalt\n  2. Leer beginnen' },
+  { id: 'build', type: 'session', title: 'Feldnavigation umsetzen', status: 'running', path: 'App · App-Rahmen', text: '● Prüfe die Reihenfolge der Felder.\n\n  src/renderer/src/frame/layout.ts\n  tests/unit/renderer/src/frame/layout.test.ts\n\n  24 Tests bestanden' },
+  { id: 'polish', type: 'session', title: 'Teiler und Fokus prüfen', status: 'ready', path: 'CLI · App-Rahmen', text: '● Die Teiler sind per Tastatur erreichbar.\n\n  Bereit für die nächste Prüfung.' },
+  { id: 'terminal', type: 'terminal', title: 'PowerShell', path: 'Minimap', text: 'PS C:\\Projects\\Minimap> npm run test:watch\n\n  ✓ layout.test.ts\n  ✓ layout-memory.test.ts\n\n  Waiting for file changes…' },
+  { id: 'spec', type: 'file', title: 'gespeicherte-anordnungen.md', path: '.scratch/app-rahmen/specs', text: spec },
+  { id: 'readme', type: 'file', title: 'README.md', path: 'Minimap', text: '# Minimap\n\nSessions, Dateien und Workflow-Tickets\nfür einen Ordner in einem Fenster.\n\n## Entwicklung\n\nnpm install\nnpm run dev' },
+  { id: 'layout', type: 'file', title: 'layout.ts', path: 'src/renderer/src/frame', text: 'export interface Layout {\n  root: LayoutNode\n  active: PaneId\n}\n\nexport function panes(layout: Layout): Pane[] {\n  return leaves(layout.root)\n}' }
+]
+const words = { needs: 'braucht dich', running: 'läuft', ready: 'frei', ended: 'beendet' }
+const empty = () => ({ id: 'current', name: 'Aktuelle Anordnung', tree: 0, items: [null], fixed: false, focus: 0 })
+function initial() {
+  const hash = new URLSearchParams(location.hash.slice(1))
+  const model = {
+    templates: [{ id: 'three', name: 'Review · 3 Felder', tree: clone(shapes[3].tree) },
+      { id: 'two', name: 'Nebeneinander', tree: clone(shapes[1].tree) }],
+    folders: {
+      minimap: { current: 'review-view', views: {
+        current: { ...empty(), tree: clone(shapes[1].tree), items: ['build', 'layout'] },
+        'review-view': { id: 'review-view', name: 'Review', tree: clone(shapes[3].tree), items: ['review', 'spec', null], fixed: true, focus: 0 },
+        'build-view': { id: 'build-view', name: 'Umsetzung', tree: clone(shapes[1].tree), items: ['build', 'terminal'], fixed: false, focus: 1 }
+      } },
+      nordlicht: { current: 'current', views: { current: empty() } }
+    },
+    data: clone(samples), drafts: {}, fileModes: {}, mentions: {}, log: [], serial: 0, zoom: null, detail: null, prompt: null, drag: null,
+    panel: hash.has('panel'), stress: hash.has('stress'), sidebar: null,
+    folder: hash.has('fresh') ? 'nordlicht' : 'minimap',
+    sideTab: 'sessions', sideQuery: '', collapsed: [], features: false,
+    featureList: [{ name: 'App-Rahmen', focus: 'Feste Anordnungsvorlagen' }, { name: 'Sessions', focus: 'Session-Baum' }],
+    overview: !['review', 'empty', 'capacity', 'beside-capacity', 'full', 'dirty', 'guard', 'missing'].some((key) => hash.has(key))
+  }
+  const review = model.folders.minimap.views['review-view']
+  if (hash.has('empty')) {
+    const workspace = model.folders.minimap
+    workspace.views.draft = { ...clone(review), id: 'draft', name: 'Review · 3 Felder', items: [null, null, null],
+      originalTree: JSON.stringify(review.tree) }
+    workspace.current = 'draft'
+  }
+  if (hash.has('capacity') || hash.has('beside-capacity') || hash.has('full')) review.items[2] = 'terminal'
+  if (hash.has('dirty')) {
+    model.drafts.spec = spec + '\n- Entwurf für den nächsten Durchlauf'
+    model.fileModes.spec = true
+  }
+  if (hash.has('missing')) model.data.find((item) => item.id === 'spec').unavailable = true
+  return model
+}
+let state = initial()
+const folder = () => state.folders[state.folder]
+const view = () => folder().views[folder().current]
+const item = (id) => state.data.find((entry) => entry.id === id)
+const preset = (id) => state.templates.find((entry) => entry.id === id)
+const available = (id) => Boolean(item(id) && !item(id).unavailable)
+const occupied = (layout = view()) => leaves(layout.tree).map((id) => layout.items[id]).filter(available)
+const fieldName = (id) => 'Feld ' + (id + 1)
+const count = (tree) => leaves(tree).length + (leaves(tree).length === 1 ? ' Feld' : ' Felder')
+const folderName = () => state.folder === 'minimap' ? 'Minimap' : 'Nordlicht'
+const kindIcon = (entry) => !entry ? 'panes' : entry.type === 'file' ? 'file' : 'terminal'
+const status = (entry) => entry?.status ? '<span class="status ' + entry.status + '">' + words[entry.status] + '</span>' : ''
+const nextId = (kind) => kind + '-' + ++state.serial
+const picker = $('#layout-picker')
+const menu = $('#context-menu')
+const dialog = $('#dialog')
+const isOpen = (popover) => popover.matches(':popover-open')
+const layoutAnchor = () => {
+  const control = $('#switcher') || $('#workspace-switcher')
+  return control?.getClientRects().length ? control : $('[data-action="sidebar"]', $('#titlebar'))
+}
+const pickerOrigin = () => state.pickerOrigin?.isConnected ? state.pickerOrigin : layoutAnchor()
+const cloneTree = (entry) => clone(entry.tree)
+function log(message, file) {
+  if (file) state.log.unshift(file + ' · ' + message)
+  $('#announce').textContent = message
+  renderPanel()
+}
+function remember(message) { log(message, 'layouts.json / ' + folderName() + ' / ' + view().name) }
+function stressData() {
+  const library = state.folders.minimap.views
+  for (const id of Object.keys(library)) if (id.startsWith('stress-')) delete library[id]
+  state.templates = state.templates.filter((entry) => !entry.id.startsWith('stress-'))
+  if (!folder().views[folder().current]) folder().current = 'current'
+  if (!state.stress) return
+  const names = ['Überprüfung der Darstellung und Fokusreihenfolge bei sehr schmalen Feldern', 'Session-Baum', 'Canvas · Prüfung', 'Dateien', 'Abnahme Windows', 'Abnahme macOS', 'Integration', 'Entwurf', 'Nächste Schritte', 'Session-Start', 'Tastatur', 'Politur']
+  names.forEach((name, index) => {
+    const id = 'stress-' + index
+    const tree = clone(shapes[index % shapes.length].tree)
+    library[id] = { id, name, tree, items: leaves(tree).map(() => null), fixed: index % 2 === 0, focus: 0 }
+    if (index % 2 === 0) state.templates.push({ id, name: name + ' · Vorlage', tree: clone(tree) })
+  })
+}
+function rectangles(tree, x = 0, y = 0, w = 100, h = 100) {
+  if (typeof tree === 'number') return [{ id: tree, x, y, w, h }]
+  const fraction = tree.ratio / 100
+  return tree.axis === 'x'
+    ? [...rectangles(tree.children[0], x, y, w * fraction, h), ...rectangles(tree.children[1], x + w * fraction, y, w * (1 - fraction), h)]
+    : [...rectangles(tree.children[0], x, y, w, h * fraction), ...rectangles(tree.children[1], x, y + h * fraction, w, h * (1 - fraction))]
+}
+function mini(entry, fill = false) {
+  return '<span class="mini" aria-hidden="true">' + rectangles(entry.tree).map((r) =>
+    '<span class="' + (fill && available(entry.items?.[r.id]) ? (entry.focus === r.id ? 'selected' : 'filled') : '') +
+    '" style="left:calc(' + r.x + '% + 1px);top:calc(' + r.y + '% + 1px);width:calc(' + r.w + '% - 2px);height:calc(' + r.h + '% - 2px)"></span>').join('') + '</span>'
+}
+function renderPanel() {
+  const panel = $('#prototype-panel')
+  panel.hidden = !state.panel
+  if (!state.panel) return
+  panel.innerHTML = '<header><h2>Prototyp</h2><span class="grow"></span>' +
+    ibtn('Prototyp schließen', 'prototype', 'close') + '</header><p>Beispieldaten und simulierte Schreibvorgänge</p>' +
+    btn(state.stress ? 'Kleine Bibliothek' : 'Viele Ansichten', 'stress', 'grid') + ' ' +
+    btn('Datei fehlt', 'missing', 'file') + ' ' + btn('Neustart simulieren', 'restart', 'terminal') + ' ' +
+    btn('Zurücksetzen', 'reset', 'back') + '<ol>' +
+    state.log.slice(0, 12).map((line) => '<li>' + esc(line) + '</li>').join('') + '</ol>'
+}
+function sidebar() {
+  const tabs = { sessions: 'Sessions', explorer: 'Explorer', worktrees: 'Worktrees' }
+  const selected = state.sideTab
+  const key = state.folder
+  const views = '<nav class="side-views" aria-label="Ansichten">' +
+    sideView('Workspace', 'resume-layout', !state.overview && !state.detail, leaves(view().tree).length, 'switcher', 'Workspace wechseln',
+      'id="workspace-switcher" aria-expanded="false" aria-haspopup="dialog" aria-controls="layout-picker"') +
+    sideView('Alle Sessions', 'overview', state.overview && !state.features, state.data.filter((entry) => entry.type === 'session').length, 'new-sidebar-session', 'Neue Session mit Optionen …') +
+    sideView('Feature Backlog', 'features', state.overview && state.features, state.featureList.length, 'new-sidebar-feature', 'Neues Feature …') + '</nav>'
+  const collapse = ibtn('Alle zuklappen', 'collapse-side', 'collapse')
+  let contents
+  if (selected === 'sessions') {
+    contents = '<div class="sidebar-tools"><label class="sidebar-search">' + icon('search', 15) +
+      '<input id="side-query" type="search" aria-label="Session suchen" placeholder="Session suchen" autocomplete="off" value="' +
+      esc(state.sideQuery) + '">' + (state.sideQuery ? '' : '<kbd>Strg+F</kbd>') + '</label>' + collapse + '</div>' +
+      views + '<div class="side-scroll" id="sidebar-results">' + sessionGroups() + '</div>'
+  } else if (selected === 'explorer') {
+    contents = '<div class="sidebar-tools"><button class="sidebar-search" type="button" data-action="search-files">' + icon('search', 15) +
+      '<span class="ell">Datei suchen</span><kbd>Strg+P</kbd></button>' + collapse + '</div><div class="side-scroll">' +
+      sideGroup(key, folderName(), 'folder', state.data.filter((entry) => entry.type === 'file' && !entry.unavailable)) + '</div>'
+  } else {
+    contents = '<p class="worktree-count">1 Worktree</p><div class="side-scroll">' +
+      sideGroup('main-worktree', 'Hauptordner', 'folder', state.data.filter((entry) => entry.id === 'review')) +
+      sideGroup('layout-worktree', 'feature/pane-layouts', 'branch', state.data.filter((entry) => entry.id === 'build')) + '</div>'
+  }
+  $('#sidebar').innerHTML = '<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">' +
+    Object.entries(tabs).map(([id, name]) => '<button type="button" role="tab" id="sidebar-tab-' + id +
+      '" aria-controls="sidebar-tab-panel" aria-selected="' + (id === selected) + '" tabindex="' + (id === selected ? 0 : -1) +
+      '" data-action="side-tab"' + attr(id) + '>' + esc(name) + '</button>').join('') +
+    '</div></div><div class="side-tab" id="sidebar-tab-panel" role="tabpanel" aria-labelledby="sidebar-tab-' + selected + '">' + contents + '</div>'
+}
+function sideView(name, action, selected, total, addAction, addLabel, addAttrs = '') {
+  return '<div class="view-line"><button class="view-row" type="button" data-action="' + action + '"' +
+    (selected ? ' aria-current="page"' : '') + '><span class="grow ell">' + name + '</span><span class="count">' + total +
+    '</span></button>' + ibtn(addLabel, addAction, 'plus', addAttrs) + '</div>'
+}
+function sideGroup(id, name, graphic, items) {
+  if (!items.length) return ''
+  const open = !state.collapsed.includes(id)
+  return '<section class="side-section"><button class="side-group" type="button" aria-expanded="' + open +
+    '" data-action="side-group"' + attr(id) + '>' + icon('chevron', 13) + (graphic ? icon(graphic, 14) : '') +
+    '<span class="ell">' + esc(name) + '</span></button>' + (open ? items.map((entry) =>
+    '<button class="side-item" draggable="true" data-resource="' + entry.id + '" data-action="resource"' + attr(entry.id) +
+    ' data-open="' + occupied().includes(entry.id) + '">' + icon(kindIcon(entry)) +
+    '<span class="side-value"><span class="ell">' + esc(entry.title) + '</span>' +
+    status(entry) + '</span></button>').join('') : '') + '</section>'
+}
+function sessionGroups() {
+  const query = state.sideQuery.trim().toLowerCase()
+  const found = state.data.filter((entry) => !entry.unavailable && entry.title.toLowerCase().includes(query))
+  return sideGroup('sessions', 'Ohne Ticket', '', found.filter((entry) => entry.type === 'session')) +
+    sideGroup('terminals', 'Terminals', '', found.filter((entry) => entry.type === 'terminal')) ||
+    '<p class="dialog-empty">Keine Treffer</p>'
+}
+const hasFileModes = (entry) => entry?.type === 'file' && entry.title.endsWith('.md')
+function renderMarkdown(value) {
+  return value.split('\n').filter(Boolean).map((line) => {
+    if (line.startsWith('## ')) return '<h4>' + esc(line.slice(3)) + '</h4>'
+    if (line.startsWith('# ')) return '<h3>' + esc(line.slice(2)) + '</h3>'
+    if (line.startsWith('- ')) return '<p class="file-list">• ' + esc(line.slice(2)) + '</p>'
+    return '<p>' + esc(line) + '</p>'
+  }).join('')
+}
+function paneAction(label, action, graphic, id, options = '', quiet = true) {
+  return btn('', action, graphic, attr(id) + ' aria-label="' + esc(label) + '" title="' + esc(label) + '" ' + options,
+    quiet ? 'button quiet pane-tool' : 'button pane-tool')
+}
+function paneActions(id, entry) {
+  const detail = id === 'detail'
+  const isSplit = !detail && leaves(view().tree).length > 1
+  const zoomed = state.zoom === id
+  const file = entry?.type === 'file'
+  const modes = hasFileModes(entry) ? '<div class="pane-modes" role="group" aria-label="Dateiansicht">' +
+    btn('Gerendert', 'file-mode', '', attr(id) + ' data-kind="rendered" aria-pressed="' + !state.fileModes[entry.id] + '"', 'button pane-mode') +
+    btn('Quelltext', 'file-mode', '', attr(id) + ' data-kind="source" aria-pressed="' + Boolean(state.fileModes[entry.id]) + '"', 'button pane-mode') + '</div>' : ''
+  return modes +
+    (entry?.status === 'ended' ? btn('Fortsetzen', 'resume-session', '', attr(id)) : '') +
+    (entry ? paneAction('Daneben', 'beside', 'beside', id, 'aria-haspopup="dialog"') : '') +
+    (isSplit ? paneAction(zoomed ? 'Anordnung wiederherstellen' : 'Vergrößern', 'zoom', zoomed ? 'restore' : 'expand', id) : '') +
+    paneAction(file ? 'Weitere Aktionen für die Datei' : 'Weitere Aktionen', 'pane-menu', 'dots', id, 'aria-haspopup="menu"', !file) +
+    (isSplit || entry?.type === 'terminal'
+      ? paneAction(!detail && view().fixed && entry ? 'Platz leeren' : 'Feld schließen', 'close-pane', 'close', id, 'data-closes-pane', file)
+      : '')
+}
+function pane(id) {
+  const detail = id === 'detail'
+  const binding = item(detail ? state.detail.id : view().items[id])
+  const shown = binding?.unavailable ? undefined : binding
+  let content
+  if (!shown) {
+    content = '<div class="pane-empty">' + icon('panes', 22) +
+      (binding ? '<span class="empty-detail">' + esc(binding.title) + ' · nicht verfügbar</span>' : '') +
+      '<div class="open-pane">' +
+      ['session:Session wählen', 'terminal:Terminal wählen', 'file:Datei wählen'].map((option) => {
+        const [type, label] = option.split(':')
+        return btn(label, 'choose', '', attr(id) + ' data-kind="' + type + '"')
+      }).join('') + '</div><div class="open-pane">' +
+      btn('Neue Session', 'create-pane-item', 'plus', attr(id) + ' data-kind="session"') +
+      btn('Neues Terminal', 'create-pane-item', 'plus', attr(id) + ' data-kind="terminal"') +
+      '</div></div>'
+  } else if (shown.type === 'file') {
+    const text = state.drafts[shown.id] ?? shown.text
+    content = hasFileModes(shown) && !state.fileModes[shown.id]
+      ? '<article class="file-render" tabindex="0" aria-label="Gerenderte Datei · ' + esc(shown.title) + '">' + renderMarkdown(text) + '</article>'
+      : '<textarea class="file-edit" aria-label="Datei bearbeiten · ' + esc(shown.title) + '" data-edit="' + shown.id +
+        '" spellcheck="false">' + esc(text) + '</textarea>'
+  } else {
+    content = '<pre class="term" tabindex="0" aria-label="' + esc(shown.title) + '">' + esc(shown.text) +
+      '\n\n<span class="dim">' + (shown.type === 'session' ? '&gt; ' : 'PS&gt; ') + esc(state.mentions[shown.id] || '') +
+      '</span><span class="cursor" aria-hidden="true"></span></pre>'
+  }
+  return '<section class="field' + (!detail && view().focus === id ? ' active' : '') + '" data-pane="' + id + '" aria-labelledby="pane-' + id + '">' +
+    '<header class="fhead"><div class="handle"' + (detail || view().fixed ? '' : ' draggable="true" data-drag-pane="' + id + '"') +
+    '><h2 class="ftitle-row" id="pane-' + id + '">' + icon(kindIcon(shown)) +
+    '<span class="ftitle">' + esc(shown?.title || fieldName(id)) + '</span></h2><p class="facts">' +
+    (shown ? status(shown) + '<span class="fpath">' + esc(shown.path) + '</span>' : '') +
+    '<span data-dirty="' + (shown?.id || '') + '">' + (shown && Object.hasOwn(state.drafts, shown.id) ? 'ungespeichert' : '') +
+    '</span></p></div><div class="acts">' + paneActions(id, shown) + '</div></header>' +
+    '<div class="pane-body">' + content + '</div></section>'
+}
+function minimum(tree, axis) {
+  if (typeof tree === 'number') return axis === 'x' ? 240 : 160
+  const parts = tree.children.map((child) => minimum(child, axis))
+  return tree.axis === axis ? parts[0] + parts[1] : Math.max(...parts)
+}
+function branch(tree, path = '') {
+  if (typeof tree === 'number') return pane(tree)
+  const style = '--before-min:' + minimum(tree.children[0], tree.axis) + 'px;--after-min:' +
+    minimum(tree.children[1], tree.axis) + 'px;--ratio:' + tree.ratio + '%'
+  return '<div class="split split-' + tree.axis + '" style="' + style + '"><div class="split-part">' +
+    branch(tree.children[0], path + '0') + '</div><div class="divider ' + (tree.axis === 'x' ? 'col' : 'row') +
+    '" tabindex="0" role="separator" aria-label="' + (tree.axis === 'x' ? 'Spaltengröße' : 'Zeilengröße') +
+    '" aria-orientation="' + (tree.axis === 'x' ? 'vertical' : 'horizontal') + '" aria-valuenow="' +
+    Math.round(tree.ratio) + '" aria-valuemin="0" aria-valuemax="100" data-divider="' + path +
+    '"></div><div class="split-part">' + branch(tree.children[1], path + '1') + '</div></div>'
+}
+function overview() {
+  if (state.features) return '<section class="overview"><header class="overview-head"><h1>Feature Backlog</h1></header>' +
+    '<div class="tiles">' + state.featureList.map((feature) => '<article class="tile"><strong>' + esc(feature.name) +
+      '</strong><span>' + esc(feature.focus) + '</span></article>').join('') + '</div></section>'
+  return '<section class="overview"><header class="overview-head"><h1>Sessions</h1><span class="grow"></span>' +
+    '<div class="layout-split" role="group" aria-label="Workspace">' +
+    '<button class="button current layout-main" type="button" data-action="resume-layout" aria-label="Workspace öffnen">' +
+    mini(view(), true) + 'Workspace</button>' +
+    '<button class="button layout-options" id="switcher" type="button" data-action="switcher" aria-label="Workspace-Menü öffnen" aria-expanded="false" aria-haspopup="dialog" aria-controls="layout-picker">' +
+    icon('chevron', 14) + '</button></div></header><div class="tiles">' +
+    state.data.filter((entry) => entry.type === 'session').map((entry) =>
+      '<button class="tile" data-action="resource"' + attr(entry.id) + '><strong>' + esc(entry.title) + '</strong>' +
+      status(entry) + '<pre>' + esc(entry.text.split('\n').slice(0, 3).join('\n')) + '</pre></button>').join('') + '</div></section>'
+}
+function draw() {
+  const layout = view()
+  $('#titlebar').innerHTML = ibtn('Seitenleiste umschalten', 'sidebar', 'sidebar', 'aria-controls="sidebar"') +
+    '<span class="brand"><span class="brand-icon">' + icon('panes', 14) + '</span>Minimap</span>' +
+    btn(folderName(), 'folder', 'folder', 'aria-label="Ordner wechseln · ' + folderName() + '"', 'button quiet folder-name') +
+    '<span class="grow"></span>' + btn('Prototyp', 'prototype', '', 'aria-controls="prototype-panel"', 'button quiet')
+  $('#app').classList.toggle('sidebar-hidden', state.sidebar === false)
+  $('#app').classList.toggle('sidebar-forced', state.sidebar === true)
+  $('.workspace').dataset.view = layout.name
+  $('#statusbar').innerHTML = icon('folder', 13) + '<span>/Projekte/' + folderName() + '</span><span class="grow"></span>' +
+    '<span class="workspace-status ell" title="' + esc(layout.name) + '">' + esc(layout.name) + (layout.fixed ? ' · Fest' : '') + '</span>' +
+    icon('branch', 13) + '<span>' + (state.folder === 'minimap' ? 'feature/pane-layouts' : 'main') + '</span>'
+  sidebar()
+  renderPanel()
+  renderSurface()
+  syncSidebarVisibility()
+}
+function syncSidebarVisibility() {
+  const narrow = innerWidth <= 740
+  const shown = narrow ? state.sidebar === true : state.sidebar !== false
+  $('[data-action="sidebar"]', $('#titlebar'))?.setAttribute('aria-expanded', String(shown))
+  $('.workspace').inert = narrow && shown
+}
+function renderSurface() {
+  const layout = view()
+  const tree = layout.tree
+  $('#centre').innerHTML = state.detail ? '<div class="item-detail" role="group" aria-label="Detailansicht">' + pane('detail') + '</div>' :
+    state.overview ? overview() : '<div class="pane-grid" style="--min-w:' +
+    minimum(tree, 'x') + 'px;--min-h:' + minimum(tree, 'y') + 'px">' + branch(tree) + '</div>'
+  syncZoomSurface()
+  syncDividers()
+}
+function syncZoomSurface() {
+  const grid = $('.pane-grid')
+  if (!grid) return
+  grid.classList.toggle('zoomed', state.zoom !== null)
+  $$('[data-pane]', grid).forEach((field) => {
+    const zoomed = Number(field.dataset.pane) === state.zoom
+    field.classList.toggle('zoom-target', zoomed)
+    field.inert = state.zoom !== null && !zoomed
+    const control = $('[data-action="zoom"]', field)
+    if (!control) return
+    const label = zoomed ? 'Anordnung wiederherstellen' : 'Vergrößern'
+    control.title = label
+    control.setAttribute('aria-label', label)
+    control.innerHTML = icon(zoomed ? 'restore' : 'expand')
+  })
+}
+function focusPane(id, move = false) {
+  if (!Number.isInteger(id) && id !== 'detail') return
+  if (id !== 'detail') {
+    view().focus = id
+    $$('.field').forEach((node) => node.classList.toggle('active', Number(node.dataset.pane) === id))
+  }
+  const field = $('[data-pane="' + id + '"]')
+  if (!field || !move) return
+  field.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  $('textarea, pre, .file-render, .open-pane button', field)?.focus({ preventScroll: true })
+}
+function showLayout(focus = view().focus) {
+  state.detail = null
+  state.overview = false
+  state.features = false
+  if (innerWidth <= 740) state.sidebar = false
+  draw()
+  focusPane(focus, true)
+}
+function exitToWorkspace() {
+  hideFlyouts()
+  if (!state.detail) { showLayout(); return }
+  guard(occupied(), () => showLayout(), layoutAnchor())
+}
+function showDetail(id, origin) {
+  if (!available(id)) return
+  const from = state.detail?.from ?? { overview: state.overview, features: state.features }
+  guard([...occupied(), id], () => {
+    state.detail = { id, from }
+    state.overview = false
+    state.features = false
+    state.zoom = null
+    if (innerWidth <= 740) state.sidebar = false
+    draw()
+    focusPane('detail', true)
+  }, origin)
+}
+function leaveDetail(origin) {
+  const { from } = state.detail
+  guard(occupied(), () => {
+    state.detail = null
+    state.overview = from.overview
+    state.features = from.features
+    draw()
+    if (!state.overview) focusPane(view().focus, true)
+    else layoutAnchor()?.focus()
+  }, origin)
+}
+function pin(popover, anchor, edge = 'start') {
+  const r = anchor.getBoundingClientRect()
+  popover.style.maxWidth = edge === 'end' ? Math.max(0, r.right - 8) + 'px' : ''
+  const width = popover.getBoundingClientRect().width
+  const left = edge === 'end' ? r.right - width : r.left
+  popover.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px'
+  const y = r.bottom + 5 + popover.offsetHeight > innerHeight && r.top > popover.offsetHeight ? r.top - popover.offsetHeight - 4 : r.bottom + 5
+  popover.style.top = Math.max(8, Math.min(y, innerHeight - popover.offsetHeight - 8)) + 'px'
+}
+function hide(popover) { if (isOpen(popover)) popover.hidePopover() }
+function hideFlyouts() { hide(menu); hide(picker) }
+function row(entry, type) {
+  const current = type === 'view' && entry.id === folder().current
+  const extras = entry.id !== 'current' && entry.id !== 'draft'
+  return '<div class="switch-row' + (current ? ' current-row' : '') + '"><button class="choose-row" data-action="' + type +
+    '"' + attr(entry.id) + ' tabindex="-1"' + (extras ? ' aria-keyshortcuts="Shift+F10"' : '') +
+    (current ? ' aria-current="true"' : '') + '>' + mini(entry, type === 'view') +
+    '<span class="choice-info"><strong class="ell" title="' + esc(entry.name) + '">' + esc(entry.name) + '</strong><small>' +
+    (type === 'view' ? occupied(entry).length + ' von ' + leaves(entry.tree).length + ' belegt' + (entry.fixed ? ' · Fest' : '') : count(entry.tree)) +
+    '</small></span>' + (current ? '<span class="current-indicator">' + icon('check', 15) + '</span>' : '') +
+    '</button>' + (extras ? ibtn('Aktionen für ' + entry.name, 'entry-menu', 'dots',
+      attr(entry.id) + ' tabindex="-1" aria-haspopup="menu" data-kind="' + type + '"') : '') + '</div>'
+}
+function pickerList() {
+  const query = $('#layout-search').value.trim().toLocaleLowerCase('de')
+  const match = (entry) => entry.name.toLocaleLowerCase('de').includes(query)
+  const group = (title, id, entries, type) => entries.length ? '<section aria-labelledby="' + id +
+    '"><h2 class="group-label" id="' + id + '">' + title + '</h2>' +
+    entries.map((entry) => row(entry, type)).join('') + '</section>' : ''
+  $('#switch-list').innerHTML = group('Arbeitsanordnung', 'working-label', [folder().views.current].filter(match), 'view') +
+    group('Ungespeicherte Ansicht', 'draft-label', [folder().views.draft].filter(Boolean).filter(match), 'view') +
+    group('Gespeicherte Ansichten', 'views-label', Object.values(folder().views).filter((entry) => !['current', 'draft'].includes(entry.id)).filter(match), 'view') +
+    group('Anordnungsvorlagen', 'templates-label', state.templates.filter(match), 'template') ||
+    '<p class="dialog-empty">Keine Treffer</p>'
+  const rows = $$('.choose-row', picker)
+  if (rows.length) rows[0].tabIndex = 0
+  const results = $('#layout-results-status')
+  if (results) results.textContent = rows.length ? rows.length + ' Treffer' : 'Keine Treffer'
+}
+function openPicker(origin = layoutAnchor()) {
+  if (isOpen(picker)) { hideFlyouts(); pickerOrigin()?.focus(); return }
+  state.pickerOrigin = origin
+  picker.innerHTML = '<div class="search-line"><input class="search" id="layout-search" aria-label="Anordnungen suchen" aria-controls="switch-list" placeholder="Anordnungen suchen …" autocomplete="off"></div>' +
+    '<div class="sr" id="layout-results-status" role="status"></div><div class="switch-list" id="switch-list"></div><footer class="picker-foot">' +
+    btn('Neue Vorlage …', 'new-template', 'plus', '', 'action-row') +
+    btn('Als Anordnungsvorlage speichern …', 'save-template', 'panes', '', 'action-row') +
+    btn('Als Ansicht speichern …', 'save-view', 'save', '', 'action-row') + '</footer>'
+  pickerList()
+  picker.showPopover()
+  state.pickerAnchor = origin?.getAttribute('aria-controls') === 'layout-picker' ? origin : layoutAnchor()
+  positionPicker()
+  $('#layout-search').focus()
+}
+function positionPicker() {
+  const saved = state.pickerAnchor
+  const anchor = saved?.isConnected && saved.getClientRects().length ? saved : layoutAnchor()
+  $$('[aria-controls="layout-picker"]').forEach((button) => button.setAttribute('aria-expanded', String(button === anchor)))
+  pin(picker, anchor, anchor.id === 'switcher' ? 'end' : 'start')
+}
+function popMenu(anchor, markup) {
+  hide(menu)
+  state.menuOrigin = anchor
+  menu.innerHTML = markup
+  $$('button', menu).forEach((button) => {
+    button.setAttribute('role', 'menuitem')
+    button.tabIndex = -1
+  })
+  menu.showPopover()
+  pin(menu, anchor)
+  $('button', menu)?.focus()
+}
+const cancel = () => btn('Abbrechen', 'cancel')
+const primary = (label, action) => btn(label, action, '', '', 'button primary')
+function modal(title, body, buttons, prompt) {
+  state.prompt = prompt
+  dialog.innerHTML = '<header class="dialog-heading"><h1 id="dialog-heading">' + esc(title) + '</h1>' +
+    ibtn('Schließen', 'cancel', 'close') + '</header>' + (body ? '<div class="body">' + body + '</div>' : '') +
+    '<footer class="actions">' + buttons + '</footer>'
+  if (!dialog.open) dialog.showModal()
+  const first = $('[autofocus]', dialog) || $('.actions .primary', dialog) || $('.actions button', dialog)
+  first?.focus()
+}
+function closeDialog(returnFocus = false) {
+  const origin = state.prompt?.origin
+  state.prompt = null
+  if (dialog.open) dialog.close()
+  dialog.classList.remove('drag-source-dialog')
+  if (returnFocus) (origin?.isConnected && origin.getClientRects().length ? origin : layoutAnchor())?.focus()
+}
+function guard(nextItems, commit, origin) {
+  const retained = new Set(state.detail ? [...occupied(), state.detail.id] : occupied())
+  const departing = [...retained].filter((id) => !nextItems.includes(id) && Object.hasOwn(state.drafts, id))
+  reviewDrafts({ departing, decisions: [], commit, origin })
+}
+function reviewDrafts(transaction) {
+  const { departing, decisions, commit, origin } = transaction
+  const id = departing[decisions.length]
+  if (id !== undefined) {
+    modal('Änderungen an „' + item(id).title + '“ speichern?',
+      departing.length > 1 ? '<p class="dialog-empty">Datei ' + (decisions.length + 1) + ' von ' + departing.length + '</p>' : '',
+      cancel() + btn('Verwerfen', 'discard-dirty') + primary('Speichern', 'save-dirty'),
+      { type: 'guard', id, transaction, origin })
+    return
+  }
+  for (const decision of decisions) {
+    const entry = item(decision.id)
+    if (decision.save) {
+      entry.text = state.drafts[decision.id]
+      log('Datei gespeichert', entry.path + '/' + entry.title)
+    }
+    delete state.drafts[decision.id]
+  }
+  closeDialog()
+  commit()
+}
+function finishGuard(save) {
+  const { id, transaction } = state.prompt
+  transaction.decisions.push({ id, save })
+  reviewDrafts(transaction)
+}
+function switchView(id, origin) {
+  const entry = folder().views[id]
+  if (!entry) return
+  hideFlyouts()
+  if (id === folder().current && !state.detail && !state.overview) {
+    origin?.focus()
+    return
+  }
+  guard(entry.items, () => {
+    folder().current = id
+    state.zoom = null
+    showLayout()
+    remember('Ansicht geöffnet')
+  }, origin)
+}
+function applyPreset(id, keep, origin, replaceDraft = false) {
+  const entry = preset(id)
+  const previousDraft = folder().views.draft
+  const changedDraft = previousDraft && (previousDraft.items.some(Boolean) || JSON.stringify(previousDraft.tree) !== previousDraft.originalTree)
+  if (!replaceDraft && changedDraft) {
+    modal('Ungespeicherte Ansicht ersetzen?', '<p class="dialog-empty">' + esc(previousDraft.name) + '</p>',
+      cancel() + btn('Entwurf ersetzen', 'replace-draft') + primary('Entwurf öffnen', 'open-draft'),
+      { type: 'replace-draft', id, keep, origin })
+    return
+  }
+  const ids = leaves(entry.tree)
+  const current = keep ? occupied() : []
+  if (current.length > ids.length) return
+  const items = []
+  ids.forEach((slot, index) => { items[slot] = current[index] || null })
+  const active = keep ? items.indexOf(view().items[view().focus]) : ids[0]
+  guard(items, () => {
+    folder().views.draft = { id: 'draft', name: entry.name, tree: cloneTree(entry), items, fixed: true,
+      originalTree: JSON.stringify(entry.tree), focus: active < 0 ? ids[0] : active }
+    folder().current = 'draft'
+    state.zoom = null
+    showLayout()
+    remember('Vorlage geöffnet')
+  }, origin)
+}
+function openPreset(id, origin) {
+  const entry = preset(id)
+  const existing = occupied().length
+  hideFlyouts()
+  if (!existing) { applyPreset(id, false, origin); return }
+  const capacity = leaves(entry.tree).length
+  const fits = existing <= capacity
+  if (!fits) {
+    modal('„' + entry.name + '“ öffnen',
+      '<div class="apply-preview">' + mini(entry) + '<strong>' + count(entry.tree) + '</strong></div>' +
+      '<p class="dialog-empty">' + existing + ' belegt · nur ' + capacity + ' Plätze</p>',
+      cancel() + btn('Leer öffnen', 'apply-empty') + primary('Andere Vorlage wählen …', 'choose-other-template'),
+      { type: 'apply', id, origin })
+    return
+  }
+  modal('„' + entry.name + '“ öffnen',
+    '<div class="apply-preview">' + mini(entry) + '<strong>' + count(entry.tree) + '</strong></div>' +
+    '<label class="apply-option"><input name="apply" type="radio" value="empty"><span>Leer öffnen</span></label>' +
+    '<label class="apply-option"><input name="apply" type="radio" value="keep" checked' +
+    '><span>Mit aktuellen Inhalten anwenden</span><small>' +
+    existing + ' von ' + capacity + ' belegt</small></label>',
+    cancel() + primary('Inhalte übernehmen', 'apply'), { type: 'apply', id, origin })
+}
+function nameDialog(mode, options, origin) {
+  hideFlyouts()
+  const creating = mode === 'new-template' || mode === 'edit-template'
+  const shape = options.shape ?? 3
+  const choices = shape === -1 ? [{ title: 'Aktuelle Form', tree: options.tree }, ...shapes] : shapes
+  const offset = shape === -1 ? -1 : 0
+  const title = { 'new-template': 'Neue Anordnungsvorlage', 'edit-template': 'Anordnungsvorlage bearbeiten',
+    'save-template': 'Als Anordnungsvorlage speichern', 'save-view': 'Als Ansicht speichern',
+    rename: 'Umbenennen', duplicate: 'Duplizieren' }[mode]
+  modal(title, '<label>Name<input class="search" id="name" autofocus maxlength="100" value="' + esc(options.name) + '" autocomplete="off"></label>' +
+    (creating ? '<div class="shape-list" role="group" aria-label="Feldaufteilung">' + choices.map((layout, index) =>
+      '<button class="button shape-option" data-action="shape"' + attr(index + offset) +
+      ' aria-pressed="' + (index + offset === shape) + '">' + mini(layout) + '<span>' + layout.title + '</span></button>').join('') + '</div>' :
+      options.tree !== undefined ? '<div class="apply-preview">' + mini(options, mode === 'save-view') + '<span>' +
+      (options.sourceName ? '<strong>' + esc(options.sourceName) + '</strong><br>' : '') +
+      count(options.tree) + (mode === 'save-view' ? ' · ' + occupied(options).length + ' belegt<br>Ordner ' + esc(folderName()) :
+        ' · Feldaufteilung und Größen') + '</span></div>' : '') +
+    '<span role="alert" id="name-error" class="dialog-empty" hidden></span>', cancel() +
+    primary(mode === 'duplicate' ? 'Duplizieren' : 'Speichern', 'commit-name'), { type: 'name', mode, options, shape, origin })
+  if (options.name) $('#name').select()
+}
+function saveName() {
+  const name = $('#name').value.trim()
+  const { mode, options, shape } = state.prompt
+  const isView = mode === 'save-view' || options.kind === 'view'
+  const editing = mode === 'rename' || mode === 'edit-template'
+  const records = isView ? Object.values(folder().views) : state.templates
+  const duplicate = records.some((entry) => (!editing || entry.id !== options.id) && entry.name.toLowerCase() === name.toLowerCase())
+  if (!name || duplicate) {
+    $('#name-error').hidden = false
+    $('#name-error').textContent = name ? 'Dieser Name ist bereits vergeben' : 'Name eingeben'
+    $('#name').focus()
+    return
+  }
+  if (mode === 'save-view') {
+    const id = nextId('view')
+    folder().views[id] = { ...clone(view()), id, name }
+    if (folder().current === 'draft') delete folder().views.draft
+    folder().current = id
+    state.overview = false
+  } else if (mode === 'new-template' || mode === 'save-template') {
+    const tree = mode === 'new-template' ? shapes[shape].tree : options.tree
+    state.templates.unshift({ id: nextId('template'), name, tree: clone(tree) })
+  } else {
+    const entry = isView ? folder().views[options.id] : preset(options.id)
+    if (mode === 'edit-template') { entry.name = name; if (shape >= 0) entry.tree = cloneTree(shapes[shape]) }
+    if (mode === 'rename') entry.name = name
+    if (mode === 'duplicate') {
+      const id = nextId(isView ? 'view' : 'template')
+      if (isView) folder().views[id] = { ...clone(entry), id, name }
+      else state.templates.unshift({ ...clone(entry), id, name })
+    }
+  }
+  log('Gespeichert · ' + name, isView ? 'layouts.json' : 'layout-presets.json')
+  closeDialog()
+  draw()
+  layoutAnchor()?.focus()
+}
+function replaceLeaf(tree, id, change) {
+  return typeof tree === 'number' ? (tree === id ? change(tree) : tree) :
+    { ...tree, children: tree.children.map((child) => replaceLeaf(child, id, change)) }
+}
+function removeLeaf(tree, id) {
+  if (typeof tree === 'number') return tree === id ? null : tree
+  const children = tree.children.map((child) => removeLeaf(child, id)).filter((child) => child !== null)
+  return children.length === 2 ? { ...tree, children } : children[0]
+}
+function insertAtEdge(tree, target, added, edge) {
+  const axis = edge === 'left' || edge === 'right' ? 'x' : 'y'
+  const first = edge === 'left' || edge === 'top'
+  const branchCount = (node) => typeof node === 'number' || node.axis !== axis ? 1 :
+    node.children.reduce((sum, child) => sum + branchCount(child), 0)
+  const join = (node, share) => first ? split(axis, added, node, share) : split(axis, node, added, 100 - share)
+  if (target === 'root') return join(tree, 100 / (branchCount(tree) + 1))
+  return replaceLeaf(tree, target, (leaf) => join(leaf, 50))
+}
+function addPane(target, axis) {
+  const id = view().items.length
+  view().items.push(null)
+  view().tree = replaceLeaf(view().tree, target, (leaf) => split(axis, leaf, id))
+  return id
+}
+function fill(id, target, origin) {
+  const layout = view()
+  if (!available(id)) return
+  const existing = layout.items.indexOf(id)
+  if (existing >= 0) { state.zoom = null; showLayout(existing); return }
+  const free = leaves(layout.tree).filter((slot) => !available(layout.items[slot]))
+  let destination = target ?? (free.includes(layout.focus) ? layout.focus : free[0])
+  if (destination === undefined && !layout.fixed) destination = addPane(layout.focus, 'x')
+  if (destination !== undefined && leaves(layout.tree).includes(destination) && !available(layout.items[destination])) {
+    layout.items[destination] = id
+    state.zoom = null
+    closeDialog()
+    showLayout(destination)
+    remember(item(id).title + ' · ' + fieldName(destination))
+    return
+  }
+  if (target !== undefined) return
+  modal('Alle ' + leaves(layout.tree).length + ' Felder belegt', '<div class="pick-results">' +
+    leaves(layout.tree).map((slot) => btn(fieldName(slot) + ' ersetzen · ' + item(layout.items[slot]).title,
+      'replace-full', kindIcon(item(layout.items[slot])), attr(slot), 'action-row')).join('') + '</div>',
+    cancel() + btn('Als freie Anordnung weiterarbeiten', 'unlock-open', 'panes'), { type: 'full', id, origin })
+}
+function changePane(slot, replacement, drop, origin) {
+  const layout = view()
+  const remove = drop && leaves(layout.tree).length > 1 && (!layout.fixed || !available(layout.items[slot]))
+  const items = [...layout.items]
+  items[slot] = replacement
+  guard(items, () => {
+    layout.items = items
+    if (remove) {
+      layout.tree = removeLeaf(layout.tree, slot)
+      state.zoom = null
+    }
+    const remaining = leaves(layout.tree)
+    showLayout(remove ? (remaining.includes(layout.focus) ? layout.focus : remaining[0]) : slot)
+    remember(replacement ? 'Feld belegt · ' + item(replacement).title :
+      (remove ? 'Feld geschlossen · ' : 'Platz geleert · ') + fieldName(slot))
+  }, origin)
+}
+function resourceList() {
+  const query = $('#item-search').value.trim().toLowerCase()
+  const results = state.data.filter((entry) => !entry.unavailable && entry.type === state.prompt.kind && entry.title.toLowerCase().includes(query))
+  $('#item-results').innerHTML = results.map((entry) => '<button class="choose-row" data-action="pick-item"' + attr(entry.id) +
+    (state.prompt.beside ? ' draggable="true" data-resource="' + entry.id + '"' : '') + '>' +
+    icon(kindIcon(entry)) + '<span class="choice-info"><strong class="ell">' + esc(entry.title) + '</strong><small class="ell">' +
+    esc(entry.path) + (occupied().includes(entry.id) ? ' · im Feld' : '') + '</small></span>' + status(entry) + '</button>').join('') ||
+    '<p class="dialog-empty">Keine Treffer</p>'
+}
+function chooseItem(slot, kind, origin, beside = false) {
+  const title = beside ? 'Eine Session daneben öffnen' : { session: 'Session wählen', terminal: 'Terminal wählen', file: 'Datei wählen' }[kind]
+  modal(title, '<input class="search" id="item-search" autofocus aria-label="' + title +
+    '" placeholder="Suchen …" autocomplete="off">' + (beside ? '<label>Position<select id="beside-edge">' +
+      '<option value="right">Rechts</option><option value="bottom">Unten</option><option value="left">Links</option><option value="top">Oben</option></select></label>' : '') +
+    '<div class="pick-results" id="item-results"></div>',
+    cancel() + (beside ? btn('Neue Session', 'start-beside', 'plus', 'draggable="true" data-new-drag="session"' + attr('session')) +
+      btn('Neues Terminal', 'start-beside', 'plus', 'draggable="true" data-new-drag="terminal"' + attr('terminal')) :
+      kind === 'terminal' ? primary('Neues Terminal', 'start-item') :
+      kind === 'session' ? primary('Neue Session', 'start-item') : ''),
+    { type: 'choose', kind, slot, owner: view().id, origin, beside })
+  resourceList()
+}
+function newResource(type) {
+  const id = nextId(type)
+  state.data.push({ id, type, title: (type === 'terminal' ? 'PowerShell ' : 'Neue Session ') + state.serial,
+    path: folderName(), status: type === 'session' ? 'ready' : undefined,
+    text: type === 'terminal' ? 'PowerShell\n\nPS C:\\Projects\\' + folderName() + '>' : '● Session gestartet' })
+  return id
+}
+function createItem(type, slot, owner = view().id) {
+  if (view().id !== owner || (slot !== undefined &&
+      (!leaves(view().tree).includes(slot) || available(view().items[slot])))) return
+  if (slot !== undefined) { fill(newResource(type), slot); return }
+  guard(occupied(), () => showDetail(newResource(type), layoutAnchor()), layoutAnchor())
+}
+function rowCommand(label, action, id, type, graphic) {
+  return btn(label, action, graphic, attr(id) + (type ? ' data-kind="' + type + '"' : ''), 'action-row')
+}
+function paneItem(id) { return item(id === 'detail' ? state.detail?.id : view().items[Number(id)]) }
+function placeBeside(id, slot, origin, edge = 'right', createEmpty = false, fresh) {
+  const layout = view()
+  const source = slot === 'detail' ? state.detail?.id : undefined
+  const entries = [...new Set([source, id].filter(Boolean))]
+  const free = leaves(layout.tree).filter((index) => !available(layout.items[index]))
+  const missing = entries.filter((entry) => !occupied(layout).includes(entry))
+  const needed = missing.length + Number(createEmpty) + Number(Boolean(fresh))
+  if (layout.fixed && needed > free.length) {
+    showBesideCapacity({ id, slot, origin, edge, createEmpty, fresh, entries }, needed, free.length)
+    return
+  }
+  if (fresh) entries.push(newResource(fresh))
+  const next = planBeside(layout, entries, slot, edge, createEmpty)
+  layout.tree = next.tree
+  layout.items = next.items
+  closeDialog()
+  state.zoom = null
+  showLayout(next.index)
+  remember('Daneben geöffnet')
+}
+function planBeside(layout, entries, slot, edge, createEmpty = false) {
+  let tree = layout.tree
+  const items = [...layout.items]
+  const free = leaves(tree).filter((index) => !available(items[index]))
+  let target = slot === 'detail' ? layout.focus : slot
+  for (const entry of entries) {
+    const existing = items.indexOf(entry)
+    if (existing >= 0) { target = existing; continue }
+    if (layout.fixed) {
+      const positions = leaves(tree)
+      const next = positions.slice(positions.indexOf(target) + 1).find((index) => free.includes(index))
+      const availableSlot = next ?? free[0]
+      free.splice(free.indexOf(availableSlot), 1)
+      target = availableSlot
+    } else {
+      const position = items.length
+      tree = insertAtEdge(tree, target, position, edge)
+      target = position
+    }
+    items[target] = entry
+  }
+  if (createEmpty) {
+    if (layout.fixed) target = free[0]
+    else {
+      const position = items.length
+      items.push(null)
+      tree = insertAtEdge(tree, target, position, edge)
+      target = position
+    }
+  }
+  return { tree, items, index: target }
+}
+function showBesideCapacity(pending, needed, free) {
+  const layout = view()
+  const slots = leaves(layout.tree)
+  const choices = needed === 1 && !pending.createEmpty ? slots.filter((slot) => available(layout.items[slot]) &&
+    !pending.entries.includes(layout.items[slot]) && (pending.slot === 'detail' || slot !== pending.slot)) : []
+  const replacement = choices.length > 0
+  const addLabel = needed === 1 ? 'Feld hinzufügen' : needed + ' Felder hinzufügen'
+  const requested = pending.fresh === 'terminal' ? 'Neues Terminal' : pending.fresh === 'session' ? 'Neue Session' :
+    item(pending.id)?.title ?? 'Leeres Feld'
+  const option = (mode, title, detail, checked) => '<label class="capacity-option"><input type="radio" name="capacity-mode" value="' +
+    mode + '"' + (checked ? ' checked' : '') + '><span><strong>' + title + '</strong><small>' + detail + '</small></span></label>'
+  modal(free ? 'Zu wenig freie Felder' : 'Workspace ist voll',
+    '<div class="capacity-summary">' + mini(layout, true) + '<span class="capacity-summary-text">' +
+    '<strong class="ell" title="' + esc(layout.name) + '">' + esc(layout.name) + '</strong><small>' +
+    occupied(layout).length + ' von ' + slots.length + ' Feldern belegt</small></span></div>' +
+    '<p class="capacity-request">' + esc(requested) + (needed > 1 ? ' · ' + needed + ' Plätze benötigt' : '') + '</p>' +
+    '<fieldset class="capacity-options"><legend class="sr">Mit der Anordnung fortfahren</legend>' +
+    (replacement ? option('replace', 'Ein Feld ersetzen', 'Feste Aufteilung beibehalten', true) : '') +
+    option('expand', addLabel, 'Feste Aufteilung aufheben', false) + '</fieldset>' +
+    (replacement ? '<label class="capacity-slot" id="capacity-slot-line">Feld<select id="capacity-slot" autofocus>' +
+      '<option value="">Feld wählen</option>' + choices.map((slot) =>
+        '<option value="' + slot + '">' + fieldName(slot) + ' · ' + esc(item(layout.items[slot]).title) + '</option>').join('') +
+      '</select></label>' : ''),
+    cancel() + btn(replacement ? 'Feld ersetzen' : addLabel, 'commit-capacity', '', 'disabled', 'button primary'),
+    { ...pending, type: 'capacity', addLabel })
+}
+function updateBesideCapacity() {
+  const mode = $('input[name="capacity-mode"]:checked', dialog)?.value
+  const slot = $('#capacity-slot')
+  const commit = $('[data-action="commit-capacity"]', dialog)
+  if (slot) $('#capacity-slot-line').hidden = mode !== 'replace'
+  commit.textContent = mode === 'replace' ? 'Feld ersetzen' : state.prompt.addLabel
+  commit.disabled = !mode || (mode === 'replace' && !slot?.value)
+}
+function commitBesideCapacity() {
+  const pending = state.prompt
+  const mode = $('input[name="capacity-mode"]:checked', dialog)?.value
+  if (mode === 'expand') {
+    view().fixed = false
+    placeBeside(pending.id, pending.slot, pending.origin, pending.edge, pending.createEmpty, pending.fresh)
+    return
+  }
+  const selected = $('#capacity-slot')?.value
+  if (mode !== 'replace' || !selected) return
+  const slot = Number(selected)
+  const items = [...view().items]
+  items[slot] = pending.id ?? null
+  guard(items, () => {
+    if (pending.fresh) items[slot] = newResource(pending.fresh)
+    view().items = items
+    state.zoom = null
+    showLayout(slot)
+    remember('Daneben geöffnet')
+  }, pending.origin)
+}
+function setFileMode(id, source) {
+  const entry = paneItem(id)
+  state.fileModes[entry.id] = source
+  draw()
+  const selector = '[data-pane="' + id + '"] [data-action="file-mode"][data-kind="' + (source ? 'source' : 'rendered') + '"]'
+  const button = $(selector)
+  if (button?.getClientRects().length) button.focus()
+  else focusPane(id === 'detail' ? id : Number(id), true)
+}
+function paneMenu(button, id) {
+  const entry = paneItem(id)
+  const file = entry?.type === 'file'
+  const split = id !== 'detail' && leaves(view().tree).length > 1
+  const withinFixedWorkspace = id !== 'detail' && view().fixed
+  const command = (label, action, graphic, kind = '') => rowCommand(label, action, id, kind, graphic)
+  const commands = []
+  if (entry?.type === 'session') commands.push(command('Umbenennen …', 'rename-session'))
+  if (entry) commands.push(command('Eine Session daneben öffnen', 'beside', 'beside'))
+  if (file) {
+    if (hasFileModes(entry)) commands.push(command(state.fileModes[entry.id] ? 'Gerendert' : 'Quelltext', 'file-mode', 'file', state.fileModes[entry.id] ? 'rendered' : 'source'))
+    commands.push(command('Rechts daneben öffnen', 'file-beside', '', 'x'), command('Darunter öffnen', 'file-beside', '', 'y'),
+      command('Im Standardprogramm öffnen', 'file-external'), command('Pfad kopieren', 'copy-file-path'))
+  } else if (!withinFixedWorkspace) {
+    commands.push(command('Rechts teilen', 'split-x', 'panes'), command('Unten teilen', 'split-y', 'panes'))
+  }
+  if (split) commands.push(command(state.zoom === Number(id) ? 'Anordnung wiederherstellen' : 'Vergrößern', 'zoom', 'expand'))
+  if (split && !withinFixedWorkspace) commands.push(command('Feld verschieben …', 'move-pane', 'panes'))
+  if (withinFixedWorkspace) {
+    if (entry && !entry.unavailable) commands.push(command('Platz leeren', 'clear', 'close'))
+    else if (split) commands.push(command('Feld schließen', 'close-pane', 'close'))
+    commands.push(command('Als freie Anordnung weiterarbeiten', 'unlock', 'panes'))
+  } else if (split || entry?.type === 'terminal') {
+    commands.push(command('Feld schließen', 'close-pane', 'close'))
+  }
+  if (entry?.type === 'terminal') commands.push(command('Terminal schließen', 'end-resource', 'close'))
+  if (entry?.type === 'session' && entry.status !== 'ended') commands.push(command('Beenden', 'end-resource', 'close'))
+  popMenu(button, commands.join(''))
+}
+function navigateOverview(features, origin) {
+  guard(occupied(), () => {
+    state.detail = null
+    state.overview = true
+    state.features = features
+    if (innerWidth <= 740) state.sidebar = false
+    draw()
+    layoutAnchor()?.focus()
+  }, origin)
+}
+function movePaneDialog(slot, origin) {
+  const targets = leaves(view().tree).filter((id) => id !== slot)
+  modal('Feld verschieben',
+    '<label>Ziel<select id="move-target"><option value="root">Workspace-Rand</option>' +
+    targets.map((id) => '<option value="' + id + '">' + esc(item(view().items[id])?.title || fieldName(id)) + '</option>').join('') +
+    '</select></label><label>Position<select id="move-edge"><option value="left">Links</option><option value="right">Rechts</option>' +
+    '<option value="top">Oben</option><option value="bottom">Unten</option></select></label>',
+    cancel() + primary('Verschieben', 'commit-move'), { type: 'move', pane: slot, origin })
+}
+function chooseCommand(button) {
+  const { action, id, kind } = button.dataset
+  const slot = Number(id)
+  switch (action) {
+    case 'sidebar':
+      state.sidebar = state.sidebar === null ? innerWidth <= 740 : !state.sidebar
+      $('#app').classList.toggle('sidebar-hidden', state.sidebar === false)
+      $('#app').classList.toggle('sidebar-forced', state.sidebar === true)
+      syncSidebarVisibility()
+      break
+    case 'side-tab':
+      state.sideTab = id
+      sidebar()
+      $('#sidebar-tab-' + id).focus()
+      break
+    case 'side-group':
+      state.collapsed = state.collapsed.includes(id) ? state.collapsed.filter((entry) => entry !== id) : [...state.collapsed, id]
+      sidebar()
+      $('[data-action="side-group"][data-id="' + id + '"]')?.focus()
+      break
+    case 'collapse-side':
+      state.collapsed = [...new Set([...state.collapsed, ...(state.sideTab === 'sessions' ? ['sessions', 'terminals'] : [state.folder])])]
+      sidebar()
+      $('[data-action="collapse-side"]')?.focus()
+      break
+    case 'search-files': chooseItem(undefined, 'file', button); break
+    case 'new-sidebar-session': chooseItem(undefined, 'session', button); break
+    case 'new-sidebar-feature':
+      modal('Neues Feature', '<label>Name<input class="search" id="feature-name" autofocus maxlength="100"></label>',
+        cancel() + primary('Anlegen', 'create-feature'), { type: 'feature', origin: button })
+      break
+    case 'create-feature': {
+      const name = $('#feature-name').value.trim()
+      if (!name) { $('#feature-name').focus(); break }
+      state.featureList.push({ name, focus: '' })
+      closeDialog()
+      state.overview = true
+      state.features = true
+      if (innerWidth <= 740) state.sidebar = false
+      draw()
+      break
+    }
+    case 'overview':
+    case 'features':
+      navigateOverview(action === 'features', button)
+      break
+    case 'prototype': state.panel = !state.panel; renderPanel(); break
+    case 'resume-layout': exitToWorkspace(); break
+    case 'switcher': openPicker(button); break
+    case 'template': openPreset(id, pickerOrigin()); break
+    case 'view': switchView(id, pickerOrigin()); break
+    case 'apply': applyPreset(state.prompt.id, $('input[name="apply"]:checked').value === 'keep', state.prompt.origin); break
+    case 'apply-empty': applyPreset(state.prompt.id, false, state.prompt.origin); break
+    case 'choose-other-template': {
+      const { origin } = state.prompt
+      closeDialog()
+      openPicker(origin)
+      $('#templates-label')?.nextElementSibling?.querySelector('.choose-row')?.focus()
+      break
+    }
+    case 'open-draft': {
+      const { origin } = state.prompt
+      closeDialog()
+      switchView('draft', origin)
+      break
+    }
+    case 'replace-draft': applyPreset(state.prompt.id, state.prompt.keep, state.prompt.origin, true); break
+    case 'new-template': nameDialog(action, {}, pickerOrigin()); break
+    case 'save-view':
+    case 'save-template': nameDialog(action, { ...view(), sourceName: view().name, name: '' }, pickerOrigin()); break
+    case 'shape':
+      state.prompt.shape = slot
+      $$('.shape-option').forEach((option) => option.setAttribute('aria-pressed', String(option === button)))
+      break
+    case 'commit-name': saveName(); break
+    case 'entry-menu':
+      popMenu(button, (kind === 'template' ? rowCommand('Aufteilung bearbeiten …', 'edit-template', id, kind, 'panes') : '') +
+        rowCommand('Umbenennen …', 'rename', id, kind) + rowCommand('Duplizieren …', 'duplicate', id, kind) +
+        rowCommand('Löschen …', 'delete', id, kind))
+      break
+    case 'edit-template':
+    case 'rename':
+    case 'duplicate': {
+      const entry = kind === 'view' ? folder().views[id] : preset(id)
+      const shape = shapes.findIndex((entryShape) => leaves(entryShape.tree).length === leaves(entry.tree).length &&
+        JSON.stringify(rectangles(entryShape.tree).map(({ id: leaf, ...bounds }) => bounds)) ===
+        JSON.stringify(rectangles(entry.tree).map(({ id: leaf, ...bounds }) => bounds)))
+      nameDialog(action, { ...entry, kind, shape,
+        name: action === 'duplicate' ? entry.name + ' · Kopie' : entry.name }, pickerOrigin())
+      break
+    }
+    case 'delete': {
+      const entry = kind === 'view' ? folder().views[id] : preset(id)
+      hideFlyouts()
+      modal('„' + entry.name + '“ löschen?', '', cancel() + btn('Löschen', 'do-delete', '', '', 'button danger'),
+        { type: 'delete', id, kind, origin: pickerOrigin() })
+      break
+    }
+    case 'do-delete': {
+      const deletion = state.prompt
+      const commit = () => {
+        if (deletion.kind === 'view') {
+          if (folder().current === deletion.id) folder().current = 'current'
+          delete folder().views[deletion.id]
+        } else state.templates = state.templates.filter((entry) => entry.id !== deletion.id)
+        state.zoom = null
+        closeDialog(); draw(); layoutAnchor()?.focus()
+        log('Eintrag gelöscht', deletion.kind === 'view' ? 'layouts.json' : 'layout-presets.json')
+      }
+      if (deletion.kind === 'view' && folder().current === deletion.id) guard(folder().views.current.items, commit, deletion.origin)
+      else commit()
+      break
+    }
+    case 'cancel': closeDialog(true); break
+    case 'save-dirty': finishGuard(true); break
+    case 'discard-dirty': finishGuard(false); break
+    case 'resource': showDetail(id, button); break
+    case 'beside':
+      hide(menu)
+      chooseItem(id === 'detail' ? id : slot, 'session', $('[data-pane="' + id + '"] [data-action="beside"]'), true)
+      break
+    case 'choose': chooseItem(slot, kind, button); break
+    case 'create-pane-item': createItem(kind, slot); break
+    case 'pick-item': {
+      const { slot: destination, owner, beside, origin } = state.prompt
+      const edge = $('#beside-edge')?.value
+      closeDialog()
+      if (view().id === owner) {
+        if (beside) placeBeside(id, destination, origin, edge)
+        else if (destination === undefined) showDetail(id, origin)
+        else fill(id, destination)
+      }
+      break
+    }
+    case 'start-beside': {
+      const { slot: destination, origin } = state.prompt
+      const edge = $('#beside-edge').value
+      closeDialog()
+      placeBeside(undefined, destination, origin, edge, false, id)
+      break
+    }
+    case 'start-item': {
+      const { kind: type, slot: destination, owner } = state.prompt
+      closeDialog()
+      createItem(type, destination, owner)
+      break
+    }
+    case 'replace-full': changePane(slot, state.prompt.id, false, state.prompt.origin); break
+    case 'unlock-open': {
+      const current = state.prompt.id
+      closeDialog()
+      view().fixed = false
+      fill(current)
+      break
+    }
+    case 'zoom': hide(menu); state.zoom = state.zoom === slot ? null : slot; showLayout(slot); break
+    case 'pane-menu':
+      paneMenu(button, id)
+      break
+    case 'move-pane': {
+      const origin = state.menuOrigin
+      hide(menu)
+      movePaneDialog(slot, origin)
+      break
+    }
+    case 'commit-move': {
+      const { pane: source } = state.prompt
+      const id = $('#move-target').value
+      const edge = $('#move-edge').value
+      closeDialog()
+      dropAtEdge({ slot: id === 'root' ? id : Number(id), edge }, { pane: source })
+      break
+    }
+    case 'file-mode': hide(menu); setFileMode(id, kind === 'source'); break
+    case 'file-beside': hide(menu); placeBeside(paneItem(id).id, id === 'detail' ? id : slot, state.menuOrigin, kind === 'x' ? 'right' : 'bottom'); break
+    case 'copy-file-path':
+    case 'file-external': {
+      const entry = paneItem(id)
+      hide(menu)
+      log(action === 'copy-file-path' ? 'Pfad kopiert · ' + entry.path + '/' + entry.title : 'Im Standardprogramm geöffnet · ' + entry.title, 'Simulation')
+      state.menuOrigin?.focus()
+      break
+    }
+    case 'commit-capacity': commitBesideCapacity(); break
+    case 'rename-session': {
+      hide(menu)
+      const entry = paneItem(id)
+      modal('Session umbenennen', '<label>Name<input class="search" id="session-name" autofocus value="' + esc(entry.title) + '"></label>',
+        cancel() + primary('Speichern', 'save-session-name'), { type: 'session-name', id: entry.id, origin: state.menuOrigin })
+      break
+    }
+    case 'save-session-name': {
+      const name = $('#session-name').value.trim()
+      if (!name) return
+      item(state.prompt.id).title = name
+      closeDialog()
+      draw()
+      break
+    }
+    case 'end-resource': {
+      hide(menu)
+      const entry = paneItem(id)
+      const label = entry.type === 'terminal' ? 'Terminal schließen' : 'Session beenden'
+      modal(label + '?', '', cancel() + btn(label, 'confirm-end-resource', '', '', 'button danger'),
+        { type: 'end-resource', id: entry.id, origin: state.menuOrigin })
+      break
+    }
+    case 'confirm-end-resource': {
+      const entry = item(state.prompt.id)
+      closeDialog()
+      if (entry.type === 'session') entry.status = 'ended'
+      else {
+        entry.unavailable = true
+        if (state.detail?.id === entry.id) { leaveDetail(layoutAnchor()); break }
+      }
+      draw()
+      break
+    }
+    case 'resume-session':
+      paneItem(id).status = 'ready'
+      draw()
+      break
+    case 'clear':
+    case 'close-pane': {
+      hide(menu)
+      const origin = $('[data-pane="' + id + '"] [data-action="pane-menu"]')
+      if (id === 'detail') leaveDetail(origin)
+      else changePane(slot, null, action === 'close-pane', origin)
+      break
+    }
+    case 'unlock': hide(menu); view().fixed = false; showLayout(slot); remember('Freie Anordnung'); break
+    case 'split-x':
+    case 'split-y': {
+      hide(menu); state.zoom = null
+      if (id === 'detail') placeBeside(paneItem(id).id, id, state.menuOrigin, action === 'split-x' ? 'right' : 'bottom', true)
+      else {
+        showLayout(addPane(slot, action.at(-1)))
+        remember('Feld geteilt')
+      }
+      break
+    }
+    case 'folder':
+      popMenu(button, rowCommand('Minimap', 'switch-folder', 'minimap', '', 'folder') +
+        rowCommand('Nordlicht', 'switch-folder', 'nordlicht', '', 'folder'))
+      break
+    case 'switch-folder':
+      hide(menu)
+      if (id !== state.folder) guard([], () => {
+        state.folder = id
+        state.detail = null
+        state.overview = true
+        state.features = false
+        state.zoom = null
+        draw()
+        layoutAnchor()?.focus()
+      }, $('[data-action="folder"]'))
+      break
+    case 'stress': state.stress = !state.stress; stressData(); draw(); openPicker(); break
+    case 'missing':
+      item('spec').unavailable = !item('spec').unavailable
+      draw()
+      log(item('spec').unavailable ? 'Datei nicht verfügbar' : 'Datei verfügbar', 'Simulation')
+      break
+    case 'restart':
+      guard([], () => {
+        state.data.filter((entry) => entry.type === 'terminal').forEach((entry) => { entry.unavailable = true })
+        state.zoom = null; draw(); log('Fenster erneut geöffnet', 'Simulation')
+      }, button)
+      break
+    case 'reset':
+      state = initial(); state.panel = true
+      stressData(); hideFlyouts(); closeDialog(); draw()
+      break
+  }
+}
+document.addEventListener('click', (event) => {
+  const action = event.target.closest('[data-action]')
+  const field = event.target.closest('[data-pane]')
+  if (field && !event.target.closest('[data-closes-pane]')) focusPane(Number(field.dataset.pane))
+  if (isOpen(menu) && !event.target.closest('#context-menu, [data-action="entry-menu"], [data-action="pane-menu"], [data-action="folder"]')) hide(menu)
+  if (action) chooseCommand(action)
+})
+document.addEventListener('focusin', (event) => {
+  const field = event.target.closest('[data-pane]')
+  if (field && !event.target.closest('[data-closes-pane]')) focusPane(Number(field.dataset.pane))
+  if (event.target.matches('#switch-list .choose-row')) {
+    $$('#switch-list .choose-row').forEach((row) => { row.tabIndex = row === event.target ? 0 : -1 })
+  }
+})
+document.addEventListener('input', (event) => {
+  if (event.target.name === 'capacity-mode' || event.target.id === 'capacity-slot') {
+    updateBesideCapacity()
+    return
+  }
+  if (event.target.id === 'side-query') {
+    state.sideQuery = event.target.value
+    if (state.sideQuery) state.collapsed = state.collapsed.filter((entry) => !['sessions', 'terminals'].includes(entry))
+    $('#sidebar-results').innerHTML = sessionGroups()
+    return
+  }
+  if (event.target.name === 'apply') {
+    $('[data-action="apply"]', dialog).textContent = event.target.value === 'keep' ? 'Inhalte übernehmen' : 'Leer öffnen'
+    return
+  }
+  if (event.target.id === 'layout-search') { pickerList(); return }
+  if (event.target.id === 'item-search') { resourceList(); return }
+  const id = event.target.dataset.edit
+  if (!id) return
+  const text = event.target.value
+  if (text === item(id).text) delete state.drafts[id]
+  else state.drafts[id] = text
+  $('[data-dirty="' + id + '"]').textContent = Object.hasOwn(state.drafts, id) ? 'ungespeichert' : ''
+})
+dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeDialog(true) })
+picker.addEventListener('toggle', () => {
+  if (!isOpen(picker)) {
+    $$('[aria-controls="layout-picker"]').forEach((button) => button.setAttribute('aria-expanded', 'false'))
+    hide(menu)
+  }
+})
+function listKeys(event, search, listSelector) {
+  const rows = $$(listSelector)
+  const current = rows.indexOf(event.target)
+  if (!rows.length) return
+  if (search?.id === 'layout-search' && event.altKey && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+    const groups = $$('#switch-list section').map((group) => $('.choose-row', group))
+    const first = event.target.closest('section')?.querySelector('.choose-row')
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const index = first ? Math.max(0, Math.min(groups.indexOf(first) + step, groups.length - 1)) : 0
+    event.preventDefault()
+    groups[index]?.focus()
+    return
+  }
+  if (event.key === 'Enter' && event.target === search) { event.preventDefault(); rows[0].click(); return }
+  if (current >= 0 && (event.key === 'Home' || event.key === 'End')) {
+    event.preventDefault()
+    rows[event.key === 'Home' ? 0 : rows.length - 1].focus()
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  if (event.target !== search && current < 0) return
+  event.preventDefault()
+  if (event.key === 'ArrowDown') rows[Math.min(current + 1, rows.length - 1)].focus()
+  else if (current > 0) rows[current - 1].focus()
+  else if (current === 0) search.focus()
+  else rows.at(-1).focus()
+}
+function treeAt(path) {
+  return [...path].reduce((node, side) => node.children[Number(side)], view().tree)
+}
+function dividerLimits(tree, size) {
+  return [minimum(tree.children[0], tree.axis), size - minimum(tree.children[1], tree.axis)]
+}
+function splitPixels(tree, size) {
+  const [low, high] = dividerLimits(tree, size)
+  return Math.max(low, Math.min(size * tree.ratio / 100, high))
+}
+function syncDividers() {
+  $$('[data-divider]').forEach((node) => {
+    const tree = treeAt(node.dataset.divider)
+    const bounds = node.parentElement.getBoundingClientRect()
+    const size = tree.axis === 'x' ? bounds.width : bounds.height
+    if (!size) return
+    const [low, high] = dividerLimits(tree, size)
+    node.setAttribute('aria-valuemin', String(Math.round(low / size * 100)))
+    node.setAttribute('aria-valuemax', String(Math.round(high / size * 100)))
+    node.setAttribute('aria-valuenow', String(Math.round(splitPixels(tree, size) / size * 100)))
+  })
+}
+function resizeDivider(node, ratio) {
+  const part = node.parentElement
+  const tree = treeAt(node.dataset.divider)
+  const bounds = part.getBoundingClientRect()
+  const size = tree.axis === 'x' ? bounds.width : bounds.height
+  const [low, high] = dividerLimits(tree, size)
+  tree.ratio = Math.max(low / size * 100, Math.min(ratio, high / size * 100))
+  part.style.setProperty('--ratio', tree.ratio + '%')
+  syncDividers()
+}
+document.addEventListener('keydown', (event) => {
+  if (isOpen(menu)) {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault()
+      hide(menu)
+      if (state.menuOrigin?.isConnected) state.menuOrigin.focus()
+      else (isOpen(picker) ? $('#layout-search') : layoutAnchor())?.focus()
+      return
+    }
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      const actions = $$('[role="menuitem"]:not(:disabled)', menu)
+      const current = actions.indexOf(event.target)
+      const next = { ArrowDown: (current + 1) % actions.length, ArrowUp: (current + actions.length - 1) % actions.length,
+        Home: 0, End: actions.length - 1 }[event.key]
+      event.preventDefault()
+      actions[next]?.focus()
+      return
+    }
+  }
+  if (dialog.open) {
+    if (event.target.id === 'name' && event.key === 'Enter') { event.preventDefault(); saveName() }
+    if (event.target.id === 'session-name' && event.key === 'Enter') { event.preventDefault(); $('[data-action="save-session-name"]').click() }
+    if (event.target.id === 'feature-name' && event.key === 'Enter') { event.preventDefault(); $('[data-action="create-feature"]')?.click() }
+    if (state.prompt?.type === 'choose') listKeys(event, $('#item-search'), '#item-results .choose-row')
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'l') {
+    event.preventDefault()
+    openPicker(document.activeElement)
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'g') {
+    event.preventDefault()
+    hideFlyouts()
+    navigateOverview(false, document.activeElement)
+    return
+  }
+  if (isOpen(picker)) {
+    if (event.key === 'Escape') { event.preventDefault(); hideFlyouts(); pickerOrigin()?.focus() }
+    else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      const more = event.target.closest('.switch-row')?.querySelector('[data-action="entry-menu"]')
+      if (more) { event.preventDefault(); more.click() }
+    }
+    else listKeys(event, $('#layout-search'), '#switch-list .choose-row')
+    return
+  }
+  if (event.key === 'Escape' && innerWidth <= 740 && state.sidebar === true) {
+    event.preventDefault()
+    $('[data-action="sidebar"]', $('#titlebar')).click()
+    $('[data-action="sidebar"]', $('#titlebar')).focus()
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    state.sidebar = true
+    state.sideTab = 'sessions'
+    draw()
+    $('#side-query').focus()
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'p') {
+    event.preventDefault()
+    chooseItem(undefined, 'file', document.activeElement)
+    return
+  }
+  if (event.key === 'ArrowDown' && event.target.closest('.layout-split button')) {
+    event.preventDefault()
+    openPicker(event.target)
+    return
+  }
+  if (event.key === 'Escape' && state.detail && item(state.detail.id)?.type === 'file') {
+    event.preventDefault()
+    leaveDetail(document.activeElement)
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && event.target.dataset.edit) {
+    event.preventDefault()
+    const id = event.target.dataset.edit
+    item(id).text = event.target.value
+    delete state.drafts[id]
+    $('[data-dirty="' + id + '"]').textContent = ''
+    log('Datei gespeichert', item(id).path + '/' + item(id).title)
+  }
+  if (event.target.getAttribute('role') === 'tab') {
+    const tabs = $$('.switch [role="tab"]')
+    const index = tabs.indexOf(event.target)
+    const target = { ArrowLeft: (index + 2) % 3, ArrowRight: (index + 1) % 3, Home: 0, End: 2 }[event.key]
+    if (target !== undefined) { event.preventDefault(); tabs[target].click() }
+  }
+  const divider = event.target.closest('[data-divider]')
+  if (divider) {
+    const tree = treeAt(divider.dataset.divider)
+    const keys = tree.axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
+    if (![...keys, 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    resizeDivider(divider, event.key === 'Home' ? 0 : event.key === 'End' ? 100 : tree.ratio + (event.key === keys[0] ? -3 : 3))
+    remember('Teilung angepasst')
+  }
+})
+window.addEventListener('resize', () => {
+  syncSidebarVisibility()
+  syncDividers()
+  if (isOpen(picker)) positionPicker()
+  if (isOpen(menu) && state.menuOrigin?.isConnected) pin(menu, state.menuOrigin)
+})
+document.addEventListener('scroll', (event) => {
+  if (isOpen(menu) && event.target === $('#switch-list')) hide(menu)
+}, true)
+document.addEventListener('pointerdown', (event) => {
+  const divider = event.target.closest('[data-divider]')
+  if (!divider || event.button !== 0) return
+  divider.classList.add('resizing')
+  divider.setPointerCapture(event.pointerId)
+})
+document.addEventListener('pointermove', (event) => {
+  const divider = event.target.closest('.divider.resizing')
+  if (!divider) return
+  const parent = divider.parentElement.getBoundingClientRect()
+  const x = treeAt(divider.dataset.divider).axis === 'x'
+  resizeDivider(divider, 100 * (x ? (event.clientX - parent.left) / parent.width : (event.clientY - parent.top) / parent.height))
+})
+document.addEventListener('lostpointercapture', (event) => {
+  if (!event.target.classList.contains('resizing')) return
+  event.target.classList.remove('resizing')
+  remember('Teilung angepasst')
+})
+document.addEventListener('dragstart', (event) => {
+  const source = event.target.closest('[data-drag-pane], [data-resource], [data-new-drag]')
+  if (!source) return
+  const fromPicker = dialog.contains(source)
+  const { dragPane, resource, newDrag } = source.dataset
+  state.drag = { pane: dragPane === undefined ? undefined : Number(dragPane), resource, fresh: newDrag, fromPicker,
+    origin: state.prompt?.origin ?? document.activeElement, zoom: state.zoom }
+  event.dataTransfer.setData('text/plain', resource || newDrag || 'pane:' + dragPane)
+  event.dataTransfer.effectAllowed = dragPane === undefined ? 'copyMove' : 'move'
+  if (fromPicker) {
+    setTimeout(() => {
+      if (!state.drag?.fromPicker || !dialog.open) return
+      dialog.classList.add('drag-source-dialog')
+      dialog.close()
+      dialog.show()
+    }, 0)
+  } else if (state.zoom !== null) {
+    setTimeout(() => {
+      if (!state.drag) return
+      state.zoom = null
+      syncZoomSurface()
+    }, 0)
+  }
+})
+function dropTarget(event) {
+  const drag = state.drag
+  if (!drag || state.overview) return
+  const centre = $('#centre')
+  const area = centre.getBoundingClientRect()
+  const { clientX: x, clientY: y } = event
+  if (x < area.left || x > area.right || y < area.top || y > area.bottom) return
+  const pane = event.target.closest('[data-pane]')
+  const slot = state.detail ? 'detail' : pane ? Number(pane.dataset.pane) : undefined
+  const box = pane?.getBoundingClientRect()
+  if (!view().fixed && (drag.pane === undefined || leaves(view().tree).length > 1)) {
+    const rootDistances = { left: x - area.left, right: area.right - x, top: y - area.top, bottom: area.bottom - y }
+    const [rootEdge, distance] = Object.entries(rootDistances).sort((a, b) => a[1] - b[1])[0]
+    if (distance < 28) return { slot: state.detail ? 'detail' : 'root', edge: rootEdge, box: area }
+    if (box && slot !== drag.pane) {
+      const horizontal = (x - box.left) / box.width
+      const vertical = (y - box.top) / box.height
+      const edge = horizontal < 0.25 ? 'left' : horizontal > 0.75 ? 'right' :
+        vertical < 0.25 ? 'top' : vertical > 0.75 ? 'bottom' : undefined
+      if (edge) return { slot, edge, box }
+    }
+  }
+  if (!box || drag.pane !== undefined) return
+  const entry = paneItem(slot)
+  if (!entry || entry.unavailable) return { slot, box }
+  if (entry.type !== 'file' && item(drag.resource)?.type === 'file') return { slot, box, mention: true }
+}
+function previewDrop(target) {
+  const preview = $('#drop-preview')
+  preview.hidden = !target
+  if (!target) return
+  const plan = !target.edge ? undefined : target.slot === 'detail'
+    ? planBeside(view(), [...new Set([state.detail.id, state.drag.resource ?? Symbol()])], 'detail', target.edge)
+    : planEdgeDrop(target, state.drag)
+  const box = plan ? edgePreview(plan) : target.box
+  if (!box || (target.edge && target.slot !== 'detail' && !plan)) { preview.hidden = true; return }
+  Object.assign(preview.style, {
+    left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px'
+  })
+}
+function edgePreview(plan) {
+  const centre = $('#centre')
+  const viewport = centre.getBoundingClientRect()
+  function find(tree, box) {
+    if (typeof tree === 'number') return tree === plan.index ? box : undefined
+    const horizontal = tree.axis === 'x'
+    const first = splitPixels(tree, horizontal ? box.width : box.height)
+    return find(tree.children[0], horizontal ? { ...box, width: first } : { ...box, height: first }) ||
+      find(tree.children[1], horizontal ? { ...box, left: box.left + first, width: box.width - first } :
+        { ...box, top: box.top + first, height: box.height - first })
+  }
+  const box = find(plan.tree, {
+    left: viewport.left - centre.scrollLeft, top: viewport.top - centre.scrollTop,
+    width: Math.max(centre.clientWidth, minimum(plan.tree, 'x')),
+    height: Math.max(centre.clientHeight, minimum(plan.tree, 'y'))
+  })
+  if (!box) return
+  const left = Math.max(box.left, viewport.left)
+  const top = Math.max(box.top, viewport.top)
+  const width = Math.min(box.left + box.width, viewport.right) - left
+  const height = Math.min(box.top + box.height, viewport.bottom) - top
+  if (width > 0 && height > 0) return { left, top, width, height }
+}
+function endDrag(committed = false) {
+  const drag = state.drag
+  state.drag = null
+  previewDrop()
+  if (!drag) return
+  if (drag.fromPicker) closeDialog()
+  if (!committed) {
+    state.zoom = drag.zoom
+    syncZoomSurface()
+    if (drag.origin?.isConnected) drag.origin.focus()
+  }
+}
+function planEdgeDrop(target, drag, resource = drag.resource) {
+  const layout = view()
+  const existing = drag.pane ?? (resource ? layout.items.indexOf(resource) : -1)
+  if (existing === target.slot) return undefined
+  const moving = existing >= 0
+  const root = moving ? removeLeaf(layout.tree, existing) : layout.tree
+  if (root === undefined) return undefined
+  const index = moving ? existing : layout.items.length
+  return { tree: insertAtEdge(root, target.slot, index, target.edge), index, moving }
+}
+function dropAtEdge(target, drag, resource) {
+  if (target.slot === 'detail') {
+    placeBeside(resource, 'detail', layoutAnchor(), target.edge)
+    return
+  }
+  const plan = planEdgeDrop(target, drag, resource)
+  if (!plan) return
+  const { tree, index, moving } = plan
+  view().tree = tree
+  if (!moving) view().items[index] = resource
+  state.zoom = null
+  showLayout(index)
+  remember(moving ? 'Feld verschoben' : 'Am Rand geöffnet')
+}
+document.addEventListener('dragover', (event) => {
+  const target = dropTarget(event)
+  previewDrop(target)
+  if (!target) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = state.drag.pane === undefined ? 'copy' : 'move'
+})
+$('#centre').addEventListener('dragleave', (event) => {
+  if (!$('#centre').contains(event.relatedTarget)) previewDrop()
+})
+document.addEventListener('dragend', () => endDrag())
+document.addEventListener('drop', (event) => {
+  const target = dropTarget(event)
+  const drag = state.drag
+  endDrag(Boolean(target))
+  if (!target || !drag) return
+  event.preventDefault()
+  const resource = drag.fresh ? newResource(drag.fresh) : drag.resource
+  if (target.edge) dropAtEdge(target, drag, resource)
+  else if (target.mention) {
+    const destination = paneItem(target.slot).id
+    const file = item(resource)
+    state.mentions[destination] = '@' + (file.path === folderName() ? '' : file.path + '/') + file.title
+    if (target.slot === 'detail') { renderSurface(); focusPane('detail', true) }
+    else showLayout(target.slot)
+  } else fill(resource, target.slot)
+})
+function start() {
+  state = initial()
+  stressData()
+  hideFlyouts()
+  closeDialog()
+  draw()
+  const flags = new URLSearchParams(location.hash.slice(1))
+  if (flags.has('picker') || flags.has('stress')) openPicker()
+  if (flags.has('capacity')) openPreset('two', layoutAnchor())
+  if (flags.has('beside-capacity')) {
+    if (flags.has('multi')) showDetail('polish', layoutAnchor())
+    placeBeside(undefined, flags.has('multi') ? 'detail' : 0, layoutAnchor(), 'right', false, 'terminal')
+  }
+  if (flags.has('guard')) switchView('build-view', layoutAnchor())
+  if (flags.has('create')) nameDialog('new-template', {}, layoutAnchor())
+  if (flags.has('detail')) showDetail(flags.get('detail') || 'spec', layoutAnchor())
+}
+window.addEventListener('hashchange', start)
+start()
+</script>
+</body>
+</html>

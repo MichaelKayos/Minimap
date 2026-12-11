@@ -204,10 +204,11 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   color: var(--accent);
 }
 
-/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. Mit dem Rand so breit wie der Pfeil, den er ersetzt. */
 .spinner {
   width: 14px;
   height: 14px;
+  margin: 1px;
   box-sizing: border-box;
 }
 
