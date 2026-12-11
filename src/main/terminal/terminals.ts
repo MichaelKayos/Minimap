@@ -37,7 +37,6 @@ import {
   lifecyclePerformers,
   openAttachPty,
   trackPty,
-  type AttachTarget,
   type Performers,
   type PtyParts,
   type Runtime,
@@ -92,6 +91,8 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
+    'attach-admitted'() {},
+    'attach-rejected'() {},
     denied: (effect) => attempts.get(effect.attempt)?.denied(effect),
     'resume-run': ({ sessionId }) => resumes.get(sessionId)?.run(),
     // Diese liest, wer das Ereignis schickte.
@@ -145,22 +146,6 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   }
 
   /**
-   * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
-   * schon offen, passiert nichts. Hat ein anderes sie offen, ebenso, aber das
-   * Ergebnis ist `attached: false`. Endet ihr `attach` noch, ist es `busy`.
-   */
-  function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): AttachSessionResult {
-    const effects = dispatchTerminal({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
-      openAttachPty(ptyParts, session, effect, owner, dispatchTerminal)
-    )
-    const refused = effects.find((effect) => effect.kind === 'refused')
-    // Neben einem endenden `claude attach` läuft kein neues: `attachSession` wartet vorher darauf.
-    if (refused?.reason === 'ending') return { ok: false, failure: detachIncomplete() }
-    if (!refused) endWithWindow(owner)
-    return { ok: true, attached: !refused }
-  }
-
-  /**
    * Hängt die Session für `asking` an, wenn der Zugang es erlaubt (`nextAccess`).
    * `attached: false`: Ein anderes Fenster hat sie reserviert, fortgesetzt oder offen,
    * oder die Seite lud beim Warten neu.
@@ -179,8 +164,16 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       steps,
       dispatch,
       forget: () => attempts.delete(attempt),
-      gone: () => !!state.attaching[attempt]?.gone,
-      attach: (target) => attachTerminal(target, size, asking)
+      admit(target, generation) {
+        const effects = dispatch({ type: 'attach-admit', attempt, generation, size }, (effect) =>
+          openAttachPty(ptyParts, target, effect, asking, dispatchTerminal)
+        )
+        if (!effects.some((effect) => effect.kind === 'attach-admitted')) return undefined
+        const refused = effects.find((effect) => effect.kind === 'refused')
+        return refused?.reason === 'ending'
+          ? { ok: false, failure: detachIncomplete() }
+          : { ok: true, attached: !refused }
+      }
     })
     attempts.set(attempt, run)
     dispatch({
@@ -288,12 +281,22 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   function stopSession(sessionId: SessionId, run: () => Promise<StopSessionResult>): Promise<StopSessionResult> {
     const effects = dispatch({ type: 'stop-begin', sessionId })
     if (effects.some((effect) => effect.kind === 'stop-joined')) return stops.get(sessionId)!
+    const done = (stopped: boolean): void => {
+      stops.delete(sessionId)
+      dispatch({ type: 'stop-done', sessionId, ...(stopped && { stopped: true }) })
+    }
     const result = Promise.resolve()
       .then(run)
-      .finally(() => {
-        stops.delete(sessionId)
-        dispatch({ type: 'stop-done', sessionId })
-      })
+      .then(
+        (result) => {
+          done(result.ok)
+          return result
+        },
+        (error: unknown) => {
+          done(false)
+          throw error
+        }
+      )
     stops.set(sessionId, result)
     return result
   }
@@ -301,7 +304,6 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
 
   return {
-    attachTerminal,
     attachSession,
     beginStart,
     beginResume,

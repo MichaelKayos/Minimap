@@ -59,8 +59,9 @@ function attach(
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
+  if (asking.isDestroyed()) return Promise.resolve({ ok: false, failure: notInBackground() })
   return terminals.attachSession(sessionId, size, asking, {
-    environment: asking.isDestroyed() ? undefined : registry.environmentOf(asking)?.path,
+    environment: registry.environmentOf(asking)?.path,
     // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
     lookUp: async () =>
       (await sessions.listedNow(sessionId))?.attachId ??
