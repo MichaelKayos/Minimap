@@ -47,7 +47,7 @@ test('Board mit Tickets', async ({ page }) => {
   await page.getByRole('tab', { name: 'Sessions' }).click()
   await page.getByRole('button', { name: 'Feature Backlog' }).click()
   await page.getByText('Wie sich Nutzer anmelden.').click()
-  await expect(page.getByText('Formular bauen')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Formular bauen' })).toBeVisible()
   await expect(page.getByText('Fehler bei leerem Namen')).toBeVisible()
   console_.expectQuiet()
 })
