@@ -41,3 +41,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 - 2026-12-11, technisches Grilling: Die bestehende Reload-Zusage ist Abnahmereferenz für [terminal/65](65-replay-und-live-ausgabe-ordnen.md) und [app-rahmen/55](../../app-rahmen/issues/55-letzte-gueltige-anordnung-bei-io-fehlern-erhalten.md). Nach den Änderungen den rechtzeitigen Reload und den Fristablauf getrennt prüfen. Bestehende Puffergrenzen und Kaltstart-Semantik gelten weiter.
 
 - 2026-12-11, Integration: Timergrenzen bei 59 und 61 s, Replay vor Live-Ausgabe bzw. Exit, Scope-Wechsel und der Reload unter angehaltener Shell-Ausgabe wurden geprüft. Im Windows-x64-Paket blieben Shell-ID, PID und Startzeit beim rechtzeitigen Reload gleich (Messdetails in terminal/57).
+
+- 2026-12-11, Wiederholung im unveränderten Windows-x64-Paket von `4b0781fb`: Nach Reload war Shell-ID 1 innerhalb von 1,883 s wieder sichtbar. Elternprozess 34192 und abgekoppeltes Kind 48012 hatten vor und nach dem Reload dieselben PIDs und Startzeiten. Messprotokoll in [terminal/57](57-prozessbaum-von-hand-pruefen.md).

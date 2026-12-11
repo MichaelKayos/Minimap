@@ -43,3 +43,5 @@ Beim Aufruf den bestehenden Scope erfassen. Vor der Weitergabe aktuelle Eigentü
 - 2026-12-11, gebaut in Welle 1 (`812cb481`), Prüfung am Ende.
 
 - 2026-12-11, Geprüfter Stand f55ad96f. npm run check bestanden (7.940 Tests, 31 plattformabhängig übersprungen). quality:change gegen 10cf78cf ohne neue Befunde. Fake Electron 173/190 bestanden. Dieselben 17 Fehlschläge wurden auf der unveränderten Basis reproduziert. Der Routentest verwirft Menüantworten nach Reload und Fensterende. Die gültige Auswahl behält ihre ursprüngliche Session. Öffnung und Esc-Fokusrückgabe am nativen Menü sind noch von Hand zu prüfen.
+
+- 2026-12-11, Windows-x64-Paket `4b0781fb`: UI Automation las die erwarteten Einträge und Kürzel des nativen App-Menüs. Für das getrennte native Session-Kontextmenü konnten Shift+F10 und die Esc-Fokusrückgabe nicht belegt werden. Das Testfenster erhielt im letzten Lauf keinen Windows-Vordergrund. `artifacts/windows-acceptance-4b0781fb/native-ui-stock.log` und `native-ui-final.log`.
