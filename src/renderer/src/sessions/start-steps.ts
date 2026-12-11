@@ -28,12 +28,14 @@ export type StepState =
   | 'incomplete'
   | 'cancelled'
 
-export interface Step {
+export interface StartStep {
   key: StepKey
   state: StepState
   startedAt?: number
   endedAt?: number
 }
+
+type Step = StartStep
 
 export interface Build {
   steps: Step[]

@@ -3,7 +3,7 @@
  * den laufenden Schritten „Worktree anlegen“, „Dateien kopieren“ und
  * „Vorbereiten“. Reine Funktionen über `Build` aus `start-steps.ts`.
  */
-import type { Build, Step, StepKey } from './start-steps'
+import type { Build, StartStep as Step, StepKey } from './start-steps'
 
 /** Die Schritte, die sich abbrechen lassen. */
 const CANCELLABLE: readonly StepKey[] = ['worktree', 'copying', 'setup']

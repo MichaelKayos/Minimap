@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
 import { cancellable } from '../../sessions/start-cancel'
-import type { Build, Step } from '../../sessions/start-steps'
+import type { Build, StartStep as Step } from '../../sessions/start-steps'
 import { useNewSessionStore } from '../../stores/new-session'
 
 /**
