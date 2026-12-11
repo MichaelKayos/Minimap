@@ -28,9 +28,11 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     'components/dialogs/ShellRenameDialog.vue',
     // Titel der Shell bei der gezielten Feldwahl (app-rahmen/58).
     'components/dialogs/WorkspaceCapacityDialog.vue',
-    'components/frame/EmptyPane.vue',
+    'components/frame/EmptyPaneChoices.vue',
     'components/frame/EnvironmentView.vue',
     'components/frame/LayoutArea.vue',
+    // Terminalname bei der Zielwahl (app-rahmen/45).
+    'components/frame/MovePaneDialog.vue',
     // „Terminal schließen“ im ⋯-Menü eines Feldes mit Shell (terminal/43).
     'components/frame/PaneMenu.vue',
     'components/sessions/NewSessionCard.vue',
