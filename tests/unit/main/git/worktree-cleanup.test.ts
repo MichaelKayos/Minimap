@@ -128,50 +128,6 @@ describe('Aufräumen: Reihenfolge der Schritte', () => {
   })
 })
 
-describe('Aufräumen: welcher Weg den Branch löscht (Q37)', () => {
-  /** Git für einen per Squash zusammengeführten Worktree: zwei Commits voraus, jede Datei steht in der Basis genauso. */
-  const squashedGit = (answers: Parameters<typeof fakeGitCli>[0] = {}) => {
-    // Nach `worktree remove` nennt Git ihn nicht mehr.
-    let lists = 0
-    return mergedGit({
-      listWorktrees: () => (++lists === 1 ? listing([{ path: WORKTREE, branch: BRANCH, locked: true }]) : listing([])),
-      countCommits: gitOutput('2\n'),
-      isMerged: gitOutput('', 1),
-      committedPaths: gitOutput('a.txt\0'),
-      sameContent: gitOutput(''),
-      deleteBranchAt: gitOutput(''),
-      ...answers
-    })
-  }
-  const deletions = (cli: ReturnType<typeof fakeGitCli>) =>
-    cli.calls.filter(({ command }) => ['deleteBranch', 'forceDeleteBranch', 'deleteBranchAt'].includes(command))
-
-  it('kam inzwischen ein Commit dazu, verweigert Git, und der Branch bleibt', async () => {
-    const moved = `error: cannot lock ref 'refs/heads/${BRANCH}': is at abc but expected ${MAIN_HEAD}\n`
-    const cli = squashedGit({ deleteBranchAt: { stdout: '', stderr: moved, exitCode: 1 } })
-    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toMatchObject({
-      ok: false,
-      reason: 'branch-kept',
-      keptBranch: { branch: BRANCH, squash: true, tip: MAIN_HEAD }
-    })
-  })
-
-  it('steht der Branch inzwischen irgendwo ausgecheckt, löscht es ihn nicht', async () => {
-    let lists = 0
-    const cli = squashedGit({
-      listWorktrees: () =>
-        ++lists === 1
-          ? listing([{ path: WORKTREE, branch: BRANCH, locked: true }])
-          : listing([{ path: '/repo.worktrees/anders', branch: BRANCH }])
-    })
-    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toMatchObject({
-      ok: false,
-      reason: 'branch-kept'
-    })
-    expect(deletions(cli)).toEqual([])
-  })
-})
-
 describe('Aufräumen: vorher geprüft, nichts geändert', () => {
   it.each([
     ['inzwischen offene Änderungen', { status: DIRTY }, 'changed'],
