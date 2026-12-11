@@ -36,7 +36,7 @@ import { judgeMaxLines, judgeMissingMaxLinesReport } from '../lib/max-lines-ceil
 
 /**
  * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
- * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026 nach Welle 6: 37 (größtes Ergebnis der drei CI-Läufe: 37, 34, 37; Linux lokal 37; nach Welle 5: 39).
+ * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 11. Dezember 2026 nach worktree-management/16–25: 35 (Windows lokal; nach Welle 6: 37, nach Welle 5: 39).
  * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
  */
 const MAX_HEALTH_FINDINGS = 35

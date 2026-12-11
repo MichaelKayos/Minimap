@@ -49,7 +49,7 @@ export const start: StartMessages = {
     removeIncomplete: 'Remove',
     recreate: 'Create again',
     gitMessage: 'Git message',
-    /** Why the half-created worktree stayed (worktree-management/17, Q42). */
+    /** Warum der halb angelegte Worktree blieb (worktree-management/17, Q42). */
     discardFailed: {
       unknown: 'Git no longer knows this worktree.',
       'not-incomplete': 'The worktree is not from this start. Nothing was removed.',

@@ -86,7 +86,7 @@ export const sidebar = {
       failed: {
         unknown: 'Git kennt diesen Worktree nicht mehr.',
         changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
-        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        running: 'Eine Session oder ein Terminal läuft darin. Nichts wurde entfernt.',
         locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',

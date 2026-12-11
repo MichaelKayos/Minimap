@@ -75,10 +75,10 @@ export const failures = {
       refused: 'Name abgelehnt',
       cancelled: 'abgebrochen'
     },
-    /** `worktree add` scheiterte, der Ordner steht aber als Worktree (worktree-management/17). */
     /** Abgebrochen (worktree-management/19): beim Anlegen, oder beim Kopieren und Vorbereiten. */
     worktreeCancelled: 'Anlegen des Worktrees abgebrochen. Der Worktree ist entfernt.',
     preparationCancelled: 'Vorbereitung abgebrochen. Der Worktree bleibt, nicht vorbereitet.',
+    /** `worktree add` scheiterte, der Ordner steht aber als Worktree (worktree-management/17). */
     worktreeIncomplete: 'Git hat den Worktree nicht fertig angelegt.',
     notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.',
     /** Die Vorbereitung des Worktrees scheiterte (worktree-management/06); er steht trotzdem. */
