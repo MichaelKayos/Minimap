@@ -21,3 +21,4 @@ Den vorhandenen Layout-Store und AppData verwenden. Fehlt ein Ergebnis oder ist 
 ## Comments
 
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
+- 2026-12-11: 56 und 59 erweitern den vorhandenen Speicher für dauerhafte Plätze und benannte Ansichten. Sie sichern neue Bibliotheksschreibvorgänge und erhalten gespeicherte Referenzen bei fehlenden Inhalten. Die allgemeine Fehlerbehandlung der bisherigen unbenannten Anordnung und das Quit-/Revisionsverhalten bleiben in 55.

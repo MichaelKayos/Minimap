@@ -11,9 +11,9 @@ references:
 
 **Type:** task
 
-**Blocked by:** 40, 41
+**Blocked by:** 40, 41, 58
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Ausgangslage
 
@@ -29,7 +29,12 @@ Seit 40 verschiebt man ein Feld, indem man seine Kopfzeile auf eine Randzone ode
 ## Kriterien (Entwurf)
 
 - [ ] Ein Feld lässt sich per Tastatur an jede Seite eines Nachbarfeldes und an den äußeren Rand verschieben; es bleibt dasselbe Feld, Terminals und Editoren werden nicht neu aufgebaut.
-- [ ] Das Kürzel steht im Befehls-Register und im Menü „Gehe zu“.
+- [ ] Die Aktion im Feldmenü ist per Tastatur erreichbar. Das Ziel kann ein anderes Feld oder der Workspace-Rand sein.
 - [ ] Ansage nach dem Verschieben.
 - [ ] Ein neuer Eintrag in Zurück/Vor wie beim Verschieben per Maus (44).
 - [ ] Unit-Tests und E2E; `npm run check` grün.
+
+## Umsetzung mit den Workspace-Vorlagen
+
+Entscheidung 9 des [Workspace-Plans](../specs/gespeicherte-anordnungen.md) legt den Einstieg „Feld verschieben …“ im Feldmenü fest. Der Dialog wählt Zielfeld oder Workspace-Rand und eine Kante. Er nutzt dieselbe Planung wie Ziehen; kein eigenes Richtungskürzel und kein Tausch belegter Plätze. Ansage, Fokus, bestehende Feld-ID und Verlauf bleiben Abnahmekriterien. Die Blocker 40 und 41 sind im Basisstand implementiert. Die Umsetzung folgt auf 58, damit feste Plätze und Kanten dieselben Regeln einhalten.
+
