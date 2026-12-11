@@ -4,6 +4,7 @@
  * liefert (oben links nach unten rechts). Reine Entscheidung ohne Vue; Titel
  * und Status holt der Aufrufer.
  */
+import { entryName } from '../../../shared/explorer'
 import type { PaneId } from '../../../shared/pane'
 import type { Content, Pane } from './layout'
 import type { SessionId } from '../../../shared/brands'
@@ -13,9 +14,6 @@ export interface PaneFacts {
   title: string
   status: string
 }
-
-/** Der Name einer Datei ohne Pfad. */
-const fileName = (path: string): string => path.split('/').pop() || path
 
 /**
  * Titel und Status des Feldes, wie seine Kopfzeile sie zeigt: bei einer Datei
@@ -32,9 +30,9 @@ export function paneFacts(
   }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts; worktree: (path: string) => string },
   empty: string
 ): PaneFacts {
-  if (content?.kind === 'file') return { title: fileName(content.path), status: '' }
+  if (content?.kind === 'file') return { title: entryName(content.path), status: '' }
   if (content?.kind === 'ticketCopy' || content?.kind === 'worktreeFile')
-    return { title: fileName(content.path), status: worktree(content.worktree) }
+    return { title: entryName(content.path), status: worktree(content.worktree) }
   if (content?.kind === 'session') return session(content.id)
   if (content?.kind === 'shell') return shell(content.shell)
   return { title: empty, status: '' }

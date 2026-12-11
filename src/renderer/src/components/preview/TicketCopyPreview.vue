@@ -13,7 +13,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { EntryPath } from '../../../../shared/brands'
-import type { FilePreview } from '../../../../shared/explorer'
+import { entryName, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -57,7 +57,7 @@ const workflowBoard = useWorkflowBoardStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
 const shownWorktree = ref(props.worktree)
 const handle = usePaneHandle(() => props.pane)
-const name = props.path.slice(props.path.lastIndexOf('/') + 1)
+const name = entryName(props.path)
 const label = visibleName(name)
 const isMarkdown = isMarkdownName(name)
 

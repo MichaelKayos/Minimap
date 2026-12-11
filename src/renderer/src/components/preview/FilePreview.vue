@@ -11,7 +11,7 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
-import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
+import { entryName, PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../frame/pane-slots'
 import { useMessages } from '../../composables/use-i18n'
@@ -79,7 +79,7 @@ const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
 const mainView = useViewStore()
 const edits = useEditingStore()
-const name = props.path.slice(props.path.lastIndexOf('/') + 1)
+const name = entryName(props.path)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
 const isMarkdown = isMarkdownName(name)
