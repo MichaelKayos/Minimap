@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import table from '@fixtures/git/worktree-details.json'
-import { worktreeDetails } from '@src/main/git/worktree-details'
+import { worktreeDetails, worktreeFileToOpen } from '@src/main/git/worktree-details'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
@@ -182,5 +182,31 @@ describe('worktreeDetails: der Hauptordner', () => {
   it('sagt `status` nichts Lesbares: `git`', async () => {
     const result = await worktreeDetails('/repo', null, sourcesOf(gitWith({ status: gitOutput('', 128) })), memoryOf())
     expect(result).toEqual({ ok: false, reason: 'git' })
+  })
+})
+
+describe('worktreeFileToOpen: eine Datei des Worktrees mit dem Programm des Systems', () => {
+  const files = () => fakeWorktreeFiles('all')
+  const open = (file: string, worktreeFiles = files()) =>
+    worktreeFileToOpen(WORKTREE, file, { files: worktreeFiles, platform: 'posix' })
+
+  it('öffnet ein Dokument im Worktree', async () => {
+    expect(await open('src/karte mit ü.md')).toBe(`${WORKTREE}/src/karte mit ü.md`)
+  })
+
+  it('verlässt den Worktree nie, auch nicht über einen Verweis', async () => {
+    expect(await open('../anderswo.md')).toBeUndefined()
+    const linked = files()
+    linked.links[`${WORKTREE}/link.md`] = '/etc/geheim.md'
+    expect(await open('link.md', linked)).toBeUndefined()
+  })
+
+  it('startet kein Programm: weder über die Endung noch über das Ziel eines Verweises', async () => {
+    for (const file of ['start.cmd', 'tool.exe', 'skript.sh', 'verknuepfung.lnk', 'ohne-endung']) {
+      expect(await open(file)).toBeUndefined()
+    }
+    const linked = files()
+    linked.links[`${WORKTREE}/harmlos.md`] = `${WORKTREE}/start.cmd`
+    expect(await open('harmlos.md', linked)).toBeUndefined()
   })
 })

@@ -23,7 +23,7 @@ const worktrees = {
   show: vi.fn(),
   rootsOf: () => ['/repo.worktrees/a'],
   details: vi.fn(async () => ({ ok: false as const, reason: 'git' as const })),
-  fileIn: (_environment: string, path: string, file: string) =>
+  fileIn: async (_environment: string, path: string, file: string) =>
     path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
   cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>

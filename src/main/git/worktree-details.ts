@@ -16,6 +16,8 @@ import {
   type WorktreeDetailsReason
 } from '../../shared/git/worktree-details'
 import { commitCountOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { startsProgram } from '../../shared/explorer/explorer-open'
+import { containsPath, isRelativeInside } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import { findWorktree, type CleanUpSources } from './worktree-cleanup'
 import type { WorktreeMemory } from './worktree-memory'
@@ -109,4 +111,27 @@ export async function worktreeDetails(
     ...range,
     uncommitted
   }
+}
+
+/** Als Datei, ohne Ausführrecht: Ob sie ein Programm startet, entscheidet hier allein der Name. */
+const asDocument = (path: string) => ({ path, folder: false, executable: false })
+
+/**
+ * Die Datei `file` (relativ, mit `/`) im Worktree `worktree` zum Öffnen mit dem
+ * Programm des Systems (worktree-management/16), sonst nichts: wenn sie den
+ * Worktree verließe, auch über einen Verweis, und wenn das Öffnen ein Programm
+ * starten könnte (Endung des Namens oder des Ziels, `startsProgram`). Anders
+ * als der Explorer fragt die Ansicht dann nicht nach, sie öffnet nicht: Was ein
+ * Agent im Worktree anlegt, startet ein Klick nie.
+ */
+export async function worktreeFileToOpen(
+  worktree: string,
+  file: string,
+  { files, platform }: Pick<CleanUpSources, 'files' | 'platform'>
+): Promise<string | undefined> {
+  if (!isRelativeInside(file)) return undefined
+  const target = `${worktree}/${file}`
+  const [real, root] = await Promise.all([files.realPath(target), files.realPath(worktree)])
+  if (real === undefined || root === undefined || !containsPath(root, real, platform)) return undefined
+  return startsProgram('win32', asDocument(target), asDocument(real)) ? undefined : target
 }

@@ -56,10 +56,10 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.details(environment.path, path) : { ok: false, reason: 'unknown' }
     },
-    // Nur eine Datei in einem Worktree, den das Fenster kennt; welcher Pfad, bestimmt der Hauptprozess.
+    // Nur eine Datei in einem Worktree, den das Fenster kennt, die kein Programm startet; welcher Pfad, bestimmt der Hauptprozess.
     openWorktreeFile: async ({ path, file }, sender) => {
       const environment = registry.environmentOf(sender)
-      const target = environment && worktrees.fileIn(environment.path, path, file)
+      const target = environment && (await worktrees.fileIn(environment.path, path, file))
       if (!target) return { ok: false, reason: 'unknown' }
       return (await shell.openPath(target)) === null ? { ok: true } : { ok: false, reason: 'failed' }
     },
