@@ -8,12 +8,15 @@ import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { useViewHistory } from '@src/renderer/src/composables/use-view-history'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import TitleBar from '@src/renderer/src/components/frame/TitleBar.vue'
 import { sid } from '@tests/fakes/session-id'
 
 const Host = defineComponent({
-  setup() {
+  props: { withTitleBar: Boolean },
+  setup(props) {
     useViewHistory()
-    return () => h('div')
+    return () => (props.withTitleBar ? h(TitleBar, { environment: { name: 'Nordlicht', path: '/projekt' } }) : h('div'))
   }
 })
 
@@ -23,13 +26,19 @@ afterEach(() => {
   mounted = undefined
 })
 
-async function start(api: FakeApiOverrides = {}) {
+async function start(api: FakeApiOverrides = {}, withTitleBar = false) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const mount = mountWithApp(Host, { api, pinia, attach: true })
+  const mount = mountWithApp(Host, {
+    api,
+    pinia,
+    attach: true,
+    props: { withTitleBar },
+    stubs: { ProjectSetup: true, FolderSwitcher: true }
+  })
   mounted = mount.wrapper
   await flushPromises()
-  return { api: mount.api, shown: useViewStore(), history: useViewHistoryStore() }
+  return { api: mount.api, wrapper: mount.wrapper, shown: useViewStore(), history: useViewHistoryStore() }
 }
 
 describe('useViewHistory (app-rahmen/30)', () => {
@@ -66,6 +75,44 @@ describe('useViewHistory (app-rahmen/30)', () => {
     await flushPromises()
     expect(shown.activeFile).toBe('a.md')
   })
+
+  it.each(['Knopf verliert Fokus', 'anderer Knopf', 'andere Ansicht', 'neuer Wunsch'] as const)(
+    'letztes Vor wartet auf die Pfadprüfung (%s)',
+    async (change) => {
+      let answer!: (missing: string[]) => void
+      const pending = new Promise<string[]>((resolve) => (answer = resolve))
+      const missingFiles = vi.fn(() => pending)
+      const { wrapper, shown, history } = await start({ app: { missingFiles } }, true)
+      await shown.showFile('a.md')
+      await history.back()
+      expect(shown.activeFile).toBeUndefined()
+      const forward = wrapper.get<HTMLButtonElement>('button.history-forward')
+      forward.element.focus()
+      expect(document.activeElement).toBe(forward.element)
+
+      await forward.trigger('click')
+      expect(missingFiles).toHaveBeenCalledExactlyOnceWith(['a.md'])
+      expect(forward.element.disabled).toBe(true)
+      // Chromium entfernt den Fokus beim Deaktivieren; happy-dom braucht den Aufruf davor.
+      forward.element.disabled = false
+      forward.element.blur()
+      forward.element.disabled = true
+      expect(document.activeElement).toBe(document.body)
+
+      if (change === 'anderer Knopf') {
+        const back = wrapper.get<HTMLButtonElement>('button.history-back').element
+        back.focus()
+        expect(document.activeElement).toBe(back)
+      }
+      if (change === 'andere Ansicht') await shown.showFile('b.md')
+      if (change === 'neuer Wunsch') useTerminalsStore().newFocusIntent(false)
+      answer([])
+      await flushPromises()
+
+      const expected = change === 'Knopf verliert Fokus' ? 'a.md' : change === 'andere Ansicht' ? 'b.md' : undefined
+      expect(shown.activeFile).toBe(expected)
+    }
+  )
 
   it('läuft die Session in einem anderen Fenster, geht es dorthin und hier bleibt alles', async () => {
     const showElsewhere = vi.fn(() => Promise.resolve({ permit: 1 }))
