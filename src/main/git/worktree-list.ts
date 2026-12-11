@@ -116,7 +116,7 @@ async function squashOf(
 }
 
 /** Zustände, bei denen „Basis n neuer“ zählt; zusammengeführt ist die Basis immer neuer. */
-const BEHIND_COUNTED = new Set<WorktreeState['kind']>(['clean', 'dirty', 'ahead'])
+const BEHIND_COUNTED: readonly WorktreeState['kind'][] = ['clean', 'dirty', 'ahead']
 
 /**
  * Commits der Basis, die dem Branch fehlen (`rev-list --count <branch>..<basis>`,
@@ -134,7 +134,7 @@ export async function behindOf(
   { environmentPath, cli, cache }: Pick<StateInputs, 'environmentPath' | 'cli' | 'cache'>
 ): Promise<number | undefined> {
   const known = cache.get(entry.path)
-  if (!entry.branch || !base || !known || !state || !BEHIND_COUNTED.has(state.kind)) return undefined
+  if (!entry.branch || !base || !known || !state || !BEHIND_COUNTED.includes(state.kind)) return undefined
   if (known.behind !== undefined) return known.behind
   const behind = commitCountOf(await cli.countCommits(environmentPath, entry.branch, base))
   if (behind !== undefined) cache.set(entry.path, { ...known, behind })
