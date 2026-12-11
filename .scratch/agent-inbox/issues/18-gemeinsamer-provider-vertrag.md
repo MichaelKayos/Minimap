@@ -32,3 +32,5 @@ Plan: [spec.md](../spec.md), Q6, Q9, Q24, Q33, Q34; `docs/adr/0007`, `0015`; heu
 - ESLint für die geänderten Dateien meldete zunächst einen ungenutzten Typimport in `shared/claude/claude-cli.ts`; der Import wurde entfernt.
 
 - Vertrags-, Session- und Ersatz-Provider-Tests bestanden. Der direkte Claude-Turn-Adapter benutzt keine TanStack- oder Agent-SDK-Typen über den Port.
+
+- CI zu `16ca08c5`: Der Web-Rauchtest für Karten- und Tabellenansicht scheitert unter Windows und macOS mit Node 26 am Statusfilter „1 läuft“. Der gleiche Timeout am selben Selektor in `tests/web/smoke.web.mjs:52` ist in Chromium auf `a4278d35` reproduziert. Die unveränderte Web-Fixture liefert drei laufende Sessions. [Prüfjobs](https://github.com/MichaelKayos/Minimap/actions/runs/48838176593).
