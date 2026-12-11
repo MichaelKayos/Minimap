@@ -4,7 +4,7 @@
 
 **Type:** research
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), Q1, Q9, Q11, Q14, Q16, Q23, Q33, Q34, §9, D08.
 
@@ -18,3 +18,5 @@ Plan: [spec.md](../spec.md), Q1, Q9, Q11, Q14, Q16, Q23, Q33, Q34, §9, D08.
 - [ ] Kein API-Key, keine Hooks; Befunde unter `research/` mit Quelle je Aussage.
 
 ## Comments
+
+- Entscheidungen zu Q23 und Q34 und Fähigkeitsmatrix im [Spike](../research/agent-inbox/spike-03.md). Windows-Runtime, neue und fortgesetzte Print-Turns, drei Rechteprofile, Abmeldung und Netzwerk-Timeout gemessen. Claude verlangt Vertrauen für den Hintergrundstart. Die Fortsetzung mit Antwort, ein tatsächlich erreichtes Rate-Limit und ein gepackter Lauf auf macOS sind offen.
