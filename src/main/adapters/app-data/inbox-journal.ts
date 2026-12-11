@@ -12,12 +12,9 @@ export function inboxJournal(file: FileFor): OpenInboxJournal {
     const path = file('agent-inbox', name)
     const handle = await open(path, 'a+', 0o600).catch(() => undefined)
     if (!handle) return { reason: 'unavailable' }
-    try {
-      return await readyJournal(path, handle)
-    } catch {
-      await handle.close().catch(() => undefined)
-      return { reason: 'unavailable' }
-    }
+    const journal = await readyJournal(path, handle).catch((): JournalRefusal => ({ reason: 'unavailable' }))
+    if ('reason' in journal) await handle.close().catch(() => undefined)
+    return journal
   }
   openJournal.inspect = () => inspectJournals(file)
   return openJournal
@@ -41,14 +38,14 @@ async function* inspectJournals(file: FileFor): AsyncIterable<string> {
   }
 }
 
-async function readyJournal(path: string, handle: FileHandle): Promise<InboxJournal> {
+async function readyJournal(path: string, handle: FileHandle): Promise<InboxJournal | JournalRefusal> {
   const identity = await handle.stat()
   const bytes = await handle.readFile()
   const committed = bytes.lastIndexOf(10) + 1
-  if (committed !== bytes.length) await repairTail(path, committed, identity)
+  const unavailable: JournalRefusal = { reason: 'unavailable' }
+  if (committed !== bytes.length && !(await repairTail(path, committed, identity))) return unavailable
   let expectedSize = committed
   const lines = completeLines(bytes, committed)
-  const unavailable: JournalRefusal = { reason: 'unavailable' }
   return {
     lines,
     async append(line) {
@@ -70,14 +67,15 @@ async function readyJournal(path: string, handle: FileHandle): Promise<InboxJour
   }
 }
 
-async function repairTail(path: string, size: number, identity: { dev: number; ino: number }): Promise<void> {
+async function repairTail(path: string, size: number, identity: { dev: number; ino: number }): Promise<boolean> {
   // Windows erlaubt das Kürzen nicht über den nur zum Anhängen geöffneten Deskriptor.
   const repair = await open(path, 'r+')
   try {
     const current = await repair.stat()
-    if (identity.dev !== current.dev || identity.ino !== current.ino) throw new Error('Inbox-Journal ersetzt')
+    if (identity.dev !== current.dev || identity.ino !== current.ino) return false
     await repair.truncate(size)
     await repair.sync()
+    return true
   } finally {
     await repair.close()
   }

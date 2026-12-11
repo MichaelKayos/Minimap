@@ -21,6 +21,15 @@ export const inbox: typeof German = {
     unavailable: 'Transcript unavailable'
   },
   questions,
+  handoffHeadings: {
+    goal: 'Goal',
+    source: 'Source',
+    decisions: 'Decisions',
+    context: 'Context and decisions',
+    artifacts: 'Changed artifacts',
+    questions: 'Open questions',
+    nextStep: 'Next step'
+  },
   title: 'Inbox',
   agents: 'Agents',
   settings: 'Settings',

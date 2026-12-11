@@ -23,16 +23,19 @@ import {
   profileWriteResultSchema,
   profileWriteSchema
 } from '../agent-inbox/profile-edit'
-import { event, none, request } from './define'
+import type { Refused } from '../file-problem'
+import type { HistoryEntry } from '../session'
+import { event, none, request, schemaOf } from './define'
 import { sessionHistorySchema } from './sessions'
 import { sessionId } from './values'
 
-const transcriptResult = v.union([
-  v.object({ ok: v.literal(true), history: sessionHistorySchema }),
-  v.object({ reason: v.picklist(['missing', 'unavailable']) })
-])
-
-export type InboxTranscriptResult = v.InferOutput<typeof transcriptResult>
+const transcriptReason = v.picklist(['missing', 'unavailable'])
+export type InboxTranscriptResult =
+  | { ok: true; history: HistoryEntry[] }
+  | Refused<v.InferOutput<typeof transcriptReason>>
+const transcriptResult = schemaOf<InboxTranscriptResult>()(
+  v.union([v.object({ ok: v.literal(true), history: sessionHistorySchema }), v.object({ reason: transcriptReason })])
+)
 
 export const inbox = {
   openProfile: request('inbox.open-profile', { in: profileOpenSchema, out: profileOpenResultSchema, reads: true }),

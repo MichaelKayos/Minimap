@@ -1,5 +1,6 @@
 import * as v from 'valibot'
-import { FILE_REASONS } from '../file-problem'
+import { schemaOf } from '../contract/define'
+import { FILE_REASONS, type Refused } from '../file-problem'
 import { inboxIdSchema, messageSchema, threadSchema } from './model'
 
 export const authoredMessageKinds = ['message', 'question', 'assignment', 'handoff'] as const
@@ -42,18 +43,18 @@ const chatWriteReasonSchema = v.picklist([
   'not-archived',
   'unavailable'
 ])
-export const chatWriteResultSchema = v.union([
-  v.object({ ok: v.literal(true), id: inboxIdSchema }),
-  v.object({ reason: chatWriteReasonSchema })
-])
-export const ignoreChatResultSchema = v.union([
-  v.object({ ok: v.literal(true) }),
-  v.object({ reason: chatWriteReasonSchema })
-])
+type ChatWriteRefusal = Refused<v.InferOutput<typeof chatWriteReasonSchema>>
+export type ChatWriteResult = { ok: true; id: string } | ChatWriteRefusal
+export type IgnoreChatResult = { ok: true } | ChatWriteRefusal
+
+export const chatWriteResultSchema = schemaOf<ChatWriteResult>()(
+  v.union([v.object({ ok: v.literal(true), id: inboxIdSchema }), v.object({ reason: chatWriteReasonSchema })])
+)
+export const ignoreChatResultSchema = schemaOf<IgnoreChatResult>()(
+  v.union([v.object({ ok: v.literal(true) }), v.object({ reason: chatWriteReasonSchema })])
+)
 
 export type ChatDraft = v.InferOutput<typeof chatDraftSchema>
 export type NewChatInput = v.InferOutput<typeof newChatSchema>
 export type SendChatMessage = v.InferOutput<typeof sendChatMessageSchema>
 export type ChangeChat = v.InferOutput<typeof changeChatSchema>
-export type ChatWriteResult = v.InferOutput<typeof chatWriteResultSchema>
-export type IgnoreChatResult = v.InferOutput<typeof ignoreChatResultSchema>

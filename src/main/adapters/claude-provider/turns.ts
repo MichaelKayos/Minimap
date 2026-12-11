@@ -43,8 +43,8 @@ const decisionJson = JSON.stringify({
   additionalProperties: false
 })
 const providerContext = [
-  'Gib eine strukturierte Entscheidung zurück: reply, no_reply, delegate oder request_human.',
-  'reply und request_human brauchen body. delegate braucht body und target aus den freigegebenen Adressen.'
+  'Return a structured decision: reply, no_reply, delegate, or request_human.',
+  'reply and request_human require a body. delegate requires a body and a target from the allowed recipients.'
 ].join(' ')
 
 function turnArgs(input: TurnInput, permissions: object): string[] {

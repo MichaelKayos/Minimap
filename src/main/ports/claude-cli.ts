@@ -4,6 +4,7 @@
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 import type { SessionId } from '../../shared/brands'
+import type { Refused } from '../../shared/file-problem'
 import type { Backgrounded, SessionListingOptions, TerminalCommand } from './agent-provider'
 
 export type { Backgrounded, TerminalCommand } from './agent-provider'
@@ -28,7 +29,7 @@ export interface ClaudePrintOptions {
 
 export type ClaudePrintResult =
   | { exitCode: number; stderr: string }
-  | { reason: 'not-installed' | 'unsupported' | 'canceled' | 'timeout' | 'failed' | 'unclear' }
+  | Refused<'not-installed' | 'unsupported' | 'canceled' | 'timeout' | 'failed' | 'unclear'>
 
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */
 export interface ClaudeProcess {

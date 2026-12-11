@@ -19,6 +19,15 @@ export const inbox = {
     unavailable: 'Verlauf nicht verfügbar'
   },
   questions,
+  handoffHeadings: {
+    goal: 'Ziel',
+    source: 'Quelle',
+    decisions: 'Entscheidungen',
+    context: 'Kontext und getroffene Entscheidungen',
+    artifacts: 'Geänderte Artefakte',
+    questions: 'Offene Fragen',
+    nextStep: 'Nächster Schritt'
+  },
   title: 'Inbox',
   agents: 'Agenten',
   settings: 'Einstellungen',

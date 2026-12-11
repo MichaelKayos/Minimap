@@ -1,10 +1,11 @@
 import * as v from 'valibot'
 import { capabilityProfileSchema } from '../agent-provider'
 import { childEntry, ROOT_ENTRY } from '../brands'
-import { FILE_REASONS } from '../file-problem'
+import { schemaOf } from '../contract/define'
+import { FILE_REASONS, type Refused } from '../file-problem'
 import { efforts, models } from '../new-session'
 import { folderSlug } from '../workflow/markdown'
-import { agentProfileSchema, profileIdSchema } from './model'
+import { agentProfileSchema, profileIdSchema, type AgentProfile } from './model'
 
 export const inboxMetadataDir = childEntry(ROOT_ENTRY, '.minimap')
 export const inboxProfileDir = childEntry(inboxMetadataDir, 'agents')
@@ -42,14 +43,17 @@ export const profileWriteSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('edit'), id: profileIdSchema, version, fields: profileFields })
 ])
 
-const refusal = v.object({ reason: v.picklist([...FILE_REASONS, 'invalid-fields']) })
-export const profileOpenResultSchema = v.union([
-  v.object({ ok: v.literal(true), version, profile: v.optional(agentProfileSchema) }),
-  refusal
-])
-export const profileWriteResultSchema = v.union([v.object({ ok: v.literal(true), id: profileIdSchema }), refusal])
+const profileWriteReason = v.picklist([...FILE_REASONS, 'invalid-fields'])
+const refusal = v.object({ reason: profileWriteReason })
+type ProfileRefusal = Refused<v.InferOutput<typeof profileWriteReason>>
+export type InboxProfileOpenResult = { ok: true; version: string; profile?: AgentProfile | undefined } | ProfileRefusal
+export type InboxProfileWriteResult = { ok: true; id: string } | ProfileRefusal
+export const profileOpenResultSchema = schemaOf<InboxProfileOpenResult>()(
+  v.union([v.object({ ok: v.literal(true), version, profile: v.optional(agentProfileSchema) }), refusal])
+)
+export const profileWriteResultSchema = schemaOf<InboxProfileWriteResult>()(
+  v.union([v.object({ ok: v.literal(true), id: profileIdSchema }), refusal])
+)
 
 export type InboxProfileFields = v.InferOutput<typeof profileFields>
 export type InboxProfileWrite = v.InferOutput<typeof profileWriteSchema>
-export type InboxProfileOpenResult = v.InferOutput<typeof profileOpenResultSchema>
-export type InboxProfileWriteResult = v.InferOutput<typeof profileWriteResultSchema>

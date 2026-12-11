@@ -1,6 +1,8 @@
 import * as v from 'valibot'
 import { providerAuthStatusSchema, turnFailureReasonSchema } from '../agent-provider'
 import { sessionIdSchema } from '../brands'
+import { schemaOf } from '../contract/define'
+import type { Refused } from '../file-problem'
 import { inboxIdSchema, profileIdSchema } from './model'
 
 const count = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
@@ -91,10 +93,11 @@ export const deliveryControlSchema = v.object({
   action: v.picklist(['run', 'retry', 'stop', 'cancel'])
 })
 export const pauseThreadSchema = v.object({ threadId: inboxIdSchema, paused: v.boolean() })
-export const deliveryCommandResultSchema = v.union([
-  v.object({ ok: v.literal(true) }),
-  v.object({ reason: v.picklist(['missing', 'unavailable', 'invalid-transition']) })
-])
+const deliveryCommandReason = v.picklist(['missing', 'unavailable', 'invalid-transition'])
+export type DeliveryCommandResult = { ok: true } | Refused<v.InferOutput<typeof deliveryCommandReason>>
+export const deliveryCommandResultSchema = schemaOf<DeliveryCommandResult>()(
+  v.union([v.object({ ok: v.literal(true) }), v.object({ reason: deliveryCommandReason })])
+)
 
 export type Delivery = v.InferOutput<typeof deliverySchema>
 export type DeliveryStatus = Delivery['status']
@@ -109,4 +112,3 @@ export type DeliveryProvider = v.InferOutput<typeof deliveryProviderSchema>
 export type DeliverySnapshot = v.InferOutput<typeof deliverySnapshotSchema>
 export type DeliverySettings = v.InferOutput<typeof deliverySettingsSchema>
 export type DeliveryControl = v.InferOutput<typeof deliveryControlSchema>
-export type DeliveryCommandResult = v.InferOutput<typeof deliveryCommandResultSchema>

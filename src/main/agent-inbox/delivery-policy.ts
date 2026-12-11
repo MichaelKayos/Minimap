@@ -115,15 +115,18 @@ export function turnPrompt(
     .join('\n\n')
   // Die adressierte Nachricht hat Vorrang. Pfade werden für den Turn nicht gelesen.
   const references = message.references.map((reference) => ('path' in reference ? reference.path : reference.id))
-  const details = references.length ? '\nVerweise: ' + references.join(', ') : ''
-  const assignment = toBytes('Auftrag von ' + message.from + ':\n' + message.body + details).subarray(0, maxBytes / 2)
+  const details = references.length ? '\nReferences: ' + references.join(', ') : ''
+  const assignment = toBytes('Assignment from ' + message.from + ':\n' + message.body + details).subarray(
+    0,
+    maxBytes / 2
+  )
   const role = toBytes(
-    [profile.body, template, 'Freigegebene Adressen: ' + profile.allowedTargets.join(', ')].filter(Boolean).join('\n\n')
+    [profile.body, template, 'Allowed recipients: ' + profile.allowedTargets.join(', ')].filter(Boolean).join('\n\n')
   ).subarray(0, maxBytes / 4)
-  const prefix = 'Rolle:\n' + role.toString('utf8') + '\n\n' + assignment.toString('utf8') + '\n\n'
+  const prefix = 'Role:\n' + role.toString('utf8') + '\n\n' + assignment.toString('utf8') + '\n\n'
   const historyBytes = toBytes(history)
   const limit = maxBytes - toBytes(prefix).length - 100
-  const marker = historyBytes.length > limit ? 'Verlauf gekürzt:\n' : 'Verlauf:\n'
+  const marker = historyBytes.length > limit ? 'History truncated:\n' : 'History:\n'
   return prefix + marker + historyBytes.subarray(Math.max(0, historyBytes.length - limit)).toString('utf8')
 }
 

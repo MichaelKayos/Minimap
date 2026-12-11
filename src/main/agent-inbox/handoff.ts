@@ -1,22 +1,25 @@
 import type { InboxMessage } from '../../shared/agent-inbox/model'
+import { messagesFor } from '../../shared/i18n'
 
 type Section = 'goal' | 'source' | 'decisions' | 'artifacts' | 'questions' | 'nextStep'
 
+const de = messagesFor('de').inbox.handoffHeadings
+const en = messagesFor('en').inbox.handoffHeadings
 const headings: Readonly<Record<string, Section>> = {
-  ziel: 'goal',
-  goal: 'goal',
-  quelle: 'source',
-  source: 'source',
-  entscheidungen: 'decisions',
-  decisions: 'decisions',
-  'kontext und getroffene entscheidungen': 'decisions',
-  'context and decisions': 'decisions',
-  'geänderte artefakte': 'artifacts',
-  'changed artifacts': 'artifacts',
-  'offene fragen': 'questions',
-  'open questions': 'questions',
-  'nächster schritt': 'nextStep',
-  'next step': 'nextStep'
+  [de.goal.toLowerCase()]: 'goal',
+  [en.goal.toLowerCase()]: 'goal',
+  [de.source.toLowerCase()]: 'source',
+  [en.source.toLowerCase()]: 'source',
+  [de.decisions.toLowerCase()]: 'decisions',
+  [en.decisions.toLowerCase()]: 'decisions',
+  [de.context.toLowerCase()]: 'decisions',
+  [en.context.toLowerCase()]: 'decisions',
+  [de.artifacts.toLowerCase()]: 'artifacts',
+  [en.artifacts.toLowerCase()]: 'artifacts',
+  [de.questions.toLowerCase()]: 'questions',
+  [en.questions.toLowerCase()]: 'questions',
+  [de.nextStep.toLowerCase()]: 'nextStep',
+  [en.nextStep.toLowerCase()]: 'nextStep'
 }
 const required: readonly Section[] = ['goal', 'decisions', 'artifacts', 'questions', 'nextStep']
 

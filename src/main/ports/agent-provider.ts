@@ -1,6 +1,7 @@
 import type { ProviderAuthStatus, TurnEvent, TurnInput } from '../../shared/agent-provider'
 import type { SessionId } from '../../shared/brands'
 import type { Failure } from '../../shared/failure'
+import type { Refused } from '../../shared/file-problem'
 import type { HistoryEntry } from '../../shared/session'
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/sessions/provider-io'
 import type { LocatedSession, SessionMetadata, TranscriptIndex } from './agent-session-data'
@@ -34,7 +35,7 @@ export interface SessionListingOptions {
 }
 
 type InboxBackgroundFailure = 'unavailable' | 'failed' | 'unclear'
-export type InboxBackgroundResult<T> = { value: T } | { reason: InboxBackgroundFailure }
+export type InboxBackgroundResult<T> = { value: T } | Refused<InboxBackgroundFailure>
 
 export interface InboxBackgroundControl {
   stop(attachId: AttachId, cwd: string): Promise<InboxBackgroundResult<true>>
