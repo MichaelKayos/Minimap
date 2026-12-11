@@ -233,6 +233,23 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
       cwd: environment.path
     })
   })
+
+  it('eine neue Verbindung übernimmt einen noch nicht gestarteten Shell-Aufruf', async () => {
+    const { route, terminals, resolution, folder } = await waitingForFolder()
+    const current = '73d50e5f-9f22-4fa9-8ed2-71952b6f610d'
+    const earlier = route.call(shell.open, { ...request, connection: '11c32579-2b7c-42d7-9e97-181c3100ec84' }, page)
+    expect(await route.call(shell.open, { ...request, folder: 'docs', connection: current }, page)).toMatchObject({
+      ok: true
+    })
+    expect(await earlier).toEqual({ ok: false, reason: 'cancelled' })
+    resolution.resolve(folder)
+    await new Promise<void>((done) => setImmediate(done))
+    expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
+      connection: current,
+      command,
+      cwd: 'D:\\nordlicht\\docs'
+    })
+  })
 })
 
 it('ohne Umgebung startet keine Shell, das Ergebnis nennt den Grund', async () => {
@@ -249,9 +266,9 @@ it('reicht Tippen, Größe und Bestätigung mit dem Fenster weiter: Der Lebenszy
   route.send(shell.write, { shellId: 's1', data: 'dir\r' }, page)
   route.send(shell.resize, { shellId: 's1', size: { cols: 100, rows: 40 } }, page)
   route.send(shell.ack, { shellId: 's1', chars: 5_000 }, page)
-  expect(terminals.ackShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 5_000)
-  expect(terminals.writeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 'dir\r')
-  expect(terminals.resizeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', { cols: 100, rows: 40 })
+  expect(terminals.ackShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 5_000, undefined)
+  expect(terminals.writeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 'dir\r', undefined)
+  expect(terminals.resizeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', { cols: 100, rows: 40 }, undefined)
 })
 
 it('lehnt eine leere oder zu lange Nummer ab', async () => {
