@@ -7,6 +7,8 @@ import { useDialogsStore } from '../stores/dialogs'
 import { useEditingStore } from '../stores/editing'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useExplorerStore } from '../stores/explorer'
+import { useInboxDelivery } from '../stores/inbox-delivery'
+import { useInboxStore } from '../stores/inbox'
 import { useLayoutMemoryStore } from '../stores/layout-memory'
 import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
@@ -26,13 +28,16 @@ import { followOnce, useFollowers } from './use-followers'
  */
 export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void>): void {
   const notices = useNoticesStore()
+  const inbox = useInboxStore()
+  const delivery = useInboxDelivery()
+  const deliveryFollower = { follow: () => delivery.follow() }
   const windowCommands = {
     follow: followOnce(() => [
       followCommands(commands),
       onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
     ])
   }
-  useFollowers([...firstFollowers(), ...laterFollowers(), windowCommands])
+  useFollowers([...firstFollowers(), ...laterFollowers(), inbox, deliveryFollower, windowCommands])
 }
 
 /** Die Stores in der Folge, in der sie folgen; geteilt nur, damit keine Funktion zu viele Hooks ruft. */

@@ -40,7 +40,7 @@
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import type { FileReason } from '../../shared/file-problem'
+import type { FileReason, Refused } from '../../shared/file-problem'
 import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
 
 /**
@@ -61,12 +61,7 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund
  * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (technik/164).
  */
-export type { FileReason }
-
-/** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
-export interface Refused<R extends FileReason = FileReason> {
-  reason: R
-}
+export type { FileReason, Refused }
 
 /**
  * Ein gelesener Stand. `version` ist für Aufrufer undurchsichtig: Sie geben sie

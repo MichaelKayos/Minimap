@@ -17,7 +17,7 @@ beforeEach(() => setActivePinia(createPinia()))
 describe('Teile von „Projekt einrichten“', () => {
   it('listet angelegte Pfade', async () => {
     expect(await renderHtml(CreatedPaths, { paths: ['AGENTS.md', 'docs'] })).toBe(
-      '<ul class="paths">\n<li>\n<code>AGENTS.md</code>\n</li>\n<li>\n<code>docs</code>\n</li>\n</ul>'
+      '<ul class="paths compact-list">\n<li>\n<code>AGENTS.md</code>\n</li>\n<li>\n<code>docs</code>\n</li>\n</ul>'
     )
   })
 
@@ -25,7 +25,7 @@ describe('Teile von „Projekt einrichten“', () => {
     const rows = rowsOf([item('folder', 'tickets', 'create'), item('content', 'docs/CLAUDE.md', 'skip')])
     const html = await renderHtml(SetupPlanList, { rows })
     expect(html).toMatch(
-      /^<ul class="plan">\n<li class="action-create">\n<code>\n<span class="dir">\n<\/span>\n<span class="name">tickets\/<\/span>\n<\/code>\n<span class="visually-hidden action">[^<]+<\/span>\n<\/li>\n<li class="action-skip">\n<code>\n<span class="dir">docs\/<\/span>\n<span class="name">CLAUDE.md<\/span>\n<\/code>\n<span class="action">[^<]+<\/span>/
+      /^<ul class="plan compact-list">\n<li class="action-create">\n<code>\n<span class="dir">\n<\/span>\n<span class="name">tickets\/<\/span>\n<\/code>\n<span class="visually-hidden action">[^<]+<\/span>\n<\/li>\n<li class="action-skip">\n<code>\n<span class="dir">docs\/<\/span>\n<span class="name">CLAUDE.md<\/span>\n<\/code>\n<span class="action">[^<]+<\/span>/
     )
     expect(await renderHtml(SetupPlanList, { rows: [] })).toBe('')
   })
@@ -40,7 +40,7 @@ describe('Teile von „Projekt einrichten“', () => {
       '<li class="action-create folder-row">\n<code class="dir">docs/agents/</code>\n<ul class="names">'
     )
     expect(html).toMatch(
-      /<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names">\n<li>\n<code>review<\/code>/
+      /<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names compact-list">\n<li>\n<code>review<\/code>/
     )
   })
 

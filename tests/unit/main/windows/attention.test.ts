@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { createAttention } from '@src/main/windows/attention-window'
 import type { Session } from '@src/shared/session'
 import { attentionOf, signalsFor, windowTitle } from '@src/main/windows/attention'
 import { session as buildSession } from '@tests/unit/builders'
@@ -48,6 +49,32 @@ describe('Fenstertitel', () => {
   it('zeigt die Zahl der wartenden Sessions vor dem Namen', () => {
     expect(windowTitle('test', 0)).toBe('test – Minimap')
     expect(windowTitle('test', 2)).toBe('(2) test – Minimap')
+  })
+})
+
+describe('Inbox-Aufmerksamkeit im Fenster', () => {
+  it('summiert Sessions und Inbox pro Fenster und zählt dieselbe Inbox im Dock einmal', () => {
+    const setBaseTitle = vi.fn()
+    const dock = vi.fn()
+    const effects = { dock, log: { info: vi.fn() } }
+    const { showAttention, showInboxAttention } = createAttention({ setBaseTitle })
+    const window = () => ({
+      getTitle: () => 'Projekt',
+      setTitle: vi.fn(),
+      isDestroyed: () => false,
+      isFocused: () => true,
+      flashFrame: vi.fn(),
+      setAttentionDot: vi.fn(),
+      on: vi.fn()
+    })
+    const main = window()
+    const other = window()
+    showInboxAttention('darwin', 1, main, 'Projekt', 'C:/projekt', ['Frage'], effects)
+    showInboxAttention('darwin', 2, other, 'Projekt', 'C:/projekt', ['Frage'], effects)
+    expect(dock).toHaveBeenLastCalledWith('1', false)
+    showAttention('darwin', 1, main, 'Projekt', [session('a', 'needs-you')], effects)
+    expect(setBaseTitle).toHaveBeenLastCalledWith(1, main, '(2) Projekt – Minimap')
+    expect(dock).toHaveBeenLastCalledWith('2', false)
   })
 })
 

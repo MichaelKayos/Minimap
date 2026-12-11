@@ -69,7 +69,16 @@ async function shutdown() {
   pressed.buttons.clear()
   if (!app) return
   const process = app.process()
-  await answerQuitQuestion(app)
+  // Ein abgestürzter Hauptprozess (`host.process.crashMain`) ist fort: nichts zu fragen, nichts zu schließen.
+  const ended = () => process.exitCode !== null || process.signalCode !== null
+  if (ended()) return
+  try {
+    await answerQuitQuestion(app)
+  } catch (error) {
+    // Endete er erst währenddessen, gibt es nichts mehr zu beenden.
+    if (ended()) return
+    throw error
+  }
   const closed = app.close().then(
     () => true,
     () => false

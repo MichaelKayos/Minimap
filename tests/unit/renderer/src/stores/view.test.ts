@@ -295,6 +295,26 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
   })
 })
 
+describe('Datei aus einer Session in der Detailansicht (terminal/59)', () => {
+  it('kommt neben die Session, die sichtbar bleibt, samt dem Sprung; die Anordnung bleibt', async () => {
+    await view.showDetail(session('s1'))
+    await view.showFile('src/foo.ts', { line: 3 })
+    expect(view.view.kind).toBe('open')
+    expect(view.terminalIds).toEqual(['s1'])
+    expect(view.activeFile).toBe('src/foo.ts')
+    expect(view.paneOfFile('a.md')).toBeDefined()
+    expect(view.jumpOf(view.paneOfFile('src/foo.ts')!)).toEqual({ path: 'src/foo.ts', line: 3 })
+  })
+
+  it('aus einer Datei in der Detailansicht öffnet sie wie bisher in der Anordnung', async () => {
+    await view.showDetail(file('b.md'))
+    await view.showFile('src/foo.ts')
+    expect(view.paneOfFile('b.md')).toBeUndefined()
+    expect(view.paneOfFile('a.md')).toBeDefined()
+    expect(view.activeFile).toBe('src/foo.ts')
+  })
+})
+
 describe('Zur Zeile springen (terminal/60)', () => {
   it('legt das Ziel am Feld der Datei ab; ein zweiter Aufruf setzt das neue Ziel im selben Feld', async () => {
     await view.showFile('src/foo.ts', { line: 42 })

@@ -358,10 +358,15 @@ export const useViewStore = defineStore('view', () => {
    * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
    * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
    * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/60), auch
-   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung.
+   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung. Zeigt die
+   * Detailansicht eine Session oder ein Terminal, etwa nach dem Klick auf einen
+   * Pfad in dessen Ausgabe, kommt die Datei daneben wie bei „Rechts daneben
+   * öffnen“: Das Terminal bleibt sichtbar (terminal/59).
    */
   async function showFile(path: string, target?: LineTarget): Promise<void> {
-    const shown = await open({ kind: 'file', path })
+    const content: Content = { kind: 'file', path }
+    const beside = detail.value?.content !== undefined && detail.value.content.kind !== 'file'
+    const shown = beside ? await navigate({ type: 'split', edge: side(), content }) : await open(content)
     if (!shown || !target) return
     const pane = activeFile.value === path ? activePane.value : paneOfFile(path)
     if (pane !== undefined) jumps.value = new Map(jumps.value).set(pane, { ...target, path })

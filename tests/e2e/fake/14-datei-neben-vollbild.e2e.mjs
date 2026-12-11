@@ -275,8 +275,9 @@ nordlicht(({ openProject }) => {
       await expect(tile()).toBeVisible()
       // Die Anordnung bleibt unsichtbar stehen (app-rahmen/43).
       await expect(find('.file-preview')).not.toBeVisible()
-      // Die Session kommt in ihr Feld zurück, die Datei steht noch daneben.
-      await tile().click()
+      // „Workspace öffnen“ bringt sie zurück: die Session in ihrem Feld, die Datei daneben. Die Kachel
+      // zeigte die Session allein in der Detailansicht.
+      await find('button.open-layout').click()
       await expect(terminalHost()).toBeVisible()
       await expect(find('.file-preview')).toBeVisible()
       const now = await rects()
@@ -1885,7 +1886,7 @@ nordlicht(({ openProject }) => {
       await expect(forwardButton()).toBeDisabled()
     })
 
-    test('fragt nur, wenn eine Datei mit Änderungen ihr Feld verlässt; „Abbrechen“ lässt Anordnung und Verlauf, wie sie waren', async () => {
+    test('verliert beim Zurück und Vor keine Änderungen: Die Detailansicht lässt die Anordnung stehen, erst ✕ am Feld fragt', async () => {
       await openProject()
       await fileRow('README.md').click()
       await openBeside(note, 'Rechts daneben öffnen')
@@ -1910,25 +1911,31 @@ nordlicht(({ openProject }) => {
       await expect(editor()).toHaveValue('notiz neu')
       await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
 
-      // Der Eintrag davor hat die Notiz nicht: Sie verließe ihr Feld, also kommt die Rückfrage.
+      // Der Eintrag davor ist README.md in der Detailansicht. Die Anordnung mit der Notiz bleibt
+      // dahinter stehen (GLOSSARY.md, Detailansicht): Nichts verlässt ein Feld, also keine Rückfrage.
+      const workspaceEditor = () => find('section.field:not(.detail) .file-preview [aria-label="Text der Datei"]')
       await backButton().click()
+      await expect(find('.item-detail .file-preview h1')).toContainText('README', innerText)
+      await expect(askDialog()).not.toBeAttached()
+      await expect(workspaceEditor()).toHaveValue('notiz neu')
+      await expect(forwardButton()).toBeEnabled()
+      await forwardButton().click()
+      await expectFields(['README.md', note], 1)
+      await expect(askDialog()).not.toBeAttached()
+      await expect(editor()).toHaveValue('notiz neu')
+      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
+
+      // Erst ✕ am Feld der Notiz nähme sie aus der Anordnung: Das fragt; „Abbrechen“ lässt alles stehen.
+      const closeNote = () => find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
+      await closeNote()
       await expect(askDialog()).toContainText('ungespeicherte Änderungen', innerText)
       await find('button=Abbrechen', askDialog()).click()
       await expect(askDialog()).not.toBeAttached()
       await expectFields(['README.md', note], 1)
       await expect(editor()).toHaveValue('notiz neu')
-      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
-      await expect(backButton()).toBeEnabled()
-      await expect(forwardButton()).toBeEnabled()
-      await forwardButton().click()
-      await expectFields(['README.md', note, second], 2)
-      await expect(askDialog()).not.toBeAttached()
 
-      // „Verwerfen“: Der Schritt geht durch, die Datei bleibt, wie sie war.
-      await backButton().click()
-      await expectFields(['README.md', note], 1)
-      await backButton().click()
-      await expect(askDialog()).toBeVisible()
+      // „Verwerfen“: Das Feld geht, die Datei bleibt, wie sie war.
+      await closeNote()
       await find('button=Verwerfen', askDialog()).click()
       await expectFields(['README.md'])
       expect(await readFile(join(project, note), 'utf8')).toBe('notiz')

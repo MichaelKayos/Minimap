@@ -10,6 +10,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
+import InboxAttentionLinks from '../agent-inbox/InboxAttentionLinks.vue'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { useMessages } from '../../composables/use-i18n'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -231,6 +232,7 @@ defineExpose({
       @toggle="toggleFilter"
       @show-all="showAll"
     />
+    <InboxAttentionLinks v-if="!worktreeShown && (!statusFilter || statusFilter === 'needs-you')" />
     <div class="raster" :class="{ empty: rasterEmpty, 'table-mode': tableMode }" @keydown="moveInRaster">
       <NewSessionCard :worktree="newSessionWorktree" :compact="tableMode" />
       <RasterNotice :empty="noticeEmpty" />

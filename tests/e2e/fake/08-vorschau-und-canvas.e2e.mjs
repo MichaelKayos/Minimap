@@ -42,7 +42,7 @@ nordlicht(({ openProject }) => {
 
     await explorerRow('src').click()
     await explorerRow('navigation.ts').click()
-    // Die Anordnung mit README.md kommt zurück, die Datei daneben (terminal/35).
+    // Die Datei öffnet in der Detailansicht, an der Stelle von README.md.
     await closeOtherFields()
     await expect(find('header .path')).toHaveText('src/navigation.ts', innerText)
     await expect(coloredCode()).toBeVisible()

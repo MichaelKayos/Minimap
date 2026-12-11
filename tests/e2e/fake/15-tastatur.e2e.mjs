@@ -232,7 +232,9 @@ nordlicht(({ openProject }) => {
           'title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`
         )
-        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Feature Backlog'])
+        await expect(
+          findAll('#sidebar-panel-sessions .view-row .name').filter({ hasNotText: /^Workspace$/ })
+        ).toHaveText(['All sessions', 'Feature Backlog', 'Inbox'])
         await find('.list-buttons button:not([disabled]):not(.open-layout)').click()
         await expect(listBack()).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await listBack().click()

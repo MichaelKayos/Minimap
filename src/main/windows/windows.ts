@@ -17,6 +17,8 @@ import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
 import type { Leave } from './leave'
+import type { AbsolutePath } from '../../shared/brands'
+import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
 import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
@@ -41,6 +43,8 @@ export interface WindowParts {
    * obwohl in seinen Shells Programme laufen; ohne solche ohne Frage (terminal/44).
    */
   mayCloseShells(page: Page): Promise<boolean>
+  /** Der Zusteller übersteht das Neuladen einer Seite, solange das Fenster offen bleibt. */
+  onEnvironmentOpen?(root: AbsolutePath): Disposable
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -54,11 +58,24 @@ export interface WindowParts {
 
 export function createWindows(
   native: WindowHost,
-  { host, appFiles, appData, language, dialog, scopeOf, leave, mayCloseShells, log, workAreas, quitting }: WindowParts
+  {
+    host,
+    appFiles,
+    appData,
+    language,
+    dialog,
+    scopeOf,
+    leave,
+    mayCloseShells,
+    log,
+    workAreas,
+    quitting,
+    onEnvironmentOpen
+  }: WindowParts
 ) {
   // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
   const titles = createWindowTitles()
-  const { showAttention } = createAttention(titles)
+  const { showAttention, showInboxAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
@@ -187,7 +204,11 @@ export function createWindows(
     rememberWindowState(appData, environment.path, window, log)
     askBeforeClosing(window)
     environmentWindows.set(environment.path, { window, environment })
-    window.on('closed', () => environmentWindows.delete(environment.path))
+    const inbox = onEnvironmentOpen?.(environment.path)
+    window.on('closed', () => {
+      environmentWindows.delete(environment.path)
+      inbox?.dispose()
+    })
     return { page: window.page, opened: true }
   }
 
@@ -249,6 +270,16 @@ export function createWindows(
       if (!window) return
       window.setBusy(text !== undefined)
       titles.setTitleProgress(pageId, window, text)
+    },
+
+    showInboxAttention(root, ids) {
+      const current = environmentWindows.get(root)
+      if (!current) return
+      const { window, environment } = current
+      showInboxAttention(host, window.page.id, window, environment.name, root, ids, {
+        dock: (badge, bounce) => native.setDock(badge, bounce),
+        log
+      })
     },
 
     showAttention(pageId, name, sessions) {

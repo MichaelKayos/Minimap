@@ -21,6 +21,9 @@ export const dialogs: DialogsMessages = {
     detail: (reason, logFolder) => `${reason}\n\nLog: ${logFolder}`
   },
   quit: {
+    inboxClosing: (count) => (count === 1 ? '1 inbox turn will stop.' : `${count} inbox turns will stop.`),
+    inboxQuit: (count) =>
+      count === 1 ? '1 inbox turn will stop. Quit Minimap?' : `${count} inbox turns will stop. Quit Minimap?`,
     stillRunning: (count) =>
       count === 1 ? 'Quit Minimap? 1 session is still working.' : `Quit Minimap? ${count} sessions are still working.`,
     stillRunningDetail: "Sessions you don't end keep running in the background. Minimap shows them again next time.",

@@ -1,0 +1,20 @@
+export const questions = {
+  needs: 'What needs you',
+  reason: 'Reason',
+  impact: 'If it waits',
+  references: 'References',
+  options: 'Options',
+  note: 'Note',
+  answer: 'Answer',
+  decide: 'Decide',
+  forward: 'Forward …',
+  forwardTitle: 'Forward question',
+  forwardAction: 'Forward',
+  dismiss: 'Resolve …',
+  dismissTitle: 'Resolve without replying',
+  dismissAction: 'Resolve',
+  inform: 'Notify sender',
+  failed: 'failed',
+  uncertain: 'uncertain',
+  addressedTo: 'To'
+}

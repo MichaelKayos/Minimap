@@ -19,7 +19,7 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
 </script>
 
 <template>
-  <ul v-if="rows.length || templates.length" class="plan">
+  <ul v-if="rows.length || templates.length" class="plan compact-list">
     <SetupPlanRow v-for="row in rows" :key="keyOf(row)" :row="row" />
     <li v-if="templates.length" class="templates">
       <details>
@@ -30,7 +30,7 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
           >
           <span class="action">{{ t.setup.dialog.templates(templates.length) }}</span>
         </summary>
-        <ul class="template-names">
+        <ul class="template-names compact-list">
           <li v-for="item in templates" :key="rowKey(item)"><code>{{ templateName(item) }}</code></li>
         </ul>
       </details>
@@ -39,16 +39,6 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
 </template>
 
 <style scoped>
-.plan,
-.template-names {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .plan > li,
 .templates summary {
   display: flex;

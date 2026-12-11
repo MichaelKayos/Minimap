@@ -39,7 +39,12 @@ const platform = {
   })
 }
 /** Die Terminals, einmal wie im Zusammenbau; die PTY des Starts kommt vom Port jedes Falls. */
-const terminals = createTerminals({ platform, pty: fakePtyPort().port, log, scopeOf: scopes.scopeOf })
+const terminals = createTerminals({
+  attachSession: (id) => platform.claudeTerminal(['attach', id]),
+  pty: fakePtyPort().port,
+  log,
+  scopeOf: scopes.scopeOf
+})
 const { closeStartTerminal, resizeStartTerminal, writeStartTerminal } = terminals
 const size = { cols: 100, rows: 30 }
 const ok = { kind: 'exited', code: 0, beforeOutput: false, killed: false }
