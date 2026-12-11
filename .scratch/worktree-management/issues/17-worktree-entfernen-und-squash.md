@@ -1,0 +1,40 @@
+# 17: Worktree entfernen, auch wenn er nie „zusammengeführt“ wird
+
+**What to build:** Ein Worktree, der nie „zusammengeführt“ wird (Squash- oder Rebase-Merge, Merge nur auf dem Remote, keine Commits, aufgegebene Arbeit, fremd angelegt), lässt sich in Minimap entfernen, ohne committete Arbeit zu verlieren.
+
+**Type:** task
+
+**Blocked by:** 11
+
+**Status:** needs-triage
+
+Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 1 und 6).
+
+## Was passiert
+
+„Aufräumen“ gibt es nur im Zustand `merged` (`src/shared/git/worktree-cleanup.ts`, `cleanUpRefusal`); im Menü steht es sonst gesperrt. Squash-Merges bleiben „n Commits voraus“ (`src/shared/git/worktrees.ts`), ein Worktree ohne Commits bleibt „sauber“, einer ohne gemerkte Basis ebenso. Andere Wege zum Entfernen gibt es nicht; „Eintrag entfernen …“ gilt nur für „fehlt“. Jeder liegengebliebene Worktree behält sein `node_modules` und seinen Port-Block.
+
+Nach gescheitertem Anlegen (Zeitüberschreitung, Fehler von `worktree add`) legt „Erneut versuchen“ einen zweiten Worktree an; der halbe erste bleibt ohne gemerkte Basis zurück und lässt sich nicht entfernen. Git's Grund steht nur im Log.
+
+## Entwurf
+
+- Neue Aktion „Worktree entfernen …“ / “Remove worktree …” im ⋯-Menü und im Kopf der Ansicht: `git worktree remove` ohne `--force`, der Branch bleibt. Angeboten bei `clean` und `ahead`, wenn keine Session läuft und nichts uncommittet ist. Die Rückfrage nennt den Branch unter „Bleibt“ / “Kept”, wie „Eintrag entfernen …“.
+- „Aufräumen“ (Ordner und Branch) bleibt für `merged`.
+- Squash-Merge erkennen: Inhalt des Branches steckt in der Basis (etwa leeres `git diff <basis>...<branch>` gegen den heutigen Stand oder `git cherry`). Zustand „zusammengeführt (Squash)“ / “merged (squash)”; Aufräumen löscht den Branch dann erst nach Rückfrage mit `branch -D`. Braucht einen Eintrag in ADR 0016 (bisher nur `branch -d`).
+- Nach gescheitertem Anlegen: Prüfen, ob der Ordner in `git worktree list` steht; dann neuer Schritt „Worktree unvollständig“ / “Worktree incomplete” mit „Entfernen“ und „Erneut anlegen“, statt einen zweiten anzulegen. Die erste Zeile von Git's stderr unter dem gescheiterten Schritt, zugeklappt wie die „Ausgabe“ der Vorbereitung.
+
+## Offene Fragen
+
+- Darf Minimap bei erkanntem Squash-Merge `branch -D` ausführen (ADR-Änderung), oder bleibt der Branch immer und nur der Ordner geht?
+- „Worktree entfernen …“ auch bei `ahead` anbieten, oder nur bei `clean`?
+
+## Abnahmekriterien
+
+- [ ] Ein Worktree im Zustand „sauber“ oder „n Commits voraus“ ohne laufende Session und ohne uncommittete Änderungen lässt sich über „Worktree entfernen …“ entfernen; der Branch bleibt und die Rückfrage nennt ihn.
+- [ ] Ein Worktree, dessen Inhalt per Squash in der Basis steckt, zeigt „zusammengeführt (Squash)“ und bietet Aufräumen an.
+- [ ] Nach gescheitertem Anlegen entsteht beim erneuten Versuch kein zweiter Worktree; der halbe erste lässt sich entfernen.
+- [ ] Git's Grund für ein Scheitern beim Anlegen und beim Entfernen ist im Schritt bzw. in der Rückfrage lesbar.
+
+## Comments
+
+- 2026-12-11, aus dem UX-Review der Worktree-Abläufe.
