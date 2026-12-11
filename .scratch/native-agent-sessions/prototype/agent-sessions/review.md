@@ -2,6 +2,20 @@
 
 Stand: 11. Dezember 2026 · [Neuer Clickdummy](clickdummy.html)
 
+## Folgeprüfung für Vorschau und laufende Aufträge
+
+Zwei unabhängige Impeccable-Prüfungen haben den vorherigen Stand anhand der eingesandten Aufnahme, des Quellcodes und isolierter Edge-Tests untersucht. Assessment A ergab **25/40**. Sichtbarkeit 2, Aufgabenbezug 3, Kontrolle 3, Konsistenz 2, Fehlervermeidung 3, Wiedererkennen 2, Effizienz 2, Gestaltung 2, Wiederherstellung 3 und Hilfe 3. Assessment B fand im vorherigen HTML keine mechanischen Treffer und reproduzierte mehrere konkrete Interaktionsfehler.
+
+| Befund | Korrektur |
+| --- | --- |
+| Quelltext brach im schmalen Feld mitten in Wörtern um. Zeilenrahmen und dauerhaft sichtbare Aktionen vergrößerten jede Zeile. | Ein kompaktes horizontal scrollbares Codefeld mit Zeilennummern, erhaltenen Einrückungen und Aktionen bei Maus- oder Tastaturfokus. Der Dateikopf stapelt sich in schmalen Feldern. |
+| Testabschluss setzte die Position im geöffneten Diff zurück. | Die Vorschau behält ihre Position je Session, Datei und Ansicht. |
+| Mit geöffnetem Diff konnte die Freigabe einer Änderung den Fokus auf **Einmal erlauben** der nachfolgenden Testfreigabe setzen. | Der Fokus geht zur neuen Entscheidungskarte. Jede Schaltfläche gehört zur Phase ihrer Anfrage. |
+| Die nächste Modellwahl im Composer konnte wie die wirksame Einstellung der offenen Entscheidung aussehen. | Laufanzeige und Freigabe nennen die Einstellungen des aktiven Auftrags. Die Auswahl für später bleibt getrennt. Der geöffnete Modell-Dialog aktualisiert die Statuszeile bei Abschluss. |
+| Ein gesperrtes Berechtigungsprofil war nur über einen Maus-Tooltip erklärt. | Das Profil bleibt einsehbar und nennt den Geltungsbereich. Nach Abschluss kann der Nutzer die Änderung ausdrücklich öffnen. |
+
+Questions skipped: Die Person hat die Prüfung und anschließende Überarbeitung gemeinsam beauftragt.
+
 ## Folgeprüfung für Session-Einstellungen
 
 **Assessment A: 25/40 vor dem Umbau.** Sichtbarkeit 3, Aufgabenbezug 3, Kontrolle 2, Konsistenz 3, Fehlervermeidung 2, Wiedererkennen 2, Effizienz 2, Minimalismus 3, Wiederherstellung 3 und Hilfe 2. Die unabhängige Prüfung identifizierte zwei fehlende Funktionen mit hoher Priorität. Im nativen Chat waren Modell und Aufwand nirgends änderbar. Die Zugriffsanzeige war aus der Auftragsphase abgeleitet. Außerdem waren Worktree, Anbieter und Arbeitsort auf verschiedene Flächen verteilt.

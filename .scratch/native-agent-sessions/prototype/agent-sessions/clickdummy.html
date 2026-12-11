@@ -374,7 +374,11 @@ textarea,
     .picker-menu { position: absolute; z-index: 4; right: 0; top: calc(100% + 6px); background: var(--surface); width: min(390px, 75vw); max-height: 45vh; overflow: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
     .picker-menu .button { width: 100%; justify-content: space-between; }
     .pane { min-height: 0; flex: 1; display: flex; }
-    .session { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .session { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+    @container (max-width: 310px) {
+      .session > .session-header { flex-direction: column; align-items: flex-start; gap: 5px; }
+      .session > .session-header .header-actions { margin-left: 0; }
+    }
     .session-header { background: var(--sidebar); border-block: 1px solid var(--line); padding: 9px 16px; min-height: 58px; }
     .session-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; color: var(--muted); font-size: var(--text-s); }
     .session-meta .status { padding-right: 8px; border-right: 1px solid var(--line-strong); }
@@ -443,9 +447,27 @@ textarea,
     .jump-latest[hidden] { display: none; }
     .context-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding-left: 7px; margin: 3px 4px 3px 0; overflow-wrap: anywhere; }
     .context-chip .line-context { min-height: 28px; padding: 2px 6px; white-space: normal; font-size: var(--text-s); text-align: left; }
-    .preview { flex: 0 0 var(--preview-size, 44%); min-width: 0; display: flex; flex-direction: column; background: var(--base); }
+    .input-box[data-file-drop] { border-color: var(--line-accent); background: var(--accent-bg); }
+    .input-box .file-drop-label { display: none; margin: 0 7px 4px; color: var(--accent); font-size: var(--text-s); }
+    .input-box[data-file-drop] .file-drop-label { display: block; }
+    .input-box { position: relative; }
+    .draft-picker { position: absolute; z-index: 4; inset-inline: 0; bottom: calc(100% + 6px); padding: 5px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+    .draft-picker[hidden] { display: none; }
+    .draft-picker .draft-picker-heading, .draft-picker .draft-picker-empty { padding: 5px 8px; }
+    .draft-picker-list { max-height: min(230px, 30vh); overflow: auto; }
+    .draft-picker-option { display: grid; width: 100%; gap: 2px; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--radius-s); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+    .draft-picker-option:is(:hover, [aria-selected="true"]) { background: var(--selected); border-color: var(--line-strong); }
+    .skill-choice { display: grid; gap: 4px; }
+    .skill-choice p { margin: 0; }
+    .preview { flex: 0 0 var(--preview-size, 44%); min-width: 0; display: flex; flex-direction: column; background: var(--base); container-type: inline-size; }
     .preview .session-header > .truncate { flex: 1 1 0; }
     .preview .session-header > .row { flex-shrink: 0; }
+    @container (max-width: 310px) {
+      .preview .session-header { flex-direction: column; align-items: flex-start; gap: 5px; }
+      .preview .session-header > .truncate { flex: auto; width: 100%; }
+      .preview .session-header > .row { margin-left: 0; width: 100%; }
+      .preview .session-header #preview-close { margin-left: auto; }
+    }
     .pane.solo .preview { flex: 1; }
     .pane.solo .split-divider { display: none; }
     .pane.solo .preview-body { padding: 36px 40px; }
@@ -460,14 +482,28 @@ textarea,
     .code-card .button { white-space: normal; }
     .code-result-list { display: grid; gap: 5px; }
     .code-result-list .button { justify-content: flex-start; text-align: left; }
-    .code-result-list .review-status { margin-left: auto; font-size: var(--text-s); color: var(--muted); }
+    .code-result-list .review-status { flex: none; margin-left: auto; white-space: nowrap; font-size: var(--text-s); color: var(--muted); }
     .code-review-bar { justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-    .command-line, .code-line code { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .code-line { display: grid; grid-template-columns: 35px minmax(0, 1fr) 28px; gap: 4px; padding: 3px 4px; min-height: 28px; align-items: start; border-bottom: 1px solid var(--line); }
-    .code-line.plus { background: color-mix(in srgb, var(--green) 12%, var(--inset)); }
+    .command-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .preview .preview-body.code-preview-body { padding: 0; background: var(--inset); }
+    .code-preview-body .code-review-bar { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+    .code-scroll { overflow-x: auto; padding-block: 9px; }
+    .code-sheet { display: grid; grid-template-columns: 3em minmax(max-content, 1fr) 28px; min-width: max-content; }
+    .code-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; min-height: 24px; align-items: stretch; background: var(--inset); }
+    .code-line.plus { background: color-mix(in srgb, var(--green) 11%, var(--inset)); }
     .code-line.minus { background: var(--red-bg); }
     .code-line.current { outline: 1px solid var(--line-accent); outline-offset: -1px; }
-    .code-line .icon-button { min-height: 25px; height: 25px; }
+    .code-line code { white-space: pre; overflow-wrap: normal; font-size: var(--text-s); font-weight: 400; line-height: 24px; padding-inline: 8px; }
+    .code-gutter, .code-row-actions { background: inherit; position: sticky; }
+    .code-gutter { inset-inline-start: 0; z-index: 1; text-align: right; padding-inline-end: 8px; font-variant-numeric: tabular-nums; line-height: 24px; }
+    .code-row-actions { inset-inline-end: 0; justify-self: stretch; }
+    .code-row-actions .button { opacity: 0; min-height: 24px; width: 28px; }
+    .code-row-actions svg { width: 14px; height: 14px; }
+    .code-line:hover .code-row-actions .button, .code-line:focus-within .code-row-actions .button { opacity: 1; }
+    @media (hover: none) { .code-row-actions .button { opacity: 1; } }
+    .code-keyword { color: var(--file-purple); }
+    .code-string { color: var(--file-yellow); }
+    .code-type { color: var(--file-blue); }
     .code-log { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-s)/1.6 var(--mono); }
     .split-divider { flex: 0 0 5px; background: var(--base); border-left: 1px solid var(--line-strong); cursor: col-resize; touch-action: none; }
     .split-divider:hover, .split-divider:focus-visible { background: var(--selected); }
@@ -587,7 +623,7 @@ textarea,
       .history, .composer { padding-inline: 16px; }
       .session-header { padding-inline: 12px; }
       .decision { padding-inline: 12px; }
-      .pane.solo .preview-body { padding-inline: 20px; }
+      .pane.solo .preview-body:not(.code-preview-body) { padding-inline: 20px; }
     }
     @media (max-width: 450px) {
       .session-header { flex-wrap: wrap; }
@@ -683,6 +719,14 @@ textarea,
       { role: 'Agent', text: 'Der Ablauf lässt sich zu beiden Terminen verwenden. Ich prüfe noch einmal, welche Angaben in den Überblick gehören.' }
     ];
     const availableFiles = () => state.coding ? Object.keys(codeFiles) : Object.keys(documents).filter(path => !path.startsWith('Ergebnisse/') || state.added[path]);
+    const exampleSkills = {
+      review: ['Code-Review', 'Prüft Änderungen auf Regressionen und benennt die betroffenen Dateien.'],
+      tests: ['Tests planen', 'Schlägt gezielte Prüfungen und Randfälle für eine Änderung vor.'],
+      summary: ['Zusammenfassen', 'Erstellt eine kurze Übersicht mit den wichtigsten Punkten.'],
+      evidence: ['Quellen prüfen', 'Trennt belegte Aussagen und offene Punkte.']
+    };
+    const availableSkills = () => state.coding ? ['review', 'tests'] : ['summary', 'evidence'];
+    const fileDragType = 'application/x-minimap-draft-file';
     const filterFile = 'src/session-filter.ts';
     const testFile = 'tests/session-filter.test.ts';
     const codeBranch = 'minimap/filter-auswahl';
@@ -753,6 +797,7 @@ textarea,
       { key: 'setup', chapter: 'sessions', scene: 'grid', title: 'Wähle, wie du starten möchtest', text: 'Öffne „Mit Optionen“ und wechsle die Session-Art. Zum Anmeldebeispiel führt „Anbieter einrichten“ unter Szenarien.', workTab: true },
       { key: 'coding', chapter: 'coding', scene: 'code', codeSettings: true, pendingEdit: true, control: 'chat-model', controlLabel: 'Modell und Aufwand öffnen', title: 'Wähle Modell und Aufwand', text: 'Der Filter-Fix wartet auf Freigabe. Wähle Codex Mini und einen passenden Aufwand. Die Wahl gilt für den nächsten Auftrag.', delay: 11000 },
       { key: 'code-context', chapter: 'coding', scene: 'code', codeSettings: true, pendingEdit: true, control: 'chat-context', controlLabel: 'Sessionkontext öffnen', title: 'Prüfe, womit die Session arbeitet', text: 'Öffne Kontext und vergleiche den aktiven Auftrag mit dem nächsten. Dort stehen auch Arbeitsordner, Branch und die Dateibezüge im Entwurf.' },
+      { key: 'code-skills', chapter: 'coding', scene: 'code', codeSettings: true, control: 'pick-skill', controlLabel: 'Skills öffnen', title: 'Ergänze einen Skill und Dateikontext', text: 'Wähle Code-Review und ziehe eine Datei aus dem Reiter Dateien ins Eingabefeld. Beide Bezüge bleiben bis zum Senden einzeln entfernbar.' },
       { key: 'code-permissions', chapter: 'coding', scene: 'code', codeSettings: true, control: 'chat-access', controlLabel: 'Berechtigungen öffnen', title: 'Ändere das Zugriffsprofil', text: 'Erledige oder lehne eine offene Freigabe zuerst ab. Wähle Nur lesen und frage die Umsetzung erneut an. Stelle anschließend Mit Freigabe wieder her.', delay: 11000 },
       { key: 'code-run', chapter: 'coding', scene: 'code', codeSettings: true, title: 'Plane, ändere und teste Code', text: 'Fordere die Umsetzung an und entscheide getrennt über Dateiänderung und Testbefehl. Nach dem ersten Testfehler kannst du die Korrektur anfragen.', delay: 11000 },
       { key: 'code-diff', chapter: 'coding', scene: 'code-review', title: 'Prüfe Änderungen und Testergebnis', text: 'Öffne einen Diff neben dem Chat, füge eine Zeile zum Entwurf hinzu oder klappe den Testlauf mit Exit-Code auf.' }
@@ -905,8 +950,9 @@ textarea,
       }, demoSteps[state.demoIndex].delay ?? 7000);
     }
     function fileRow(path, depth = '') {
-      const canAdd = ['session', 'workspace'].includes(state.view) && active()?.kind === 'native' && ['free', 'running'].includes(active().status);
-      return `<div class="file-line">${button(`<span class="truncate">${escape(path.split('/').at(-1))}</span>${state.preview === path ? '<span class="muted small" aria-hidden="true">· im Feld</span>' : ''}`, 'file', { glyph: 'file', value: path, style: 'tree-item quiet ' + depth, aria: state.preview === path ? 'aria-current="true"' : '' })}${canAdd ? `<button class="icon-button" data-action="attach" data-value="${escape(path)}" aria-label="${escape(path)} zur Nachricht hinzufügen">${icon('plus')}</button>` : ''}</div>`;
+      const canAdd = ['session', 'workspace'].includes(state.view) && active()?.kind === 'native' && active().status !== 'ended';
+      const attrs = (canAdd ? 'draggable="true" data-draft-file ' : '') + (state.preview === path ? 'aria-current="true"' : '');
+      return `<div class="file-line">${button(`<span class="truncate">${escape(path.split('/').at(-1))}</span>${state.preview === path ? '<span class="muted small" aria-hidden="true">· im Feld</span>' : ''}`, 'file', { glyph: 'file', value: path, style: 'tree-item quiet ' + depth, aria: attrs })}${canAdd ? `<button class="icon-button" data-action="attach" data-value="${escape(path)}" aria-label="${escape(path)} zur Nachricht hinzufügen">${icon('plus')}</button>` : ''}</div>`;
     }
     function sidebar() {
       const entries = [...state.sessions].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
@@ -985,14 +1031,16 @@ textarea,
       if (session.scene === 'quota') return 'Kontingent erreicht';
       return session.status === 'ended' ? 'Verlauf öffnen' : 'Neue Nachricht möglich';
     }
-    function message(author, text, key, files = [], quote = null, references = []) {
+    function message(author, text, key, files = [], quote = null, references = [], skills = [], externalFiles = []) {
       const target = 'message-' + key;
       return `<article class="message message-${author === 'Du' ? 'user' : 'agent'}" id="${target}" aria-label="${author}" tabindex="-1">
         <div class="message-content">
           ${quote ? `<div class="quote">${button(`<span class="truncate">${escape(quote.text)}</span>`, 'jump-message', { value: quote.id, glyph: 'reply', style: 'quiet', aria: 'aria-label="Zur zitierten Nachricht"' })}</div>` : ''}
           <p class="message-body">${escape(text)}</p>
-          ${files.length || references.length ? `<div class="message-context">${files.map(path => button(escape(path), 'file', { value: path, glyph: 'file', style: 'quiet' })).join('')}
-            ${references.map(reference => referenceButton(active(), reference)).join('')}</div>` : ''}
+          ${files.length || references.length || skills.length || externalFiles.length ? `<div class="message-context">${files.map(path => button(escape(path), 'file', { value: path, glyph: 'file', style: 'quiet' })).join('')}
+            ${references.map(reference => referenceButton(active(), reference)).join('')}
+            ${skills.map(id => `<span class="context-chip small">Skill · ${escape(exampleSkills[id][0])}</span>`).join('')}
+            ${externalFiles.map(name => `<span class="context-chip small">${icon('file')} ${escape(name)} · Externe Datei</span>`).join('')}</div>` : ''}
         </div>
         <div class="message-actions row" role="group" aria-label="Nachrichtenaktionen">
           ${button(icon('copy'), 'copy-message', { value: target, style: 'square quiet', aria: 'aria-label="Nachricht kopieren" title="Nachricht kopieren"' })}
@@ -1041,6 +1089,9 @@ textarea,
     const codeRevision = (session, path) => !session?.applied ? 'base' : path === filterFile && session.repaired ? 'repair' : 'edit';
     const checkedFile = (session, path) => session.reviewed?.[path] === codeRevision(session, path);
     const pendingCodePreview = session => state.codeProposal && session?.status === 'needs' && ['edit', 'repair'].includes(session.phase);
+    const turnIsActive = session => ['running', 'needs'].includes(session.status);
+    const activeOptions = session => session.runSettings ?? chatSettings(session);
+    const turnSummary = (session, options) => modelName(session, options) + ' · ' + effortLabels[options.effort] + ' · ' + accessLabels[options.access];
     const referenceKey = reference => reference.path + ':' + reference.line + '@' + reference.revision;
     function referenceButton(session, reference) {
       const stale = reference.revision !== codeRevision(session, reference.path);
@@ -1059,24 +1110,33 @@ textarea,
         : running ? 'Entwurf für die nächste Nachricht' : session.scene === 'quota' ? 'Senden erst nach Erneuerung des Kontingents' : '';
       return `<div class="composer">
         ${note ? `<div class="chat-column composer-note row wrap small muted"><span>${note}</span>
-          ${stagedModel ? '<span>Neue Modellwahl ab nächstem Auftrag</span>' : ''}
+          ${stagedModel ? '<span>Nächster Auftrag: neue Modellwahl</span>' : ''}
           ${blocked ? button('Zur Entscheidung', 'decision', { style: 'quiet right' }) : ''}</div>` : ''}
         <form class="chat-column input-box" id="composer" aria-label="Nachricht schreiben">
+          <div class="draft-picker" id="draft-picker" hidden>
+            <div class="draft-picker-heading small muted" id="draft-picker-heading">Skills</div>
+            <div class="draft-picker-list" id="draft-picker-list" role="listbox" aria-label="Passende Skills"></div>
+            <div class="draft-picker-empty small muted" id="draft-picker-empty" role="status" hidden>Keine passenden Skills</div>
+          </div>
           ${session.reply ? `<div class="quote row">
             ${button(`<span class="truncate">${escape(session.reply.text)}</span>`, 'jump-message', { value: session.reply.id, glyph: 'reply', style: 'quiet', aria: 'aria-label="Zur zitierten Nachricht"' })}
             ${button(icon('close'), 'remove-reply', { style: 'quiet square', aria: 'aria-label="Antwortbezug entfernen"' })}
           </div>` : ''}
           <label class="sr" for="draft">Nachricht schreiben</label>
           <textarea id="draft" rows="2" placeholder="Nachricht schreiben …"${note ? ' aria-describedby="composer-help"' : ''}>${escape(session.draft)}</textarea>
+          <div class="file-drop-label" aria-hidden="true">Dateien hier ablegen</div>
           ${note ? `<span class="sr" id="composer-help">${note}</span>` : ''}
           ${session.files.map(path => `<span class="context-chip small">${icon('file')}${escape(path)}<button class="icon-button" type="button" data-action="detach" data-value="${escape(path)}" aria-label="${escape(path)} entfernen">${icon('close')}</button></span>`).join('')}
           ${(session.references ?? []).map(reference => `<span class="context-chip small">${referenceButton(session, reference)}
             ${button(icon('close'), 'remove-reference', { value: referenceKey(reference), style: 'square quiet', aria: `aria-label="Zeilenbezug ${reference.line} entfernen"` })}</span>`).join('')}
+          ${(session.skills ?? []).map(id => draftItem('Skill · ' + exampleSkills[id][0], 'remove-skill', id)).join('')}
+          ${(session.externalFiles ?? []).map(name => draftItem(name + ' · Externe Datei', 'remove-external', name)).join('')}
           <div class="row">
             ${button(icon('plus'), 'pick-file', { style: 'quiet square composer-icon', aria: 'aria-label="Datei auswählen" title="Datei auswählen (@)"' })}
             <div class="composer-options row wrap">
               ${button(escape(modelSummary) + icon('chevron'), 'chat-model', { id: 'chat-model', style: 'quiet', aria: `aria-label="${escape(modelSummary)} · Modell und Aufwand ändern" aria-haspopup="dialog"` })}
-              ${button(accessLabels[options.access] + icon('chevron'), 'chat-access', { id: 'chat-access', style: 'quiet', disabled: blocked || running, aria: `aria-label="${accessLabels[options.access]} · Berechtigungen ändern" aria-haspopup="dialog" title="${blocked || running ? 'Nach dem laufenden Auftrag änderbar' : 'Berechtigungen ändern'}"` })}
+              ${button(accessLabels[(blocked || running ? activeOptions(session) : options).access] + icon('chevron'), 'chat-access', { id: 'chat-access', style: 'quiet', aria: `aria-label="${accessLabels[(blocked || running ? activeOptions(session) : options).access]} · Berechtigungen ${blocked || running ? 'ansehen' : 'ändern'}" aria-haspopup="dialog"` })}
+              ${button('Skills', 'pick-skill', { id: 'skills-button', style: 'quiet', aria: 'aria-haspopup="dialog"' })}
             </div>
             ${running ? button(icon('stop'), 'stop', { style: 'square composer-icon right', aria: 'aria-label="Unterbrechen" title="Unterbrechen"' })
               : `<button type="submit" class="button primary square composer-icon right" aria-label="Senden" title="Senden (Enter)" id="send" ${canSend(session) && session.draft.trim() ? '' : 'disabled'}>${icon('send')}</button>`}
@@ -1114,10 +1174,11 @@ textarea,
         ${status('needs')}
         <h3>${testing ? 'Testbefehl ausführen?' : repair ? 'Korrektur anwenden?' : 'Filter und Testdatei ändern?'}</h3>
         <div class="row wrap small muted">${icon('folder')} Nordlicht / ${codeScope(session)}</div>
+        <div class="small muted">Aktiver Auftrag · ${escape(turnSummary(session, activeOptions(session)))}</div>
         ${testing ? `<p class="path command-line"><code>${testCommand}</code></p>`
           : `<div class="code-result-list path">${paths.map(path => button(escape(path), 'code-diff', { value: path, glyph: 'file', style: 'quiet' })).join('')}</div>`}
-        <div class="row wrap actions">${button('Ablehnen', 'code-next', { value: 'deny' })}
-          ${button('Einmal erlauben', 'code-next', { value: 'allow', style: 'primary' })}</div>
+        <div class="row wrap actions">${button('Ablehnen', 'code-next', { value: 'deny', aria: `data-phase="${session.phase}"` })}
+          ${button('Einmal erlauben', 'code-next', { value: 'allow', style: 'primary', aria: `data-phase="${session.phase}"` })}</div>
       </section>`;
     }
     function codeChecks(session) {
@@ -1135,7 +1196,8 @@ textarea,
     function codeConversation(session) {
       let next = '';
       if (session.status === 'needs') next = codeApproval(session);
-      else if (session.status === 'running') next = `<div class="row muted" id="current-task" tabindex="-1">${status('running')} ${session.phase === 'testing' ? testCommand : 'Prüft den Auftrag'}</div>`;
+      else if (session.status === 'running') next = `<div class="muted" id="current-task" tabindex="-1"><div class="row wrap">${status('running')} ${session.phase === 'testing' ? testCommand : 'Prüft den Auftrag'}</div>
+        <div class="small">Aktiver Auftrag · ${escape(turnSummary(session, activeOptions(session)))}</div></div>`;
       else if (session.stopped && session.phase === 'testing') next = `<div class="code-card row wrap">Testlauf unterbrochen. ${button('Test erneut anfragen', 'code-next', { value: 'test' })}</div>`;
       else if (session.phase === 'failed') next = `<div class="code-card"><h3>Ein alter Wert fällt noch durch</h3>
         <p>Der Test erhält <code>live</code> statt <code>all</code>.</p>
@@ -1150,15 +1212,103 @@ textarea,
       const changed = session.applied ? `<section class="code-card"><h3>Laufänderungen</h3>
         <p class="small muted">Nordlicht / ${codeScope(session)} · vor der Session · ${checked} von ${files.length} geprüft</p>
         <div class="code-result-list">
-          ${files.map(path => button(escape(path) + `<span class="review-status">${checkedFile(session, path) ? 'Geprüft' : 'Offen'}</span>`, 'code-diff', { value: path, glyph: 'file' })).join('')}
+          ${files.map(path => button(`<span class="truncate" title="${escape(path)}">${escape(path)}</span><span class="review-status">${checkedFile(session, path) ? 'Geprüft' : 'Offen'}</span>`, 'code-diff', { value: path, glyph: 'file' })).join('')}
         </div></section>` : '';
       return `<div class="chat-column transcript">
         ${message('Du', session.codePrompt || 'Die Auswahl des Session-Filters geht beim Neuladen verloren. Stelle bekannte Filter wieder her und sichere den Fall mit Tests ab.', 'code-prompt', [filterFile, testFile])}
         ${message('Agent', 'Ich habe Filterlogik und Tests gefunden. Arbeitsordner: ' + codeScope(session) + '.', 'code-answer')}
         ${codePlan(session)}
-        ${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply, entry.references)).join('')}
+        ${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply, entry.references, entry.skills, entry.externalFiles)).join('')}
         ${session.phase === 'plan' ? '' : changed}${codeChecks(session)}${session.status === 'ended' ? '' : next}
       </div>`;
+    }
+    function draftItem(label, action, value) {
+      return `<span class="context-chip small">${escape(label)}
+        ${button(icon('close'), action, { value, style: 'square quiet', aria: `aria-label="${escape(label)} entfernen"` })}</span>`;
+    }
+    let draftPicker = null;
+    function pickerPrefix(draft) {
+      if (!draft || draft.selectionStart !== draft.selectionEnd) return null;
+      const end = draft.selectionStart;
+      const before = draft.value.slice(0, end);
+      const after = draft.value.slice(end);
+      const skill = /^\/([\p{L}\p{N} _-]*)$/u.exec(before);
+      if (skill && /^($|\n)/.test(after)) return { kind: 'skill', start: 0, end, query: skill[1].trim().toLocaleLowerCase('de') };
+      const file = /(?:^|\s)@([^\s@]*)$/u.exec(before);
+      if (file) {
+        const start = end - file[1].length - 1;
+        const continuing = draftPicker?.kind === 'file' && draftPicker.session === active()?.id &&
+          draftPicker.start === start && draftPicker.suffix === after;
+        if (!file[1] || continuing || /^($|[\s,;!?)])/.test(after)) {
+          return { kind: 'file', start, end, query: file[1].replaceAll('\\', '/').toLocaleLowerCase('de') };
+        }
+      }
+      return null;
+    }
+    function closeDraftPicker() {
+      draftPicker = null;
+      const picker = document.querySelector('#draft-picker');
+      const draft = document.querySelector('#draft');
+      const send = document.querySelector('#send');
+      if (picker) picker.hidden = true;
+      if (send) send.disabled = !canSend(active()) || !draft?.value.trim();
+      for (const attr of ['aria-controls', 'aria-autocomplete', 'aria-activedescendant']) draft?.removeAttribute(attr);
+    }
+    function updateDraftPicker(draft, open = false) {
+      const prefix = pickerPrefix(draft);
+      const session = active();
+      if (!prefix || !session || (!open && draftPicker?.session !== session.id)) return closeDraftPicker();
+      const selected = draftPicker?.session === session.id && draftPicker.kind === prefix.kind && draftPicker.query === prefix.query ? draftPicker.selected : 0;
+      const words = prefix.query.split(/[\s_-]+/).filter(Boolean);
+      const isFile = prefix.kind === 'file';
+      const matches = isFile
+        ? availableFiles().filter(path => !session.files.includes(path) && path.toLocaleLowerCase('de').includes(prefix.query))
+        : availableSkills().filter(id => !session.skills?.includes(id) && words.every(word =>
+          (id + ' ' + exampleSkills[id][0]).toLocaleLowerCase('de').includes(word)));
+      draftPicker = {
+        session: session.id, kind: prefix.kind, start: prefix.start, suffix: draft.value.slice(prefix.end),
+        query: prefix.query, selected: Math.min(selected, Math.max(0, matches.length - 1)), matches
+      };
+      const picker = document.querySelector('#draft-picker');
+      if (!picker) return;
+      picker.hidden = false;
+      const send = document.querySelector('#send');
+      if (send) send.disabled = true;
+      draft.setAttribute('aria-controls', 'draft-picker-list');
+      draft.setAttribute('aria-autocomplete', 'list');
+      picker.querySelector('#draft-picker-heading').textContent = isFile ? 'Dateien im Ordner' : 'Skills';
+      const empty = picker.querySelector('#draft-picker-empty');
+      empty.hidden = matches.length > 0;
+      empty.textContent = isFile ? 'Keine passenden Dateien' : 'Keine passenden Skills';
+      const list = picker.querySelector('#draft-picker-list');
+      list.setAttribute('aria-label', isFile ? 'Passende Dateien' : 'Passende Skills');
+      list.innerHTML = matches.map((id, index) => {
+        const [label, description] = isFile ? [id.split('/').at(-1), id.includes('/') ? id : ''] : exampleSkills[id];
+        return `<button type="button" class="draft-picker-option" role="option" tabindex="-1" id="draft-picker-item-${index}" data-action="draft-picker-item" data-value="${escape(id)}">
+          <strong>${escape(label)}</strong>${description ? `<span class="small muted">${escape(description)}</span>` : ''}</button>`;
+      }).join('');
+      markDraftOption(draft);
+    }
+    function markDraftOption(draft) {
+      const options = [...document.querySelectorAll('.draft-picker-option')];
+      options.forEach((option, index) => option.setAttribute('aria-selected', index === draftPicker.selected ? 'true' : 'false'));
+      const option = options[draftPicker.selected];
+      if (option) {
+        draft.setAttribute('aria-activedescendant', option.id);
+        option.scrollIntoView({ block: 'nearest' });
+      } else draft.removeAttribute('aria-activedescendant');
+    }
+    function selectDraftOption(id) {
+      const draft = document.querySelector('#draft');
+      const prefix = pickerPrefix(draft);
+      if (!prefix || prefix.kind !== draftPicker?.kind || !draftPicker.matches.includes(id)) return;
+      const before = draft.value.slice(0, prefix.start);
+      const after = draft.value.slice(prefix.end);
+      const suffix = prefix.kind === 'skill' ? after.replace(/^\n/, '') : !before || /[ \t]$/.test(before) ? after.replace(/^[ \t]/, '') : after;
+      active().draft = before + suffix;
+      closeDraftPicker();
+      action(prefix.kind === 'file' ? 'attach' : 'attach-skill', id);
+      document.querySelector('#draft')?.setSelectionRange(before.length, before.length);
     }
     function codeDiff(session, path, proposal = false) {
       if (path !== filterFile) return codeDiffs[path];
@@ -1168,6 +1318,13 @@ textarea,
       if (session.repaired) return codeDiffs[path];
       return [[' ', 'export function restoreFilter(saved: string | null) {'], ['−', '  return "all";'], ['+', '  return saved || "all";'], [' ', '}']];
     }
+    function highlightCode(line) {
+      return [...line.matchAll(/"(?:[^"\\]|\\.)*"|\b(?:export|function|const|return|string|null)\b|./gu)].map(([token]) => {
+        const type = token.startsWith('"') ? 'string' : ['string', 'null'].includes(token) ? 'type' :
+          ['export', 'function', 'const', 'return'].includes(token) ? 'keyword' : '';
+        return type ? `<span class="code-${type}">${escape(token)}</span>` : escape(token);
+      }).join('');
+    }
     function codePreview(session, path) {
       const proposal = pendingCodePreview(session);
       const diff = state.previewDiff && codeDiff(session, path, proposal);
@@ -1176,25 +1333,25 @@ textarea,
         : codeFiles[path];
       const lineMarkup = (change, line, number) => {
         const current = change !== '−' && state.previewLine === number;
-        const canReference = change !== '−' && !proposal && active()?.id === session.id && session.status !== 'ended';
+        const canReference = change !== '−' && !(diff && proposal) && active()?.id === session.id && session.status !== 'ended';
         return `<div class="code-line ${change === '+' ? 'plus' : change === '−' ? 'minus' : ''}${current ? ' current' : ''}" ${change === '−' ? '' : `id="preview-line-${number}" tabindex="-1"`}>
-          <span class="muted small">${change} ${number}</span><code>${escape(line)}</code>
-          ${canReference ? button(icon('reply'), 'code-line', { value: path + ':' + number, style: 'square quiet', aria: `aria-label="Zeile ${number} zum Chat hinzufügen"` }) : ''}
+          <span class="code-gutter muted small">${change} ${number}</span><code>${highlightCode(line)}</code>
+          <span class="code-row-actions">${canReference ? button(icon('reply'), 'code-line', { value: path + ':' + number, style: 'square quiet', aria: `aria-label="Zeile ${number} zum Chat hinzufügen"` }) : ''}</span>
         </div>`;
       };
-      if (!diff) return `<div aria-label="Quelltext">${content.split('\n').map((line, index) => lineMarkup(' ', line, index + 1)).join('')}</div>`;
+      const sheet = (label, lines) => `<div class="code-scroll" role="region" aria-label="${label}" tabindex="0"><div class="code-sheet">${lines}</div></div>`;
+      if (!diff) return (proposal ? '<div class="code-review-bar small muted">Aktueller Quelltext · vorgeschlagene Änderungen stehen im Diff</div>' : '') +
+        sheet('Quelltext', content.split('\n').map((line, index) => lineMarkup(' ', line, index + 1)).join(''));
       let original = 0;
       let updated = 0;
-      return `<div aria-label="Dateiänderungen"><div class="row wrap code-review-bar">
+      return `<div class="row wrap code-review-bar">
         <span class="small muted">Basis · ${proposal && session.phase === 'repair' ? 'aktueller Stand' : 'vor der Session'} · ${proposal ? 'Vorgeschlagen' : 'Beobachtet'}</span>
         ${session.applied && !proposal && active()?.id === session.id ? button(checkedFile(session, path) ? 'Geprüft' : 'Als geprüft markieren', 'code-reviewed', { value: path, style: 'quiet', aria: `aria-pressed="${checkedFile(session, path)}"` }) : ''}
-      </div>
-        ${diff.map(([change, line]) => {
+      </div>${sheet('Dateiänderungen', diff.map(([change, line]) => {
           if (change !== '+') original++;
           if (change !== '−') updated++;
           return lineMarkup(change, line, change === '−' ? original : updated);
-        }).join('')}
-      </div>`;
+        }).join(''))}`;
     }
     function longEntry(entry, key, session) {
       if (entry.output) return fileResult(entry.output);
@@ -1240,7 +1397,7 @@ textarea,
         ${session.long && session.scene === 'running' ? button('Prüfung fortsetzen', 'resume-review') : ''}</div>`;
       else if (session.reconnected) stateRow = '<div class="outcome" id="current-task" tabindex="-1">Verbindung wiederhergestellt.</div>';
       return `<div class="chat-column transcript">
-        ${seedTurn}${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply)).join('')}
+        ${seedTurn}${session.messages.map((entry, index) => message(entry.role, entry.text, 'entry-' + index, entry.files, entry.reply, entry.references, entry.skills, entry.externalFiles)).join('')}
         ${session.long && completedFile ? fileResult(resultPath) : ''}
         ${session.scene === 'denied' ? '<div class="outcome">Dateifreigabe abgelehnt.</div>' : ''}
         ${stateRow}
@@ -1294,7 +1451,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
             ${button(icon('close'), 'close-file', { style: 'square quiet', id: 'preview-close', aria: 'aria-label="Vorschau schließen"' })}
           </div>
         </div>
-        <article class="preview-body">${codeSource ? codePreview((active()?.code ? active() : state.sessions.find(item => item.code)) ?? {}, path) : state.previewSource ? `<pre class="preview-source">${escape(state.coding ? codeFiles[path] : '# ' + heading + '\n\n' + content)}</pre>`
+        <article class="preview-body${codeSource ? ' code-preview-body' : ''}" data-preview-session="${escape(state.selected)}" data-preview-key="${escape(path)}:${state.previewDiff ? 'diff' : state.previewSource ? 'source' : 'rendered'}">${codeSource ? codePreview((active()?.code ? active() : state.sessions.find(item => item.code)) ?? {}, path) : state.previewSource ? `<pre class="preview-source">${escape(state.coding ? codeFiles[path] : '# ' + heading + '\n\n' + content)}</pre>`
           : `<h2>${escape(heading)}</h2><p>${escape(content)}</p>
             ${path === resultPath ? `<h3>Quellen</h3><ul><li>${button('Rückmeldungen.md', 'file', { value: 'Rückmeldungen.md', style: 'quiet', glyph: 'file' })}</li></ul>` : ''}`}
         </article>
@@ -1348,7 +1505,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       return `<label class="radio-row"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}> ${label}</label>`;
     }
     const dialogTitle = { settings: 'Einstellungen', new: 'Neue Session', files: 'Datei auswählen', search: 'Suchen', template: 'Vorlage wählen', end: 'Session beenden?',
-      model: 'Modell und Aufwand', access: 'Berechtigungen', context: 'Sessionkontext' };
+      model: 'Modell und Aufwand', access: 'Berechtigungen', context: 'Sessionkontext', skills: 'Skill auswählen' };
     const dialogFooter = primary => `<div class="dialog-foot row">${button('Abbrechen', 'close-modal', { style: 'quiet' })}<button type="submit" class="button primary">${primary}</button></div>`;
     const optionField = (caption, name, choices) => `<label class="field"><span class="caption">${caption}</span>
       <select name="${name}">${Object.entries(choices).map(([value, label]) => `<option value="${value}" ${state[name] === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
@@ -1413,7 +1570,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       const efforts = models[model][1];
       return `<form id="chat-model-form"><div class="dialog-body">
         <p class="muted small">${providers[session.provider]} · Nächster Auftrag</p>
-        ${['running','needs'].includes(session.status) ? '<p class="muted small">Der laufende Auftrag behält seine Einstellungen.</p>' : ''}
+        <p id="model-active-summary" class="muted small" ${turnIsActive(session) ? '' : 'hidden'}>${activeModelSummary(session)}</p>
         <label>Modell<select id="chat-model-value" name="chatModel">
           ${Object.entries(models).map(([id, [label]]) => `<option value="${id}" ${model === id ? 'selected' : ''}>${escape(label)}</option>`).join('')}
         </select></label>
@@ -1423,9 +1580,12 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         ${state.chatEdit.adjusted ? '<p class="small muted" role="status">Die bisherige Stufe ist für dieses Modell nicht verfügbar. Der Aufwand wurde auf Standard gesetzt.</p>' : ''}
       </div>${dialogFooter('Übernehmen')}</form>`;
     }
+    const activeModelSummary = session => 'Aktiver Auftrag · ' + turnSummary(session, activeOptions(session));
     const sessionFolder = session => 'C:\\Projekte\\' + projectName() +
       (session.code && codeScope(session) !== 'Hauptordner' ? '.worktrees\\' + codeScope(session) : '');
     function accessForm(session) {
+      if (state.accessInspect) return `<div class="dialog-body" id="access-inspection">${accessInspection(session)}</div>
+        <div class="dialog-foot row">${button('Schließen','close-modal')}</div>`;
       return `<form id="chat-access-form"><div class="dialog-body">
         <p class="small muted">${escape(sessionFolder(session))} · Nächster Auftrag</p>
         <fieldset><legend>Zugriff in dieser Session</legend>
@@ -1435,6 +1595,14 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
           <p class="small muted">Jede Änderung und jeder Befehl braucht deine Zustimmung.</p>
         </fieldset>
       </div>${dialogFooter('Übernehmen')}</form>`;
+    }
+    function accessInspection(session) {
+      if (!turnIsActive(session)) return `<p>Der Auftrag ist abgeschlossen. Die Berechtigungen lassen sich für den nächsten Auftrag ändern.</p>
+        ${button('Berechtigungen ändern','chat-access', { id: 'access-edit-next' })}`;
+      return `<p class="small muted">${escape(sessionFolder(session))}</p>
+        <div><h3>${accessLabels[activeOptions(session).access]}</h3>
+          <p>Dieses Profil gilt für den aktiven Auftrag. Änderungen sind möglich, sobald die Session wieder frei ist.</p></div>
+        ${session.status === 'needs' ? '<p class="small muted">Entscheide über die offene Anfrage im Chat.</p>' : ''}`;
     }
     function sessionContextGroups(session) {
       const options = chatSettings(session);
@@ -1455,6 +1623,8 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       ];
       const draftContext = [...session.files, ...(session.references ?? []).map(item =>
         item.path + ':' + item.line + (item.revision !== codeRevision(session, item.path) ? ' (veraltet)' : '')),
+        ...(session.skills ?? []).map(id => 'Skill: ' + exampleSkills[id][0]),
+        ...(session.externalFiles ?? []).map(name => 'Externe Datei: ' + name),
         ...(session.reply ? ['Antwort auf: ' + session.reply.text] : [])];
       return `<section><h3>Arbeitsort</h3>${facts(location)}</section>
         <section><h3>Ausführung</h3>${facts(execution)}</section>
@@ -1469,6 +1639,14 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
     function modalBody() {
       const session = active();
       switch (state.modal) {
+        case 'skills':
+          return `<div class="dialog-body">${availableSkills().map(id => {
+            const [label, description] = exampleSkills[id];
+            const selected = session.skills?.includes(id);
+            return `<div class="skill-choice">
+              ${button(label + (selected ? ' · Hinzugefügt' : ''), 'attach-skill', { value: id, disabled: selected })}
+              <p class="muted small">${description}</p></div>`;
+          }).join('')}</div>`;
         case 'model': return modelForm(session);
         case 'access': return accessForm(session);
         case 'context': return sessionContext(session);
@@ -1511,6 +1689,11 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       const previousFocus = focusSelector(focused);
       const draftSelection = focused?.id === 'draft' ? [focused.selectionStart, focused.selectionEnd] : null;
       const previousHistory = root.querySelector('#history');
+      const previousPreview = root.querySelector('[data-preview-key]');
+      const previewScroll = previousPreview && {
+        key: previousPreview.dataset.previewKey, session: previousPreview.dataset.previewSession, top: previousPreview.scrollTop,
+        left: previousPreview.querySelector('.code-scroll')?.scrollLeft ?? 0
+      };
       const previousDemo = root.querySelector('.demo-content');
       const session = active();
       const sameHistory = !resetScroll && previousHistory?.clientHeight && previousHistory.dataset.session === session?.id ? previousHistory : null;
@@ -1552,8 +1735,19 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       if (newDemo && previousDemo?.dataset.demoStep === newDemo.dataset.demoStep) {
         newDemo.scrollTop = previousDemo.scrollTop;
       }
+      const currentPreview = root.querySelector('[data-preview-key]');
+      if (currentPreview && previewScroll?.key === currentPreview.dataset.previewKey && previewScroll.session === currentPreview.dataset.previewSession) {
+        currentPreview.scrollTop = previewScroll.top;
+        const code = currentPreview.querySelector('.code-scroll');
+        if (code) code.scrollLeft = previewScroll.left;
+      }
       if (state.modal === 'context' && preserveDialog && dialog.open && dialog.querySelector('#session-context-groups')) {
         dialog.querySelector('#session-context-groups').innerHTML = sessionContextGroups(session);
+      } else if (state.modal === 'model' && preserveDialog && dialog.open) {
+        const summary = dialog.querySelector('#model-active-summary');
+        if (summary) { summary.hidden = !turnIsActive(session); summary.textContent = activeModelSummary(session); }
+      } else if (state.modal === 'access' && preserveDialog && dialog.open && state.accessInspect) {
+        dialog.querySelector('#access-inspection').innerHTML = accessInspection(session);
       } else if (state.modal && !(preserveDialog && dialog.open)) {
         dialog.classList.toggle('new-session-dialog', state.modal === 'new');
         dialog.innerHTML = `<header class="dialog-head row"><h1 id="dialog-heading">${dialogTitle[state.modal]}</h1>
@@ -1573,6 +1767,11 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         const target = document.querySelector(previousFocus);
         const fallback = document.querySelector('#current-task, #session-title, #grid-heading');
         (target && !target.disabled ? target : fallback)?.focus({ preventScroll: true });
+      }
+      if (draftPicker) {
+        const draft = document.querySelector('#draft');
+        if (draft && document.activeElement === draft && !state.modal) updateDraftPicker(draft);
+        else closeDraftPicker();
       }
     }
     const previewSettings = () => ({
@@ -1610,6 +1809,8 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       render({ focus: line ? '#preview-line-' + line : '#preview-close' });
     }
     function openModal(which, opener) {
+      if (draftPicker) closeDraftPicker();
+      if (which === 'access') state.accessInspect = turnIsActive(active());
       if (state.demoPlaying) pauseDemo();
       state.dialogOpener = opener?.closest('.window-menu') ? '#window-menu' : focusSelector(opener);
       state.modal = which;
@@ -1652,6 +1853,13 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
     function sampleReply(session) {
       const prompt = session.messages.findLast(entry => entry.role === 'Du');
       const text = prompt?.text ?? '';
+      if (prompt?.skills?.includes('review')) return { role: 'Agent',
+        text: 'Code-Review: Prüfe die Rückfallregel für alte Filterwerte und decke sie mit einem Regressionstest ab. Der Prüfauftrag selbst ändert keine Dateien.', files: [filterFile, testFile] };
+      if (prompt?.skills?.includes('tests')) return { role: 'Agent',
+        text: 'Drei sinnvolle Prüffälle: kein gespeicherter Wert, ein bekannter Wert und ein alter unbekannter Wert. Ich habe dafür noch keinen Testbefehl ausgeführt.', files: [testFile] };
+      if (prompt?.skills?.includes('summary')) return { role: 'Agent', text: outputs.feedback, files: ['Rückmeldungen.md'] };
+      if (prompt?.skills?.includes('evidence')) return { role: 'Agent',
+        text: 'Die Rückmeldungen belegen je drei feste Zusagen für beide Termine. Welcher Termin gewählt wird, geht daraus nicht hervor.', files: ['Rückmeldungen.md'] };
       if (session.code) return { role: 'Agent',
         text: session.phase === 'review' ? 'Ich prüfe die Rückmeldung gegen den aktuellen Diff. Die drei gezielten Tests sind im letzten Lauf bestätigt. Ein vollständiger Testlauf steht noch aus.'
           : 'Ich berücksichtige die Rückmeldung im Plan. Änderungen und Befehle brauchen weiterhin jeweils eine Freigabe.',
@@ -1730,9 +1938,10 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       if (session.scene === 'decision-running') session.scene = 'approval';
       log(session.title + ': Auftrag unterbrochen.');
     }
-    function advanceCode(value) {
+    function advanceCode(value, phase) {
       const session = active();
       if (!session?.code) return;
+      if (['allow','deny'].includes(value) && phase !== session.phase) return;
       if (value === 'allow' && session.status === 'needs') {
         if (session.runSettings?.access !== 'review') return;
         if (session.phase === 'test') {
@@ -1750,7 +1959,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
             log(testCommand + (session.repaired ? ' · Exit 0' : ' · Exit 1'));
             render({ preserveDialog: true });
             announce(session.repaired ? 'Drei Tests bestanden.' : 'Ein Test fehlgeschlagen.');
-          }, 1250);
+          }, 4500);
           return;
         }
         session.repaired ||= session.phase === 'repair';
@@ -1775,7 +1984,9 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         session.status = 'needs';
         session.stopped = false;
       } else return;
-      render({ focus: session.status === 'needs' && !state.preview ? '#decision' : undefined });
+      render({ focus: session.status === 'needs'
+        ? state.preview && matchMedia('(max-width: 820px)').matches ? '#preview-close' : '#decision'
+        : undefined });
     }
     function action(name, value, opener) {
       const session = active();
@@ -1838,12 +2049,24 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
           render({ focus: '#new-form button[type="submit"]' }); return;
         case 'chat-model':
           state.chatEdit = { ...chatSettings(session) }; return openModal('model', opener);
-        case 'chat-access':
-          if (session.status === 'free') return openModal('access', opener);
-          return;
+        case 'chat-access': return openModal('access', opener.id === 'access-edit-next' ? document.querySelector('#chat-access') : opener);
         case 'chat-context': return openModal('context', opener);
         case 'pick-file': return openModal('files', opener);
-        case 'code-next': return advanceCode(value);
+        case 'pick-skill':
+          if (session?.kind === 'native' && session.status !== 'ended') return openModal('skills', opener);
+          return;
+        case 'draft-picker-item': return selectDraftOption(value);
+        case 'attach-skill':
+          if (!availableSkills().includes(value)) return;
+          session.skills = [...new Set([...(session.skills ?? []), value])];
+          state.modal = ''; render({ focus: '#draft' }); return;
+        case 'remove-skill':
+          session.skills = (session.skills ?? []).filter(id => id !== value);
+          render({ focus: '#draft' }); return;
+        case 'remove-external':
+          session.externalFiles = (session.externalFiles ?? []).filter(name => name !== value);
+          render({ focus: '#draft' }); return;
+        case 'code-next': return advanceCode(value, opener?.dataset.phase);
         case 'code-reviewed': {
           if (!session?.code || !session.applied || pendingCodePreview(session) || !Object.hasOwn(codeDiffs, value)) return;
           (session.reviewed ??= {})[value] = checkedFile(session, value) ? null : codeRevision(session, value);
@@ -1852,7 +2075,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         case 'code-line': {
           const split = value.lastIndexOf(':');
           const path = value.slice(0, split);
-          if (!session?.code || pendingCodePreview(session) || !Object.hasOwn(codeDiffs, path)) return;
+          if (!session?.code || (state.previewDiff && pendingCodePreview(session)) || !Object.hasOwn(codeDiffs, path)) return;
           const reference = { path, line: Number(value.slice(split + 1)), revision: codeRevision(session, path) };
           const references = (session.references ??= []);
           if (!references.some(item => referenceKey(item) === referenceKey(reference))) references.push(reference);
@@ -1982,9 +2205,13 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         active().draft = field.value;
         const send = document.querySelector('#send');
         if (send) send.disabled = !canSend(active()) || !field.value.trim();
+        if (!event.isComposing) updateDraftPicker(field, true);
       }
       if (field.id === 'search-query') document.querySelector('#search-results').innerHTML = searchResults(field.value);
       if (field.form?.id === 'new-form' && ['task', 'title'].includes(field.name)) state[field.name] = field.value;
+    });
+    root.addEventListener('compositionend', event => {
+      if (event.target.id === 'draft') updateDraftPicker(event.target, true);
     });
     document.addEventListener('change', event => {
       const field = event.target;
@@ -2086,11 +2313,14 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         case 'composer': {
           const text = session.draft.trim();
           if (!text || !canSend(session)) return;
-          session.messages.push({ role: 'Du', text, files: session.files, reply: session.reply, references: session.references ?? [] });
+          session.messages.push({ role: 'Du', text, files: session.files, reply: session.reply, references: session.references ?? [],
+            skills: session.skills ?? [], externalFiles: session.externalFiles ?? [] });
           session.draft = '';
           session.files = [];
           session.reply = null;
           session.references = [];
+          session.skills = [];
+          session.externalFiles = [];
           run(session);
           break;
         }
@@ -2119,10 +2349,51 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       const rect = divider.parentElement.getBoundingClientRect();
       resizePreview(divider, (rect.right - event.clientX) / rect.width * 100);
     });
+    const isFileDrag = transfer => transfer && (transfer.types.includes(fileDragType) || transfer.types.includes('Files'));
+    const dropComposer = event => !state.modal && event.target.closest('#composer');
+    root.addEventListener('dragstart', event => {
+      const source = event.target.closest('[data-draft-file]');
+      if (!source || !event.dataTransfer) return;
+      event.dataTransfer.setData(fileDragType, source.dataset.value);
+      event.dataTransfer.effectAllowed = 'copy';
+    });
+    document.addEventListener('dragover', event => {
+      if (!isFileDrag(event.dataTransfer)) return;
+      event.preventDefault();
+      const composer = dropComposer(event);
+      const previous = root.querySelector('[data-file-drop]');
+      if (previous !== composer) previous?.removeAttribute('data-file-drop');
+      event.dataTransfer.dropEffect = composer ? 'copy' : 'none';
+      composer?.setAttribute('data-file-drop', '');
+    });
+    document.addEventListener('dragleave', event => {
+      const composer = root.querySelector('[data-file-drop]');
+      if (composer && (!event.relatedTarget || !composer.contains(event.relatedTarget))) composer.removeAttribute('data-file-drop');
+    });
+    document.addEventListener('dragend', () => root.querySelector('[data-file-drop]')?.removeAttribute('data-file-drop'));
+    document.addEventListener('drop', event => {
+      if (!isFileDrag(event.dataTransfer)) return;
+      event.preventDefault();
+      const composer = dropComposer(event);
+      root.querySelector('[data-file-drop]')?.removeAttribute('data-file-drop');
+      if (!composer) return;
+      const session = active();
+      if (!session || session.kind !== 'native' || session.status === 'ended') return;
+      const path = event.dataTransfer.getData(fileDragType);
+      if (path && availableFiles().includes(path) && !session.files.includes(path)) session.files.push(path);
+      const names = Array.from(event.dataTransfer.files, file => file.name).filter(Boolean);
+      if (names.length) session.externalFiles = [...new Set([...(session.externalFiles ?? []), ...names])];
+      render({ focus: '#draft' });
+      if (path && availableFiles().includes(path) || names.length) announce('Dateien zum Entwurf hinzugefügt.');
+    });
     document.addEventListener('pointerdown', event => {
       document.documentElement.removeAttribute('data-keyboard-navigation');
       if (state.demoPlaying && !event.target.closest('.demo-panel')) pauseDemo();
+      if (draftPicker && !event.target.closest('#draft, #draft-picker')) closeDraftPicker();
     }, true);
+    root.addEventListener('mousedown', event => {
+      if (event.target.closest('.draft-picker-option')) event.preventDefault();
+    });
     for (const eventName of ['pointerover', 'focusin']) {
       root.addEventListener(eventName, event => {
         if (state.demoPlaying && event.target.closest('.workspace, .sidebar')) pauseDemo();
@@ -2144,13 +2415,31 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         document.querySelector('#new-form button[type="submit"]')?.click();
       }
       if (!event.isComposing && event.target.id === 'draft') {
+        if (draftPicker) {
+          if (event.key === 'Escape' || event.key === 'Tab') {
+            closeDraftPicker();
+            if (event.key === 'Escape') event.preventDefault();
+            return;
+          }
+          if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+            event.preventDefault();
+            const count = draftPicker.matches.length;
+            if (count) {
+              const step = event.key === 'ArrowDown' ? 1 : -1;
+              draftPicker.selected = (draftPicker.selected + step + count) % count;
+              markDraftOption(event.target);
+            }
+            return;
+          }
+          if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            selectDraftOption(draftPicker.matches[draftPicker.selected]);
+            return;
+          }
+        }
         if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
           event.preventDefault();
           document.querySelector('#send')?.click();
-        }
-        if (event.key === '@' && /(?:^|\s)$/.test(event.target.value.slice(0, event.target.selectionStart))) {
-          event.preventDefault();
-          openModal('files', event.target);
         }
       }
       if (event.key === 'Escape' && !state.modal && event.target.id === 'draft' && active()?.reply) {
@@ -2167,6 +2456,11 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         const next = (tabs.indexOf(state.tab) + (event.key === 'ArrowRight' ? 1 : 2)) % tabs.length;
         action('tab', tabs[next]);
         document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
+      }
+    });
+    document.addEventListener('keyup', event => {
+      if (draftPicker && event.target.id === 'draft' && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+        updateDraftPicker(event.target);
       }
     });
     root.addEventListener('scroll', event => {
