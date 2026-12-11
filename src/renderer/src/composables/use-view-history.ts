@@ -93,10 +93,11 @@ export function useViewHistory(): void {
   }
 
   /** Läuft eine Session schon in einem anderen Fenster, geht es dorthin, und hier bleibt alles. */
-  async function shownElsewhere(view: View): Promise<boolean> {
+  async function shownElsewhere(view: View, stillWanted: () => boolean): Promise<boolean> {
     for (const content of contentsOf(view)) {
       const id = terminalOf(content)
-      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id))) return true
+      if (id && !terminals.openIds.includes(id) && (await terminals.showElsewhere(id, stillWanted)) !== 'unavailable')
+        return true
     }
     return false
   }
@@ -110,8 +111,10 @@ export function useViewHistory(): void {
    */
   async function show(view: View): Promise<boolean> {
     drag.closePicker()
+    const stillWanted = terminals.newFocusIntent()
     const target = await restored(view)
-    if (await shownElsewhere(target)) return false
+    if (!stillWanted() || (await shownElsewhere(target, stillWanted))) return false
+    if (!stillWanted()) return false
     return shown.navigate({ type: 'restore', view: target })
   }
 

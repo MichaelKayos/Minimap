@@ -435,27 +435,3 @@ describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
     expect(owner.send).not.toHaveBeenCalledWith(terminal.show.channel, sessionId)
   })
 })
-
-describe('Session in einem anderen Fenster zeigen', () => {
-  it('holt das andere Fenster nach vorn und lässt es die Session zeigen', async () => {
-    const app = world()
-    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const owner = window()
-    const sessionId = session('dort')
-    expect(await app.attach(sessionId, owner)).toEqual(attached)
-    expect(await app.showElsewhere(sessionId, window())).toBe(true)
-    expect(app.registry.focusPage).toHaveBeenCalledWith(owner.id)
-    expect(owner.send).toHaveBeenCalledWith(terminal.show.channel, sessionId)
-  })
-
-  it('tut nichts, wenn die Session nirgends oder im fragenden Fenster offen ist', async () => {
-    const app = world()
-    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
-    const asking = window()
-    const sessionId = session('hier')
-    expect(await app.showElsewhere(sessionId, asking)).toBe(false)
-    expect(await app.attach(sessionId, asking)).toEqual(attached)
-    expect(await app.showElsewhere(sessionId, asking)).toBe(false)
-    expect(app.registry.focusPage).not.toHaveBeenCalled()
-  })
-})

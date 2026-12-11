@@ -21,7 +21,6 @@ import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { showTerminalElsewhere } from './terminal'
 import { environmentPathIn, reportSessionProgress } from './window'
 import type { SessionId } from '../../../shared/brands'
 
@@ -42,31 +41,31 @@ export interface SessionsDependencies {
     | 'sessionOverviews'
     | 'sessionInEnvironment'
   >
-  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  registry: Pick<WindowRegistry, 'environmentOf'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
   scopes: Pick<WindowScopes, 'scopeOf'>
-  terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
+  terminals: Pick<Terminals, 'terminalOwner'>
   log: Pick<Logger, 'error'>
 }
 
-/** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
+/** Die Oberfläche entscheidet nach der Antwort, ob sie das andere Fenster noch zeigen will. */
 async function resumeFrom(
   dependencies: ResumeDependencies,
-  { list, registry, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'terminals'>,
+  { list, registry, scopes, terminals }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals'>,
   sessionId: SessionId,
   asking: Page
 ): Promise<ResumeSessionResult> {
-  if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry, terminals }))
+  const scope = scopes.scopeOf(asking)
+  const environment = registry.environmentOf(asking)
+  const owner = terminals.terminalOwner(sessionId)
+  if (owner && owner.id !== asking.id && environment && (await list.sessionInEnvironment(environment.path, sessionId)))
+    return { outcome: 'elsewhere' }
+  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== environment?.path)
     return { outcome: 'elsewhere' }
   if (terminals.terminalOwner(sessionId)) return { outcome: 'resumed' }
   const path = environmentPathIn(registry)(asking)
   const result = await resumeSession(dependencies, path, sessionId, asking)
-  if (result.outcome === 'elsewhere') {
-    // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
-    const other = terminals.resumingWindow(sessionId)
-    if (other !== undefined) registry.focusPage(other)
-  }
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   list.schedulePush()
   return result

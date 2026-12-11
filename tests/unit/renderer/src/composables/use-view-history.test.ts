@@ -68,13 +68,15 @@ describe('useViewHistory (app-rahmen/30)', () => {
   })
 
   it('läuft die Session in einem anderen Fenster, geht es dorthin und hier bleibt alles', async () => {
-    const showElsewhere = vi.fn(() => Promise.resolve(true))
-    const { shown, history } = await start({ terminal: { showElsewhere } })
+    const showElsewhere = vi.fn(() => Promise.resolve({ permit: 1 }))
+    const focusElsewhere = vi.fn(() => Promise.resolve(true))
+    const { shown, history } = await start({ terminal: { showElsewhere, focusElsewhere } })
     history.record(openView({ kind: 'session', id: sid('fremd'), reading: false }))
     history.record({ kind: 'features' })
     await history.back()
     await flushPromises()
     expect(showElsewhere).toHaveBeenCalledWith('fremd')
+    expect(focusElsewhere).toHaveBeenCalledExactlyOnceWith(1)
     expect(shown.view).toEqual({ kind: 'grid' })
   })
 
