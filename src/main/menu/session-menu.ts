@@ -5,6 +5,7 @@
  */
 import { sessions } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
+import type { WindowScope } from '../page/window-scope'
 import type { MenuHost, PopupEntry } from '../ports/menu-host'
 import type { Page } from '../ports/page'
 import type { SessionMenuChoice, SessionMenuEntry } from '../../shared/session'
@@ -15,16 +16,17 @@ export function sessionMenuEntries(entries: readonly SessionMenuEntry[]): PopupE
   return entries.map(({ action, label, enabled }) => ({ id: action, label, enabled }))
 }
 
-/** Zeigt das Menü im Fenster der Seite; die Wahl geht an die Seite zurück. */
+/** Zeigt das Menü im Fenster der Seite; die Wahl gilt in deren ursprünglichem Bereich. */
 export async function showSessionMenu(
   menus: Pick<MenuHost, 'popup'>,
   sessionId: SessionId,
   entries: readonly SessionMenuEntry[],
-  page: Page
+  page: Page,
+  scope: Pick<WindowScope, 'alive'>
 ): Promise<void> {
-  if (page.isDestroyed()) return
+  if (!scope.alive || page.isDestroyed()) return
   const action = await menus.popup(page, sessionMenuEntries(entries))
-  if (action === undefined || page.isDestroyed()) return
+  if (!scope.alive || action === undefined) return
   const choice: SessionMenuChoice = { sessionId, action }
   publish(page, sessions.menuChosen, choice)
 }
