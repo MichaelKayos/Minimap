@@ -294,3 +294,37 @@ describe('Bestehende Sessions im festen Workspace', () => {
     expect(terminals.openIds).toEqual([])
   })
 })
+
+describe('Verschwundene Leseansicht im Workspace (app-rahmen/59)', () => {
+  const reading: Content = { kind: 'session', id: sid('review'), reading: true }
+
+  async function afterDisappearance(durable: boolean) {
+    const view = useViewStore()
+    const terminals = useTerminalsStore()
+    terminals.syncWithSessions([session({ id: 'review', location: 'nowhere' })])
+    const layout = split(single('p1', file('eins')), 'p1', 'right', 'p2', reading)
+    await view.switchWorkspace(durable ? { ...layout, durable: true } : layout)
+    const pane = view.activePane!
+    expect(view.activeReading).toBe(sid('review'))
+
+    terminals.syncWithSessions([])
+    await flushPromises()
+    return { view, pane }
+  }
+
+  it('behält den Verweis und lässt denselben freien Platz erneut füllen', async () => {
+    const { view, pane } = await afterDisappearance(true)
+    expect(view.panes).toHaveLength(2)
+    expect(view.panes[1]).toEqual({ kind: 'pane', id: pane, unresolved: reading })
+    expect(view.activeReading).toBeUndefined()
+    expect(fakeApi().terminal.attach).not.toHaveBeenCalled()
+
+    view.fillPane(pane, file('review.md'))
+    expect(view.panes[1]).toEqual({ kind: 'pane', id: pane, content: file('review.md') })
+  })
+
+  it('schließt das bisherige Feld in der freien unbenannten Anordnung', async () => {
+    const { view } = await afterDisappearance(false)
+    expect(view.panes.map(({ content }) => content)).toEqual([file('eins')])
+  })
+})

@@ -34,37 +34,50 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
     })
   })
 
-  it('beschreibt Layouts in Anfragen und Ergebnissen mit optionalen freien Plätzen', () => {
-    const manifest = contractManifest()
-    const oldInput = manifest['app.set-layout']?.input
-    const layout = {
+  describe('Anordnungen im Vertragsmanifest (app-rahmen/56)', () => {
+    const layoutShape = () => ({
       type: 'object',
       required: ['root', 'active'],
       properties: { root: { $ref: expect.any(String) }, active: { type: 'integer' }, fixed: { const: true } }
-    }
-    expect(oldInput).toMatchObject({ anyOf: [layout, { type: 'null' }] })
-    expect(manifest['app.layout']?.output?.anyOf?.[0]).toMatchObject({ properties: { layout } })
+    })
     const object = (schema: JsonSchema | boolean | undefined): JsonSchema | undefined =>
       typeof schema === 'object' ? schema : undefined
-    const presetChanges = object(manifest['app.change-workspace']?.input?.oneOf?.[0])
-    const createPreset = object(presetChanges?.oneOf?.[0])
-    const preset = object(createPreset?.properties?.['preset'])
-    expect(preset?.properties?.['layout']).toMatchObject(layout)
-    expect(manifest['app.workspace-library']?.output?.oneOf?.[0]).toMatchObject({
-      properties: { library: { properties: { views: { items: { properties: { layout } } } } } }
-    })
-    expect(Object.values(oldInput?.$defs ?? {})).toContainEqual(
-      expect.objectContaining({
-        oneOf: expect.arrayContaining([
-          expect.objectContaining({
-            required: ['kind'],
-            properties: expect.objectContaining({ kind: { const: 'pane' }, content: expect.any(Object) })
-          })
-        ])
-      })
-    )
-  })
 
+    it('beschreibt app.set-layout mit optionalen freien Plätzen', () => {
+      const input = contractManifest()['app.set-layout']?.input
+      expect(input).toMatchObject({ anyOf: [layoutShape(), { type: 'null' }] })
+      expect(Object.values(input?.$defs ?? {})).toContainEqual(
+        expect.objectContaining({
+          oneOf: expect.arrayContaining([
+            expect.objectContaining({
+              required: ['kind'],
+              properties: expect.objectContaining({ kind: { const: 'pane' }, content: expect.any(Object) })
+            })
+          ])
+        })
+      )
+    })
+
+    it('beschreibt app.layout mit der herkömmlichen Anordnung', () => {
+      expect(contractManifest()['app.layout']?.output?.anyOf?.[0]).toMatchObject({
+        properties: { layout: layoutShape() }
+      })
+    })
+
+    it('beschreibt app.change-workspace mit der Anordnung einer Vorlage', () => {
+      const input = contractManifest()['app.change-workspace']?.input
+      const changes = object(input?.oneOf?.[0])
+      const create = object(changes?.oneOf?.[0])
+      const preset = object(create?.properties?.['preset'])
+      expect(preset?.properties?.['layout']).toMatchObject(layoutShape())
+    })
+
+    it('beschreibt app.workspace-library mit den Anordnungen der gespeicherten Ansichten', () => {
+      expect(contractManifest()['app.workspace-library']?.output?.oneOf?.[0]).toMatchObject({
+        properties: { library: { properties: { views: { items: { properties: { layout: layoutShape() } } } } } }
+      })
+    })
+  })
   it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {
     const manifest = contractManifest()
 
