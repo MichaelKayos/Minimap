@@ -25,7 +25,7 @@ import type { PtyMessage, PtyRequest } from './host'
 interface Terminal {
   exited: boolean
   data(text: string): void
-  finish(exit: PtyExit): void
+  finish(exit: PtyExit, processEnd?: 'never-started'): void
   started(): void
 }
 
@@ -160,7 +160,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
       current.failedOpens = 0
       terminal.started()
     } else if (message.kind === 'data') terminal.data(message.data)
-    else if (message.kind === 'open-failed') openFailed(current, terminal, message.error)
+    else if (message.kind === 'open-failed') openFailed(current, terminal, message.error, message.processEnd)
     else {
       if (message.swallowed) {
         const counts = Object.entries(message.swallowed).map(([operation, count]) => `${operation} ${count}`)
@@ -173,9 +173,9 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
   }
 
   /** Gehen zu viele Terminals in Folge nicht auf, startet der Helfer neu. */
-  function openFailed(current: Helper, terminal: Terminal, error: string): void {
+  function openFailed(current: Helper, terminal: Terminal, error: string, processEnd?: 'never-started'): void {
     log.error('Terminal öffnen', error)
-    terminal.finish({ kind: 'open-failed', error })
+    terminal.finish({ kind: 'open-failed', error }, processEnd)
     if (++current.failedOpens >= FAILED_OPENS_BEFORE_RESTART) {
       log.error('ConPTY-Helfer wird neu gestartet', `${current.failedOpens} Terminals in Folge nicht geöffnet`)
       current.failedOpens = 0
@@ -253,13 +253,14 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
           clearTimeout(starting)
           markStarted(true)
         },
-        finish(exit) {
+        finish(exit, processEnd) {
           if (terminal.exited) return
           terminal.exited = true
           terminals.delete(id)
           clearTimeout(starting)
           markStarted(false)
-          exits.emit(exit)
+          if (processEnd) end(exit, processEnd)
+          else exits.emit(exit)
         }
       }
       terminals.set(id, terminal)
@@ -270,7 +271,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
 
       let closed = false
       // Erst der Handle, dann der Start: So hört er schon, wenn der Start scheitert.
-      const { handle } = ptyHandle(
+      const { handle, end } = ptyHandle(
         {
           write: (text) => send({ kind: 'write', id, data: text }),
           resize: (cols, rows) => send({ kind: 'resize', id, cols, rows }),

@@ -92,7 +92,29 @@ describe('Ein Helfer für viele Terminals', () => {
     expect(killProcess).toHaveBeenCalledWith(100)
   })
 
-  it('scheitert der Start, endet nur dieses Terminal mit Meldung', () => {
+  it('meldet den Prozessnachweis nur beim Fehler vor dem Aufruf von spawn', () => {
+    const sent: PtyMessage[] = []
+    const spawn = vi.fn(() => fakePty(1))
+    const host = ptyHost({
+      send: (message) => sent.push(message),
+      spawn,
+      conpty: () => {
+        throw new Error('ConPTY lässt sich nicht prüfen')
+      },
+      killProcess: vi.fn(),
+      batchMs: 5
+    })
+    host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
+    expect(spawn).not.toHaveBeenCalled()
+    expect(sent[0]).toEqual({
+      kind: 'open-failed',
+      id: 7,
+      error: 'Error: ConPTY lässt sich nicht prüfen',
+      processEnd: 'never-started'
+    })
+  })
+
+  it('ein Fehler aus spawn endet mit Meldung ohne Nachweis über den Prozess', () => {
     const sent: PtyMessage[] = []
     const host = ptyHost({
       send: (message) => sent.push(message),

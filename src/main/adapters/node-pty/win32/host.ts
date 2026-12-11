@@ -57,8 +57,8 @@ export type PtyMessage =
     }
   /** Das mitgelieferte ConPTY fehlt. Die Terminals laufen mit dem eingebauten. */
   | { kind: 'conpty-missing'; path: string }
-  /** `spawn` warf. Die Meldung im Terminal baut der Hauptprozess, in der Sprache der App. */
-  | { kind: 'open-failed'; id: number; error: string }
+  /** Start gescheitert. `never-started` gilt nur, wenn der Helfer noch keinen Spawn versucht hat. */
+  | { kind: 'open-failed'; id: number; error: string; processEnd?: 'never-started' }
   /**
    * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
    * Prozess des Terminals; `command` ist nur der Dateiname des Programms, etwa
@@ -175,6 +175,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
 
   function start(request: Extract<PtyRequest, { kind: 'start' }>): void {
     const { id } = request
+    let spawnAttempted = false
     try {
       if (!conpty) {
         conpty = dependencies.conpty()
@@ -182,7 +183,9 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       }
       // Das eingebaute ConPTY sortiert Ausgabe um, verschluckt Abfragen und
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
-      const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
+      const options = { ...request.options, useConptyDll: conpty.present }
+      spawnAttempted = true
+      const pty = dependencies.spawn(request.file, request.args, options)
       const batch = outputBatcher((data) => send({ kind: 'data', id, data }), dependencies.batchMs)
       const terminal: Running = {
         pty,
@@ -216,7 +219,12 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       })
       send({ kind: 'started', id })
     } catch (error) {
-      send({ kind: 'open-failed', id, error: String(error) })
+      send({
+        kind: 'open-failed',
+        id,
+        error: String(error),
+        ...(!spawnAttempted && { processEnd: 'never-started' as const })
+      })
       send({ kind: 'exit', id, exitCode: 1, beforeOutput: true, killed: false })
     }
   }
