@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { IBufferRange } from '@xterm/xterm'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -370,12 +370,13 @@ async function settleAttach(
   attached: boolean,
   stillWanted: () => boolean
 ): Promise<void> {
-  // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
-  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
-  if (!attached) store.attachDone(turn)
   const next = attachFollowUp(attached ? 'attached' : 'elsewhere', !currentMount())
-  if (next === 'leave') await store.leaveToOtherWindow(sessionId, () => !overlays.covered && stillWanted())
-  else if (next === 'fit') {
+  // Ein alter Versuch räumt nur die eigene Verbindung auf, auch wenn die Session schon wieder ein Feld hat.
+  if (next === 'detach') return store.detach(identity.sessionId, identity.connection)
+  if (next === 'leave') {
+    store.attachDone(turn)
+    await store.leaveToOtherWindow(sessionId, () => !overlays.covered && stillWanted())
+  } else if (next === 'fit') {
     // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
     fit()
     resizes?.request({ cols: terminal.cols, rows: terminal.rows })
@@ -419,8 +420,8 @@ async function attach(): Promise<void> {
 
 /** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
 function attachFailed(sessionId: TerminalData['sessionId'], reason: string): void {
-  store.attachDone(turn)
   if (attachFollowUp('failed', !currentMount()) === 'nothing') return
+  store.attachDone(turn)
   setAttachState('ended')
   screen.dispose()
   const message = m().environment.terminal.openFailed(reason)
@@ -521,7 +522,7 @@ onUnmounted(() => {
   unmounted = true
   store.connections.close(identity)
   // Mit dem Terminal endet sein `claude attach` (terminal/28).
-  store.detach(props.sessionId)
+  store.detach(identity.sessionId, identity.connection)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)

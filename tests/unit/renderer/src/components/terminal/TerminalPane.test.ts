@@ -236,7 +236,7 @@ describe('TerminalPane: Abbau (terminal/28)', () => {
     })
     await flushPromises()
     wrapper.unmount()
-    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a' })
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', connection: expect.any(String) })
   })
 
   it('zog es nach /clear zur neuen ID, nennt es diese', async () => {
@@ -249,7 +249,38 @@ describe('TerminalPane: Abbau (terminal/28)', () => {
     store.add(sid('a'))
     store.syncWithSessions([session({ id: 'b', replaces: ['a'], location: 'background' })])
     wrapper.unmount()
-    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', movedTo: 'b' })
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({
+      sessionId: 'a',
+      movedTo: 'b',
+      connection: expect.any(String)
+    })
+  })
+
+  it.each([false, true])('eine alte Antwort räumt nur ihren eigenen Aufbau auf (zugesagt: %s)', async (attached) => {
+    let reply!: (result: AttachSessionResult) => void
+    const pending = new Promise<AttachSessionResult>((resolve) => (reply = resolve))
+    const api = createFakeApi()
+    api.terminal.attach.mockReturnValueOnce(pending).mockResolvedValue({ ok: true, attached: true })
+    const props = { sessionId: sid('a'), fullscreen: true }
+    const original = mountWithApp(TerminalPane, { props, attach: true, api })
+    const store = useTerminalsStore()
+    store.add(props.sessionId)
+    const done = vi.spyOn(store, 'attachDone')
+    await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
+    const old = api.terminal.attach.mock.calls[0]![0].connection
+    original.wrapper.unmount()
+    const current = mountWithApp(TerminalPane, { props, attach: true, api, pinia: original.pinia })
+    await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledTimes(2))
+    expect(api.terminal.attach.mock.calls[1]![0].connection).not.toBe(old)
+    done.mockClear()
+    reply({ ok: true, attached })
+    await flushPromises()
+
+    expect(done).not.toHaveBeenCalled()
+    expect(api.terminal.detach.mock.calls).toEqual(
+      Array.from({ length: attached ? 2 : 1 }, () => [{ sessionId: props.sessionId, connection: old }])
+    )
+    current.wrapper.unmount()
   })
 })
 

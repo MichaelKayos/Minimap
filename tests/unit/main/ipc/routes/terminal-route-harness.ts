@@ -62,8 +62,14 @@ export function world() {
     registry,
     liveJobAttachId,
     /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
-    attach: (sessionId: SessionId, sender: Page): Promise<unknown> =>
-      route.call(terminal.attach, { sessionId, size: { cols: 80, rows: 24 } }, sender),
+    attach: (sessionId: SessionId, sender: Page, connection?: string): Promise<unknown> =>
+      route.call(
+        terminal.attach,
+        { sessionId, size: { cols: 80, rows: 24 }, ...(connection !== undefined && { connection }) },
+        sender
+      ),
+    detachMount: (sessionId: SessionId, sender: Page, connection: string): void =>
+      route.send(terminal.detach, { sessionId, connection }, sender),
     showElsewhere: (sessionId: SessionId, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
     detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
       terminals.detachTerminal(sessionId, owner, movedTo),

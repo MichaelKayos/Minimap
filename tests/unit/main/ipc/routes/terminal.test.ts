@@ -39,6 +39,58 @@ const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
 const id = aid
 
+describe('ein Fenster baut sein Terminal beim Anhängen neu', () => {
+  const old = 'bf95abbd-a42c-4a70-912d-e0c5ba17c15c'
+  const current = '555b2a25-1a71-4b13-83e4-4d40e5463299'
+
+  it.each([false, true])('widerruft nur das alte Anhängen (neue Prüfung zuerst: %s)', async (newFirst) => {
+    const app = world()
+    const page = window()
+    const sessionId = session('neu-eingehängt')
+    const oldCheck = deferred<boolean>()
+    const currentCheck = deferred<boolean>()
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    app.sessions.sessionInEnvironment.mockReturnValueOnce(oldCheck.promise).mockReturnValueOnce(currentCheck.promise)
+    const openingOld = app.attach(sessionId, page, old)
+    await vi.waitFor(() => expect(app.sessions.sessionInEnvironment).toHaveBeenCalledOnce())
+    app.detachMount(sessionId, page, old)
+    const openingCurrent = app.attach(sessionId, page, current)
+    await vi.waitFor(() => expect(app.sessions.sessionInEnvironment).toHaveBeenCalledTimes(2))
+
+    const checks = newFirst ? [currentCheck, oldCheck] : [oldCheck, currentCheck]
+    for (const check of checks) {
+      check.resolve(true)
+      await settle()
+    }
+
+    const outcomes = await Promise.all([openingOld, openingCurrent])
+    expect(outcomes).toEqual([notAttached, attached])
+    expect(app.ptys.spawned).toHaveLength(1)
+    app.detachMount(sessionId, page, old)
+    expect(app.ptys.last().kills).toEqual([])
+    app.ptys.last().output('Eingabe bereit')
+    await vi.waitFor(() =>
+      expect(page.send).toHaveBeenCalledWith(terminal.data.channel, {
+        sessionId,
+        connection: current,
+        data: 'Eingabe bereit'
+      })
+    )
+  })
+
+  it('bestätigt eine zweite Verbindung im selben Fenster nicht als angehängt', async () => {
+    const app = world()
+    const page = window()
+    const sessionId = session('noch-verbunden')
+    app.sessions.listedNow.mockResolvedValue({ attachId: id('kurz') })
+    expect(await app.attach(sessionId, page, old)).toEqual(attached)
+
+    expect(await app.attach(sessionId, page, current)).toMatchObject({ ok: false, failure: { kind: 'busy' } })
+    expect(app.ptys.spawned).toHaveLength(1)
+    expect(app.ptys.last().kills).toEqual([])
+  })
+})
+
 describe('die kurze ID für `claude attach`', () => {
   it('nimmt sie in fester Reihenfolge: Fortsetzen, Start, Liste, frische Liste, laufender Job', async () => {
     const app = world()

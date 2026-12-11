@@ -578,10 +578,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * läuft weiter. Zog es zu einer neuen ID (nach `/clear`), nennt die Meldung diese;
    * deren Anhängen wartet auf das Ende (terminal/28).
    */
-  function detach(sessionId: SessionId): void {
+  function detach(sessionId: SessionId, connection: string): void {
     const next = movedTo.get(sessionId)
     movedTo.delete(sessionId)
-    api.terminal.detach({ sessionId, ...(next !== undefined && { movedTo: next }) })
+    api.terminal.detach({ sessionId, connection, ...(next !== undefined && { movedTo: next }) })
   }
 
   function fail(sessionId: SessionId): void {
