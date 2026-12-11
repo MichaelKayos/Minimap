@@ -14,6 +14,10 @@ Stand: Konzept v0.4 vom 2026-12-11 übernommen, Grilling vom 2026-12-11 abgeschl
 
 - [specs/design-studio.md](specs/design-studio.md): Konzept und Software-Design v0.4 (Produktziel und MVP, Anforderungen BR/AN/AG/RV/PM, UX-Screens UX-01–08, Szenarien C01–C10, Architektur, Reanchoring, Handoff und Gateway, Sicherheit, Persistenz, Qualitätsziele Q-01–08, Ticketentwürfe 01–20, ADR-Kandidaten B01–B05, Spikes SP-01–06).
 
+## Recherche
+
+- [research/README.md](research/README.md) (2026-12-11): Webrecherche zu Feedback-Werkzeugen und Agenten-Chat neben Vorschau, Review gegen das Konzept „Native Agenten-Sessions“ aus PR 20 (rechte Seitenleiste mit nativem Chat statt Terminal), UX-Review des Clickdummys. Offene Fragen N1–N15 für Grilling Runde 2.
+
 ## Prototyp
 
 - [prototype/design-studio/clickdummy.html](prototype/design-studio/clickdummy.html) mit [README](prototype/design-studio/README.md): Clickdummy im App-Styling nach Q1–Q22 (Ticket [02](issues/02-clickdummy-design-studio.md)), Runde 1.
