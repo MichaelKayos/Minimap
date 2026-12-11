@@ -20,7 +20,7 @@ import { publish } from '../page/publish'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { AppData } from '../ports/app-data'
 import type { Disposable } from '../ports/disposable'
-import type { FileWatch, FileWatcher } from '../ports/file-watcher'
+import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -49,7 +49,7 @@ import {
   sessionRunningIn,
   type SessionActivity
 } from './worktree-cleanup'
-import { watchReflog } from './worktree-triggers'
+import { followReflog } from './worktree-triggers'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -261,7 +261,7 @@ export function watchWorktrees(
   let poller: ReturnType<typeof poll<WorktreeLook>> | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let empty = false
-  let reflog: FileWatch | undefined
+  let reflog: { close(): void } | undefined
   const cache: AheadCache = new Map()
   const committedCache: CommittedCache = new Map()
   /** Die Pfade aus `git status` je Worktree beim letzten Blick. */
@@ -302,15 +302,8 @@ export function watchWorktrees(
       // Bis zum nächsten Blick gilt der letzte Stand.
       failed: (error) => sources.log.error('worktrees.look', error)
     })
-    if (sources.watcher) void followReflog(sources.watcher)
-  }
-  /** Bewegt sich ein `HEAD`, gleich nachsehen (worktree-management/21); endet mit dem Beobachter. */
-  async function followReflog(watcher: FileWatcher): Promise<void> {
-    const watch = await watchReflog(environmentPath, { files: sources.files, watcher }, () => poller?.now()).catch(
-      (error: unknown) => sources.log.error('worktrees.reflog', error)
-    )
-    if (closed) watch?.close()
-    else reflog = watch ?? undefined
+    // Bewegt sich ein `HEAD`, gleich nachsehen (worktree-management/21).
+    reflog = followReflog(environmentPath, sources, () => poller?.now())
   }
   function check(): void {
     retry = undefined

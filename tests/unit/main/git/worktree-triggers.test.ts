@@ -19,16 +19,25 @@ const memory = () =>
 let close: (() => void) | undefined
 afterEach(() => close?.())
 
-/** Startet den Beobachter mit Wächter, Abfrage-Takt eine Minute: Jeder weitere Blick kam vom Wächter. */
-async function started(listWorktrees: GitRun | (() => GitRun | Promise<GitRun>), paths = ['/repo', '/repo/.git']) {
+/**
+ * Startet den Beobachter mit Wächter, Abfrage-Takt eine Minute: Jeder weitere
+ * Blick kam vom Wächter. `hold` hält jeden Blick an seinem Anfang auf.
+ */
+async function started(listWorktrees: GitRun, paths = ['/repo', '/repo/.git'], hold = async () => undefined) {
   const cli = fakeGitCli({ version: VERSION, head: HEAD, listWorktrees, status: CLEAN })
+  const files = folders(...paths, '/repo.worktrees/a')
+  const kind = files.kind
+  files.kind = async (path) => {
+    if (path === '/repo') await hold()
+    return kind(path)
+  }
   const watcher = fakeFileWatcher()
   const shown = vi.fn()
   const watch = watchWorktrees(
     '/repo',
     shown,
     () => undefined,
-    { cli, files: folders(...paths, '/repo.worktrees/a'), platform: 'posix', log: { error: vi.fn() }, watcher },
+    { cli, files, platform: 'posix', log: { error: vi.fn() }, watcher },
     memory(),
     { checkMs: 60_000, recheckMs: 60_000 }
   )
@@ -68,10 +77,13 @@ describe('Der Wächter über das Reflog (worktree-management/21)', () => {
   it('Meldungen während eines Blicks ergeben genau einen weiteren', async () => {
     let release: (() => void) | undefined
     let holding = false
-    const { cli, watcher } = await started(async () => {
-      if (holding) await new Promise<void>((resolve) => (release = resolve))
-      return listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
-    })
+    const { cli, watcher } = await started(
+      listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+      undefined,
+      async () => {
+        if (holding) await new Promise<void>((resolve) => (release = resolve))
+      }
+    )
     const before = commands(cli, 'listWorktrees')
     const reflog = watcher.at('/repo/.git')!
     holding = true

@@ -15,6 +15,7 @@
  */
 import type { FileWatch, FileWatcher, WatchRule } from '../ports/file-watcher'
 import type { WorktreeFiles } from '../ports/git-files'
+import type { Logger } from '../ports/logger'
 
 /**
  * Unter dem Git-Ordner: `HEAD`, `logs/HEAD`, `worktrees/<name>/HEAD` und
@@ -48,4 +49,32 @@ export async function watchReflog(
   return watcher.watch(gitDir, REFLOG_RULE, (event) => {
     if (event.kind === 'touched' || event.kind === 'rescan') changed()
   })
+}
+
+/**
+ * `watchReflog`, solange es einen Wächter gibt, beendet mit `close`, auch wenn
+ * das Beobachten erst danach beginnt. Ohne Wächter nichts.
+ */
+export function followReflog(
+  environmentPath: string,
+  sources: { files: Pick<WorktreeFiles, 'kind'>; watcher?: FileWatcher | undefined; log: Pick<Logger, 'error'> },
+  changed: () => void
+): { close(): void } {
+  let closed = false
+  let watch: FileWatch | undefined
+  const { files, watcher, log } = sources
+  if (watcher)
+    watchReflog(environmentPath, { files, watcher }, changed).then(
+      (started) => {
+        if (closed) started?.close()
+        else watch = started
+      },
+      (error: unknown) => log.error('worktrees.reflog', error)
+    )
+  return {
+    close() {
+      closed = true
+      watch?.close()
+    }
+  }
 }
