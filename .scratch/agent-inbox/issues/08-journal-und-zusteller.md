@@ -12,12 +12,12 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 
 ## Abnahmekriterien
 
-- [ ] Journal nach der Entscheidung aus 03, ein Schreiber; Zustände *wartet*, *wartet auf Freigabe*, *in Arbeit*, *erledigt*, *gescheitert*, *unklar*, *angehalten*, *abgebrochen* (Q13) mit erlaubten Übergängen als reine Funktion.
-- [ ] Doppelte Ereignisse aus Watcher und Abgleich erzeugen keine zweite Zustellung; Neustart übernimmt *wartende* ohne alte Nachrichten neu zu starten (MI-07, Q22).
-- [ ] Nur adressierte, aktivierbare Agenten werden aktiviert; eine Runde aktiviert jeden höchstens einmal, Antworten lösen keine Folgerunde aus (MI-05, Q18).
-- [ ] Grenzen der Kette (Aktivierungen, Weitergaben, Dauer, Turns gleichzeitig, Minuten je Turn) mit Startwerten aus §5.4, je Umgebung einstellbar; bei Erreichen *angehalten*, nur eine neue menschliche Nachricht setzt zurück. Wechselnde Agenten, neue Chats und Selbstadressierung umgehen sie nicht (MI-09, Q19).
-- [ ] Pause verhindert neue Turns; Stoppen betrifft nur den gewählten Turn; ein unbestätigter Stopp erscheint nicht als *erledigt* (MI-10).
-- [ ] Läuft, solange ein Fenster der Umgebung offen ist; ein beim Beenden abgebrochener Turn wird *unklar* und nie still wiederholt; „Erneut ausführen“ ist ein neuer Versuch derselben Zustellung (Q12, Q22, MI-08).
+- [x] Journal nach der Entscheidung aus 03, ein Schreiber; Zustände *wartet*, *wartet auf Freigabe*, *in Arbeit*, *erledigt*, *gescheitert*, *unklar*, *angehalten*, *abgebrochen* (Q13) mit erlaubten Übergängen als reine Funktion.
+- [x] Doppelte Ereignisse aus Watcher und Abgleich erzeugen keine zweite Zustellung; Neustart übernimmt *wartende* ohne alte Nachrichten neu zu starten (MI-07, Q22).
+- [x] Nur adressierte, aktivierbare Agenten werden aktiviert; eine Runde aktiviert jeden höchstens einmal, Antworten lösen keine Folgerunde aus (MI-05, Q18).
+- [x] Grenzen der Kette (Aktivierungen, Weitergaben, Dauer, Turns gleichzeitig, Minuten je Turn) mit Startwerten aus §5.4, je Umgebung einstellbar; bei Erreichen *angehalten*, nur eine neue menschliche Nachricht setzt zurück. Wechselnde Agenten, neue Chats und Selbstadressierung umgehen sie nicht (MI-09, Q19).
+- [x] Pause verhindert neue Turns; Stoppen betrifft nur den gewählten Turn; ein unbestätigter Stopp erscheint nicht als *erledigt* (MI-10).
+- [x] Läuft, solange ein Fenster der Umgebung offen ist; ein beim Beenden abgebrochener Turn wird *unklar* und nie still wiederholt; „Erneut ausführen“ ist ein neuer Versuch derselben Zustellung (Q12, Q22, MI-08).
 - [ ] Unit-Tests für Zustände, Routing und Grenzen; Integrationstests mit Kill an jeder Persistenzgrenze; Stryker für Routing-, Grenz- und Dedupe-Regeln.
 
 ## Comments
@@ -35,3 +35,5 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 - Die Spezifikationsprüfung fand gleichzeitige Turns verschiedener Profile im selben Chat und alte, weiterhin angehaltene Zustellungen nach einem neuen Auftrag. Der Zusteller lässt jetzt je Profil und je Chat nur einen laufenden Turn zu. Eine neue menschliche Nachricht beginnt die Kette im eigenen Chat neu und bricht dort zuvor an Grenzen angehaltene Zustellungen ab.
 - Die Integrationsreview fand, dass das Beenden das Journal bereits nach dem Abbruchsignal schließen konnte. Der Beenden-Schritt wartet jetzt innerhalb seiner bestehenden Frist auf die laufenden Turns. Unter Windows hat der Prozess-Worker so Zeit, den Abbruch auszuführen. Die Zustellung steht schon währenddessen auf unklar, und eine verspätete Antwort wird nicht veröffentlicht.
 - Wenn die App nach der Veröffentlichung einer Weitergabe vor dem Vormerken des Empfängers ausfällt, wird die bereits journalgebundene Datei beim Abgleich erkannt. Wiederherstellung der ursprünglichen Zustellung und Vormerkung der neuen Zustellung stehen in derselben Journalzeile. Der übrige Dateibestand bleibt Historie.
+
+- Fake-E2E für Neustart, Grenzen, Gruppenrunde und Stoppen sowie Journal- und Routingtests bestanden. Für drei ausgewählte Regeln wurden 13 Mutanten geprüft. Eine Prozess-Kill-Matrix für jede einzelne Persistenzgrenze steht aus.

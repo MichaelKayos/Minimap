@@ -12,12 +12,12 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 
 ## Abnahmekriterien
 
-- [ ] e2e A–G mit Ersatz-Runtime, einschließlich App-Neustart, Branchwechsel (Baseline) und Grenze.
-- [ ] Fremde Umgebung, Symlink, unsichere Referenz, gefälschte Systemnachricht oder nicht freigegebene externe Datei startet nichts (MI-11).
+- [x] e2e A–G mit Ersatz-Runtime, einschließlich App-Neustart, Branchwechsel (Baseline) und Grenze.
+- [x] Fremde Umgebung, Symlink, unsichere Referenz, gefälschte Systemnachricht oder nicht freigegebene externe Datei startet nichts (MI-11).
 - [ ] Messziele aus §9.3 auf Windows und macOS gemessen (100 Chats, 10.000 Nachrichten) und mit Werten berichtet, nicht behauptet.
 - [ ] Tastatur und Screenreader für Liste, Verlauf, Frage, Composer und Dialoge geprüft.
 - [ ] Nutzerprobe mit den Szenarien aus §10; Befunde in der Spezifikation.
-- [ ] `npm run check` und relevante e2e grün; bestehende Qualitäts-Gates nicht abgeschwächt.
+- [x] `npm run check` und relevante e2e grün; bestehende Qualitäts-Gates nicht abgeschwächt.
 
 ## Comments
 
@@ -41,3 +41,7 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 
 - Alle 17 Fehler außerhalb der Inbox aus der vollständigen Fake-Stufe wurden am unveränderten PR20-Ausgangsstand `a4278d35` erneut beobachtet.
 - Die Windows-Lastmessung erreichte nach dem inkrementellen Abgleich 940 ms p95 bei 20 von 20 Stichproben. Der Initialscan dauerte 81.049 ms. Beide abgebrochenen Vorläufe, alle Einzelwerte und die ausstehende macOS-Messung stehen im [Messprotokoll](../research/agent-inbox/lastmessung.md).
+
+- Gezielte Fake-E2E: alle 14 Inbox-Fälle und der Fall zur Sichtprüfung bestanden. Die frühere vollständige Fake-Stufe war rot; alle 17 Fälle außerhalb der Inbox wurden am Ausgangsstand reproduziert. Die Windows-Lastmessung erreichte 940 ms p95. macOS-Messung, echte Screenreader-Prüfung und Nutzerprobe bleiben offen.
+
+- Die abschließende Repository-Prüfung bestand mit 7.910 Tests in 664 Dateien und 32 übersprungenen Tests. Der Audit gegen a4278d35 meldete keine neuen Befunde. Der Standard-Audit bis main bleibt für die gesamten Änderungen von PR20 rot, ebenso am Ausgangsstand. Die Qualitätsgrenzen blieben unverändert.

@@ -15,7 +15,7 @@ Plan: [spec.md](../spec.md), Q5, Q16, MI-19. Clickdummy: [`prototype/agent-inbox
 - [ ] Schreibt der Orchestrator eine `question`, erscheint sie als Attention-Item; die freie Session wird angehalten (Q16).
 - [ ] Die Antwort setzt genau diese Session mit `claude --bg --resume <id> "<Antwort>"` fort; das Ticket gilt bis dahin als wartend, nicht als *hängengeblieben* (MI-19).
 - [ ] Der Dialog „Autopilot“ zeigt das Ticket als *braucht dich* mit „Zur Frage“.
-- [ ] e2e mit Ersatz-`claude`: Frage, Antwort, Session läuft weiter.
+- [x] e2e mit Ersatz-`claude`: Frage, Antwort, Session läuft weiter.
 
 ## Comments
 
@@ -28,3 +28,5 @@ Plan: [spec.md](../spec.md), Q5, Q16, MI-19. Clickdummy: [`prototype/agent-inbox
 
 - Der gezielte Fake-Lauf wartete zu lange auf die Übergabe. Das Testprofil meldet den freien Orchestrator erst nach dem Öffnen der Inbox, damit das Session-Raster ihn vorher nicht anhängt. Die beiden Wartebedingungen melden nun getrennt Anhalten und Fortsetzen.
 - Der wiederholte Fake-E2E blieb bei „Der freie Orchestrator hielt nicht an.“ stehen. Das Raster hatte zuvor für die gemeinsam verwendete Session `00000000-0000-4000-8000-000000000001` ein erfolgloses Anhängen gemeldet („Keine kurze ID“). Der Fall verwendet jetzt eine eigene Session mit Transkript und kanonischem Arbeitsordner. Die Ersatz-CLI meldet den abgeschlossenen Turn als `state: done` ohne `status: idle`, sodass der bestehende Prüfpfad die freie Session erkennt. Der gezielte Fake-Lauf bestand auf Windows (1/1). Er prüft Halten, die verknüpfte Frage, die Antwort als einzelnes CLI-Argument und die fortgesetzte Session.
+
+- Journey G mit gezielt injiziertem Ersatz für den Autopilot-Laufbestand bestanden. Der produktive Wächter und sein Dialog liegen auf dem separaten Autopilot-Branch; ihr Anschluss bleibt offen.

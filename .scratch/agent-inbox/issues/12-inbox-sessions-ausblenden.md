@@ -12,11 +12,11 @@ Plan: [spec.md](../spec.md), Q7, Q14, MI-20.
 
 ## Abnahmekriterien
 
-- [ ] Sessions, deren ID im Journal steht, fehlen in Raster, Session-Baum, Status-Zählern und „Was dich braucht“ (MI-20).
-- [ ] „Verlauf ansehen“ zeigt das Transkript lesend; übernehmen oder fortsetzen geht nicht (Q7).
+- [x] Sessions, deren ID im Journal steht, fehlen in Raster, Session-Baum, Status-Zählern und „Was dich braucht“ (MI-20).
+- [x] „Verlauf ansehen“ zeigt das Transkript lesend; übernehmen oder fortsetzen geht nicht (Q7).
 - [ ] In *Kosten* zählen sie unter „Inbox“ (Q14).
-- [ ] Keine Änderung der Claude-Konfiguration, keine Hooks.
-- [ ] Unit-Tests für den Filter im Read-Model; e2e mit einer Inbox-Session im Fixture.
+- [x] Keine Änderung der Claude-Konfiguration, keine Hooks.
+- [x] Unit-Tests für den Filter im Read-Model; e2e mit einer Inbox-Session im Fixture.
 
 ## Comments
 
@@ -26,3 +26,5 @@ Plan: [spec.md](../spec.md), Q7, Q14, MI-20.
 
 - Die Zuordnung zu „Inbox“ stammt aus allen dauerhaft geschriebenen Session-Reservierungen und bleibt nach einem Neuaufbau unter neuer ID erhalten. Das Lesemodell nutzt sie für offene Fenster und die Startseite. Der Verlauf prüft die Besitzzuordnung im Journal der Umgebung.
 - Im Basisbranch ist die Kostenansicht noch nicht implementiert (siehe [Kosten](../../kosten/spec.md)). Die von Sessions genutzte Journal-Zuordnung steht ihr zur späteren Übernahme zur Verfügung.
+
+- Fake-E2E für ausgeblendete Session und lesenden Verlauf bestanden. Die Zuordnung für Kosten ist vorhanden; die Kostenansicht fehlt auf PR20.
