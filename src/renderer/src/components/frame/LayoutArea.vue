@@ -75,19 +75,32 @@ function boxOf(id: string): Box {
 function measure(): void {
   const box = scroller.value
   if (!box) return
-  viewport.value = { width: box.clientWidth, height: box.clientHeight }
+  const size = { width: box.clientWidth, height: box.clientHeight }
+  if (size.width === viewport.value.width && size.height === viewport.value.height) return
+  viewport.value = size
   // Wohin ein neues Feld kommt, hängt an der Größe (terminal/35).
   mainView.measured(viewport.value)
 }
 
 let observer: ResizeObserver | undefined
+let resizeFrame: number | undefined
 onMounted(() => {
   void loadEdgeDropZones()
   measure()
-  observer = new ResizeObserver(measure)
+  // Die neue Anordnung kann die Scrollleisten und damit den sichtbaren Ausschnitt ändern.
+  observer = new ResizeObserver(() => {
+    if (resizeFrame !== undefined) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined
+      measure()
+    })
+  })
   if (scroller.value) observer.observe(scroller.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame)
+})
 
 /** Ein neues, aktiv gewordenes oder mit Zurück und Vor wiederhergestelltes Feld (app-rahmen/44) kommt ins Bild, falls der Hauptbereich rollt. */
 watch(
