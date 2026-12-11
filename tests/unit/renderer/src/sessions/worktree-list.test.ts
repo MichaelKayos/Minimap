@@ -6,6 +6,7 @@ import {
   ownerParts,
   sessionPreview,
   sessionsIn,
+  ticketDone,
   worktreeSections
 } from '@src/renderer/src/sessions/worktree-list'
 import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
@@ -179,5 +180,26 @@ describe('Terminals in der Ansicht eines Worktrees', () => {
     const opening = [{ id: 'neu', worktree: roots[0]! }, ...shells]
     expect(shellsIn(opening, roots[0]!, roots, 'win32').map((one) => one.id)).toEqual(['neu', 'a'])
     expect(shellsIn(opening, null, roots, 'win32').map((one) => one.id)).not.toContain('neu')
+  })
+})
+
+describe('Ticket des Worktrees erledigt (worktree-management/24, Q17)', () => {
+  const tickets = [
+    { feature: 'board', number: '04', status: 'resolved' },
+    { feature: 'board', number: '05', status: 'ready-for-agent' },
+    { feature: 'board', number: '06', status: 'archived' }
+  ]
+
+  it.each([
+    ['geschlossen im Board', { kind: 'ticket', feature: 'board', number: '04' } as const, true],
+    ['Nummer ohne führende Null', { kind: 'ticket', feature: 'board', number: '4' } as const, true],
+    ['offen', { kind: 'ticket', feature: 'board', number: '05' } as const, false],
+    ['archiviert zählt nicht als geschlossen', { kind: 'ticket', feature: 'board', number: '06' } as const, false],
+    ['anderes Feature', { kind: 'ticket', feature: 'sessions', number: '04' } as const, false],
+    ['unbekanntes Ticket', { kind: 'ticket', feature: 'board', number: '99' } as const, false],
+    ['Worktree eines Features', { kind: 'feature', feature: 'board' } as const, false],
+    ['ohne Besitzer', { kind: 'none' } as const, false]
+  ])('%s', (_name, owner, done) => {
+    expect(ticketDone(owner, tickets)).toBe(done)
   })
 })

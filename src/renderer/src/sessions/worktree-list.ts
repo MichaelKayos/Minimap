@@ -10,6 +10,8 @@ import { removeOffered } from '../../../shared/git/worktree-remove'
 import { worktreeRootOf, type WorktreeOwner, type WorktreeView } from '../../../shared/git/worktrees'
 import type { PathPlatform } from '../../../shared/path-containment'
 import type { Session } from '../../../shared/session'
+import { isClosed } from '../../../shared/workflow/board'
+import type { Ticket } from '../../../shared/workflow/model'
 import { rasterRank } from './raster-tiles'
 
 /** So viele Sessions stehen je Worktree im Reiter; den Rest nennt „+n“. */
@@ -84,6 +86,23 @@ export function ownerParts(
   if (owner.kind === 'none') return undefined
   const feature = featureTitle(owner.feature) || owner.feature
   return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
+}
+
+/**
+ * Ist das Ticket, dem der Worktree gehört, im Board geschlossen
+ * (worktree-management/24, Q17)? Das Board zeigt schon die Fassung aus dem
+ * Worktree (worktree-management/12). Die Nummer zählt wie dort als Zahl
+ * („4“ ist „04“); archiviert zählt nicht. Ohne Ticket als Besitzer nie.
+ */
+export function ticketDone(
+  owner: WorktreeOwner,
+  tickets: readonly Pick<Ticket, 'feature' | 'number' | 'status'>[]
+): boolean {
+  if (owner.kind !== 'ticket') return false
+  const own = tickets.find(
+    (ticket) => ticket.feature === owner.feature && Number(ticket.number) === Number(owner.number)
+  )
+  return !!own && isClosed(own)
 }
 
 /**
