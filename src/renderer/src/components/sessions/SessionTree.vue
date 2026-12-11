@@ -12,7 +12,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, shellMenuCommands, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
-import type { Session, SessionStatus } from '../../../../shared/session'
+import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useMessages } from '../../composables/use-i18n'
@@ -29,6 +29,7 @@ import {
   sessionsUnder,
   typeAheadIndex,
   visibleRows,
+  activityWords,
   descendantActivityCounts,
   groupActivityWords,
   type TreeNode as AnyTreeNode,
@@ -257,7 +258,7 @@ function labelOf(row: TreeRow): string {
   const words = t.value.sidebar
   if (node.kind === 'session') {
     // Eingeklappt sagt sie auch, was unter ihr geschieht: Ihr Punkt fasst es zusammen.
-    const below = row.expanded === false ? activityText(descendantActivityCounts(node)) : ''
+    const below = row.expanded === false ? activityWords(descendantActivityCounts(node), t.value).join(', ') : ''
     return [sessionLabel(node.session, node.title), below && `${words.beneath} ${below}`].filter(Boolean).join(', ')
   }
   if (node.kind === 'shell') return shellLabel(node)
@@ -265,7 +266,7 @@ function labelOf(row: TreeRow): string {
     const busy = busyWord(node)
     return [words.endedLabel(node.children.length), busy].filter(Boolean).join(', ')
   }
-  const activity = activityWords(node)
+  const activity = headingActivity(node)
   if (node.kind === 'ticket') {
     const prefix = node.featureTitle ? `${node.featureTitle}, ` : ''
     return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${activity}`
@@ -273,19 +274,8 @@ function labelOf(row: TreeRow): string {
   return `${node.title}${activity}`
 }
 
-/** Zahlen je Status als Wörter: „1 braucht dich, 2 laufen“. */
-function activityText(counts: { status: SessionStatus; count: number }[]): string {
-  return counts
-    .map(({ status, count }) =>
-      status === 'needs-you'
-        ? t.value.sidebar.needsYou(count)
-        : `${count} ${t.value.status.sessionCount[status](count)}`
-    )
-    .join(', ')
-}
-
 /** Was unter einer Überschrift geschieht, als Wörter zum Punkt: „, 1 braucht dich, 2 laufen“. */
-function activityWords(node: TreeNode): string {
+function headingActivity(node: TreeNode): string {
   return groupActivityWords(node, t.value)
     .map((part) => `, ${part}`)
     .join('')

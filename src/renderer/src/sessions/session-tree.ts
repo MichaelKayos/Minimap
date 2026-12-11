@@ -81,7 +81,7 @@ interface GroupNode<S extends TreeSession = TreeSession> {
  * Was eine eingeklappte Überschrift als Punkt zeigt: den dringendsten Status unter
  * ihr, solange dort eine Session nicht beendet ist. Beendete zeigen keinen.
  */
-export type GroupActivity = Exclude<SessionStatus, 'ended'>
+type GroupActivity = Exclude<SessionStatus, 'ended'>
 
 /**
  * Die Reihenfolge im Baum und für zusammengefasste Punkte: wie überall der Rang
@@ -235,7 +235,7 @@ function hasStatus(nodes: readonly TreeNode[], status: GroupActivity): boolean {
 }
 
 /** Wie viele Sessions unter einem Knoten diesen Status haben, er selbst eingeschlossen. */
-export function countStatus(node: TreeNode, status: SessionStatus): number {
+function countStatus(node: TreeNode, status: SessionStatus): number {
   const own = node.kind === 'session' && node.session.status === status ? 1 : 0
   return own + node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
 }
@@ -261,11 +261,17 @@ export function collapsedSessionActivity(node: TreeNode): GroupActivity | undefi
   return activityIn([node])
 }
 
+/** Zahlen je Status als Wörter: „1 braucht dich“, „2 laufen“. */
+export function activityWords(
+  counts: readonly { status: GroupActivity; count: number }[],
+  text: Pick<Messages, 'status'>
+): string[] {
+  return counts.map(({ status, count }) => `${count} ${text.status.sessionCount[status](count)}`)
+}
+
 /** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „1 frei“, „2 laufen“; leer, wenn nichts geschieht. */
-export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'sidebar' | 'status'>): string[] {
-  return groupActivityCounts(node).map(({ status, count }) =>
-    status === 'needs-you' ? text.sidebar.needsYou(count) : `${count} ${text.status.sessionCount[status](count)}`
-  )
+export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'status'>): string[] {
+  return activityWords(groupActivityCounts(node), text)
 }
 
 /** Der Punkt einer Überschrift: *braucht dich* vor *läuft* vor *frei*, sonst keiner. */
