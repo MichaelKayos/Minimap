@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 20: „nicht vorbereitet“ als Zustand; zusammengeführte nicht mehr vorwählen
@@ -52,3 +52,13 @@ Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 5 und 14).
 - Vorhandene Dateien im Worktree (etwa eine dort geänderte `.env`) überschreibt „Vorbereiten“ nicht: Kopiert wird mit `COPYFILE_EXCL`, eine vorhandene gilt als übersprungen.
 - Abweichungen: Die Ausgabe der Befehle zeigt der Dialog nicht (nur Schritt und Grund); die Meldung „nichts zu kopieren“ aus Ticket 25 (`nothing`) reicht „Vorbereiten“ nicht weiter. Ein Start oder Aufräumen aus einem anderen Fenster während einer laufenden Vorbereitung ist nicht gesperrt. Kein E2E-Fall.
 Prüfungen: `check:fast -- feature/worktree-ux` grün (Exit 0; 507 Testdateien, 5886 Tests grün, 30 übersprungen); ESLint aller geänderten Dateien ohne Befund; `quality:change -- --base feature/worktree-ux` ohne neuen Befund (`fallow audit`: alles `*_introduced` 0). `tests/lint/feste-texte.test.ts` scheitert schon auf `feature/worktree-ux` (`stores/worktrees.ts:206, 245`, nicht von hier).
+
+### Prüfung am Ende (2026-12-12, implement-feature)
+
+Geprüft auf `feature/worktree-ux` mit 16–25 zusammen und den Review-Fixes:
+- `npm run check`-Teile: Format, Typprüfung, Lint, Unit-Tests mit Coverage (690 Dateien, 8392 bestanden, 31 übersprungen), Build, Budget, Qualität (Deckel 35/35, lange Dateien 27/27) grün. Einzelne Zeitlimits unter Last (setup, ProjectSetup, MainPages, workflow) liefen allein grün.
+- `npm run quality:change -- --base d31f5749`: keine neuen Funde (Hinweis `StartSteps.vue` css-dead-surface ist falsch positiv: Klassen über `:class="step.state"`).
+- E2E fake: 170 bestanden, 20 rot; 17 davon schon auf `d31f5749` rot (Datei nach Esc öffnen, veraltete Erwartungen in 15/22, 03); 04:114 und 07:295 allein grün (Last); 25:143 (Squash) nach `update-ref` behoben und allein grün.
+- Review (Spec, Zusammenspiel, Standards): P0/P1 behoben, siehe Commits auf dem Branch. Offen (P2): laufende Vorbereitung sperrt einen Session-Start nicht; der startende Worktree erscheint im Fenster nicht als gehalten (main lehnt ab); „Abbrechen“ kurz vor `launching` kann verloren gehen.
+
+Von Hand prüfen: Aufräumen/Entfernen mit echtem `claude` und echtem Git (Windows), Abbrechen während `npm ci`, „Vorbereiten“, Squash-Aufräumen.

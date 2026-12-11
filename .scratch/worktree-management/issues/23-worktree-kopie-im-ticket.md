@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 23: Worktree-Kopie eines Tickets in den Ticket-Details und in der Vorschau
@@ -40,3 +40,13 @@ Die Board-Karte nennt „im Worktree <name>“ (`BoardWorktreeHint.vue`), die Ti
   - Grenze: Das Feld hat keinen Umschalter Gerendert/Quelltext und kein Menü ⋯.
   - Gemeinsam mit `FilePreview.vue`: Kopfzeile (`.preview-bar`, `.preview-name` in `styles/components.css`), „Keine Vorschau“, Bild, Markdown und Zeilennummern in `FilePreviewContent.vue`/`FilePreviewCode.vue`, die Darstellung im Composable `use-rendered-preview.ts`. `quality:change` danach ohne neuen Fund.
   - Prüfungen: `check:fast` unter Last mit Zeitlimits beim Start von Workern; die betroffenen 24 Dateien allein grün (449 Tests), ebenso die geänderten Tests (388). E2E-Fall in `24-board-worktrees.e2e.mjs` ergänzt, nicht ausgeführt.
+
+### Prüfung am Ende (2026-12-12, implement-feature)
+
+Geprüft auf `feature/worktree-ux` mit 16–25 zusammen und den Review-Fixes:
+- `npm run check`-Teile: Format, Typprüfung, Lint, Unit-Tests mit Coverage (690 Dateien, 8392 bestanden, 31 übersprungen), Build, Budget, Qualität (Deckel 35/35, lange Dateien 27/27) grün. Einzelne Zeitlimits unter Last (setup, ProjectSetup, MainPages, workflow) liefen allein grün.
+- `npm run quality:change -- --base d31f5749`: keine neuen Funde (Hinweis `StartSteps.vue` css-dead-surface ist falsch positiv: Klassen über `:class="step.state"`).
+- E2E fake: 170 bestanden, 20 rot; 17 davon schon auf `d31f5749` rot (Datei nach Esc öffnen, veraltete Erwartungen in 15/22, 03); 04:114 und 07:295 allein grün (Last); 25:143 (Squash) nach `update-ref` behoben und allein grün.
+- Review (Spec, Zusammenspiel, Standards): P0/P1 behoben, siehe Commits auf dem Branch. Offen (P2): laufende Vorbereitung sperrt einen Session-Start nicht; der startende Worktree erscheint im Fenster nicht als gehalten (main lehnt ab); „Abbrechen“ kurz vor `launching` kann verloren gehen.
+
+Von Hand prüfen: Aufräumen/Entfernen mit echtem `claude` und echtem Git (Windows), Abbrechen während `npm ci`, „Vorbereiten“, Squash-Aufräumen.

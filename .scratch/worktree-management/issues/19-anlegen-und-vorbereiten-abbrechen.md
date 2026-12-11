@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 19: Anlegen, Kopieren und Vorbereiten abbrechen
@@ -49,3 +49,13 @@ Die Rückfrage zur Vorbereitung bietet nur „Ohne Vorbereitung starten“ und �
 - Die Liste in „Workflow konfigurieren › Worktrees“ zeigt die Zustimmung des Ordners dieses Fensters (eine je Ordner), nicht die aller Ordner. Das Entziehen wirkt sofort, nicht erst mit „Speichern“.
 - Abweichung von der Entscheidung „Ordner und Branch entfernen“: Wird `git worktree add` beendet, bevor Git den Worktree eingetragen hat, entfernt Minimap nur den leeren Branch; ein Ordner, den Git schon angelegt hatte, kann liegen bleiben (ohne `--force` und ohne Eintrag in `worktree list` fasst Minimap ihn nicht an, ADR 0016). Nicht nachgestellt.
 Prüfungen: `check:fast -- feature/worktree-ux` grün (Exit 0; 528 Testdateien, 6319 Tests grün, 30 übersprungen); ESLint der geänderten Dateien ohne Fehler (nur die bekannten max-lines-Warnungen: `WorkflowConfigDialog.vue` bleibt bei 589 Zeilen, `terminal.test.ts` war schon darüber, +1 Zeile); `quality:change -- --base feature/worktree-ux` ohne neuen Befund. E2E-Fall in `23-worktrees.e2e.mjs` um die Quelle über der Rückfrage ergänzt, nicht ausgeführt.
+
+### Prüfung am Ende (2026-12-12, implement-feature)
+
+Geprüft auf `feature/worktree-ux` mit 16–25 zusammen und den Review-Fixes:
+- `npm run check`-Teile: Format, Typprüfung, Lint, Unit-Tests mit Coverage (690 Dateien, 8392 bestanden, 31 übersprungen), Build, Budget, Qualität (Deckel 35/35, lange Dateien 27/27) grün. Einzelne Zeitlimits unter Last (setup, ProjectSetup, MainPages, workflow) liefen allein grün.
+- `npm run quality:change -- --base d31f5749`: keine neuen Funde (Hinweis `StartSteps.vue` css-dead-surface ist falsch positiv: Klassen über `:class="step.state"`).
+- E2E fake: 170 bestanden, 20 rot; 17 davon schon auf `d31f5749` rot (Datei nach Esc öffnen, veraltete Erwartungen in 15/22, 03); 04:114 und 07:295 allein grün (Last); 25:143 (Squash) nach `update-ref` behoben und allein grün.
+- Review (Spec, Zusammenspiel, Standards): P0/P1 behoben, siehe Commits auf dem Branch. Offen (P2): laufende Vorbereitung sperrt einen Session-Start nicht; der startende Worktree erscheint im Fenster nicht als gehalten (main lehnt ab); „Abbrechen“ kurz vor `launching` kann verloren gehen.
+
+Von Hand prüfen: Aufräumen/Entfernen mit echtem `claude` und echtem Git (Windows), Abbrechen während `npm ci`, „Vorbereiten“, Squash-Aufräumen.

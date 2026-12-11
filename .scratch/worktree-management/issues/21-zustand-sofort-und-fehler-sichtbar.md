@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 21: Zustand sofort neu prüfen; Fehler sichtbar statt nur im Log
@@ -49,3 +49,13 @@ Priorität P2 (empfohlen als fünfter Schritt), aus dem UX-Review vom 11. Dezemb
 - Start in einem neuen Worktree ohne Dialog (Schnellstart, Ticket, Feature): `startPrepared` im Store „Neue Session“ zeigt den Aufbau sofort mit „Worktree wird angelegt“ und liest darin Basis und Namen; geht kein neuer, scheitert der Schritt mit dem Satz von bisher, „Erneut versuchen“ liest neu (`again` am Stand). Danach dieselbe Anfrage-ID bis zum Start.
 - Hinweise: „Zusammenführen ließ sich nicht starten.“ (neu, `sidebar.worktreeList.mergeFailed`), „Der Ordner ließ sich nicht öffnen.“, beim Schnellstart in einem vorhandenen Worktree „Die neue Session ließ sich nicht starten.“; `reportError` bleibt.
 - Gelaufen: `npm run format`; `npm run check:fast -- feature/worktree-ux`: Typprüfung und oxlint ohne Fehler; 2 Zeitüberschreitungen (`main/workflow/templates.test.ts`, `main/workflow/workflow.test.ts`) unter Last, einzeln grün (84); dazu unbehandelte `FontFace is not defined` aus `ShellTerminal.vue` in `EnvironmentView.worktrees.test.ts`, nicht aus diesem Ticket. `npx eslint` auf den geänderten Dateien ohne Fehler (nur die alte Warnung `max-lines` in `terminals.ts`). `npm run quality:change -- --base feature/worktree-ux`: Exit 0. Offen beim Orchestrator: `npm run check`, E2E und ein Versuch mit dem echten Wächter (chokidar) im laufenden Programm.
+
+### Prüfung am Ende (2026-12-12, implement-feature)
+
+Geprüft auf `feature/worktree-ux` mit 16–25 zusammen und den Review-Fixes:
+- `npm run check`-Teile: Format, Typprüfung, Lint, Unit-Tests mit Coverage (690 Dateien, 8392 bestanden, 31 übersprungen), Build, Budget, Qualität (Deckel 35/35, lange Dateien 27/27) grün. Einzelne Zeitlimits unter Last (setup, ProjectSetup, MainPages, workflow) liefen allein grün.
+- `npm run quality:change -- --base d31f5749`: keine neuen Funde (Hinweis `StartSteps.vue` css-dead-surface ist falsch positiv: Klassen über `:class="step.state"`).
+- E2E fake: 170 bestanden, 20 rot; 17 davon schon auf `d31f5749` rot (Datei nach Esc öffnen, veraltete Erwartungen in 15/22, 03); 04:114 und 07:295 allein grün (Last); 25:143 (Squash) nach `update-ref` behoben und allein grün.
+- Review (Spec, Zusammenspiel, Standards): P0/P1 behoben, siehe Commits auf dem Branch. Offen (P2): laufende Vorbereitung sperrt einen Session-Start nicht; der startende Worktree erscheint im Fenster nicht als gehalten (main lehnt ab); „Abbrechen“ kurz vor `launching` kann verloren gehen.
+
+Von Hand prüfen: Aufräumen/Entfernen mit echtem `claude` und echtem Git (Windows), Abbrechen während `npm ci`, „Vorbereiten“, Squash-Aufräumen.
