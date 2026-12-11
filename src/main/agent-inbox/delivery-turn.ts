@@ -149,6 +149,7 @@ export type ActiveTurn = {
   profile: AgentProfile
   stop?: Stop
   grace?: NodeJS.Timeout
+  completion?: Promise<void>
 }
 
 type FinalTurn = { status: DeliveryStatus; reason?: DeliveryReason }

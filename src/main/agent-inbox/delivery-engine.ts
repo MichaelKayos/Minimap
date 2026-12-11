@@ -156,6 +156,8 @@ export class DeliveryEngine {
 
   async close(): Promise<void> {
     await this.suspend()
+    // Die Beendigung begrenzt diese Wartezeit. Bis dahin kann der Worker das Kind beenden.
+    await Promise.all(Array.from(this.active.values(), ({ completion }) => completion))
     await this.journal.close()
   }
 
@@ -330,7 +332,7 @@ export class DeliveryEngine {
     const turn: ActiveTurn = { row, controller: new AbortController(), prefix: '', profile }
     this.active.set(row.id, turn)
     this.changed()
-    void collectWithRebuild(
+    turn.completion = collectWithRebuild(
       turns,
       input,
       turn.controller.signal,

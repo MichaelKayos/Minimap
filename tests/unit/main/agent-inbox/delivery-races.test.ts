@@ -2,8 +2,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { DeliveryEngine } from '@src/main/agent-inbox/delivery-engine'
+import { createInboxDelivery } from '@src/main/agent-inbox/delivery-service'
 import { DeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
+import type { TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { fixtureRuntime, message, noReply, snapshot } from './delivery-fixture'
 
@@ -26,6 +28,47 @@ function engineOf(runtime: DeliveryRuntime) {
 }
 
 describe('Aktualität von Quelle und Profil während eines Inbox-Turns', () => {
+  it('wartet beim Beenden auf den Abbruch eines Turns und behält die Zustellung als unklar', async () => {
+    const canceled = pause()
+    const exited = pause()
+    const startTurn = vi.fn(async function* (_input: TurnInput, signal: AbortSignal) {
+      signal.addEventListener('abort', canceled.release, { once: true })
+      await exited.waiting
+      yield { kind: 'result', decision: { kind: 'reply', body: 'Verspätet' } } as const
+    })
+    const writeAnswer = vi.fn(async () => ({ ok: true }) as const)
+    const close = vi.fn(async () => {})
+    const root = absolutePath(join(tmpdir(), 'minimap-umgebung'))
+    const delivery = createInboxDelivery({
+      ...fixtureRuntime({ startTurn }),
+      writeAnswer,
+      openJournal: async () => ({ lines: [], append: async () => ({ ok: true }), close }),
+      watchInbox: () => ({ dispose() {}, read: async () => snapshot([message(1)]) }),
+      log: { error: vi.fn() }
+    })
+    delivery.subscribe(root, () => {})
+    await vi.waitFor(() => expect(startTurn).toHaveBeenCalledOnce())
+    const finished = vi.fn()
+    const closing = Promise.resolve(delivery.shutdown()).then(finished)
+    try {
+      await canceled.waiting
+      await vi.waitFor(async () =>
+        expect((await delivery.read(root)).deliveries[0]).toMatchObject({
+          status: 'uncertain',
+          reason: 'interrupted'
+        })
+      )
+      expect(close).not.toHaveBeenCalled()
+      expect(finished).not.toHaveBeenCalled()
+    } finally {
+      exited.release()
+      await closing
+    }
+    expect(close).toHaveBeenCalledOnce()
+    expect(writeAnswer).not.toHaveBeenCalled()
+    expect((await delivery.read(root)).deliveries[0]?.status).toBe('uncertain')
+  })
+
   it('startet mit unverändertem Profil nach einer anderen Nachricht während des Vorlagenlesens', async () => {
     const template = pause()
     const templateOf = vi.fn(async () => {
