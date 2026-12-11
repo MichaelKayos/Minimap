@@ -3,7 +3,8 @@
  * Der Rahmen der Rückfragen an einem Worktree (worktree-management/11):
  * „Aufräumen“ (WorktreeCleanUpDialog.vue) und „Eintrag entfernen …“
  * (WorktreeRemoveEntriesDialog.vue). Kopf, die Angaben als Slot, eine Zeile
- * für Lesen oder Grund und die Knöpfe; der Fokus liegt auf „Abbrechen“.
+ * für Lesen, Arbeiten oder Grund und die Knöpfe; der Fokus liegt auf „Abbrechen“.
+ * Solange Git liest oder arbeitet, dreht sich eine Anzeige neben dem Wort.
  */
 import { useId } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -19,6 +20,8 @@ defineProps<{
   /** Unter den Angaben: was gerade ist, oder als `failure` der Grund. */
   detail?: string | undefined
   failure?: boolean | undefined
+  /** Git liest oder arbeitet noch: die Anzeige neben dem Wort. */
+  waiting?: boolean | undefined
 }>()
 const emit = defineEmits<{ close: []; confirm: [] }>()
 
@@ -42,7 +45,9 @@ const titleId = useId()
       </button>
     </header>
     <slot />
-    <p v-if="detail" class="detail" :class="{ failure }" :role="failure ? 'alert' : undefined">{{ detail }}</p>
+    <p v-if="detail" class="detail" :class="{ failure, waiting }" :role="failure ? 'alert' : 'status'">
+      <span v-if="waiting" class="spinner" aria-hidden="true"></span>{{ detail }}
+    </p>
     <div class="actions">
       <button type="button" class="button quiet cancel" autofocus :disabled="running" @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
@@ -58,5 +63,18 @@ const titleId = useId()
 /* Rahmen, Kopf, Angaben (`.facts`) und Knopfleiste: `modal-dialog` und `question-dialog` in styles/dialogs.css. */
 .worktree-question {
   width: min(520px, calc(100vw - 24px));
+}
+
+.detail.waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
+.spinner {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
 }
 </style>

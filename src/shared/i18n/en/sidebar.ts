@@ -38,6 +38,7 @@ export const sidebar: SidebarMessages = {
       ignored: 'Will be lost',
       moreIgnored: (count) => `and ${count} more`,
       reading: 'Reading …',
+      running: 'Cleaning up …',
       confirm: 'Clean up',
       failed: {
         unknown: 'Git no longer knows this worktree.',
@@ -57,6 +58,7 @@ export const sidebar: SidebarMessages = {
       kept: 'Stays',
       none: 'No entry to remove.',
       reading: 'Reading …',
+      running: 'Removing …',
       confirm: 'Remove',
       failed: {
         unknown: "This folder isn't the main folder of a repository.",

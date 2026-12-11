@@ -63,6 +63,22 @@ describe('Rückfrage „Eintrag entfernen …“ (Q30)', () => {
     expect(store.removingEntries).toBe(false)
   })
 
+  it('solange Git entfernt, dreht sich die Anzeige neben „Wird entfernt …“', async () => {
+    const fake = api()
+    let finish: (value: { ok: true }) => void = () => {}
+    fake.answer(git.removeEntries, () => new Promise((resolve) => (finish = resolve)))
+    const { wrapper, store } = await open(fake)
+    store.removeEntry('/repo.worktrees/board-09')
+    await wrapper.get('button.confirm').trigger('click')
+    await flushPromises()
+    const status = wrapper.get('.detail[role="status"]')
+    expect(status.text()).toBe('Wird entfernt …')
+    expect(status.find('.spinner').exists()).toBe(true)
+    finish({ ok: true })
+    await flushPromises()
+    expect(store.removingEntries).toBe(false)
+  })
+
   it('ohne verwaisten Eintrag gibt es nichts zu entfernen', async () => {
     const { wrapper } = await open(api([]))
     expect(wrapper.text()).toContain('Kein Eintrag zu entfernen.')
