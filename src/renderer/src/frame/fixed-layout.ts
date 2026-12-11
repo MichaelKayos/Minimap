@@ -40,6 +40,12 @@ interface Placement {
   pane: PaneId
 }
 
+/** Eine Reservierung lässt eine frühere Referenz stehen, bis der Start gelungen ist. */
+function placeInSlot(layout: Layout, pane: PaneId, content: Content | undefined): Placement {
+  const next = content ? replace(layout, pane, content) : layout
+  return { layout: activate(next, pane), pane }
+}
+
 export interface CapacityRequest {
   layout: Layout
   label: string
@@ -89,7 +95,7 @@ export function fitFixed(
   if (existing) return { layout: activate(withDetail, existing.id), pane: existing.id }
   const pane = freeSlot(withDetail, detail?.id ?? anchor)?.id
   if (pane === undefined) return undefined
-  return { layout: activate(replace(withDetail, pane, content), pane), pane }
+  return placeInSlot(withDetail, pane, content)
 }
 
 export function expandFixed(
@@ -109,7 +115,7 @@ export function expandFixed(
   const existing = content && paneShowing(free, content)
   if (existing) return { layout: activate(free, existing.id), pane: existing.id }
   const slot = freeSlot(free, detail?.id ?? anchor)
-  if (slot) return { layout: activate(replace(free, slot.id, content), slot.id), pane: slot.id }
+  if (slot) return placeInSlot(free, slot.id, content)
   const pane = fresh()
   return { layout: split(free, detail?.id ?? anchor, edge, pane, content), pane }
 }

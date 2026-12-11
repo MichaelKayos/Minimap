@@ -57,6 +57,13 @@ export interface NewSessionState {
   ticket?: SessionLink | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
   setup?: string[] | undefined
+  /** Der bestätigte Platz im Workspace, auch während Vorbereitung und Wiederholung. */
+  placement?: SessionPlacement | undefined
+}
+
+export interface SessionPlacement {
+  pane: PaneId
+  owner: number
 }
 
 /**
@@ -235,7 +242,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       return
     }
     // Sonst bekommt sie ein neues Feld; das aktive bleibt (terminal/35).
-    add(sessionId)
+    if (!view.arrangement?.fixed) add(sessionId)
     showBeside({ kind: 'session', id: sessionId, reading: false })
   }
 
@@ -373,9 +380,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
   function contentFor(session: Session): Content {
-    const reading = isReadOnly(session)
-    if (!reading) add(session.id)
-    return { kind: 'session', id: session.id, reading }
+    return { kind: 'session', id: session.id, reading: isReadOnly(session) }
   }
 
   /**

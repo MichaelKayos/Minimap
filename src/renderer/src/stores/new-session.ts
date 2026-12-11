@@ -14,7 +14,7 @@ import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
-import { useTerminalsStore, type NewSessionState } from './terminals'
+import { useTerminalsStore, type NewSessionState, type SessionPlacement } from './terminals'
 import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
@@ -105,16 +105,24 @@ export const useNewSessionStore = defineStore('newSession', () => {
     return startNewSessionNow(request, ticket)
   }
 
-  async function startNewSessionNow(request?: NewSessionRequest, ticket?: SessionLink): Promise<void> {
+  async function startNewSessionNow(
+    request?: NewSessionRequest,
+    ticket?: SessionLink,
+    placement?: SessionPlacement
+  ): Promise<void> {
     // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
     // offen ist, wechselt nichts darunter.
     if (dialogs.busy()) return
     dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
+    const reserve = !placement && request?.worktree?.kind === 'new' && view.arrangement?.fixed
+    const destination = reserve ? await reserveFixed() : placement
+    if (reserve && !destination) return
     const state: NewSessionState = {
       requestId: ++requestId,
       request,
       ticket,
+      placement: destination,
       build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
@@ -142,7 +150,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
     if (!result.ok) return showNewSession(failedStart(current, result, performance.now()))
-    const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
     terminals.builds.set(
@@ -152,11 +159,23 @@ export const useNewSessionStore = defineStore('newSession', () => {
     terminals.newSession = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     terminals.add(result.sessionId)
-    // Mit behaltener Anordnung bekommt die Session dort ein neues Feld, wie beim Klick auf ihre Kachel (app-rahmen/43, terminal/35).
-    if (wanted && view.parked) terminals.show(result.sessionId)
-    else if (wanted) terminals.activate(result.sessionId)
+    showStartedSession(result.sessionId, current.placement)
     // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
     if (current.ticket) linkTicket?.(current.ticket, result.sessionId)
+  }
+
+  function showStartedSession(id: SessionId, placement: SessionPlacement | undefined): void {
+    if (!view.newSessionShown) return
+    if (!placement) {
+      // Freie Anordnungen bekommen wie bisher ein neues Feld (terminal/35).
+      if (view.parked) terminals.show(id)
+      else terminals.activate(id)
+      return
+    }
+    if (slotAvailable(placement)) return view.fillPane(placement.pane, { kind: 'session', id, reading: false })
+    // Der bestätigte Platz ist inzwischen belegt oder geschlossen. Die Session läuft im Hintergrund.
+    if (view.parked) void view.unpark()
+    else void view.park()
   }
 
   /**
@@ -168,7 +187,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function startInBackground(
     wanted: () => boolean,
     request?: NewSessionRequest,
-    ticket?: SessionLink
+    ticket?: SessionLink,
+    placement?: SessionPlacement
   ): Promise<BackgroundStart> {
     const state: NewSessionState = {
       requestId: ++requestId,
@@ -182,7 +202,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (!wanted() || dialogs.busy() || isStarting()) return { kind: 'busy' }
       // Das Vollbild legt die Anordnung nur beiseite: Es verlässt kein Feld, also fragt nichts.
-      showConfirmInTerminal(retryRequest(request, result), ticket)
+      showConfirmInTerminal(retryRequest(request, result), ticket, placement)
       return { kind: 'confirm' }
     }
     terminals.builds.set(
@@ -202,14 +222,18 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function confirmNewSession(): void {
     const failed = terminals.newSession
     if (!failed?.failure || !confirmsInTerminal(failed.failure) || dialogs.busy()) return
-    showConfirmInTerminal(failed.request, failed.ticket)
+    showConfirmInTerminal(failed.request, failed.ticket, failed.placement)
   }
 
   /** Derselbe Start im Terminal der App im Vollbild, wo Claude Code selbst nach der Bestätigung fragt. */
-  function showConfirmInTerminal(request: NewSessionRequest | undefined, ticket: SessionLink | undefined): void {
+  function showConfirmInTerminal(
+    request: NewSessionRequest | undefined,
+    ticket: SessionLink | undefined,
+    placement?: SessionPlacement
+  ): void {
     const now = performance.now()
     const build = steps.reach(steps.startBuild(now, request), 'started', now)
-    showNewSession({ requestId: ++requestId, request, ticket, inTerminal: true, build })
+    showNewSession({ requestId: ++requestId, request, ticket, placement, inTerminal: true, build })
   }
 
   function startInTerminal(size: TerminalSize): void {
@@ -226,7 +250,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function startInPane(pane: PaneId): Promise<void> {
     if (!startup.requireClaude() || dialogs.busy() || isStarting() || startingPanes.has(pane)) return
     if (!view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
-    await startInto(pane)
+    const placement = view.arrangement?.fixed ? { pane, owner: view.restorations } : undefined
+    await startInto(pane, undefined, undefined, placement)
   }
 
   /**
@@ -267,12 +292,24 @@ export const useNewSessionStore = defineStore('newSession', () => {
 
   async function startFixed(target?: DropTarget, request?: NewSessionRequest, ticket?: SessionLink): Promise<void> {
     if (dialogs.busy() || isStarting()) return
+    const placement = await reserveFixed(target)
+    if (placement) await startInto(placement.pane, request, ticket, placement)
+  }
+
+  async function reserveFixed(target?: DropTarget): Promise<SessionPlacement | undefined> {
     const owner = view.restorations
     const label = m().environment.pane.newSession
     const pane = await view.placeFixed({ label, ...(target && { target }) })
-    if (pane === undefined || owner !== view.restorations || startingPanes.has(pane)) return
-    if (!view.arrangementPanes.some(({ id, content }) => id === pane && !content)) return
-    await startInto(pane, request, ticket)
+    if (pane === undefined || startingPanes.has(pane)) return undefined
+    const placement = { pane, owner }
+    return slotAvailable(placement) ? placement : undefined
+  }
+
+  function slotAvailable({ pane, owner }: SessionPlacement): boolean {
+    return (
+      owner === view.restorations &&
+      view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)
+    )
   }
 
   /**
@@ -299,14 +336,19 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /** Startet im Hintergrund; das Feld zeigt die Session, sobald sie ihre ID hat. */
-  async function startInto(pane: PaneId, request?: NewSessionRequest, ticket?: SessionLink): Promise<void> {
+  async function startInto(
+    pane: PaneId,
+    request?: NewSessionRequest,
+    ticket?: SessionLink,
+    placement?: SessionPlacement
+  ): Promise<void> {
     const shownIn = (): Pane | undefined => view.arrangementPanes.find(({ id }) => id === pane)
     const origin = shownIn()
     const owner = view.restorations
     const wanted = (): boolean =>
       owner === view.restorations && !!shownIn() && sameContent(shownIn()?.content, origin?.content)
     startingPanes.add(pane)
-    const started = await startInBackground(wanted, request, ticket)
+    const started = await startInBackground(wanted, request, ticket, placement)
     startingPanes.delete(pane)
     if (started.kind === 'failed') notices.showNotice(m().environment.pane.startFailed, started.message)
     if (started.kind !== 'started') return
@@ -329,9 +371,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * entscheidet der Nutzer zwischen „Trotzdem starten“ und „Abbrechen“ (worktree-management/06).
    */
   function retryNewSession(): Promise<void> {
-    const failed = terminals.newSession?.failure
+    const state = terminals.newSession
+    const failed = state?.failure
     if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
-    return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
+    return startNewSessionNow(state?.request, state?.ticket, state?.placement)
   }
 
   /**
@@ -358,6 +401,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       requestId: ++requestId,
       request: withSetup(failed.request, setup),
       ticket: failed.ticket,
+      placement: failed.placement,
       build: next(failed.build, performance.now())
     }
     showNewSession(state)
