@@ -1,0 +1,117 @@
+{
+  "about": "Fälle für quotePath() aus src/shared/terminal/shell-quote.ts (terminal/59): ein absoluter Pfad in der Schreibweise der Shell, die die App für die Shell startete (Name wie in der Kopfzeile, ohne .exe). Geprüft am 2026-12-11 mit powershell.exe 5.1 und cmd.exe unter Windows 11 sowie bash (Git Bash) über ein Programm, das seine Argumente ausgibt; fish nicht.",
+  "cases": [
+    {
+      "shell": "pwsh",
+      "style": "powershell",
+      "note": "ohne Besonderes",
+      "path": "C:\\Projekte\\Minimap\\README.md",
+      "quoted": "\"C:\\Projekte\\Minimap\\README.md\""
+    },
+    {
+      "shell": "pwsh",
+      "style": "powershell",
+      "note": "Leerzeichen und Klammern",
+      "path": "C:\\Meine Dateien\\Notiz (alt).md",
+      "quoted": "\"C:\\Meine Dateien\\Notiz (alt).md\""
+    },
+    {
+      "shell": "powershell",
+      "style": "powershell",
+      "note": "Hochkomma, $, $( ), Backtick und %",
+      "path": "C:\\it's a $HOME $(whoami) `x` 100%.txt",
+      "quoted": "\"C:\\it's a `$HOME `$(whoami) ``x`` 100%.txt\""
+    },
+    {
+      "shell": "pwsh",
+      "style": "powershell",
+      "note": "typografische Anführungszeichen enden sonst die Zeichenkette",
+      "path": "C:\\Ordner\\„Zitat“ und ”x”.md",
+      "quoted": "\"C:\\Ordner\\`„Zitat`“ und `”x`”.md\""
+    },
+    {
+      "shell": "pwsh",
+      "style": "powershell",
+      "note": "Nicht-ASCII",
+      "path": "C:\\Übung\\ä€😀.txt",
+      "quoted": "\"C:\\Übung\\ä€😀.txt\""
+    },
+    {
+      "shell": "pwsh",
+      "style": "powershell",
+      "note": "Laufwerk mit \\ am Ende",
+      "path": "C:\\",
+      "quoted": "\"C:\\\""
+    },
+    {
+      "shell": "cmd",
+      "style": "cmd",
+      "note": "& | ^ in Anführungszeichen",
+      "path": "C:\\Meine Dateien\\a & b | c ^ d.txt",
+      "quoted": "\"C:\\Meine Dateien\\a & b | c ^ d.txt\""
+    },
+    {
+      "shell": "cmd",
+      "style": "cmd",
+      "note": "% außerhalb der Anführungszeichen als ^%",
+      "path": "C:\\x %PATH% y%",
+      "quoted": "\"C:\\x \"^%\"PATH\"^%\" y\"^%\"\""
+    },
+    {
+      "shell": "cmd",
+      "style": "cmd",
+      "note": "\\ am Ende verdoppelt, sonst schützt es das Anführungszeichen",
+      "path": "C:\\",
+      "quoted": "\"C:\\\\\""
+    },
+    {
+      "shell": "cmd",
+      "style": "cmd",
+      "note": "$, Backtick, Hochkomma und Nicht-ASCII bleiben",
+      "path": "C:\\it's $HOME `x` ä€.txt",
+      "quoted": "\"C:\\it's $HOME `x` ä€.txt\""
+    },
+    {
+      "shell": "zsh",
+      "style": "posix",
+      "note": "ohne Besonderes",
+      "path": "/Users/ich/Projekte/README.md",
+      "quoted": "'/Users/ich/Projekte/README.md'"
+    },
+    {
+      "shell": "bash",
+      "style": "posix",
+      "note": "Hochkomma, $, Backtick, \" und %",
+      "path": "/home/ich/it's a $HOME $(id) `x` \"q\" %PATH% !1.txt",
+      "quoted": "'/home/ich/it'\\''s a $HOME $(id) `x` \"q\" %PATH% !1.txt'"
+    },
+    {
+      "shell": "sh",
+      "style": "posix",
+      "note": "Nicht-ASCII und Leerzeichen",
+      "path": "/home/ich/Übung/ä€😀 Notiz.md",
+      "quoted": "'/home/ich/Übung/ä€😀 Notiz.md'"
+    },
+    {
+      "shell": "bash",
+      "style": "posix",
+      "note": "Backslash bleibt",
+      "path": "/a/b\\c\\",
+      "quoted": "'/a/b\\c\\'"
+    },
+    {
+      "shell": "fish",
+      "style": "fish",
+      "note": "Hochkomma als \\'",
+      "path": "/home/ich/it's a $HOME (id) `x`.txt",
+      "quoted": "'/home/ich/it\\'s a $HOME (id) `x`.txt'"
+    },
+    {
+      "shell": "fish",
+      "style": "fish",
+      "note": "Backslash verdoppelt",
+      "path": "/a/b\\c\\",
+      "quoted": "'/a/b\\\\c\\\\'"
+    }
+  ]
+}

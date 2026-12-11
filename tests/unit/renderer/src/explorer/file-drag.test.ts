@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  droppedEntry,
   droppedMention,
   droppedPath,
   droppedTarget,
@@ -8,6 +9,7 @@ import {
   startFileDrag,
   startNewDrag,
   startPaneDrag,
+  shellTakesDrop,
   startSessionDrag,
   terminalTakesDrop
 } from '@src/renderer/src/explorer/file-drag'
@@ -179,5 +181,51 @@ describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (term
     startNewDrag(stale, 'session')
     startNewDrag(transfer(), 'shell')
     expect(droppedTarget(stale)).toBeUndefined()
+  })
+})
+
+describe('Ziehen auf eine Shell (terminal/59)', () => {
+  it('gibt beim Loslassen den Eintrag aus dem Baum zurück, Datei wie Ordner', () => {
+    const file = transfer()
+    startFileDrag(file, '@"docs/Mein Konzept.md"', 'docs/Mein Konzept.md')
+    expect(droppedEntry(file)).toBe('docs/Mein Konzept.md')
+    const folder = transfer()
+    startFileDrag(folder, '@docs', 'docs', 'folder')
+    expect(droppedEntry(folder)).toBe('docs')
+  })
+
+  it('gibt nichts für einen nachgemachten oder älteren Zug', () => {
+    expect(droppedEntry(transfer({ 'application/x-minimap-file': 'erfunden' }))).toBeUndefined()
+    expect(droppedEntry(transfer({ 'text/plain': '/etc/hosts' }))).toBeUndefined()
+    expect(droppedEntry(null)).toBeUndefined()
+    const stale = transfer()
+    startFileDrag(stale, '@a', 'a')
+    startFileDrag(transfer(), '@b', 'b')
+    expect(droppedEntry(stale)).toBeUndefined()
+  })
+
+  it('nimmt in einer offenen Shell Einträge aus dem Baum und Dateien von außen an, auf jedem System', () => {
+    const own = transfer()
+    startFileDrag(own, '@docs', 'docs', 'folder')
+    expect(shellTakesDrop({ open: true }, own)).toBe(true)
+    expect(shellTakesDrop({ open: true }, transfer({ Files: '' }))).toBe(true)
+  })
+
+  it('nimmt in einer Shell, die nicht offen ist, nichts an', () => {
+    const own = transfer()
+    startFileDrag(own, '@a', 'a')
+    expect(shellTakesDrop({ open: false }, own)).toBe(false)
+    expect(shellTakesDrop({ open: false }, transfer({ Files: '' }))).toBe(false)
+  })
+
+  it('nimmt Fremdes, Sessions, Felder und nichts nicht an', () => {
+    expect(shellTakesDrop({ open: true }, transfer({ 'text/plain': 'echo fremd\r' }))).toBe(false)
+    const session = transfer()
+    startSessionDrag(session, sid('abc'))
+    expect(shellTakesDrop({ open: true }, session)).toBe(false)
+    const pane = transfer()
+    startPaneDrag(pane, 'p1')
+    expect(shellTakesDrop({ open: true }, pane)).toBe(false)
+    expect(shellTakesDrop({ open: true }, null)).toBe(false)
   })
 })
