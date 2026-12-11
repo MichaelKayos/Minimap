@@ -231,12 +231,21 @@ export function openAttachPty(
   owner: Page,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
-  const command = attachCommand(platform, session.attachId)
+  let command: ReturnType<typeof attachCommand>
+  let env: Record<string, string>
+  try {
+    command = attachCommand(platform, session.attachId)
+    env = ptyEnvironment(command.env)
+  } catch (error) {
+    // Bis hier entstand kein Prozess. Nur die Schreibfreigabe dieser PTY ist wieder frei.
+    dispatch({ type: 'exit', pty: id, exit: { kind: 'open-failed', error: String(error) }, processEnded: true })
+    throw error
+  }
   const pty = ptyPort.spawn({
     file: command.file,
     args: command.args,
     cwd: session.cwd,
-    env: ptyEnvironment(command.env),
+    env,
     cols: size.cols,
     rows: size.rows,
     tree: 'descendants'
