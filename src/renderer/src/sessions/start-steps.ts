@@ -6,19 +6,29 @@
 import type { HostInfo } from '../../../shared/host'
 import type { SessionStatus } from '../../../shared/session'
 import type { StartPhase } from '../../../shared/session-progress'
+import type { SetupOrigin } from '../../../shared/git/worktree-setup'
 import { currentLocale, m } from '../composables/use-i18n'
 
-type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
+export type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
 /**
  * `skipped`: gescheitert, mit „Trotzdem starten“ übergangen (worktree-management/06).
  * `asking`: Die Befehle der Vorbereitung warten auf Zustimmung; `declined`: mit
  * „Ohne Vorbereitung starten“ übergangen (Spec Q34). `incomplete`: Anlegen
  * scheiterte, der Worktree steht aber halb; „Entfernen“ oder „Erneut anlegen“
- * (worktree-management/17).
+ * (worktree-management/17). `cancelled`: mit „Abbrechen“ beendet (worktree-management/19, `start-cancel.ts`).
  */
-export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped' | 'asking' | 'declined' | 'incomplete'
+export type StepState =
+  | 'open'
+  | 'running'
+  | 'done'
+  | 'failed'
+  | 'skipped'
+  | 'asking'
+  | 'declined'
+  | 'incomplete'
+  | 'cancelled'
 
-interface Step {
+export interface Step {
   key: StepKey
   state: StepState
   startedAt?: number
@@ -49,6 +59,10 @@ export interface Build {
   slowSince?: number
   /** Git's erste Zeile, als Anlegen scheiterte (worktree-management/17); zugeklappt unter dem Schritt. */
   gitMessage?: string
+  /** „Abbrechen“ ist geklickt, der Hauptprozess bricht gerade ab (worktree-management/19). */
+  cancelling?: true
+  /** Bei `asking`: woher die Befehle kommen, als Beschriftung über ihnen (worktree-management/19). */
+  setupOrigins?: SetupOrigin[]
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
@@ -173,9 +187,9 @@ export function finish(current: Build, now: number): Build {
   return { ...current, steps }
 }
 
-/** Fertig oder übergangen: Ein solcher Schritt ändert sich nicht mehr. */
+/** Fertig, übergangen oder abgebrochen: Ein solcher Schritt ändert sich nicht mehr. */
 const isSettled = (step: Pick<Step, 'state'>): boolean =>
-  step.state === 'done' || step.state === 'skipped' || step.state === 'declined'
+  step.state === 'done' || step.state === 'skipped' || step.state === 'declined' || step.state === 'cancelled'
 
 /**
  * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
@@ -184,11 +198,15 @@ const isSettled = (step: Pick<Step, 'state'>): boolean =>
  * mit „Startordner wird geprüft“ weiter. Die Ausgabe bleibt.
  */
 export function startAnyway(current: Build, now: number): Build {
-  const failed = current.steps.findIndex((step) => step.state === 'failed' || step.state === 'asking')
+  const failed = current.steps.findIndex(
+    (step) => step.state === 'failed' || step.state === 'asking' || step.state === 'cancelled'
+  )
   if (failed < 0 || !PREPARATION.includes(current.steps[failed]!.key)) return current
-  const state: StepState = current.steps[failed]!.state === 'asking' ? 'declined' : 'skipped'
+  const stopped = current.steps[failed]!.state
+  // Abgebrochen (worktree-management/19): Der Schritt bleibt so, die Vorbereitung danach gilt als übergangen.
+  const state: StepState = stopped === 'failed' ? 'skipped' : 'declined'
   const steps = current.steps.map((step, at): Step =>
-    at >= failed && PREPARATION.includes(step.key)
+    (at > failed || (at === failed && stopped !== 'cancelled')) && PREPARATION.includes(step.key)
       ? { ...step, state, startedAt: step.startedAt ?? now, endedAt: step.endedAt ?? now }
       : step
   )
@@ -274,9 +292,16 @@ export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build
   if (step.state === 'asking') return steps.setupAsking
   if (step.state === 'declined') return steps.setupDeclined
   if (step.state === 'incomplete') return steps.worktreeIncomplete
+  if (step.state === 'cancelled') return cancelledLabel(step.key)
   const forms = steps[step.key]
   if (step.state === 'done') return forms.done
   return step.state === 'failed' || step.state === 'skipped' ? forms.failed : forms.running
+}
+
+/** Ein abgebrochener Schritt (worktree-management/19); abbrechen lassen sich nur Anlegen, Kopieren, Vorbereiten. */
+function cancelledLabel(key: StepKey): string {
+  const { cancelled } = m().start.steps
+  return key === 'worktree' || key === 'copying' || key === 'setup' ? cancelled[key] : m().start.steps.state.cancelled
 }
 
 /**
@@ -321,7 +346,11 @@ export function startClock(current: Build, key: StepKey, now: number): Build {
 export function currentStep(current: Build): Step | undefined {
   return current.steps.find(
     (step) =>
-      step.state === 'running' || step.state === 'failed' || step.state === 'asking' || step.state === 'incomplete'
+      step.state === 'running' ||
+      step.state === 'failed' ||
+      step.state === 'asking' ||
+      step.state === 'incomplete' ||
+      step.state === 'cancelled'
   )
 }
 

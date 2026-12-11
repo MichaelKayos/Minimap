@@ -22,6 +22,8 @@ import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
 import type { SessionId } from '../../../shared/brands'
 import { retryRequest, withSetup } from '../sessions/new-session-form'
+import { cancelled, cancelling } from '../sessions/start-cancel'
+import type { SetupOrigin } from '../../../shared/git/worktree-setup'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -52,6 +54,7 @@ function failedStart(
   result: {
     failure: Failure
     setup?: string[] | undefined
+    setupOrigins?: SetupOrigin[] | undefined
     incomplete?: string | undefined
     gitMessage?: string | undefined
   },
@@ -61,10 +64,27 @@ function failedStart(
   const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
   const failed = incomplete
     ? steps.incomplete(current.build, result.failure.message, now)
-    : steps.fail(current.build, result.failure.message, now)
-  const build = asks ? steps.ask(current.build, asks, now) : steps.withGitMessage(failed, result.gitMessage)
+    : stopped(current.build, result.failure, now)
+  const build = asks
+    ? withOrigins(steps.ask(current.build, asks, now), result.setupOrigins)
+    : steps.withGitMessage(failed, result.gitMessage)
   return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
 }
+
+/**
+ * Abgebrochen (worktree-management/19) heißt der Schritt „abgebrochen“, sonst
+ * scheitert er. Bei der Vorbereitung steht der Worktree: Kam der Abbruch, als
+ * er gerade fertig war, gilt das Kopieren als abgebrochen.
+ */
+function stopped(build: steps.Build, failure: Failure, now: number): steps.Build {
+  if (failure.kind === 'worktree-cancelled') return cancelled(build, failure.message, now)
+  if (failure.kind !== 'preparation-cancelled') return steps.fail(build, failure.message, now)
+  return cancelled(steps.reach(build, 'copying', now), failure.message, now)
+}
+
+/** Woher die Befehle der Rückfrage kommen (worktree-management/19); ohne Angabe bleibt alles. */
+const withOrigins = (build: steps.Build, setupOrigins: SetupOrigin[] | undefined): steps.Build =>
+  setupOrigins ? { ...build, setupOrigins } : build
 
 /**
  * Der Start einer neuen Session: aus dem Dialog, als Schnellstart oder aus dem
@@ -167,6 +187,11 @@ export const useNewSessionStore = defineStore('newSession', () => {
     showNewSession(state)
     const prepared = await prepare().catch((error: unknown) => ({ failure: readableFailure(error) }))
     if (terminals.newSession?.requestId !== state.requestId) return
+    // „Abbrechen“, bevor ein Start im Hauptprozess lief (worktree-management/19): kein Worktree, kein Start.
+    if (terminals.newSession.build.cancelling) {
+      const failure: Failure = { kind: 'worktree-cancelled', message: m().start.steps.cancelled.worktree }
+      return showNewSession(failedStart(terminals.newSession, { failure }, performance.now()))
+    }
     if ('failure' in prepared) return showNewSession(failedStart(state, prepared, performance.now()))
     // Mit dem Auftrag kennt der Aufbau auch die Vorbereitung; seine Uhr läuft seit dem Klick.
     const { request } = prepared
@@ -474,6 +499,22 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
   }
 
+  /**
+   * „Abbrechen“ am laufenden Schritt „Worktree anlegen“, „Dateien kopieren“
+   * oder „Vorbereiten“ (worktree-management/19): Der Hauptprozess bricht den
+   * Start ab; sein Ergebnis zeigt den Schritt als „abgebrochen“, danach ist der
+   * Start frei. Entsteht der Auftrag erst (`startPrepared`), sieht es der Store selbst.
+   */
+  function cancelStart(): void {
+    const state = terminals.newSession
+    if (!state || state.failure !== undefined || state.build.cancelling) return
+    terminals.newSession = { ...state, build: cancelling(state.build) }
+    if (state.again && !state.request) return
+    api.newSession
+      .cancel({ requestId: state.requestId })
+      .catch((error: unknown) => reportError('Start abbrechen', error))
+  }
+
   /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
   function cancelNewSession(): void {
     if (terminals.newSession?.failure === undefined) return
@@ -545,6 +586,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startAnyway,
     runSetup,
     cancelNewSession,
+    cancelStart,
     removeIncomplete,
     startInTerminal,
     showStarting,
