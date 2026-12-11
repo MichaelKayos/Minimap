@@ -114,6 +114,9 @@ nordlicht(({ openProject }) => {
     } finally {
       await files.cleanup()
       await rm(git, { recursive: true, force: true })
+      // Ohne Repository beginnt eine neue Grundlinie. Bis die Inbox das gesehen hat, würde sie
+      // Nachrichten des nächsten Falls als Historie übernehmen und nicht zustellen.
+      await waitUntil(async () => (await snapshot()).checkout === null)
     }
   })
 

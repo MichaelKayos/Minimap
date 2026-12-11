@@ -1,0 +1,1869 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Studio – Clickdummy</title>
+<style>
+/* Übernommen aus .scratch/worktree-management/prototype/worktrees/clickdummy.html, dort aus der App kopiert (Herkunft je Block). */
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 6px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+.row.ended-group { color: var(--muted); }
+.row .place { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.row.ended .title { color: var(--muted); }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .ui-icon { color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .ok { color: var(--green); }
+
+/* Dialoge (shell/dialog.css, NewSessionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.new-session-dialog[open] { display: flex; flex-direction: column; }
+.fields { display: flex; flex-direction: column; flex-shrink: 0; gap: 11px; padding: 14px 16px; }
+.heading-text { min-width: 0; }
+.subtitle { margin: 2px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.caption small { font-weight: 400; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.mode-note { color: var(--muted); font-size: var(--text-s); }
+.move-ticket { display: flex; align-items: center; gap: 8px; }
+.dlg select, .dlg textarea, .dlg input[type='text'] { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.dlg input[readonly] { color: var(--muted); }
+.dlg select { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px; cursor: pointer; }
+.dlg select:disabled { cursor: default; opacity: .6; }
+.dlg select:hover:not(:disabled) { border-color: var(--line-hover); }
+.dlg textarea { resize: vertical; }
+.dlg .mono { font-family: var(--mono); font-size: var(--text-m); }
+/* Neu: Warnung im Startdialog, Wortlaut aus der Spec (Q15). Rot wie andere Warnungen im Dialog (mode-note.danger). */
+.wt-warning { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+/* Rückfragen (QuitQuestionDialog.vue) mit Angaben als Liste */
+.question-dialog .facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.question-dialog dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.question-dialog dd ul { margin: 0; padding: 0; list-style: none; }
+.question-dialog .mono { font-family: var(--mono); font-size: var(--text-m); }
+.actions .left { margin-inline-end: auto; }
+.busy-question { width: min(660px, calc(100vw - 24px)); }
+/* Vorlagenauswahl, angedeutet (TemplatePicker.vue) */
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+/* ===== Rechte Seitenleiste (EnvironmentView.vue, RightSidebarContent.vue, Stand Arbeitsbaum = PR 20 b1958ccd) ===== */
+/* N6: Im Studio ist die linke Seitenleiste eingeklappt; rechte Leiste 380 px für den Chat. */
+.environment { --left-track: 0px; --right-track: 0px; grid-template-columns: var(--left-track) minmax(0, 1fr) var(--right-track); grid-template-areas: 'explorer workspace right' 'status status status'; }
+.environment.left-open { --left-track: 252px; }
+.environment:not(.left-open) .explorer { display: none; }
+.environment.right-open { --right-track: var(--right-sidebar-width, 380px); }
+.right-sidebar { grid-area: right; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-left: 1px solid var(--line); }
+.sidebar-content { display: flex; flex: 1; flex-direction: column; min-height: 0; container-type: inline-size; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.sidebar-handle { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; cursor: grab; }
+.sidebar-handle .ui-icon { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.identity { display: grid; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.identity strong { color: var(--text); font-size: var(--text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identity .sub { display: flex; gap: 0 8px; min-width: 0; white-space: nowrap; }
+.identity .sub > span + span::before { margin-inline-end: 8px; content: '·'; color: var(--hidden); }
+.sidebar-actions { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.button.square { width: 28px; min-height: 28px; padding: 0; }
+.sidebar-terminal { position: relative; flex: 1; min-height: 0; margin: 8px; overflow: auto; background: var(--base); border-radius: var(--radius-m); }
+.sidebar-terminal .screen { padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screen .prompt { color: var(--text); }
+.screen .typing::after { content: '▍'; color: var(--accent); }
+.sidebar-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; }
+.sidebar-empty strong { font-size: var(--text-m); }
+.sidebar-empty .muted { color: var(--muted); font-size: var(--text-s); }
+.sidebar-empty .stack { display: flex; flex-direction: column; gap: 6px; width: min(220px, 100%); }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .right-sidebar { position: absolute; inset: 0 0 30px auto; width: min(320px, 92vw); z-index: 41; }
+  .environment:not(.right-open) .right-sidebar { display: none; }
+  .environment.left-open .explorer { display: flex; position: absolute; inset: 0 auto 30px 0; width: min(280px, 88vw); z-index: 42; }
+}
+
+/* ===== Neu: Reiter „Studio“ in der linken Seitenleiste (Q17); Zeilen wie der Baum, Mono für Quellen wie der Reiter „Worktrees“ ===== */
+.section-head { display: flex; align-items: center; gap: 4px; padding: 6px 12px 4px 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.section-head .grow { flex: 1; }
+.section-head .icon-button { width: 24px; height: 24px; }
+.proto-list { margin: 0; padding: 0 8px 10px; list-style: none; display: grid; gap: 2px; }
+.proto-item { display: grid; gap: 1px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.proto-item:hover { background: var(--hover); }
+.proto-item.current { background: var(--selected); }
+.proto-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.proto-item .p-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-m); font-weight: 600; }
+.proto-item .p-line { display: flex; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.proto-item .p-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.proto-item .p-src { color: var(--hidden); font-family: var(--mono); }
+.proto-item .p-line .dot { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.proto-item .p-open { flex: none; margin-inline-start: auto; }
+.proto-item.unset .p-name { font-weight: 400; color: var(--muted); }
+
+/* ===== Neu: Studio-Ansicht (Q2): Tableiste, Navigation, Modusleiste, Seite, Spalte ===== */
+.studio { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; container-type: inline-size; }
+.tabbar { display: flex; align-items: flex-end; gap: 2px; flex: none; height: 38px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; background: var(--sidebar); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.btab { position: relative; display: flex; align-items: center; gap: 4px; flex: 0 1 200px; min-width: 96px; height: 32px; padding: 0 4px 0 10px; color: var(--muted); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius-m) var(--radius-m) 0 0; font-size: var(--text-m); cursor: pointer; }
+.btab:hover { color: var(--text); background: var(--hover); }
+.btab[aria-selected='true'] { color: var(--text); background: var(--base); border-color: var(--line); margin-bottom: -1px; height: 33px; }
+.btab .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.btab .kind { flex: none; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.btab .icon-button { width: 22px; height: 22px; }
+.btab .icon-button .ui-icon { width: 13px; height: 13px; }
+.tabbar .new-tab { flex: none; align-self: center; width: 28px; height: 28px; }
+.navbar { display: flex; align-items: center; gap: 4px; flex: none; height: 44px; padding: 0 8px; background: var(--base); }
+.navbar .icon-button:disabled { opacity: .4; cursor: default; background: none; }
+.address { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 30px; margin-inline: 4px; padding: 0 4px 0 9px; background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.address:focus-within { border-color: var(--line-accent); }
+.address input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: none; border: 0; outline: none; font: var(--text-m) var(--mono); }
+.origin { flex: none; padding: 1px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); white-space: nowrap; }
+.origin.check { color: var(--text); border-color: var(--line-strong); }
+.navbar select { height: 30px; padding: 0 28px 0 8px; color: var(--text); background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 9px center / 12px; border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-m); appearance: none; cursor: pointer; }
+.navbar .col-toggle { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.navbar .col-toggle[aria-pressed='true'] { background: var(--selected); border-color: var(--line-accent); }
+.modebar { display: flex; align-items: center; gap: 6px 10px; flex: none; flex-wrap: wrap; min-height: 42px; padding: 5px 8px; background: var(--base); border-bottom: 1px solid var(--line); }
+.modes { display: flex; gap: 2px; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.modes button { min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; white-space: nowrap; }
+.modes button:hover { color: var(--text); }
+.modes button[aria-pressed='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.context-line { display: flex; flex: 1 1 0; overflow: hidden; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; color: var(--muted); font-size: var(--text-m); }
+.context-line .what { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.modebar .button { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.markers-toggle { display: inline-flex; align-items: center; gap: 6px; margin-inline: 4px; color: var(--muted); font-size: var(--text-m); cursor: pointer; white-space: nowrap; }
+.studio-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 300px; flex: 1; min-height: 0; }
+.studio-body.col-closed { grid-template-columns: minmax(0, 1fr); }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: auto; background: var(--inset); }
+.stage-inner { position: relative; min-height: 100%; padding: 16px; }
+.frame-wrap { position: relative; margin: 0 auto; }
+.frame { position: absolute; top: 0; left: 0; overflow: auto; background: #fff; transform-origin: 0 0; border-radius: 2px; }
+.frame-meta { display: flex; justify-content: center; gap: 10px; margin: 8px 0 0; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.overlay { position: absolute; inset: 0; pointer-events: none; }
+.overlay.drawing { pointer-events: auto; cursor: crosshair; }
+.pick-hover { position: absolute; outline: 1px dashed var(--accent); outline-offset: 1px; }
+.pick-box { position: absolute; outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-box .pick-no, .marker { position: absolute; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; color: #17233a; background: var(--accent); border-radius: var(--radius-round); font: 650 var(--text-s)/1 var(--sans); }
+.pick-box .pick-no { top: -11px; left: -11px; }
+.marker { pointer-events: auto; cursor: pointer; border: 0; white-space: nowrap; }
+/* N7: „zur Prüfung“ ohne Amber; Amber und Blau bleiben dem Session-Status. */
+.marker.review { background: var(--surface); color: var(--accent); outline: 1px solid var(--accent); }
+.overlay.selecting .marker { opacity: .35; }
+.area-rect { position: absolute; border: 2px solid var(--accent); background: #b7ceff1f; }
+.area-rect.saved { border-style: dashed; background: none; }
+.area-size { position: absolute; top: -22px; left: -2px; padding: 0 6px; color: #17233a; background: var(--accent); border-radius: var(--radius-s); font-size: var(--text-s); white-space: nowrap; }
+.stage-state { display: grid; place-items: center; min-height: 100%; padding: 24px; }
+.state-card { display: grid; justify-items: center; gap: 10px; max-width: 420px; text-align: center; }
+.state-card h2 { margin: 0; font-size: var(--text-l); }
+.state-card .addr { color: var(--muted); font: var(--text-s) var(--mono); overflow-wrap: anywhere; }
+.state-card .row-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.frozen { position: absolute; inset: 0; display: grid; place-items: center; background: var(--backdrop); color: var(--muted); font-size: var(--text-s); }
+
+/* Spalte „Rückmeldungen“ / „Aufträge“ (Q11): Seitenleisten-Optik, Zeilen wie der Baum */
+.col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-left: 1px solid var(--line); }
+.col .panel-head { padding: 8px 10px; }
+.col-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
+.col-tools select, .col-tools input { min-height: 28px; padding: 2px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-s); }
+.col-tools input { flex: 1 1 120px; min-width: 0; }
+.col-tools select { appearance: none; padding-right: 24px; background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 7px center / 11px; cursor: pointer; }
+.col-count { padding: 0 20px 6px; color: var(--hidden); font-size: var(--text-s); }
+.note-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 8px; overflow: auto; list-style: none; }
+.note-row { display: grid; grid-template-columns: 28px 24px minmax(0, 1fr); align-items: start; gap: 0 4px; padding: 5px 6px 5px 0; border-radius: var(--radius-s); cursor: pointer; }
+.note-row:hover { background: var(--hover); }
+.note-row.current { background: var(--selected); }
+.note-row.saved-flash { outline: 1px solid var(--line-accent); }
+.note-row .check { display: grid; place-items: center; height: 24px; cursor: pointer; }
+.note-row input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: #c3d6ff; cursor: pointer; }
+.note-row .no { padding-top: 2px; color: var(--hidden); font: var(--text-s) var(--mono); }
+.note-row .text { margin: 0; font-size: var(--text-m); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.note-row .meta { grid-column: 3; display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--muted); font-size: var(--text-s); }
+.note-row .meta > span + span::before { margin-inline-end: 8px; content: '·'; color: var(--hidden); }
+.w-open { color: var(--text); font-weight: 600; }
+.w-review { color: var(--accent); font-weight: 600; }
+.w-done { color: var(--muted); }
+.w-missing { color: var(--red); font-weight: 600; }
+.w-ambig { color: var(--text); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+.w-ok { color: var(--muted); }
+.w-wait { color: var(--text); font-weight: 600; }
+.w-strong { color: var(--text); font-weight: 600; }
+.w-plain { color: var(--muted); }
+.col-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.col-foot .count { flex: 1; color: var(--muted); font-size: var(--text-s); }
+.col-empty { display: grid; place-items: center; flex: 1; padding: 24px; color: var(--muted); font-size: var(--text-m); text-align: center; }
+.detail { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+.detail-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.detail-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-base); text-overflow: ellipsis; white-space: nowrap; }
+.detail-head .rev { color: var(--hidden); font: var(--text-s) var(--mono); }
+.detail-body { display: grid; gap: 12px; padding: 12px; }
+.dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: var(--text-m); }
+.dl dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dl .mono, .mono { font-family: var(--mono); font-size: var(--text-s); }
+.comment { margin: 0; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); white-space: pre-wrap; }
+.shot { display: grid; place-items: center; height: 92px; color: var(--hidden); background: repeating-linear-gradient(135deg, var(--inset) 0 8px, var(--base) 8px 16px); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-s); }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-actions .button { min-height: 30px; padding: 3px 10px; font-size: var(--text-m); }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.targets { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.targets li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-m); }
+.targets li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cands { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.cands button { display: flex; justify-content: space-between; width: 100%; gap: 8px; padding: 6px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.cands button:hover { border-color: var(--line-hover); }
+.editor { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+.editor h2 { margin: 0; font-size: var(--text-base); }
+.editor textarea { width: 100%; min-height: 96px; padding: 7px 9px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.editor .field-error { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+.editor .chars { color: var(--hidden); font-size: var(--text-s); text-align: right; }
+.editor .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.editor label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-m); }
+.conflict { display: grid; gap: 8px; padding: 10px; background: var(--red-bg); border: 1px solid #6b3a40; border-radius: var(--radius-m); }
+.conflict strong { color: var(--red); font-size: var(--text-m); }
+.req-card { display: grid; gap: 8px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.req-card h3 { margin: 0; font-size: var(--text-m); }
+.req-card .line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+.result { display: grid; gap: 4px; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.result .who { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-s); color: var(--muted); }
+.timeline .bad { color: var(--red); }
+.scrim { position: absolute; inset: 0; z-index: 25; background: var(--backdrop); border: 0; }
+.col-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 16px; }
+.col-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--text-m); font-weight: 600; }
+.right-sidebar .col { flex: 1; border-left: 0; }
+.right-tabs { flex: none; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.req-strip { display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; padding: 6px 8px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.req-strip .grow { flex: 1; }
+.req-strip .button, .queue-bar .button { min-height: 28px; padding: 2px 9px; font-size: var(--text-s); }
+.detail-body textarea { width: 100%; min-height: 72px; padding: 7px 9px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); resize: vertical; }
+.detail-actions.end { justify-content: flex-end; }
+.check-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex: none; padding: 6px 10px; background: var(--base); border-bottom: 1px solid var(--line); font-size: var(--text-m); }
+.check-bar .grow { flex: 1; }
+.check-bar .button { min-height: 28px; padding: 2px 9px; font-size: var(--text-s); }
+
+/* ===== Neu: Agenten-Chat in der rechten Seitenleiste (N1). Muster aus PR 20 (.scratch/native-agent-sessions/prototype/agent-sessions/clickdummy.html:
+   .activity, .composer, .input-box, .context-chip, .decision), angepasst an 380 px und ohne Sprechblasen ===== */
+.chat { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.history { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 12px; }
+.msg { display: grid; gap: 3px; font-size: var(--text-m); line-height: 1.55; }
+.msg .who { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.user { padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.msg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 7px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-s); cursor: pointer; }
+.chip-btn:hover { border-color: var(--line-hover); }
+.chip-btn.static { cursor: default; }
+.chip-btn.static:hover { border-color: var(--line); }
+.activity { color: var(--muted); font-size: var(--text-m); }
+.activity summary { display: flex; align-items: center; gap: 7px; min-height: 26px; padding-inline: 5px 8px; border-radius: var(--radius-m); cursor: pointer; }
+.activity summary:hover { color: var(--text); background: var(--hover); }
+.activity-body { margin: 3px 0 0; padding-left: 22px; font-size: var(--text-s); overflow-wrap: anywhere; }
+.run { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.run .line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.run .line > span + span::before { margin-inline-end: 8px; content: '·'; color: var(--hidden); }
+.run .detail-actions .button { min-height: 28px; padding: 2px 9px; font-size: var(--text-s); }
+.decision { display: grid; gap: 4px; padding: 10px 12px; background: var(--inset); border: 1px solid var(--amber-line-strong, #7a5a2a); border-radius: var(--radius-m); }
+.decision h3 { margin: 0; font-size: var(--text-m); }
+.decision p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.outcome { color: var(--muted); font-size: var(--text-s); }
+.composer { flex: none; display: grid; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.queue-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.queue-bar .grow { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.input-box { display: grid; gap: 4px; padding: 6px; background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--radius-l); }
+.input-box:focus-within { border-color: var(--line-accent); }
+.input-box textarea { width: 100%; min-height: 44px; max-height: 30vh; padding: 4px 6px; color: var(--text); background: transparent; border: 0; font: inherit; font-size: var(--text-m); resize: none; field-sizing: content; }
+.input-box textarea:focus { outline: none; }
+.composer-row { display: flex; align-items: center; gap: 6px; }
+.composer-row .opts { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); text-overflow: ellipsis; white-space: nowrap; }
+.composer-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-m); }
+.context-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding-left: 7px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-s); }
+.context-chip .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-chip .icon-button { width: 22px; height: 22px; }
+.context-chip .icon-button .ui-icon { width: 12px; height: 12px; }
+@container (max-width: 700px) {
+  .studio-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-body .col { position: absolute; inset: 0 0 0 auto; z-index: 30; width: min(360px, 100%); }
+  .studio-body.col-closed .col { display: none; }
+  .navbar .vp-label { display: none; }
+}
+@container (min-width: 701px) { .scrim { display: none; } }
+@container (max-width: 520px) { .context-line { flex-basis: 100%; order: 3; } .markers-toggle span { display: none; } }
+
+/* Neu: Listen in Dialogen (Session zuordnen, Elementliste, Aufnahmen) */
+.choice-list { max-height: 300px; overflow: auto; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.choice-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.choice-list label:hover { background: var(--hover); }
+.choice-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-list .role { color: var(--hidden); font-size: var(--text-s); }
+.pkg { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pkg li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-m); }
+.pkg .mono { flex: none; color: var(--muted); }
+.preview-md { max-height: 200px; overflow: auto; margin: 0; padding: 8px 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; }
+.radio-cards { display: grid; gap: 6px; }
+.radio-cards label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.radio-cards label:has(input:checked) { background: var(--selected); border-color: var(--line-accent); }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.split-status { display: flex; align-items: center; gap: 8px; }
+
+/* ===== Gastseite: fiktives Kundenportal (gehört nicht zur App, darum helles eigenes Styling) ===== */
+.kp { container-type: inline-size; min-height: 100%; color: #1d2733; background: #f6f7f9; font: 15px/1.45 system-ui, sans-serif; }
+.kp-top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #dfe3e8; }
+.kp-brand { font-weight: 700; color: #1b4d89; }
+.kp-nav { display: flex; gap: 14px; color: #5a6675; font-size: 14px; }
+.kp-main { padding: 24px; }
+.kp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.kp h1 { margin: 0; font-size: 26px; }
+.kp-btn { padding: 8px 14px; color: #fff; background: #1b4d89; border: 0; border-radius: 6px; font: 600 14px system-ui; cursor: pointer; }
+.kp-btn.ghost { color: #1b4d89; background: #fff; border: 1px solid #b9c6d6; }
+.kp-filters { display: flex; gap: 8px; margin-bottom: 14px; }
+.kp-filters input, .kp-filters select, .kp-form input, .kp-form select { padding: 8px 10px; color: #1d2733; background: #fff; border: 1px solid #c8d0da; border-radius: 6px; font: 14px system-ui; }
+.kp-filters input { flex: 1; min-width: 160px; }
+.kp-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe3e8; }
+.kp-table th, .kp-table td { padding: 10px 12px; border-bottom: 1px solid #edf0f3; text-align: left; font-size: 14px; }
+.kp-table th { color: #5a6675; font-weight: 600; }
+.kp-table tr[data-go] { cursor: pointer; }
+.kp-table tr[data-go]:hover td { background: #f0f5fb; }
+.kp-pill { padding: 2px 8px; color: #23613f; background: #e3f3ea; border-radius: 999px; font-size: 13px; }
+.kp-pill.lead { color: #7a4b0c; background: #fdf0dc; }
+.kp-form { display: grid; gap: 12px; max-width: 420px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+.kp-form label { display: grid; gap: 4px; font-size: 14px; }
+.kp-card { max-width: 520px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+.kp-back { color: #1b4d89; font-size: 14px; cursor: pointer; }
+.kp-ext { padding: 48px 24px; text-align: center; }
+@container (max-width: 600px) {
+  .kp-top .kp-nav { display: none; }
+  .kp-main { padding: 14px 16px; }
+  .kp h1 { font-size: 22px; }
+  .kp-filters { overflow-x: auto; }
+  .kp-table th:nth-child(3), .kp-table td:nth-child(3) { display: none; }
+}
+.stand-in { padding: 32px; color: #1d2733; font: 15px/1.5 system-ui; }
+.stand-in h1 { margin: 0 0 8px; font-size: 24px; }
+.stand-in .box { margin-top: 18px; height: 180px; background: repeating-linear-gradient(135deg, #eef1f5 0 10px, #f8f9fb 10px 20px); border: 1px solid #dfe3e8; border-radius: 8px; }
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/ui/AppIcon.vue; „reload“, „stop“, „grip“, „left“, „right“, „markers“ angelehnt -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 20 20"><path d="M15.5 7.5A6 6 0 1 0 16 11m-.5-3.5V3.5m0 4h-4"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5l3.5 3.5v11.5H5zM11.5 2.5V6H15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 20 20"><path d="M7.5 5h.01M7.5 10h.01M7.5 15h.01M12.5 5h.01M12.5 10h.01M12.5 15h.01"/></symbol>
+    <symbol id="i-left" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+    <symbol id="i-side" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zM12.5 4.5v11"/></symbol>
+    <symbol id="i-side-left" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zM7.5 4.5v11"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <button type="button" class="icon-button" id="left-toggle" aria-label="Linke Seitenleiste" aria-pressed="false"><svg class="ui-icon"><use href="#i-side-left"/></svg></button>
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span class="spacer"></span>
+    <button type="button" class="icon-button" id="right-toggle" aria-label="Rechte Seitenleiste" aria-pressed="true"><svg class="ui-icon"><use href="#i-side"/></svg></button>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment right-open" id="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <aside class="right-sidebar" id="right" aria-label="Rechte Seitenleiste"></aside>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Design Studio</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Ordner, Bereiche und Clickdummies aus diesem Repo (11.12.2026). Kundenportal, Sessions, Rückmeldungen und Belege erfunden. Nichts wird gespeichert.</p>
+    <h2>Szenarien</h2>
+    <div class="proto-row" id="scenario-buttons"></div>
+    <h2>Ereignisse</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-ev="session-free">Session wird frei</button>
+      <button type="button" class="button" data-ev="session-run">Session läuft</button>
+      <button type="button" class="button" data-ev="session-end">Session beendet</button>
+      <button type="button" class="button" data-ev="result">Agent meldet Ergebnis</button>
+      <button type="button" class="button" data-ev="noresult">Lauf endet ohne Ergebnis</button>
+      <button type="button" class="button" data-ev="interrupted">Lauf unterbrochen</button>
+      <button type="button" class="button" data-ev="ask">Agent fragt nach Erlaubnis</button>
+      <button type="button" class="button" data-ev="drop">Verbindung bricht beim nächsten Senden ab</button>
+      <button type="button" class="button" data-ev="foreign">Fremde Änderung an 01</button>
+      <button type="button" class="button" data-ev="file-change">Datei geändert</button>
+      <button type="button" class="button" data-ev="file-appears">Datei des neuen Prototyps entsteht</button>
+      <button type="button" class="button" data-ev="agent-check">Agent prüft im Prüftab</button>
+      <button type="button" class="button" data-ev="agent-click">Agent klickt im Prüftab</button>
+      <button type="button" class="button" data-ev="crash">Gast stürzt ab</button>
+      <button type="button" class="button" data-ev="restart">Neu starten</button>
+    </div>
+    <h2>Fassung der Seite</h2>
+    <div class="proto-row" id="rev-buttons"></div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-devoff"> Dev-Server aus</label>
+      <label><input type="checkbox" id="opt-https"> HTTPS auf dieser Plattform aus</label>
+      <label><input type="checkbox" id="opt-pane"> Session ist als Feld offen</label>
+      <label><input type="checkbox" id="opt-read"> Profil „Nur lesen“</label>
+      <label><input type="checkbox" id="opt-pref" checked> Bevorzugt: Agenten-Session</label>
+      <label><input type="checkbox" id="opt-stress"> Viele (40 Rückmeldungen, 8 Tabs)</label>
+    </div>
+    <div class="proto-row"><button type="button" class="button" id="proto-reset">Zurücksetzen</button></div>
+    <h2>Was Minimap schreiben würde</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<dialog id="dialog" class="modal-dialog simple-dialog dlg"></dialog>
+<script>
+'use strict'
+/* ---------- Daten ---------- */
+const FIXED_NOW = '18:30'
+const PAGE = { desktop: [1440, 900], tablet: [768, 1024], mobile: [390, 844] }
+const VP_LABEL = { fit: 'An Fläche anpassen', desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobil', custom: 'Eigene Größe' }
+const REVS = { A: 'Fassung A', B: 'Fassung B', 'B-ambig': 'B · mehrdeutig', 'B-missing': 'B · Ziel fehlt' }
+
+function baseSessions() {
+  return [
+    { id: 's-click', kind: 'agent', provider: 'Codex', model: 'GPT-5.5', profile: 'approve', canResume: true, mcp: true, title: 'Clickdummy Kundenportal', status: 'free', draft: '',
+      msgs: [
+        { type: 'user', text: 'Baue den Clickdummy Kundenportal nach .scratch/design-studio/specs/kundenportal.md', chips: [] },
+        { type: 'activity', label: '3 Arbeitsschritte', items: ['Gelesen: .scratch/design-studio/specs/kundenportal.md', 'Geschrieben: .scratch/design-studio/prototype/kundenportal/clickdummy.html', 'Geprüft: node --check'] },
+        { type: 'agent', text: 'Clickdummy angelegt. Liste, Formular „Kunde anlegen“ und Detailansicht sind klickbar.' },
+      ] },
+    { id: 's-ui', kind: 'terminal', canResume: true, mcp: true, title: 'UI-Implementierung Kundenportal', status: 'free', lines: ['> Setze die Kundenliste in src/kunden/ um', '', '● Lese src/kunden/KundenListe.vue', '● Bearbeite src/kunden/KundenFilter.vue', '● Fertig.', ''] },
+    { id: 's-agy', kind: 'agent', provider: 'Antigravity', model: 'Gemini 3 Pro', profile: 'approve', canResume: false, mcp: false, title: 'Kundenportal Varianten', status: 'ended', draft: '', msgs: [{ type: 'agent', text: 'Drei Varianten der Kopfzeile angelegt.' }] },
+    { id: 's-wt', kind: 'terminal', canResume: true, mcp: true, title: 'Worktrees: Clickdummy Runde 2', status: 'ended', lines: ['● Runde 2 abgeschlossen.'] },
+    { id: 's-board', kind: 'terminal', canResume: true, mcp: true, title: 'Workflow-Board: Epics', status: 'needs-you', lines: ['● Darf ich .minimap/workflow.json ändern?'] },
+  ]
+}
+function basePrototypes() {
+  return [
+    { id: 'p-file', name: 'Kundenportal', kind: 'file', src: '.scratch/design-studio/prototype/kundenportal/clickdummy.html', session: 's-click', area: 'design-studio', page: 'kp' },
+    { id: 'p-dev', name: 'Kundenportal (Dev)', kind: 'url', src: 'http://localhost:5173', session: 's-ui', page: 'kp' },
+  ]
+}
+function baseUnset() {
+  return [
+    { path: '.scratch/worktree-management/prototype/worktrees/clickdummy.html', area: 'worktree-management', name: 'Worktrees' },
+    { path: '.scratch/workflow-board/prototype/epics/clickdummy.html', area: 'workflow-board', name: 'Epics' },
+    { path: '.scratch/workflow-board/prototype/ai-workflow/clickdummy.html', area: 'workflow-board', name: 'AI-Workflow' },
+    { path: '.scratch/terminal/prototype/shell/clickdummy.html', area: 'terminal', name: 'Shell' },
+  ]
+}
+function baseNotes() {
+  return [
+    { id: 'an-01', no: 1, rev: 1, proto: 'p-file', route: '/kunden', vp: 'desktop', targets: ['create-customer'], area: null, text: '„Kunde anlegen“ ausschreiben und mobil sichtbar halten.', review: 'open', capture: false },
+    { id: 'an-02', no: 2, rev: 1, proto: 'p-file', route: '/kunden', vp: 'mobile', targets: [], area: { x: 16, y: 118, w: 358, h: 90 }, text: 'Filter unter der Suche umbrechen, damit kein horizontaler Scroll entsteht.', review: 'open', capture: true },
+    { id: 'an-03', no: 3, rev: 1, proto: 'p-file', route: '/kunden', vp: 'desktop', targets: ['heading', 'status-filter'], area: null, text: 'Überschrift und Filter am gleichen Raster ausrichten.', review: 'open', capture: false },
+    { id: 'an-04', no: 4, rev: 1, proto: 'p-dev', route: '/kunden', vp: 'mobile', targets: ['row-KA-102'], area: null, text: 'Zeilen mobil höher, Status unter den Namen.', review: 'open', capture: false },
+  ]
+}
+const STRESS_TEXT = ['Abstand zwischen Tabelle und Filter verringern.', 'Spaltenkopf „Status“ linksbündig.', 'Leerer Zustand fehlt, wenn die Suche nichts findet.', 'Zeilenhöhe mobil auf 48 px, damit man trifft.', 'Datumsformat wie im Rest der App (TT.MM.JJJJ).', 'Pflichtfeld „Name“ kennzeichnen, ohne Sternchen-Erklärung darunter.', 'Speichern bleibt nach dem Klick aktiv – doppelt anlegen möglich.', 'Sehr lange Kundennamen wie „Aylin Demir-Schönberger-Vasquez de la Fuente Consulting GmbH & Co. KG“ brechen das Layout.']
+
+/* ---------- Zustand ---------- */
+let S
+function fresh(stress) {
+  const s = {
+    stress: !!stress, leftTab: 'studio', panel: false,
+    sessions: baseSessions(), prototypes: basePrototypes(), unset: baseUnset(), notes: baseNotes(), requests: [],
+    tabs: [], active: null, seq: { tab: 1, note: 5, req: 1, proto: 1 },
+    mode: 'browse', sel: [], hover: null, area: null, drawStart: null,
+    draft: null, savedFlash: null,
+    colTab: 'notes', colOpen: true, detail: null, reqDetail: null, ambig: null,
+    filter: { scope: 'page', status: 'active', q: '' }, checked: [],
+    revision: 'A', markers: true, devOff: false, httpsOff: false, sessionInPane: false,
+    rightOpen: true, rightCleared: false, crashed: {}, grant: null, evidence: [], log: [],
+    leftOpen: innerWidth >= 1440, rightTab: 'chat', termPreview: false, dropNext: false, preferAgent: true,
+    customers: [['KA-101', 'Aylin Demir', 'Aktiv'], ['KA-102', 'Mira Bauer', 'Interessentin'], ['KA-103', 'Noah Roth', 'Aktiv']],
+  }
+  if (stress) {
+    for (let i = 0; i < 37; i++) {
+      const no = 5 + i, reviews = ['open', 'open', 'open', 'review', 'done']
+      s.notes.push({ id: 'an-' + String(no).padStart(2, '0'), no, rev: 1 + (i % 3 === 0 ? 1 : 0), proto: i % 5 === 4 ? 'p-dev' : 'p-file', route: i % 4 === 3 ? '/kunden/neu' : '/kunden', vp: ['desktop', 'mobile', 'tablet'][i % 3], targets: i % 6 === 5 ? ['gone-' + i] : ['row-KA-10' + (1 + (i % 3))], area: null, text: STRESS_TEXT[i % STRESS_TEXT.length], review: reviews[i % 5], capture: i % 4 === 0 })
+    }
+    s.seq.note = 42
+    s.prototypes.push({ id: 'p-long', name: 'Kundenportal – Variante mit sehr langem Namen für die Tableiste und die Seitenleiste', kind: 'file', src: '.scratch/design-studio/prototype/kundenportal-variante-lang/clickdummy.html', session: 's-click', page: 'kp' })
+  }
+  return s
+}
+
+/* ---------- Helfer ---------- */
+const $ = (sel, root = document) => root.querySelector(sel)
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const icon = (name) => `<svg class="ui-icon"><use href="#i-${name}"/></svg>`
+const pad = (n) => String(n).padStart(2, '0')
+const proto = (id) => S.prototypes.find((p) => p.id === id)
+const session = (id) => S.sessions.find((x) => x.id === id)
+const tab = () => S.tabs.find((t) => t.id === S.active)
+const activeProto = () => (tab() ? proto(tab().proto) : null)
+const note = (id) => S.notes.find((n) => n.id === id)
+const req = (id) => S.requests.find((r) => r.id === id)
+const STATUS_WORD = { free: 'frei', running: 'läuft', 'needs-you': 'braucht dich', ended: 'beendet' }
+const STATUS_CLASS = { free: 'status-free', running: 'status-running', 'needs-you': 'status-needs-you', ended: 'status-ended' }
+const REVIEW = { open: ['offen', 'w-open'], assigned: ['zugewiesen', 'w-plain'], review: ['zur Prüfung', 'w-review'], done: ['erledigt', 'w-done'] }
+const DELIVERY = { waiting: ['Wartet', 'w-strong'], sending: ['Wird gesendet', 'w-plain'], delivered: ['Zugestellt', 'w-plain'], sent: ['Gesendet', 'w-plain'], held: ['Zurückgehalten', 'w-plain'], resume: ['Session beendet', 'w-plain'], unclear: ['Unklar', 'w-missing'] }
+const PROFILE = { approve: 'Mit Erlaubnis', read: 'Nur lesen' }
+function log(file, text) { S.log.unshift({ file, text }); renderLog() }
+function vpSize(t) {
+  if (t.vp === 'custom') return [t.cw, t.ch]
+  if (t.vp === 'fit') return null
+  return PAGE[t.vp]
+}
+function vpText(vp, t) {
+  if (vp === 'custom' && t) return `${t.cw} × ${t.ch}`
+  const s = PAGE[vp]
+  return s ? `${s[0]} × ${s[1]}` : 'angepasst'
+}
+function addressOf(t) {
+  const p = proto(t.proto)
+  if (t.external) return t.external
+  if (p.kind === 'url') return p.src + t.route
+  if (!p.page) return p.src
+  return p.src + (t.route === '/kunden' ? '' : '#' + t.route)
+}
+function originOf(t) {
+  if (t.kind === 'check') return ['Prüftab', 'check']
+  if (t.external) return ['HTTPS', '']
+  return proto(t.proto).kind === 'url' ? ['Lokaler Server', ''] : ['Datei', '']
+}
+
+/* ---------- Ziele und Wiederfinden (Q20: Schwellen aus SP-03, hier fest) ---------- */
+const TARGET_INFO = {
+  heading: ['Überschrift', 'Kunden'], 'create-customer': ['Button', '+ Neu'], search: ['Suchfeld', 'Suche'], 'status-filter': ['Auswahl', 'Alle Status'],
+  'region-filter': ['Auswahl', 'Alle Status'], 'row-KA-101': ['Zeile', 'Aylin Demir'], 'row-KA-102': ['Zeile', 'Mira Bauer'], 'row-KA-103': ['Zeile', 'Noah Roth'],
+  'form-title': ['Überschrift', 'Kunde anlegen'], 'f-name': ['Eingabefeld', 'Name'], 'f-status': ['Auswahl', 'Status'], 'f-save': ['Button', 'Speichern'], 'detail-title': ['Überschrift', 'Mira Bauer'],
+}
+function targetName(id) {
+  if (id === 'create-customer' && S.revision !== 'A') return 'Kunde anlegen'
+  return (TARGET_INFO[id] || ['Element', id])[1]
+}
+function anchorOf(n, id) {
+  if (n.fixed && n.fixed[id]) return 'ok'
+  if (id.startsWith('gone-')) return 'missing'
+  if (id === 'status-filter' && S.revision === 'B-ambig') return 'ambig'
+  if (id === 'status-filter' && S.revision === 'B-missing') return 'missing'
+  return 'ok'
+}
+function noteAnchor(n) {
+  if (n.area) return ['Nur Aufnahme', 'w-ok']
+  const st = n.targets.map((id) => anchorOf(n, id))
+  if (st.every((x) => x === 'ok')) return ['Ziel gefunden', 'w-ok']
+  if (st.includes('ambig')) return ['mehrdeutig', 'w-ambig']
+  if (st.every((x) => x === 'missing')) return ['Ziel fehlt', 'w-missing']
+  return ['teilweise zugeordnet', 'w-missing']
+}
+
+/* ---------- Gastseite ---------- */
+function kpPage(route) {
+  const t = (id, attrs = '') => `data-t="${id}" ${attrs}`
+  const top = `<div class="kp-top"><span class="kp-brand">Kundenportal</span><nav class="kp-nav"><span>Kunden</span><span>Aufträge</span><span>Berichte</span></nav></div>`
+  if (route === '/kunden/neu') {
+    return `<div class="kp">${top}<main class="kp-main"><p class="kp-back" data-go="/kunden">← Kunden</p><div class="kp-head"><h1 ${t('form-title')}>Kunde anlegen</h1></div>
+      <form class="kp-form" onsubmit="return false"><label>Name<input ${t('f-name')} id="kp-name" placeholder="Vor- und Nachname"></label>
+      <label>Status<select ${t('f-status')} id="kp-status"><option>Aktiv</option><option>Interessentin</option></select></label>
+      <div><button class="kp-btn" type="button" ${t('f-save')} data-act="save-customer">Speichern</button></div></form></main></div>`
+  }
+  if (route.startsWith('/kunden/KA-')) {
+    const c = S.customers.find((x) => '/kunden/' + x[0] === route)
+    return `<div class="kp">${top}<main class="kp-main"><p class="kp-back" data-go="/kunden">← Kunden</p><div class="kp-card"><h1 ${t('detail-title')}>${esc(c ? c[1] : 'Kunde nicht gefunden')}</h1><p>${esc(c ? c[0] + ' · ' + c[2] : '')}</p></div></main></div>`
+  }
+  const label = S.revision === 'A' ? '+ Neu' : 'Kunde anlegen'
+  let filters = `<input ${t('search')} placeholder="Suche">`
+  if (S.revision !== 'B-missing') filters += `<select ${t('status-filter')}><option>Alle Status</option><option>Aktiv</option><option>Interessentin</option></select>`
+  if (S.revision === 'B-ambig') filters += `<select ${t('region-filter')}><option>Alle Status</option><option>Nord</option><option>Süd</option></select>`
+  const rows = S.customers.map((c) => `<tr data-go="/kunden/${c[0]}" ${t('row-' + c[0])}><td>${esc(c[1])}</td><td><span class="kp-pill ${c[2] === 'Aktiv' ? '' : 'lead'}">${esc(c[2])}</span></td><td>${c[0]}</td></tr>`).join('')
+  return `<div class="kp">${top}<main class="kp-main"><div class="kp-head"><h1 ${t('heading')}>Kunden</h1><button class="kp-btn" type="button" data-go="/kunden/neu" ${t('create-customer')}>${label}</button></div>
+    <div class="kp-filters">${filters}</div><table class="kp-table"><thead><tr><th>Name</th><th>Status</th><th>Nummer</th></tr></thead><tbody>${rows}</tbody></table></main></div>`
+}
+function pageHtml(t) {
+  const p = proto(t.proto)
+  if (t.external) return `<div class="kp"><main class="kp-ext"><h1 data-t="ext-heading">Beispiel-Domain</h1><p data-t="ext-text">Externe Seite, nur Ansicht und Markieren.</p></main></div>`
+  if (p.page === 'kp') return kpPage(t.route)
+  return `<div class="stand-in"><h1 data-t="si-heading">${esc(p.name)}</h1><p data-t="si-text">${esc(p.src)}</p><div class="box" data-t="si-box"></div></div>`
+}
+
+/* ---------- Tabs ---------- */
+function openTab(protoId, opts = {}) {
+  if (!guard(() => openTab(protoId, opts))) return
+  const existing = !opts.forceNew && S.tabs.find((t) => t.proto === protoId && t.kind === (opts.kind || 'user') && !t.external)
+  if (existing) { activate(existing.id); return }
+  const t = { id: 't' + S.seq.tab++, proto: protoId, route: opts.route || '/kunden', back: [], fwd: [], vp: opts.vp || 'fit', cw: 1024, ch: 768, kind: opts.kind || 'user', loading: false, external: opts.external || null }
+  S.tabs.push(t)
+  S.active = t.id
+  S.rightCleared = false
+  resetSelection()
+  S.detail = null; S.reqDetail = null
+  render()
+}
+function activate(id) {
+  if (S.active === id) return
+  if (!guard(() => activate(id))) return
+  S.active = id
+  S.rightCleared = false
+  resetSelection()
+  render()
+}
+function closeTab(id) {
+  const doClose = () => {
+    const i = S.tabs.findIndex((t) => t.id === id)
+    const t = S.tabs[i]
+    S.tabs.splice(i, 1)
+    if (t.kind === 'check' && S.grant && S.grant.state === 'active') endGrant('Prüftab geschlossen')
+    if (S.active === id) S.active = (S.tabs[i] || S.tabs[i - 1] || {}).id || null
+    resetSelection(); render()
+  }
+  if (S.active === id && !guard(doClose)) return
+  doClose()
+}
+function navigate(route, push = true) {
+  const t = tab()
+  if (!t || t.route === route) return
+  if (!guard(() => navigate(route, push))) return
+  if (push) { t.back.push(t.route); t.fwd = [] }
+  t.route = route
+  resetSelection()
+  render()
+}
+function resetSelection() { S.sel = []; S.area = null; S.hover = null; S.drawStart = null; S.ambig = null }
+/* G2: Ein Entwurf mit Text verlangt erst Weiter bearbeiten oder Verwerfen. */
+function guard(next) {
+  if (!S.draft || !S.draft.text.trim() || S.draft.conflict) return true
+  openDialog('discard', { next })
+  return false
+}
+function setMode(m) {
+  if (S.mode === m) return
+  if (!guard(() => setMode(m))) return
+  S.mode = m
+  resetSelection()
+  render()
+}
+
+/* ---------- Rückmeldungen ---------- */
+function visibleNotes() {
+  const t = tab()
+  return S.notes.filter((n) => {
+    if (S.filter.scope === 'page') { if (!t || n.proto !== t.proto || n.route !== t.route) return false }
+    else if (S.filter.scope === 'proto') { if (!t || n.proto !== t.proto) return false }
+    if (S.filter.status === 'active' && n.review === 'done') return false
+    if (S.filter.status === 'done' && n.review !== 'done') return false
+    if (S.filter.q && !n.text.toLowerCase().includes(S.filter.q.toLowerCase())) return false
+    return true
+  })
+}
+function startDraft() {
+  const t = tab()
+  if (!S.sel.length && !S.area) return
+  S.draft = { editId: null, text: '', capture: !!S.area, targets: [...S.sel], area: S.area ? { ...S.area } : null, route: t.route, vp: t.vp === 'fit' ? 'desktop' : t.vp, error: null, conflict: null }
+  S.colOpen = true; S.rightTab = 'notes'; S.detail = null
+  render()
+  $('#draft-text')?.focus()
+}
+function editNote(id) {
+  const n = note(id)
+  S.draft = { editId: id, baseRev: n.rev, text: n.text, capture: n.capture, targets: [...n.targets], area: n.area, route: n.route, vp: n.vp, error: null, conflict: null }
+  S.rightTab = 'notes'
+  render(); $('#draft-text')?.focus()
+}
+function saveDraft(asNew) {
+  const d = S.draft
+  const text = d.text.trim()
+  if (!text) { d.error = 'Kommentar fehlt'; render(); $('#draft-text')?.focus(); return }
+  if (text.length > 2000) { d.error = 'Höchstens 2.000 Zeichen'; render(); return }
+  const t = tab()
+  if (d.editId && !asNew) {
+    const n = note(d.editId)
+    if (n.foreign) { d.conflict = { rev: n.rev + 1, text: n.foreign }; render(); return }
+    n.text = text; n.rev += 1; n.capture = d.capture
+    if (d.targets.length && d.reanchor) { n.targets = d.targets; n.fixed = null; n.review = n.review }
+    writeNote(n); flash(n.id)
+  } else {
+    const no = S.seq.note++
+    const n = { id: 'an-' + pad(no), no, rev: 1, proto: t.proto, route: d.route, vp: d.vp, targets: d.targets, area: d.area, text, review: 'open', capture: d.capture }
+    S.notes.push(n); writeNote(n); flash(n.id)
+    if (d.editId) { const o = note(d.editId); o.rev += 1; o.text = o.foreign; o.foreign = null }
+  }
+  S.draft = null; S.sel = []; S.area = null
+  render()
+  $('.note-row.saved-flash')?.focus()
+}
+function flash(id) { S.savedFlash = id; setTimeout(() => { if (S.savedFlash === id) { S.savedFlash = null; render() } }, 1600) }
+function writeNote(n) {
+  const tg = n.area ? `area: { x: ${n.area.x}, y: ${n.area.y}, w: ${n.area.w}, h: ${n.area.h} }` : 'targets:\n' + n.targets.map((id) => `  - { role: "${(TARGET_INFO[id] || ['Element'])[0]}", name: "${targetName(id)}", testid: "${id}" }`).join('\n')
+  log(`.minimap/studio/notes/${n.id}.md`, `---\nschema_version: 1\nprototype: "${n.proto}"\nroute: "${n.route}"\nviewport: "${vpText(n.vp)}"\nrevision: ${n.rev}\nreview: "${n.review}"\n${tg}\n---\n\n${n.text}`)
+}
+function setReview(id, review) {
+  const n = note(id); n.review = review; writeNote(n); render()
+}
+
+/* ---------- Aufträge: Studio-Warteschlange und Zustellung (Q10, N1, N2, N5, N10) ---------- */
+function createRequest(instruction, ids) {
+  const p = activeProto()
+  const s = session(p.session)
+  const id = 'ho-' + pad(S.seq.req++)
+  const items = ids.map((nid) => { const n = note(nid); return { id: n.id, no: n.no, rev: n.rev, text: n.text } })
+  const shots = ids.map(note).filter((n) => n.capture).map((n) => 'art-' + n.id)
+  const r = { id, proto: p.id, session: s.id, instruction: instruction || `Überarbeite ${p.name} nach diesen Rückmeldungen.`, items, shots, delivery: 'waiting', run: null, timeline: [`${FIXED_NOW} Auftrag angelegt`] }
+  S.requests.unshift(r)
+  log(`.minimap/studio/handoffs/${id}.md`, requestMarkdown(r))
+  S.checked = []; S.termPreview = false
+  if (s.kind === 'agent') s.draft = ''
+  deliver(r)
+  return r
+}
+/* N14: Die Auftragsdatei nennt keine Session-, Lauf- oder Konto-ID. */
+function requestMarkdown(r) {
+  const p = proto(r.proto)
+  return `# Auftrag ${r.id}\n\nPrototyp: ${p.name} (${p.src})\n\n## Anweisung\n\n${r.instruction}\n\n## Rückmeldungen\n\n` + r.items.map((i) => `- ${i.id}@${i.rev}: ${i.text}`).join('\n') + (r.shots.length ? `\n\nAufnahmen: ${r.shots.join(', ')}` : '') + `\n\n## Ergebnis\n\n(Je Rückmeldung: Änderung, Dateien, Prüfung, offene Punkte.)`
+}
+function assignNotes(r) { r.items.forEach((i) => { const n = note(i.id); if (n && n.review === 'open') n.review = 'assigned' }) }
+function deliver(r) {
+  const s = session(r.session)
+  if (r.delivery === 'held') return
+  if (s.status === 'ended') { r.delivery = 'resume'; render(); return }
+  if (s.status !== 'free') { r.delivery = 'waiting'; r.timeline.push(`${FIXED_NOW} Wartet, Session ${STATUS_WORD[s.status]}`); render(); return }
+  S.rightCleared = false
+  if (s.kind === 'agent') {
+    /* N10: „Zugestellt“ erst, wenn der Anbieter den Lauf angenommen hat. */
+    r.delivery = 'sending'
+    s.msgs.push({ type: 'user', text: r.instruction, chips: r.items.map((i) => i.id), file: r.id })
+    render()
+    setTimeout(() => {
+      if (r.delivery !== 'sending') return
+      if (S.dropNext) {
+        S.dropNext = false
+        r.delivery = 'unclear'; r.timeline.push(`${FIXED_NOW} Verbindung verloren, Annahme unklar`)
+        s.msgs.push({ type: 'run', req: r.id })
+        log('(Hauptprozess)', `${r.id}: Verbindung zu ${s.provider} vor der Annahme verloren, nicht wiederholt`)
+        render(); return
+      }
+      r.delivery = 'delivered'; r.run = 'running'; s.status = 'running'
+      assignNotes(r)
+      s.msgs.push({ type: 'activity', label: '1 Arbeitsschritt', items: [`Gelesen: .minimap/studio/handoffs/${r.id}.md`] }, { type: 'run', req: r.id })
+      r.timeline.push(`${FIXED_NOW} Vom Anbieter angenommen`)
+      log(`(${s.provider}, Lauf gestartet)`, `Nachricht: ${r.instruction}\nDatei: .minimap/studio/handoffs/${r.id}.md\nRückmeldungen: ${r.items.map((i) => i.id).join(', ')}`)
+      render()
+    }, 400)
+    return
+  }
+  r.delivery = 'sending'
+  const text = `Bearbeite den Auftrag .minimap/studio/handoffs/${r.id}.md`
+  s.typing = ''
+  render()
+  let i = 0
+  const step = () => {
+    i = Math.min(text.length, i + 4)
+    s.typing = text.slice(0, i)
+    renderRight()
+    if (i < text.length) { setTimeout(step, 18); return }
+    s.lines.push('> ' + text, '')
+    s.typing = null
+    s.status = 'running'
+    s.lines.push(`● Lese .minimap/studio/handoffs/${r.id}.md`)
+    r.delivery = 'sent'; r.run = 'running'
+    assignNotes(r)
+    r.timeline.push(`${FIXED_NOW} Gesendet an ${s.title}`)
+    log(`Terminal von „${s.title}“`, text + '⏎')
+    render()
+  }
+  setTimeout(step, 120)
+}
+function flushWaiting(sessionId) {
+  S.requests.filter((r) => r.session === sessionId && r.delivery === 'waiting').reverse().slice(0, 1).forEach(deliver)
+}
+const RESULT_TEXT = {
+  'an-01': ['Button heißt „Kunde anlegen“, bleibt mobil in der Kopfzeile.', 'clickdummy.html', 'Icon fehlt noch.'],
+  'an-02': ['Filter brechen unter der Suche um.', 'clickdummy.html (Filter)', ''],
+}
+/* N3, N4, N11: Ergebnis an der Rückmeldung; Prüfung als Wort; ohne Ergebnis „Keine Agentennotiz“. */
+function finishRun(kind) {
+  const r = S.requests.find((x) => x.run === 'running')
+  if (!r) { toastLog('Kein laufender Auftrag'); return }
+  const s = session(r.session)
+  if (kind === 'interrupted' || kind === 'unknown') {
+    r.run = kind
+    s.status = kind === 'unknown' ? 'ended' : 'free'
+    r.timeline.push(`${FIXED_NOW} Lauf ${kind === 'unknown' ? 'mit unbekanntem Ergebnis' : 'unterbrochen'}`)
+    if (s.kind === 'agent') s.msgs.push({ type: 'activity', label: kind === 'unknown' ? 'Verbindung verloren' : 'Unterbrochen', items: ['Gelesen: .minimap/studio/handoffs/' + r.id + '.md', 'Bearbeitet: clickdummy.html (unvollständig)'] })
+    else s.lines.push('', kind === 'unknown' ? '(Prozess beendet)' : '(unterbrochen)')
+    render(); return
+  }
+  r.run = 'done'
+  const checked = S.evidence.some((e) => e.req === r.id)
+  r.items.forEach((i) => {
+    const n = note(i.id); if (!n) return
+    const tx = RESULT_TEXT[i.id] || ['Umgesetzt.', 'clickdummy.html', '']
+    n.result = kind === 'result' ? { req: r.id, change: tx[0], files: tx[1], open: tx[2], check: checked ? 'im Prüftab geprüft' : 'nicht geprüft' } : { req: r.id, none: true }
+    if (n.review !== 'done') n.review = 'review'
+  })
+  if (kind === 'result') {
+    log('(MCP-Server „Studio“, report_result)', r.items.map((i) => `${i.id}: ${note(i.id)?.result.check}`).join('\n'))
+    log(`.minimap/studio/handoffs/${r.id}.md`, '## Ergebnis\n\n' + r.items.map((i) => { const x = note(i.id)?.result || {}; return `### ${i.id}\n- Änderung: ${x.change}\n- Dateien: ${x.files}\n- Prüfung: ${x.check}${x.open ? `\n- Offen: ${x.open}` : ''}` }).join('\n\n'))
+  }
+  r.timeline.push(`${FIXED_NOW} Lauf beendet`)
+  s.status = 'free'
+  if (s.kind === 'agent') s.msgs.push({ type: 'agent', text: kind === 'result' ? `${r.items.length} Rückmeldungen bearbeitet. Offen: Icon für „Kunde anlegen“.` : 'Fertig.' })
+  else s.lines.push('● Ergebnis in die Auftragsdatei geschrieben.', '')
+  S.revision = 'B'
+  render()
+  flushWaiting(s.id)
+}
+function sendChat(s) {
+  const text = ($('#chat-input')?.value ?? s.draft ?? '').trim()
+  const p = activeProto()
+  if (S.checked.length && p && p.session === s.id) {
+    if (s.profile === 'read' || S.checked.length > 10) return
+    createRequest(text, [...S.checked]); return
+  }
+  if (!text || s.status !== 'free') return
+  s.draft = ''
+  s.msgs.push({ type: 'user', text, chips: [] })
+  s.status = 'running'
+  render()
+  setTimeout(() => { s.msgs.push({ type: 'agent', text: 'Erledigt.' }); s.status = 'free'; render() }, 900)
+}
+function prefillDraft() {
+  const p = activeProto(); const s = p && session(p.session)
+  if (s && s.kind === 'agent' && S.checked.length && !(s.draft || '').trim()) s.draft = `Überarbeite ${p.name} nach diesen Rückmeldungen und prüfe bei 1440 × 900 und 390 × 844.`
+}
+function toastLog(text) { log('(nichts geschrieben)', text) }
+
+/* ---------- Prüftab und Freigabe (Stufe 3, Q19) ---------- */
+function grantAccess(scope, reqId) {
+  const r = req(reqId)
+  const p = proto(r.proto)
+  S.grant = { state: 'active', scope, req: reqId, session: r.session, minutes: 15, log: [`${FIXED_NOW} Freigabe „${scope === 'observe' ? 'Nur beobachten' : 'Lesen und testen'}“ erteilt`] }
+  r.timeline.push(`${FIXED_NOW} Prüftab freigegeben`)
+  S.rightTab = 'chat'
+  log('(Hauptprozess, nicht gespeichert)', `Freigabe ${scope} für ${session(r.session).title}, Prüftab mit frischem Speicher, 15 min`)
+  const existing = S.tabs.find((t) => t.kind === 'check')
+  if (!existing) {
+    const t = { id: 't' + S.seq.tab++, proto: p.id, route: '/kunden', back: [], fwd: [], vp: 'mobile', cw: 1024, ch: 768, kind: 'check', external: null }
+    S.tabs.push(t)
+  }
+  render()
+}
+function endGrant(reason) {
+  if (!S.grant || S.grant.state !== 'active') return
+  S.grant.state = 'ended'; S.grant.reason = reason
+  S.grant.log.push(`${FIXED_NOW} Zugriff beendet: ${reason}`)
+  render()
+}
+function agentOp(kind) {
+  const g = S.grant
+  if (!g) { toastLog('Agent: keine Freigabe – abgewiesen'); return }
+  if (g.state !== 'active') { g.log.push(`${FIXED_NOW} abgewiesen: Zugriff beendet`); render(); return }
+  if (kind === 'click' && g.scope === 'observe') { g.log.push(`${FIXED_NOW} abgewiesen: „Kunde anlegen“ klicken braucht „Lesen und testen“`); render(); return }
+  if (kind === 'click') {
+    g.log.push(`${FIXED_NOW} Prüfschritt: „Kunde anlegen“ geklickt → /kunden/neu`)
+    const t = S.tabs.find((x) => x.kind === 'check'); if (t) { t.back.push(t.route); t.route = '/kunden/neu' }
+  } else {
+    g.log.push(`${FIXED_NOW} Erwartung geprüft: „Kunde anlegen“ sichtbar`)
+    S.evidence.push({ id: 'ev-' + pad(S.evidence.length + 1), req: g.req, what: '„Kunde anlegen“ ist sichtbar', vp: '390 × 844', at: FIXED_NOW, origin: 'Prüftab, App-geprüft' })
+  }
+  render()
+}
+
+/* ---------- Darstellung: linke Seitenleiste ---------- */
+function renderSidebar() {
+  const tabs = [['work', 'Work'], ['explorer', 'Dateien'], ['worktrees', 'Worktrees'], ['studio', 'Studio']]
+  let body = ''
+  if (S.leftTab === 'studio') {
+    const ap = activeProto()
+    const item = (p) => {
+      const s = session(p.session)
+      const open = S.notes.filter((n) => n.proto === p.id && n.review !== 'done').length
+      return `<li class="proto-item ${ap && ap.id === p.id ? 'current' : ''}" tabindex="0" data-open-proto="${p.id}" data-menu-proto="${p.id}">
+        <span class="p-name" title="${esc(p.name)}">${esc(p.name)}</span>
+        <span class="p-line"><span class="p-src" title="${esc(p.src || '')}">${esc(p.src || 'ohne Quelle')}</span></span>
+        <span class="p-line ${s ? STATUS_CLASS[s.status] : ''}">${s ? `<span class="dot"></span><span>${esc(s.title)}</span>` : '<span>ohne Session</span>'}<span class="p-open">${open ? open + ' offen' : ''}</span></span></li>`
+    }
+    body = `<div class="section-head"><span class="grow">Prototypen</span><button type="button" class="icon-button" id="proto-plus" aria-label="Prototyp hinzufügen" aria-haspopup="menu">${icon('plus')}</button></div>
+      <div class="scroller"><ul class="proto-list">${S.prototypes.map(item).join('')}</ul>
+      ${S.unset.length ? `<div class="section-head"><span class="grow">Nicht eingerichtet (${S.unset.length})</span></div><ul class="proto-list">${S.unset.map((u, i) => `<li class="proto-item unset" tabindex="0" data-unset="${i}"><span class="p-name">${esc(u.area)} · ${esc(u.name)}</span><span class="p-line"><span class="p-src" title="${esc(u.path)}">${esc(u.path.replace('.scratch/', ''))}</span></span></li>`).join('')}</ul>` : ''}</div>`
+  } else if (S.leftTab === 'work') {
+    body = `<div class="views"><button class="view-row" type="button"><span class="name">Alle Sessions</span><span class="count">${S.sessions.length}</span></button></div><div class="scroller"><ul class="tree">${S.sessions.map((s) => `<li class="row ${STATUS_CLASS[s.status]}" data-show-session="${s.id}"><span class="dot"></span><span class="title">${esc(s.title)}</span></li>`).join('')}</ul></div>`
+  } else if (S.leftTab === 'explorer') {
+    const files = ['.scratch/design-studio/prototype/kundenportal/clickdummy.html', ...S.unset.map((u) => u.path), 'README.md']
+    body = `<div class="scroller"><ul class="files">${files.map((f) => `<li class="row" data-file="${esc(f)}" title="${esc(f)}">${icon('file')}<span class="title">${esc(f.replace('.scratch/', ''))}</span></li>`).join('')}</ul></div>`
+  } else {
+    body = `<div class="panel-empty">Keine Worktrees</div>`
+  }
+  $('#sidebar').innerHTML = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${S.leftTab === k}" tabindex="${S.leftTab === k ? 0 : -1}" data-left-tab="${k}">${l}</button>`).join('')}</div></div><div class="tab-panel">${body}</div>`
+}
+
+/* ---------- Darstellung: rechte Seitenleiste (Q9, N1, N6, N13) ---------- */
+/* N6: Reicht der Platz nicht für Seite, Spalte und Chat, teilen sich Chat und Rückmeldungen die rechte Leiste. */
+function isMerged() {
+  const ws = innerWidth - (S.leftOpen && innerWidth > 760 ? 252 : 0) - 380
+  return S.rightOpen && (innerWidth <= 760 || ws < 860)
+}
+function sessionHeading(s) {
+  const kind = s.kind === 'agent' ? s.provider : 'Terminal'
+  return `<div class="sidebar-heading"><div class="sidebar-handle" draggable="true" title="In den Workspace ziehen">${icon('grip')}<div class="identity"><strong title="${esc(s.title)}">${esc(s.title)}</strong><span class="sub"><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span><span>${esc(kind)}</span></span></div></div>
+    <div class="sidebar-actions"><button class="button quiet square" type="button" aria-label="In den Workspace verschieben" title="In den Workspace verschieben" data-act="open-in-pane">${icon('left')}</button><button class="button quiet square" type="button" aria-label="Rechte Seitenleiste leeren" title="Rechte Seitenleiste leeren" data-act="right-clear">${icon('close')}</button></div></div>`
+}
+function renderRight() {
+  const env = $('#environment')
+  env.classList.toggle('right-open', S.rightOpen)
+  env.classList.toggle('left-open', S.leftOpen)
+  $('#right-toggle').setAttribute('aria-pressed', String(S.rightOpen))
+  $('#left-toggle').setAttribute('aria-pressed', String(S.leftOpen))
+  const p = activeProto()
+  const el = $('#right')
+  const t = tab()
+  const s = p ? session(p.session) : null
+  const merged = isMerged() && p
+  const openCount = p ? S.notes.filter((n) => n.proto === p.id && n.review !== 'done').length : 0
+  const tabsRow = merged ? `<div class="right-tabs"><div class="switch" role="tablist" aria-label="Rechte Seitenleiste"><button type="button" role="tab" aria-selected="${S.rightTab === 'chat'}" tabindex="${S.rightTab === 'chat' ? 0 : -1}" data-right-tab="chat">${s && s.kind === 'terminal' ? 'Terminal' : 'Chat'}</button><button type="button" role="tab" aria-selected="${S.rightTab === 'notes'}" tabindex="${S.rightTab === 'notes' ? 0 : -1}" data-right-tab="notes">Rückmeldungen (${openCount})</button></div></div>` : ''
+  if (merged && S.rightTab === 'notes') {
+    el.innerHTML = `<div class="sidebar-content">${s && !S.rightCleared ? sessionHeading(s) : ''}${tabsRow}<div class="col in-right">${renderColumn(t, visibleNotes(), true)}</div></div>`
+    updatePreview(); return
+  }
+  if (!p || S.rightCleared) {
+    el.innerHTML = `<div class="sidebar-content">${tabsRow}<div class="sidebar-empty"><strong>Leer</strong>${s ? `<div class="stack"><button type="button" class="button" data-act="right-restore">${esc(s.title)}</button></div>` : ''}</div></div>`
+    return
+  }
+  if (!s) {
+    el.innerHTML = `<div class="sidebar-content">${tabsRow}<div class="sidebar-empty"><strong>Keine Session</strong><span class="muted">${esc(p.name)}</span><div class="stack"><button type="button" class="button primary" data-act="assign-session">Session zuordnen …</button><button type="button" class="button" data-act="new-session">Neue Session …</button></div></div></div>`
+    return
+  }
+  if (S.sessionInPane && s.kind === 'terminal') {
+    el.innerHTML = `<div class="sidebar-content">${tabsRow}<div class="sidebar-empty"><strong>${esc(s.title)}</strong><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span><div class="stack"><button type="button" class="button" data-act="open-in-pane">Im Feld öffnen</button></div></div></div>`
+    return
+  }
+  if (s.kind === 'agent') {
+    el.innerHTML = `<div class="sidebar-content">${sessionHeading(s)}${tabsRow}${renderChat(s, p)}</div>`
+    const h = $('.history', el); if (h) h.scrollTop = h.scrollHeight
+    return
+  }
+  const screen = s.lines.map((l) => `<span class="${l.startsWith('>') ? 'prompt' : l.startsWith('●') ? '' : 'dim'}">${esc(l)}</span>`).join('\n')
+  const input = s.status === 'ended' ? '' : `\n<span class="prompt ${s.typing != null ? 'typing' : ''}">&gt; ${esc(s.typing || '')}</span>`
+  el.innerHTML = `<div class="sidebar-content">${sessionHeading(s)}${tabsRow}<div class="sidebar-terminal"><pre class="screen">${screen}${input}</pre></div></div>`
+  const term = $('.sidebar-terminal', el); term.scrollTop = term.scrollHeight
+}
+const RUN_WORD = { running: ['Lauf läuft', 'status-word status-running'], done: ['Lauf beendet', 'w-plain'], interrupted: ['Lauf unterbrochen', 'w-missing'], unknown: ['Ergebnis unbekannt', 'w-missing'] }
+function noteChip(id, tag = 'button') {
+  const n = note(id)
+  return tag === 'button' ? `<button type="button" class="chip-btn" data-show-note="${id}">Rückmeldung ${n ? pad(n.no) : '–'}</button>` : ''
+}
+function runItem(r) {
+  if (!r) return ''
+  const s = session(r.session)
+  const [dw, dc] = DELIVERY[r.delivery]
+  const g = S.grant && S.grant.req === r.id ? S.grant : null
+  let line = `<span class="mono">${r.id}</span><span class="${dc}">${dw}</span>`
+  if (r.run) line += `<span class="${RUN_WORD[r.run][1]}">${RUN_WORD[r.run][0]}</span>`
+  const results = r.run === 'done' ? `<div class="msg-chips">${r.items.map((i) => noteChip(i.id)).join('')}</div>` : ''
+  let actions = ''
+  if (r.delivery === 'unclear') actions = `<div class="detail-actions"><button type="button" class="button" data-act="retry-send" data-id="${r.id}">Erneut senden</button></div>`
+  let grant = ''
+  if (r.run === 'running' || r.run === 'done') {
+    /* N15: Ohne MCP beim Anbieter kein Prüftab. */
+    if (!s.mcp) grant = `<div class="line"><span>Prüftab</span><span class="w-plain">nicht verfügbar</span></div>`
+    else if (g && g.state === 'active') grant = `<div class="line"><span>Prüftab</span><span class="w-strong">aktiv</span><span>${g.scope === 'observe' ? 'Nur beobachten' : 'Lesen und testen'}</span><span>${g.minutes} min</span></div><div class="detail-actions"><button type="button" class="button" data-act="goto-check">Zum Prüftab</button><button type="button" class="button danger" data-act="revoke">Widerrufen</button></div>`
+    else if (g) grant = `<div class="line"><span>Prüftab</span><span class="w-plain">Zugriff beendet</span><span>${esc(g.reason)}</span></div><div class="detail-actions"><button type="button" class="button" data-act="grant" data-id="${r.id}">Neu freigeben …</button></div>`
+    else grant = `<div class="detail-actions"><button type="button" class="button" data-act="grant" data-id="${r.id}">Prüftab freigeben …</button></div>`
+    if (g && g.log.length > 1) grant += `<ul class="timeline">${g.log.slice(1).map((l) => `<li class="${l.includes('abgewiesen') ? 'bad' : ''}">${esc(l)}</li>`).join('')}</ul>`
+  }
+  return `<div class="run" role="group" aria-label="Auftrag ${r.id}"><div class="line">${line}</div>${results}${actions}${grant}</div>`
+}
+function askCard(m) {
+  if (m.state !== 'open') return `<div class="outcome">${m.state === 'allowed' ? 'Erlaubt' : 'Abgelehnt'}: Datei ändern · <span class="mono">${esc(m.path.split('/').pop())}</span></div>`
+  return `<div class="decision" role="group" aria-label="Erlaubnis"><span class="status-word status-needs-you">braucht dich</span><h3>Datei ändern</h3><p class="mono">${esc(m.path)}</p><div class="detail-actions"><button type="button" class="button" data-act="ask-deny" data-id="${m.id}">Ablehnen</button><button type="button" class="button" data-act="ask-allow" data-id="${m.id}">Einmal erlauben</button></div></div>`
+}
+function renderChat(s, p) {
+  const items = s.msgs.map((m) => {
+    if (m.type === 'user') return `<div class="msg user"><span class="who">Du</span><p>${esc(m.text)}</p>${m.chips.length || m.file ? `<div class="msg-chips">${m.chips.map((id) => noteChip(id)).join('')}${m.file ? `<span class="chip-btn static"><span class="mono">${m.file}.md</span></span>` : ''}</div>` : ''}</div>`
+    if (m.type === 'agent') return `<div class="msg"><span class="who">${esc(s.provider)}</span><p>${esc(m.text)}</p></div>`
+    if (m.type === 'activity') return `<details class="activity"><summary>${esc(m.label)}</summary><ul class="activity-body">${m.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`
+    if (m.type === 'run') return runItem(req(m.req))
+    if (m.type === 'ask') return askCard(m)
+    return ''
+  }).join('')
+  const q = S.requests.find((r) => r.session === s.id && ['waiting', 'held', 'resume'].includes(r.delivery))
+  let queue = ''
+  if (q && q.delivery === 'waiting') queue = `<div class="queue-bar"><span class="w-strong">Wartet</span><span class="grow"><span class="mono">${q.id}</span> · ${q.items.length} Rückmeldungen</span><button type="button" class="button" data-act="hold" data-id="${q.id}">Zurückhalten</button></div>`
+  if (q && q.delivery === 'held') queue = `<div class="queue-bar"><span class="w-plain">Zurückgehalten</span><span class="grow"><span class="mono">${q.id}</span> · ${q.items.length} Rückmeldungen</span><button type="button" class="button" data-act="discard-req" data-id="${q.id}">Verwerfen</button><button type="button" class="button" data-act="send-now" data-id="${q.id}">Senden</button></div>`
+  if (q && q.delivery === 'resume') queue = `<div class="queue-bar"><span class="w-plain">Session beendet</span><span class="grow"><span class="mono">${q.id}</span></span>${s.canResume ? `<button type="button" class="button" data-act="resume-send" data-id="${q.id}">Fortsetzen und senden</button>` : `<button type="button" class="button" data-act="new-session">Neue Session …</button>`}</div>`
+  const chips = p && p.session === s.id ? S.checked : []
+  const read = s.profile === 'read'
+  const tooMany = chips.length > 10
+  const canSend = s.status !== 'ended' && (chips.length ? !read && !tooMany : s.status === 'free' && (s.draft || '').trim())
+  const opts = `<span class="opts">${esc(s.model)} · <span class="${read && chips.length ? 'w-missing' : ''}">${PROFILE[s.profile]}</span></span>`
+  return `<div class="chat"><div class="history" role="log" aria-live="polite" aria-label="Verlauf">${items}</div>
+    <div class="composer">${queue}
+      <div class="input-box">${chips.length ? `<div class="msg-chips">${chips.map((id) => `<span class="context-chip"><span class="t">Rückmeldung ${pad(note(id).no)}</span><button type="button" class="icon-button" data-uncheck="${id}" aria-label="Rückmeldung ${pad(note(id).no)} entfernen">${icon('close')}</button></span>`).join('')}${tooMany ? '<span class="w-missing">Höchstens 10</span>' : ''}</div>` : ''}
+        <textarea id="chat-input" rows="2" aria-label="Nachricht" placeholder="${chips.length ? 'Anweisung' : 'Nachricht'}" ${s.status === 'ended' ? 'disabled' : ''}>${esc(s.draft || '')}</textarea>
+        <div class="composer-row">${opts}${s.status === 'running' ? '<button type="button" class="button" data-act="interrupt">Unterbrechen</button>' : ''}<button type="button" class="button primary" data-act="chat-send" ${canSend ? '' : 'disabled'}>${chips.length && s.status !== 'free' ? 'Einreihen' : 'Senden'}</button></div></div></div></div>`
+}
+
+/* ---------- Darstellung: Studio ---------- */
+function renderWorkspace() {
+  const ws = $('#workspace')
+  if (!S.tabs.length) {
+    ws.innerHTML = `<div class="studio"><div class="tabbar" role="tablist" aria-label="Tabs"><button type="button" class="icon-button new-tab" data-act="new-tab" aria-label="Neuer Tab">${icon('plus')}</button></div><div class="stage-state"><div class="state-card"><h2>Kein Tab offen</h2><div class="row-buttons"><button type="button" class="button primary" data-act="focus-studio-tab">Prototyp öffnen</button><button type="button" class="button" data-act="create-proto">Prototyp erstellen …</button></div></div></div></div>`
+    return
+  }
+  const t = tab()
+  const p = proto(t.proto)
+  const [oLabel, oClass] = originOf(t)
+  const tabsHtml = S.tabs.map((x) => {
+    const xp = proto(x.proto)
+    const label = x.external ? 'Beispiel-Domain' : xp.name
+    return `<div class="btab" role="tab" aria-selected="${x.id === S.active}" tabindex="${x.id === S.active ? 0 : -1}" data-tab="${x.id}" title="${esc(label)}"><span class="label">${esc(label)}</span>${x.kind === 'check' ? '<span class="kind">Prüftab</span>' : ''}<button type="button" class="icon-button" data-close-tab="${x.id}" aria-label="Tab schließen">${icon('close')}</button></div>`
+  }).join('')
+  const visible = visibleNotes()
+  const openCount = S.notes.filter((n) => t && n.proto === t.proto && n.review !== 'done').length
+  const vpOpts = ['fit', 'desktop', 'tablet', 'mobile', 'custom'].map((v) => `<option value="${v}" ${t.vp === v ? 'selected' : ''}>${VP_LABEL[v]}${PAGE[v] ? ' · ' + PAGE[v][0] + ' × ' + PAGE[v][1] : v === 'custom' ? ' …' : ''}</option>`).join('')
+  const selecting = S.mode !== 'browse'
+  let ctx = ''
+  if (S.mode === 'elements') ctx = S.sel.length ? `<span class="what">${esc(S.sel.map(targetName).join(', '))}</span><span>${S.sel.length} gewählt</span>` : '<span class="what" style="color:var(--muted)">Kein Ziel</span>'
+  if (S.mode === 'area') ctx = S.area ? `<span class="what">Bereich ${S.area.w} × ${S.area.h}</span>` : '<span class="what" style="color:var(--muted)">Kein Bereich</span>'
+  const blocked = stageBlock(t, p)
+  const merged = isMerged()
+  const g = S.grant
+  const checkBar = t.kind === 'check' && g ? `<div class="check-bar">${g.state === 'active' ? `<span class="w-strong">Prüftab aktiv</span><span>${g.scope === 'observe' ? 'Nur beobachten' : 'Lesen und testen'}</span><span>${esc(session(g.session).title)}</span><span>${g.minutes} min</span><span class="grow"></span><button type="button" class="button" data-act="take-control">Steuerung übernehmen</button><button type="button" class="button danger" data-act="revoke">Widerrufen</button>` : `<span class="w-plain">Zugriff beendet</span><span>${esc(g.reason)}</span>`}</div>` : ''
+  ws.innerHTML = `<div class="studio">
+    <div class="tabbar" role="tablist" aria-label="Tabs">${tabsHtml}<button type="button" class="icon-button new-tab" data-act="new-tab" aria-label="Neuer Tab">${icon('plus')}</button></div>
+    <div class="navbar">
+      <button type="button" class="icon-button" data-act="back" aria-label="Zurück" ${t.back.length ? '' : 'disabled'}>${icon('back')}</button>
+      <button type="button" class="icon-button" data-act="fwd" aria-label="Vorwärts" ${t.fwd.length ? '' : 'disabled'}>${icon('fwd')}</button>
+      <button type="button" class="icon-button" data-act="${t.loading ? 'stop' : 'reload'}" aria-label="${t.loading ? 'Stopp' : 'Neu laden'}">${icon(t.loading ? 'close' : 'reload')}</button>
+      <form class="address" id="address-form"><span class="origin ${oClass}">${oLabel}</span><input id="address" value="${esc(addressOf(t))}" aria-label="Adresse" spellcheck="false" autocomplete="off"></form>
+      <label class="markers-toggle"><input type="checkbox" id="markers" ${S.markers ? 'checked' : ''}><span>Marker</span></label>
+      <select id="vp" aria-label="Viewport">${vpOpts}</select>
+      ${merged ? (S.rightOpen ? '' : `<button type="button" class="button col-toggle" data-act="show-notes-right">Rückmeldungen (${openCount})</button>`) : S.colOpen ? '' : `<button type="button" class="button col-toggle" data-act="toggle-col" aria-expanded="false">Rückmeldungen (${openCount})</button>`}
+    </div>
+    ${checkBar}
+    <div class="modebar">
+      <div class="modes" role="group" aria-label="Modus">${[['browse', 'Durchsuchen'], ['elements', 'Elemente markieren'], ['area', 'Bereich markieren']].map(([m, l]) => `<button type="button" aria-pressed="${S.mode === m}" data-mode="${m}">${l}</button>`).join('')}</div>
+      <div class="context-line" aria-live="polite">${ctx}</div>
+      ${S.mode === 'elements' ? `<button type="button" class="button" data-act="element-list">Elementliste …</button>` : ''}
+      ${S.mode === 'area' ? `<button type="button" class="button" data-act="area-numbers">Bereich eingeben …</button>` : ''}
+      ${selecting ? `<button type="button" class="button primary" data-act="add-comment" ${S.sel.length || S.area ? '' : 'disabled'}>Kommentar hinzufügen</button>` : ''}
+    </div>
+    <div class="studio-body ${S.colOpen && !merged ? '' : 'col-closed'}">
+      <div class="stage" id="stage"><div class="stage-inner" id="stage-inner">${blocked || `<div class="frame-wrap" id="frame-wrap"><div class="frame" id="frame">${pageHtml(t)}</div></div><div class="frame-meta" id="frame-meta"></div>`}<div class="overlay ${S.mode === 'area' && !blocked ? 'drawing' : ''} ${selecting ? 'selecting' : ''}" id="overlay"></div></div></div>
+      ${S.colOpen && !merged ? '<button type="button" class="scrim" data-act="toggle-col" aria-label="Spalte schließen"></button>' : ''}
+      ${merged ? '' : `<aside class="col" aria-label="Rückmeldungen">${renderColumn(t, visible)}</aside>`}
+    </div>
+  </div>`
+  layoutFrame()
+  updatePreview()
+}
+function stageBlock(t, p) {
+  if (S.crashed[t.id]) return `<div class="stage-state"><div class="state-card"><h2>Browser-Tab wurde beendet</h2><div class="row-buttons"><button type="button" class="button primary" data-act="reload">Neu laden</button><button type="button" class="button" data-close-tab="${t.id}">Tab schließen</button></div></div></div>`
+  if (t.external && S.httpsOff) return `<div class="stage-state"><div class="state-card"><h2>Adresse blockiert</h2><p class="addr">${esc(t.external)}</p><div class="row-buttons"><button type="button" class="button primary" data-act="focus-address">Adresse ändern</button></div></div></div>`
+  if (t.blocked) return `<div class="stage-state"><div class="state-card"><h2>Adresse blockiert</h2><p class="addr">${esc(t.blocked)}</p><div class="row-buttons"><button type="button" class="button primary" data-act="focus-address">Adresse ändern</button></div></div></div>`
+  if (p.kind === 'url' && S.devOff && !t.external) return `<div class="stage-state"><div class="state-card"><h2>Dev-Server nicht erreichbar</h2><p class="addr">${esc(addressOf(t))}</p><div class="row-buttons"><button type="button" class="button primary" data-act="reload">Erneut versuchen</button></div></div></div>`
+  return ''
+}
+/* Spalte „Rückmeldungen“ (Q11, N2, N6): ohne Reiter „Aufträge“; bei Platzmangel in der rechten Leiste. */
+function renderColumn(t, visible, inRight) {
+  const p = proto(t.proto); const s = session(p.session)
+  const openCount = S.notes.filter((n) => n.proto === t.proto && n.review !== 'done').length
+  const head = inRight ? '' : `<div class="col-head"><h2>Rückmeldungen (${openCount})</h2><button type="button" class="icon-button" data-act="toggle-col" aria-label="Spalte schließen">${icon('close')}</button></div>`
+  if (S.draft) return head + renderEditor(t)
+  if (S.detail) return head + renderNote(note(S.detail))
+  if (S.termPreview && s && s.kind === 'terminal') return head + renderTermPreview(t, s)
+  const rows = visible.map((n) => {
+    const [rw, rc] = REVIEW[n.review]; const [aw, ac] = noteAnchor(n)
+    const res = n.result ? (n.result.none ? ['Keine Agentennotiz', 'w-plain'] : [n.result.check, 'w-plain']) : null
+    return `<li class="note-row ${S.savedFlash === n.id ? 'saved-flash' : ''} ${S.detail === n.id ? 'current' : ''}" tabindex="0" data-note="${n.id}"><label class="check"><input type="checkbox" data-check="${n.id}" ${S.checked.includes(n.id) ? 'checked' : ''} aria-label="Rückmeldung ${pad(n.no)} wählen"></label><span class="no">${pad(n.no)}</span><p class="text">${esc(n.text)}</p>
+      <span class="meta"><span class="${rc}">${S.savedFlash === n.id ? 'Gespeichert' : rw}</span>${res && n.review === 'review' ? `<span class="${res[1]}">${res[0]}</span>` : ''}<span class="${ac}">${aw}</span><span>${VP_LABEL[n.vp]}</span>${n.rev > 1 ? `<span>r${n.rev}</span>` : ''}</span></li>`
+  }).join('')
+  const hiddenChecked = S.checked.filter((id) => !visible.some((n) => n.id === id)).length
+  const total = visible.length
+  const foot = !s ? '' : s.kind === 'terminal'
+    ? `<button type="button" class="button" data-act="write-request" ${S.checked.length ? '' : 'disabled'}>Auftrag erstellen …</button>`
+    : `<button type="button" class="button" data-act="write-request" ${S.checked.length ? '' : 'disabled'}>Zum Chat</button>`
+  return head + reqStrip(t) + `<div class="col-tools"><select id="f-scope" aria-label="Umfang"><option value="page" ${S.filter.scope === 'page' ? 'selected' : ''}>Diese Seite</option><option value="proto" ${S.filter.scope === 'proto' ? 'selected' : ''}>Ganzer Prototyp</option><option value="all" ${S.filter.scope === 'all' ? 'selected' : ''}>Alle Prototypen</option></select>
+    <select id="f-status" aria-label="Status"><option value="active" ${S.filter.status === 'active' ? 'selected' : ''}>Offen und zur Prüfung</option><option value="done" ${S.filter.status === 'done' ? 'selected' : ''}>Erledigt</option><option value="all" ${S.filter.status === 'all' ? 'selected' : ''}>Alle</option></select>
+    <input id="f-q" type="search" placeholder="Suchen" value="${esc(S.filter.q)}" aria-label="In Kommentaren suchen"></div>
+    <div class="col-count">${total} ${total === 1 ? 'Rückmeldung' : 'Rückmeldungen'}${hiddenChecked ? ` · ${hiddenChecked} gewählt, ausgeblendet` : ''}</div>
+    ${total ? `<ul class="note-list" id="note-list">${rows}</ul>` : `<div class="col-empty">${S.filter.q || S.filter.status !== 'active' ? 'Keine passenden Rückmeldungen' : 'Keine Rückmeldungen'}</div>`}
+    <div class="col-foot"><span class="count" aria-live="polite">${S.checked.length} gewählt</span>${foot}</div>`
+}
+/* Zustellung an eine Terminal-Session: Zeile über der Liste (Q10, N10). */
+function reqStrip(t) {
+  const r = S.requests.find((x) => x.proto === t.proto && session(x.session)?.kind === 'terminal')
+  if (!r) return ''
+  const [dw, dc] = DELIVERY[r.delivery]
+  let a = ''
+  if (r.delivery === 'waiting') a = `<button type="button" class="button" data-act="hold" data-id="${r.id}">Zurückhalten</button>`
+  if (r.delivery === 'held') a = `<button type="button" class="button" data-act="send-now" data-id="${r.id}">Senden</button>`
+  if (r.delivery === 'resume') a = `<button type="button" class="button" data-act="resume-send" data-id="${r.id}">Fortsetzen und senden</button>`
+  return `<div class="req-strip"><span class="mono">${r.id}</span><span class="${dc}">${dw}</span>${r.run ? `<span class="${RUN_WORD[r.run][1]}">${RUN_WORD[r.run][0]}</span>` : ''}<span class="grow"></span>${a}</div>`
+}
+/* N2: Bei einer Terminal-Session ersetzt diese Vorschau den Dialog „Auftrag erstellen“. */
+function renderTermPreview(t, s) {
+  const items = S.checked.map(note).filter(Boolean)
+  const p = proto(t.proto)
+  if (items.length > 10) return `<div class="detail"><div class="detail-head"><button type="button" class="icon-button" data-act="term-cancel" aria-label="Zurück zur Liste">${icon('back')}</button><h2>Auftrag</h2></div><div class="detail-body"><span class="wt-warning">Höchstens 10 Rückmeldungen je Auftrag (${items.length} gewählt)</span></div></div>`
+  return `<div class="detail"><div class="detail-head"><button type="button" class="icon-button" data-act="term-cancel" aria-label="Zurück zur Liste">${icon('back')}</button><h2>Auftrag ho-${pad(S.seq.req)}</h2></div>
+    <div class="detail-body"><dl class="dl"><dt>Session</dt><dd><span class="status-word ${STATUS_CLASS[s.status]}">${esc(s.title)} · ${STATUS_WORD[s.status]}</span></dd><dt>Datei</dt><dd class="mono">.minimap/studio/handoffs/ho-${pad(S.seq.req)}.md</dd></dl>
+    <label class="dfield"><span class="caption">Anweisung</span><textarea id="h-instr" rows="3">Überarbeite ${esc(p.name)} nach diesen Rückmeldungen.</textarea></label>
+    <p class="sub">Rückmeldungen (${items.length})</p><ul class="pkg">${items.map((n) => `<li><span class="mono">${pad(n.no)}</span><span>${esc(n.text)}</span></li>`).join('')}</ul>
+    <details><summary class="caption">Text der Datei</summary><pre class="preview-md" id="h-preview"></pre></details>
+    <div class="detail-actions end"><button type="button" class="button" data-act="term-cancel">Abbrechen</button><button type="button" class="button primary" data-act="term-send">${s.status === 'free' ? 'Senden' : s.status === 'ended' ? 'Anlegen' : 'Einreihen'}</button></div></div></div>`
+}
+function renderEditor(t) {
+  const d = S.draft
+  const target = d.area ? `Bereich ${d.area.w} × ${d.area.h} bei ${d.area.x}, ${d.area.y}` : d.targets.map(targetName).join(', ')
+  const n = d.editId ? note(d.editId) : null
+  return `<div class="detail"><div class="editor"><h2>${n ? `Rückmeldung ${pad(n.no)} bearbeiten` : 'Neue Rückmeldung'}</h2>
+    <dl class="dl"><dt>Route</dt><dd class="mono">${esc(d.route)}</dd><dt>Viewport</dt><dd>${VP_LABEL[d.vp]} · ${vpText(d.vp, t)}</dd><dt>Ziel</dt><dd>${esc(target || '–')}</dd></dl>
+    ${d.conflict ? `<div class="conflict" role="alert"><strong>Inzwischen geändert · r${d.conflict.rev}</strong><p class="comment">${esc(d.conflict.text)}</p><div class="row-buttons"><button type="button" class="button" data-act="load-foreign">Aktuellen Stand laden</button><button type="button" class="button primary" data-act="save-as-new">Als neue Rückmeldung speichern</button></div></div>` : ''}
+    <textarea id="draft-text" aria-label="Kommentar" maxlength="2100" placeholder="Kommentar">${esc(d.text)}</textarea>
+    ${d.error ? `<span class="field-error" role="alert">${esc(d.error)}</span>` : ''}
+    <span class="chars">${d.text.length} / 2.000</span>
+    ${d.area ? `<label class="inline"><input type="checkbox" id="draft-capture" ${d.capture ? 'checked' : ''}> Aufnahme speichern</label><div class="shot">Aufnahme ${d.area.w} × ${d.area.h}</div>` : ''}
+    <div class="row-buttons"><button type="button" class="button" data-act="cancel-draft">Verwerfen</button><button type="button" class="button ${d.conflict ? '' : 'primary'}" data-act="save-draft" ${d.conflict ? 'disabled' : ''}>Speichern</button></div></div></div>`
+}
+function renderNote(n) {
+  if (!n) return '<div class="col-empty">Rückmeldung gelöscht</div>'
+  const [rw, rc] = REVIEW[n.review]; const [aw, ac] = noteAnchor(n)
+  const sent = S.requests.filter((r) => r.items.some((i) => i.id === n.id))
+  const targets = n.area ? '' : `<p class="sub">Ziele</p><ul class="targets">${n.targets.map((id) => { const st = anchorOf(n, id); const w = { ok: ['gefunden', 'w-ok'], ambig: ['mehrdeutig', 'w-ambig'], missing: ['fehlt', 'w-missing'] }[st]; return `<li><span>${esc((TARGET_INFO[id] || ['Element'])[0])} „${esc(targetName(id))}“</span><span class="${w[1]}">${w[0]}</span></li>` }).join('')}</ul>`
+  const ambigIds = n.area ? [] : n.targets.filter((id) => anchorOf(n, id) === 'ambig')
+  const cands = ambigIds.length ? `<p class="sub">Kandidaten für „Alle Status“</p><ul class="cands"><li><button type="button" data-cand="status-filter" data-note-id="${n.id}"><span>Auswahl „Alle Status“ · nach der Suche</span><span class="w-ok">passt am besten</span></button></li><li><button type="button" data-cand="region-filter" data-note-id="${n.id}"><span>Auswahl „Alle Status“ · Region</span><span class="w-ok">möglich</span></button></li></ul>` : ''
+  const canReanchor = !n.area && noteAnchor(n)[0] !== 'Ziel gefunden'
+  const res = n.result
+  const ev = res ? S.evidence.filter((e) => e.req === res.req) : []
+  /* N3, N4: Agentennotiz an der Rückmeldung, Prüfung als Wort. */
+  const result = !res ? '' : res.none ? `<div class="result"><span class="who">Agentennotiz · ${res.req}</span><span class="w-plain">Keine Agentennotiz</span></div>`
+    : `<div class="result"><span class="who">Agentennotiz · ${res.req}</span><span>${esc(res.change)}</span><span class="mono">${esc(res.files)}</span>${res.open ? `<span>Offen: ${esc(res.open)}</span>` : ''}<span class="w-strong">${esc(res.check)}</span></div>${ev.map((e) => `<div class="req-card"><div class="line"><span class="mono">${e.id}</span><span>${esc(e.origin)}</span><span>${e.vp}</span><span>${e.at}</span></div><div>${esc(e.what)}</div><div class="shot">Aufnahme ${e.vp}</div></div>`).join('')}`
+  return `<div class="detail"><div class="detail-head"><button type="button" class="icon-button" data-act="close-detail" aria-label="Zurück zur Liste">${icon('back')}</button><h2>Rückmeldung ${pad(n.no)}</h2><span class="rev">r${n.rev}</span><button type="button" class="icon-button" data-note-menu="${n.id}" aria-label="Weitere Aktionen">${icon('more')}</button></div>
+    <div class="detail-body"><dl class="dl"><dt>Review</dt><dd class="${rc}">${rw}</dd><dt>Ziel</dt><dd class="${ac}">${aw}</dd><dt>Route</dt><dd class="mono">${esc(n.route)}</dd><dt>Viewport</dt><dd>${VP_LABEL[n.vp]} · ${vpText(n.vp)}</dd>${sent.length ? `<dt>Auftrag</dt><dd>${sent.map((r) => `<span class="mono">${r.id}</span>`).join(', ')}</dd>` : ''}</dl>
+    <p class="comment">${esc(n.text)}</p>${result}${targets}${cands}${n.area || n.capture ? `<div class="shot">Aufnahme ${n.area ? n.area.w + ' × ' + n.area.h : vpText(n.vp)} · ${VP_LABEL[n.vp]}</div>` : ''}
+    <div class="detail-actions">${!n.area && noteAnchor(n)[0] !== 'Ziel fehlt' ? `<button type="button" class="button" data-act="goto-target" data-id="${n.id}">Zum Ziel</button>` : ''}${n.area && tab() && tab().vp !== n.vp ? `<button type="button" class="button" data-act="capture-size" data-id="${n.id}">Aufnahmegröße anzeigen</button>` : ''}${canReanchor ? `<button type="button" class="button" data-act="reanchor" data-id="${n.id}">Neu zuordnen</button>` : ''}<button type="button" class="button" data-act="edit-note" data-id="${n.id}">Bearbeiten</button>
+    ${n.review === 'done' ? `<button type="button" class="button" data-act="reopen" data-id="${n.id}">Wieder öffnen</button>` : `<button type="button" class="button" data-act="resolve" data-id="${n.id}">Erledigen</button>`}</div></div></div>`
+}
+
+/* Rahmen skalieren und Overlay zeichnen */
+function layoutFrame() {
+  const t = tab(); const wrap = $('#frame-wrap'); const frame = $('#frame'); const stage = $('#stage')
+  if (!t || !wrap) { drawOverlay(); return }
+  const availW = stage.clientWidth - 32, availH = stage.clientHeight - 56
+  let size = vpSize(t), scale = 1
+  if (!size) size = [Math.max(320, availW), Math.max(320, availH)]
+  else scale = Math.min(1, availW / size[0])
+  t.scale = scale
+  frame.style.width = size[0] + 'px'; frame.style.height = size[1] + 'px'; frame.style.transform = `scale(${scale})`
+  wrap.style.width = size[0] * scale + 'px'; wrap.style.height = size[1] * scale + 'px'
+  $('#frame-meta').textContent = `${size[0]} × ${size[1]}` + (scale < 1 ? ` · ${Math.round(scale * 100)} %` : '') + (t.vp === 'fit' ? ' · angepasst' : '')
+  drawOverlay()
+}
+function rectIn(el, base) {
+  const r = el.getBoundingClientRect(), b = base.getBoundingClientRect()
+  return { left: r.left - b.left, top: r.top - b.top, width: r.width, height: r.height }
+}
+function drawOverlay() {
+  const ov = $('#overlay'); const inner = $('#stage-inner'); const frame = $('#frame'); const t = tab()
+  if (!ov || !inner) return
+  let html = ''
+  const box = (el, cls, extra = '') => { const r = rectIn(el, inner); return `<div class="${cls}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px">${extra}</div>` }
+  if (frame && t) {
+    if (S.markers && !S.draft) {
+      const groups = {}
+      S.notes.filter((n) => n.proto === t.proto && n.route === t.route && n.review !== 'done').forEach((n) => {
+        if (n.area) {
+          if (n.vp !== t.vp) return
+          const fr = rectIn(frame, inner), s = t.scale || 1
+          html += `<div class="area-rect saved" style="left:${fr.left + n.area.x * s}px;top:${fr.top + n.area.y * s}px;width:${n.area.w * s}px;height:${n.area.h * s}px"></div><button type="button" class="marker ${n.review === 'review' ? 'review' : ''}" style="left:${fr.left + n.area.x * s - 10}px;top:${fr.top + n.area.y * s - 10}px" data-marker="${n.id}" aria-label="Rückmeldung ${pad(n.no)}">${pad(n.no)}</button>`
+          return
+        }
+        const id = n.targets.find((x) => anchorOf(n, x) === 'ok')
+        if (!id || !frame.querySelector(`[data-t="${id}"]`)) return
+        ;(groups[id] = groups[id] || []).push(n)
+      })
+      /* Mehrere Rückmeldungen am selben Ziel: ein Marker mit der ersten Nummer und „+n“. */
+      Object.entries(groups).forEach(([id, list]) => {
+        const r = rectIn(frame.querySelector(`[data-t="${id}"]`), inner)
+        const n = list[0]
+        const fr = rectIn(frame, inner)
+        const left = Math.min(r.left + r.width - 6, fr.left + frame.getBoundingClientRect().width - (list.length > 1 ? 40 : 22))
+        html += `<button type="button" class="marker ${list.some((x) => x.review === 'review') ? 'review' : ''}" style="left:${left}px;top:${r.top - 10}px" data-marker="${n.id}" aria-label="Rückmeldung ${pad(n.no)}${list.length > 1 ? ' und ' + (list.length - 1) + ' weitere' : ''}">${pad(n.no)}${list.length > 1 ? ' +' + (list.length - 1) : ''}</button>`
+      })
+    }
+    if (S.mode === 'elements') {
+      if (S.hover && !S.sel.includes(S.hover)) { const el = frame.querySelector(`[data-t="${S.hover}"]`); if (el) html += box(el, 'pick-hover') }
+      S.sel.forEach((id, i) => { const el = frame.querySelector(`[data-t="${id}"]`); if (el) html += box(el, 'pick-box', `<span class="pick-no">${i + 1}</span>`) })
+    }
+    if (S.area && S.mode === 'area') {
+      const fr = rectIn(frame, inner), s = t.scale || 1
+      html += `<div class="area-rect" style="left:${fr.left + S.area.x * s}px;top:${fr.top + S.area.y * s}px;width:${S.area.w * s}px;height:${S.area.h * s}px"><span class="area-size">${S.area.w} × ${S.area.h}</span></div>`
+    }
+  }
+  ov.innerHTML = html
+}
+
+/* ---------- Statusleiste, Log, Gesamt ---------- */
+function renderStatus() {
+  const p = activeProto()
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}feature/new-areas-codebase-quality-session-templates</span><span class="spacer"></span>${p ? `<span>${esc(p.name)}</span><span>${REVS[S.revision]}</span>` : ''}`
+}
+function renderLog() {
+  $('#write-log').innerHTML = S.log.slice(0, 30).map((l) => `<li><div class="file">${esc(l.file)}</div><pre>${esc(l.text)}</pre></li>`).join('') || '<li><div class="file">Noch nichts</div></li>'
+}
+let lastMerged = null
+function render() { lastMerged = isMerged(); renderSidebar(); renderWorkspace(); renderRight(); renderStatus(); renderLog(); renderProtoButtons() }
+function renderProtoButtons() {
+  $('#rev-buttons').innerHTML = Object.entries(REVS).map(([k, l]) => `<button type="button" class="button" data-rev="${k}" aria-pressed="${S.revision === k}">${l}</button>`).join('')
+  $('#opt-devoff').checked = S.devOff; $('#opt-https').checked = S.httpsOff; $('#opt-pane').checked = S.sessionInPane; $('#opt-stress').checked = S.stress
+  const ap = activeProto(); const as = ap && session(ap.session); $('#opt-read').checked = !!(as && as.profile === 'read'); $('#opt-pref').checked = S.preferAgent
+}
+
+/* ---------- Dialoge ---------- */
+function openDialog(kind, data = {}) {
+  const dlg = $('#dialog')
+  const head = (title, sub) => `<div class="dialog-heading"><div class="heading-text"><h1>${title}</h1>${sub ? `<p class="subtitle">${sub}</p>` : ''}</div><button type="button" class="button quiet close" data-dlg="close" aria-label="Schließen">${icon('close')}</button></div>`
+  let html = ''
+  dlg.className = 'modal-dialog simple-dialog dlg'
+  if (kind === 'discard') {
+    html = head('Entwurf verwerfen?') + `<div class="actions"><button type="button" class="button" data-dlg="discard">Verwerfen</button><button type="button" class="button primary" data-dlg="close">Weiter bearbeiten</button></div>`
+  } else if (kind === 'assign') {
+    const p = data.proto || activeProto()
+    const pre = 's-click'
+    html = head('Session zuordnen', esc(p.name)) + `<div class="fields"><ul class="choice-list">${S.sessions.map((s) => `<li><label><input type="radio" name="as" value="${s.id}" ${s.id === pre ? 'checked' : ''}><span class="grow">${esc(s.title)}</span><span class="role">${s.kind === 'agent' ? esc(s.provider) : 'Terminal'}</span><span class="status-word ${STATUS_CLASS[s.status]}">${STATUS_WORD[s.status]}</span></label></li>`).join('')}</ul></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="assign" data-proto="${p.id}">Zuordnen</button></div>`
+  } else if (kind === 'new-session') {
+    const p = data.create ? null : activeProto()
+    const prompt = p ? `Arbeite am Prototyp ${p.name} (${p.src}).` : 'Baue einen Clickdummy für … unter .scratch/<bereich>/prototype/<thema>/clickdummy.html.'
+    dlg.className = 'modal-dialog simple-dialog dlg new-session-dialog'
+    html = head('Neue Session', p ? esc(p.name) : 'Prototyp erstellen') + `<div class="fields">
+      <div class="pair"><label class="dfield"><span class="caption">Art</span><select id="ns-kind"><option value="agent" ${S.preferAgent ? 'selected' : ''}>Agenten-Session</option><option value="terminal" ${S.preferAgent ? '' : 'selected'}>Terminal-Session</option></select></label><label class="dfield"><span class="caption">Anbieter</span><select id="ns-provider" ${S.preferAgent ? '' : 'disabled'}><option>Codex</option><option>Antigravity</option></select></label></div>
+      <label class="dfield"><span class="caption">Startordner</span><input type="text" readonly value="C:\\Projects\\Minimap"></label>
+      <label class="dfield"><span class="caption">Vorlage</span><select id="ns-template"><option>Keine</option><option ${p ? '' : 'selected'}>Clickdummy</option></select></label>
+      ${p ? '' : `<label class="dfield"><span class="caption">Name des Prototyps</span><input type="text" id="ns-name" value="Kundenportal Detail"></label>`}
+      <label class="dfield"><span class="caption">Startauftrag</span><textarea id="ns-prompt" rows="4">${esc(prompt)}</textarea></label></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="start" data-create="${data.create ? 1 : ''}">Starten</button></div>`
+  } else if (kind === 'dev-url') {
+    html = head('Dev-URL hinzufügen') + `<div class="fields"><label class="dfield"><span class="caption">Name</span><input type="text" id="du-name" value="Kundenportal (Vite)" maxlength="80"></label>
+      <label class="dfield"><span class="caption">Adresse</span><input type="text" id="du-url" class="mono" value="http://localhost:5174/kunden"></label><span class="mode-note" id="du-origin"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="save-url">Speichern und öffnen</button></div>`
+  } else if (kind === 'element-list') {
+    const frame = $('#frame')
+    const els = frame ? [...frame.querySelectorAll('[data-t]')] : []
+    html = head('Elemente', `${els.length} auf dieser Seite`) + `<div class="fields"><ul class="choice-list" id="el-list">${els.map((el) => { const id = el.dataset.t; return `<li><label><input type="checkbox" data-el="${id}" ${S.sel.includes(id) ? 'checked' : ''}><span class="grow">${esc(targetName(id))}</span><span class="role">${esc((TARGET_INFO[id] || ['Element'])[0])}</span></label></li>` }).join('')}</ul></div>
+      <div class="actions"><span class="mode-note left" id="el-count">${S.sel.length} gewählt</span><button type="button" class="button" data-dlg="close">Fertig</button><button type="button" class="button primary" data-dlg="el-comment">Kommentar hinzufügen</button></div>`
+  } else if (kind === 'area-numbers') {
+    const a = S.area || { x: 16, y: 118, w: 358, h: 90 }
+    html = head('Bereich eingeben', 'CSS-Pixel') + `<div class="fields"><div class="numbers">${['x', 'y', 'w', 'h'].map((k) => `<label class="dfield"><span class="caption">${{ x: 'x', y: 'y', w: 'Breite', h: 'Höhe' }[k]}</span><input type="text" inputmode="numeric" id="an-${k}" value="${a[k]}"></label>`).join('')}</div><span class="wt-warning" id="an-err"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="area-ok">Übernehmen</button></div>`
+  } else if (kind === 'custom-vp') {
+    const t = tab()
+    html = head('Eigene Größe', 'CSS-Pixel') + `<div class="fields"><div class="pair"><label class="dfield"><span class="caption">Breite (320–1920)</span><input type="text" id="cv-w" value="${t.cw}"></label><label class="dfield"><span class="caption">Höhe (320–1440)</span><input type="text" id="cv-h" value="${t.ch}"></label></div><span class="wt-warning" id="cv-err"></span></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="cv-ok">Übernehmen</button></div>`
+  } else if (kind === 'grant') {
+    const r = req(data.id); const s = session(r.session)
+    html = head('Prüftab freigeben') + `<div class="question-dialog"><dl class="facts-list"><dt>Session</dt><dd>${esc(s.title)}</dd><dt>Prototyp</dt><dd>${esc(proto(r.proto).name)}</dd><dt>Quelle</dt><dd class="mono">${esc(proto(r.proto).src)}</dd><dt>Dauer</dt><dd>15 Minuten</dd><dt>Speicher</dt><dd>frisch, ohne Anmeldungen</dd></dl></div>
+      <div class="fields"><div class="radio-cards"><label><input type="radio" name="scope" value="observe" checked><span>Nur beobachten</span></label><label><input type="radio" name="scope" value="test"><span>Lesen und testen</span></label></div></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button primary" data-dlg="grant-ok" data-id="${r.id}">Freigeben</button></div>`
+  } else if (kind === 'delete') {
+    const n = note(data.id); const sent = S.requests.filter((r) => r.items.some((i) => i.id === n.id))
+    html = head(`Rückmeldung ${pad(n.no)} löschen?`) + `<div class="question-dialog"><dl class="facts-list"><dt>Datei</dt><dd class="mono">.minimap/studio/notes/${n.id}.md</dd>${sent.length ? `<dt>Bleibt in</dt><dd class="mono">${sent.map((r) => r.id).join(', ')}</dd>` : ''}</dl></div>
+      <div class="actions"><button type="button" class="button" data-dlg="close">Abbrechen</button><button type="button" class="button danger" data-dlg="delete-ok" data-id="${n.id}">Löschen</button></div>`
+  }
+  dlg.innerHTML = html
+  dlg._data = data; dlg._kind = kind
+  if (!dlg.open) dlg.showModal()
+  if (kind === 'dev-url') updateOrigin()
+  const first = dlg.querySelector('textarea, input:not([readonly]):not([type=radio]):not([type=checkbox])') || dlg.querySelector('.button.primary')
+  first?.focus()
+}
+function closeDialog() { const d = $('#dialog'); if (d.open) d.close() }
+function updatePreview() {
+  const el = $('#h-preview'); if (!el) return
+  const p = activeProto()
+  const items = S.checked.map(note).filter(Boolean)
+  const fake = { id: 'ho-' + pad(S.seq.req), proto: p.id, instruction: $('#h-instr').value, items: items.map((n) => ({ id: n.id, rev: n.rev, text: n.text })), shots: items.filter((n) => n.capture).map((n) => 'art-' + n.id) }
+  el.textContent = requestMarkdown(fake)
+}
+function updateOrigin() {
+  const v = $('#du-url').value.trim(); const out = $('#du-origin')
+  try {
+    const u = new URL(v)
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+    out.className = local ? 'mode-note' : 'wt-warning'
+    out.textContent = local ? `Herkunft ${u.origin}` : 'Nur lokale Adressen (localhost, 127.0.0.1, [::1])'
+    return local ? u : null
+  } catch { out.className = 'wt-warning'; out.textContent = 'Keine gültige Adresse'; return null }
+}
+
+/* ---------- Kontextmenü ---------- */
+function openMenu(x, y, items) {
+  $('#menu-root').innerHTML = `<div class="context-menu" role="menu" style="left:${Math.min(x, innerWidth - 230)}px;top:${Math.min(y, innerHeight - items.length * 30 - 20)}px">${items.map((it) => it === '-' ? '<div class="separator"></div>' : `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" data-menu="${it.act}" data-id="${it.id || ''}">${esc(it.label)}</button>`).join('')}</div>`
+  $('#menu-root [role=menuitem]')?.focus()
+}
+function closeMenu() { $('#menu-root').innerHTML = '' }
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click', (e) => {
+  const tEl = e.target
+  if (!tEl.closest('.context-menu') && !tEl.closest('#proto-plus') && !tEl.closest('[data-note-menu]')) closeMenu()
+  const m = tEl.closest('[data-menu]')
+  if (m) { menuAction(m.dataset.menu, m.dataset.id); closeMenu(); return }
+  const d = tEl.closest('[data-dlg]')
+  if (d) { dialogAction(d.dataset.dlg, d); return }
+  const lt = tEl.closest('[data-left-tab]'); if (lt) { S.leftTab = lt.dataset.leftTab; render(); return }
+  const op = tEl.closest('[data-open-proto]'); if (op) { openTab(op.dataset.openProto); return }
+  const un = tEl.closest('[data-unset]'); if (un) { registerUnset(+un.dataset.unset); return }
+  const ct = tEl.closest('[data-close-tab]'); if (ct) { e.stopPropagation(); closeTab(ct.dataset.closeTab); return }
+  const tb = tEl.closest('[data-tab]'); if (tb) { activate(tb.dataset.tab); return }
+  const md = tEl.closest('[data-mode]'); if (md) { setMode(md.dataset.mode); return }
+  const rTab = tEl.closest('[data-right-tab]'); if (rTab) { S.rightTab = rTab.dataset.rightTab; render(); return }
+  const un2 = tEl.closest('[data-uncheck]'); if (un2) { S.checked = S.checked.filter((x) => x !== un2.dataset.uncheck); render(); $('#chat-input')?.focus(); return }
+  const sn = tEl.closest('[data-show-note]'); if (sn) { showNote(sn.dataset.showNote); return }
+  if (tEl.closest('[data-check]') || tEl.closest('.check')) { return }
+  const nr = tEl.closest('[data-note]'); if (nr) { S.detail = nr.dataset.note; render(); return }
+  const mk = tEl.closest('[data-marker]'); if (mk) { showNote(mk.dataset.marker); return }
+  const cd = tEl.closest('[data-cand]'); if (cd) { confirmCandidate(cd.dataset.noteId, cd.dataset.cand); return }
+  const nm = tEl.closest('[data-note-menu]'); if (nm) { const r = nm.getBoundingClientRect(); openMenu(r.left - 150, r.bottom + 4, [{ act: 'export', label: 'Pfad kopieren', id: nm.dataset.noteMenu }, '-', { act: 'delete', label: 'Löschen …', id: nm.dataset.noteMenu, danger: true }]); return }
+  const rv = tEl.closest('[data-rev]'); if (rv) { S.revision = rv.dataset.rev; render(); return }
+  const ev = tEl.closest('[data-ev]'); if (ev) { protoEvent(ev.dataset.ev); return }
+  const sc = tEl.closest('[data-scenario]'); if (sc) { scenario(sc.dataset.scenario); return }
+  const sh = tEl.closest('[data-show-session]'); if (sh) { return }
+  const fl = tEl.closest('[data-file]'); if (fl) { const r = fl.getBoundingClientRect(); openMenu(r.left + 40, r.bottom, [{ act: 'open-file', label: 'Im Studio öffnen', id: fl.dataset.file }, { act: 'noop', label: 'In der Vorschau öffnen' }]); return }
+  if (tEl.closest('#proto-plus')) { const r = tEl.closest('#proto-plus').getBoundingClientRect(); openMenu(r.left, r.bottom + 4, [{ act: 'dev-url', label: 'Dev-URL hinzufügen …' }, { act: 'create-proto', label: 'Prototyp erstellen …' }]); return }
+  const a = tEl.closest('[data-act]'); if (a) { act(a.dataset.act, a) }
+  // Gastseite im Durchsuchen-Modus
+  if (S.mode === 'browse') {
+    const go = tEl.closest('#frame [data-go]'); if (go) { navigate(go.dataset.go); return }
+  }
+}, false)
+
+/* Markieren: Klicks der Seite abfangen, bevor sie Seitenaktionen auslösen (AN-01–03). */
+document.addEventListener('click', (e) => {
+  if (S.mode !== 'elements') return
+  const frame = $('#frame'); if (!frame || !frame.contains(e.target)) return
+  e.preventDefault(); e.stopPropagation()
+  const el = e.target.closest('[data-t]'); if (!el) return
+  const id = el.dataset.t
+  if (S.sel.includes(id)) S.sel = S.sel.filter((x) => x !== id)
+  else if (S.sel.length >= 8) return
+  else S.sel.push(id)
+  if (S.draft && S.draft.reanchor) S.draft.targets = [...S.sel]
+  renderWorkspace()
+}, true)
+document.addEventListener('mouseover', (e) => {
+  if (S.mode !== 'elements') return
+  const el = e.target.closest && e.target.closest('#frame [data-t]')
+  const id = el ? el.dataset.t : null
+  if (id !== S.hover) { S.hover = id; drawOverlay() }
+})
+document.addEventListener('pointerdown', (e) => {
+  const ov = e.target.closest && e.target.closest('#overlay.drawing'); if (!ov) return
+  const fr = $('#frame').getBoundingClientRect(), s = tab().scale || 1
+  S.drawStart = { x: (e.clientX - fr.left) / s, y: (e.clientY - fr.top) / s }
+  ov.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove', (e) => {
+  if (!S.drawStart) return
+  const fr = $('#frame').getBoundingClientRect(), s = tab().scale || 1
+  const x = (e.clientX - fr.left) / s, y = (e.clientY - fr.top) / s
+  S.area = { x: Math.round(Math.max(0, Math.min(x, S.drawStart.x))), y: Math.round(Math.max(0, Math.min(y, S.drawStart.y))), w: Math.round(Math.abs(x - S.drawStart.x)), h: Math.round(Math.abs(y - S.drawStart.y)) }
+  drawOverlay()
+})
+document.addEventListener('pointerup', () => {
+  if (!S.drawStart) return
+  S.drawStart = null
+  if (S.area && (S.area.w < 8 || S.area.h < 8)) S.area = null
+  renderWorkspace()
+})
+document.addEventListener('change', (e) => {
+  const tEl = e.target
+  if (tEl.id === 'vp') { const t = tab(); if (tEl.value === 'custom') { openDialog('custom-vp'); tEl.value = t.vp; return } t.vp = tEl.value; resetSelection(); render(); return }
+  if (tEl.id === 'markers') { S.markers = tEl.checked; drawOverlay(); return }
+  if (tEl.id === 'f-scope') { S.filter.scope = tEl.value; render(); return }
+  if (tEl.id === 'f-status') { S.filter.status = tEl.value; render(); return }
+  if (tEl.dataset.check) { const id = tEl.dataset.check; S.checked = tEl.checked ? [...S.checked, id] : S.checked.filter((x) => x !== id); prefillDraft(); render(); const f = document.querySelector(`[data-check="${id}"]`); f?.focus(); return }
+  if (tEl.dataset.el) { const id = tEl.dataset.el; S.sel = tEl.checked ? (S.sel.length < 8 ? [...S.sel, id] : S.sel) : S.sel.filter((x) => x !== id); tEl.checked = S.sel.includes(id); $('#el-count').textContent = `${S.sel.length} gewählt`; renderWorkspace(); return }
+  if (tEl.id === 'draft-capture') { S.draft.capture = tEl.checked; return }
+  if (tEl.id === 'opt-devoff') { S.devOff = tEl.checked; render(); return }
+  if (tEl.id === 'opt-https') { S.httpsOff = tEl.checked; render(); return }
+  if (tEl.id === 'opt-pane') { S.sessionInPane = tEl.checked; render(); return }
+  if (tEl.id === 'opt-stress') { applyStress(tEl.checked); return }
+  if (tEl.id === 'opt-read') { const p = activeProto(); const s = p && session(p.session); if (s && s.kind === 'agent') s.profile = tEl.checked ? 'read' : 'approve'; render(); return }
+  if (tEl.id === 'opt-pref') { S.preferAgent = tEl.checked; return }
+  if (tEl.id === 'ns-kind') { $('#ns-provider').disabled = tEl.value !== 'agent'; return }
+})
+document.addEventListener('input', (e) => {
+  const tEl = e.target
+  if (tEl.id === 'draft-text') { S.draft.text = tEl.value; S.draft.error = null; const c = tEl.closest('.editor').querySelector('.chars'); if (c) c.textContent = `${tEl.value.length} / 2.000`; return }
+  if (tEl.id === 'f-q') { S.filter.q = tEl.value; const pos = tEl.selectionStart; render(); const f = $('#f-q'); f.focus(); f.setSelectionRange(pos, pos); return }
+  if (tEl.id === 'h-instr') { updatePreview(); return }
+  if (tEl.id === 'chat-input') { const p = activeProto(); const s = p && session(p.session); if (!s) return; s.draft = tEl.value; const b = $('[data-act="chat-send"]'); if (b && !S.checked.length) b.disabled = !(s.status === 'free' && tEl.value.trim()); return }
+  if (tEl.id === 'du-url') { updateOrigin(); return }
+})
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'address-form') return
+  e.preventDefault()
+  const v = $('#address').value.trim(); const t = tab()
+  if (!guard(() => {})) return
+  t.blocked = null
+  if (/^https:\/\//.test(v)) { t.back.push(t.route); t.external = v; resetSelection(); render(); return }
+  if (/^http:\/\/(localhost|127\.0\.0\.1)/.test(v)) { const p = proto(t.proto); if (p.kind === 'url' && v.startsWith(p.src)) { t.external = null; navigate(v.slice(p.src.length) || '/kunden') } else { openDialog('dev-url') } return }
+  if (v.includes('#/')) { t.external = null; navigate(v.slice(v.indexOf('#') + 1)); return }
+  if (/^(http:|file:|javascript:|data:)/.test(v)) { t.blocked = v; render(); return }
+  $('#address').value = addressOf(t)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'address' && e.key === 'Escape') { e.target.value = addressOf(tab()); return }
+  if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); const p = activeProto(); const s = p && session(p.session); if (s) sendChat(s); return }
+  if ($('#dialog').open) return
+  if (e.key === 'Escape' && $('#menu-root').innerHTML) { closeMenu(); return }
+  if (e.key === 'Escape' && S.mode !== 'browse' && !S.draft) {
+    if (S.sel.length || S.area) { S.sel = []; S.area = null; renderWorkspace() } else setMode('browse')
+    return
+  }
+  if (e.key === 'Enter' && S.mode !== 'browse' && !S.draft && (S.sel.length || S.area) && !e.target.closest('input, textarea, select, button')) { startDraft(); return }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.proto-item, .note-row')) { e.preventDefault(); e.target.click(); return }
+  if (e.target.matches('[role=tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    const list = [...e.target.parentElement.querySelectorAll('[role=tab]')]; let i = list.indexOf(e.target)
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length
+    list[i].focus(); return
+  }
+  if (e.target.matches('[role=tab]') && e.key === 'Enter') e.target.click()
+  if ((e.key === 'Enter' || e.key === 'F10' && e.shiftKey) && e.target.matches('.proto-item:not(.unset)')) { const r = e.target.getBoundingClientRect(); protoMenu(e.target.dataset.openProto, r.left + 20, r.bottom) }
+})
+document.addEventListener('contextmenu', (e) => {
+  const it = e.target.closest('[data-menu-proto]'); if (!it) return
+  e.preventDefault(); protoMenu(it.dataset.menuProto, e.clientX, e.clientY)
+})
+function protoMenu(id, x, y) {
+  openMenu(x, y, [{ act: 'open-proto', label: 'Öffnen', id }, { act: 'assign', label: 'Session wechseln …', id }, { act: 'new-session-for', label: 'Neue Session …', id }, '-', { act: 'remove-proto', label: 'Entfernen', id, danger: true }])
+}
+$('#dialog').addEventListener('close', () => { $('#dialog').innerHTML = '' })
+$('#dialog').addEventListener('cancel', (e) => { /* Esc schließt, Text im Entwurf bleibt */ })
+addEventListener('resize', () => { if (isMerged() !== lastMerged) render(); else layoutFrame() })
+document.addEventListener('scroll', (e) => { if (e.target.id === 'stage' || (e.target.closest && e.target.closest('#frame'))) drawOverlay() }, true)
+
+function act(a, el) {
+  const t = tab()
+  const id = el.dataset.id
+  switch (a) {
+    case 'back': if (t.back.length) { if (!guard(() => act('back', el))) return; t.fwd.push(t.route); if (t.external) t.external = null; else t.route = t.back.pop(); resetSelection(); render() } break
+    case 'fwd': if (t.fwd.length) { t.back.push(t.route); t.route = t.fwd.pop(); resetSelection(); render() } break
+    case 'reload': S.crashed[t.id] = false; t.loading = true; render(); setTimeout(() => { t.loading = false; render() }, 700); break
+    case 'stop': t.loading = false; render(); break
+    case 'toggle-col': S.colOpen = !S.colOpen; render(); break
+    case 'new-tab': S.leftOpen = true; S.leftTab = 'studio'; render(); $('.proto-item')?.focus(); break
+    case 'focus-studio-tab': S.leftOpen = true; S.leftTab = 'studio'; render(); $('.proto-item')?.focus(); break
+    case 'show-notes-right': S.rightOpen = true; S.rightTab = 'notes'; render(); break
+    case 'focus-address': $('#address')?.select(); break
+    case 'create-proto': openDialog('new-session', { create: true }); break
+    case 'add-comment': startDraft(); break
+    case 'element-list': openDialog('element-list'); break
+    case 'area-numbers': openDialog('area-numbers'); break
+    case 'save-draft': saveDraft(false); break
+    case 'save-as-new': saveDraft(true); break
+    case 'load-foreign': { const n = note(S.draft.editId); S.draft.text = n.foreign; n.text = n.foreign; n.rev += 1; n.foreign = null; S.draft.conflict = null; render() } break
+    case 'cancel-draft': S.draft = null; render(); break
+    case 'close-detail': S.detail = null; render(); break
+    case 'edit-note': editNote(id); break
+    case 'resolve': setReview(id, 'done'); break
+    case 'reopen': setReview(id, 'open'); break
+    case 'show-note': showNote(id); break
+    case 'goto-target': { const n = note(id); if (t.route !== n.route) navigate(n.route); S.mode = 'browse'; render(); const tg = n.targets.find((x) => anchorOf(n, x) === 'ok'); const elx = tg && $(`#frame [data-t="${tg}"]`); if (elx) { elx.scrollIntoView({ block: 'center' }); S.sel = [tg]; S.mode = 'elements'; renderWorkspace() } } break
+    case 'capture-size': { const n = note(id); t.vp = n.vp; render() } break
+    case 'reanchor': { const n = note(id); S.mode = 'elements'; S.sel = n.targets.filter((x) => anchorOf(n, x) === 'ok'); S.draft = { editId: id, baseRev: n.rev, text: n.text, capture: n.capture, targets: [...S.sel], area: null, route: n.route, vp: n.vp, error: null, conflict: null, reanchor: true }; render() } break
+    case 'write-request': { const s = session(activeProto().session); if (s.kind === 'terminal') { S.termPreview = true; render(); $('#h-instr')?.focus() } else { prefillDraft(); S.rightOpen = true; S.rightTab = 'chat'; S.rightCleared = false; render(); $('#chat-input')?.focus() } } break
+    case 'term-cancel': S.termPreview = false; render(); break
+    case 'term-send': createRequest($('#h-instr').value.trim(), [...S.checked]); break
+    case 'chat-send': { const s = session(activeProto().session); sendChat(s) } break
+    case 'interrupt': { const s = session(activeProto().session); if (S.requests.some((r) => r.run === 'running' && r.session === s.id)) finishRun('interrupted'); else { s.status = 'free'; if (s.kind === 'agent') s.msgs.push({ type: 'activity', label: 'Unterbrochen', items: ['Vom Nutzer unterbrochen'] }); render(); flushWaiting(s.id) } } break
+    case 'retry-send': { const r = req(id); r.delivery = 'waiting'; const s = session(r.session); s.msgs = s.msgs.filter((m) => !(m.type === 'run' && m.req === r.id) && !(m.type === 'user' && m.file === r.id)); deliver(r) } break
+    case 'discard-req': S.requests = S.requests.filter((r) => r.id !== id); log(`.minimap/studio/handoffs/${id}.md`, '(verworfen, Datei bleibt mit Zustand „verworfen“)'); render(); break
+    case 'goto-check': { const c = S.tabs.find((x) => x.kind === 'check'); if (c) activate(c.id) } break
+    case 'ask-allow': case 'ask-deny': { const p = activeProto(); const s = session(p.session); const m = s.msgs.find((x) => x.id === id); m.state = a === 'ask-allow' ? 'allowed' : 'denied'; s.status = 'running'; log(`(${s.provider}, Erlaubnis)`, `${m.state === 'allowed' ? 'Einmal erlaubt' : 'Abgelehnt'}: ${m.path}`); render() } break
+    case 'hold': { const r = req(id); r.delivery = 'held'; r.timeline.push(`${FIXED_NOW} Zurückgehalten`); render() } break
+    case 'send-now': { const r = req(id); r.delivery = 'waiting'; deliver(r) } break
+    case 'resume-send': { const r = req(id); const s = session(r.session); s.status = 'free'; if (s.kind === 'agent') s.msgs.push({ type: 'activity', label: 'Fortgesetzt', items: [`Anbieter-Thread von ${s.provider} wieder geöffnet`] }); else s.lines.push('', '(fortgesetzt)'); r.delivery = 'waiting'; r.timeline.push(`${FIXED_NOW} Session fortgesetzt`); deliver(r) } break
+    case 'grant': openDialog('grant', { id }); break
+    case 'revoke': endGrant('vom Nutzer widerrufen'); break
+    case 'take-control': endGrant('Steuerung übernommen'); break
+    case 'assign-session': openDialog('assign'); break
+    case 'new-session': openDialog('new-session'); break
+    case 'open-in-pane': log('(Ansicht)', 'Session öffnet als Feld im Hauptbereich – im Clickdummy nicht nachgebaut'); break
+    case 'opts': break
+    case 'right-clear': S.rightCleared = true; renderRight(); break
+    case 'right-restore': S.rightCleared = false; renderRight(); break
+    case 'save-customer': break
+  }
+}
+/* Formular der Gastseite (nur Durchsuchen) */
+document.addEventListener('click', (e) => {
+  if (S.mode !== 'browse') return
+  const b = e.target.closest('#frame [data-act="save-customer"]'); if (!b) return
+  const name = $('#kp-name').value.trim() || 'Neue Kundin'
+  S.customers.push(['KA-10' + (S.customers.length + 1), name, $('#kp-status').value])
+  navigate('/kunden')
+})
+function showNote(id) {
+  const n = note(id); if (!n) return
+  if (tab() && proto(tab().proto) && n.proto !== tab().proto) openTab(n.proto)
+  S.detail = id; S.draft = null
+  if (isMerged()) { S.rightOpen = true; S.rightTab = 'notes' } else S.colOpen = true
+  render()
+}
+function menuAction(a, id) {
+  if (a === 'dev-url') openDialog('dev-url')
+  if (a === 'create-proto') openDialog('new-session', { create: true })
+  if (a === 'open-proto') openTab(id)
+  if (a === 'assign') openDialog('assign', { proto: proto(id) })
+  if (a === 'new-session-for') { openTab(id); openDialog('new-session') }
+  if (a === 'remove-proto') { const p = proto(id); S.prototypes = S.prototypes.filter((x) => x.id !== id); S.tabs = S.tabs.filter((t) => t.proto !== id); if (!S.tabs.find((t) => t.id === S.active)) S.active = S.tabs[0]?.id || null; log(`.minimap/studio/prototypes/${id}.json`, '(gelöscht)'); if (p.kind === 'file') S.unset.push({ path: p.src, area: p.area || 'design-studio', name: p.name }); render() }
+  if (a === 'delete') openDialog('delete', { id })
+  if (a === 'export') log('(Zwischenablage)', `.minimap/studio/notes/${id}.md`)
+  if (a === 'open-file') { const u = S.unset.findIndex((x) => x.path === id); if (u >= 0) registerUnset(u); else openTab('p-file') }
+}
+function dialogAction(a, el) {
+  const dlg = $('#dialog')
+  if (a === 'close') { closeDialog(); return }
+  if (a === 'discard') { const next = dlg._data.next; S.draft = null; closeDialog(); next && next(); return }
+  if (a === 'assign') { const v = dlg.querySelector('input[name=as]:checked').value; const p = proto(el.dataset.proto); p.session = v; log('(App-Daten, lokal)', `Zuordnung ${p.name} → ${session(v).title}`); closeDialog(); S.rightCleared = false; S.checked = []; render(); return }
+  if (a === 'start') {
+    const create = el.dataset.create
+    const sid = 's-new' + S.seq.proto++
+    const prompt = $('#ns-prompt').value
+    const kind = $('#ns-kind').value; const provider = $('#ns-provider').value
+    const title = create ? 'Clickdummy ' + $('#ns-name').value : 'Arbeit an ' + activeProto().name
+    S.sessions.unshift(kind === 'agent'
+      ? { id: sid, kind, provider, model: provider === 'Codex' ? 'GPT-5.5' : 'Gemini 3 Pro', profile: 'approve', canResume: provider === 'Codex', mcp: provider === 'Codex', title, status: 'running', draft: '', msgs: [{ type: 'user', text: prompt, chips: [] }, { type: 'activity', label: '1 Arbeitsschritt', items: ['Gelesen: .scratch/…'] }] }
+      : { id: sid, kind, canResume: true, mcp: true, title, status: 'running', lines: ['> ' + prompt, '', '● Lese .scratch/…'] })
+    log('(App-Daten, lokal)', `Zuordnung Prototyp → Session ${sid}`)
+    if (create) {
+      const pid = 'p-new' + sid
+      S.prototypes.push({ id: pid, name: $('#ns-name').value, kind: 'file', src: null, session: sid, page: 'kp', pending: true })
+      log(`.minimap/studio/prototypes/${pid}.json`, JSON.stringify({ schema_version: 1, name: $('#ns-name').value, source: null }, null, 2))
+      closeDialog(); S.leftTab = 'studio'; render(); return
+    }
+    activeProto().session = sid
+    closeDialog(); render(); return
+  }
+  if (a === 'save-url') {
+    const u = updateOrigin(); if (!u) return
+    const id = 'p-url' + S.seq.proto++
+    S.prototypes.push({ id, name: $('#du-name').value.trim() || u.host, kind: 'url', src: u.origin, session: null, page: 'kp' })
+    log(`.minimap/studio/prototypes/${id}.json`, JSON.stringify({ schema_version: 1, name: $('#du-name').value, source: { kind: 'url', value: u.origin } }, null, 2))
+    closeDialog(); openTab(id, { route: u.pathname || '/kunden' }); return
+  }
+  if (a === 'el-comment') { closeDialog(); startDraft(); return }
+  if (a === 'area-ok') {
+    const v = Object.fromEntries(['x', 'y', 'w', 'h'].map((k) => [k, parseInt($('#an-' + k).value, 10)]))
+    if (Object.values(v).some((x) => !Number.isFinite(x) || x < 0)) { $('#an-err').textContent = 'Nur Zahlen ab 0'; return }
+    if (v.w < 8 || v.h < 8) { $('#an-err').textContent = 'Mindestens 8 × 8'; return }
+    S.area = v; closeDialog(); renderWorkspace(); return
+  }
+  if (a === 'cv-ok') {
+    const w = parseInt($('#cv-w').value, 10), h = parseInt($('#cv-h').value, 10)
+    if (!(w >= 320 && w <= 1920 && h >= 320 && h <= 1440)) { $('#cv-err').textContent = 'Breite 320–1920, Höhe 320–1440'; return }
+    const t = tab(); t.cw = w; t.ch = h; t.vp = 'custom'; closeDialog(); render(); return
+  }
+  if (a === 'grant-ok') { const scope = $('#dialog input[name=scope]:checked').value; closeDialog(); grantAccess(scope, el.dataset.id); return }
+  if (a === 'delete-ok') { const id = el.dataset.id; S.notes = S.notes.filter((n) => n.id !== id); S.checked = S.checked.filter((x) => x !== id); S.detail = null; log(`.minimap/studio/notes/${id}.md`, '(gelöscht)'); closeDialog(); render(); return }
+}
+function registerUnset(i) {
+  const u = S.unset[i]
+  const id = 'p-' + u.area + '-' + S.seq.proto++
+  S.unset.splice(i, 1)
+  S.prototypes.push({ id, name: u.name, kind: 'file', src: u.path, session: null, area: u.area, page: null })
+  log(`.minimap/studio/prototypes/${id}.json`, JSON.stringify({ schema_version: 1, name: u.name, source: { kind: 'file', value: u.path } }, null, 2))
+  openTab(id)
+}
+function confirmCandidate(nid, cand) {
+  const n = note(nid)
+  n.fixed = Object.assign({}, n.fixed, { 'status-filter': true })
+  if (cand === 'region-filter') n.targets = n.targets.map((x) => (x === 'status-filter' ? 'region-filter' : x))
+  n.rev += 1
+  writeNote(n); render()
+}
+function protoEvent(k) {
+  const p = activeProto(); const s = p && session(p.session)
+  const say = (text) => { if (s.kind === 'agent') s.msgs.push({ type: 'agent', text }); else s.lines.push('● ' + text) }
+  if (k === 'session-free' && s) { if (S.requests.some((r) => r.run === 'running' && r.session === s.id)) { finishRun('noresult'); return } s.status = 'free'; say('Fertig.'); render(); flushWaiting(s.id) }
+  if (k === 'session-run' && s) { s.status = 'running'; if (s.kind === 'agent') s.msgs.push({ type: 'user', text: 'Prüfe die Formularvalidierung.', chips: [] }); else s.lines.push('● Arbeitet an etwas anderem …'); render() }
+  if (k === 'session-end' && s) { s.status = 'ended'; if (s.kind === 'terminal') s.lines.push('', '(Session beendet)'); render() }
+  if (k === 'result') finishRun('result')
+  if (k === 'noresult') finishRun('noresult')
+  if (k === 'interrupted') finishRun('interrupted')
+  if (k === 'drop') { S.dropNext = true; toastLog('Nächstes Senden verliert die Verbindung vor der Annahme') }
+  if (k === 'ask' && s) { if (s.kind !== 'agent') { toastLog('Nur bei Agenten-Sessions'); return } s.status = 'needs-you'; s.msgs.push({ type: 'ask', id: 'ask-' + s.msgs.length, path: '.scratch/design-studio/prototype/kundenportal/clickdummy.html', state: 'open' }); S.rightOpen = true; S.rightTab = 'chat'; render() }
+  if (k === 'foreign') { const n = note('an-01'); if (n) { n.foreign = '„Kunde anlegen“ ausschreiben; auf Mobil als Icon-Button mit Beschriftung.'; log('.minimap/studio/notes/an-01.md', '(von außen geändert, r' + (n.rev + 1) + ')'); render() } }
+  if (k === 'file-change') { if (S.draft || S.mode !== 'browse') { log('(Studio)', '„Neue Version verfügbar“ – Entwurf bleibt'); } else { const t = tab(); if (t) { t.loading = true; render(); setTimeout(() => { t.loading = false; render() }, 500) } } }
+  if (k === 'file-appears') { const np = S.prototypes.find((x) => x.pending); if (!np) { toastLog('Kein Prototyp ohne Quelle'); return } np.pending = false; np.src = '.scratch/design-studio/prototype/kundenportal-detail/clickdummy.html'; log(`.minimap/studio/prototypes/${np.id}.json`, JSON.stringify({ schema_version: 1, name: np.name, source: { kind: 'file', value: np.src } }, null, 2)); render() }
+  if (k === 'agent-check') agentOp('check')
+  if (k === 'agent-click') agentOp('click')
+  if (k === 'crash') { const t = tab(); if (t) { S.crashed[t.id] = true; if (t.kind === 'check') endGrant('Prüftab beendet'); render() } }
+  if (k === 'restart') {
+    const snap = { tabs: S.tabs.map((t) => ({ ...t, back: [], fwd: [], loading: false })), active: S.active, draft: S.draft && S.draft.text ? S.draft : null }
+    if (S.grant) endGrant('Neustart')
+    S.tabs = snap.tabs.filter((t) => t.kind !== 'check'); S.active = S.tabs.find((t) => t.id === snap.active) ? snap.active : S.tabs[0]?.id || null
+    S.crashed = {}; S.mode = 'browse'; resetSelection(); S.draft = snap.draft
+    /* N5: Ein wartender Auftrag geht nach einem Neustart nie von selbst raus. */
+    const held = S.requests.filter((r) => r.delivery === 'waiting'); held.forEach((r) => { r.delivery = 'held'; r.timeline.push(`${FIXED_NOW} Zurückgehalten nach Neustart`) })
+    S.sessions.forEach((x) => { if (x.kind === 'agent') x.msgs.forEach((m) => { if (m.type === 'ask' && m.state === 'open') m.state = 'denied' }) })
+    log('(App-Daten)', `Tabs wiederhergestellt: ${S.tabs.length}${snap.draft ? ', Entwurf' : ''}${held.length ? ', ' + held.length + ' Auftrag zurückgehalten' : ''}; Auswahl, Erlaubnisse und Freigabe beendet`)
+    render()
+  }
+}
+function applyStress(on) {
+  const keep = S.panel
+  S = fresh(on); S.panel = keep
+  if (on) {
+    const order = ['p-file', 'p-dev', 'p-long', 'p-file', 'p-file', 'p-dev', 'p-long', 'p-file']
+    order.forEach((pid, i) => S.tabs.push({ id: 't' + S.seq.tab++, proto: pid, route: ['/kunden', '/kunden/neu', '/kunden/KA-102'][i % 3], back: [], fwd: [], vp: 'fit', cw: 1024, ch: 768, kind: 'user', external: null }))
+    S.active = S.tabs[0].id; S.filter.scope = 'all'
+  } else openTab('p-file')
+  render()
+}
+
+/* ---------- Szenarien C01–C15 (Q22, Runde 2: N1–N15) ---------- */
+const SCENARIOS = {
+  C01: 'Prototyp erstellen', C02: 'Durchsuchen / Markieren', C03: 'Elementliste per Tastatur', C04: 'Mobiler Bereich', C05: 'Wiederfinden',
+  C06: 'Auftrag im Chat', C07: 'Session läuft: Wartet', C08: 'Prüftab freigeben', C09: 'Wiederaufnahme', C10: 'Verwerfen und Konflikt', C11: 'Ergebnis an der Rückmeldung',
+  C12: 'Terminal-Session', C13: 'Profil „Nur lesen“', C14: 'Verbindung verloren', C15: 'Beendet, ohne Fortsetzen und Prüftab',
+}
+function setupRunning() {
+  openTab('p-file')
+  const s = session('s-click')
+  const r = { id: 'ho-01', proto: 'p-file', session: 's-click', instruction: 'Überarbeite Kundenportal nach diesen Rückmeldungen und prüfe bei 1440 × 900 und 390 × 844.', items: [{ id: 'an-01', no: 1, rev: 1, text: note('an-01').text }, { id: 'an-02', no: 2, rev: 1, text: note('an-02').text }], shots: ['art-an-02'], delivery: 'delivered', run: 'running', timeline: ['18:21 Auftrag angelegt', '18:21 Vom Anbieter angenommen'] }
+  S.requests = [r]; S.seq.req = 2
+  s.msgs.push({ type: 'user', text: r.instruction, chips: ['an-01', 'an-02'], file: 'ho-01' }, { type: 'activity', label: '2 Arbeitsschritte', items: ['Gelesen: .minimap/studio/handoffs/ho-01.md', 'Bearbeitet: clickdummy.html'] }, { type: 'run', req: 'ho-01' })
+  s.status = 'running'
+  assignNotes(r)
+}
+function scenario(c) {
+  const keep = S.panel
+  S = fresh(false); S.panel = keep
+  if (innerWidth <= 760) { S.rightOpen = /C0[6-8]|C1[1-5]/.test(c); S.colOpen = false }
+  location.hash = 'c=' + c + (S.panel ? '&panel' : '')
+  const open = () => openTab('p-file')
+  const focusChat = () => { S.rightTab = 'chat'; render(); $('#chat-input')?.focus() }
+  switch (c) {
+    case 'C01': S.leftOpen = true; S.leftTab = 'studio'; render(); openDialog('new-session', { create: true }); return
+    case 'C02': open(); break
+    case 'C03': open(); S.mode = 'elements'; render(); openDialog('element-list'); return
+    case 'C04': open(); tab().vp = 'mobile'; S.mode = 'area'; break
+    case 'C05': open(); S.revision = 'B-ambig'; S.detail = 'an-03'; S.rightTab = 'notes'; break
+    case 'C06': open(); S.checked = ['an-01', 'an-02']; prefillDraft(); focusChat(); return
+    case 'C07': {
+      open()
+      const s = session('s-click'); s.status = 'running'
+      s.msgs.push({ type: 'user', text: 'Füge eine Detailansicht für Kunden hinzu.', chips: [] }, { type: 'activity', label: '2 Arbeitsschritte', items: ['Gelesen: clickdummy.html', 'Bearbeitet: clickdummy.html'] })
+      S.checked = ['an-01', 'an-02']; prefillDraft(); render(); createRequest(session('s-click').draft, ['an-01', 'an-02']); S.rightTab = 'chat'; break
+    }
+    case 'C08': setupRunning(); S.rightTab = 'chat'; break
+    case 'C09': open(); S.notes[0].text += ' '; break
+    case 'C10': open(); render(); editNote('an-01'); S.draft.text = '„Kunde anlegen“ ausschreiben, mobil oben rechts.'; S.rightTab = 'notes'; render(); return
+    case 'C11': setupRunning(); render(); finishRun('result'); S.detail = 'an-01'; S.rightTab = 'notes'; break
+    case 'C12': openTab('p-dev'); S.filter.scope = 'proto'; S.checked = ['an-04']; S.termPreview = true; S.rightTab = 'notes'; break
+    case 'C13': open(); session('s-click').profile = 'read'; S.checked = ['an-01', 'an-02']; prefillDraft(); S.rightTab = 'chat'; break
+    case 'C14': open(); S.checked = ['an-01', 'an-02']; prefillDraft(); S.dropNext = true; render(); createRequest(session('s-click').draft, ['an-01', 'an-02']); S.rightTab = 'chat'; break
+    case 'C15': open(); proto('p-file').session = 's-agy'; S.checked = ['an-01']; render(); createRequest('', ['an-01']); S.rightTab = 'chat'; break
+  }
+  render()
+}
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+$('#scenario-buttons').innerHTML = Object.entries(SCENARIOS).map(([k, l]) => `<button type="button" class="button" data-scenario="${k}" title="${esc(l)}">${k}</button>`).join('')
+function setPanel(open) { S.panel = open; $('#proto-panel').hidden = !open; $('#proto-toggle').setAttribute('aria-expanded', String(open)) }
+$('#proto-toggle').addEventListener('click', () => setPanel(!S.panel))
+$('#proto-close').addEventListener('click', () => setPanel(false))
+$('#proto-reset').addEventListener('click', () => { const keep = S.panel; S = fresh(false); S.panel = keep; history.replaceState(null, '', location.pathname); openTab('p-file') })
+$('#right-toggle').addEventListener('click', () => { S.rightOpen = !S.rightOpen; render() })
+$('#left-toggle').addEventListener('click', () => { S.leftOpen = !S.leftOpen; render() })
+
+S = fresh(false)
+if (innerWidth <= 760) { S.rightOpen = false; S.colOpen = false }
+const hash = new URLSearchParams(location.hash.slice(1))
+setPanel(hash.has('panel'))
+if (hash.has('stress')) applyStress(true)
+else if (hash.get('c') && SCENARIOS[hash.get('c')]) scenario(hash.get('c'))
+else openTab('p-file')
+setPanel(hash.has('panel'))
+renderProtoButtons()
+</script>
+</body>
+</html>
