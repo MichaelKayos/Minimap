@@ -25,7 +25,8 @@ const counted = computed(() => (props.row.lines === 'binary' ? undefined : props
     @click="row.target && emit('open')"
   >
     <span class="path truncate">
-      <template v-if="row.from"><bdi>{{ row.from }}</bdi><span aria-hidden="true">&nbsp;→ </span></template
+      <template v-if="row.from"
+        ><bdi>{{ row.from }}</bdi><span class="rename-arrow" aria-hidden="true">→</span></template
       ><bdi>{{ row.path }}</bdi>
     </span>
     <span class="word">{{ row.word }}</span>
@@ -89,5 +90,8 @@ const counted = computed(() => (props.row.lines === 'binary' ? undefined : props
 
 .deleted {
   color: var(--red);
+}
+.rename-arrow {
+  margin: 0 0.35em;
 }
 </style>
