@@ -187,6 +187,12 @@ export const useViewStore = defineStore('view', () => {
     const retained = retainedLayoutOf(frameNow())
     return retained ? panesOf(retained) : []
   })
+  const isPaneLocked = (pane: PaneId | undefined): boolean =>
+    pane !== undefined && retainedPanes.value.some((entry) => entry.id === pane && entry.locked)
+
+  function setPaneLocked(pane: PaneId, locked: boolean): void {
+    void navigate({ type: 'lock-pane', pane, locked })
+  }
   /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
   const sessionsInArrangement = computed(
     () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
@@ -452,6 +458,8 @@ export const useViewStore = defineStore('view', () => {
     arrangementPanes,
     detail,
     retainedPanes,
+    isPaneLocked,
+    setPaneLocked,
     sessionsInArrangement,
     park,
     unpark,

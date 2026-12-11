@@ -212,6 +212,7 @@ defineExpose({
       ref="rasterTop"
       :worktree="worktreeShown"
       :environment-path="environmentPath"
+      :table-mode="tableMode"
       :counts="counts"
       :show-counts="showCounts"
       :status-filter="statusFilter"

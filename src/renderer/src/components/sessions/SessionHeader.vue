@@ -22,6 +22,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
+import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import SessionWorktree from './SessionWorktree.vue'
@@ -143,17 +144,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           :stoppable="stoppable"
           :popup="!!sessionId"
         />
-        <button
-          v-if="mainView.isSplit"
-          type="button"
-          class="button close-pane"
-          data-closes-pane
-          :title="t.environment.sessionHeader.closePane"
-          :aria-label="t.environment.sessionHeader.closePane"
-          @click="terminals.closePane(pane)"
-        >
-          <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
+        <PaneCloseButton :pane="pane" :show-close="mainView.isSplit" @close="terminals.closePane(pane)" />
       </div>
     </div>
   </header>

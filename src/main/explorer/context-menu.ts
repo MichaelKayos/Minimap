@@ -29,6 +29,7 @@ export async function showEntryMenu(
     insertTitle,
     canOpenBeside,
     inPane,
+    paneLocked,
     newSession,
     newSessionFiles
   }: Omit<EntryMenuOffer, 'canOpenDefault'>,
@@ -63,6 +64,7 @@ export async function showEntryMenu(
     'entry-terminal-here': () => answer(explorer.terminalChosen),
     // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
     'entry-activate': () => answer(explorer.activateChosen),
+    'entry-lock-pane': () => answer(explorer.paneLockChosen),
     'entry-beside': () => beside('right'),
     'entry-below': () => beside('bottom'),
     'entry-open-default': () =>
@@ -83,6 +85,7 @@ export async function showEntryMenu(
       insertTitle,
       canOpenBeside,
       inPane,
+      paneLocked,
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),

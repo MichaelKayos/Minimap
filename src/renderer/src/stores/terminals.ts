@@ -326,7 +326,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
     if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
-    else if (view.isSplit) void closePane(pane)
+    else if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
     else back()
   }
 
@@ -412,9 +412,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
    */
   async function closePane(pane: PaneId | undefined): Promise<void> {
-    if (pane === undefined) return
-    const singleShell = !view.isSplit && view.contentOf(pane)?.kind === 'shell'
-    await view.navigate(singleShell ? { type: 'leave' } : { type: 'close', pane })
+    if (pane !== undefined) await view.navigate({ type: 'close-pane', pane })
   }
 
   /**
