@@ -38,6 +38,7 @@ import ConfigColumnOptions from './ConfigColumnOptions.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
 import ConfigFooterActions from './ConfigFooterActions.vue'
 import ConfigRootState from './ConfigRootState.vue'
+import ConfigSetupApproval from './ConfigSetupApproval.vue'
 import ConfigSourceLine from './ConfigSourceLine.vue'
 import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
 import {
@@ -76,7 +77,6 @@ const busy = ref(false)
 const failure = ref<string>()
 
 const maxColumns = MAX_COLUMNS
-const maxWorktreeLocation = MAX_WORKTREE_LOCATION
 
 function change(next: WorkflowConfig): void {
   draft.value = next
@@ -450,12 +450,13 @@ async function save(): Promise<void> {
             class="worktree-location"
             spellcheck="false"
             autocomplete="off"
-            :maxlength="maxWorktreeLocation"
+            :maxlength="MAX_WORKTREE_LOCATION"
             :value="draft.worktreeLocation"
             :placeholder="t.workflow.config.worktreeLocationDefault(environmentName)"
             @input="change({ ...draft, worktreeLocation: ($event.target as HTMLInputElement).value })"
           />
         </label>
+        <ConfigSetupApproval />
       </section>
     </div>
 
