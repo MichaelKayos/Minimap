@@ -415,6 +415,25 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
 describe('„Vorbereiten“ (worktree-management/20)', () => {
   const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
 
+  it('eine laufende Vorbereitung hält den Worktree: Aufräumen und Entfernen warten, nicht neben ihr', async () => {
+    const sender = pageWith(32)
+    page = sender
+    const harness = route()
+    const running = harness.call(git.prepareWorktree, { path: '/repo.worktrees/a', requestId: 9 }, sender)
+    await vi.waitFor(() => expect(sender.sent).toContainEqual(['git.preparation', { requestId: 9, phase: 'copying' }]))
+    expect(await harness.call(git.cleanUp, { path: '/repo.worktrees/a' }, sender)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(await harness.call(git.removeWorktree, { path: '/repo.worktrees/a' }, sender)).toMatchObject({
+      ok: false,
+      reason: 'running'
+    })
+    await harness.call(git.cancelPreparation, { requestId: 9 }, sender)
+    await running
+    expect(await harness.call(git.cleanUp, { path: '/repo.worktrees/a' }, sender)).toEqual({ ok: true })
+  })
+
   it('meldet den Schritt mit der requestId und bricht mit „Abbrechen“ genau diese ab', async () => {
     const sender = pageWith(30)
     page = sender

@@ -59,6 +59,8 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
   }
 
   return {
+    /** Läuft gerade die Vorbereitung des Worktrees `path`? Dann hält sie ihn wie ein Start (worktree-management/20). */
+    isPreparing: (path: string): boolean => running.has(folderKey(path, platform)),
     /** Bereitet den Worktree `path` der Umgebung vor; `activity` sagt, was ihn hält. */
     async run(
       environmentPath: string,

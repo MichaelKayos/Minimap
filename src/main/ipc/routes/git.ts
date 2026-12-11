@@ -79,6 +79,14 @@ export function routeGit(
     platform
   })
   const preparations = startCancels()
+  // Aufräumen, Entfernen und Verwerfen warten auch auf eine laufende Vorbereitung, wie auf einen Start.
+  const held = {
+    ...activity,
+    terminals: {
+      ...terminals,
+      isStartingIn: (folder: string) => terminals.isStartingIn(folder) || prepareAgain.isPreparing(folder)
+    }
+  }
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -128,12 +136,12 @@ export function routeGit(
     cleanUp: async ({ path, end }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.cleanUp(environment.path, path, activity, end)
+      return worktrees.cleanUp(environment.path, path, held, end)
     },
     removeWorktree: async ({ path, end }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.removeWorktree(environment.path, path, activity, end)
+      return worktrees.removeWorktree(environment.path, path, held, end)
     },
     deleteKeptBranch: async ({ branch }, sender) => {
       const environment = registry.environmentOf(sender)
@@ -141,9 +149,7 @@ export function routeGit(
     },
     discardIncomplete: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
-      return environment
-        ? worktrees.discardIncomplete(environment.path, path, activity)
-        : { ok: false, reason: 'unknown' }
+      return environment ? worktrees.discardIncomplete(environment.path, path, held) : { ok: false, reason: 'unknown' }
     },
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
