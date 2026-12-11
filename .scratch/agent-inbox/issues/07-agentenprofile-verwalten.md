@@ -25,3 +25,5 @@ Plan: [spec.md](../spec.md), §4.5, Q8, Q9, Q15, Q18, MI-02. Clickdummy: [`proto
 
 - Profil-Liste und Editor mit versionsgebundenem, atomarem Schreibweg umgesetzt. Ungültige Dateien sind mit Grund sichtbar. Eine reparierbare Datei beginnt im Editor mit deaktivierter Aktivierung.
 - 14 gezielte Tests (Profil-Schema, Writer, Dialog, lesende Inbox und IPC-Kanalnamen) bestanden. Fake-E2E für zwei Profile, Neustart und Bearbeiten liegt vor. Der integrierte E2E-Lauf und der visuelle Abgleich folgen am Ende der Wellen.
+
+- Fake-Electron-E2E meldete beim Speichern einen Klonfehler durch reaktive Profilfelder. Der Store liest das Profil samt Empfängerliste am IPC-Schema neu, bevor er es an die Electron-Bridge übergibt.

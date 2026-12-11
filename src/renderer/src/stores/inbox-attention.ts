@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { inboxAttention, type InboxAttentionItem, type QuestionAction } from '../../../shared/agent-inbox/questions'
+import { inbox as inboxContract } from '../../../shared/contract/inbox'
+import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { api } from '../app/api'
 import { useInboxStore } from './inbox'
 import { useInboxDelivery } from './inbox-delivery'
@@ -31,7 +33,7 @@ export const useInboxAttentionStore = defineStore('inbox-attention', () => {
   }
 
   function act(command: QuestionAction) {
-    return api.inbox.answerQuestion(command).catch(() => ({ reason: 'failed' as const }))
+    return inboxRequest(inboxContract.answerQuestion.input, command, api.inbox.answerQuestion, inboxWriteRefusals)
   }
 
   return { items, total, target, visit, acknowledge, act }

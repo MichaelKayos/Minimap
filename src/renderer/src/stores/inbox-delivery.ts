@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import type { SessionId } from '../../../shared/brands'
-import type { InboxTranscriptResult } from '../../../shared/contract/inbox'
+import { inbox, type InboxTranscriptResult } from '../../../shared/contract/inbox'
 import {
   defaultDeliverySettings,
   type Delivery,
@@ -12,8 +12,14 @@ import {
   type DeliverySnapshot
 } from '../../../shared/agent-inbox/delivery'
 import { followValue } from '../../../shared/contract/follow-value'
+import { inboxRequest } from '../agent-inbox/ipc'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+
+const deliveryRefusals = {
+  invalid: { reason: 'invalid-transition' },
+  failed: { reason: 'unavailable' }
+} as const
 
 const empty: DeliverySnapshot = {
   revision: 0,
@@ -53,15 +59,15 @@ export const useInboxDelivery = defineStore('inbox-delivery', () => {
   })
 
   function control(command: DeliveryControl): Promise<DeliveryCommandResult> {
-    return api.inbox.controlDelivery(command).catch(() => ({ reason: 'unavailable' }))
+    return inboxRequest(inbox.controlDelivery.input, command, api.inbox.controlDelivery, deliveryRefusals)
   }
 
   function configure(settings: DeliverySettings): Promise<DeliveryCommandResult> {
-    return api.inbox.configureDelivery({ settings }).catch(() => ({ reason: 'unavailable' }))
+    return inboxRequest(inbox.configureDelivery.input, { settings }, api.inbox.configureDelivery, deliveryRefusals)
   }
 
   function pauseThread(threadId: string, paused: boolean): Promise<DeliveryCommandResult> {
-    return api.inbox.pauseThread({ threadId, paused }).catch(() => ({ reason: 'unavailable' }))
+    return inboxRequest(inbox.pauseThread.input, { threadId, paused }, api.inbox.pauseThread, deliveryRefusals)
   }
 
   function probeProvider(): Promise<DeliveryProvider> {

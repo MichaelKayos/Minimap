@@ -6,6 +6,8 @@ import type {
   InboxProfileWrite,
   InboxProfileWriteResult
 } from '../../../shared/agent-inbox/profile-edit'
+import { inbox } from '../../../shared/contract/inbox'
+import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { followValue } from '../../../shared/contract/follow-value'
 import { inboxRows, matchesFilter, type InboxThread } from '../agent-inbox/threads'
 import { api } from '../app/api'
@@ -53,11 +55,11 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   function openProfile(id: string): Promise<InboxProfileOpenResult> {
-    return api.inbox.openProfile({ id }).catch(() => ({ reason: 'failed' }))
+    return inboxRequest(inbox.openProfile.input, { id }, api.inbox.openProfile, inboxWriteRefusals)
   }
 
   function saveProfile(command: InboxProfileWrite): Promise<InboxProfileWriteResult> {
-    return api.inbox.saveProfile(command).catch(() => ({ reason: 'failed' }))
+    return inboxRequest(inbox.saveProfile.input, command, api.inbox.saveProfile, inboxWriteRefusals)
   }
 
   return { snapshot, unavailable, loaded, profiles, rows, openCount, follow, markRead, openProfile, saveProfile }

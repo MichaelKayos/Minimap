@@ -6,6 +6,8 @@ import type {
   NewChatInput,
   SendChatMessage
 } from '../../../shared/agent-inbox/chat-writes'
+import { inbox } from '../../../shared/contract/inbox'
+import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { api } from '../app/api'
 import { useDrawerStore } from './drawer'
 import { useEnvironmentStore } from './environment'
@@ -16,13 +18,15 @@ export const useInboxChatWrites = defineStore('inbox-chat-writes', () => {
   const explorer = useExplorerStore()
   return {
     create: (input: NewChatInput): Promise<ChatWriteResult> =>
-      api.inbox.createChat(input).catch(() => ({ reason: 'failed' })),
+      inboxRequest(inbox.createChat.input, input, api.inbox.createChat, inboxWriteRefusals),
     send: (input: SendChatMessage): Promise<ChatWriteResult> =>
-      api.inbox.sendMessage(input).catch(() => ({ reason: 'failed' })),
+      inboxRequest(inbox.sendMessage.input, input, api.inbox.sendMessage, inboxWriteRefusals),
     change: (input: ChangeChat): Promise<ChatWriteResult> =>
-      api.inbox.changeChat(input).catch(() => ({ reason: 'failed' })),
-    ignoreOffered: (): Promise<boolean> => api.inbox.ignoreOffered().catch(() => false),
-    ignore: (): Promise<IgnoreChatResult> => api.inbox.ignoreChats().catch(() => ({ reason: 'failed' })),
+      inboxRequest(inbox.changeChat.input, input, api.inbox.changeChat, inboxWriteRefusals),
+    ignoreOffered: (): Promise<boolean> =>
+      inboxRequest(inbox.ignoreOffered.input, undefined, api.inbox.ignoreOffered, { invalid: false, failed: false }),
+    ignore: (): Promise<IgnoreChatResult> =>
+      inboxRequest(inbox.ignoreChats.input, undefined, api.inbox.ignoreChats, inboxWriteRefusals),
     deliveries: () => api.inbox.deliveries().catch(() => undefined),
     reveal(threadId: string) {
       const environment = useEnvironmentStore().environment
