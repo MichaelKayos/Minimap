@@ -3,9 +3,8 @@ import type { SidebarMessages } from '../de/sidebar'
 /** Texts: see ../index.ts. Section `sidebar`: side panel with explorer and session tree (sessions/42). */
 export const sidebar: SidebarMessages = {
   label: 'Sidebar',
-  explorer: 'Explorer',
+  tabs: { sessions: 'Work', explorer: 'Files', worktrees: 'Worktrees' },
   sessions: 'Sessions',
-  worktrees: 'Worktrees',
   worktreeList: {
     label: 'Worktrees',
     search: 'Search worktrees',

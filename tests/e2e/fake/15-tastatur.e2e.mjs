@@ -207,7 +207,7 @@ nordlicht(({ openProject }) => {
       )
       await tile().click()
       // Das Kürzel Strg+Umschalt+S gehört dem Reiter „Sessions“ der Seitenleiste (sessions/42).
-      await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
+      await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Work (${mod}+Shift+S)`)
       // Strg+Umschalt+D teilt rechts, Strg+Umschalt+U unten (app-rahmen/38); das ⋯-Menü nennt die Kürzel.
       await find('header.bar button.pane-more').click()
       await expect(find('.context-menu')).toContainText('Rechts teilen', innerText)

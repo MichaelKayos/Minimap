@@ -1222,6 +1222,7 @@ nordlicht(({ openProject }) => {
             width: Math.round(rect.width),
             height: Math.round(rect.height),
             active: field.classList.contains('active'),
+            title: field.querySelector('h1')?.textContent?.trim(),
             visible: field.checkVisibility({ visibilityProperty: true })
           }
         })
@@ -1330,19 +1331,19 @@ nordlicht(({ openProject }) => {
       await host.quit()
       await cancel()
       await expect(openLayout()).toBeVisible()
-      // Eine Kachel, deren Session in keinem Feld steht, bekommt ein neues Feld neben dem aktiven mit der
-      // Datei: Die Datei verlässt ihr Feld nicht, also fragt nichts (terminal/35).
+      // Die Session öffnet sich allein; der Workspace mit der bearbeiteten Datei bleibt erhalten.
       await tileOf(sessionTitles.review).click()
-      await expect(fields()).toHaveCount(3)
-      await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
-      await expect(find('section.field:nth-of-type(3) .reading')).toBeVisible()
+      await expect(find('.item-detail .reading')).toBeVisible()
+      await backToGrid()
+      await openLayout().click()
+      await expect(fields()).toHaveCount(2)
       await expect(askDialog()).not.toBeAttached()
       await expect(editor()).toHaveValue('notiz neu')
       await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
       // ✕ am Feld der Datei: Sie verlässt ihr Feld, das fragt.
       await find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
       await cancel()
-      await expect(fields()).toHaveCount(3)
+      await expect(fields()).toHaveCount(2)
       await expect(editor()).toHaveValue('notiz neu')
 
       // Speichern, damit nichts offen bleibt.
@@ -1400,7 +1401,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder füllt das leere aktive; nach dem Neustart erst das Raster', async () => {
+    test('eine Kachel öffnet die Detailansicht; der Workspace bleibt bis nach dem Neustart erhalten', async () => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       await expect(openLayout()).not.toBeAttached()
@@ -1416,22 +1417,25 @@ nordlicht(({ openProject }) => {
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
-      // Eine Kachel, deren Session in keinem Feld steht: Sie füllt das aktive, leere Feld (terminal/35).
+      // Diese Session steht in keinem Feld. Die Detailansicht lässt das zweite Feld leer.
       await tileOf(sessionTitles.active).click()
-      await expect(fields()).toHaveCount(2)
-      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-      await expect(find('h1=Leeres Feld')).not.toBeAttached()
-      await expect(findAll('section.field .reading')).toHaveCount(2)
+      await expect(find('.item-detail .reading')).toBeVisible()
+      await expect(find('.arrangement')).not.toBeVisible()
       await backToGrid()
-      // Eine Kachel, deren Session schon in einem Feld steht: Ihr Feld wird aktiv.
+      // Diese Session hat ein Feld, das sie auch in der Detailansicht behält.
       await tileOf(sessionTitles.review).click()
-      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+      await expect(find('.item-detail .reading')).toBeVisible()
       await expect(fields()).toHaveCount(2)
+      await backToGrid()
+      // Leere Felder stehen nur im aktuellen Workspace. Für den Neustart füllen wir das zweite Feld.
+      await openLayout().click()
+      await expect(find('h1=Leeres Feld')).toBeVisible()
+      await openInWorkspace(note)
       await backToGrid()
       await waitUntil(
         async () => {
           const stored = await remembered()
-          return stored?.active === 0 && panesOf(stored.root).length === 2
+          return stored?.active === 1 && panesOf(stored.root).length === 2
         },
         { timeoutMsg: 'layouts.json hat die Anordnung nicht.' }
       )
@@ -1443,18 +1447,17 @@ nordlicht(({ openProject }) => {
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
       await expect(openLayout()).toHaveText('Workspace öffnen · 2 Felder', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toBeVisible()
-      await expect(find('.in-layout', tileOf(sessionTitles.active))).toBeVisible()
-      // Ein Klick auf die Kachel der Session im zuletzt nicht aktiven Feld: die Anordnung mit diesem Feld aktiv.
-      await tileOf(sessionTitles.active).click()
+      await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
+      await openLayout().click()
       await expect(fields()).toHaveCount(2)
       await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-      await expect(findAll('section.field .reading')).toHaveCount(2)
+      await expect(find(`h1=${note}`)).toBeVisible()
       // „Workspace öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
       await backToGrid()
       await expect(openLayout()).toBeVisible()
     })
 
-    test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld rechts neben dem aktiven; ist es zu schmal, darunter (terminal/35)', async () => {
+    test('die Dateisuche öffnet ein neues Feld rechts neben dem aktiven; ist es zu schmal, darunter (terminal/35)', async () => {
       await openProject()
       await watchResizeError()
       const size = await inPage(() => ({ width: window.innerWidth, height: window.innerHeight }))
@@ -1477,12 +1480,12 @@ nordlicht(({ openProject }) => {
         expect(left.width).toBeGreaterThanOrEqual(480)
         await backToGrid()
 
-        // Die Kachel öffnet ein drittes Feld rechts neben dem aktiven; die anderen bleiben.
-        await tileOf(sessionTitles.active).click()
+        // Die Dateisuche öffnet ein drittes Feld rechts neben dem aktiven.
+        await openInWorkspace('Konzept.md')
         await expect(fields()).toHaveCount(3)
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await expect(find('section.field:nth-of-type(1) .reading')).toBeVisible()
-        await expect(find('section.field:nth-of-type(2) .reading')).toBeVisible()
+        await expect(find('section.field:nth-of-type(2) .file-preview')).toBeVisible()
         await expect(find('section.field:nth-of-type(3) .file-preview')).toBeVisible()
         const [kept, added] = await fieldBoxes()
         expect(added.y).toBe(kept.y)
@@ -1492,10 +1495,13 @@ nordlicht(({ openProject }) => {
         // Das neue Feld ist zu schmal für zwei: Eine Datei kommt darunter.
         await openInWorkspace(note)
         await expect(fields()).toHaveCount(4)
-        await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
+        await expect(find(`h1=${note}`)).toBeVisible()
         const boxes = await fieldBoxes()
-        expect(boxes[2].x).toBe(boxes[1].x)
-        expect(Math.abs(boxes[2].y - (boxes[1].y + boxes[1].height))).toBeLessThanOrEqual(2)
+        const source = boxes.find(({ title }) => title === 'Konzept.md')
+        const opened = boxes.find(({ title }) => title === note)
+        if (!source || !opened) throw new Error('Das Ausgangsfeld oder das neue Feld fehlt.')
+        expect(opened.x).toBe(source.x)
+        expect(Math.abs(opened.y - (source.y + source.height))).toBeLessThanOrEqual(2)
         await backToGrid()
       } finally {
         await host.window.resizeContent(projectName, size.width, size.height)

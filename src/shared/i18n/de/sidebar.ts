@@ -1,9 +1,8 @@
 /** Texte: siehe ../index.ts. Abschnitt `sidebar`: Seitenleiste mit Explorer und Session-Baum (sessions/42). */
 export const sidebar = {
   label: 'Seitenleiste',
-  explorer: 'Explorer',
+  tabs: { sessions: 'Work', explorer: 'Dateien', worktrees: 'Worktrees' },
   sessions: 'Sessions',
-  worktrees: 'Worktrees',
   /** Der Reiter „Worktrees“ (worktree-management/09, Spec „Anzeige und Verwaltung“). */
   worktreeList: {
     label: 'Worktrees',

@@ -147,6 +147,7 @@ describe('Befehls-Register (technik/140)', () => {
     const shell = { ...pane, session: false, stoppable: false, shell: true }
     const shellEntries = menuEntries(paneMenuCommands, en, shell, 'win32')
     expect(ids(shellEntries)).toEqual([
+      'pane-rename',
       'pane-beside',
       'pane-split-right',
       'pane-split-down',
@@ -228,12 +229,14 @@ describe('Befehls-Register (technik/140)', () => {
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
-  it('das Menü einer Shell im Baum: „Terminal schließen“, beendet vorn „Neu öffnen“ (terminal/45)', () => {
+  it('das Menü einer Shell im Baum bietet Umbenennen und Schließen, bei beendeter Shell auch Neu öffnen', () => {
     expect(menuEntries(shellMenuCommands, de, { ended: false }, 'win32')).toMatchObject([
+      { id: 'shell-rename', label: 'Terminal umbenennen', enabled: true },
       { id: 'shell-close', label: 'Terminal schließen', enabled: true }
     ])
     expect(menuEntries(shellMenuCommands, en, { ended: true }, 'win32').map(({ label }) => label)).toEqual([
       'Reopen',
+      'Rename terminal',
       'Close terminal'
     ])
   })

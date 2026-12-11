@@ -621,6 +621,10 @@ function sessionItems(session: Session, title: string): MenuItem[] {
 function shellItems(id: string): MenuItem[] {
   const ended = shells.byId(id)?.state === 'ended'
   return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended }, api.host.id), {
+    'shell-rename': () => {
+      rowElement(shellKey(id))?.focus()
+      dialogs.show({ kind: 'rename-shell', shellId: id })
+    },
     'shell-reopen': () => shells.reopen(id),
     'shell-close': () => void shells.close(id)
   })

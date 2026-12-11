@@ -1,18 +1,16 @@
-import { nextTick } from 'vue'
 import type { Session } from '../../../shared/session'
-import { activePaneElement } from '../frame/pane-element'
 import { isFullscreen } from '../frame/workspace-view'
 import { useDragStore } from '../stores/drag'
 import { useDrawerStore } from '../stores/drawer'
 import { useNewSessionStore } from '../stores/new-session'
 import { useSessionsStore } from '../stores/sessions'
-import { isReadOnly, useTerminalsStore } from '../stores/terminals'
+import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { measureAfterPaint } from '../util/performance'
-import { latest } from '../util/latest'
+import { useItemDetail } from './use-item-detail'
 import { useQuickStartHere } from './use-quick-start-here'
 import type { SessionId } from '../../../shared/brands'
 
@@ -59,27 +57,7 @@ export function useSidebarActions() {
   const newSessions = useNewSessionStore()
   const workflowDialogs = useWorkflowDialogsStore()
   const quickStartHere = useQuickStartHere()
-  const nextDetail = latest()
-
-  async function focusItem(): Promise<void> {
-    const wasOpen = drawer.visible
-    drawer.close(intoWorkspace)
-    if (wasOpen) return
-    await nextTick()
-    const pane = activePaneElement(mainView.activePane)
-    if (pane?.contains(document.activeElement)) return
-    ;(activePaneElement(mainView.activePane, true) ?? pane)?.focus({ preventScroll: true })
-  }
-
-  /** Ein Klick im Session-Baum: die Session in der Detailansicht. */
-  async function open(session: Session): Promise<void> {
-    const isLatest = nextDetail()
-    const before = mainView.view
-    const reading = isReadOnly(session)
-    if (!reading && !terminals.openIds.includes(session.id) && (await terminals.showElsewhere(session.id))) return
-    if (!isLatest() || mainView.view !== before) return
-    if (await mainView.showDetail({ kind: 'session', id: session.id, reading })) await focusItem()
-  }
+  const { openSession: open, focus: focusItem } = useItemDetail()
 
   /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
   function openTicket(path: string): void {

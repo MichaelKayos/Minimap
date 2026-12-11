@@ -8,7 +8,7 @@
  * (worktree-management/09, Q28, Q29).
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useOpenSession } from '../../composables/use-sidebar-actions'
+import { useItemDetail } from '../../composables/use-item-detail'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -46,7 +46,7 @@ const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
 const worktrees = useWorktreesStore()
-const openSession = useOpenSession()
+const { openSession } = useItemDetail()
 const overview = ref<HTMLElement>()
 const rasterTop = useTemplateRef('rasterTop')
 let overviewFocus: HTMLElement | undefined
@@ -116,8 +116,7 @@ function moveInRaster(event: KeyboardEvent): void {
 
 function openTile(tile: RasterTile): void {
   if (!hasId(tile.session)) newSessions.showStarting()
-  else if (tileAction(tile) === 'show') terminals.show(tile.session.id)
-  else void terminals.openSession(tile.session)
+  else void openSession(tile.session, tileAction(tile) === 'show')
 }
 
 function rememberOverviewFocus(event: FocusEvent): void {

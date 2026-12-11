@@ -384,11 +384,16 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(document.activeElement?.textContent).toBe('Live')
   })
 
-  it('eine Kachel öffnet ihre Session', async () => {
-    const { wrapper, terminals } = await view()
-    const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
+  it('eine Kachel öffnet ihre Session in der Detailansicht und behält den Workspace', async () => {
+    const { wrapper } = await view()
+    const main = useViewStore()
+    await main.open({ kind: 'file', path: 'a.md' })
+    await main.park()
+    const workspace = main.parked
     await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
-    expect(openSession).toHaveBeenCalledWith(finished)
+    expect(main.view.kind).toBe('detail')
+    expect(main.activeTerminal).toBe(finished.id)
+    expect(main.arrangement).toBe(workspace)
   })
 })
 

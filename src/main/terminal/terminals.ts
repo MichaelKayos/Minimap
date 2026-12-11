@@ -507,6 +507,10 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       const info = openShellInfo(state.terminals.shells, runtimes, owner, shellId)
       if (info) info.number = number
     },
+    renameShell(owner: Page, shellId: string, name: string): void {
+      const info = openShellInfo(state.terminals.shells, runtimes, owner, shellId)
+      if (info) info.name = name
+    },
     /** Das Fenster braucht die beendete Shell nicht mehr; nach dem Neuladen kommt sie nicht wieder. */
     forgetShell(owner: Page, shellId: string): void {
       dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })

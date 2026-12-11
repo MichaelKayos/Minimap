@@ -75,7 +75,8 @@ function keysHeldElsewhere(): boolean {
   const focused = document.activeElement
   if (props.target?.closest('.shell-pane')?.contains(focused)) return true
   if (focused?.closest('#sidebar-panel-sessions .search-field')) return true
-  return dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search' || drag.pickerOpen
+  const kind = dialogs.open?.kind
+  return kind === 'rename' || kind === 'rename-shell' || kind === 'search' || drag.pickerOpen
 }
 
 /** Die Tastatur nur im aktiven Feld. */

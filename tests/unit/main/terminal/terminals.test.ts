@@ -1159,9 +1159,11 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       terminals.numberShell(owner, 'n1', 3)
       terminals.numberShell(other, 'n1', 5)
       terminals.numberShell(owner, 'unbekannt', 4)
+      terminals.renameShell(owner, 'n1', 'Build')
+      terminals.renameShell(other, 'n1', 'Anderes Fenster')
       scopes.endScopeOf(owner, 'reload')
       expect(terminals.shellsOf(owner)).toEqual([
-        { shellId: 'n1', shell: 'zsh', folder: '/projekt', ended: false, number: 3, title: 'vim' }
+        { shellId: 'n1', shell: 'zsh', folder: '/projekt', ended: false, number: 3, title: 'vim', name: 'Build' }
       ])
       terminals.numberShell(owner, 'n1', 1)
       expect(terminals.shellsOf(owner)[0]?.number).toBe(1)

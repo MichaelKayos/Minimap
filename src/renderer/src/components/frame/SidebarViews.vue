@@ -108,7 +108,6 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 1px;
   padding: 0 var(--sidebar-row-end) 8px 8px;
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -119,6 +118,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-bottom: 1px;
   padding-inline-end: var(--sidebar-action-inset);
   border-radius: var(--radius-s);
 }

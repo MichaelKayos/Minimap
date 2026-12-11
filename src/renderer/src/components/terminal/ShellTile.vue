@@ -7,6 +7,8 @@
  */
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
+import { useItemDetail } from '../../composables/use-item-detail'
+import { useDialogsStore } from '../../stores/dialogs'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
@@ -19,7 +21,9 @@ const emit = defineEmits<{
 }>()
 
 const shells = useShellsStore()
+const dialogs = useDialogsStore()
 const t = useMessages()
+const { focus } = useItemDetail()
 const title = computed(() => shells.titleOf(props.shell.id))
 /** Der Startordner relativ zur Umgebung, klein unter dem Titel (terminal/47). */
 const folder = computed(() => shells.folderOf(props.shell.id))
@@ -30,8 +34,8 @@ const slot = useTemplateRef('slot')
 watch(slot, (element) => emit('slot', props.shell.id, element ?? undefined), { flush: 'post' })
 onUnmounted(() => emit('slot', props.shell.id, undefined))
 
-function open(): void {
-  shells.show(props.shell.id)
+async function open(): Promise<void> {
+  if (await shells.show(props.shell.id)) await focus()
 }
 
 /** ✕, offen wie beendet: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
@@ -54,6 +58,15 @@ function close(): void {
           <span>{{ title }}</span>
         </button>
       </h2>
+      <button
+        type="button"
+        class="icon-button"
+        :aria-label="t.environment.shell.rename"
+        :title="t.environment.shell.rename"
+        @click.stop="dialogs.show({ kind: 'rename-shell', shellId: shell.id })"
+      >
+        <AppIcon name="rename" />
+      </button>
       <button
         type="button"
         class="icon-button close-shell"

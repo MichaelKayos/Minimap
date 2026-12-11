@@ -147,19 +147,19 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     await rowOf(wrapper, 'sh:1').trigger('contextmenu')
     const items = wrapper.findAll('[role="menuitem"]')
     expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Terminal · Minimap')
-    expect(items.map((item) => item.text())).toEqual(['Terminal schließen'])
-    await items[0]!.trigger('click')
+    expect(items.map((item) => item.text())).toEqual(['Terminal umbenennen', 'Terminal schließen'])
+    await items[1]!.trigger('click')
     await flushPromises()
     expect(shells.shells.map(({ id }) => id)).toEqual(['2'])
   })
 
-  it('Umschalt+F10 auf einer beendeten Shell: vorn „Neu öffnen“, dann „Terminal schließen“', async () => {
+  it('Umschalt+F10 auf einer beendeten Shell: vorn „Neu öffnen“', async () => {
     const wrapper = await tree()
     const { shells } = await twoShells()
     await rowOf(wrapper, 'sh:2').trigger('focus')
     await rowOf(wrapper, 'sh:2').trigger('keydown', { key: 'F10', shiftKey: true })
     const items = wrapper.findAll('[role="menuitem"]')
-    expect(items.map((item) => item.text())).toEqual(['Neu öffnen', 'Terminal schließen'])
+    expect(items.map((item) => item.text())).toEqual(['Neu öffnen', 'Terminal umbenennen', 'Terminal schließen'])
     await items[0]!.trigger('click')
     await flushPromises()
     expect(shells.shells.map(({ id, state }) => ({ id, state }))).toEqual([

@@ -150,9 +150,10 @@ function ticketClicked(event: MouseEvent): void {
 </template>
 
 <style scoped>
-/* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
+/* Darstellung der Zeile: gemeinsame Regel in styles/components.css. */
 .row {
   height: 30px;
+  margin-bottom: 1px;
 }
 
 .row.kind-terminals {

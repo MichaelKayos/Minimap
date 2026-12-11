@@ -235,6 +235,8 @@ export const environment = {
   /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
   shell: {
     newTerminal: 'Neues Terminal',
+    rename: 'Terminal umbenennen',
+    name: 'Terminalname',
     /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
     title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
     open: 'offen',

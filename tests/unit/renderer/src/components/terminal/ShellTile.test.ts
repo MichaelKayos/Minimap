@@ -27,7 +27,7 @@ describe('ShellTile (terminal/42)', () => {
     expect(wrapper.find('.status-word').exists()).toBe(false)
   })
 
-  it('trägt „in der Anordnung“, sobald die Shell in einem Feld steht; ein Klick führt dorthin', async () => {
+  it('trägt „in der Anordnung“ und öffnet die Shell per Klick in der Detailansicht', async () => {
     const { wrapper } = mountWithApp(ShellTile, { props: { shell: entry } })
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeDefined()
     const view = useViewStore()
@@ -37,6 +37,7 @@ describe('ShellTile (terminal/42)', () => {
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeUndefined()
     expect(wrapper.get('.in-layout').text()).toBe('in der Anordnung')
     await wrapper.get('.open-session').trigger('click')
+    expect(view.view.kind).toBe('detail')
     expect(view.contentOf(view.activePane)).toEqual({ kind: 'shell', shell: '1' })
   })
 
