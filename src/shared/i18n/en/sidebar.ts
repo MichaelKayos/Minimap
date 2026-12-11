@@ -27,7 +27,8 @@ export const sidebar: SidebarMessages = {
       copyPath: 'Copy path',
       merge: 'Merge …',
       cleanUp: 'Clean up',
-      removeEntry: 'Remove entry …'
+      removeEntry: 'Remove entry …',
+      removeWorktree: 'Remove worktree …'
     },
     openFailed: 'The folder could not be opened.',
     cleanUpDialog: {
@@ -50,6 +51,26 @@ export const sidebar: SidebarMessages = {
         'remove-refused': 'Git refused to remove it. The worktree stays.',
         timeout: 'Removing took too long and was stopped. The folder may be partly deleted.',
         'branch-kept': 'The worktree is removed, the branch stayed.'
+      }
+    },
+    removeWorktreeDialog: {
+      title: (name) => `Remove ${name}?`,
+      folder: 'Folder',
+      kept: 'Kept',
+      sessions: 'Can no longer be resumed',
+      ignored: 'Will be lost',
+      moreIgnored: (count) => `and ${count} more`,
+      reading: 'Reading …',
+      running: 'Removing …',
+      confirm: 'Remove',
+      failed: {
+        unknown: 'Git no longer knows this worktree.',
+        changed: 'No longer clean or ahead. Nothing was removed.',
+        running: 'A session is running in it. Nothing was removed.',
+        locked: 'Someone else locked this worktree. Nothing was removed.',
+        git: "Git didn't answer. Nothing was removed.",
+        'remove-refused': 'Git refused to remove it. The worktree stays.',
+        timeout: 'Removing took too long and was stopped. The folder may be partly deleted.'
       }
     },
     removeEntryDialog: {

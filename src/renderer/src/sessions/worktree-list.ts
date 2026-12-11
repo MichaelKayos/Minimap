@@ -6,6 +6,7 @@
  */
 import { listed } from '../../../shared/explorer-delete'
 import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
+import { removeOffered } from '../../../shared/git/worktree-remove'
 import { worktreeRootOf, type WorktreeOwner, type WorktreeView } from '../../../shared/git/worktrees'
 import type { PathPlatform } from '../../../shared/path-containment'
 import type { Session } from '../../../shared/session'
@@ -80,6 +81,11 @@ export function ownerParts(
   if (owner.kind === 'none') return undefined
   const feature = featureTitle(owner.feature) || owner.feature
   return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
+}
+
+/** „Worktree entfernen …“ anbieten (worktree-management/17, Q36): sauber oder voraus, keine Session läuft darin. */
+export function folderRemovable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
+  return removeOffered(worktree.state, running.length)
 }
 
 /** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */

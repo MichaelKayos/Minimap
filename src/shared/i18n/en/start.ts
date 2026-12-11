@@ -43,6 +43,10 @@ export const start: StartMessages = {
     // Before the first preparation: the commands from the repository wait for approval (Q34).
     setupAsking: 'Run the preparation commands?',
     setupDeclined: 'Started without preparation',
+    worktreeIncomplete: 'Worktree incomplete',
+    removeIncomplete: 'Remove',
+    recreate: 'Create again',
+    gitMessage: 'Git message',
     runSetup: 'Run',
     withoutSetup: 'Start without preparation',
     output: 'Output',
@@ -76,7 +80,8 @@ export const start: StartMessages = {
       failed: 'failed',
       skipped: 'failed, skipped',
       asking: 'waiting for you',
-      declined: 'skipped'
+      declined: 'skipped',
+      incomplete: 'incomplete'
     },
     ready: 'Session ready'
   }

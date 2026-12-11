@@ -26,7 +26,9 @@ export const sidebar = {
       copyPath: 'Pfad kopieren',
       merge: 'Zusammenführen …',
       cleanUp: 'Aufräumen',
-      removeEntry: 'Eintrag entfernen …'
+      removeEntry: 'Eintrag entfernen …',
+      /** Ordner weg, Branch bleibt (worktree-management/17, Q36). */
+      removeWorktree: 'Worktree entfernen …'
     },
     openFailed: 'Der Ordner ließ sich nicht öffnen.',
     /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
@@ -50,6 +52,27 @@ export const sidebar = {
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
         timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
         'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+      }
+    },
+    /** Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36): der Branch bleibt. */
+    removeWorktreeDialog: {
+      title: (name: string) => `${name} entfernen?`,
+      folder: 'Ordner',
+      kept: 'Bleibt',
+      sessions: 'Nicht mehr fortsetzbar',
+      ignored: 'Geht verloren',
+      moreIgnored: (count: number) => `und ${count} weitere`,
+      reading: 'Wird gelesen …',
+      running: 'Wird entfernt …',
+      confirm: 'Entfernen',
+      failed: {
+        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        changed: 'Nicht mehr sauber oder voraus. Nichts wurde entfernt.',
+        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
+        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.'
       }
     },
     /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */

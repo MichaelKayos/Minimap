@@ -12,6 +12,7 @@ import { m } from '../composables/use-i18n'
 export function worktreeStateWord(state: WorktreeState | null | undefined): string {
   const words = m().environment.worktree.states
   if (!state) return ''
+  if (state.kind === 'merged' && state.squash) return words.mergedSquash
   return state.kind === 'ahead' ? words.ahead(state.commits) : words[state.kind]
 }
 

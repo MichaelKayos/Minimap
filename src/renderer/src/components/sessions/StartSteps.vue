@@ -8,6 +8,7 @@ import {
   isComplete,
   isSlow,
   shownSteps,
+  showsGitMessage,
   showsOutput,
   stepDuration,
   stepText,
@@ -17,6 +18,7 @@ import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
 import StartApproval from './StartApproval.vue'
 import StartFailure from './StartFailure.vue'
+import StartIncomplete from './StartIncomplete.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
@@ -27,7 +29,9 @@ import StartFailure from './StartFailure.vue'
  * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
  * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
  * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
- * starten“ und „Ausführen“ (Q34).
+ * starten“ und „Ausführen“ (Q34). Scheitert das Anlegen, steht Git's erste
+ * Zeile zugeklappt darunter; steht der Worktree halb, „Entfernen“ und „Erneut
+ * anlegen“ (worktree-management/17).
  */
 const props = defineProps<{
   build: Build
@@ -56,6 +60,8 @@ const confirms = computed(() => !!props.failure && confirmsInTerminal(props.fail
 const anyway = computed(() => !!props.failure && startsAnyway(props.failure))
 /** Die Ausgabe der Vorbereitung ist aufgeklappt; nach einem Scheitern von selbst. */
 const outputOpen = ref(false)
+/** Git's Zeile unter einem gescheiterten Anlegen ist aufgeklappt; anfangs zu. */
+const gitOpen = ref(false)
 watch(
   anyway,
   (failed) => {
@@ -85,7 +91,10 @@ function keydown(event: KeyboardEvent): void {
  * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure, .approval, .output-toggle, .step-output'))
+  if (
+    event.target instanceof Element &&
+    event.target.closest('.failure, .approval, .incomplete-actions, .output-toggle, .step-output')
+  )
     return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
@@ -120,10 +129,20 @@ onMounted(() => {
             :aria-expanded="outputOpen"
             @click="outputOpen = !outputOpen"
           >
-            {{ t.start.steps.output }}
+            {{ t.start.steps.output }}</button
+          ><button
+            v-if="showsGitMessage(step, build)"
+            type="button"
+            class="output-toggle"
+            :aria-expanded="gitOpen"
+            @click="gitOpen = !gitOpen"
+          >
+            {{ t.start.steps.gitMessage }}
           </button></span
         >
         <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
+        <pre v-if="showsGitMessage(step, build) && gitOpen" class="step-output">{{ build.gitMessage }}</pre>
+        <StartIncomplete v-if="step.state === 'incomplete'" :reason="build.failure" />
         <StartApproval
           v-if="step.state === 'asking'"
           :commands="build.failure"
@@ -227,6 +246,16 @@ onMounted(() => {
 .asking .mark::before {
   color: var(--accent);
   content: '?';
+}
+
+/* Halb angelegt (worktree-management/17): wie gescheitert. */
+.incomplete {
+  color: var(--text);
+}
+
+.incomplete .mark::before {
+  color: var(--red);
+  content: '✕';
 }
 
 /* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */

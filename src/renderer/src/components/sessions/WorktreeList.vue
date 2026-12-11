@@ -15,7 +15,7 @@ import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { cleanable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
+import { cleanable, folderRemovable, sessionsIn, worktreeSections } from '../../sessions/worktree-list'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
@@ -186,6 +186,7 @@ const menuItems = computed<MenuItem[]>(() => {
     merged: worktree.state?.kind === 'merged',
     cleanable: cleanable(worktree, runningIn(path)),
     removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
+    folderRemovable: folderRemovable(worktree, runningIn(path)),
     offers: store.offers
   }
   return toMenuItems(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), {
@@ -194,7 +195,8 @@ const menuItems = computed<MenuItem[]>(() => {
     'worktree-copy-path': () => store.copyPath(path),
     'worktree-merge': () => store.merge(path),
     'worktree-clean-up': () => store.cleanUp(path),
-    'worktree-remove-entry': () => store.removeEntry(path)
+    'worktree-remove-entry': () => store.removeEntry(path),
+    'worktree-remove': () => store.removeWorktree(path)
   })
 })
 

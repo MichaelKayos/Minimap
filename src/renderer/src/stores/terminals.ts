@@ -57,6 +57,8 @@ export interface NewSessionState {
   ticket?: SessionLink | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
   setup?: string[] | undefined
+  /** Der halb angelegte Worktree (worktree-management/17): „Entfernen“ und „Erneut anlegen“ entfernen ihn. */
+  incomplete?: string | undefined
 }
 
 /**

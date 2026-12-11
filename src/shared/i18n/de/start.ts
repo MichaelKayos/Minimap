@@ -46,6 +46,11 @@ export const start = {
     // Vor der ersten Vorbereitung: Die Befehle aus dem Repository warten auf Zustimmung (Q34).
     setupAsking: 'Befehle der Vorbereitung ausführen?',
     setupDeclined: 'Ohne Vorbereitung gestartet',
+    // Anlegen scheiterte, der Worktree steht aber halb (worktree-management/17).
+    worktreeIncomplete: 'Worktree unvollständig',
+    removeIncomplete: 'Entfernen',
+    recreate: 'Erneut anlegen',
+    gitMessage: 'Meldung von Git',
     runSetup: 'Ausführen',
     withoutSetup: 'Ohne Vorbereitung starten',
     output: 'Ausgabe',
@@ -84,7 +89,8 @@ export const start = {
       failed: 'gescheitert',
       skipped: 'gescheitert, übergangen',
       asking: 'wartet auf dich',
-      declined: 'übergangen'
+      declined: 'übergangen',
+      incomplete: 'unvollständig'
     },
     ready: 'Session bereit'
   }

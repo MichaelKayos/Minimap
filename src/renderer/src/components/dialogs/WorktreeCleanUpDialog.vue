@@ -27,6 +27,8 @@ const words = computed(() => t.value.sidebar.worktreeList.cleanUpDialog)
 
 const preview = ref<{ branch: string | null; ignored: string[] }>()
 const failure = ref<CleanUpReason>()
+/** Git's erste Zeile, wenn es das Entfernen verweigerte (worktree-management/17). */
+const gitMessage = ref<string>()
 const running = ref(false)
 
 const lost = computed(() => lostSessions(sessions.sessions, props.path))
@@ -53,7 +55,9 @@ onMounted(async () => {
 
 async function confirm(): Promise<void> {
   running.value = true
-  failure.value = await store.confirmCleanUp(props.path)
+  const refused = await store.confirmCleanUp(props.path)
+  failure.value = refused?.reason
+  gitMessage.value = refused?.gitMessage
   running.value = false
 }
 </script>
@@ -67,6 +71,7 @@ async function confirm(): Promise<void> {
     :detail="detail"
     :waiting="waiting"
     :failure="!!failure"
+    :git-message="gitMessage"
     @close="emit('close')"
     @confirm="confirm"
   >

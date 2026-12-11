@@ -13,7 +13,7 @@ import { worktreeName } from '../../../../shared/git/worktrees'
 import type { SessionStatus } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { cleanable, sessionsIn } from '../../sessions/worktree-list'
+import { cleanable, folderRemovable, sessionsIn } from '../../sessions/worktree-list'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore } from '../../stores/worktrees'
@@ -52,6 +52,10 @@ const offerCleanUp = computed(
     cleanable(worktree.value, sessionsIn(sessions.inRaster, worktree.value.path))
 )
 const folder = computed(() => props.path ?? props.environmentPath)
+/** „Worktree entfernen …“ bei „sauber“ und „n Commits voraus“ ohne laufende Session (worktree-management/17). */
+const offerRemove = computed(
+  () => !!worktree.value && folderRemovable(worktree.value, sessionsIn(sessions.inRaster, worktree.value.path))
+)
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -92,6 +96,9 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         </button>
         <button v-if="offerCleanUp && path !== null" type="button" class="button" @click="store.cleanUp(path)">
           {{ t.sidebar.worktreeList.cleanUp }}
+        </button>
+        <button v-if="offerRemove && path !== null" type="button" class="button" @click="store.removeWorktree(path)">
+          {{ t.sidebar.worktreeList.menu.removeWorktree }}
         </button>
       </div>
     </div>

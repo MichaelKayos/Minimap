@@ -9,6 +9,7 @@ import { followOnce } from '../composables/use-followers'
 import { confirmsInTerminal, startsAnyway, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
+import { reportError } from '../errors/report-error'
 import * as steps from '../sessions/start-steps'
 import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
@@ -32,16 +33,27 @@ type BackgroundStart =
 
 /**
  * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
- * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung laufen.
+ * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung
+ * laufen, oder der halb angelegte Worktree (worktree-management/17); dazu
+ * Git's erste Zeile, wenn Anlegen scheiterte.
  */
 function failedStart(
   current: NewSessionState,
-  result: { failure: Failure; setup?: string[] | undefined },
+  result: {
+    failure: Failure
+    setup?: string[] | undefined
+    incomplete?: string | undefined
+    gitMessage?: string | undefined
+  },
   now: number
 ): NewSessionState {
   const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
-  const build = asks ? steps.ask(current.build, asks, now) : steps.fail(current.build, result.failure.message, now)
-  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
+  const incomplete = result.failure.kind === 'worktree-incomplete' ? result.incomplete : undefined
+  const failed = incomplete
+    ? steps.incomplete(current.build, result.failure.message, now)
+    : steps.fail(current.build, result.failure.message, now)
+  const build = asks ? steps.ask(current.build, asks, now) : steps.withGitMessage(failed, result.gitMessage)
+  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks, incomplete }
 }
 
 /**
@@ -57,6 +69,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const startup = useStartupStore()
   const notices = useNoticesStore()
   let requestId = 0
+  /** „Entfernen“ oder „Erneut anlegen“ beim halb angelegten Worktree läuft (worktree-management/17). */
+  let removingIncomplete = false
   /** Leere Felder, in denen gerade eine neue Session startet („Neue Session“ im Feld). */
   const startingPanes = shallowReactive(new Set<PaneId>())
   /** Verknüpft eine gestartete Session mit ihrem Ticket (Workflow-Board). */
@@ -311,7 +325,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function retryNewSession(): Promise<void> {
     const failed = terminals.newSession?.failure
-    if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
+    // Ebenso beim halb angelegten Worktree: „Entfernen“ und „Erneut anlegen“ stehen im Vollbild (worktree-management/17).
+    if (failed && (startsAnyway(failed) || failed.kind === 'worktree-incomplete'))
+      return Promise.resolve(showStarting())
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
   }
 
@@ -343,6 +359,45 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
     showNewSession(state)
     await launch(state)
+  }
+
+  /**
+   * „Entfernen“ (`recreate: false`) und „Erneut anlegen“ beim halb angelegten
+   * Worktree (worktree-management/17): erst der halbe weg, über dieselbe Anfrage
+   * wie „Worktree entfernen …“ (ohne `--force`, der Branch bleibt), dann zurück
+   * oder derselbe Start noch einmal; so entsteht nie ein zweiter neben ihm.
+   * Verweigert Git, steht der Grund mit Git's Zeile unter dem Schritt.
+   */
+  async function removeIncomplete(recreate: boolean): Promise<void> {
+    const failed = terminals.newSession
+    const path = failed?.incomplete
+    if (!failed || path === undefined || removingIncomplete || dialogs.busy()) return
+    removingIncomplete = true
+    const removed = await removeWorktreeAt(path)
+    removingIncomplete = false
+    if (terminals.newSession?.requestId !== failed.requestId) return
+    if (removed?.ok) {
+      if (recreate) return startNewSessionNow(failed.request, failed.ticket)
+      terminals.newSession = undefined
+      return void terminals.back()
+    }
+    const reason = m().sidebar.worktreeList.removeWorktreeDialog.failed[removed?.reason ?? 'git']
+    // Git's Zeile vom Anlegen gilt nicht mehr, nur die vom Entfernen.
+    const { gitMessage: _added, ...build } = failed.build
+    terminals.newSession = {
+      ...failed,
+      build: steps.withGitMessage({ ...build, failure: reason }, removed?.gitMessage)
+    }
+  }
+
+  /** Die Anfrage „Worktree entfernen“; wirft sie, nichts. */
+  async function removeWorktreeAt(path: string) {
+    try {
+      return await api.git.removeWorktree({ path })
+    } catch (error) {
+      reportError('Halb angelegten Worktree entfernen', error)
+      return undefined
+    }
   }
 
   /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
@@ -415,6 +470,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startAnyway,
     runSetup,
     cancelNewSession,
+    removeIncomplete,
     startInTerminal,
     showStarting,
     onTicketSessionStarted,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   shellsIn,
   cleanable,
+  folderRemovable,
   ownerParts,
   sessionPreview,
   sessionsIn,
@@ -131,6 +132,20 @@ describe('Aufräumen anbieten (Q17)', () => {
   it('nicht, solange er nicht zusammengeführt ist', () => {
     expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
     expect(cleanable({ state: null }, [])).toBe(false)
+  })
+})
+
+describe('„Worktree entfernen …“ anbieten (worktree-management/17, Q36)', () => {
+  it('sauber oder voraus, ohne laufende Session', () => {
+    expect(folderRemovable({ state: { kind: 'clean' } }, [])).toBe(true)
+    expect(folderRemovable({ state: { kind: 'ahead', commits: 3 } }, [])).toBe(true)
+  })
+
+  it('nicht bei offenen Änderungen, zusammengeführt, laufender Session oder unbekanntem Zustand', () => {
+    expect(folderRemovable({ state: { kind: 'dirty' } }, [])).toBe(false)
+    expect(folderRemovable({ state: { kind: 'merged', squash: true } }, [])).toBe(false)
+    expect(folderRemovable({ state: { kind: 'clean' } }, [session({ status: 'running' })])).toBe(false)
+    expect(folderRemovable({ state: null }, [])).toBe(false)
   })
 })
 

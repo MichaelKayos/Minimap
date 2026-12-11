@@ -9,6 +9,7 @@ describe('Zustand eines Worktrees als Wort (Q11)', () => {
     [{ kind: 'ahead', commits: 1 } as const, '1 Commit voraus'],
     [{ kind: 'ahead', commits: 4 } as const, '4 Commits voraus'],
     [{ kind: 'merged' } as const, 'zusammengeführt'],
+    [{ kind: 'merged', squash: true } as const, 'zusammengeführt (Squash)'],
     [{ kind: 'missing' } as const, 'fehlt'],
     [null, '']
   ])('%j heißt „%s“', (state, word) => {

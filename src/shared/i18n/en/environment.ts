@@ -128,6 +128,7 @@ export const environment: EnvironmentMessages = {
       dirty: 'uncommitted changes',
       ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
       merged: 'merged',
+      mergedSquash: 'merged (squash)',
       missing: 'missing'
     },
     removed: 'Worktree removed',
