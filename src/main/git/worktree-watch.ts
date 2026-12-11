@@ -39,7 +39,7 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
-import { baseCheckedOut, isPruneCandidate } from '../../shared/git/worktree-cleanup'
+import { isPruneCandidate, withOffBase } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
 import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
 import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
@@ -187,13 +187,6 @@ async function readWorktrees(
 /** „Basis n neuer“ nur, wenn die Basis weitergelaufen ist (worktree-management/24). */
 function withBehind(view: WorktreeView, behind: number | undefined): WorktreeView {
   if (behind) view.behind = behind
-  return view
-}
-
-/** Steht der Hauptordner nicht auf der Basis, sagt die Sicht es; derselbe Maßstab wie die Prüfung beim Aufräumen (Q39, worktree-management/18). */
-function withOffBase(view: WorktreeView, main: { branch: string | null } | undefined): WorktreeView {
-  const mainBranch = main?.branch ?? null
-  if (!baseCheckedOut(view.base, mainBranch)) view.offBase = { mainBranch }
   return view
 }
 

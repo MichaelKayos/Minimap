@@ -7,7 +7,7 @@
  */
 import { parseIgnoredEntries } from './worktree-include'
 import type { WorktreeEntry } from './worktree-output'
-import type { WorktreeState } from './worktrees'
+import type { WorktreeState, WorktreeView } from './worktrees'
 
 /**
  * Warum Aufräumen nicht geschah oder nur halb. Vor dem ersten Schritt:
@@ -65,6 +65,17 @@ export type RemoveEntriesReason = (typeof REMOVE_ENTRIES_REASONS)[number]
  */
 export function baseCheckedOut(base: string | null, mainBranch: string | null): boolean {
   return base !== null && base === mainBranch
+}
+
+/**
+ * Steht der Hauptordner nicht auf der Basis, sagt die Sicht es mit seinem Branch
+ * (`offBase`); derselbe Maßstab wie die Prüfung beim Aufräumen (Q39,
+ * worktree-management/18).
+ */
+export function withOffBase(view: WorktreeView, main: { branch: string | null } | undefined): WorktreeView {
+  const mainBranch = main?.branch ?? null
+  if (!baseCheckedOut(view.base, mainBranch)) view.offBase = { mainBranch }
+  return view
 }
 
 /** Was neben dem Zustand über das Angebot entscheidet; die Zahlen aus `WorktreeHolds`. */
