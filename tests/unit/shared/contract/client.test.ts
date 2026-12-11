@@ -280,6 +280,7 @@ describe('createApi', () => {
       'removeWorktree',
       'revokeSetupApproval',
       'setupApproval',
+      'showWorktreeFile',
       'watchBranch',
       'watchCheckout',
       'watchWorktrees',
