@@ -3,7 +3,7 @@ import { opensNewTerminal } from '@src/renderer/src/frame/new-terminal-key'
 
 const press = (fields: Partial<Parameters<typeof opensNewTerminal>[0]> = {}) => ({
   type: 'keydown',
-  code: 'Backquote',
+  key: 'T',
   ctrlKey: true,
   shiftKey: true,
   altKey: false,
@@ -13,22 +13,21 @@ const press = (fields: Partial<Parameters<typeof opensNewTerminal>[0]> = {}) => 
 })
 
 describe('Kürzel „Neues Terminal“ (terminal/46)', () => {
-  it('erkennt Strg+Umschalt an der Taste `Backquote`, egal welches Zeichen sie trägt', () => {
-    expect(opensNewTerminal(press())).toBe(true)
-    // Deutsche Tastatur: dieselbe Taste ist `^` bzw. eine Akzent-Taste.
-    expect(opensNewTerminal({ ...press(), key: 'Dead' } as never)).toBe(true)
+  it.each(['win32', 'linux', 'darwin'] as const)('erkennt Strg+Umschalt+T unter %s', (host) => {
+    expect(opensNewTerminal(press(), host)).toBe(true)
+    expect(opensNewTerminal(press({ key: 't' }), host)).toBe(true)
   })
 
   it('nicht ohne Strg oder Umschalt, nicht mit Alt (AltGr) oder Cmd, nicht beim Halten', () => {
-    expect(opensNewTerminal(press({ ctrlKey: false }))).toBe(false)
-    expect(opensNewTerminal(press({ shiftKey: false }))).toBe(false)
-    expect(opensNewTerminal(press({ altKey: true }))).toBe(false)
-    expect(opensNewTerminal(press({ metaKey: true }))).toBe(false)
-    expect(opensNewTerminal(press({ repeat: true }))).toBe(false)
-    expect(opensNewTerminal(press({ type: 'keyup' }))).toBe(false)
+    expect(opensNewTerminal(press({ ctrlKey: false }), 'win32')).toBe(false)
+    expect(opensNewTerminal(press({ shiftKey: false }), 'win32')).toBe(false)
+    expect(opensNewTerminal(press({ altKey: true }), 'win32')).toBe(false)
+    expect(opensNewTerminal(press({ metaKey: true }), 'darwin')).toBe(false)
+    expect(opensNewTerminal(press({ repeat: true }), 'win32')).toBe(false)
+    expect(opensNewTerminal(press({ type: 'keyup' }), 'win32')).toBe(false)
   })
 
-  it('nicht an einer anderen Taste, auch wenn sie ` schreibt', () => {
-    expect(opensNewTerminal(press({ code: 'Equal' }))).toBe(false)
+  it('reagiert nicht auf das bisherige Kürzel mit der Akzent-Taste', () => {
+    expect(opensNewTerminal(press({ key: '`' }), 'win32')).toBe(false)
   })
 })

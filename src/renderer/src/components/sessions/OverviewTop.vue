@@ -98,22 +98,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 }
 
 .overview-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  flex-wrap: wrap;
   margin-bottom: 17px;
-}
-
-.overview-title h1 {
-  font-weight: 690;
-}
-
-.list-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .open-layout .count {

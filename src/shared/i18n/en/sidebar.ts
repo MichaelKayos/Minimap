@@ -106,8 +106,9 @@ export const sidebar: SidebarMessages = {
     link: 'Link …',
     changeLink: 'Change link …',
     stop: 'Stop …',
+    endSession: 'End session',
     resume: 'Resume',
-    newSession: 'New session for ticket …',
+    startSessionHere: 'Start new session here',
     expand: 'Expand',
     collapse: 'Collapse'
   },

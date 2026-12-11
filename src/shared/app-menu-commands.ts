@@ -81,12 +81,10 @@ export const appMenuCommands = {
     window: true
   },
   // Auch ohne Claude Code (terminal/46, Entscheidung 4): nur `inEnvironment`, nicht `startsSession`.
-  // „Neues Terminal“ wie in VS Code (Entscheidung 17); Ctrl auch unter macOS: Cmd+Umschalt+` gehört
-  // dort dem Fensterwechsel. Das Fenster erkennt die Taste an ihrer Lage (`Backquote`, `frame/new-terminal-key.ts`),
-  // nicht am Zeichen; das Menü zeigt sie nur (`registerAccelerator: false` in `menu-template.ts`).
+  // Strg auch unter macOS. Das Fenster fängt das Kürzel vor dem Terminal ab.
   'new-terminal': {
     title: (m) => m.menu.file.newTerminal,
-    keys: 'Control+Shift+`',
+    keys: 'Control+Shift+T',
     scope: 'app',
     enabled: inEnvironment,
     menu: 'file',

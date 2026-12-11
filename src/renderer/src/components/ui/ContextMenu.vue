@@ -14,7 +14,12 @@ import { useOverlay } from '../../composables/use-overlay'
 import type { MenuItem } from '../../menus/menu-items'
 import { menuKey } from '../../menus/menu-keyboard'
 
-const props = defineProps<{ items: MenuItem[]; x: number; y: number; label: string }>()
+const props = withDefaults(
+  defineProps<{ items: MenuItem[]; x: number; y: number; label: string; focusFirst?: boolean }>(),
+  {
+    focusFirst: true
+  }
+)
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>()
 
 const menu = useTemplateRef('menu')
@@ -62,7 +67,8 @@ onMounted(async () => {
       top: `${Math.max(4, Math.min(props.y, window.innerHeight - box.height - 4))}px`
     }
   }
-  entries()[0]?.focus()
+  const target = props.focusFirst ? entries()[0] : menu.value
+  target?.focus({ preventScroll: true })
 })
 useDomEvent('window', 'pointerdown', onPointerDown, { capture: true })
 useDomEvent('window', 'blur', closeQuietly)
@@ -74,7 +80,15 @@ function closeQuietly(): void {
 </script>
 
 <template>
-  <div ref="menu" class="context-menu" role="menu" :aria-label="label" :style="position" @keydown="onKeydown">
+  <div
+    ref="menu"
+    class="context-menu"
+    role="menu"
+    tabindex="-1"
+    :aria-label="label"
+    :style="position"
+    @keydown="onKeydown"
+  >
     <!-- Nach Stelle, nicht nach Text: Ändert sich ein Eintrag live („Beenden …“ wird „Fortsetzen“), bleibt der Fokus. -->
     <template v-for="(item, index) in items" :key="index">
       <div v-if="item.separated" class="separator" role="separator"></div>
@@ -106,6 +120,10 @@ function closeQuietly(): void {
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
+}
+
+.context-menu:focus {
+  outline: none;
 }
 
 [role='menuitem'] {

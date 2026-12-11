@@ -7,7 +7,6 @@ import { canOpen } from '../sessions/session-facts'
 import { useDragStore } from '../stores/drag'
 import { useNoticesStore } from '../stores/notices'
 import { useOverlaysStore } from '../stores/overlays'
-import { useShellsStore } from '../stores/shells'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
@@ -43,7 +42,6 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
   const openSession = useOpenSession()
   const mainView = useViewStore()
   const terminals = useTerminalsStore()
-  const shells = useShellsStore()
   const drag = useDragStore()
   const overlays = useOverlaysStore()
   const notices = useNoticesStore()
@@ -80,8 +78,6 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
     },
     // „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis.
     notice: (plan) => notices.showNotice(t.value.environment.view[plan.notice]),
-    // Schließt die Shell wie ihr ✕, mit Rückfrage, solange ein Programm läuft (terminal/43).
-    closeShell: () => void shells.closeIn(mainView.activePane),
     pane: (plan) => goInPane(plan.action)
   }
 

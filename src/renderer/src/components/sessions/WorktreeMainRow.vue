@@ -19,7 +19,7 @@ const gitBranch = useGitBranchStore()
 <template>
   <ul class="main-list">
     <li
-      class="main-row"
+      class="main-row side-row"
       :class="{ current }"
       :tabindex="active ? 0 : -1"
       :aria-label="t.sidebar.worktreeList.mainLabel(gitBranch.branch ?? '', sessions.length)"
@@ -27,7 +27,7 @@ const gitBranch = useGitBranchStore()
       data-worktree-item
       @click="emit('open')"
     >
-      <AppIcon name="folder" />
+      <AppIcon name="folder" class="small" />
       <span class="main-name">{{ t.sidebar.worktreeList.mainFolder }}</span>
       <bdi class="main-branch" :title="gitBranch.branch ?? undefined">{{ gitBranch.branch }}</bdi>
       <span class="count" aria-hidden="true">{{ sessions.length }}</span>
@@ -55,27 +55,8 @@ const gitBranch = useGitBranchStore()
   cursor: pointer;
 }
 
-.main-row:hover {
-  background: var(--hover);
-}
-
-.main-row.current {
-  background: var(--selected);
-}
-
-.main-row:focus {
-  outline: none;
-}
-
-.main-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
 .main-row svg {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 
@@ -99,12 +80,5 @@ const gitBranch = useGitBranchStore()
   color: var(--muted);
   font-size: var(--text-s);
   font-variant-numeric: tabular-nums;
-}
-
-@media (forced-colors: active) {
-  .main-row.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
 }
 </style>

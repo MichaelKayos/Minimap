@@ -16,15 +16,16 @@ import { useMessages } from '../../composables/use-i18n'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
 import { useGoCommands } from '../../composables/use-go-commands'
+import { useOpenFile } from '../../composables/use-open-file'
 import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
 import { useQuickStartHere } from '../../composables/use-quick-start-here'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
 import { isSimplePage } from '../../frame/pages'
+import { activePaneElement } from '../../frame/pane-element'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
-import { useExplorerStore } from '../../stores/explorer'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
 import { useShellsStore } from '../../stores/shells'
@@ -55,7 +56,6 @@ const dialogs = useDialogsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
 const newSessions = useNewSessionStore()
-const explorer = useExplorerStore()
 const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 /** Der Dialog „Neue Session“ liegt über dem Raster. */
@@ -124,8 +124,7 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 
 /** Das aktive Feld; mit `inside` sein Terminal oder seine Vorschau. */
 function activePane(inside = false): HTMLElement | undefined {
-  const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`) ?? undefined
-  return inside ? (pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? undefined) : pane
+  return content.value ? activePaneElement(mainView.activePane, inside, content.value) : undefined
 }
 
 /** Nach der Schublade: ins aktive Feld oder zurück ins Raster; `false`, wenn es kein Ziel gibt. */
@@ -142,14 +141,12 @@ const { drawerVisible, sidebarClosed, sidebarStyle, closeSidebar, toggleSidebar,
   focusWorkspace
 )
 
+const openFile = useOpenFile()
+
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen; der Fokus folgt der Vorschau. */
 async function openFound(path: string): Promise<void> {
   dialogs.close('search')
-  await mainView.showFile(path)
-  explorer.reveal(path)
-  closeSidebar()
-  await nextTick()
-  activePane(true)?.focus({ preventScroll: true })
+  await openFile(path)
 }
 
 /**
@@ -175,7 +172,6 @@ async function backToGrid(): Promise<void> {
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
 useViewHistory()
-// Strg+Umschalt+` öffnet eine Shell (terminal/46).
 useNewTerminalKey(() => shells.openNew())
 
 // Der Dialog liegt über dem Raster; eine Liste statt des Rasters geht dafür.
@@ -242,7 +238,6 @@ onBeforeUnmount(() => navigation.withoutEpic())
           ref="overview"
           :hidden="fullscreen || !!mainView.page"
           :environment-path="environment.path"
-          @back="backToGrid"
           @open-layout="openArrangement"
           @slot="(id, slot) => setSlot(tileSlots, id, slot)"
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"

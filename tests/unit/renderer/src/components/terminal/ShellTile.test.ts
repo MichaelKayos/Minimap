@@ -50,7 +50,7 @@ describe('ShellTile (terminal/42)', () => {
 })
 
 describe('ShellPane (terminal/42)', () => {
-  it('Kopfzeile: Terminal-Zeichen, Titel, offen als Wort, Shell und Startordner; ✕ heißt „Terminal schließen“', async () => {
+  it('Kopfzeile: Terminal-Zeichen, Titel, offen als Wort, Shell und Startordner; ✕ schließt das Feld', async () => {
     const { wrapper } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p2', current: true } })
     const shells = useShellsStore()
     const view = useViewStore()
@@ -68,12 +68,15 @@ describe('ShellPane (terminal/42)', () => {
     await wrapper.get('.split-session').trigger('click')
     expect(useDragStore().pickerFor).toMatchObject({ pane: 'p2' })
     expect(wrapper.find('.pane-more').exists()).toBe(true)
-    expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Terminal schließen')
+    expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
     expect(wrapper.find('.reopen').exists()).toBe(false)
     expect((wrapper.vm as unknown as { stage: HTMLElement }).stage.classList.contains('stage')).toBe(true)
+    await wrapper.get('button.close-pane').trigger('click')
+    expect(view.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
+    expect(shells.byId('1')?.state).toBe('open')
   })
 
-  it('✕ schließt die Shell und damit ihr Feld, auch ohne Teilung (terminal/43, Entscheidung 21)', async () => {
+  it('✕ bringt das einzelne Shell-Feld zurück ins Raster; das ⋯-Menü schließt das Terminal', async () => {
     const { wrapper, api } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p1', current: true } })
     api.answer(contract.shell.program, () => ({ running: false }))
     const shells = useShellsStore()
@@ -82,6 +85,16 @@ describe('ShellPane (terminal/42)', () => {
     await nextTick()
     expect(view.isSplit).toBe(false)
     await wrapper.get('button.close-pane').trigger('click')
+    expect(view.layout).toBeUndefined()
+    expect(shells.byId('1')?.state).toBe('open')
+    expect(api.shell.program).not.toHaveBeenCalled()
+    expect(api.shell.close).not.toHaveBeenCalled()
+
+    shells.show('1')
+    await wrapper.setProps({ pane: view.activePane! })
+    await wrapper.get('.pane-more').trigger('click')
+    const close = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Terminal schließen')!
+    await close.trigger('click')
     await vi.waitFor(() => expect(shells.shells).toEqual([]))
     expect(api.shell.close).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
     expect(view.layout).toBeUndefined()

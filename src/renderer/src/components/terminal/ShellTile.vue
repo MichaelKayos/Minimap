@@ -47,7 +47,7 @@ function close(): void {
         <AppIcon name="terminal" />
         <button
           type="button"
-          class="open-session"
+          class="open-session truncate"
           :aria-label="t.environment.shell.openNamed(title)"
           @click.stop="open"
         >
@@ -61,14 +61,14 @@ function close(): void {
         :aria-label="t.environment.shellClose.close"
         @click.stop="close"
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
       </button>
     </div>
     <p class="facts">
       <span class="state-word">{{ stateWord }}</span>
       <span v-if="shell.shell" class="kind">{{ shell.shell }}</span>
     </p>
-    <p v-if="folder" class="folder" :title="shell.folder">{{ folder }}</p>
+    <p v-if="folder" class="folder truncate" :title="shell.folder">{{ folder }}</p>
     <div ref="slot" class="live"></div>
     <footer class="tile-meta">
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
@@ -97,9 +97,6 @@ function close(): void {
 .open-session {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .facts {
@@ -123,26 +120,14 @@ function close(): void {
 .folder {
   flex-shrink: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--muted);
   font-family: var(--mono);
   font-size: var(--text-s);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .kind::before {
   margin-inline-end: 8px;
   content: '·';
-}
-
-.close-shell svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
 }
 
 /* „Neu öffnen“ ist etwas höher als die Zeile einer Session-Kachel. */

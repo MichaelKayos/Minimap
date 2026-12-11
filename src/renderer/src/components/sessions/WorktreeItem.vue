@@ -73,7 +73,7 @@ function menuFromPointer(event: MouseEvent): void {
 
 <template>
   <li
-    class="worktree-item"
+    class="worktree-item side-row"
     :class="{ current }"
     :tabindex="active ? 0 : -1"
     :aria-label="label"
@@ -84,8 +84,8 @@ function menuFromPointer(event: MouseEvent): void {
     @contextmenu.prevent="menuFromPointer"
   >
     <div class="head">
-      <AppIcon name="branch" />
-      <bdi class="name" :title="name">{{ name }}</bdi>
+      <AppIcon name="branch" class="small" />
+      <bdi class="name truncate" :title="name">{{ name }}</bdi>
       <button
         type="button"
         class="icon-button more"
@@ -122,7 +122,7 @@ function menuFromPointer(event: MouseEvent): void {
           :aria-label="sessionLabel(session)"
           @click.stop="emit('open-session', session)"
         >
-          <span class="dot" aria-hidden="true"></span>
+          <span class="dot status-dot" aria-hidden="true"></span>
           <span class="title">{{ titleOf(session) }}</span>
         </button>
       </li>
@@ -154,23 +154,6 @@ function menuFromPointer(event: MouseEvent): void {
   cursor: pointer;
 }
 
-.worktree-item:hover {
-  background: var(--hover);
-}
-
-.worktree-item.current {
-  background: var(--selected);
-}
-
-.worktree-item:focus {
-  outline: none;
-}
-
-.worktree-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
 .head {
   display: flex;
   align-items: center;
@@ -180,17 +163,12 @@ function menuFromPointer(event: MouseEvent): void {
 
 .head > svg {
   flex: none;
-  width: 14px;
-  height: 14px;
   color: var(--hidden);
 }
 
 .name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--mono);
   font-size: var(--text-m);
   font-weight: 600;
@@ -287,14 +265,6 @@ function menuFromPointer(event: MouseEvent): void {
   text-overflow: ellipsis;
 }
 
-.session-row .dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--status-color, var(--muted));
-  border-radius: var(--radius-round);
-}
-
 .session-row.status-ended .title {
   color: var(--hidden);
 }
@@ -327,17 +297,5 @@ function menuFromPointer(event: MouseEvent): void {
   min-height: 24px;
   padding: 1px 9px;
   font-size: var(--text-s);
-}
-
-@media (forced-colors: active) {
-  .session-row .dot {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
-  }
-
-  .worktree-item.current {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
 }
 </style>

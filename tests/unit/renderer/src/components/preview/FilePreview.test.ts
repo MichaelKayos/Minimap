@@ -1,62 +1,16 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
-import type { FilePreview as Preview } from '@src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
+import { worker } from './file-preview-worker.testutil'
+import { open, text } from './file-preview.testutil'
 
-// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
-// Ein Test kann ihm ein Ergebnis vorgeben, dann antwortet er sofort.
-const worker = vi.hoisted(() => ({ html: undefined as ((job: { kind: string }) => string) | undefined }))
-vi.mock('@src/renderer/src/preview/renderer', () => ({
-  createRenderer: (done: (job: { kind: string }, result: { html?: string }) => void) => ({
-    render: (job: { kind: string }) => {
-      if (worker.html) done(job, { html: worker.html(job) })
-    },
-    close: vi.fn()
-  })
-}))
-
-// Eine offene Ansicht hört auf Tasten des Fensters: Jeder Test räumt seine weg.
-const views: { unmount(): void }[] = []
-afterEach(() => {
-  for (const view of views.splice(0)) view.unmount()
-  worker.html = undefined
-  vi.useRealTimers()
-})
-
-const text = (value: string, hash = 'h1', truncated = false): Preview => ({
-  kind: 'text',
-  text: value,
-  truncated,
-  hash
-})
-
-interface Options {
-  path?: string
-  props?: Record<string, unknown>
-  attach?: boolean
-}
-
-async function open(preview: Preview, { path = 'docs/notiz.txt', props = {}, attach = false }: Options = {}) {
-  const mounted = mountWithApp(FilePreview, {
-    props: { path, pane: 'p1', ...props },
-    stubs: { CanvasView: true, MarkdownView: true },
-    attach
-  })
-  views.push(mounted.wrapper)
-  const slot = (props['pane'] as string | undefined) ?? 'p1'
-  const send = async (next: Preview) => {
-    mounted.api.emit('preview.update', { slot, path, preview: next })
-    await flushPromises()
-  }
-  await send(preview)
-  const area = () => mounted.wrapper.get('textarea').element as HTMLTextAreaElement
-  return { ...mounted, send, area }
-}
+// Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt (`file-preview-worker.testutil.ts`).
+vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
 

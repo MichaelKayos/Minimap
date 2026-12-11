@@ -98,3 +98,10 @@
 .anchor-fallback {
   margin: 0 !important;
 }
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}

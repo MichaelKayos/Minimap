@@ -4,8 +4,8 @@
  * Entscheidung 21): Kopfzeile mit Terminal-Zeichen, Titel, Zustand als Wort,
  * Shell und Startordner; rechts „Daneben“, Vergrößern, ⋯ und ✕. Darunter
  * die Stelle, an die EnvironmentView das Terminal der Shell hängt (`stage`).
- * ✕ schließt die Shell und damit ihr Feld, auch ohne Teilung (terminal/43);
- * bei einer beendeten steht davor „Neu öffnen“.
+ * ✕ schließt das Feld. „Terminal schließen“ steht im ⋯-Menü; bei einer
+ * beendeten Shell steht „Neu öffnen“ in der Kopfzeile.
  */
 import { computed, useTemplateRef } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
@@ -28,12 +28,6 @@ const title = computed(() => shells.titleOf(props.shellId))
 /** Der Startordner relativ zur Umgebung (terminal/47); der volle Pfad im Tooltip. */
 const folder = computed(() => shells.folderOf(props.shellId))
 const stateWord = computed(() => shellStateWord(shell.value, t.value.environment.shell))
-/** ✕ schließt die Shell, mit Rückfrage, solange in ihr ein Programm läuft (Entscheidung 21). */
-const close = computed(() => ({
-  label: t.value.environment.shellClose.close,
-  run: () => void shells.close(props.shellId)
-}))
-
 /** Die Stelle für das Terminal, an die EnvironmentView es hängt. */
 defineExpose({ stage })
 </script>
@@ -44,19 +38,19 @@ defineExpose({ stage })
       <div class="identity">
         <h1 class="title" :title="title">
           <AppIcon name="terminal" />
-          <bdi>{{ title }}</bdi>
+          <bdi class="truncate">{{ title }}</bdi>
         </h1>
         <p class="facts">
           <span class="state-word" :class="shell.state">{{ stateWord }}</span>
           <span v-if="shell.shell" class="fact">{{ shell.shell }}</span>
-          <span v-if="folder" class="fact folder" :title="shell.folder">{{ folder }}</span>
+          <span v-if="folder" class="fact folder truncate" :title="shell.folder">{{ folder }}</span>
         </p>
       </div>
       <div class="end">
         <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
           {{ t.environment.shellClose.reopen }}
         </button>
-        <PaneActions :pane="pane" beside :close="close" />
+        <PaneActions :pane="pane" beside />
       </div>
     </header>
     <div class="frame">
@@ -112,13 +106,6 @@ defineExpose({ stage })
   font-size: var(--text-l);
   font-weight: 670;
   line-height: 1.3;
-}
-
-.title bdi,
-.folder {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .title :deep(svg) {

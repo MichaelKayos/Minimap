@@ -27,7 +27,7 @@ const t = useMessages()
           :aria-label="`${titleOf(session)}, ${sessionStatusWord(session.status)}`"
           @click="emit('open', session)"
         >
-          <span class="dot" aria-hidden="true"></span>
+          <span class="dot status-dot" aria-hidden="true"></span>
           <span class="title">{{ titleOf(session) }}</span>
         </button>
       </li>
@@ -89,17 +89,12 @@ ul {
 }
 
 .dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
   background: var(--hidden);
-  border-radius: var(--radius-round);
 }
 
 @media (forced-colors: active) {
   .dot {
     forced-color-adjust: none;
-    border: 1px solid CanvasText;
   }
 }
 </style>
