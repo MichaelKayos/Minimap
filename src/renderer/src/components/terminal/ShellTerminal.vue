@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { outputAcks } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
@@ -8,12 +8,15 @@ import { useDomEvent } from '../../composables/use-dom-event'
 import { m } from '../../composables/use-i18n'
 import { useXterm } from '../../composables/use-xterm'
 import { reportError } from '../../errors/report-error'
+import { droppedEntry, shellTakesDrop } from '../../explorer/file-drag'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import { pasteStepOf } from '../../terminal/clipboard-paste'
 import { terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
+import { shellDropText } from '../../terminal/shell-drop'
 import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../terminal/terminal-sizing'
 import { titlePerFrame } from '../../terminal/shell-title'
 
@@ -39,6 +42,7 @@ const shells = useShellsStore()
 const view = useViewStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
+const environment = useEnvironmentStore()
 const host = useTemplateRef('host')
 
 const { terminal, openLive, fit, useWebgl, bindKeys } = useXterm(host, {
@@ -178,6 +182,82 @@ async function start(): Promise<void> {
   }
 }
 
+/** Etwas, das die Shell annimmt, schwebt über ihrem Terminal. */
+const dragOverShell = ref(false)
+
+/**
+ * Nur eine offene Shell mit Antwort auf `shell.open` nimmt etwas an: Ihr Name
+ * bestimmt die Schreibweise der Pfade (terminal/59).
+ */
+function takes(event: DragEvent): boolean {
+  const entry = shells.byId(props.shellId)
+  return shellTakesDrop({ open: entry?.state === 'open' && entry.shell !== undefined }, event.dataTransfer)
+}
+
+/** Erst das Abfangen erlaubt das Loslassen. */
+function dragOver(event: DragEvent): void {
+  if (!takes(event)) return
+  event.preventDefault()
+  event.dataTransfer!.dropEffect = 'copy'
+  dragOverShell.value = true
+}
+
+function dragLeave(event: DragEvent): void {
+  const surface = event.currentTarget
+  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
+    return
+  dragOverShell.value = false
+}
+
+/**
+ * Fügt die absoluten Pfade in der Schreibweise der Shell ein, ohne abzuschicken,
+ * wie aus der Zwischenablage (Bracketed Paste, wenn die Shell es will). Danach
+ * hat das Terminal im aktiven Feld die Tastatur.
+ */
+function drop(event: DragEvent): void {
+  dragOverShell.value = false
+  if (!takes(event)) return
+  event.preventDefault()
+  const transfer = event.dataTransfer
+  const text = shellDropText(
+    { shell: shells.byId(props.shellId)?.shell, system: api.host.id, root: environment.environment?.path },
+    droppedEntry(transfer),
+    () => [...(transfer?.files ?? [])].map((file) => api.pathOfFile(file))
+  )
+  if (!text) return
+  terminal.paste(text)
+  if (props.fullscreen && shells.hasKeys(props.shellId)) terminal.focus()
+}
+
+/**
+ * Die Stelle, an der das Terminal hängt, nimmt das Ziehen an, im Feld wie in
+ * der Kachel: Dort ist das Terminal selbst `inert` und lässt die Maus durch.
+ */
+watch(
+  () => props.target,
+  (target, _old, onCleanup) => {
+    if (!target) return
+    target.addEventListener('dragover', dragOver)
+    target.addEventListener('dragleave', dragLeave)
+    target.addEventListener('drop', drop)
+    onCleanup(() => {
+      target.removeEventListener('dragover', dragOver)
+      target.removeEventListener('dragleave', dragLeave)
+      target.removeEventListener('drop', drop)
+      dragOverShell.value = false
+    })
+  },
+  { immediate: true }
+)
+
+// Ein Zug aus dem Baum, der woanders endet, nimmt die Hervorhebung mit.
+watch(
+  () => drag.dragging,
+  (dragging) => {
+    if (!dragging) dragOverShell.value = false
+  }
+)
+
 onMounted(async () => {
   if (!(await openLive(activate))) return
   if (keys)
@@ -213,7 +293,11 @@ onUnmounted(() => {
 
 <template>
   <Teleport :to="target" :disabled="!target">
-    <div class="pane shell-terminal terminal-surface" :class="{ preview: !fullscreen }" :inert="!fullscreen">
+    <div
+      class="pane shell-terminal terminal-surface"
+      :class="{ preview: !fullscreen, 'drop-ready': dragOverShell }"
+      :inert="!fullscreen"
+    >
       <div ref="host" class="host terminal-host"></div>
       <p v-if="!shells.byId(shellId)?.connected" class="connecting" role="status">
         {{ m().environment.shell.connecting }}

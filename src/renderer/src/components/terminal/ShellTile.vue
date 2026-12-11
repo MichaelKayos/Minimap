@@ -159,6 +159,12 @@ function close(): void {
   font-size: var(--text-s);
 }
 
+/* Etwas, das die Shell annimmt, schwebt darüber (terminal/59), wie beim Terminal einer Session. */
+.live:has(.drop-ready) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* Die letzte Ausgabe bleibt lesbar, etwas zurückgenommen. */
 .ended .live {
   opacity: 0.72;
