@@ -117,6 +117,7 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       startWith: (name) => `Start a session with the template "${name}"`,
       startTicket: (name, id) => `${name}: start a session for ${id}`,
       choose: 'Choose template …',
+      withTemplate: 'With template',
       forTicket: (id, title) => `For ${id} ${title}`,
       forFeature: (name) => `In the feature "${name}"`,
       forNewTicket: 'For the new ticket',

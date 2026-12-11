@@ -80,7 +80,7 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('quick-choices')
     expect(html).toContain('<div class="new-actions"> <button type="button" class="button new-options quiet"')
     expect(html).toMatch(
-      /<span class="new-template template-split"> <button[^>]*class="arrow button labeled new-options quiet"[^>]*>\s*Vorlage wählen …/
+      /<span class="new-template template-split"> <button[^>]*class="arrow button labeled new-options quiet"[^>]*>\s*Mit Vorlage/
     )
     expect(html).toContain('<span id="new-session-hint" class="visually-hidden">')
     expect(html).toMatch(/<\/div> <p class="loading-notice" role="status">.*?<\/p> <\/div> <\/div>/)
