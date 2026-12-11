@@ -6,7 +6,7 @@ import type { DeliveryReason, DeliveryStatus } from '../../shared/agent-inbox/de
 import { efforts } from '../../shared/new-session'
 import { messages } from '../../shared/i18n/current'
 import { turnPrompt } from './delivery-policy'
-import type { DeliveryRecord } from './delivery-journal'
+import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
 
 export type TurnOutcome = { decision: TurnDecision } | { reason: DeliveryReason }
@@ -187,4 +187,29 @@ function answerAllowed(
   const target = answerTarget(decision, message)
   if (decision.kind === 'delegate' && (!target.startsWith('agent:') || target === 'agent:' + profile.id)) return false
   return profile.allowedTargets.includes(target) && current?.allowedTargets.includes(target) === true
+}
+
+export async function reserveApproval(
+  journal: Pick<DeliveryJournal, 'append'>,
+  uuid: () => string,
+  row: DeliveryRecord,
+  outcome: TurnOutcome,
+  stop: Stop | undefined
+) {
+  if (stop || !('reason' in outcome) || outcome.reason !== 'permission-required' || row.approvalId) return row
+  // Die Frage belegt eine eigene Datei, damit eine spätere Antwort ihre reservierte ID behalten kann.
+  const reserved = { ...row, approvalId: uuid() }
+  return (await journal.append({ deliveries: [reserved] })) ? reserved : undefined
+}
+
+export function turnTemplate(
+  runtime: DeliveryRuntime,
+  root: AbsolutePath,
+  profile: AgentProfile
+): Promise<string | undefined> | undefined {
+  return profile.template ? runtime.templateOf?.(root, profile.template).catch(() => undefined) : undefined
+}
+
+export async function readProviderStatus(provider: DeliveryRuntime['provider']) {
+  return provider.turns ? provider.authStatus().catch(() => 'unknown' as const) : 'unavailable'
 }

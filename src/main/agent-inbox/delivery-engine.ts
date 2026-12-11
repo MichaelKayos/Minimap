@@ -12,11 +12,21 @@ import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/age
 import type { AgentTurns } from '../ports/agent-provider'
 import { deliveryView, previousSession, type DeliveryJournal, type DeliveryRecord } from './delivery-journal'
 import { DeliveryInput } from './delivery-input'
-import { chainLimit, deliveryChains, nextCandidate, transition } from './delivery-policy'
+import {
+  chainLimit,
+  controlledDelivery,
+  deliveryChains,
+  interruptedDeliveries,
+  nextCandidate,
+  transition
+} from './delivery-policy'
 import {
   collectWithRebuild,
   finalizeTurn,
   prepareTurnInput,
+  readProviderStatus,
+  reserveApproval,
+  turnTemplate,
   type DeliveryRuntime,
   type Stop,
   type TurnOutcome
@@ -80,11 +90,8 @@ export class DeliveryEngine {
   }
 
   initialize(): Promise<void> {
-    const interrupted = [...this.journal.deliveries.values()].flatMap((row) => {
-      this.wallClock = Math.max(this.wallClock, row.updatedAt)
-      const next = row.status === 'running' ? transition(row, 'uncertain', this.now(), 'interrupted') : undefined
-      return next ? [next] : []
-    })
+    for (const row of this.journal.deliveries.values()) this.wallClock = Math.max(this.wallClock, row.updatedAt)
+    const interrupted = interruptedDeliveries(this.journal.deliveries.values(), this.now())
     return interrupted.length
       ? this.journal.append({ deliveries: interrupted }).then(() => undefined)
       : Promise.resolve()
@@ -147,10 +154,7 @@ export class DeliveryEngine {
     this.input = emptyInput
     for (const turn of this.active.values()) this.abort(turn, 'shutdown')
     return this.serial(async () => {
-      const deliveries = [...this.journal.deliveries.values()].flatMap((row) => {
-        const next = row.status === 'running' ? transition(row, 'uncertain', this.now(), 'interrupted') : undefined
-        return next ? [next] : []
-      })
+      const deliveries = interruptedDeliveries(this.journal.deliveries.values(), this.now())
       if (deliveries.length) await this.journal.append({ deliveries })
       this.changed()
     })
@@ -170,12 +174,7 @@ export class DeliveryEngine {
     const active = this.active.get(id)
     if (action === 'stop' && active) {
       this.abort(active, 'user')
-      active.grace ??= setTimeout(() => {
-        void this.serial(async () => {
-          if (this.journal.deliveries.get(id)?.status === 'running')
-            await this.set(active.row, 'uncertain', 'interrupted')
-        })
-      }, 2_000)
+      active.grace ??= setTimeout(() => this.markUncertain(active, 'interrupted'), 2_000)
       active.grace.unref()
       return Promise.resolve({ ok: true })
     }
@@ -183,31 +182,14 @@ export class DeliveryEngine {
       const row = this.journal.deliveries.get(id)
       if (!row) return { reason: 'missing' }
       if (!this.journal.available) return { reason: 'unavailable' }
-      const updated = this.controlled(row, action)
+      const updated = controlledDelivery(row, action, this.now())
       if (!updated) return { reason: 'invalid-transition' }
-      if (!(await this.journal.append({ deliveries: [updated] }))) return { reason: 'unavailable' }
-      this.changed()
-      await this.pump()
-      return { ok: true }
+      return this.saveChanges({ deliveries: [updated] })
     })
   }
 
-  private controlled(row: DeliveryRecord, action: DeliveryControl['action']): DeliveryRecord | undefined {
-    if (action === 'cancel' && row.status !== 'running') return transition(row, 'canceled', this.now())
-    if (action === 'run' && row.status === 'awaiting_approval')
-      return transition({ ...row, approved: true }, 'queued', this.now())
-    if (
-      action === 'retry' &&
-      (row.status === 'failed' ||
-        row.status === 'uncertain' ||
-        (row.status === 'blocked' && row.reason === 'provider-unavailable'))
-    )
-      return transition(row, 'queued', this.now())
-    return undefined
-  }
-
   configure(settings: DeliverySettings): Promise<DeliveryCommandResult> {
-    return this.configureJournal({ settings })
+    return this.serial(() => this.saveChanges({ settings }))
   }
 
   pauseThread(threadId: string, paused: boolean): Promise<DeliveryCommandResult> {
@@ -220,18 +202,11 @@ export class DeliveryEngine {
       const next = new Set(this.journal.pausedThreads)
       if (paused) next.add(threadId)
       else next.delete(threadId)
-      return this.saveSettings({ pausedThreads: [...next] })
+      return this.saveChanges({ pausedThreads: [...next] })
     })
   }
 
-  private configureJournal(change: { settings: DeliverySettings }): Promise<DeliveryCommandResult> {
-    return this.serial(() => this.saveSettings(change))
-  }
-
-  private async saveSettings(change: {
-    settings?: DeliverySettings
-    pausedThreads?: string[]
-  }): Promise<DeliveryCommandResult> {
+  private async saveChanges(change: Parameters<DeliveryJournal['append']>[0]): Promise<DeliveryCommandResult> {
     if (!(await this.journal.append(change))) return { reason: 'unavailable' }
     this.changed()
     await this.pump()
@@ -270,9 +245,7 @@ export class DeliveryEngine {
       }
       if (!authChecked) {
         authChecked = true
-        const current: ProviderAuthStatus = this.runtime.provider.turns
-          ? await this.runtime.provider.authStatus().catch(() => 'unknown' as const)
-          : 'unavailable'
+        const current = await readProviderStatus(this.runtime.provider)
         if (this.authStatus !== current) {
           this.authStatus = current
           this.changed()
@@ -292,7 +265,7 @@ export class DeliveryEngine {
     if (!id) return
     const reservation = await this.reserve(row, id)
     if (!reservation) return
-    const template = !bound ? await this.templateFor(profile) : undefined
+    const template = !bound ? await turnTemplate(this.runtime, this.root, profile) : undefined
     if (!this.isCurrent(reservation, profile)) {
       await this.set(reservation, 'uncertain', 'interrupted')
       return
@@ -351,10 +324,6 @@ export class DeliveryEngine {
     return saved && { ...saved, ...run }
   }
 
-  private async templateFor(profile: AgentProfile): Promise<string | undefined> {
-    return profile.template ? this.runtime.templateOf?.(this.root, profile.template).catch(() => undefined) : undefined
-  }
-
   private launch(
     turns: AgentTurns,
     row: DeliveryRecord,
@@ -371,7 +340,10 @@ export class DeliveryEngine {
       turn.controller.signal,
       {
         timeLeft: input.deadline - this.now(),
-        onDeadline: () => this.expireTurn(turn)
+        onDeadline: () => {
+          this.abort(turn, 'timeout')
+          this.markUncertain(turn, 'timeout')
+        }
       },
       (chunk) => {
         turn.prefix = (turn.prefix + chunk).slice(0, 65_536)
@@ -394,11 +366,11 @@ export class DeliveryEngine {
       .catch(() => undefined)
   }
 
-  private expireTurn(turn: ActiveTurn): void {
-    this.abort(turn, 'timeout')
+  private markUncertain(turn: ActiveTurn, reason: 'timeout' | 'interrupted'): void {
     void this.serial(async () => {
       const current = this.journal.deliveries.get(turn.row.id)
-      if (current?.status === 'running') await this.set(current, 'uncertain', 'timeout')
+      if (current?.status === 'running' && current.runId === turn.row.runId)
+        await this.set(current, 'uncertain', reason)
     })
   }
 
@@ -409,7 +381,7 @@ export class DeliveryEngine {
     if (!source) return undefined
     const id = sessionIdFrom(this.runtime.uuid())
     if (!id) return undefined
-    const template = await this.templateFor(turn.profile)
+    const template = await turnTemplate(this.runtime, this.root, turn.profile)
     if (turn.controller.signal.aborted || !this.isCurrent(row, turn.profile)) return undefined
     const reservation = await this.reserve(row, id)
     if (!reservation) return undefined
@@ -435,7 +407,7 @@ export class DeliveryEngine {
   ): Promise<void> {
     const row = this.journal.deliveries.get(turn.row.id)
     if (row?.status !== 'running' || row.runId !== turn.row.runId) return
-    const saved = await this.reserveApproval(row, outcome, turn.stop)
+    const saved = await reserveApproval(this.journal, this.runtime.uuid, row, outcome, turn.stop)
     if (!saved) return
     const { status, reason } = await finalizeTurn(this.runtime, {
       root: this.root,
@@ -447,13 +419,6 @@ export class DeliveryEngine {
       stop: turn.stop
     })
     await this.set(saved, status, reason)
-  }
-
-  private async reserveApproval(row: DeliveryRecord, outcome: TurnOutcome, stop: Stop | undefined) {
-    if (stop || !('reason' in outcome) || outcome.reason !== 'permission-required' || row.approvalId) return row
-    // Die Frage belegt eine eigene Datei, damit eine spätere Antwort ihre reservierte ID behalten kann.
-    const reserved = { ...row, approvalId: this.runtime.uuid() }
-    return (await this.journal.append({ deliveries: [reserved] })) ? reserved : undefined
   }
 
   private async set(row: DeliveryRecord, status: DeliveryRecord['status'], reason?: DeliveryReason) {

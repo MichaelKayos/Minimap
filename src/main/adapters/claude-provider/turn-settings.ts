@@ -1,5 +1,5 @@
 import { lstat, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { safeParse, array, object, optional, pipe, string, maxLength, union, literal } from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { HostPlatform } from '../../ports/host-platform'
@@ -9,7 +9,7 @@ const userPolicy = object({
   permissions: optional(object({ allow: rules, ask: rules, deny: rules }))
 })
 
-type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'>
+type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'> & Partial<Pick<HostPlatform, 'shellVariables'>>
 
 export interface ClaudeTurnSettings {
   available(): Promise<boolean>
@@ -27,19 +27,29 @@ async function absent(file: string): Promise<boolean> {
 
 /** Verwaltete Einstellungen können Hooks, Anmeldedaten oder Freigaberegeln erzwingen. */
 export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
+  async function configDir(): Promise<string | undefined> {
+    const shell = await platform.shellVariables?.(['CLAUDE_CONFIG_DIR'])
+    const folder = shell?.CLAUDE_CONFIG_DIR ?? platform.claudeDir()
+    return isAbsolute(folder) ? folder : undefined
+  }
+
   return {
     async available() {
+      const user = await configDir()
+      if (!user) return false
       const managed = platform.managedSettingsDir()
       const checks = await Promise.all([
         ...['managed-settings.json', 'managed-settings.d', 'managed-mcp.json'].map((name) =>
           absent(join(managed, name))
         ),
-        absent(join(platform.claudeDir(), 'remote-settings.json'))
+        absent(join(user, 'remote-settings.json'))
       ])
       return checks.every(Boolean)
     },
     async permissions() {
-      const file = join(platform.claudeDir(), 'settings.json')
+      const user = await configDir()
+      if (!user) return undefined
+      const file = join(user, 'settings.json')
       if (await absent(file)) return {}
       try {
         const info = await lstat(file)

@@ -99,6 +99,13 @@ async function removeWorktree(args: readonly string[], answers: RecordedGit[]): 
 // Die Print-Fixtures für Inbox arbeiten ausschließlich mit dem temporären Profil des E2E-Laufs.
 const failedPrintSessions = new Set<string>()
 
+function waitForPrintStop(signal: AbortSignal) {
+  return pause(120_000, undefined, { signal }).then(
+    () => ({ reason: 'timeout' as const }),
+    () => ({ reason: 'canceled' as const })
+  )
+}
+
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
@@ -197,16 +204,14 @@ export const platform: HostPlatform = {
     const sessionId = args[args.indexOf(args.includes('--resume') ? '--resume' : '--session-id') + 1]
     if (!sessionId) return { reason: 'failed' }
     if (signal.aborted) return { reason: 'canceled' }
-    if (stdin.includes('INBOX_RETRY') && !failedPrintSessions.has(sessionId)) {
+    const mode = /\bINBOX_(RETRY|WAIT|REPLY)\b/.exec(stdin)?.[1]
+    if (mode === 'RETRY' && !failedPrintSessions.has(sessionId)) {
       failedPrintSessions.add(sessionId)
       return { exitCode: 1, stderr: 'ENOTFOUND' }
     }
     stdout(JSON.stringify({ type: 'system', subtype: 'init', session_id: sessionId }) + '\n')
-    if (stdin.includes('INBOX_WAIT')) {
-      await pause(120_000, undefined, { signal }).catch(() => undefined)
-      return { reason: signal.aborted ? 'canceled' : 'timeout' }
-    }
-    const answer = stdin.includes('INBOX_REPLY') || stdin.includes('INBOX_RETRY')
+    if (mode === 'WAIT') return waitForPrintStop(signal)
+    const answer = mode !== undefined
     stdout(
       JSON.stringify({
         type: 'result',

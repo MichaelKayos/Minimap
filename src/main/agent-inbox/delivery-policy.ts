@@ -1,4 +1,10 @@
-import type { DeliveryChain, DeliveryReason, DeliverySettings, DeliveryStatus } from '../../shared/agent-inbox/delivery'
+import type {
+  DeliveryChain,
+  DeliveryControl,
+  DeliveryReason,
+  DeliverySettings,
+  DeliveryStatus
+} from '../../shared/agent-inbox/delivery'
 import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 
@@ -157,4 +163,29 @@ export function nextCandidate(
     if (row) return row
   }
   return undefined
+}
+
+export function controlledDelivery(
+  row: DeliveryRecord,
+  action: DeliveryControl['action'],
+  now: number
+): DeliveryRecord | undefined {
+  if (action === 'cancel' && row.status !== 'running') return transition(row, 'canceled', now)
+  if (action === 'run' && row.status === 'awaiting_approval')
+    return transition({ ...row, approved: true }, 'queued', now)
+  if (
+    action === 'retry' &&
+    (row.status === 'failed' ||
+      row.status === 'uncertain' ||
+      (row.status === 'blocked' && row.reason === 'provider-unavailable'))
+  )
+    return transition(row, 'queued', now)
+  return undefined
+}
+
+export function interruptedDeliveries(rows: Iterable<DeliveryRecord>, now: number): DeliveryRecord[] {
+  return Array.from(rows).flatMap((row) => {
+    const next = row.status === 'running' ? transition(row, 'uncertain', now, 'interrupted') : undefined
+    return next ? [next] : []
+  })
 }
