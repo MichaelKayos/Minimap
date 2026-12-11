@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 15: Shell-Start und Worktree-Bereinigung koordinieren
 
 **What to build:** Zwischen der Aktivitätsprüfung und dem Aufräumen eines Worktrees kann ein bereits zulässiger Shell-Start für denselben Ort weiterlaufen.
@@ -37,3 +41,5 @@ Die Belegt-Semantik aus `worktree-management/11` auf ausstehende, laufende, beim
 - 2026-12-11, aus dem bestätigten Grilling zur technischen Terminal- und Session-Integration. Die bestehende Oberfläche ist der Abnahmestand.
 
 - 2026-12-11, Triage im Integrations-Worktree: Entscheidung P1.2 Nr. 1–3; Abnahmekriterien geprüft. Abhängigkeiten innerhalb dieses Laufs werden vor dem jeweiligen Schreibauftrag integriert.
+
+- 2026-12-11, gebaut in Welle 5 (86faef64), Prüfung am Ende.
