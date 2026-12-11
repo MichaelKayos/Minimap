@@ -29,3 +29,5 @@ Plan: [spec.md](../spec.md), §5, Q2, Q3, Q12, Q13, Q18, Q19, Q22, MI-05, MI-07,
 - Nach den Korrekturen: `check:fast` (Typprüfung und oxlint), gezieltes ESLint und der gezielte Lauf für App-Zusammenbau und Zustellung (24 Tests) waren grün.
 - Stryker wurde auf drei Zeilen zu Routing, Aktivierungsgrenze und Dedupe eingegrenzt. Der inkrementelle Lauf erkannte alle 13 Mutanten. Zehn Ergebnisse stammen aus dem erfolgreichen ersten Lauf, drei aus der gezielt ergänzten Prüfung für Antworten von Menschen und Agenten.
 - Die Dateiwächter- und Zustelltests liefen fünfmal gemeinsam grün (jeweils 14 Tests). Der einmalig rote Checkout-Fall blieb im gezielten Lauf zwischen 1,895 und 2,611 Sekunden. Nur sein Gesamtzeitlimit wurde wegen der mehreren aufeinanderfolgenden Wartezyklen mit echtem Dateisystem auf 15 Sekunden gesetzt; alle Zustandsprüfungen und einzelnen Wartezeiten blieben gleich.
+
+- Der integrierte ESLint-Lauf meldete 474 Codezeilen in delivery.test.ts (Grenze 450). Die gemeinsam verwendeten Testdaten wurden ohne Änderung an den Prüfungen ausgelagert.

@@ -2,7 +2,6 @@ import { appendFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import * as v from 'valibot'
 import { inboxJournal } from '@src/main/adapters/app-data/inbox-journal'
 import { DeliveryEngine } from '@src/main/agent-inbox/delivery-engine'
 import { createInboxDelivery } from '@src/main/agent-inbox/delivery-service'
@@ -13,81 +12,10 @@ import { routeRecipients } from '@src/main/agent-inbox/delivery-policy'
 import { type TurnEvent, type TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
-import { inboxSnapshotSchema, type InboxMessage } from '@src/shared/agent-inbox/model'
+import type { InboxMessage } from '@src/shared/agent-inbox/model'
+import { fixtureRuntime, message, names, noReply, snapshot, uid } from './delivery-fixture'
 
 const root = absolutePath(join(tmpdir(), 'minimap-umgebung'))
-const uid = (number: number): string => '00000000-0000-4000-8000-' + String(number).padStart(12, '0')
-const threadId = uid(900)
-const names = ['architekt', 'tester', 'pruefer']
-const participants = ['human:owner', ...names.map((name) => 'agent:' + name)]
-
-function message(number: number, patch: Partial<InboxMessage> = {}): InboxMessage {
-  return {
-    id: uid(number),
-    threadId,
-    from: 'human:owner',
-    kind: 'question',
-    createdAt: '2026-12-11T00:00:00Z',
-    replyTo: null,
-    references: [],
-    to: ['agent:architekt'],
-    correlationId: uid(number),
-    body: 'Bitte nachsehen.',
-    fingerprint: uid(number),
-    expectsResponse: true,
-    isNew: true,
-    ...patch
-  }
-}
-
-function snapshot(messages: InboxMessage[], opts: { checkout?: string; manual?: string; round?: boolean } = {}) {
-  const groups = new Map<string, InboxMessage[]>()
-  for (const entry of messages) {
-    const group = groups.get(entry.threadId) ?? []
-    groups.set(entry.threadId, [...group, entry])
-  }
-  return v.parse(inboxSnapshotSchema, {
-    revision: 1,
-    baseline: 1,
-    checkout: opts.checkout ?? 'feature/inbox',
-    diagnostics: [],
-    threads: Array.from(groups, ([id, entries]) => ({
-      id,
-      title: 'Rückfrage',
-      createdAt: message(1).createdAt,
-      createdBy: 'human:owner',
-      participants,
-      mode: opts.round ? 'round' : 'addressed',
-      lifecycle: 'open',
-      body: '',
-      messages: entries
-    })),
-    profiles: names.map((name) => ({
-      id: name,
-      name,
-      activation: opts.manual === name ? 'manual' : 'addressed',
-      body: 'Arbeite an der gestellten Frage.',
-      allowedTargets: participants
-    }))
-  })
-}
-
-const noReply = { kind: 'result', decision: { kind: 'no_reply' } } as const
-
-function fixtureRuntime(
-  startTurn: DeliveryRuntime['provider']['turns'] = {
-    async *startTurn() {
-      yield noReply
-    }
-  }
-) {
-  let next = 1_000
-  return {
-    now: () => 10_000,
-    uuid: () => uid(next++),
-    provider: { turns: startTurn, authStatus: vi.fn(async () => 'signed-in' as const) }
-  }
-}
 
 describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
   let dir: string

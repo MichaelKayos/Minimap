@@ -104,6 +104,10 @@ async function advance(
     case 'waiting':
       if (run.answer && confirmedStop(run, observed)) await sendAnswer({ runs, sessions }, root, run, live)
       break
+    case 'resuming':
+    case 'resumed':
+    case 'uncertain':
+      break
   }
 }
 
