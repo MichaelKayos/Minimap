@@ -58,7 +58,10 @@ async function act(action: QuestionAction['action']): Promise<void> {
   <section v-if="!finished" class="inbox-question">
     <header class="ask-head">
       <strong>{{ heading }}</strong>
-      <span class="status-needs-you status-word">{{ t.inbox.states.needs }}</span>
+      <span class="status-needs-you status-word">
+        <span class="status-dot" aria-hidden="true" />
+        {{ t.inbox.states.needs }}
+      </span>
     </header>
     <InboxQuestionFacts :question="message.question" :references="references" />
     <fieldset v-if="options.length" :aria-label="words.options" class="options">
@@ -116,6 +119,11 @@ async function act(action: QuestionAction['action']): Promise<void> {
 }
 .ask-head {
   justify-content: space-between;
+}
+.ask-head .status-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .options {
   display: grid;

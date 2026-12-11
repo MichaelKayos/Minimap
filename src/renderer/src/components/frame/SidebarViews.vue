@@ -114,6 +114,7 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
       >
         <span class="name truncate">{{ t.inbox.title }}</span>
         <span v-if="attention.items.length" class="count status-needs-you status-word">
+          <span class="status-dot" aria-hidden="true" />
           {{ t.workflow.needsYou.count(attention.items.length) }}
         </span>
         <span v-else class="count">{{ inbox.openCount }}</span>
@@ -213,6 +214,9 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
 }
 
 .view-row .count.status-needs-you {
-  color: var(--status-needs-you, var(--text));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-color);
 }
 </style>

@@ -75,7 +75,7 @@ onMounted(async () => {
       <div class="settings-body">
         <section>
           <label class="pause-toggle">
-            <input v-model="draft.paused" type="checkbox" :disabled="busy" autofocus />
+            <input v-model="draft.paused" type="checkbox" :disabled="busy" />
             {{ t.inbox.delivery.settings.pause }}
           </label>
         </section>
@@ -89,6 +89,7 @@ onMounted(async () => {
                 type="number"
                 :min="field.min"
                 :max="field.max"
+                :autofocus="field.key === 'concurrent'"
                 :disabled="busy"
                 required
               />
@@ -131,7 +132,7 @@ onMounted(async () => {
 
 <style scoped>
 .inbox-settings-dialog {
-  width: min(460px, calc(100vw - 24px));
+  width: min(480px, calc(100vw - 24px));
 }
 
 .settings-form {
@@ -162,8 +163,8 @@ section:last-of-type {
 
 h2 {
   margin: 0 0 10px;
-  color: var(--muted);
-  font-size: var(--text-s);
+  color: var(--text);
+  font-size: var(--text-m);
 }
 
 .limits {

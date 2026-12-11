@@ -36,3 +36,5 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 - Der integrierte Unit-Lauf meldete eine zu frühe Abfrage des Session-Verlaufs bei der IPC-Registrierung und drei abweichende Klassen im SSR-HTML von „Projekt einrichten“. Die Verlaufsschnittstelle wird erst beim Aufruf gelesen. Die SSR-Prüfungen berücksichtigen die gemeinsame Listenklasse; ihre Inhaltsprüfungen bleiben gleich.
 
 - Der gezielte Fake-Lauf bestand 12 von 14 Inbox-Fällen. Die Grenzprobe wartete auf die Antwort eines Ersatz-Turns ohne Antwortmarker. Der Marker `INBOX_REPLY` gehört jetzt zum Testauftrag.
+
+- Sichtvergleich bei 1280 und 1030 px: Leerzustand, Frage, Details, Neuer Chat, Agenten und Einstellungen. Punkt und Statusfarbe an Inbox-Zeile und Frage sowie Breite, Abschnittstitel und Fokus im Einstellungsdialog an den Clickdummy angeglichen.
