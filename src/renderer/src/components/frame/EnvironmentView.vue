@@ -63,7 +63,18 @@ const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
 const content = ref<HTMLElement>()
 const overview = useTemplateRef('overview')
 const sidePanel = useTemplateRef('sidePanel')
+const pickerOpener = ref<HTMLElement>()
 const sessions = computed(() => store.sessions ?? [])
+
+watch(
+  () => drag.picker,
+  (next, previous) => {
+    if (next === 'open' && previous === 'closed') {
+      pickerOpener.value = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    }
+  },
+  { flush: 'sync' }
+)
 
 /** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal (`SessionTile.vue`). */
 const tileSlots = shallowReactive(new Map<string, HTMLElement>())
@@ -223,6 +234,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
       class="explorer"
       :class="{ 'drawer-open': drawerVisible }"
       :aria-label="t.sidebar.label"
+      :inert="drag.picker === 'open'"
       tabindex="-1"
     >
       <SidePanel
@@ -270,10 +282,11 @@ onBeforeUnmount(() => navigation.withoutEpic())
         <LayoutArea
           v-if="mainView.arrangement || mainView.detail"
           :sessions="sessions"
+          :inert="drag.picker === 'open'"
           @back="backToGrid"
           @stage="(pane, stage) => setSlot(paneStages, pane, stage)"
         />
-        <SessionPicker v-if="drag.pickerOpen" :sessions="store.inRaster ?? []" />
+        <SessionPicker v-if="drag.pickerOpen" :sessions="store.inRaster ?? []" :opener="pickerOpener" />
         <EnvironmentDialogs @open-found="openFound" />
         <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
         <div class="parking" inert>
@@ -294,7 +307,7 @@ onBeforeUnmount(() => navigation.withoutEpic())
         </div>
       </div>
     </main>
-    <EnvironmentStatusBar :path="environment.path" :inert="drawerVisible" />
+    <EnvironmentStatusBar :path="environment.path" :inert="drawerVisible || drag.picker === 'open'" />
     <OperationStack />
   </div>
 </template>

@@ -25,7 +25,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.get('h1').text()).toBe('Leeres Feld')
     expect(wrapper.get('.question').text()).toBe('Was soll hier stehen?')
     expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual([
-      'Session wählen',
+      'Session oder Terminal wählen',
       'Neue Session',
       'Neues Terminal',
       'Datei wählen'
@@ -33,7 +33,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
   })
 
-  it('„Session wählen“ öffnet das Raster-Popup für dieses Feld und macht es aktiv', async () => {
+  it('„Session oder Terminal wählen“ öffnet das Raster-Popup für dieses Feld und macht es aktiv', async () => {
     const { wrapper, mainView } = mountEmpty()
     await wrapper.get('button.choose-session').trigger('click')
     expect(mainView.activePane).toBe('p2')

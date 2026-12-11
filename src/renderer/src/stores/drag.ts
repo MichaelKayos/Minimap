@@ -127,6 +127,7 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Eine Datei, Session oder ein Feld an der Randzone. */
   function placeAt(target: DropTarget, dropped: Exclude<Dropped, { fresh: NewKind }>): void {
+    if ('shellId' in dropped) return placeShellAt(target, dropped.shellId)
     const existing =
       'pane' in dropped
         ? dropped.pane
@@ -168,6 +169,39 @@ export const useDragStore = defineStore('drag', () => {
     terminals.openSessionInto(chosen.pane, sessionId)
   }
 
+  /** Eine Shell bleibt einmalig, auch wenn ihre Anordnung hinter einer Detailansicht wartet. */
+  function shellAvailable(shellId: string): boolean {
+    return (
+      !!shells.byId(shellId) &&
+      !view.retainedPanes.some(({ content }) => content?.kind === 'shell' && content.shell === shellId)
+    )
+  }
+
+  function placeShellAt(target: DropTarget, shellId: string): void {
+    if (!view.layout || !shellAvailable(shellId)) return
+    if (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane)) return
+    view.splitAt(target, { kind: 'shell', shell: shellId })
+  }
+
+  function chooseShellAtEdge(edge: Edge, shellId: string): void {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || chosen?.mode !== 'beside') return
+    closePicker()
+    placeShellAt({ pane: chosen.pane, edge }, shellId)
+  }
+
+  function chooseShellInto(shellId: string): void {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || chosen?.mode !== 'into' || !shellAvailable(shellId)) return
+    const pane = view.panes.find(({ id }) => id === chosen.pane)
+    if (!pane || pane.content) return
+    closePicker()
+    void view.navigate([
+      { type: 'replace', pane: pane.id, content: { kind: 'shell', shell: shellId } },
+      { type: 'activate', pane: pane.id }
+    ])
+  }
+
   return {
     dragging,
     draggedPane,
@@ -186,6 +220,9 @@ export const useDragStore = defineStore('drag', () => {
     dropAtEdge,
     chooseSessionAtEdge,
     chooseNewAtEdge,
-    chooseSessionInto
+    chooseSessionInto,
+    shellAvailable,
+    chooseShellAtEdge,
+    chooseShellInto
   }
 })

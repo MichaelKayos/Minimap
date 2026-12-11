@@ -87,6 +87,9 @@
       "scripts/measure/measure-load.mjs",
       "scripts/measure/measure-pty-start.mjs",
       "scripts/measure/measure-terminal.mjs",
+      // Messung der Eingabe-Latenz (terminal/62): Messpunkte in einem Bau und Auswertung der Messdaten.
+      "scripts/measure/latenz-auswerten.mjs",
+      "scripts/measure/latenz-messpunkte.mjs",
       "scripts/package/smoke-win-package.mjs"
     ]
   },

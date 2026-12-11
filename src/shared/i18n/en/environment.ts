@@ -44,6 +44,21 @@ export const environment: EnvironmentMessages = {
     claudePending: 'New sessions can start once Claude Code has been checked.'
   },
   view: {
+    sessionsLayout: {
+      label: 'Sessions layout',
+      cards: 'Cards',
+      table: 'Table',
+      allSessions: 'All sessions',
+      name: 'Name',
+      status: 'Status',
+      context: 'Context',
+      activity: 'Last activity',
+      actions: 'Actions',
+      noMatches: 'No sessions with this status.',
+      unknown: 'Unknown',
+      sessionActions: (name) => `Actions for ${name}`,
+      terminalAction: (action, name) => `${action}: ${name}`
+    },
     startPage: 'Home',
     explorer: 'Explorer',
     switchFolder: 'Change folder',
@@ -149,14 +164,17 @@ export const environment: EnvironmentMessages = {
     empty: 'No active sessions in this folder.'
   },
   picker: {
-    title: 'Open a session beside',
+    title: 'Open beside',
     cancel: 'Cancel',
     close: 'Close',
-    noneAvailable: 'No other session to open.',
+    noneAvailable: 'No session or terminal available to open.',
+    create: 'Create new',
+    chooseItem: 'Choose a session or terminal.',
+    selected: (title) => `Selected: ${title}`,
     alreadyOpen: 'already open',
     locationUnknown: 'location not known yet',
     withReason: (title, reason) => `${title} (${reason})`,
-    none: 'No session available.',
+    none: 'No sessions or terminals yet.',
     openLeft: 'Open on the left',
     openTop: 'Open at the top',
     openRight: 'Open on the right',
@@ -166,12 +184,12 @@ export const environment: EnvironmentMessages = {
     right: 'Right',
     top: 'Top',
     bottom: 'Bottom',
-    intoTitle: 'Session for the empty pane',
+    intoTitle: 'Open in an empty pane',
     openInto: 'Open in this pane'
   },
   split: {
     beside: 'Open beside',
-    openBeside: 'Open a session beside this one',
+    openBeside: 'Open a session or terminal beside this pane',
     divider: 'Divider between the panes',
     zone: {
       left: 'Open on the left',
@@ -190,7 +208,7 @@ export const environment: EnvironmentMessages = {
     empty: 'Empty pane',
     emptyFacts: 'Choose a session or file',
     emptyQuestion: 'What should go here?',
-    chooseSession: 'Choose session',
+    chooseSession: 'Choose session or terminal',
     newSession: 'New session',
     chooseFile: 'Choose file',
     starting: 'Starting a new session …',

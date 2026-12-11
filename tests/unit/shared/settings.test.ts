@@ -9,6 +9,7 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       sidebarWidth: null,
       sidebarCollapsed: false,
       sidebarTabs: {},
+      sessionsLayout: 'cards',
       backlogCollapsed: {},
       sessionTreeCollapsed: {},
       workflowOpenOnly: false,

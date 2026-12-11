@@ -78,7 +78,19 @@ if (command === 'agents' && rest[0] === '--json') {
   const input = join(claudeDir, `fake-input-${agent.id}`)
   writeFileSync(input, '')
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
-  process.stdin.on('data', (data) => appendFileSync(input, data))
+  process.stdin.on('data', (data) => {
+    appendFileSync(input, data)
+    // Für die Messung der Eingabe-Latenz (terminal/62): jede Taste zurück, die Schreibmarke dabei verborgen wie bei Claude Code.
+    if (!process.env.MINIMAP_FAKE_CLAUDE_ECHO) return
+    const log = process.env.MINIMAP_LATENZ_LOG
+    if (log)
+      appendFileSync(
+        `${log}.echo.jsonl`,
+        `${JSON.stringify([String(data), performance.timeOrigin + performance.now()])}\n`
+      )
+    process.stdout.write(`\x1b[?25l${[...String(data)].filter((char) => char >= ' ' && char !== '\x7f').join('')}`)
+    setTimeout(() => process.stdout.write('\x1b[?25h'), 100)
+  })
   process.stdin.on('end', () => process.exit(0))
   // Eine farbige Zeile wie bei Claude Code, dann die Eingabe mit Bracketed Paste.
   process.stdout.write('\x1b[38;2;215;119;87mNachgebaut\x1b[0m\r\n\x1b[?2004hBereit.')

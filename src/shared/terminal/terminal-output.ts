@@ -159,9 +159,56 @@ function endsInHalf(text: string): boolean {
 }
 
 /**
+ * Bis zu so vielen Zeichen wartet Ausgabe nicht auf den Takt (terminal/62): Das
+ * Echo eines Tastendrucks kommt in PowerShell als rund sieben kleine Stücke in
+ * 5 ms, das Zeichen erst im dritten, und unter Windows feuert der Takt frühestens
+ * nach rund 15 ms.
+ */
+export const SMALL_OUTPUT_CHARS = 4096
+/**
+ * So viele kleine Stücke gehen je Stoß sofort; danach bündelt der Takt wieder,
+ * bis ein ganzer Takt ruhig war. So bleibt ein steter Strom kleiner Zeilen gebündelt.
+ */
+export const EAGER_SENDS = 16
+
+const HIDE_CURSOR_PARAMS = '?25'
+
+/** Index des Endzeichens der CSI-Folge, die bei `start` beginnt (`ESC [`); `data.length`, wenn sie noch nicht endet. */
+function csiEnd(data: string, start: number): number {
+  let index = start + 2
+  while (index < data.length && data.charCodeAt(index) < 0x40) index++
+  return index
+}
+
+/**
+ * Ob die Ausgabe nur aus dem besteht, was PSReadLine vor das Zeichen eines Echos
+ * stellt und was allein nichts zeigt: Verbergen der Schreibmarke (`ESC[?25l`) und
+ * Farben (`ESC[…m`). Eine CSI-Folge, die noch nicht endet, zählt dazu.
+ */
+function onlyPreamble(data: string): boolean {
+  for (let index = 0; index < data.length; index++) {
+    if (data[index] !== '\x1b' || data[index + 1] !== '[') return false
+    const end = csiEnd(data, index)
+    const final = data[end]
+    const hide = final === 'l' && data.slice(index + 2, end) === HIDE_CURSOR_PARAMS
+    if (final !== undefined && final !== 'm' && !hide) return false
+    index = end
+  }
+  return true
+}
+
+/**
  * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort, was
  * danach kommt, sammelt der Bündler `milliseconds` lang und schickt es als ein
- * Stück. Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
+ * Stück. Ausnahme (terminal/62): Ist alles Wartende klein (`SMALL_OUTPUT_CHARS`),
+ * geht es sofort, höchstens `EAGER_SENDS`-mal, bis ein Takt ganz ruhig war.
+ * Kleine Ausgabe am Anfang eines Takts, die nur die Schreibmarke verbirgt oder
+ * Farben setzt, wartet auf das nächste Stück, höchstens bis zum Takt: Nur die
+ * erste Sendung nach einer Taste verarbeitet xterm.js sofort, jede weitere nach
+ * einem `setTimeout`; das Zeichen des Echos gehört in sie (PSReadLine schickt
+ * erst `ESC[?25l` allein, dann die Farbe, dann das Zeichen). Alles andere, auch
+ * Steuerfolgen ohne Text (Pfeiltasten, Rückschritt), geht sofort.
+ * Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
  */
 export function outputBatcher(
   send: (data: string) => void,
@@ -171,6 +218,12 @@ export function outputBatcher(
   let pending = ''
   let timer: unknown
   let waiting = false
+  /** Sofortige Sendungen, die dieser Stoß noch hat. */
+  let eager = EAGER_SENDS
+  /** In diesem Takt ging etwas sofort: Er war nicht ruhig. */
+  let eagerInTick = false
+  /** In diesem Takt ging schon etwas; danach wartet nichts mehr auf das Zeichen. */
+  let started = false
 
   /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte. `true`: Es ging etwas. */
   function flush(final: boolean): boolean {
@@ -181,15 +234,21 @@ export function outputBatcher(
       data = data.slice(0, -1)
     }
     if (!data) return false
+    started = true
     send(data)
     return true
   }
 
   const tick = (): void => {
     waiting = false
+    const busy = eagerInTick
+    eagerInTick = false
+    // Jeder Takt beginnt neu: Die nächste Taste kann kommen, solange der Stoß noch läuft.
+    started = false
     // Nur neu stellen, wenn etwas ging: Eine wartende Zeichenhälfte geht mit dem
     // nächsten Stück, das ohne Timer sofort gesendet wird (Nachlauf 02).
-    if (flush(false)) schedule()
+    if (flush(false) || busy) schedule()
+    else eager = EAGER_SENDS
   }
 
   function schedule(): void {
@@ -202,14 +261,22 @@ export function outputBatcher(
       pending += data
       // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
       // Windows feuert ein Timer frühestens nach rund 15 ms.
-      if (waiting) return
-      flush(false)
-      schedule()
+      const small = pending.length <= SMALL_OUTPUT_CHARS
+      // Verbergen und Farben am Anfang eines Takts warten auf das Zeichen, längstens bis zum Takt.
+      const ready = !small || started || !onlyPreamble(pending)
+      if (!waiting) {
+        if (ready) flush(false)
+        schedule()
+      } else if (eager > 0 && small && ready && flush(false)) {
+        eager--
+        eagerInTick = true
+      }
     },
     end() {
       if (waiting) timers.clear(timer)
       waiting = false
       flush(true)
+      started = false
     }
   }
 }
