@@ -44,6 +44,7 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 
 ### Nach Clickdummy Runde 1 (2026-12-11)
 
+- **Q32 Referenzen:** Eine Nachricht verweist auf Epics, Features und Tickets (`references[].kind`: `epic` mit `id`, `feature` und `ticket` mit `path`). Gewählt wird in einer Auswahl mit Suche, im Dialog „Neuer Chat“ zugeklappt.
 - **Q31 Name:** Der Bereich heißt „Agent Inbox“ (Ordner `agent-inbox`), vorher „Message Inbox“. In der App bleibt die Zeile „Inbox“.
 
 Clickdummy: [`prototype/agent-inbox/`](prototype/agent-inbox/README.md), Ticket [02](issues/02-clickdummy-agent-inbox.md).

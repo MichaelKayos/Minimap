@@ -28,8 +28,8 @@ Bereiche und Ticket-Titel stammen aus diesem Repo (Stand 11. Dezember 2026). Age
    - „Senden“ oder Strg+Enter.
    - Ohne „Antwort erwartet“ aktiviert eine Nachricht keinen Agenten.
    - Der Entwurf bleibt je Chat erhalten.
-   - „Referenz“ öffnet eine Auswahl mit Suche, Tickets nach Bereich und Mehrfachwahl (Pfeiltasten, Enter, Esc).
-   - Im Dialog „Neuer Chat“ steht dieselbe Auswahl fest unter der Nachricht, mit den gewählten Tickets als Chips.
+   - „Referenz“ öffnet eine Auswahl mit Suche und Mehrfachwahl: Epics, dann je Feature die Zeile des Features und darunter seine Tickets (Pfeiltasten, Enter, Esc).
+   - Im Dialog „Neuer Chat“ ist dieselbe Auswahl ein zugeklapptes Feld „Referenzen“ unter der Nachricht; die gewählten stehen als Chips darunter.
 7. **Runde:** Im Chat „Runde: Fehlermeldungen prüfen“ antworten Architekt und Prüfer.
    - Der Tester startet *manuell* und steht als *wartet auf Freigabe*; die Zustelldetails bieten „Ausführen“.
    - Eine neue Runde lässt sich im Composer anstoßen.
