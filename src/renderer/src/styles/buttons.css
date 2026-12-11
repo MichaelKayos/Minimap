@@ -1,4 +1,4 @@
-/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.danger` und `.quiet`. */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`. */
 
 .button {
   display: inline-flex;
@@ -51,6 +51,17 @@
 .button.danger:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--danger-fill-hover);
   background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
 }
 
 /* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
