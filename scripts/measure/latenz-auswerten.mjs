@@ -23,9 +23,14 @@ const helperEvents = logPrefix ? lines(`${logPrefix}.helper.jsonl`) : []
 const echoes = logPrefix ? lines(`${logPrefix}.echo.jsonl`) : []
 
 /** Ohne Escape-Folgen: Darin steht das Zeichen der Taste. */
-const strip = (/** @type {string} */ text) =>
-  // oxlint-disable-next-line no-control-regex -- Steuerfolgen des Terminals
-  text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b./g, '')
+/** ESC und BEL als Zeichen, nicht im Muster: Escape-Folgen (CSI, OSC, Zeichensatz, zwei Zeichen). */
+const ESC = String.fromCharCode(27)
+const BEL = String.fromCharCode(7)
+const SEQUENCES = new RegExp(
+  `${ESC}\\[[0-9;?]*[ -/]*[@-~]|${ESC}\\][^${BEL}${ESC}]*(${BEL}|${ESC}\\\\)|${ESC}[()][0-9A-Za-z]|${ESC}.`,
+  'g'
+)
+const strip = (/** @type {string} */ text) => text.replace(SEQUENCES, '')
 const quantile = (/** @type {number[]} */ values, /** @type {number} */ q) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? NaN

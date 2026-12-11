@@ -88,8 +88,7 @@ if (command === 'agents' && rest[0] === '--json') {
         `${log}.echo.jsonl`,
         `${JSON.stringify([String(data), performance.timeOrigin + performance.now()])}\n`
       )
-    // oxlint-disable-next-line no-control-regex -- Steuerzeichen der Eingabe
-    process.stdout.write(`\x1b[?25l${String(data).replace(/[\x00-\x1f\x7f]/g, '')}`)
+    process.stdout.write(`\x1b[?25l${[...String(data)].filter((char) => char >= ' ' && char !== '\x7f').join('')}`)
     setTimeout(() => process.stdout.write('\x1b[?25h'), 100)
   })
   process.stdin.on('end', () => process.exit(0))

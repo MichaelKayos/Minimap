@@ -153,6 +153,14 @@ describe('Kleine Ausgabe geht sofort (terminal/62)', () => {
   it('Zeilenende und Steuerzeichen allein sind kein Text', () => {
     const { out } = run([{ push: '\r\n' }, { push: '\x1b[K' }, { push: '$ ' }], 16)
     expect(out).toEqual(['\r\n\x1b[K$ '])
+    const sequences = ['\x1b]0;Titel\x1b\\', '\x1b(B', '\x1b7', '\x1b]8;;offen']
+    const held = run(
+      sequences.map((push) => ({ push })),
+      16
+    )
+    expect(held.out).toEqual([])
+    held.clock.advance(16)
+    expect(held.out).toEqual([sequences.join('')])
   })
 
   it('ein kleines Stück überholt keine wartende Ausgabe', () => {

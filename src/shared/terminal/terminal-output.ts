@@ -171,12 +171,35 @@ export const SMALL_OUTPUT_CHARS = 4096
  */
 export const EAGER_SENDS = 16
 
-/** Escape-Folgen (CSI, OSC, Zeichensatz, zwei Zeichen) und Steuerzeichen: alles, was kein sichtbarer Text ist. */
-// oxlint-disable-next-line no-control-regex -- Steuerfolgen des Terminals
-const NOT_TEXT = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][0-9A-Za-z]|.)|[\x00-\x1f\x7f]/g
+const ESC = 0x1b
 
-/** Ob in der Ausgabe etwas Sichtbares steht. */
-const hasText = (data: string): boolean => data.replace(NOT_TEXT, '') !== ''
+/**
+ * Wo die Escape-Folge ab `start` endet (Index ihres letzten Zeichens): CSI bis zum
+ * Endzeichen, OSC bis BEL oder ST, Zeichensatz zwei Zeichen, sonst das Zeichen nach ESC.
+ */
+function sequenceEnd(data: string, start: number): number {
+  const kind = data[start + 1]
+  if (kind === '[') {
+    let index = start + 2
+    while (index < data.length && data.charCodeAt(index) < 0x40) index++
+    return index
+  }
+  // Zeichensatz (`ESC ( B`) hat ein Zeichen mehr als die übrigen kurzen Folgen.
+  if (kind === '(' || kind === ')') return start + 2
+  if (kind !== ']') return start + 1
+  const ends = [data.indexOf('\x07', start), data.indexOf('\x1b\\', start) + 1].filter((end) => end > start)
+  return ends.length ? Math.min(...ends) : data.length
+}
+
+/** Ob in der Ausgabe etwas Sichtbares steht: ein Zeichen außerhalb einer Escape-Folge, kein Steuerzeichen. */
+function hasText(data: string): boolean {
+  for (let index = 0; index < data.length; index++) {
+    const code = data.charCodeAt(index)
+    if (code === ESC) index = sequenceEnd(data, index)
+    else if (code >= 0x20 && code !== 0x7f) return true
+  }
+  return false
+}
 
 /**
  * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort, was
