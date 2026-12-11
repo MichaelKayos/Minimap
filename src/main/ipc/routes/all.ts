@@ -81,6 +81,7 @@ export interface RouteDependencies {
     | 'removeEntriesPreview'
     | 'removeEntries'
     | 'markPrepared'
+    | 'isPrepared'
   > &
     Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
@@ -179,6 +180,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts, {
         worktrees: parts.worktrees,
+        platform: pathPlatformFor(host),
         shell: system.shell,
         sessions: list,
         terminals,

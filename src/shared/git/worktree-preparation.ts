@@ -54,3 +54,41 @@ export type PrepareResult = { ok: true } | ({ ok: false } & PrepareFailure)
 /** Wurde die Vorbereitung abgebrochen (worktree-management/19), beim Kopieren oder an einem Befehl? */
 export const preparationCancelled = (result: PrepareResult): boolean =>
   !result.ok && ('cancelled' in result || ('reason' in result && result.reason === 'cancelled'))
+
+/**
+ * Warum „Vorbereiten“ (worktree-management/20) nicht lief oder nicht fertig
+ * wurde, ohne weitere Angaben: `unknown` kein Worktree, den das Fenster kennt;
+ * `missing` sein Ordner fehlt; `prepared` er ist schon vorbereitet; `held` eine
+ * Session oder ein Terminal hält ihn (`heldAtAll`); `busy` seine Vorbereitung
+ * läuft schon; `cancelled` mit „Abbrechen“ beendet.
+ */
+export const PREPARE_AGAIN_REASONS = ['unknown', 'missing', 'prepared', 'held', 'busy', 'cancelled'] as const
+
+/**
+ * Wie „Vorbereiten“ endet: fertig, ein Grund aus `PREPARE_AGAIN_REASONS`, die
+ * Frage nach nicht zugelassenen Befehlen (`approval`, Q34, mit ihrer Herkunft),
+ * gescheitertes Kopieren (`copy`, mit den Dateien, wenn Git die ignorierten
+ * nannte) oder ein Befehl (`setup`, mit Exit-Code oder dem Grund, warum er kein
+ * Ergebnis gab). Danach bleibt der Worktree „nicht vorbereitet“, nur `ok` nicht.
+ */
+export type PrepareAgainAnswer =
+  | { ok: true }
+  | { ok: false; reason: (typeof PREPARE_AGAIN_REASONS)[number] }
+  | { ok: false; reason: 'approval'; commands: string[]; origins?: SetupOrigin[] | undefined }
+  | { ok: false; reason: 'copy'; files?: string[] | undefined }
+  | { ok: false; reason: 'setup'; command: string; exitCode?: number | undefined; stopped?: SetupRunReason | undefined }
+
+/** Die Antwort von „Vorbereiten“ aus dem Ergebnis der Vorbereitung, wie sie auch beim Anlegen läuft. */
+export function prepareAgainAnswer(result: PrepareResult): PrepareAgainAnswer {
+  if (result.ok) return result
+  if (preparationCancelled(result)) return { ok: false, reason: 'cancelled' }
+  if (result.step === 'copy')
+    return 'files' in result ? { ok: false, reason: 'copy', files: result.files } : { ok: false, reason: 'copy' }
+  if ('approval' in result) {
+    const origins = result.origins ? { origins: result.origins } : {}
+    return { ok: false, reason: 'approval', commands: result.approval, ...origins }
+  }
+  return 'exitCode' in result
+    ? { ok: false, reason: 'setup', command: result.command, exitCode: result.exitCode }
+    : { ok: false, reason: 'setup', command: result.command, stopped: result.reason }
+}

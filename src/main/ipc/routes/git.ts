@@ -1,6 +1,16 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import type { BranchWatch, GitCheckoutWatch, SetupApprovals, Worktrees } from '../../git'
+import {
+  createPrepareAgain,
+  type BranchWatch,
+  type GitCheckoutWatch,
+  type SetupApprovals,
+  type WorktreePreparation,
+  type Worktrees
+} from '../../git'
+import type { PathPlatform } from '../../../shared/path-containment'
+import { publish } from '../../page/publish'
+import { startCancels } from './start-cancels'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { ShellHost } from '../../ports/host-shell'
@@ -28,7 +38,13 @@ interface WorktreeRouteParts {
     | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
-  >
+    | 'isPrepared'
+    | 'markPrepared'
+    | 'agentWorktreeOf'
+  > &
+    Pick<WorktreePreparation, 'prepare'>
+  /** Für „Vorbereiten“ (worktree-management/20): Schlüssel der Ordner. */
+  platform: PathPlatform
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
@@ -46,10 +62,18 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { worktrees, shell, sessions, terminals, stop, approvals }: WorktreeRouteParts
+  { worktrees, platform, shell, sessions, terminals, stop, approvals }: WorktreeRouteParts
 ): Disposable {
   // Was einen Worktree hält und wie Minimap eine freie Session darin beendet (worktree-management/18).
   const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
+  // „Vorbereiten“ (worktree-management/20) mit „Abbrechen“ je Fenster und `requestId`.
+  const prepareAgain = createPrepareAgain({
+    worktrees,
+    prepare: (...args) => worktrees.prepare(...args),
+    files: gitFiles,
+    platform
+  })
+  const preparations = startCancels()
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -112,6 +136,21 @@ export function routeGit(
       const commands = environment && approvals.commandsOf(environment.path)
       return commands ? { commands } : {}
     },
+    prepareWorktree: async ({ path, requestId, approved }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return { ok: false, reason: 'unknown' }
+      const running = preparations.begin(sender, requestId)
+      try {
+        return await prepareAgain.run(environment.path, path, activity, {
+          phase: (phase) => publish(sender, git.preparation, { requestId, phase }),
+          approved,
+          signal: running.signal
+        })
+      } finally {
+        running.end()
+      }
+    },
+    cancelPreparation: async ({ requestId }, sender) => preparations.cancel(sender, requestId),
     revokeSetupApproval: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       return { ok: environment ? approvals.revoke(environment.path) : false }

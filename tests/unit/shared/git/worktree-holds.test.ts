@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/git/worktree-holds.json'
-import { heldBack, sessionHold, worktreeHolds, type HeldSession } from '@src/shared/git/worktree-holds'
+import { heldAtAll, heldBack, sessionHold, worktreeHolds, type HeldSession } from '@src/shared/git/worktree-holds'
 import { sid, sids } from '@tests/fakes/session-id'
 
 describe('Wie eine Session den Worktree hält (fixtures/git/worktree-holds.json)', () => {
@@ -23,5 +23,14 @@ describe('Was einen Worktree hält', () => {
       { id: sid('beendet'), status: 'ended', location: 'nowhere' }
     ]
     expect(worktreeHolds(sessions, 2, 1)).toEqual({ ending: sids('frei'), sessions: 2, terminals: 2 })
+  })
+})
+
+describe('Hält etwas den Worktree für „Vorbereiten“? (worktree-management/20)', () => {
+  it('jede Session, auch eine freie, und jedes offene Terminal; sonst nichts', () => {
+    expect(heldAtAll({ ending: [], sessions: 0, terminals: 0 })).toBe(false)
+    expect(heldAtAll({ ending: [sid('a')], sessions: 0, terminals: 0 })).toBe(true)
+    expect(heldAtAll({ ending: [], sessions: 1, terminals: 0 })).toBe(true)
+    expect(heldAtAll({ ending: [], sessions: 0, terminals: 1 })).toBe(true)
   })
 })

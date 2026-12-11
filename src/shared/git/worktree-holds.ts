@@ -63,3 +63,12 @@ export function blocked({ sessions, terminals }: WorktreeHolds): boolean {
 export function heldBack(holds: WorktreeHolds, confirmed: readonly SessionId[]): boolean {
   return blocked(holds) || holds.ending.some((id) => !confirmed.includes(id))
 }
+
+/**
+ * Hält irgendetwas den Worktree, auch eine freie Session? „Vorbereiten“
+ * (worktree-management/20) fragt nicht und beendet nichts: Solange darin eine
+ * Session lebt oder ein Terminal offen ist, liefen Kopieren und Befehle unter ihr.
+ */
+export function heldAtAll({ ending, sessions, terminals }: WorktreeHolds): boolean {
+  return ending.length > 0 || sessions > 0 || terminals > 0
+}
