@@ -73,6 +73,7 @@ export interface RouteDependencies {
     | 'locationFolderOf'
     | 'details'
     | 'fileIn'
+    | 'fileForPreview'
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeWorktree'
@@ -186,7 +187,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         sessions: list,
         terminals,
         stop: sessions.stop,
-        approvals: parts.setupApprovals
+        approvals: parts.setupApprovals,
+        previews: parts.previews
       }),
       routePreview(router, {
         host,

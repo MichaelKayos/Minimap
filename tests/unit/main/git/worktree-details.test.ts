@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import table from '@fixtures/git/worktree-details.json'
-import { worktreeDetails, worktreeFileToOpen } from '@src/main/git/worktree-details'
+import { worktreeDetails, worktreeFileInside, worktreeFileToOpen } from '@src/main/git/worktree-details'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
@@ -208,5 +208,24 @@ describe('worktreeFileToOpen: eine Datei des Worktrees mit dem Programm des Syst
     const linked = files()
     linked.links[`${WORKTREE}/harmlos.md`] = `${WORKTREE}/start.cmd`
     expect(await open('harmlos.md', linked)).toBeUndefined()
+  })
+})
+
+describe('worktreeFileInside: eine Datei des Worktrees für die Vorschau, nur lesend (Ticket 16, Kriterium 6)', () => {
+  const files = () => fakeWorktreeFiles('all')
+  const inside = (file: string, worktreeFiles = files()) =>
+    worktreeFileInside(WORKTREE, file, { files: worktreeFiles, platform: 'posix' })
+
+  it('auch Programmcode: Die Vorschau liest ihn nur, sie startet nichts', async () => {
+    for (const file of ['src/main.ts', 'App.vue', 'skript.py', 'start.cmd']) {
+      expect(await inside(file)).toBe(`${WORKTREE}/${file}`)
+    }
+  })
+
+  it('verlässt den Worktree nie, auch nicht über einen Verweis', async () => {
+    expect(await inside('../anderswo.ts')).toBeUndefined()
+    const linked = files()
+    linked.links[`${WORKTREE}/link.ts`] = '/etc/geheim.ts'
+    expect(await inside('link.ts', linked)).toBeUndefined()
   })
 })

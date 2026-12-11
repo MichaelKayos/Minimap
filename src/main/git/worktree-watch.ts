@@ -41,7 +41,7 @@ import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-work
 import { worktreeLocation } from '../../shared/git/new-worktree'
 import { withExtras } from './worktree-view-extras'
 import { agentWorktree } from './agent-worktree'
-import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
+import { worktreeDetails, worktreeFileInside, worktreeFileToOpen } from './worktree-details'
 import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
 import { createWorktreeRemoval } from './worktree-removal'
 import { followReflog } from './worktree-triggers'
@@ -522,6 +522,9 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
      */
     fileIn: async (environmentPath: string, path: string, file: string): Promise<string | undefined> =>
       rootsOf(environmentPath).includes(path) ? worktreeFileToOpen(path, file, sources) : undefined,
+    /** Dieselbe Datei für die Vorschau, nur lesend, auch Programmcode (`worktreeFileInside`). */
+    fileForPreview: async (environmentPath: string, path: string, file: string): Promise<string | undefined> =>
+      rootsOf(environmentPath).includes(path) ? worktreeFileInside(path, file, sources) : undefined,
     /** Was die Rückfrage beim Aufräumen nennt. */
     cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
     // Aufräumen, „Worktree entfernen …“, halben Worktree verwerfen (worktree-removal.ts).

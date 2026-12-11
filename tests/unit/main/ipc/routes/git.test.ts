@@ -1,4 +1,4 @@
-import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import { absolutePath, type AbsolutePath, type EntryPath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBranchWatch, createCheckoutWatch } from '@src/main/git'
 import { holdsIn, type WorktreeActivity } from '@src/main/git/worktree-holds'
@@ -28,6 +28,8 @@ const worktrees = {
   rootsOf: () => ['/repo.worktrees/a'],
   details: vi.fn(async () => ({ ok: false as const, reason: 'git' as const })),
   fileIn: async (_environment: string, path: string, file: string) =>
+    path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
+  fileForPreview: async (_environment: string, path: string, file: string) =>
     path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
   cleanUp: vi.fn(
@@ -133,8 +135,17 @@ function routeWith(
     sessions,
     terminals,
     stop,
-    approvals
+    approvals,
+    previews
   })
+}
+
+/** Die Vorschau je Fenster: Was sie zeigt, merkt `shownPreviews`; `stillCurrent` sagt, ob die Anfrage noch gilt. */
+const shownPreviews: unknown[][] = []
+let stillCurrent = true
+const previews = {
+  showPreview: vi.fn((...args: unknown[]) => void shownPreviews.push(args)),
+  begin: vi.fn(() => () => stillCurrent)
 }
 
 afterEach(() => scopes.endScopeOf(page))
@@ -236,6 +247,23 @@ describe('Ansicht eines Worktrees (worktree-management/16)', () => {
     expect(shell.openPath.mock.calls).toEqual([['/repo.worktrees/a/src/a b.ts']])
     shell.openPath.mockResolvedValueOnce('kaputt')
     expect(await open('/repo.worktrees/a', 'b.ts')).toEqual({ ok: false, reason: 'failed' })
+  })
+
+  it('showWorktreeFile zeigt Programmcode eines bekannten Worktrees nur lesend in der Vorschau, startet nichts', async () => {
+    page = pageWith(15)
+    shell.openPath.mockClear()
+    shownPreviews.length = 0
+    const show = (path: string, file: string) =>
+      route().call(git.showWorktreeFile, { slot: 'p1', path, file: file as EntryPath }, page)
+    expect(await show('/repo.worktrees/a', 'src/main.ts')).toEqual({ kind: 'shown' })
+    expect(shownPreviews).toEqual([['/repo.worktrees/a', 'p1', 'src/main.ts', page]])
+    expect(await show('/etc', 'passwd')).toEqual({ kind: 'unknown' })
+    expect(await show('/repo.worktrees/a', '../x.ts')).toEqual({ kind: 'unknown' })
+    stillCurrent = false
+    expect(await show('/repo.worktrees/a', 'b.ts')).toEqual({ kind: 'stale' })
+    stillCurrent = true
+    expect(shownPreviews).toHaveLength(1)
+    expect(shell.openPath).not.toHaveBeenCalled()
   })
 })
 

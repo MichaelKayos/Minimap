@@ -53,9 +53,14 @@ export const useWorktreeDetailsStore = defineStore('worktree-details', () => {
     shown.value = undefined
   }
 
-  /** Öffnet eine Datei der Ansicht: in der Vorschau oder mit dem Programm des Systems. */
+  /**
+   * Öffnet eine Datei der Ansicht: in der Vorschau, nur lesend in der Vorschau
+   * des Worktrees (Programmcode neben dem Ordner) oder mit dem Programm des Systems.
+   */
   async function openFile(target: FileTarget): Promise<void> {
     if (target.kind === 'preview') return useViewStore().showFile(target.entry)
+    if (target.kind === 'worktree')
+      return void useViewStore().open({ kind: 'worktreeFile', path: target.file, worktree: target.worktree })
     try {
       const opened = await api.git.openWorktreeFile({ path: target.worktree, file: target.file })
       if (!opened.ok) notices.showNotice(m().environment.worktree.details.openFailed)

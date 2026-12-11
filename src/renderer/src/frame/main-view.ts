@@ -127,6 +127,7 @@ function paneWith(layout: Layout, content: Content | undefined): Pane | undefine
   if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
   if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
   if (content.kind === 'ticketCopy') return layouts.paneOfTicketCopy(layout, content.path, content.worktree)
+  if (content.kind === 'worktreeFile') return layouts.paneOfWorktreeFile(layout, content.path, content.worktree)
   return layouts.paneOfSession(layout, content.id)
 }
 
@@ -446,6 +447,11 @@ export function shellOf(content: Content | undefined): string | undefined {
 /** Die Worktree-Kopie eines Tickets in einem Feld (worktree-management/23). */
 export function ticketCopyOf(content: Content | undefined): Extract<Content, { kind: 'ticketCopy' }> | undefined {
   return content?.kind === 'ticketCopy' ? content : undefined
+}
+
+/** Die Datei eines Worktrees neben dem Ordner in einem Feld, nur zum Lesen (worktree-management/16). */
+export function worktreeFileOf(content: Content | undefined): Extract<Content, { kind: 'worktreeFile' }> | undefined {
+  return content?.kind === 'worktreeFile' ? content : undefined
 }
 
 /** Die Datei eines Feldes. */

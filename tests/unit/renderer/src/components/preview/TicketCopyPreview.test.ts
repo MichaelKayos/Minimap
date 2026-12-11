@@ -110,3 +110,36 @@ describe('TicketCopyPreview: die Worktree-Kopie eines Tickets in der Vorschau (w
     expect(notice).toHaveBeenCalledWith('Die Ticketdatei ließ sich nicht öffnen.')
   })
 })
+
+describe('TicketCopyPreview mit `worktreeFile`: Programmcode eines Worktrees neben dem Ordner (worktree-management/16)', () => {
+  async function openFile(answer: 'shown' | 'unknown' = 'shown') {
+    const api = createFakeApi()
+    api.git.showWorktreeFile.mockResolvedValue({ kind: answer })
+    const mounted = mountWithApp(TicketCopyPreview, {
+      props: { path: 'src/main.ts', worktree: '/repo.worktrees/alpha', pane: 'p2', worktreeFile: true },
+      api
+    })
+    views.push(mounted.wrapper)
+    await flushPromises()
+    return mounted
+  }
+
+  it('fragt nach der Datei des Worktrees, nicht nach einer Kopie, und zeigt sie nur lesend', async () => {
+    const { wrapper, api } = await openFile()
+    expect(api.git.showWorktreeFile).toHaveBeenCalledWith({
+      slot: 'p2',
+      path: '/repo.worktrees/alpha',
+      file: 'src/main.ts'
+    })
+    expect(api.workflow.showTicketCopy).not.toHaveBeenCalled()
+    api.emit('preview.update', { slot: 'p2', path: 'src/main.ts', preview: text('export {}') })
+    await flushPromises()
+    expect(wrapper.text()).toContain('export {}')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+  })
+
+  it('kennt der Hauptprozess sie nicht, sagt es das', async () => {
+    const { wrapper } = await openFile('unknown')
+    expect(wrapper.text()).toContain('Diese Datei gibt es nicht (mehr).')
+  })
+})

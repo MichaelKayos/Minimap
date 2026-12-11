@@ -20,12 +20,16 @@ import type { SessionId } from '../../../shared/brands'
  * (worktree-management/23). `path` ist der Pfad des Tickets relativ zur
  * Umgebung, `worktree` nur für den Titel; welche Datei gilt, bestimmt der
  * Hauptprozess. Keine Datei der Umgebung: Gemerkt wird sie nicht.
+ * `worktreeFile`: eine Datei eines Worktrees neben dem Ordner, nur zum Lesen
+ * (worktree-management/16), etwa Programmcode, den das Programm des Systems nie
+ * öffnet; `path` relativ zum Worktree `worktree`. Gemerkt wird sie auch nicht.
  */
 export type Content =
   | { kind: 'file'; path: string }
   | { kind: 'session'; id: SessionId; reading: boolean }
   | { kind: 'shell'; shell: string }
   | { kind: 'ticketCopy'; path: string; worktree: string }
+  | { kind: 'worktreeFile'; path: string; worktree: string }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -112,6 +116,14 @@ export function paneOfTicketCopy(layout: Layout, path: string, worktree: string)
   return findPane(
     layout,
     (content) => content.kind === 'ticketCopy' && content.path === path && content.worktree === worktree
+  )
+}
+
+/** Das Feld mit der Datei `path` des Worktrees `worktree` (worktree-management/16). */
+export function paneOfWorktreeFile(layout: Layout, path: string, worktree: string): Pane | undefined {
+  return findPane(
+    layout,
+    (content) => content.kind === 'worktreeFile' && content.path === path && content.worktree === worktree
   )
 }
 

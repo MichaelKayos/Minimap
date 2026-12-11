@@ -6,9 +6,13 @@
  * Seite; ihr Inhalt kommt wie bei `FilePreview` über `preview.update`. Kein
  * Editor, kein Menü der Datei: Beides meint Dateien der Umgebung, und der Pfad
  * ist der des Tickets im Hauptordner. Gilt keine Kopie mehr, sagt es das, statt
- * still die Datei im Hauptordner zu zeigen.
+ * still die Datei im Hauptordner zu zeigen. Mit `worktreeFile` dasselbe für
+ * eine Datei eines Worktrees neben dem Ordner (worktree-management/16), etwa
+ * Programmcode aus seiner Ansicht: `path` relativ zum Worktree, gelesen über
+ * `git.showWorktreeFile`.
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import type { EntryPath } from '../../../../shared/brands'
 import type { FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
@@ -21,6 +25,7 @@ import { handlesEscape } from '../../preview/escape'
 import { isMarkdownName, isOwnUpdate } from '../../preview/file-view'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
+import { useWorktreeDetailsStore } from '../../stores/worktree-details'
 import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
@@ -40,14 +45,17 @@ const props = withDefaults(
     split?: boolean
     /** Dieses Feld hat die Tastatur. */
     active?: boolean
+    /** Die Datei `path` des Worktrees selbst, nicht die Kopie eines Tickets (worktree-management/16). */
+    worktreeFile?: boolean
   }>(),
-  { split: false, active: true }
+  { split: false, active: true, worktreeFile: false }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const t = useMessages()
 const mainView = useViewStore()
 const workflowBoard = useWorkflowBoardStore()
+const worktreeDetails = useWorktreeDetailsStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
 const shownWorktree = ref(props.worktree)
 const handle = usePaneHandle(() => props.pane)
@@ -69,12 +77,26 @@ useWindowKey((event) => {
 /** Die Antwort des Hauptprozesses; scheitert die Anfrage, bleibt das Feld nicht beim Lesen stehen. */
 async function askForCopy(): Promise<void> {
   try {
+    if (props.worktreeFile) return await askForWorktreeFile()
     const shown = await api.workflow.showTicketCopy({ slot: props.pane, path: props.path })
     if (shown.kind === 'shown') shownWorktree.value = shown.worktree
     if (shown.kind === 'main') preview.value = { kind: 'unavailable', reason: 'missing' }
   } catch {
     preview.value = { kind: 'unavailable', reason: 'unreadable' }
   }
+}
+
+/** Die Datei des Worktrees: Kennt der Hauptprozess sie nicht, sagt das Feld es, statt nichts zu zeigen. */
+async function askForWorktreeFile(): Promise<void> {
+  const file = props.path as EntryPath
+  const shown = await api.git.showWorktreeFile({ slot: props.pane, path: props.worktree, file })
+  if (shown.kind === 'unknown') preview.value = { kind: 'unavailable', reason: 'missing' }
+}
+
+/** „Im Standardprogramm öffnen“: Ob es ein Programm starten könnte, entscheidet der Hauptprozess. */
+function openExternally(): void {
+  if (props.worktreeFile) void worktreeDetails.openFile({ kind: 'system', worktree: props.worktree, file: props.path })
+  else void workflowBoard.openTicketCopyExternally(props.path)
 }
 
 /** Hält den Slot, solange diese Ansicht ihn zuletzt genommen hat (`pane-slots.ts`). */
@@ -114,7 +136,7 @@ onBeforeUnmount(() => {
         :as-markdown="isMarkdown"
         :html="html"
         :pending="pending"
-        @open="workflowBoard.openTicketCopyExternally(path)"
+        @open="openExternally"
       />
     </div>
   </div>

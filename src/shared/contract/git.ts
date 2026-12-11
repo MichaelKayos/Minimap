@@ -13,7 +13,7 @@ import {
   type WorktreeDetails
 } from '../git/worktree-details'
 import { PREPARE_AGAIN_REASONS, type PrepareAgainAnswer } from '../git/worktree-preparation'
-import { filledPath, requestId, sessionId } from './values'
+import { filledEntry, filledPath, paneId, requestId, sessionId } from './values'
 import { event, message, none, nothing, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
@@ -206,6 +206,20 @@ export const git = {
   openWorktreeFile: request('git.open-worktree-file', {
     in: v.object({ path: worktreePath.entries.path, file: filledPath }),
     out: opened
+  }),
+  /**
+   * Eine Datei aus der Ansicht eines Worktrees neben dem Ordner, die das Programm
+   * des Systems nie öffnet (Programmcode, worktree-management/16): zeigt sie nur
+   * lesend in der Vorschau des Feldes `slot`; ihr Inhalt kommt wie bei
+   * `preview.show` über `preview.update` (mit `file` als Pfad), beendet wird mit
+   * `preview.show` ohne Pfad. `file` relativ zum Worktree. `unknown`: kein
+   * Worktree, den das Fenster kennt, oder die Datei bliebe nicht darin;
+   * `stale`: Das Feld hat inzwischen anderes gemeldet.
+   */
+  showWorktreeFile: request('git.show-worktree-file', {
+    in: v.object({ slot: paneId, path: worktreePath.entries.path, file: filledEntry }),
+    out: v.object({ kind: v.picklist(['shown', 'unknown', 'stale']) }),
+    reads: true
   }),
   /**
    * Was die Rückfrage beim Aufräumen nennt (worktree-management/11, Q25):

@@ -22,6 +22,8 @@ import type { ScopeOf } from '../../page/window-scope'
 import { stopIfFree, type StopDependencies } from '../../quit'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
+import type { PreviewWatch } from '../../explorer'
+import { gitFolder } from '../../../shared/git/worktrees'
 
 /** Was die Anfragen zu den Worktrees brauchen (worktree-management/08, 09, 11, 17, 18). */
 interface WorktreeRouteParts {
@@ -31,6 +33,7 @@ interface WorktreeRouteParts {
     | 'rootsOf'
     | 'details'
     | 'fileIn'
+    | 'fileForPreview'
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeWorktree'
@@ -52,6 +55,8 @@ interface WorktreeRouteParts {
   stop: StopDependencies
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
   approvals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
+  /** Die Vorschau je Fenster: eine Datei eines Worktrees neben dem Ordner nur lesend (worktree-management/16). */
+  previews: Pick<PreviewWatch, 'showPreview' | 'begin'>
 }
 
 export function routeGit(
@@ -62,7 +67,7 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { worktrees, platform, shell, sessions, terminals, stop, approvals }: WorktreeRouteParts
+  { worktrees, platform, shell, sessions, terminals, stop, approvals, previews }: WorktreeRouteParts
 ): Disposable {
   // Was einen Worktree hält und wie Minimap eine freie Session darin beendet (worktree-management/18).
   const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
@@ -104,6 +109,17 @@ export function routeGit(
       const target = environment && (await worktrees.fileIn(environment.path, path, file))
       if (!target) return { ok: false, reason: 'unknown' }
       return (await shell.openPath(target)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+    },
+    // Nur lesend in der Vorschau, auch Programmcode; welche Datei, bestimmt der Hauptprozess (worktree-management/16).
+    // Meldet das Feld während des Suchens anderes, startet kein Wächter mehr (`begin`).
+    showWorktreeFile: async ({ slot, path, file }, sender) => {
+      const environment = registry.environmentOf(sender)
+      const current = previews.begin(sender, slot)
+      const target = environment && (await worktrees.fileForPreview(environment.path, path, file))
+      if (!current()) return { kind: 'stale' as const }
+      if (!target) return { kind: 'unknown' as const }
+      previews.showPreview(gitFolder(path), slot, file, sender)
+      return { kind: 'shown' as const }
     },
     cleanUpPreview: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
