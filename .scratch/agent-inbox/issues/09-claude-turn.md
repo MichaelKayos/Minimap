@@ -1,0 +1,22 @@
+# 09: Inbox-Turn mit Claude Code
+
+**What to build:** Ein Runtime-Adapter führt Zustellungen als kurze `claude -p`-Turns aus, mit festen Flags je Rechteprofil; Minimap schreibt die Antwort aus dem strukturierten Ergebnis.
+
+**Type:** task
+
+**Blocked by:** 03, 07, 08
+
+**Status:** needs-triage
+
+Plan: [spec.md](../spec.md), §6, Q1, Q8, Q9, Q11, Q15, Q24, Q25, MI-03, MI-13, MI-21.
+
+## Abnahmekriterien
+
+- [ ] Erster Turn je Agent und Chat mit `--session-id`, danach `--resume`; die Session-ID steht im Journal; Neuaufbau aus der Historie nur, wenn Fortsetzen scheitert (Q8, Q15).
+- [ ] Flags je `capability_profile`: `read-only` nur Lesewerkzeuge, `edit` Dateiänderungen im cwd, `full` die Einstellungen des Nutzers; nie `--dangerously-skip-permissions`. Ein `read-only`-Turn kann keine Datei ändern; fehlende Freigabe endet mit einer Frage „Freigabe nötig“ (Q9, MI-21).
+- [ ] Feste Binary und Argumente, keine Shell-Interpolation, Kontext über stdin; nur das Kontextminimum (§9.1).
+- [ ] Aus dem strukturierten Ergebnis (`reply`, `no_reply`, `delegate`, `request_human`) schreibt Minimap genau eine Antwort je Zustellung, richtig zugeordnet (Q11, MI-03).
+- [ ] Abgemeldet, nicht installiert, offline und Rate limit werden zu Gründen aus einer geschlossenen Menge; die Inbox bleibt lesbar; nie API-Key, kein Wechsel des Anbieters, keine Anmeldedaten lesen oder speichern (MI-13, Q24, Q25).
+- [ ] Unit-Tests mit Ersatz-`claude`; ein ausdrücklich freigegebener Smoke-Test mit echter CLI und eigener Anmeldung.
+
+## Comments

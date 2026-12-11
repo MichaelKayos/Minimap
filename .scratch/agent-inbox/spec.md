@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 **Konzept nach dem Grilling vom 2026-12-11 · Grundlage für den UI-Clickdummy**
 
-Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf357e1a535f6ec7ba9003cbb80554fce`. Produktentscheidungen stehen unter „Entscheidungen“ (Q1–Q28, Herleitung in [01](issues/01-grilling-agent-inbox.md)); technische Details bleiben Vorschläge bis zum Spike. Quellen und Herleitung: [Researchreport](research/agent-inbox/research-report.md). Bestehende Research-Hinweise vom 10.12. sind unten erhalten. Noch keine Umsetzungstickets und kein Clickdummy.
+Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf357e1a535f6ec7ba9003cbb80554fce`. Produktentscheidungen stehen unter „Entscheidungen“ (Q1–Q28, Herleitung in [01](issues/01-grilling-agent-inbox.md)); technische Details bleiben Vorschläge bis zum Spike. Quellen und Herleitung: [Researchreport](research/agent-inbox/research-report.md). Bestehende Research-Hinweise vom 10.12. sind unten erhalten. Clickdummy abgenommen ([02](issues/02-clickdummy-agent-inbox.md)); Umsetzung in den Tickets 03–17.
 
 ## Entscheidungen (Grilling 2026-12-11)
 
@@ -513,7 +513,7 @@ Der Zusteller lebt im Main-Prozess der App, nicht in einem Vue-Fenster; entschie
 
 ## 10. Vorbereitung Umsetzung und Verifikation
 
-Bisher nur das Grilling-Ticket [01](issues/01-grilling-agent-inbox.md); Umsetzungstickets erst nach Grilling und Clickdummy. Nach `docs/agents/issue-tracker.md` neue Tickets je Datei mit realer Nummer und Status `needs-triage`; größere Pläne unter `specs/`, Research und Clickdummy unter `research/` bzw. `prototype/`. Vorschlag für vertikale Inkremente:
+Grilling [01](issues/01-grilling-agent-inbox.md) und Clickdummy [02](issues/02-clickdummy-agent-inbox.md) sind abgeschlossen. Die Inkremente unten sind als Tickets angelegt: Spike [03](issues/03-spike-journal-und-claude-cli.md); Dateien [04](issues/04-dateien-lesen-und-baseline.md); Oberfläche [05](issues/05-inbox-seite-lesen.md), [06](issues/06-chats-schreiben.md), [07](issues/07-agentenprofile-verwalten.md); Zustellung [08](issues/08-journal-und-zusteller.md), [09](issues/09-claude-turn.md), [10](issues/10-zustellung-in-der-ui.md); Fragen und Zählung [11](issues/11-fragen-an-dich-und-zaehlung.md); ausgeblendete Sessions [12](issues/12-inbox-sessions-ausblenden.md); Journey G [13](issues/13-orchestrator-fragen.md); Agenten untereinander [14](issues/14-agenten-untereinander.md); Härtung [15](issues/15-haertung-und-nutzerprobe.md); P1: [16](issues/16-snooze-und-volltextsuche.md), [17](issues/17-codex-als-zweiter-provider.md). Ursprünglicher Vorschlag:
 
 | Increment | Ziel / Abhängigkeit | Definition of Done |
 |---|---|---|
