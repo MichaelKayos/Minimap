@@ -58,9 +58,10 @@ async function statusIn(folder: string, cli: GitCli): Promise<{ changes: number;
 /**
  * Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und
  * dem Commit der Basis; dazu, ob sein Inhalt in der Basis steckt (`squash`,
- * worktree-management/17), sobald einmal danach gefragt.
+ * worktree-management/17), und die Commits der Basis, die ihm fehlen (`behind`,
+ * worktree-management/24), je sobald einmal danach gefragt.
  */
-export type AheadCache = Map<string, { key: string; ahead: number; squash?: boolean }>
+export type AheadCache = Map<string, { key: string; ahead: number; squash?: boolean; behind?: number }>
 
 /**
  * Commits des Branches, die der Basis fehlen; `no-base` ohne Branch oder Basis,
@@ -112,6 +113,32 @@ async function squashOf(
     compared === undefined ? false : sameContentOf(await cli.sameContent(environmentPath, base, entry.branch, compared))
   if (squash !== undefined) cache.set(entry.path, { ...known, squash })
   return squash
+}
+
+/** Zustände, bei denen „Basis n neuer“ zählt; zusammengeführt ist die Basis immer neuer. */
+const BEHIND_COUNTED = new Set<WorktreeState['kind']>(['clean', 'dirty', 'ahead'])
+
+/**
+ * Commits der Basis, die dem Branch fehlen (`rev-list --count <branch>..<basis>`,
+ * worktree-management/24): Die Basis ist seit der Abzweigung weitergelaufen.
+ * Nur für den Beobachter und nur nach `stateOf` bei „sauber“, „offene
+ * Änderungen“ und „n Commits voraus“; gemerkt im selben Eintrag wie die Zahl
+ * voraus, also nur neu, wenn sich sein Commit oder der der Basis bewegt hat.
+ * Ohne Branch, Basis oder gemerkte Zahl voraus und wenn Git nichts Lesbares
+ * sagt: nichts, und nichts wird gemerkt.
+ */
+export async function behindOf(
+  entry: WorktreeEntry,
+  base: string | null,
+  state: WorktreeState | null,
+  { environmentPath, cli, cache }: Pick<StateInputs, 'environmentPath' | 'cli' | 'cache'>
+): Promise<number | undefined> {
+  const known = cache.get(entry.path)
+  if (!entry.branch || !base || !known || !state || !BEHIND_COUNTED.has(state.kind)) return undefined
+  if (known.behind !== undefined) return known.behind
+  const behind = commitCountOf(await cli.countCommits(environmentPath, entry.branch, base))
+  if (behind !== undefined) cache.set(entry.path, { ...known, behind })
+  return behind
 }
 
 /** Die committeten Pfade, gemerkt je Worktree für seinen Commit, die Basis und den Ordner. */

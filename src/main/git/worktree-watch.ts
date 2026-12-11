@@ -30,6 +30,7 @@ import {
   committedIn,
   listOf,
   NOT_MAIN,
+  behindOf,
   stateOf,
   type AheadCache,
   type CommittedCache,
@@ -173,6 +174,8 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+    const behind = await behindOf(entry, base, state, inputs)
+    if (behind) view.behind = behind
     return markLockedByOther(withHead(view, entry.head), {
       folder,
       locked: entry.locked,
