@@ -135,13 +135,14 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
     async pauseThread(root: AbsolutePath, threadId: string, paused: boolean): Promise<DeliveryCommandResult> {
       return (await environments.get(root)?.engine)?.pauseThread(threadId, paused) ?? unavailable
     },
-    shutdown(): Promise<void> {
+    shutdown(): Promise<void> | void {
       ending = true
+      if (!environments.size) return
       shutdown ??= Promise.all([...environments.values()].map((env) => env.close())).then(() => undefined)
       return shutdown
     },
     dispose() {
-      void this.shutdown().catch((error: unknown) => parts.log.error('Inbox beenden', error))
+      void this.shutdown()?.catch((error: unknown) => parts.log.error('Inbox beenden', error))
     }
   }
 }

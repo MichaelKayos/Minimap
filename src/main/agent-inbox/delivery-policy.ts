@@ -20,11 +20,11 @@ export function transition(row: DeliveryRecord, status: DeliveryStatus, at: numb
   return { ...row, status, updatedAt: at, reason }
 }
 
-const inactiveAgentKinds = new Set(['response', 'decision', 'status'])
+const inactiveAgentKinds: readonly InboxMessage['kind'][] = ['response', 'decision', 'status']
 
 export function routeRecipients(message: InboxMessage, thread: Chat): string[] {
   if (!message.expectsResponse || thread.lifecycle !== 'open' || message.kind === 'status') return []
-  if (message.from.startsWith('agent:') && inactiveAgentKinds.has(message.kind)) return []
+  if (message.from.startsWith('agent:') && inactiveAgentKinds.includes(message.kind)) return []
   return [...new Set(message.to)]
     .filter((name) => name.startsWith('agent:') && name !== message.from)
     .map((name) => name.slice('agent:'.length))
