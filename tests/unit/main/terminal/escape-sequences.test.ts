@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lastTitle, withoutQueries } from '@src/main/terminal/escape-sequences'
+import { trackShellTitle, withoutQueries } from '@src/main/terminal/escape-sequences'
 
 describe('Abfragen an das Terminal im Puffer einer Shell (terminal/48)', () => {
   it.each([
@@ -42,9 +42,17 @@ describe('Abfragen an das Terminal im Puffer einer Shell (terminal/48)', () => {
 
 describe('Der Titel aus OSC 0 und 2 (terminal/47)', () => {
   it('der letzte, mit BEL oder ST beendet; OSC 1 und unvollständige zählen nicht', () => {
-    expect(lastTitle('\x1b]0;eins\x07x\x1b]2;zwei\x1b\\')).toBe('zwei')
-    expect(lastTitle('\x1b]1;symbol\x07')).toBeUndefined()
-    expect(lastTitle('\x1b]0;halb')).toBeUndefined()
-    expect(lastTitle('ohne')).toBeUndefined()
+    const titles = trackShellTitle()
+    titles.push('ohne\x1b]1;symbol\x07\x1b]0;halb')
+    expect(titles.latest()).toBeUndefined()
+    titles.push('\x1b]0;eins\x07x\x1b]2;zwei\x1b\\')
+    expect(titles.latest()).toBe('zwei')
+  })
+
+  it('ignoriert einen übergroßen Titel auch in einem Stück', () => {
+    const titles = trackShellTitle()
+    titles.push('\x1b]0;aktueller Titel\x07')
+    titles.push('\x1b]2;' + 'x'.repeat(10_000) + '\x07')
+    expect(titles.latest()).toBe('aktueller Titel')
   })
 })
