@@ -28,6 +28,23 @@ describe('Session-Liste für die Oberfläche', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('erkennt nur laufende und gespeicherte Abfragen des aktuellen Stands', async () => {
+    vi.useFakeTimers()
+    const list = cacheSessionList(2_500, async () => original)
+    vi.advanceTimersByTime(10)
+    const start = performance.now()
+
+    expect(list.beganSince(start)).toBe(false)
+    const pending = list.read()
+    expect(list.beganSince(start)).toBe(true)
+    expect(list.beganSince(start + 1)).toBe(false)
+    await pending
+    expect(list.beganSince(start)).toBe(true)
+
+    list.invalidate()
+    expect(list.beganSince(start)).toBe(false)
+  })
+
   it('startet nach einer Änderung eine neue Abfrage und teilt sie wieder', async () => {
     let loaded!: (sessions: LocatedSession[]) => void
     const oldRequest = new Promise<LocatedSession[]>((resolve) => (loaded = resolve))

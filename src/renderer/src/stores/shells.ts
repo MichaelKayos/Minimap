@@ -186,7 +186,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId, startIn?: string): void {
     if (!view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
-    view.fillPane(pane, { kind: 'shell', shell: create(startIn) })
+    void view.fillPane(pane, { kind: 'shell', shell: create(startIn) })
   }
 
   /** Ein Klick auf die Kachel zeigt die Shell in der Detailansicht. */
@@ -400,6 +400,7 @@ export const useShellsStore = defineStore('shells', () => {
     folderOf,
     retitled,
     restore,
+    create,
     openNew,
     openAt,
     follow,

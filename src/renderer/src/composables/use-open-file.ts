@@ -18,8 +18,9 @@ export function useOpenFile(): (path: string, target?: LineTarget, slot?: PaneId
   const explorer = useExplorerStore()
   const drawer = useDrawerStore()
   return async (path, target, slot) => {
-    if (slot !== undefined) mainView.fillPane(slot, { kind: 'file', path })
-    else await mainView.showFile(path, target)
+    if (slot !== undefined) {
+      if (!(await mainView.fillPane(slot, { kind: 'file', path }))) return
+    } else await mainView.showFile(path, target)
     explorer.reveal(path)
     drawer.close()
     await nextTick()

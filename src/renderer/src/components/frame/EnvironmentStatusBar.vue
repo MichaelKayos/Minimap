@@ -7,6 +7,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { checkoutParts } from '../../frame/checkout-parts'
+import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
 import { useViewStore } from '../../stores/view'
@@ -23,6 +24,7 @@ const activeName = computed(() => {
   const name = library.activeName ?? t.value.workspace.current
   return view.arrangement.fixed ? t.value.workspace.fixedName(name) : name
 })
+const delivery = useInboxDelivery()
 /** Der Git-Branch der Umgebung; den Beobachter teilt sie mit dem Umschalter der Titelzeile. */
 const store = useGitBranchStore()
 const { branch: gitBranch } = storeToRefs(store)
@@ -61,6 +63,7 @@ onBeforeUnmount(() => {
         >{{ part.text }}</span
       >
     </span>
+    <span v-if="delivery.snapshot.settings.paused" class="inbox-paused">{{ t.inbox.delivery.settings.paused }}</span>
   </footer>
 </template>
 
@@ -134,6 +137,11 @@ onBeforeUnmount(() => {
 
 .checkout [data-kind='operation'] {
   color: var(--amber);
+}
+
+.inbox-paused {
+  color: var(--red);
+  font-weight: 600;
 }
 
 .statusbar .ui-icon {

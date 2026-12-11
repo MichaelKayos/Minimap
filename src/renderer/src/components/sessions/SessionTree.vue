@@ -11,11 +11,13 @@
  * Klick öffnet sie wie ihre Kachel.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { menuEntries, shellMenuCommands, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
+import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useMessages } from '../../composables/use-i18n'
+import { useShellMenu } from '../../composables/use-shell-menu'
+import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useNow } from '../../composables/use-now'
 import { reportError } from '../../errors/report-error'
 import { readableError } from '../../errors/readable-error'
@@ -49,6 +51,7 @@ import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useDragStore } from '../../stores/drag'
 import { useDrawerStore } from '../../stores/drawer'
+import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useViewStore } from '../../stores/view'
 import { startSessionDrag, startShellDrag } from '../../explorer/file-drag'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -82,6 +85,9 @@ const emit = defineEmits<{
 const store = useSessionsStore()
 /** Nur für die Gruppe „Terminals“: Shells zählen nirgends mit (Entscheidung 12). */
 const shells = useShellsStore()
+const shellMenuItems = useShellMenu()
+const sidebar = useRightSidebarStore()
+const sidebarDrag = useSidebarDragSource()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const notices = useNoticesStore()
@@ -215,32 +221,37 @@ function draggableSession(row: TreeRow): boolean {
 /** Zum Verknüpfen ziehbar: eine oberste Session, die in keinem Feld steht (sessions/54, sessions/55). */
 const linkableSession = (row: TreeRow): boolean => linkableRow(row) && !inFieldRow(row)
 
-/** Nur Sessions tragen das Attribut; Überschriften nicht. Ziehbar an den Rand eines Feldes oder zum Verknüpfen. */
-const draggableRow = (row: TreeRow): boolean | undefined =>
-  shellOf(row.node)
-    ? !!mainView.arrangement?.fixed
-    : sessionOf(row.node)
-      ? draggableSession(row) || linkableSession(row)
-      : undefined
+const shellFillsWorkspace = (): boolean => !!mainView.layout && !!mainView.arrangement?.fixed
+
+function draggableRow(row: TreeRow): boolean | undefined {
+  const { node } = row
+  if (node.kind === 'shell') return shellFillsWorkspace() || sidebar.canDock({ shellId: node.shell.id })
+  if (node.kind !== 'session') return undefined
+  return draggableSession(row) || linkableSession(row) || sidebar.canDock({ sessionId: node.session.id })
+}
 
 function dragStarted(row: TreeRow, event: DragEvent): void {
+  hideTip()
   const shell = shellOf(row.node)
-  if (shell && mainView.arrangement?.fixed && event.dataTransfer) {
-    startShellDrag(event.dataTransfer, shell.shell.id)
-    drag.treeSessionDragStarted({ shellId: shell.shell.id })
+  if (shell) {
+    const item = { shellId: shell.shell.id }
+    if (!shellFillsWorkspace() || !event.dataTransfer) return sidebarDrag.start(event, item)
+    startShellDrag(event.dataTransfer, item.shellId)
+    drag.contentDragStarted(item)
     return
   }
   const session = sessionOf(row.node)
   if (!session || !event.dataTransfer) return event.preventDefault()
+  const item = { sessionId: session.id }
   const toEdge = draggableSession(row)
   const toLink = linkableSession(row) && linkDrag.start(row, event.dataTransfer)
-  if (!toEdge && !toLink) return event.preventDefault()
-  hideTip()
-  if (toEdge) {
+  const toSidebar = sidebar.canDock(item)
+  if (!toEdge && !toLink && !toSidebar) return event.preventDefault()
+  if (toEdge || toSidebar) {
     startSessionDrag(event.dataTransfer, session.id)
-    drag.treeSessionDragStarted({ sessionId: session.id })
+    drag.contentDragStarted(item, !toEdge)
   }
-  event.dataTransfer.effectAllowed = toEdge && toLink ? 'linkMove' : toEdge ? 'move' : 'link'
+  if (toLink) event.dataTransfer.effectAllowed = toEdge || toSidebar ? 'linkMove' : 'link'
 }
 
 function dragEnded(): void {
@@ -625,6 +636,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
   return toMenuItems(sessionMenu.entries(session, 'tree'), {
     'session-open': () => openSession(session),
     'session-beside': () => emit('open-beside', session),
+    'session-right-sidebar': () => sessionMenu.choose({ sessionId: session.id, action: 'session-right-sidebar' }),
     'session-rename': () => {
       // Der Dialog gibt den Fokus beim Schließen dorthin zurück, wo er beim Öffnen stand: auf die Zeile.
       rowElement(`s:${session.id}`)?.focus()
@@ -644,15 +656,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
 
 /** Wie ✕ und „Neu öffnen“ auf Kachel und Feld (terminal/45): Schließen fragt, solange ein Programm läuft. */
 function shellItems(id: string): MenuItem[] {
-  const ended = shells.byId(id)?.state === 'ended'
-  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended, locked: shells.isLocked(id) }, api.host.id), {
-    'shell-rename': () => {
-      rowElement(shellKey(id))?.focus()
-      dialogs.show({ kind: 'rename-shell', shellId: id })
-    },
-    'shell-reopen': () => shells.reopen(id),
-    'shell-close': () => void shells.close(id)
-  })
+  return shellMenuItems(id, () => rowElement(shellKey(id))?.focus())
 }
 
 function headingItems(row: TreeRow): MenuItem[] {

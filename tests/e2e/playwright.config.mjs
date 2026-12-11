@@ -6,9 +6,11 @@ import { join } from 'node:path'
 const root = process.env.MINIMAP_E2E_ROOT
 if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
 const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
+const timedInbox = process.env.MINIMAP_E2E_INBOX_BENCH === '1' && ['win32', 'darwin'].includes(process.platform)
+const fakeSpecs = /[\\/]e2e[\\/]fake[\\/][^\\/]+\.e2e\.mjs$/
 /** Welche Specs zu welcher Stufe gehören. Die Sprach-Stufen laufen ohne festgenagelte Sprache (Feinschliff 21). */
 const specs = {
-  fake: /[\\/]e2e[\\/]fake[\\/][^\\/]+\.e2e\.mjs$/,
+  fake: timedInbox ? [fakeSpecs, /[\\/]e2e[\\/]messen[\\/]inbox[\\/]agent-inbox-last\.e2e\.mjs$/] : fakeSpecs,
   real: /[\\/]e2e[\\/]real[\\/][^\\/]+\.e2e\.mjs$/,
   sprache: /[\\/]e2e[\\/]sprache[\\/]gemerkt\.e2e\.mjs$/,
   englisch: /[\\/]e2e[\\/]sprache[\\/]englisch\.e2e\.mjs$/,

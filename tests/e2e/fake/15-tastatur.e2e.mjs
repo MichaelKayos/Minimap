@@ -235,7 +235,8 @@ nordlicht(({ openProject }) => {
         await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText([
           'Workspace',
           'All sessions',
-          'Feature Backlog'
+          'Feature Backlog',
+          'Inbox'
         ])
         await expect(find('[data-workspace-side]')).toHaveAttribute('title', 'Switch Workspace')
         await find('.list-buttons button:not([disabled]):not(.open-layout):not(.workspace-options)').click()

@@ -54,7 +54,8 @@ function over(event: DragEvent): void {
   const edge = edgeOf(event)
   if (!edge) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect = drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
+  event.dataTransfer!.dropEffect =
+    drag.fromSidebar || drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
   if (hovered.value !== edge) drag.hoverEdge({ pane: 'root', edge })
 }
 

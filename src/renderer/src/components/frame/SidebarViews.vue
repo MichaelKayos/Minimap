@@ -13,6 +13,8 @@ import { isSimplePage } from '../../frame/pages'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useViewStore } from '../../stores/view'
 import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
+import { useInboxStore } from '../../stores/inbox'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -23,6 +25,8 @@ import { visibleFeatures } from '../../workflow/feature-list'
 
 const t = useMessages()
 const sessions = useSessionsStore()
+const inbox = useInboxStore()
+const attention = useInboxAttentionStore()
 const board = useWorkflowStateStore()
 const boardSessions = useWorkflowSessionsStore()
 const navigation = useWorkflowNavigationStore()
@@ -34,6 +38,7 @@ const switcher = useWorkspaceSwitcherStore()
 
 /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
 const place = computed(() => {
+  if (mainView.page === 'inbox') return 'inbox'
   if (mainView.view.kind === 'open') return 'workspace'
   if (isFullscreen(mainView) || isSimplePage(mainView.page) || mainView.worktree) return undefined
   return mainView.workflowView ? 'features' : 'grid'
@@ -113,6 +118,21 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
         @click="actions.newFeature()"
       >
         <AppIcon name="plus" />
+      </button>
+    </div>
+    <div class="view-line">
+      <button
+        type="button"
+        class="view-row"
+        :aria-current="place === 'inbox' ? 'page' : undefined"
+        @click="actions.inbox()"
+      >
+        <span class="name truncate">{{ t.inbox.title }}</span>
+        <span v-if="attention.items.length" class="count status-needs-you status-word">
+          <span class="status-dot" aria-hidden="true" />
+          {{ t.workflow.needsYou.count(attention.items.length) }}
+        </span>
+        <span v-else class="count">{{ inbox.openCount }}</span>
       </button>
     </div>
   </nav>
@@ -209,6 +229,9 @@ const needsYou = computed(() => boardSessions.needsYouTotal)
 }
 
 .view-row .count.status-needs-you {
-  color: var(--status-needs-you, var(--text));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-color);
 }
 </style>

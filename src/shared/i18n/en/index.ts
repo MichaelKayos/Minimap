@@ -4,6 +4,8 @@ import { dialogs } from './dialogs'
 import { environment } from './environment'
 import { failures } from './failures'
 import { files } from './files'
+import { inbox } from './inbox'
+import { inboxProfile } from './inboxProfile'
 import { language } from './language'
 import { menu } from './menu'
 import { sessionDialogs } from './sessionDialogs'
@@ -27,5 +29,7 @@ export const en: Messages = {
   workflow,
   workspace,
   setup,
+  inbox,
+  inboxProfile,
   sidebar
 }

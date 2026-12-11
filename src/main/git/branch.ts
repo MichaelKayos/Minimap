@@ -24,3 +24,21 @@ export async function readGitBranch(
     return undefined
   }
 }
+
+/** Der volle HEAD des Inbox-Ordners. Mit Git-Sperre steht der Stand der Dateien noch nicht fest. */
+export async function readInboxCheckout(start: string, files: GitFiles): Promise<string | null | undefined> {
+  try {
+    const found = await locateGit(start, files, path)
+    if (!found) return null
+    if (!found.gitDir) return undefined
+    const [head, indexLock, headLock] = await Promise.all([
+      files.readText(path.join(found.gitDir, 'HEAD')),
+      files.kind(path.join(found.gitDir, 'index.lock')),
+      files.kind(path.join(found.gitDir, 'HEAD.lock'))
+    ])
+    if (indexLock || headLock) return undefined
+    return head?.trim() || undefined
+  } catch {
+    return undefined
+  }
+}

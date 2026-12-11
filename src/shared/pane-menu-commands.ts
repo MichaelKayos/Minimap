@@ -2,6 +2,7 @@ import type { Group } from './command-types'
 
 /** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
 export interface PaneMenuState {
+  canMoveToSidebar?: boolean
   locked?: boolean
   fixed?: boolean
   occupied?: boolean
@@ -40,6 +41,11 @@ export const paneMenuCommands = {
   'pane-beside': {
     title: (m) => m.environment.split.openBeside,
     visible: (s) => s.inPane && s.popup,
+    section: 'layout'
+  },
+  'pane-right-sidebar': {
+    title: (m) => m.sidebar.toRightSidebar,
+    visible: (s) => !!s.canMoveToSidebar,
     section: 'layout'
   },
   'pane-split-right': {

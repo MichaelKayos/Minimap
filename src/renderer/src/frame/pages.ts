@@ -10,7 +10,7 @@
  */
 
 /** Seiten ohne Angaben: Der Name allein ist die Ansicht. */
-const simplePages = ['archive', 'ended'] as const
+const simplePages = ['archive', 'ended', 'inbox'] as const
 export type SimplePage = (typeof simplePages)[number]
 
 /** Jede Seite: die ohne Angaben und das Board mit Feature Backlog und Epic. */

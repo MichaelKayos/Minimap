@@ -4,8 +4,12 @@
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 import type { SessionId } from '../../shared/brands'
+import type { Refused } from '../../shared/file-problem'
+import type { Backgrounded, SessionListingOptions, TerminalCommand } from './agent-provider'
 
-// Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude/claude-cli.ts`.
+export type { Backgrounded, TerminalCommand } from './agent-provider'
+
+// Die Formen der Ein- und Ausgabe gehören zum Session-Modell der App.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 
 interface ClaudeRunOptions {
@@ -16,32 +20,29 @@ interface ClaudeRunOptions {
   env?: Readonly<Record<string, string>> | undefined
 }
 
-export interface TerminalCommand {
-  file: string
-  args: string[]
-  env: Record<string, string | undefined>
-  /**
-   * Startet der Befehl über die Login-Shell, gibt die Shell diese Marke aus, kurz
-   * bevor Claude Code beginnt; was davor kommt, sind ihre Startdateien. `null`:
-   * Die Ausgabe beginnt direkt bei Claude Code. Den Filter dazu baut der Aufrufer
-   * (`startFilter` in `src/shared/terminal/terminal-output.ts`).
-   */
-  startMarker: string | null
+export interface ClaudePrintOptions {
+  cwd?: string | undefined
+  stdin: string
+  deadline: number
+  signal: AbortSignal
 }
+
+export type ClaudePrintResult =
+  | { exitCode: number; stderr: string }
+  | Refused<'not-installed' | 'unsupported' | 'canceled' | 'timeout' | 'failed' | 'unclear'>
 
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */
 export interface ClaudeProcess {
   /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
   runClaude(args: readonly string[], options?: ClaudeRunOptions): Promise<ShellResult>
+  /** Nur die direkt aufgelöste CLI. Die Plattform begrenzt die Laufzeit und filtert die Umgebung. */
+  printClaude?(
+    args: readonly string[],
+    options: ClaudePrintOptions,
+    stdout: (text: string) => void
+  ): Promise<ClaudePrintResult>
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
-}
-
-/** Eine Session, die `claude --bg` gestartet hat. */
-export interface Backgrounded {
-  attachId: AttachId
-  /** stderr und stdout ohne Steuerzeichen, für Meldungen. */
-  output: string
 }
 
 export interface ClaudeCli {
@@ -55,7 +56,7 @@ export interface ClaudeCli {
    * Die laufenden Sessions; mit `includeStopped` auch gestoppte im Hintergrund.
    * `onUnreadable` hört die Zahl der Einträge, die sich nicht lesen ließen.
    */
-  listAgents(options?: { includeStopped?: boolean; onUnreadable?: (count: number) => void }): Promise<ListedAgent[]>
+  listAgents(options?: SessionListingOptions): Promise<ListedAgent[]>
   /** `env` kommt zu den Variablen der Plattform dazu, etwa die des Worktrees (worktree-management/07). */
   startInBackground(input: StartInput, cwd: string, env?: Readonly<Record<string, string>>): Promise<Backgrounded>
   /**

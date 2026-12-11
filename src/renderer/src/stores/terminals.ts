@@ -55,6 +55,8 @@ export interface NewSessionState {
   build: steps.Build
   /** Aus einem Ticket oder Feature gestartet: Erst nach dem Start wird die Session verknüpft. */
   ticket?: SessionLink | undefined
+  /** Ziel außerhalb des Hauptbereichs nach der Bestätigung im Terminal. */
+  onStarted?: ((id: SessionId) => void) | undefined
   /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
   setup?: string[] | undefined
   /** Der bestätigte Platz im Workspace, auch während Vorbereitung und Wiederholung. */
@@ -358,8 +360,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Jede Session ist in der App höchstens einmal offen. */
   async function open(sessionId: SessionId, stillWanted = (): boolean => true): Promise<void> {
-    const here = openIds.value.includes(sessionId)
-    if (!here && (await showElsewhere(sessionId))) return
+    if (!openIds.value.includes(sessionId) && (await showElsewhere(sessionId))) return
     if (stillWanted()) show(sessionId)
   }
 
@@ -379,8 +380,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
-  function contentFor(session: Session): Content {
+  function sessionContent(session: Session): Extract<Content, { kind: 'session' }> {
     return { kind: 'session', id: session.id, reading: isReadOnly(session) }
+  }
+
+  /** Die Seitenleiste hängt ein Terminal selbst an; im Workspace folgt es der bestätigten Navigation. */
+  function contentFor(session: Session): Extract<Content, { kind: 'session' }> {
+    const content = sessionContent(session)
+    if (!content.reading) add(content.id)
+    return content
   }
 
   /**
@@ -391,12 +399,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const session = openable(sessionId)
     if (!session || !view.layout) return
     if (view.arrangement?.fixed) {
-      void view.placeFixed({ content: contentFor(session), label: titleOf(session), target })
+      void view.placeFixed({ content: sessionContent(session), label: titleOf(session), target })
       return
     }
     const existing = view.paneOfSession(sessionId)
     if (existing !== undefined) return view.activate(existing)
-    view.splitAt(target, contentFor(session))
+    view.splitAt(target, sessionContent(session))
   }
 
   /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
@@ -408,7 +416,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
   function openSessionInto(pane: PaneId, sessionId: SessionId): void {
     const session = openable(sessionId)
-    if (session) view.fillPane(pane, contentFor(session))
+    if (session) void view.fillPane(pane, sessionContent(session))
   }
 
   /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
@@ -637,6 +645,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     known,
     /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
     openSessionAt,
+    contentFor,
     openSessionInto,
     replaceWithSession,
     /** „Daneben öffnen“ im Session-Baum (sessions/42). */

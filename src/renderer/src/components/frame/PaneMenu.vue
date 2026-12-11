@@ -9,7 +9,8 @@
  * der Fokus zurück an ⋯.
  */
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { menuEntries, paneMenuCommands, type PaneMenuState } from '../../../../shared/commands'
+import { menuEntries } from '../../../../shared/commands'
+import { paneMenuCommands, type PaneMenuState } from '../../../../shared/pane-menu-commands'
 import type { PaneId } from '../../../../shared/pane'
 import { renameBlock, type Session } from '../../../../shared/session'
 import { api } from '../../app/api'
@@ -18,6 +19,7 @@ import { toMenuItems } from '../../menus/menu-items'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNoticesStore } from '../../stores/notices'
+import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -46,6 +48,7 @@ const dialogs = useDialogsStore()
 const notices = useNoticesStore()
 const sessionMenu = useSessionMenuStore()
 const shells = useShellsStore()
+const sidebar = useRightSidebarStore()
 const t = useMessages()
 const button = useTemplateRef('button')
 const at = ref<{ x: number; y: number }>()
@@ -61,6 +64,9 @@ const items = computed(() => {
     inPane: pane !== undefined,
     session: !!session,
     shell: shell !== undefined,
+    canMoveToSidebar:
+      pane !== undefined &&
+      (shell !== undefined ? sidebar.canMoveShell(shell) : !!session && sidebar.canMoveSession(session)),
     renameBlocked: session && renameBlock(session, t.value),
     stoppable: !!session && props.stoppable,
     stopping: !!session && notices.pendingStops.has(session.id),
@@ -75,6 +81,10 @@ const items = computed(() => {
     },
     'pane-stop': () => session && void sessionMenu.stop(session),
     'pane-beside': () => pane !== undefined && drag.openPicker(pane),
+    'pane-right-sidebar': () => {
+      if (shell !== undefined) sidebar.showShell(shell)
+      else if (session) void sidebar.showSession(session)
+    },
     'pane-split-right': () => view.splitPane('right', pane),
     'pane-split-down': () => view.splitPane('bottom', pane),
     'pane-move': () => (moving.value = pane),
@@ -104,6 +114,13 @@ function closeMove(): void {
   // Nach dem Verschieben steht derselbe Knopf an seiner neuen Stelle.
   void nextTick(() => button.value?.focus({ preventScroll: true }))
 }
+
+function openAt(event: MouseEvent): void {
+  event.preventDefault()
+  at.value = { x: event.clientX, y: event.clientY }
+}
+
+defineExpose({ openAt })
 </script>
 
 <template>

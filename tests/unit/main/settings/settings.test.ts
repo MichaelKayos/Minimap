@@ -33,7 +33,12 @@ describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
     copyFileSync(fixture, file())
     const { version: _version, ...stored } = JSON.parse(readFileSync(fixture, 'utf8')) as Record<string, unknown>
     // Schlüssel, die jünger sind als die Datei, haben ihre Vorgabe.
-    expect(fresh().all()).toEqual({ ...stored, sessionTreeCollapsed: {}, sessionsLayout: 'cards' })
+    expect(fresh().all()).toEqual({
+      ...stored,
+      rightSidebarWidth: null,
+      sessionTreeCollapsed: {},
+      sessionsLayout: 'cards'
+    })
     expect(log.info).not.toHaveBeenCalled()
     expect(log.error).not.toHaveBeenCalled()
   })

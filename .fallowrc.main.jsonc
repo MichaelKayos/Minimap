@@ -21,6 +21,11 @@
   "boundaries": {
     "zones": [
       {
+        "name": "agent-inbox",
+        "patterns": ["src/main/agent-inbox/**"],
+        "publicFiles": ["src/main/agent-inbox/index.ts"]
+      },
+      {
         "name": "claude-check",
         "patterns": ["src/main/claude-check/**"],
         "publicFiles": ["src/main/claude-check/index.ts"]
@@ -55,6 +60,7 @@
       { "name": "assembly", "patterns": ["src/main/app/**", "src/main/ipc/**", "src/main/*.ts"] }
     ],
     "rules": [
+      { "from": "agent-inbox", "allow": [] },
       // Von unten nach oben; eine Zeile nennt nur Ordner, die über ihr stehen.
       { "from": "claude-check", "allow": [] },
       { "from": "diagnostics", "allow": [] },
@@ -81,6 +87,7 @@
       {
         "from": "assembly",
         "allow": [
+          "agent-inbox",
           "claude-check",
           "diagnostics",
           "environment",

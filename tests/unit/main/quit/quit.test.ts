@@ -19,6 +19,7 @@ const question = {
 }
 /** Shells mit laufendem Programm in allen Fenstern (terminal/44); gelesen erst beim Beenden. */
 const runningShells = vi.fn(async () => 0)
+const runningInboxTurns = vi.fn(() => 0)
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
@@ -40,6 +41,7 @@ const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Pro
   mayQuit({
     openSessions,
     runningShells,
+    runningInboxTurns,
     windows,
     dialog: host.dialog,
     log,
@@ -56,12 +58,21 @@ beforeEach(() => {
   stop.stopsSucceeded.mockResolvedValue(true)
   question.askQuit.mockResolvedValue('keep')
   runningShells.mockResolvedValue(0)
+  runningInboxTurns.mockReturnValue(0)
 })
 
 describe('Die Rückfrage beim Beenden der App', () => {
   it('lässt ohne laufende Sessions ohne Frage beenden', async () => {
     expect(await ask()).toBe(true)
     expect(question.askQuit).not.toHaveBeenCalled()
+  })
+
+  it('fragt bei laufenden Inbox-Turns auch ohne Sessions oder Terminals', async () => {
+    runningInboxTurns.mockReturnValue(2)
+    question.askQuit.mockResolvedValue('cancel')
+    expect(await ask()).toBe(false)
+    expect(question.askQuit).toHaveBeenCalledWith(0, expect.anything(), 0, 2)
+    expect(stop.runningOf).not.toHaveBeenCalled()
   })
 
   it('zählt laufende Sessions im Hintergrund einmal je ID und fragt', async () => {

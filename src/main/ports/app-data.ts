@@ -15,7 +15,8 @@ export const APP_FILES = {
   layouts: 'layouts.json',
   workspaceLibrary: 'workspace-library.json',
   worktrees: 'worktrees.json',
-  worktreeSetup: 'worktree-setup.json'
+  worktreeSetup: 'worktree-setup.json',
+  inboxDrafts: 'inbox-drafts.json'
 } as const
 
 export type AppFile = (typeof APP_FILES)[keyof typeof APP_FILES]

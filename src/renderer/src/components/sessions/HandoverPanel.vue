@@ -7,8 +7,7 @@ import { canTakeOver } from '../../sessions/reading'
 
 /**
  * Eine Zeile über dem Verlauf einer Session, die woanders läuft: wo, dass man
- * hier nur mitliest, und bei einem Terminal `/bg` zum Kopieren. Die Erklärung
- * steht eingeklappt dahinter: Wer täglich hineinschaut, liest sie nicht jedes Mal.
+ * hier nur mitliest, und bei einem Terminal `/bg` zum Kopieren mit Anleitung.
  * Neutral gehalten: Amber gehört dem Status *braucht dich*.
  */
 const props = defineProps<{ session: Session }>()
@@ -42,10 +41,9 @@ defineExpose({ copy })
       </button>
       <span v-if="copied" class="copy-status" role="status">{{ t.files.reading.copied }}</span>
     </p>
-    <details class="more">
-      <summary>{{ takeOver ? t.files.reading.howTakeOver : t.files.reading.whyNoTakeOver }}</summary>
-      <p v-if="takeOver">{{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}</p>
-      <p v-else>{{ t.files.reading.hostAppOnly }}</p>
+    <details v-if="takeOver" class="more">
+      <summary>{{ t.files.reading.howTakeOver }}</summary>
+      <p>{{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}</p>
     </details>
   </section>
 </template>

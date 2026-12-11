@@ -7,8 +7,10 @@ import type { NewSessionRequest } from '@src/shared/new-session'
 import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -32,6 +34,59 @@ beforeEach(() => {
 })
 
 describe('Feste Arbeitsanordnung füllen', () => {
+  it('behält beim Abbruch der Platzauswahl das Terminal in der Schublade und holt es nach Bestätigung zurück', async () => {
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const [first, second] = view.panes
+    const drawer = useDrawerStore()
+    drawer.narrow = true
+    const sidebar = useRightSidebarStore()
+    const shell = useShellsStore().create()
+    sidebar.showShell(shell)
+    expect(drawer.rightDrawerVisible).toBe(true)
+
+    const dialogs = useDialogsStore()
+    const cancelled = sidebar.toWorkspace()
+    expect(dialogs.open?.kind).toBe('workspace-capacity')
+    dialogs.answerCapacity()
+    await expect(cancelled).resolves.toBe(false)
+    expect(sidebar.shellId).toBe(shell)
+    expect(drawer.rightDrawerVisible).toBe(true)
+    expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), file('zwei')])
+
+    const accepted = sidebar.toWorkspace()
+    dialogs.answerCapacity({ mode: 'replace', pane: second!.id })
+    await expect(accepted).resolves.toBe(true)
+    expect(sidebar.shellId).toBeUndefined()
+    expect(drawer.rightDrawerVisible).toBe(false)
+    expect(view.layout?.fixed).toBe(true)
+    expect(view.contentOf(first!.id)).toEqual(file('eins'))
+    expect(view.contentOf(second!.id)).toEqual({ kind: 'shell', shell })
+  })
+
+  it('füllt beim Ziehen aus der rechten Schublade genau den gewählten Platz', async () => {
+    const view = useViewStore()
+    const row = split(single('p1', file('eins')), 'p1', 'right', 'p2')
+    await view.switchWorkspace({ ...split(row, 'p2', 'bottom', 'p3'), fixed: true })
+    const [, empty, target] = view.panes
+    const drawer = useDrawerStore()
+    drawer.narrow = true
+    const sidebar = useRightSidebarStore()
+    const shell = useShellsStore().create()
+    sidebar.showShell(shell)
+
+    const drag = useDragStore()
+    drag.dragging = 'from-sidebar'
+    expect(drag.centerShown).toBe(true)
+    expect(drag.zonesShown).toBe(false)
+    drag.dropInto(target!.id, { shellId: shell })
+    await flushPromises()
+    expect(view.contentOf(empty!.id)).toBeUndefined()
+    expect(view.contentOf(target!.id)).toEqual({ kind: 'shell', shell })
+    expect(sidebar.shellId).toBeUndefined()
+    expect(drawer.rightDrawerVisible).toBe(false)
+  })
+
   it('füllt einen freien Platz per Drop, Randzonen bleiben aus', async () => {
     const view = useViewStore()
     await view.switchWorkspace(two())

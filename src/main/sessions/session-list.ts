@@ -71,10 +71,7 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
       return read()
     },
     beganSince(when: number): boolean {
-      return (
-        (pending?.version === version && pending.startedAt >= when) ||
-        (cached?.version === version && cached.startedAt >= when)
-      )
+      return [pending, cached].some((entry) => entry?.version === version && entry.startedAt >= when)
     }
   }
 }
@@ -86,6 +83,8 @@ export interface EnvironmentFolders {
   roots: readonly string[]
   /** Die entfernten Worktrees (worktree-management/11): Ihre Sessions gehören weiter dazu, als „Worktree entfernt“. */
   removed?: readonly string[]
+  /** Inbox-Sessions gehen weder als Inventar noch als Live-Status in die Ansicht ein. */
+  inboxSessionIds?: ReadonlySet<SessionId>
 }
 
 /** Die Ordner, deren Sessions zur Umgebung gehören: die Worktrees und die entfernten. */
@@ -98,8 +97,17 @@ export const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolde
     : undefined
 
 /** Die Sessions im Ordner der Umgebung und ihren Worktrees, auch die laufenden ohne Transkript. */
-const sessionsInside = (environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) =>
-  listedInside(environment.path, all, activity.inBackground(), pathPlatform, allRoots(environment))
+function sessionsInside(environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) {
+  const hidden = environment.inboxSessionIds
+  const background = activity.inBackground()
+  return listedInside(
+    environment.path,
+    hidden?.size ? all.filter(({ sessionId }) => !hidden.has(sessionId)) : all,
+    hidden?.size ? background.filter(([id]) => !hidden.has(id)) : background,
+    pathPlatform,
+    allRoots(environment)
+  )
+}
 
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung oder einem ihrer Worktrees? */
 export function isSessionInside(
@@ -148,7 +156,8 @@ async function currentSessions(
 ): Promise<CurrentSessions> {
   const inside = sessionsInside(environment, all, activity)
   const shown = inside.map((info) => info.sessionId)
-  const neighbours = transcripts.neighboursOf(shown)
+  const visible = (id: SessionId): boolean => !environment.inboxSessionIds?.has(id)
+  const neighbours = transcripts.neighboursOf(shown).filter(visible)
   /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
   const jobRounds = new Map<string, SessionId[]>()
   const links = await Promise.all(
@@ -163,7 +172,12 @@ async function currentSessions(
         jobRounds.set(job, [...(jobRounds.get(job) ?? []), sessionId])
       }
       // Im Hintergrund vermerkt das Transkript `/clear` nicht. Dann gilt, was die Abfragen sahen.
-      return { sessionId, continuedIn, clearedFrom: clearedFrom ?? activity.clearedFrom(sessionId) }
+      const cleared = clearedFrom ?? activity.clearedFrom(sessionId)
+      return {
+        sessionId,
+        continuedIn: continuedIn && visible(continuedIn) ? continuedIn : undefined,
+        clearedFrom: cleared && visible(cleared) ? cleared : undefined
+      }
     })
   )
   const continuedIn = continuedInFrom(links)

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
+import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { shortModel } from '../../sessions/model-name'
 import { hasId, isSettled, type RasterTile } from '../../sessions/raster-tiles'
 import { canOpen, hasFailed, isStarting, startStatusText, startTitle } from '../../sessions/session-facts'
@@ -23,6 +24,7 @@ const terminalStore = useTerminalsStore()
 const view = useViewStore()
 const menus = useSessionMenuStore()
 const now = useNow()
+const sidebarDrag = useSidebarDragSource()
 
 const rows = computed(() =>
   props.tiles.map((tile) => {
@@ -80,6 +82,7 @@ const rows = computed(() =>
               type="button"
               class="row-title truncate"
               :title="row.title"
+              v-bind="sidebarDrag.bind(row.menu && { sessionId: row.menu.id })"
               @click="emit('open', row.tile)"
             >
               {{ row.title }}

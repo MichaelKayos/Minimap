@@ -27,6 +27,7 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
+import { createAppInbox } from './inbox-parts'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
@@ -44,9 +45,12 @@ import { folderLog, logUncaught, createStartReport, processStartClock, type Star
 import { checkClaude, createClaudeReady, claudeStatusKeeper } from '../claude-check'
 import { app as appContract } from '../../shared/contract/app'
 import type { AppData } from '../ports/app-data'
-import type { ClaudeCli } from '../ports/claude-cli'
-import type { ClaudeData } from '../ports/claude-data'
+import type { AgentProvider, AgentSessions } from '../ports/agent-provider'
+import type { SessionPreferences } from '../ports/claude-data'
+import { sessionParts } from './session-parts'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { AutopilotQuestionRuns } from '../ports/autopilot-questions'
+import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
 import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
@@ -70,13 +74,13 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
+  inboxJournal(file: AppFiles['file']): OpenInboxJournal
+  autopilotQuestions?: AutopilotQuestionRuns
   gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
   /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
   setupShell: SetupShell
-  /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
-  cli: ClaudeCli
   /**
    * Die Terminals: unter Windows im PTY-Helfer, sonst im Hauptprozess. Startet
    * nichts von selbst, erst mit `warmUp` oder dem ersten Terminal.
@@ -103,7 +107,8 @@ export interface AppParts {
 
 /** Was `AppParts.logged` mit dem Protokoll baut. */
 interface LoggedParts extends SystemHost {
-  claudeData: ClaudeData
+  agentProvider: AgentProvider & { sessions: AgentSessions }
+  sessionPreferences: SessionPreferences
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -170,7 +175,6 @@ function build(
     gitFiles,
     gitCli,
     setupShell,
-    cli,
     logged,
     startClock = processStartClock,
     ...parts
@@ -195,7 +199,8 @@ function build(
     }
   }
   own(logUncaught(process, log))
-  const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
+  const { agentProvider, sessionPreferences, dialog, shell: systemShell, clipboard } = logged(log)
+  const { cli, data: claudeData, attach } = sessionParts(agentProvider.sessions, sessionPreferences)
   failure.report = (reason) =>
     dialog.fatal(messages().dialogs.appStart.failed, messages().dialogs.appStart.detail(reason, appFiles.logFolder()))
   const appData = parts.appData(appFiles.file, log)
@@ -210,13 +215,21 @@ function build(
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
-    platform,
+    attachSession: attach,
     pty,
     log,
     scopeOf,
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
+  const { inbox, inboxDelivery, inboxWriter, autopilotInbox, watchInbox } = createAppInbox(
+    { files, watcher, log, gitFiles, appFiles, agentProvider, terminals, platform: platform.id },
+    parts.inboxJournal(appFiles.file),
+    () => sessions,
+    parts.autopilotQuestions
+  )
+  own(inbox)
+  own(inboxDelivery)
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
@@ -250,6 +263,7 @@ function build(
     scopeOf,
     leave,
     mayCloseShells,
+    onEnvironmentOpen: (root) => watchInbox(root, (ids) => registry.showInboxAttention?.(root, ids)),
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -307,6 +321,7 @@ function build(
     sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    knownInboxSessions: inboxDelivery.knownSessionIds,
     worktreeRootsOf: worktrees.rootsOf,
     removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged,
@@ -363,6 +378,10 @@ function build(
         files,
         watcher,
         board,
+        inbox,
+        inboxDelivery,
+        inboxWriter,
+        autopilotInbox,
         leave,
         quit,
         registry,
@@ -419,12 +438,14 @@ function build(
           ...actions.stop,
           openSessions: sessions.openWindowSessions,
           runningShells: () => runningShells(terminals),
+          runningInboxTurns: inboxDelivery.runningCount,
           dialog,
           windows: registry,
           log
         }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
-      quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
+      quiet: () =>
+        registry.environmentPages().length === 0 && !terminals.anyStopping() && !inboxDelivery.runningCount(),
       steps: lifecycle.quitSteps,
       log,
       stepLimitMs: QUIT_STEP_LIMIT_MS,

@@ -29,12 +29,15 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     // Titel der Shell bei der gezielten Feldwahl (app-rahmen/58).
     'components/dialogs/WorkspaceCapacityDialog.vue',
     'components/frame/EmptyPaneChoices.vue',
+    'components/frame/EnvironmentTerminals.vue',
     'components/frame/EnvironmentView.vue',
     'components/frame/LayoutArea.vue',
     // Terminalname bei der Zielwahl (app-rahmen/45).
     'components/frame/MovePaneDialog.vue',
     // „Terminal schließen“ im ⋯-Menü eines Feldes mit Shell (terminal/43).
     'components/frame/PaneMenu.vue',
+    'components/frame/RightSidebarContent.vue',
+    'components/frame/RightSidebarEmpty.vue',
     'components/sessions/NewSessionCard.vue',
     // Das Raster, aus EnvironmentView.vue gezogen (app-rahmen/51).
     'components/sessions/SessionOverview.vue',
@@ -44,16 +47,19 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     // Übersicht der Terminals als Tabelle (c8e2e21a).
     'components/sessions/TerminalOverviewTable.vue',
     'components/terminal/ShellPane.vue',
+    'components/terminal/ShellRowMenu.vue',
     'components/terminal/ShellTerminal.vue',
     'components/terminal/ShellTile.vue',
     // Folgt dem Menü „Neues Terminal“ (terminal/46), aus EnvironmentView.vue gezogen.
     'composables/use-environment-followers.ts',
+    'composables/use-shell-menu.ts',
     'composables/use-view-history.ts',
     // Gemerkte Shell nur auflösen, solange sie im Fenster existiert (app-rahmen/59).
     'composables/use-workspace-restore.ts',
     // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/56).
     'stores/drag.ts',
     'stores/layout-memory.ts',
+    'stores/right-sidebar.ts',
     'stores/terminals.ts'
   ])
 })

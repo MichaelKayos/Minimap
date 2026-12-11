@@ -138,6 +138,9 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
   }
 
   const isAttached = (sessionId: SessionId): boolean => sessionId in state.terminals.attached
+  const backgroundLeases = new Set<SessionId>()
+  const hasTerminalWork = (sessionId: SessionId): boolean =>
+    isAttached(sessionId) || endingOf(state.terminals, sessionId).length > 0
 
   /** Wartet, bis ein getrenntes `attach` der Session zu Ende ist (oder die App nicht länger wartet). */
   async function terminalsEnded(sessionId: SessionId): Promise<void> {
@@ -150,6 +153,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
    * Ergebnis ist `attached: false`. Endet ihr `attach` noch, ist es `busy`.
    */
   function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): AttachSessionResult {
+    if (backgroundLeases.has(session.id)) return { ok: true, attached: false }
     const effects = dispatchTerminal({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
       openAttachPty(ptyParts, session, effect, owner, dispatchTerminal)
     )
@@ -171,6 +175,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     asking: Page,
     steps: AttachSteps
   ): Promise<AttachSessionResult> {
+    if (backgroundLeases.has(sessionId)) return Promise.resolve({ ok: true, attached: false })
     const attempt = ++lastId
     // Der Seitenaufruf, der fragt, vor allem Warten: Lädt die Seite neu, ist er zu Ende (terminal/23).
     const scope = scopeOf(asking)
@@ -246,6 +251,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     owner: Page,
     run: () => Promise<{ attachId?: AttachId | undefined }>
   ): Promise<{ attachId?: AttachId | undefined }> | 'elsewhere' | 'attached' {
+    if (backgroundLeases.has(sessionId)) return 'elsewhere'
     const id = ++lastId
     const previous = resumes.get(sessionId)
     let started!: () => void
@@ -286,6 +292,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
    * kein Anhängen dazwischen. Läuft schon ein Beenden, gilt dessen Ergebnis.
    */
   function stopSession(sessionId: SessionId, run: () => Promise<StopSessionResult>): Promise<StopSessionResult> {
+    if (backgroundLeases.has(sessionId)) return Promise.resolve({ ok: false, failure: detachIncomplete() })
     const effects = dispatch({ type: 'stop-begin', sessionId })
     if (effects.some((effect) => effect.kind === 'stop-joined')) return stops.get(sessionId)!
     const result = Promise.resolve()
@@ -298,6 +305,17 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     return result
   }
 
+  // Nur im unbenutzten Hintergrund. Reserviert vor dem ersten Warten auch gegen lokales Anhängen.
+  async function withBackgroundLease<T>(id: SessionId, work: () => Promise<T>): Promise<T | undefined> {
+    if (backgroundLeases.has(id) || hasTerminalWork(id) || isChanging(state, id)) return undefined
+    backgroundLeases.add(id)
+    try {
+      return await work()
+    } finally {
+      backgroundLeases.delete(id)
+    }
+  }
+
   const keptShells = (owner: Page): ShellKept[] => keptShellsOf(state.terminals.shells, runtimes, owner)
 
   return {
@@ -306,6 +324,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     beginStart,
     beginResume,
     stopSession,
+    withBackgroundLease,
 
     /**
      * `listener` hört, wenn eine Session in der App auf- oder zugeht. Hat sich ihr
@@ -322,8 +341,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
 
     isAttached,
     /** Auch ein schon getrenntes `attach` kann noch im Anlaufen sein. */
-    hasTerminalWork: (sessionId: SessionId): boolean =>
-      isAttached(sessionId) || endingOf(state.terminals, sessionId).length > 0,
+    hasTerminalWork,
     /** Das Fenster, in dem die Session offen ist. */
     terminalOwner: (sessionId: SessionId): Page | undefined => attachedRuntime(sessionId)?.owner,
     /**

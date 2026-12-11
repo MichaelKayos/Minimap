@@ -18,7 +18,7 @@ import type { Command, Group } from './command-types'
 import { paneMenuCommands } from './pane-menu-commands'
 
 export type { Command, Group } from './command-types'
-export { paneMenuCommands, type PaneMenuState } from './pane-menu-commands'
+export { paneMenuCommands } from './pane-menu-commands'
 
 type PlatformId = HostInfo['id']
 
@@ -51,6 +51,7 @@ export interface SessionMenuState {
   /** Ort bekannt oder Terminal offen. */
   openable: boolean
   canOpenBeside: boolean
+  canMoveToSidebar?: boolean
   renameBlocked: string | undefined
   /** Läuft nirgends mehr. */
   ended: boolean
@@ -78,6 +79,7 @@ export const sessionMenuCommands = {
     visible: (s) => inTree(s) || s.openable
   },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
+  'session-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'session-rename': {
     title: (m) => m.sidebar.menu.rename,
     enabled: (s) => !s.renameBlocked,
@@ -284,6 +286,7 @@ type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
 
 /** Was das Menü einer Shell im Baum weiß (terminal/45). */
 interface ShellMenuState {
+  canMoveToSidebar?: boolean
   locked?: boolean
   /** Die Shell ist beendet: „Neu öffnen“ steht vorn, wie in ihrer Kopfzeile (Entscheidung 21). */
   ended: boolean
@@ -293,6 +296,7 @@ interface ShellMenuState {
 export const shellMenuCommands = {
   'shell-reopen': { title: (m) => m.environment.shellClose.reopen, visible: (s) => s.ended },
   'shell-rename': { title: (m) => m.environment.shell.rename },
+  'shell-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'shell-close': { title: (m) => m.environment.shellClose.close, enabled: (s) => !s.locked }
 } as const satisfies Group<string, ShellMenuState>
 

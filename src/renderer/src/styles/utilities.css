@@ -105,3 +105,41 @@
   visibility: hidden;
   white-space: pre;
 }
+
+/* Abstände und Ausrichtung gemeinsamer Listen, Steuerelemente und Kopfzeilen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.message-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.inbox-detail-heading {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}

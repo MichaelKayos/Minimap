@@ -360,10 +360,15 @@ export const useViewStore = defineStore('view', () => {
    * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
    * nichts. Das Versprechen bleibt für Aufrufer, die danach den Fokus setzen.
    * Mit `target` springt das Feld der Datei zu dieser Zeile (terminal/60), auch
-   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung.
+   * wenn es sie schon zeigt; jeder Aufruf ist ein neuer Sprung. Zeigt die
+   * Detailansicht eine Session oder ein Terminal, etwa nach dem Klick auf einen
+   * Pfad in dessen Ausgabe, kommt die Datei daneben wie bei „Rechts daneben
+   * öffnen“: Das Terminal bleibt sichtbar (terminal/59).
    */
   async function showFile(path: string, target?: LineTarget): Promise<void> {
-    const shown = await open({ kind: 'file', path })
+    const content: Content = { kind: 'file', path }
+    const beside = detail.value?.content !== undefined && detail.value.content.kind !== 'file'
+    const shown = beside ? await navigate({ type: 'split', edge: side(), content }) : await open(content)
     if (!shown || !target) return
     const pane = activeFile.value === path ? activePane.value : paneOfFile(path)
     if (pane !== undefined) jumps.value = new Map(jumps.value).set(pane, { ...target, path })
@@ -445,14 +450,18 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Eine Auswahl aus einem freien Feld darf nur dieses Feld befüllen. */
-  function fillPane(pane: PaneId, content: Content): void {
+  function fillPane(pane: PaneId, content: Content, stillWanted = (): boolean => true): Promise<boolean> {
+    const owner = restorations.value
+    const valid = (): boolean => {
+      if (restorations.value !== owner || !stillWanted()) return false
+      const slot = arrangement.value && paneById(arrangement.value, pane)
+      return !!slot && !slot.content && !slot.locked
+    }
     const now = arrangement.value
-    if (!now) return
-    const slot = paneById(now, pane)
-    if (!slot || slot.content || slot.locked) return
+    if (!now || !valid()) return Promise.resolve(false)
     const existing = paneShowing(now, content)
-    if (existing) return void navigate([{ type: 'unpark' }, { type: 'activate', pane: existing.id }])
-    void navigate([{ type: 'unpark' }, { type: 'replace', pane, content }, { type: 'activate', pane }])
+    if (existing) return navigate([{ type: 'unpark' }, { type: 'activate', pane: existing.id }], { valid })
+    return navigate([{ type: 'unpark' }, { type: 'replace', pane, content }, { type: 'activate', pane }], { valid })
   }
 
   /**
