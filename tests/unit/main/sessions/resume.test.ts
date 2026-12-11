@@ -323,17 +323,25 @@ describe('Je Session ein Fortsetzen', () => {
     expect(isResuming(sid('gleiche-id'))).toBe(false)
   })
 
-  it('ist sie schon angehängt, wenn das Fortsetzen fertig ist, bleibt nichts reserviert', async () => {
+  it('wartet mit dem Anhängen auf das Fortsetzen und gibt dessen Reservierung frei', async () => {
     const owner = window()
-    // Während des Fortsetzens hängt ihr Fenster sie an, weil sie schon im Hintergrund läuft.
+    const target = { id: sid('schon-da'), attachId: kurz, cwd: folder }
+    const beginAttach = () =>
+      terminals.attachSession(target.id, { cols: 80, rows: 24 }, owner, {
+        lookUp: async () => kurz,
+        check: async () => target
+      })
+    let attaching: ReturnType<typeof beginAttach> | undefined
     const sessionIdOf = vi.fn(async () => {
-      terminals.attachTerminal({ id: sid('schon-da'), attachId: kurz, cwd: folder }, { cols: 80, rows: 24 }, owner)
+      attaching = beginAttach()
+      expect(terminals.isAttached(target.id)).toBe(false)
       return 'schon-da'
     })
-    expect(await resumeSession(fake({ sessionIdOf }), absolutePath('/umgebung'), sid('schon-da'), owner)).toEqual({
+    expect(await resumeSession(fake({ sessionIdOf }), absolutePath('/umgebung'), target.id, owner)).toEqual({
       outcome: 'resumed'
     })
-    expect(isResuming(sid('schon-da'))).toBe(false)
+    await expect(attaching).resolves.toEqual({ ok: true, attached: true })
+    expect(isResuming(target.id)).toBe(false)
     scopes.endScopeOf(owner)
   })
 

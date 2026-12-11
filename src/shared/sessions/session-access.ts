@@ -13,99 +13,29 @@
  * warten und die kurze ID nachschlagen, ohne dass ein Beenden dazwischenkommt;
  * prüfen (Umgebung, anderes Fenster, im Aufrufer); auf ein endendes `attach`
  * der Session warten (auch unter alter ID nach `/clear`, terminal/28); dann
- * erst anhängen, sofern die Seite noch dieselbe ist (terminal/23).
+ * die aktuelle Prüfung atomar freigeben, sofern die Seite und die Stopprunde
+ * noch gelten (terminal/23, sessions/61).
  *
  * Invariante: Je Session höchstens ein Prozess, der in sie schreibt: ein
  * angehängtes `claude attach`, ein endendes oder ein laufendes Fortsetzen.
  * Die Fälle stehen in `fixtures/session-access/cases.json`.
  */
-import type { AttachId } from '../claude/claude-cli'
 import { cwdMatches, type PathPlatform } from '../path-containment'
-import {
-  endingOf,
-  next as nextTerminals,
-  noTerminals,
-  type Lifecycle,
-  type LifecycleEffect,
-  type LifecycleEvent
-} from '../terminal/terminal-lifecycle'
+import { endingOf, next as nextTerminals, noTerminals, type LifecycleEvent } from '../terminal/terminal-lifecycle'
+import type {
+  AccessEffect,
+  AccessEvent,
+  AccessOwnEffect,
+  AccessStep,
+  Attempt,
+  AttemptPhase,
+  Of,
+  Resume,
+  SessionAccess
+} from './session-access-model'
 import type { SessionId } from '../brands'
 
-/** Ein Start einer neuen Session (`claude --bg`), bis sein Ergebnis da ist. */
-interface Start {
-  readonly owner: number
-  readonly environment: string
-  /** Die Worktrees der Umgebung, wo sie auch liegen (worktree-management/08): Auch dort kann die Session arbeiten. */
-  readonly folders?: readonly string[]
-  readonly platform: PathPlatform
-}
-
-/** Eine neue Session, die nur ihr Fenster anhängen darf, mit der kurzen ID aus dem Start. */
-interface Reservation {
-  readonly owner: number
-  readonly attachId: AttachId
-}
-
-/**
- * Ein Fortsetzen. `waiting`: Ein `attach` der Session endet noch; erst danach
- * läuft es. `done`: Das Ergebnis ist da, die Session bleibt dem Fenster, bis
- * es sie anhängt.
- */
-interface Resume {
-  readonly id: number
-  /** Dieselbe ID wie der Schlüssel, als Marke: `Object.entries` kennt nur `string`. */
-  readonly sessionId: SessionId
-  readonly owner: number
-  readonly stage: 'waiting' | 'running' | 'done'
-  /** Die PTYs, deren Ende es abwartet. */
-  readonly ending: readonly number[]
-  /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
-  readonly attachId?: AttachId
-  /** Die Seite, die fortsetzen wollte, ist weg. Danach bleibt nichts reserviert. */
-  readonly abandoned?: true
-}
-
-/** `over`: abgewiesen; es wartet nur noch auf sein Ende (`attach-end`). */
-type AttemptPhase = 'starts' | 'resumes' | 'stop' | 'lookup' | 'check' | 'ending' | 'ready' | 'over'
-
-/** Ein Anhängen, von der Anfrage bis zum Ergebnis. */
-interface Attempt {
-  readonly sessionId: SessionId
-  readonly owner: number
-  /** Die Nummer im Lebenszyklus der Terminals: Größen bis zum Start gelten dort. */
-  readonly token: number
-  readonly phase: AttemptPhase
-  /** Die Starts, auf die es wartet (die beim Fragen liefen). */
-  readonly starts: readonly number[]
-  /** Die Fortsetzen, auf die es wartet. */
-  readonly resumes: readonly number[]
-  /** Die endenden PTYs der Session, auf die es wartet. */
-  readonly ending: readonly number[]
-  readonly attachId?: AttachId
-  /** Die kurze ID kam aus einem eigenen Start oder Fortsetzen. */
-  readonly own?: true
-  /** Es hält die Session für das eigene Fortsetzen; das Ende gibt sie frei. */
-  readonly claimed?: true
-  /** Die Runde des Beendens beim Nachschlagen. */
-  readonly round?: number
-  /** Der Bereich der Seite endete: Es endet ohne PTY. */
-  readonly gone?: true
-}
-
-export interface SessionAccess {
-  readonly terminals: Lifecycle
-  readonly starts: Readonly<Record<string, Start>>
-  readonly reserved: Readonly<Record<string, Reservation>>
-  /** Nach Session: je Session ein Fortsetzen. */
-  readonly resuming: Readonly<Record<string, Resume>>
-  /** Die Sessions, die gerade beendet werden. */
-  readonly stopping: Readonly<Record<string, true>>
-  /** Je Session, wie oft ein Beenden begonnen hat. */
-  readonly rounds: Readonly<Record<string, number>>
-  readonly renaming: Readonly<Record<string, true>>
-  /** Die Anhängen, nach Nummer. */
-  readonly attaching: Readonly<Record<string, Attempt>>
-}
+export type { AccessEffect, AccessEvent, SessionAccess } from './session-access-model'
 
 export const noAccess: SessionAccess = {
   terminals: noTerminals,
@@ -116,82 +46,6 @@ export const noAccess: SessionAccess = {
   rounds: {},
   renaming: {},
   attaching: {}
-}
-
-export type AccessEvent =
-  /** Ein Ereignis des Lebenszyklus der Terminals. */
-  | { readonly type: 'terminal'; readonly event: LifecycleEvent }
-  | {
-      readonly type: 'start-begin'
-      readonly start: number
-      readonly owner: number
-      readonly environment: string
-      /** Die Ordner der Worktrees der Umgebung; fehlt ohne Git. */
-      readonly folders?: readonly string[]
-      readonly platform: PathPlatform
-    }
-  /** Ohne `session`: gescheitert, oder ihr Fenster ist schon zu. */
-  | {
-      readonly type: 'start-done'
-      readonly start: number
-      readonly session?: { readonly id: SessionId; readonly attachId: AttachId }
-    }
-  | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: SessionId; readonly owner: number }
-  /** `keep`: Die Session bleibt dem Fenster reserviert (gelungen, Seite noch da). */
-  | {
-      readonly type: 'resume-done'
-      readonly resume: number
-      readonly sessionId: SessionId
-      readonly keep: boolean
-      readonly attachId?: AttachId
-    }
-  | { readonly type: 'stop-begin'; readonly sessionId: SessionId }
-  | { readonly type: 'stop-done'; readonly sessionId: SessionId }
-  | { readonly type: 'rename-begin'; readonly sessionId: SessionId }
-  | { readonly type: 'rename-done'; readonly sessionId: SessionId }
-  /** `environment`: die Umgebung des Fensters, wenn bekannt; `folders`: die Ordner ihrer Worktrees. */
-  | {
-      readonly type: 'attach-begin'
-      readonly attempt: number
-      readonly sessionId: SessionId
-      readonly owner: number
-      readonly environment?: string
-      readonly folders?: readonly string[]
-    }
-  /** Die kurze ID ist nachgeschlagen (auch: nicht gefunden). */
-  | { readonly type: 'looked-up'; readonly attempt: number; readonly attachId?: AttachId }
-  /** Die Prüfungen des Aufrufers sind bestanden. */
-  | { readonly type: 'checked'; readonly attempt: number }
-  /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
-  | { readonly type: 'attach-end'; readonly attempt: number }
-  /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen); `reload`: Es lädt neu, seine Shells bleiben (terminal/48). */
-  | { readonly type: 'window-gone'; readonly owner: number; readonly reload?: true }
-
-type AccessOwnEffect =
-  /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */
-  | { readonly kind: 'look-up'; readonly attempt: number; readonly attachId?: AttachId }
-  /** Prüfen; `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt. */
-  | { readonly kind: 'check'; readonly attempt: number; readonly attachId?: AttachId; readonly own: boolean }
-  /** Jetzt anhängen. */
-  | { readonly kind: 'ready'; readonly attempt: number }
-  /** Nicht anhängen: Ein anderes Fenster hat sie reserviert oder fortgesetzt, oder die Seite ist weg. */
-  | { readonly kind: 'denied'; readonly attempt: number; readonly reason: 'reserved' | 'resuming' | 'gone' }
-  | { readonly kind: 'resume-run'; readonly sessionId: SessionId }
-  | { readonly kind: 'resume-joined'; readonly sessionId: SessionId }
-  /** `elsewhere`: Ein anderes Fenster setzt sie fort. `attached`: Sie ist in der App offen. */
-  | { readonly kind: 'resume-refused'; readonly sessionId: SessionId; readonly reason: 'elsewhere' | 'attached' }
-  | { readonly kind: 'stop-run'; readonly sessionId: SessionId }
-  | { readonly kind: 'stop-joined'; readonly sessionId: SessionId }
-  | { readonly kind: 'rename-refused'; readonly sessionId: SessionId }
-
-export type AccessEffect = LifecycleEffect | AccessOwnEffect
-
-/** Ein Ereignis dieser Art. */
-type Of<K extends AccessEvent['type']> = Extract<AccessEvent, { type: K }>
-
-interface AccessStep {
-  readonly state: SessionAccess
-  readonly effects: readonly AccessEffect[]
 }
 
 const same = (state: SessionAccess): AccessStep => ({ state, effects: [] })
@@ -239,7 +93,11 @@ const resumesInProgress = (state: SessionAccess): number[] =>
     .map((resume) => resume.id)
 
 /** Beendet das Anhängen ohne PTY. */
-function deny(state: SessionAccess, id: number, reason: 'reserved' | 'resuming' | 'gone'): AccessStep {
+function deny(
+  state: SessionAccess,
+  id: number,
+  reason: Extract<AccessEffect, { kind: 'denied' }>['reason']
+): AccessStep {
   const attempt = state.attaching[id]!
   return {
     state: withAttempt(state, id, { ...attempt, phase: 'over' }),
@@ -264,28 +122,51 @@ function afterResumes(state: SessionAccess, id: number, attempt: Attempt): Acces
   const resume = state.resuming[attempt.sessionId]
   if (resume && resume.owner !== attempt.owner) return deny(state, id, 'resuming')
   const own = resume?.attachId !== undefined && { attachId: resume.attachId, own: true as const }
-  return advance(withAttempt(state, id, { ...attempt, ...own, claimed: true, phase: 'stop' }), id)
+  return advance(
+    withAttempt(state, id, { ...attempt, ...own, ...(resume && { resumeClaim: resume.id }), phase: 'stop' }),
+    id
+  )
 }
 
-/** Kein Beenden läuft: nachschlagen, und die Runde merken. */
 function lookUp(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
-  const round = state.rounds[attempt.sessionId] ?? 0
+  const currentRound = state.rounds[attempt.sessionId] ?? 0
+  const fresh = currentRound === attempt.beganDuring ? attempt : forgetCheck(attempt)
+  const generation = fresh.generation + 1
   return {
-    state: withAttempt(state, id, { ...attempt, phase: 'lookup', round }),
-    effects: [{ kind: 'look-up', attempt: id, ...(attempt.attachId !== undefined && { attachId: attempt.attachId }) }]
+    state: withAttempt(state, id, { ...fresh, phase: 'lookup', generation }),
+    effects: [
+      {
+        kind: 'look-up',
+        attempt: id,
+        generation,
+        ...(fresh.attachId !== undefined && { attachId: fresh.attachId })
+      }
+    ]
   }
 }
 
-/**
- * Vor dem Anhängen: Ein Fortsetzen der Session, das inzwischen begann, geht
- * vor; die Seite muss noch dieselbe sein.
- */
-function beforeReady(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
+/** Prüft die Reservierung und ein Fortsetzen, die seit der letzten Prüfung hinzugekommen sein können. */
+function admissionBlocked(state: SessionAccess, id: number, attempt: Attempt): AccessStep | undefined {
+  const reserved = state.reserved[attempt.sessionId]
+  if (reserved && reserved.owner !== attempt.owner) return deny(state, id, 'reserved')
+  if (reserved) return afterStarts(state, id, attempt)
   const resume = state.resuming[attempt.sessionId]
-  if (inProgress(resume))
-    return advance(withAttempt(state, id, { ...attempt, phase: 'resumes', resumes: [resume!.id] }), id)
-  if (attempt.gone) return deny(state, id, 'gone')
-  return { state: withAttempt(state, id, { ...attempt, phase: 'ready' }), effects: [{ kind: 'ready', attempt: id }] }
+  if (resume && inProgress(resume))
+    return same(withAttempt(state, id, { ...forgetCheck(attempt), phase: 'resumes', resumes: [resume.id] }))
+  if (resume && resume.id !== attempt.resumeClaim) return afterResumes(state, id, attempt)
+}
+
+function forgetCheck(attempt: Attempt): Attempt {
+  return { ...attempt, attachId: undefined, own: undefined }
+}
+
+function beforeReady(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
+  return (
+    admissionBlocked(state, id, attempt) ?? {
+      state: withAttempt(state, id, { ...attempt, phase: 'ready' }),
+      effects: [{ kind: 'ready', attempt: id, generation: attempt.generation }]
+    }
+  )
 }
 
 type Stage = (state: SessionAccess, id: number, attempt: Attempt) => AccessStep
@@ -338,21 +219,24 @@ function attachBegin(
       if (starter === owner) return false
       return environment === undefined || mayShareSessions([path, ...started], [environment, ...folders], platform)
     })
-  const attempt: Attempt = { sessionId, owner, token, phase: 'starts', starts, resumes: [], ending: [] }
+  const attempt: Attempt = {
+    sessionId,
+    owner,
+    token,
+    phase: 'starts',
+    starts,
+    resumes: [],
+    ending: [],
+    beganDuring: state.rounds[sessionId] ?? 0,
+    generation: 0
+  }
   return advance(withAttempt({ ...state, terminals: starting.state }, id, attempt), id)
 }
 
-/** Kam ein Beenden dazwischen, gilt die Antwort nicht: nach dem Beenden noch einmal. */
-function lookedUp(
-  state: SessionAccess,
-  { attempt: id, attachId }: { attempt: number; attachId?: AttachId }
-): AccessStep {
+function lookedUp(state: SessionAccess, { attempt: id, generation, attachId, failed }: Of<'looked-up'>): AccessStep {
   const attempt = state.attaching[id]
-  if (attempt?.phase !== 'lookup') return same(state)
-  const { sessionId } = attempt
-  if (sessionId in state.stopping || (state.rounds[sessionId] ?? 0) !== attempt.round) {
-    return advance(withAttempt(state, id, { ...attempt, phase: 'stop' }), id)
-  }
+  if (attempt?.phase !== 'lookup' || attempt.generation !== generation) return same(state)
+  if (failed) return rejected(state, id, attempt)
   const found = { ...attempt, ...(attachId !== undefined && { attachId }), phase: 'check' as const }
   return {
     state: withAttempt(state, id, found),
@@ -360,6 +244,7 @@ function lookedUp(
       {
         kind: 'check',
         attempt: id,
+        generation,
         ...(found.attachId !== undefined && { attachId: found.attachId }),
         own: !!found.own
       }
@@ -367,21 +252,44 @@ function lookedUp(
   }
 }
 
+function rejected(state: SessionAccess, id: number, attempt: Attempt): AccessStep {
+  return {
+    state: withAttempt(state, id, { ...attempt, phase: 'over' }),
+    effects: [{ kind: 'attach-rejected' }]
+  }
+}
+
 /** Ein endendes `attach` der Session läuft erst zu Ende, dann kommt das neue. */
-function checked(state: SessionAccess, { attempt: id }: { attempt: number }): AccessStep {
+function checked(state: SessionAccess, { attempt: id, generation, failed }: Of<'checked'>): AccessStep {
   const attempt = state.attaching[id]
-  if (attempt?.phase !== 'check') return same(state)
+  if (attempt?.phase !== 'check' || attempt.generation !== generation) return same(state)
+  if (failed) return rejected(state, id, attempt)
   const ending = endingOf(state.terminals, attempt.sessionId)
   return advance(withAttempt(state, id, { ...attempt, phase: 'ending', ending }), id)
+}
+
+function admit(state: SessionAccess, { attempt: id, generation, size }: Of<'attach-admit'>): AccessStep {
+  const attempt = state.attaching[id]
+  if (attempt?.phase !== 'ready' || attempt.generation !== generation) return same(state)
+  const blocked = admissionBlocked(state, id, attempt)
+  if (blocked) return blocked
+  const { sessionId, owner } = attempt
+  const admitted = terminal(withAttempt(state, id, { ...attempt, phase: 'over' }), {
+    type: 'attach',
+    sessionId,
+    owner,
+    size
+  })
+  return { state: admitted.state, effects: [...admitted.effects, { kind: 'attach-admitted' }] }
 }
 
 /** Nach dem Anhängen, gelungen oder nicht, ist die Session nicht mehr für das Fortsetzen reserviert. */
 function attachEnd(state: SessionAccess, { attempt: id }: { attempt: number }): AccessStep {
   const attempt = state.attaching[id]
   if (!attempt) return same(state)
-  const { sessionId, owner, token } = attempt
+  const { sessionId, token } = attempt
   const resume = state.resuming[sessionId]
-  const release = attempt.claimed && resume?.owner === owner && resume.stage === 'done'
+  const release = resume?.id === attempt.resumeClaim && resume?.stage === 'done'
   const done = nextTerminals(state.terminals, { type: 'attach-done', sessionId, token })
   return {
     state: {
@@ -444,14 +352,40 @@ function resumeDone(state: SessionAccess, { resume: id, sessionId, keep, attachI
 /** Der Eintrag entsteht ohne Warten: So kommt kein Anhängen dazwischen. */
 function stopBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
   if (sessionId in state.stopping) return { state, effects: [{ kind: 'stop-joined', sessionId }] }
-  return {
-    state: {
-      ...state,
-      stopping: { ...state.stopping, [sessionId]: true },
-      rounds: { ...state.rounds, [sessionId]: (state.rounds[sessionId] ?? 0) + 1 }
-    },
-    effects: [{ kind: 'stop-run', sessionId }]
+  const stopping: SessionAccess = {
+    ...state,
+    stopping: { ...state.stopping, [sessionId]: true as const },
+    rounds: { ...state.rounds, [sessionId]: (state.rounds[sessionId] ?? 0) + 1 }
   }
+  const waiting = Object.entries(stopping.attaching).reduce((current, [id, attempt]) => {
+    if (attempt.sessionId !== sessionId || !canWaitForStop(attempt.phase)) return current
+    return withAttempt(current, Number(id), { ...forgetCheck(attempt), phase: 'stop', ending: [] })
+  }, stopping)
+  return { state: waiting, effects: [{ kind: 'stop-run', sessionId }] }
+}
+
+function canWaitForStop(phase: AttemptPhase): boolean {
+  return phase === 'lookup' || phase === 'check' || phase === 'ending' || phase === 'ready'
+}
+
+function denyAttempts(
+  state: SessionAccess,
+  reason: Extract<AccessEffect, { kind: 'denied' }>['reason'],
+  matches: (attempt: Attempt) => boolean
+): AccessStep {
+  return Object.entries(state.attaching)
+    .filter(([, attempt]) => attempt.phase !== 'over' && matches(attempt))
+    .reduce<AccessStep>((done, [id]) => andThen(done, (current) => deny(current, Number(id), reason)), same(state))
+}
+
+function stopDone(state: SessionAccess, { sessionId, stopped }: Of<'stop-done'>): AccessStep {
+  if (!(sessionId in state.stopping)) return same(state)
+  const waiting = { ...state, stopping: without(state.stopping, sessionId) }
+  const round = state.rounds[sessionId] ?? 0
+  const done = stopped
+    ? denyAttempts(waiting, 'stopped', (attempt) => attempt.sessionId === sessionId && attempt.beganDuring < round)
+    : same(waiting)
+  return andThen(done, (current) => advanceAll(current, 'stop'))
 }
 
 function renameBegin(state: SessionAccess, { sessionId }: { sessionId: SessionId }): AccessStep {
@@ -473,16 +407,8 @@ function windowGone(state: SessionAccess, { owner, reload }: { owner: number; re
       return inProgress(resume) ? [[sessionId, { ...resume, abandoned: true }]] : []
     })
   )
-  const attaching = Object.fromEntries(
-    Object.entries(state.attaching).map(([id, attempt]) => [
-      id,
-      attempt.owner === owner ? { ...attempt, gone: true as const } : attempt
-    ])
-  )
-  return terminal(
-    { ...state, reserved, resuming, attaching },
-    { type: 'detach-window', owner, ...(reload && { reload }) }
-  )
+  const cancelled = denyAttempts({ ...state, reserved, resuming }, 'gone', (attempt) => attempt.owner === owner)
+  return andThen(cancelled, (current) => terminal(current, { type: 'detach-window', owner, ...(reload && { reload }) }))
 }
 
 /**
@@ -493,6 +419,10 @@ function terminal(state: SessionAccess, event: LifecycleEvent): AccessStep {
   const step = nextTerminals(state.terminals, event)
   const settled = step.effects.flatMap((effect) => (effect.kind === 'settled' ? [effect.pty] : []))
   const moved = { state: { ...state, terminals: step.state }, effects: step.effects }
+  if (event.type === 'cleared')
+    return andThen(moved, (current) =>
+      denyAttempts(current, 'cleared', (attempt) => attempt.sessionId === event.sessionId)
+    )
   return settled.length ? andThen(moved, (current) => settle(current, settled)) : moved
 }
 
@@ -532,12 +462,13 @@ const handlers: Handlers = {
   'resume-begin': resumeBegin,
   'resume-done': resumeDone,
   'stop-begin': stopBegin,
-  'stop-done': (state, { sessionId }) => advanceAll({ ...state, stopping: without(state.stopping, sessionId) }, 'stop'),
+  'stop-done': stopDone,
   'rename-begin': renameBegin,
   'rename-done': (state, { sessionId }) => same({ ...state, renaming: without(state.renaming, sessionId) }),
   'attach-begin': attachBegin,
   'looked-up': lookedUp,
   checked,
+  'attach-admit': admit,
   'attach-end': attachEnd,
   'window-gone': windowGone
 }
