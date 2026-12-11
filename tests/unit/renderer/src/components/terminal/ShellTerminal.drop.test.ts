@@ -34,7 +34,7 @@ beforeEach(() => {
   xterm.instances.length = 0
 })
 
-describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/59)', () => {
+describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/61)', () => {
   /** Wie im Fenster: Die Kachel oder das Feld gibt dem Terminal seine Stelle (`target`). */
   async function mountWithTarget(
     fullscreen: boolean,

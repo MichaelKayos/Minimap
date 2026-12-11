@@ -184,7 +184,7 @@ describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (term
   })
 })
 
-describe('Ziehen auf eine Shell (terminal/59)', () => {
+describe('Ziehen auf eine Shell (terminal/61)', () => {
   it('gibt beim Loslassen den Eintrag aus dem Baum zurück, Datei wie Ordner', () => {
     const file = transfer()
     startFileDrag(file, '@"docs/Mein Konzept.md"', 'docs/Mein Konzept.md')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { entryOnDisk, shellDropText } from '@src/renderer/src/terminal/shell-drop'
 
-describe('Der absolute Pfad eines Eintrags aus dem Baum (terminal/59)', () => {
+describe('Der absolute Pfad eines Eintrags aus dem Baum (terminal/61)', () => {
   it('setzt Wurzel und Eintrag unter Windows mit \\ zusammen', () => {
     expect(entryOnDisk('C:\\Projekte\\Minimap', 'docs/Mein Konzept.md', 'win32')).toBe(
       'C:\\Projekte\\Minimap\\docs\\Mein Konzept.md'

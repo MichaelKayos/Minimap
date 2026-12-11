@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import table from '@fixtures/shell-quote/cases.json'
 import { pathsForShell, quotePath, quoteStyleOf, type QuoteStyle } from '@src/shared/terminal/shell-quote'
 
-describe('Pfad in der Schreibweise der Shell (fixtures/shell-quote, terminal/59)', () => {
+describe('Pfad in der Schreibweise der Shell (fixtures/shell-quote, terminal/61)', () => {
   it.each(table.cases)('$shell: $note', ({ shell, style, path, quoted }) => {
     expect(quoteStyleOf(shell, 'linux')).toBe(style)
     expect(quotePath(style as QuoteStyle, path)).toBe(quoted)

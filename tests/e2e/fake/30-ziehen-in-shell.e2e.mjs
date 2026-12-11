@@ -1,4 +1,4 @@
-// Dateien und Ordner aus dem Baum in eine Shell ziehen (terminal/59): der absolute Pfad in der
+// Dateien und Ordner aus dem Baum in eine Shell ziehen (terminal/61): der absolute Pfad in der
 // Schreibweise der Shell, dahinter ein Leerzeichen, ohne Enter; im Feld und in der Kachel. Die
 // Randzonen des Feldes öffnen eine Datei weiter daneben; eine beendete Shell nimmt nichts an. Die
 // Shell ist `tests/e2e/fixtures/fake-shell.cjs` und zeigt, was ankommt; als unbekannte Shell schreibt
@@ -52,7 +52,7 @@ async function newShell() {
 // Jeder Fall mit eigener Shell: Ändert sich die Größe des Terminals, zeichnet ConPTY (Windows) die
 // Zeilen neu, ohne sie als umbrochen zu kennzeichnen; ein Pfad über zwei Zeilen fände sich nicht mehr.
 nordlicht(({ openProject }) => {
-  test('im Feld: Datei und Ordner aus dem Baum als absoluter Pfad, ohne Enter (terminal/59)', async () => {
+  test('im Feld: Datei und Ordner aus dem Baum als absoluter Pfad, ohne Enter (terminal/61)', async () => {
     await openProject()
     await newShell()
     const stage = find('.shell-pane .stage')
@@ -73,7 +73,7 @@ nordlicht(({ openProject }) => {
     expect(await bufferText()).not.toContain('unbekannt')
   })
 
-  test('in der Kachel im Raster: nimmt den Ordner an (terminal/59)', async () => {
+  test('in der Kachel im Raster: nimmt den Ordner an (terminal/61)', async () => {
     await openProject()
     await newShell()
     await backToGrid()
@@ -87,7 +87,7 @@ nordlicht(({ openProject }) => {
     await expect(find('.raster > article.shell')).toBeVisible()
   })
 
-  test('am Rand des Feldes öffnet eine Datei daneben, die Shell bekommt nichts (terminal/59)', async () => {
+  test('am Rand des Feldes öffnet eine Datei daneben, die Shell bekommt nichts (terminal/61)', async () => {
     await openProject()
     await newShell()
     const edge = await inPage(() => {
@@ -107,7 +107,7 @@ nordlicht(({ openProject }) => {
     expect(await bufferText()).not.toContain('README')
   })
 
-  test('eine beendete Shell nimmt nichts an (terminal/59)', async () => {
+  test('eine beendete Shell nimmt nichts an (terminal/61)', async () => {
     await openProject()
     await newShell()
     await keys('exit 3', 'Enter')

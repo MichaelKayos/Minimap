@@ -1,5 +1,5 @@
 /**
- * Was ein Ablegen auf dem Terminal einer Shell einfügt (terminal/59, Plan
+ * Was ein Ablegen auf dem Terminal einer Shell einfügt (terminal/61, Plan
  * `.scratch/terminal/specs/shell.md`, Entscheidung 24): absolute Pfade in der
  * Schreibweise der Shell (`shell-quote.ts`). Anders als im Terminal einer Session
  * (`@pfad`, `clipboard-paste.ts`) auch für Einträge aus dem Baum der absolute Pfad.

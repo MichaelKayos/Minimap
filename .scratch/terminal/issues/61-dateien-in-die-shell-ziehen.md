@@ -2,7 +2,7 @@
 stage: verify
 ---
 
-# 59: Dateien und Ordner in die Shell ziehen
+# 61: Dateien und Ordner in die Shell ziehen
 
 **What to build:** Eine Datei oder ein Ordner aus dem Explorer der App oder aus dem Dateimanager des Systems, auf das Terminal einer offenen Shell gezogen, fügt den absoluten Pfad ein, in der Schreibweise dieser Shell in Anführungszeichen, dahinter ein Leerzeichen, ohne Enter. Im Feld und in der Kachel im Raster.
 
@@ -34,3 +34,4 @@ Plan: [Shell](../specs/shell.md), Entscheidung 24. Wunsch des Nutzers vom 11. De
   Nicht geprüft, von Hand offen: Ziehen aus dem Windows-Explorer, dem Finder (macOS) und einem Dateimanager unter Linux auf eine Shell (nur Unit-Tests mit nachgemachtem `api.pathOfFile`); das echte Verhalten von `pwsh`, `zsh` und `fish` mit Bracketed Paste; die Hervorhebung beim Darüberziehen nur als Klasse im Test, nicht angesehen.
   Abweichung vom Wunsch: fish bekommt nicht `'\''`, sondern `\'` und `\\` in `'…'`, weil fish dort den Backslash liest (`'a\'` endete sonst nicht); ungeprüft, fish war nicht da. Entscheidung 24 entsprechend ergänzt.
 - 2026-12-11, nach ae31ee26: `VITEST_MAX_WORKERS=6 npm run check` grün (Exit 0; 632 Testdateien, 7642 Tests bestanden, 31 übersprungen; Lint 0 Fehler; Budget und fallow ohne Befund; Deckel 32 von 37 und 27 von 27). Mit sechs Arbeitern, weil die Maschine durch andere Sitzungen ausgelastet war.
+- 2026-12-11, umnummeriert von 59 auf 61: PR 20 hat inzwischen eigene Tickets terminal/59 (Dateipfade im Terminal anklickbar) und 60. Nach dem Merge mit PR 20 (`eb6241d9`): `npm run check` mit `VITEST_MAX_WORKERS=6` 7698 Tests bestanden, 3 gescheitert. Zwei davon (`ProjectSetup.test.ts`) waren Zeitüberschreitungen unter Last und bestanden allein, 12 von 12. Der dritte war der Lint-Test `reichweite-der-shells`, der schon auf PR 20 selbst rot war (⋯-Menü `PaneMenu.vue` liest jetzt den Store der Shells); er ist korrigiert. Volle E2E-Stufe `fake`: 184 bestanden, 0 gescheitert.

@@ -7,7 +7,7 @@
  * Feld als Vorschau, wo das neue Feld entstünde; die Anordnung selbst ändert
  * sich erst beim Loslassen. Die Mitte bleibt frei: Dort fügt ein Terminal weiter
  * `@pfad` ein (TerminalPane.vue), eine Shell den absoluten Pfad (ShellTerminal.vue,
- * terminal/59). Ordner zeigen keine Zonen (`isEdgeDrag`).
+ * terminal/61). Ordner zeigen keine Zonen (`isEdgeDrag`).
  */
 import { computed } from 'vue'
 import type { PaneId } from '../../../../shared/pane'

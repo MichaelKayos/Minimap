@@ -1,6 +1,6 @@
 /**
  * Ein absoluter Pfad in der Schreibweise einer Shell, für das Ziehen von Dateien
- * und Ordnern in eine Shell (terminal/59, Plan `.scratch/terminal/specs/shell.md`,
+ * und Ordnern in eine Shell (terminal/61, Plan `.scratch/terminal/specs/shell.md`,
  * Entscheidung 24). Immer in Anführungszeichen, so dass die Shell den Pfad als
  * ein Wort liest und nichts darin auflöst. Fälle in `fixtures/shell-quote/cases.json`.
  */

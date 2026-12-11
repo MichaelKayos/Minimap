@@ -187,7 +187,7 @@ const dragOverShell = ref(false)
 
 /**
  * Nur eine offene Shell mit Antwort auf `shell.open` nimmt etwas an: Ihr Name
- * bestimmt die Schreibweise der Pfade (terminal/59).
+ * bestimmt die Schreibweise der Pfade (terminal/61).
  */
 function takes(event: DragEvent): boolean {
   const entry = shells.byId(props.shellId)

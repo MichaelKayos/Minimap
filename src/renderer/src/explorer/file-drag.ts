@@ -45,7 +45,7 @@ export function droppedMention(data: DataTransfer | null): string | undefined {
 }
 
 /**
- * Beim Loslassen auf einer Shell (terminal/59): der Eintrag relativ zur Umgebung,
+ * Beim Loslassen auf einer Shell (terminal/61): der Eintrag relativ zur Umgebung,
  * Datei wie Ordner. `undefined`: Das kommt nicht aus dem Baum dieses Fensters.
  */
 export function droppedEntry(data: DataTransfer | null): string | undefined {
@@ -133,7 +133,7 @@ export function terminalTakesDrop(
 
 /**
  * Eine offene Shell nimmt Einträge aus dem Baum und Dateien von außen an, auf
- * jedem System, im Feld wie in der Kachel (terminal/59). Sessions, Felder und
+ * jedem System, im Feld wie in der Kachel (terminal/61). Sessions, Felder und
  * Fremdes nicht.
  */
 export function shellTakesDrop(shell: { open: boolean }, data: DataTransfer | null): boolean {

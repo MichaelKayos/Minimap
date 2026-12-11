@@ -154,7 +154,7 @@ defineExpose({ stage })
   overflow: hidden;
 }
 
-/* Etwas, das die Shell annimmt, schwebt darüber (terminal/59), wie beim Terminal einer Session. */
+/* Etwas, das die Shell annimmt, schwebt darüber (terminal/61), wie beim Terminal einer Session. */
 .frame:has(.drop-ready) {
   outline: 2px solid var(--accent);
 }
