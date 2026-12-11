@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { menuEntries, workspaceMenuCommands } from '../../../../shared/commands'
-import type { LayoutPreset } from '../../../../shared/contract/workspace-library'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
@@ -9,9 +8,13 @@ import { useKeys } from '../../composables/use-keys'
 import { useOverlay } from '../../composables/use-overlay'
 import { useWorkspacePickerActions } from '../../composables/use-workspace-picker-actions'
 import { useWorkspacePickerPosition } from '../../composables/use-workspace-picker-position'
-import type { Layout } from '../../frame/layout'
 import { toStored, workspaceGeometry } from '../../frame/layout-memory'
-import { layoutPreview, previewCounts, switcherKey } from '../../frame/workspace-switcher'
+import {
+  layoutPreview,
+  switcherKey,
+  type WorkspacePickerEntry,
+  type WorkspacePickerGroup
+} from '../../frame/workspace-switcher'
 import { toMenuItems } from '../../menus/menu-items'
 import { useLayoutMemoryStore } from '../../stores/layout-memory'
 import { useViewStore } from '../../stores/view'
@@ -20,8 +23,8 @@ import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/wor
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import WorkspaceApplyDialog from './WorkspaceApplyDialog.vue'
-import WorkspaceMiniature from './WorkspaceMiniature.vue'
 import WorkspaceNameDialog from './WorkspaceNameDialog.vue'
+import WorkspacePickerResults from './WorkspacePickerResults.vue'
 
 defineProps<{ folderName: string }>()
 const emit = defineEmits<{ opened: [] }>()
@@ -56,33 +59,24 @@ const overlay = useOverlay('picker', () => ui.open)
 useWorkspacePickerPosition(panel)
 useKeys({ 'workspace-switcher': () => ui.close(true) }, { owner: overlay, capture: true })
 
-interface Row {
-  key: string
-  id: string | null
-  name: string
-  layout?: Layout | undefined
-  preset?: LayoutPreset | undefined
-  manage?: 'view' | 'preset' | undefined
-}
-
-const groups = computed(() => {
+const groups = computed<WorkspacePickerGroup[]>(() => {
   const cached = memory.remembered ? layoutPreview(memory.remembered) : undefined
-  const working: Row = {
+  const working: WorkspacePickerEntry = {
     key: 'current',
     id: null,
     name: w.value.current,
     layout: library.activeId ? cached : main.arrangement
   }
-  const draft: Row[] = library.draft
+  const draft: WorkspacePickerEntry[] = library.draft
     ? [{ ...library.draft, key: library.draft.id, layout: layoutPreview(library.draft.layout) }]
     : []
-  const views: Row[] = library.views.map((entry) => ({
+  const views: WorkspacePickerEntry[] = library.views.map((entry) => ({
     ...entry,
     key: entry.id,
     manage: 'view',
     layout: layoutPreview(entry.layout)
   }))
-  const presets: Row[] = library.presets.map((entry) => ({
+  const presets: WorkspacePickerEntry[] = library.presets.map((entry) => ({
     ...entry,
     key: entry.id,
     manage: 'preset',
@@ -106,21 +100,16 @@ const groups = computed(() => {
 })
 const rows = computed(() => groups.value.flatMap(({ rows }, group) => rows.map((row) => ({ ...row, group }))))
 const roving = computed(() => rows.value.find(({ key }) => key === tabKey.value)?.key ?? rows.value[0]?.key)
-const active = (row: Row): boolean => !row.preset && row.id === library.activeId
-
-function summary(row: Row): string {
-  const { used, total } = previewCounts(row.layout)
-  if (row.preset) return w.value.count(total)
-  const count = w.value.occupied(used, total)
-  return row.layout?.fixed ? w.value.fixedName(count) : count
-}
+const disabled = computed(() => !library.ready || library.pending)
+const cannotSave = computed(() => disabled.value || !main.arrangement)
+const alert = computed(() => error.value || (library.loadFailure ? w.value.errors[library.loadFailure] : ''))
 
 const rowButtons = () => [...(panel.value?.querySelectorAll<HTMLButtonElement>('.workspace-row-choice') ?? [])]
 function focusRow(index: number): void {
   rowButtons()[index]?.focus()
 }
 
-function choose(row: Row): void {
+function choose(row: WorkspacePickerEntry): void {
   if (library.pending || !library.ready) return
   if (row.preset) void choosePreset(row.preset)
   else void select(row.id)
@@ -134,7 +123,7 @@ interface Menu {
 }
 
 const menu = shallowRef<Menu>()
-function showMenu(row: Row, opener: HTMLElement): void {
+function showMenu(row: WorkspacePickerEntry, opener: HTMLElement): void {
   if (!row.id || !row.manage || library.pending || !library.ready) return
   const box = opener.getBoundingClientRect()
   menu.value = {
@@ -265,73 +254,31 @@ watch(query, () => {
           aria-controls="workspace-results"
         />
       </div>
-      <span class="visually-hidden" role="status">{{ rows.length ? w.results(rows.length) : w.noResults }}</span>
-      <div id="workspace-results" class="workspace-picker-results">
-        <p v-if="error" class="workspace-picker-error" role="alert">{{ error }}</p>
-        <p v-if="library.loadFailure && !error" class="workspace-picker-error" role="alert">
-          {{ w.errors[library.loadFailure] }}
-        </p>
-        <p v-if="!library.ready" class="workspace-picker-feedback" role="status">{{ w.loading }}</p>
-        <p v-else-if="!rows.length" class="workspace-picker-feedback">{{ w.noResults }}</p>
-        <section v-for="group in groups" :key="group.key" :aria-labelledby="`workspace-${group.key}`">
-          <h2 :id="`workspace-${group.key}`">{{ group.title }}</h2>
-          <div
-            v-for="row in group.rows"
-            :key="row.key"
-            class="workspace-row"
-            :class="{ 'workspace-current': active(row) }"
-          >
-            <button
-              type="button"
-              class="workspace-row-choice"
-              :tabindex="row.key === roving ? 0 : -1"
-              :aria-current="active(row) ? 'true' : undefined"
-              :aria-keyshortcuts="row.manage ? 'Shift+F10' : undefined"
-              :disabled="!library.ready || library.pending"
-              @focus="tabKey = row.key"
-              @click="choose(row)"
-            >
-              <WorkspaceMiniature v-if="row.layout" :layout="row.layout" :contents="!row.preset" />
-              <AppIcon v-else name="panel" class="workspace-blank-miniature" />
-              <span class="workspace-row-label"
-                ><strong :title="row.name">{{ row.name }}</strong
-                ><small v-if="row.layout">{{ summary(row) }}</small></span
-              >
-              <AppIcon v-if="active(row)" name="check" class="workspace-row-current" />
-            </button>
-            <button
-              v-if="row.manage"
-              type="button"
-              class="workspace-row-more"
-              tabindex="-1"
-              aria-haspopup="menu"
-              :aria-label="w.actions(row.name)"
-              :aria-expanded="menu?.entry.id === row.id"
-              :disabled="!library.ready || library.pending"
-              :title="w.actions(row.name)"
-              @click="showMenu(row, $event.currentTarget as HTMLElement)"
-            >
-              <AppIcon name="more" />
-            </button>
-          </div>
-        </section>
-      </div>
+      <WorkspacePickerResults
+        :groups="groups"
+        :alert="alert"
+        :ready="library.ready"
+        :disabled="disabled"
+        :active-id="library.activeId"
+        :menu-id="menu?.entry.id"
+        :roving="roving"
+        @choose="choose"
+        @focus="(row) => (tabKey = row.key)"
+        @menu="showMenu"
+      />
       <footer class="workspace-picker-actions">
-        <button type="button" :disabled="!library.ready || library.pending" @click="askName('new')">
+        <button type="button" class="workspace-picker-action" :disabled="disabled" @click="askName('new')">
           <AppIcon name="plus" />{{ w.newPreset }}
         </button>
         <button
           type="button"
-          :disabled="!library.ready || library.pending || !main.arrangement"
+          class="workspace-picker-action"
+          :disabled="cannotSave"
           @click="askFromWorkspace('preset')"
         >
           <AppIcon name="panel" />{{ w.savePreset }}
         </button>
-        <button
-          type="button"
-          :disabled="!library.ready || library.pending || !main.arrangement"
-          @click="askFromWorkspace('view')"
-        >
+        <button type="button" class="workspace-picker-action" :disabled="cannotSave" @click="askFromWorkspace('view')">
           <AppIcon name="save" />{{ w.saveView }}
         </button>
       </footer>

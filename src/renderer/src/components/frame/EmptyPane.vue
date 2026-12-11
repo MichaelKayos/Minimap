@@ -12,20 +12,15 @@ import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import type { Content } from '../../frame/layout'
-import { useDialogsStore } from '../../stores/dialogs'
-import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import AppIcon from '../ui/AppIcon.vue'
+import EmptyPaneChoices from './EmptyPaneChoices.vue'
 import PaneActions from './PaneActions.vue'
 
 const props = defineProps<{ pane: PaneId; unresolved?: Content | undefined }>()
 const mainView = useViewStore()
-const drag = useDragStore()
-const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
-const shells = useShellsStore()
 const t = useMessages()
 
 const starting = computed(() => newSessions.startingPanes.has(props.pane))
@@ -39,16 +34,6 @@ const unavailable = computed(() => {
   if (item?.kind === 'shell') return t.value.environment.pane.unavailableTerminal
   return undefined
 })
-
-function chooseSession(kind?: 'session' | 'shell'): void {
-  mainView.activate(props.pane)
-  drag.openPicker(props.pane, 'into', kind)
-}
-
-function chooseFile(): void {
-  mainView.activate(props.pane)
-  dialogs.openSearchIn(props.pane, mainView.restorations)
-}
 </script>
 
 <template>
@@ -66,27 +51,7 @@ function chooseFile(): void {
         <AppIcon v-if="fixed" class="empty-icon" name="panel" />
         <p v-if="unavailable" class="question unavailable">{{ unavailable }}</p>
         <p v-else-if="!fixed" class="question">{{ t.environment.pane.emptyQuestion }}</p>
-        <div class="choices" :class="{ fixed }">
-          <button type="button" class="button choose-session" @click="chooseSession(fixed ? 'session' : undefined)">
-            {{ fixed ? t.environment.pane.chooseOnlySession : t.environment.pane.chooseSession }}
-          </button>
-          <button v-if="fixed" type="button" class="button choose-terminal" @click="chooseSession('shell')">
-            {{ t.environment.pane.chooseTerminal }}
-          </button>
-          <button v-if="fixed" type="button" class="button choose-file" @click="chooseFile">
-            {{ t.environment.pane.chooseFile }}
-          </button>
-          <div v-if="fixed" class="choice-break" aria-hidden="true"></div>
-          <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
-            {{ t.environment.pane.newSession }}
-          </button>
-          <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
-            {{ t.environment.shell.newTerminal }}
-          </button>
-          <button v-if="!fixed" type="button" class="button choose-file" @click="chooseFile">
-            {{ t.environment.pane.chooseFile }}
-          </button>
-        </div>
+        <EmptyPaneChoices :pane="pane" :fixed="fixed" />
       </template>
     </div>
   </div>
@@ -156,13 +121,6 @@ function chooseFile(): void {
   font-size: var(--text-m);
 }
 
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
 .empty-icon {
   width: 22px;
   height: 22px;
@@ -172,13 +130,5 @@ function chooseFile(): void {
 .unavailable {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-
-.choices.fixed {
-  row-gap: 4px;
-}
-
-.choice-break {
-  flex-basis: 100%;
 }
 </style>

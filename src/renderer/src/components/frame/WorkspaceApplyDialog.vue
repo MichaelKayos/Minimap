@@ -23,7 +23,7 @@ const mode = ref<'keep' | 'empty'>(props.fits ? 'keep' : 'empty')
     </header>
     <div class="workspace-apply-body">
       <div class="workspace-apply-preview">
-        <WorkspaceMiniature :layout="layout" />
+        <WorkspaceMiniature :layout="layout" size="preview" />
         <strong>{{ w.count(capacity) }}</strong>
       </div>
       <fieldset v-if="fits" class="workspace-apply-options">
@@ -70,11 +70,6 @@ const mode = ref<'keep' | 'empty'>(props.fits ? 'keep' : 'empty')
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.workspace-apply-preview .workspace-miniature {
-  width: 60px;
-  height: 42px;
 }
 
 .workspace-apply-options {

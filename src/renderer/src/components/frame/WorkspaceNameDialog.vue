@@ -87,12 +87,12 @@ watch(
             :disabled="busy"
             @click="selection = shape.layout"
           >
-            <WorkspaceMiniature :layout="layoutPreview(shape.layout)" />
+            <WorkspaceMiniature :layout="layoutPreview(shape.layout)" size="shape" />
             <span>{{ w.shapes[shape.key] }}</span>
           </button>
         </div>
         <div v-if="hasPreview && preview" class="workspace-name-preview">
-          <WorkspaceMiniature :layout="preview" :contents="request.purpose === 'view'" />
+          <WorkspaceMiniature :layout="preview" :contents="request.purpose === 'view'" size="preview" />
           <div>
             <strong :title="sourceName">{{ sourceName }}</strong>
             <template v-if="request.purpose === 'view'">
@@ -157,21 +157,11 @@ watch(
   background: var(--accent-bg);
 }
 
-.workspace-shape .workspace-miniature {
-  width: 53px;
-  height: 34px;
-}
-
 .workspace-name-preview {
   display: flex;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
   min-width: 0;
-}
-
-.workspace-name-preview .workspace-miniature {
-  width: 60px;
-  height: 42px;
 }
 
 .workspace-name-preview div {

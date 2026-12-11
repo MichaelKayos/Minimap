@@ -3,13 +3,18 @@ import { computed } from 'vue'
 import { panes, type Layout } from '../../frame/layout'
 import { MINIATURE, miniature } from '../../frame/layout-memory'
 
-const props = defineProps<{ layout: Layout; contents?: boolean }>()
+const props = defineProps<{ layout: Layout; contents?: boolean; size?: 'row' | 'shape' | 'preview' }>()
 const rects = computed(() => miniature(props.layout))
 const slots = computed(() => panes(props.layout))
 </script>
 
 <template>
-  <svg class="workspace-miniature" :viewBox="`0 0 ${MINIATURE.width} ${MINIATURE.height}`" aria-hidden="true">
+  <svg
+    class="workspace-miniature"
+    :class="{ row: size === 'row', shape: size === 'shape', preview: size === 'preview' }"
+    :viewBox="`0 0 ${MINIATURE.width} ${MINIATURE.height}`"
+    aria-hidden="true"
+  >
     <rect
       v-for="(rect, index) in rects"
       :key="index"
@@ -31,6 +36,21 @@ const slots = computed(() => panes(props.layout))
   stroke: var(--line-accent);
   stroke-width: 0.6;
   fill: var(--control);
+}
+
+.row {
+  width: 40px;
+  height: 29px;
+}
+
+.shape {
+  width: 53px;
+  height: 34px;
+}
+
+.preview {
+  width: 60px;
+  height: 42px;
 }
 
 .on {

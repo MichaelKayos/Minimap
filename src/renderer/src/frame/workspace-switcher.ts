@@ -1,6 +1,22 @@
 import type { StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
+import type { LayoutPreset } from '../../../shared/contract/workspace-library'
 import { fromStored } from './layout-memory'
 import { panes, type Layout } from './layout'
+
+export interface WorkspacePickerEntry {
+  key: string
+  id: string | null
+  name: string
+  layout?: Layout | undefined
+  preset?: LayoutPreset | undefined
+  manage?: 'view' | 'preset' | undefined
+}
+
+export interface WorkspacePickerGroup {
+  key: string
+  title: string
+  rows: WorkspacePickerEntry[]
+}
 
 const leaf: StoredNode = { kind: 'pane' }
 const split = (direction: 'row' | 'column', children: StoredNode[], shares = [50, 50]): StoredNode => ({
