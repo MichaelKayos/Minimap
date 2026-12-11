@@ -128,7 +128,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  container-type: inline-size;
   background: var(--base);
 }
 
