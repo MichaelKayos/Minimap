@@ -24,7 +24,7 @@ export const pageId = (): number => ++lastPageId
 const scopes = createWindowScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
-const terminals = createTerminals({
+export const terminals = createTerminals({
   platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
   pty: fakePtyPort().port,
   log: { info: vi.fn() },

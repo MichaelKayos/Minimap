@@ -77,6 +77,15 @@ export type Terminals = ReturnType<typeof createTerminals>
 const detachIncomplete = (): Failure => ({ kind: 'busy', message: messages().failures.stop.detachIncomplete })
 
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
+/**
+ * Beendet einen Start (`beginStart`); mit `session` ist die neue Session dem
+ * Fenster reserviert. `hold`: ein Ordner, den der Start erst später kennt, etwa
+ * der eines neuen Worktrees; ab dann zählt er für `isStartingIn`.
+ */
+export type StartEnd = ((session?: { id: SessionId; attachId: AttachId }) => void) & {
+  hold: (folder: string) => void
+}
+
 export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
   let state = noAccess
@@ -223,7 +232,7 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
     environment: string,
     pathPlatform: PathPlatform,
     also: readonly string[] = []
-  ): (session?: { id: SessionId; attachId: AttachId }) => void {
+  ): StartEnd {
     const start = ++lastId
     openStarts.set(start, { folders: also, platform: pathPlatform })
     dispatch({
@@ -234,12 +243,18 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       folders: [...worktreeRootsOf(environment), ...also],
       platform: pathPlatform
     })
-    return (session) => {
+    const end = (session?: { id: SessionId; attachId: AttachId }): void => {
       openStarts.delete(start)
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
     }
+    // Der Ordner eines neuen Worktrees steht erst nach `git worktree add` fest (worktree-management/18).
+    const hold = (folder: string): void => {
+      const open = openStarts.get(start)
+      if (open) openStarts.set(start, { ...open, folders: [...open.folders, folder] })
+    }
+    return Object.assign(end, { hold })
   }
 
   /**

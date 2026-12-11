@@ -6,7 +6,15 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
-import { dependencies, folder, mayAttach, noWorktrees, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import {
+  dependencies,
+  folder,
+  mayAttach,
+  noWorktrees,
+  pageId,
+  releaseNewSessionsOf,
+  terminals
+} from './new-session-fakes'
 
 describe('Start im Worktree (worktree-management/04)', () => {
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
@@ -341,9 +349,49 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
   })
 })
 
+describe('Ein neuer Worktree hält sich während seines eigenen Starts (worktree-management/18)', () => {
+  it('sobald Git ihn angelegt hat, zählt er als „startet“, bis der Start endet', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+    const base = dependencies(
+      vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 })),
+      async () => sid('volle-id')
+    )
+    const during: boolean[] = []
+    const prepare = vi.fn(async () => {
+      during.push(terminals.isStartingIn(path))
+      return { ok: true as const }
+    })
+    try {
+      await startNewSession(
+        {
+          ...base,
+          worktrees: {
+            ...noWorktrees(),
+            locationFolderOf: () => '/anderswo',
+            create: async () => ({ path, branch: 'minimap/session-7f3a', base: 'main' }),
+            prepare
+          }
+        },
+        folder,
+        { folder: '' },
+        owner,
+        () => {},
+        vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })),
+        { kind: 'new', base: 'main', short: '7f3a' }
+      )
+      expect(during).toEqual([true])
+      expect(terminals.isStartingIn(path)).toBe(false)
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => {
   it('meldet vor dem ersten await den eingestellten Ort, nicht den ab Werk', async () => {
-    const beginStart = vi.fn(() => () => {})
+    const beginStart = vi.fn(() => Object.assign(() => {}, { hold: () => {} }))
     await startNewSession(
       {
         ...dependencies(vi.fn()),

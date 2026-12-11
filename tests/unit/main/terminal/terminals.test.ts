@@ -743,6 +743,18 @@ describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort au
     expect(plain.isStartingIn('/repo.worktrees')).toBe(false)
   })
 
+  it('hold: der Ordner des neuen Worktrees zählt, sobald Git ihn nennt, bis der Start endet (worktree-management/18)', () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = plain.beginStart(starter, '/repo', 'posix', ['/ssd/worktrees'])
+    expect(plain.isStartingIn('/repo.worktrees/neu')).toBe(false)
+    done.hold('/repo.worktrees/neu')
+    expect(plain.isStartingIn('/repo.worktrees/neu')).toBe(true)
+    done()
+    expect(plain.isStartingIn('/repo.worktrees/neu')).toBe(false)
+    done.hold('/repo.worktrees/neu')
+    expect(plain.isStartingIn('/repo.worktrees/neu')).toBe(false)
+  })
+
   it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
     const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
     const done = plain.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])

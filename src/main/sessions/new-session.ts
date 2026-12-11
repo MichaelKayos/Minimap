@@ -319,6 +319,8 @@ interface StartReport {
   signal?: AbortSignal | undefined
   /** Was beim Kopieren herauskam (worktree-management/25). */
   copyNote: (note: CopyNote) => void
+  /** Der Ordner des neuen Worktrees, sobald Git ihn nennt: Ab dann hält ihn dieser Start (worktree-management/18). */
+  hold: (folder: string) => void
 }
 
 /** Abgebrochen, während der Worktree schon stand: Er bleibt, nicht vorbereitet (worktree-management/19). */
@@ -346,6 +348,8 @@ async function placeWithWorktree(
   const created = await placeOf(dependencies, environmentPath, worktree, report.progress, notes, report.signal)
   reportTicket(notes, report)
   const path = gitFolder(created)
+  // Vor dem ersten weiteren `await`: Aufräumen, Entfernen und „Vorbereiten“ sehen ihn ab jetzt als gehalten.
+  if (worktree.kind === 'new') report.hold(path)
   // `worktree add` war fertig, bevor der Abbruch griff: Der Worktree bleibt, nicht vorbereitet.
   if (report.signal?.aborted && worktree.kind === 'new') {
     dependencies.worktrees.markPrepared(environmentPath, path, false)
@@ -446,7 +450,7 @@ export function startNewSession(
     startFolders(dependencies.worktrees, environmentPath, worktree)
   )
   const notes: StartNotes = {}
-  const report = { progress, output, signal, copyNote }
+  const report = { progress, output, signal, copyNote, hold: done.hold }
   const place = () => placeWithWorktree(dependencies, environmentPath, worktree, report, notes)
   return start(dependencies, input, progress, viaTerminal, place).then(
     ({ sessionId, attachId }): StartSessionResult => {
