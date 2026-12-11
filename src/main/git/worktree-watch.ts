@@ -48,7 +48,7 @@ import {
   sessionRunningIn,
   type SessionActivity
 } from './worktree-cleanup'
-import { removeWorktree } from './worktree-remove'
+import { removeWorktreeIn } from './worktree-remove'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -498,8 +498,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
 
   /** „Worktree entfernen …“ (worktree-management/17): wie `cleanUp`, der Branch bleibt. */
   async function removeOne(environmentPath: string, path: string, activity: SessionActivity) {
-    const running = sessionRunningIn(environmentPath, activity, sources.platform)
-    const result = await removeWorktree(environmentPath, path, sources, memory, running)
+    const result = await removeWorktreeIn(environmentPath, path, sources, memory, activity)
     if (result.ok || result.reason === 'timeout') changed(environmentPath)
     return result
   }

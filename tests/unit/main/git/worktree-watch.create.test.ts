@@ -5,7 +5,7 @@ import type { Page } from '@src/main/ports/page'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
-import { CLEAN, commands, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
+import { CLEAN, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
 
 describe('createWorktrees', () => {
   /** Eine Seite, die mitschreibt, was sie bekommt. */

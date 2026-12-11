@@ -203,7 +203,8 @@ describe('Tastatur im Reiter „Worktrees“', () => {
       'Im Terminal öffnen',
       'Pfad kopieren',
       'Zusammenführen …',
-      'Aufräumen'
+      'Aufräumen',
+      'Worktree entfernen …'
     ])
   })
 })
