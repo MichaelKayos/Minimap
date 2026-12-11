@@ -374,7 +374,7 @@ describe('Verschwundene Leseansicht im Workspace (app-rahmen/59)', () => {
     expect(view.activeReading).toBeUndefined()
     expect(fakeApi().terminal.attach).not.toHaveBeenCalled()
 
-    view.fillPane(pane, file('review.md'))
+    await view.fillPane(pane, file('review.md'))
     expect(view.panes[1]).toEqual({ kind: 'pane', id: pane, content: file('review.md') })
   })
 
