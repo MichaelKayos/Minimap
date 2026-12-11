@@ -108,7 +108,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -149,7 +150,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -260,7 +262,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -561,7 +564,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "geweckt"
           },
           "effects": [
             {
@@ -740,7 +744,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-s"
             }
           },
           "effects": [
@@ -877,7 +882,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-s"
             }
           },
           "effects": [
@@ -1066,7 +1072,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1247,7 +1254,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1378,7 +1386,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -1529,7 +1538,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -1577,7 +1587,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -1746,7 +1757,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": []
         },
@@ -2078,7 +2090,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-neu"
             }
           },
           "effects": [
@@ -2144,7 +2157,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "k"
             }
           },
           "effects": [
@@ -2306,7 +2320,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": [
             {
@@ -2529,7 +2544,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": []
         },
@@ -2562,7 +2578,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": []
         }
@@ -2649,7 +2666,8 @@
             "size": {
               "cols": 80,
               "rows": 24
-            }
+            },
+            "attachId": "k"
           },
           "effects": []
         }
@@ -2668,7 +2686,8 @@
               "size": {
                 "cols": 80,
                 "rows": 24
-              }
+              },
+              "attachId": "kurz-alt"
             }
           },
           "effects": [

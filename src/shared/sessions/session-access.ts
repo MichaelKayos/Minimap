@@ -277,7 +277,7 @@ function checked(state: SessionAccess, { attempt: id, generation, failed }: Of<'
   return advance(withAttempt(state, id, { ...attempt, phase: 'ending', ending }), id)
 }
 
-function admit(state: SessionAccess, { attempt: id, generation, size }: Of<'attach-admit'>): AccessStep {
+function admit(state: SessionAccess, { attempt: id, generation, attachId, size }: Of<'attach-admit'>): AccessStep {
   const attempt = state.attaching[id]
   if (attempt?.phase !== 'ready' || attempt.generation !== generation) return same(state)
   const blocked = admissionBlocked(state, id, attempt)
@@ -286,6 +286,7 @@ function admit(state: SessionAccess, { attempt: id, generation, size }: Of<'atta
   const admitted = terminal(withAttempt(state, id, { ...attempt, phase: 'over' }), {
     type: 'attach',
     sessionId,
+    attachId,
     owner,
     size
   })

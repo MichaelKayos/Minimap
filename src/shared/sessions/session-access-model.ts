@@ -138,6 +138,7 @@ export type AccessEvent =
       readonly type: 'attach-admit'
       readonly attempt: number
       readonly generation: number
+      readonly attachId: AttachId
       readonly size: TerminalSize
     }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
