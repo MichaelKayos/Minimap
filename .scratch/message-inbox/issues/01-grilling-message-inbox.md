@@ -88,9 +88,9 @@ Ergebnis: Spezifikation auf den entschiedenen Stand gebracht, Glossar ergänzt (
 
 ## Abnahmekriterien
 
-- [ ] Jede Agenda-Frage ist entschieden oder bewusst vertagt, mit Datum und Nummer (Q1 …) in der Spezifikation festgehalten.
-- [ ] Die Spezifikation ist auf den entschiedenen Stand gebracht; überholte Varianten sind entfernt oder als verworfen markiert.
-- [ ] Neue Begriffe stehen in `GLOSSARY.md`, ohne Kollision mit bestehenden Einträgen.
-- [ ] Der Umfang des Clickdummys ist festgelegt.
+- [x] Jede Agenda-Frage ist entschieden oder bewusst vertagt, mit Datum und Nummer (Q1 …) in der Spezifikation festgehalten.
+- [x] Die Spezifikation ist auf den entschiedenen Stand gebracht; überholte Varianten sind entfernt oder als verworfen markiert.
+- [x] Neue Begriffe stehen in `GLOSSARY.md`, ohne Kollision mit bestehenden Einträgen.
+- [x] Der Umfang des Clickdummys ist festgelegt.
 
 ## Comments
