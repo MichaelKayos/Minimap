@@ -1,4 +1,5 @@
 import type { AbsolutePath } from '../../shared/brands'
+import { completeHandoff } from './handoff'
 import { answerTarget, type InboxAnswer } from './delivery-turn'
 import type { InboxThreadWriter } from './thread-writer'
 
@@ -9,7 +10,19 @@ export async function writeInboxAnswer(
 ): Promise<{ ok: true } | { reason: 'failed' | 'unauthorized' }> {
   const target = answerTarget(decision, message)
   if (!profile.allowedTargets.includes(target)) return { reason: 'unauthorized' }
-  const kind = decision.kind === 'delegate' ? 'handoff' : decision.kind === 'request_human' ? 'question' : 'response'
+  const source = {
+    body: decision.body,
+    replyTo: message.id,
+    references: decision.kind === 'delegate' ? message.references : []
+  }
+  const kind =
+    decision.kind === 'delegate'
+      ? completeHandoff(source)
+        ? 'handoff'
+        : 'assignment'
+      : decision.kind === 'request_human'
+        ? 'question'
+        : 'response'
   const result = await writer.publishMessage(root, {
     id,
     createdAt,
@@ -18,12 +31,10 @@ export async function writeInboxAnswer(
     from: 'agent:' + profile.id,
     to: [target],
     kind,
-    replyTo: message.id,
+    ...source,
     correlationId: message.correlationId,
-    references: [],
-    // Nur eine ausdrückliche Übergabe kann einen weiteren Agenten aktivieren.
-    expectsResponse: kind !== 'response',
-    body: decision.body
+    // Nur eine ausdrückliche Weitergabe kann einen weiteren Agenten aktivieren.
+    expectsResponse: decision.kind !== 'reply'
   })
   if ('ok' in result) return { ok: true }
   return { reason: result.reason === 'invalid-recipients' ? 'unauthorized' : 'failed' }

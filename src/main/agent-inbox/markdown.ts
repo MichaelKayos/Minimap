@@ -4,6 +4,7 @@ import { agentProfileSchema, messageSchema, threadSchema, type InboxDiagnostic }
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
 import { relativePath } from '../../shared/workflow/paths'
+import { completeHandoff } from './handoff'
 
 type ReadProblem = { reason: InboxDiagnostic['reason'] }
 
@@ -63,8 +64,8 @@ export function readThread(source: string) {
   )
 }
 
-export function readMessage(source: string) {
-  return safeReferences(
+export function readMessage(source: string): v.InferOutput<typeof messageSchema> | ReadProblem {
+  const message = safeReferences(
     read(source, messageSchema, (data) => ({
       ...data,
       createdAt: data['created_at'],
@@ -76,6 +77,9 @@ export function readMessage(source: string) {
       sessionId: data['session_id']
     }))
   )
+  if (!('reason' in message) && message.kind === 'handoff' && !completeHandoff(message))
+    return { reason: 'invalid-fields' }
+  return message
 }
 
 export function readProfile(source: string) {

@@ -66,6 +66,33 @@ describe('Dateivertrag der Inbox', () => {
     })
   })
 
+  it('prüft Abschnitte und Quelle der Übergabe und ignoriert Überschriften in Codeblöcken', () => {
+    const handoff = message.replace('kind: question', 'kind: handoff')
+    const body = [
+      '## Ziel',
+      'Prüfung',
+      '## Kontext und getroffene Entscheidungen',
+      'Keine',
+      '## Geänderte Artefakte',
+      'Keine',
+      '## Offene Fragen',
+      'Keine',
+      '## Nächster Schritt',
+      'Antworten'
+    ].join('\n')
+    expect(
+      readMessage(source(handoff + '\nreferences: [{ kind: ticket, path: .scratch/beispiel.md }]', body))
+    ).toMatchObject({ kind: 'handoff' })
+    expect(readMessage(source(handoff, body))).toEqual({ reason: 'invalid-fields' })
+    const sourced = body + '\n## Quelle\nAuftrag aus dem Projekt'
+    expect(readMessage(source(handoff, sourced))).toMatchObject({ kind: 'handoff' })
+    expect(readMessage(source(handoff, sourced.replace('## Offene Fragen\nKeine\n', '')))).toEqual({
+      reason: 'invalid-fields'
+    })
+    expect(readMessage(source(handoff, '~~~markdown\n' + sourced + '\n~~~'))).toEqual({ reason: 'invalid-fields' })
+    expect(readMessage(source(handoff, sourced + '\n## Goal\nDoppelt'))).toEqual({ reason: 'invalid-fields' })
+  })
+
   it('weist unsichere Referenzen zurück und begrenzt Profile mit ungültigen Rechten', () => {
     expect(readThread(source(thread.replace('.scratch/sessions/spec.md', '../spec.md')))).toEqual({
       reason: 'unsafe-reference'

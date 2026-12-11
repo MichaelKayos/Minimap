@@ -414,7 +414,7 @@ export class DeliveryEngine {
       row: saved,
       outcome,
       profile,
-      current: this.input.profile(row.recipient),
+      profileOf: (id) => this.input.profile(id),
       message,
       stop: turn.stop
     })

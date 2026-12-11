@@ -214,14 +214,35 @@ export const platform: HostPlatform = {
     }
     stdout(JSON.stringify({ type: 'system', subtype: 'init', session_id: sessionId }) + '\n')
     if (mode === 'WAIT') return waitForPrintStop(signal)
-    const answer = mode !== undefined
+    const reply = mode !== undefined
+    const delegate = stdin.includes('INBOX_DELEGATE') && args.includes('inbox-relay')
+    const answer = delegate
+      ? {
+          kind: 'delegate',
+          target: 'agent:e2e-inbox-review',
+          body: [
+            '## Ziel',
+            'INBOX_REPLY',
+            '## Entscheidungen',
+            'Keine',
+            '## Geänderte Artefakte',
+            'Keine',
+            '## Offene Fragen',
+            'Keine',
+            '## Nächster Schritt',
+            'Antworten'
+          ].join('\n')
+        }
+      : reply
+        ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' }
+        : { kind: 'no_reply' }
     stdout(
       JSON.stringify({
         type: 'result',
         subtype: 'success',
         session_id: sessionId,
         is_error: false,
-        structured_output: answer ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' } : { kind: 'no_reply' }
+        structured_output: answer
       }) + '\n'
     )
     return { exitCode: 0, stderr: '' }

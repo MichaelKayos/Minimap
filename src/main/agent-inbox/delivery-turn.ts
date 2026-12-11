@@ -114,7 +114,7 @@ type FinishedTurn = {
   row: DeliveryRecord
   outcome: TurnOutcome
   profile: AgentProfile
-  current: AgentProfile | undefined
+  profileOf(id: string): AgentProfile | undefined
   message: InboxMessage
   stop: Stop | undefined
 }
@@ -153,11 +153,11 @@ export async function finalizeTurn(
 
 async function writeDecision(
   runtime: Pick<DeliveryRuntime, 'writeAnswer'>,
-  { root, row, profile, current, message }: FinishedTurn,
+  { root, row, profile, profileOf, message }: FinishedTurn,
   decision: TurnDecision
 ): Promise<FinalTurn> {
   if (decision.kind === 'no_reply') return { status: 'completed' }
-  if (!answerAllowed(decision, message, profile, current)) return { status: 'failed', reason: 'unauthorized' }
+  if (!answerAllowed(decision, message, profile, profileOf)) return { status: 'failed', reason: 'unauthorized' }
   const saved = await runtime
     .writeAnswer?.(root, {
       id: row.responseId,
@@ -182,11 +182,20 @@ function answerAllowed(
   decision: InboxAnswer['decision'],
   message: InboxMessage,
   profile: AgentProfile,
-  current?: AgentProfile
+  profileOf: FinishedTurn['profileOf']
 ): boolean {
   const target = answerTarget(decision, message)
-  if (decision.kind === 'delegate' && (!target.startsWith('agent:') || target === 'agent:' + profile.id)) return false
-  return profile.allowedTargets.includes(target) && current?.allowedTargets.includes(target) === true
+  if (decision.kind === 'delegate') {
+    const recipient = profileOf(target.slice('agent:'.length))
+    if (
+      !recipient ||
+      recipient.activation === 'disabled' ||
+      target !== 'agent:' + recipient.id ||
+      recipient.id === profile.id
+    )
+      return false
+  }
+  return profile.allowedTargets.includes(target) && profileOf(profile.id)?.allowedTargets.includes(target) === true
 }
 
 export async function reserveApproval(

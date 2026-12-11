@@ -117,7 +117,7 @@ export class DeliveryInput {
             .slice(-49)
             .map(({ id, fingerprint }) => ({ id, fingerprint })),
           delegated: message.from.startsWith('agent:'),
-          round: thread.mode === 'round',
+          round: message.round === true || thread.mode === 'round',
           approved: false
         })
       }

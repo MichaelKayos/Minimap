@@ -224,32 +224,45 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     expect(answers[0]?.id).not.toBe(answers[1]?.id)
   })
 
-  it('stellt eine ausdrückliche Runde genau einmal je Empfänger zu und startet Antworten nicht', async () => {
-    const calls: string[] = []
-    const runtime = fixtureRuntime({
-      async *startTurn(input) {
-        calls.push(input.agentId)
-        yield noReply
+  it.each([true, false])(
+    'stellt eine ausdrückliche Runde nacheinander zu und startet Antworten nicht (%s)',
+    async (mode) => {
+      const calls: string[] = []
+      let release = (): void => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const runtime = fixtureRuntime({
+        async *startTurn(input) {
+          calls.push(input.agentId)
+          if (input.agentId === 'architekt') await gate
+          yield noReply
+        }
+      })
+      const { engine } = await build(runtime)
+      const first = message(1, { to: ['agent:architekt', 'agent:tester', 'agent:pruefer'], round: !mode })
+      const answer = message(2, {
+        from: 'agent:architekt',
+        to: ['agent:tester'],
+        kind: 'response',
+        correlationId: first.id,
+        replyTo: first.id
+      })
+      const round = snapshot([first, answer], { round: mode })
+      try {
+        await Promise.all([engine.observe(round), engine.observe(round), engine.observe(round)])
+        expect(calls).toEqual(['architekt'])
+      } finally {
+        release()
       }
-    })
-    const { engine } = await build(runtime)
-    const first = message(1, { to: ['agent:architekt', 'agent:tester', 'agent:pruefer'] })
-    const answer = message(2, {
-      from: 'agent:architekt',
-      to: ['agent:tester'],
-      kind: 'response',
-      correlationId: first.id,
-      replyTo: first.id
-    })
-    const round = snapshot([first, answer], { round: true })
-    await Promise.all([engine.observe(round), engine.observe(round), engine.observe(round)])
-    await vi.waitFor(() =>
-      expect(engine.snapshot().deliveries.filter((row) => row.status === 'completed')).toHaveLength(3)
-    )
-    expect(calls).toEqual(names)
-    await engine.observe(round)
-    expect(calls).toHaveLength(3)
-  })
+      await vi.waitFor(() =>
+        expect(engine.snapshot().deliveries.filter((row) => row.status === 'completed')).toHaveLength(3)
+      )
+      expect(calls).toEqual(names)
+      await engine.observe(round)
+      expect(calls).toHaveLength(3)
+    }
+  )
 
   it('behält nach Neustart früher vorgemerkte Zustellungen, aber aktiviert keine Historie', async () => {
     const runtime = fixtureRuntime()
@@ -311,6 +324,46 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     await engine.observe(snapshot([message(1), continued, fabricated, message(4)]))
     await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
     expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
+  })
+
+  it('bricht unbekannte Absender und unzulässige Empfänger im neuen Chat ab', async () => {
+    const { engine } = await build(fixtureRuntime())
+    const seed = message(1)
+    await engine.observe(snapshot([seed]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    const relay = { from: 'agent:architekt', to: ['agent:tester'], threadId: uid(901), correlationId: seed.id }
+    const blocked = snapshot([seed, message(2, relay), message(3, { ...relay, from: 'agent:unbekannt' })])
+    blocked.threads.find(({ id }) => id === uid(901))?.participants.push('agent:unbekannt')
+    const author = blocked.profiles.find(({ id }) => id === 'architekt')
+    if (author) author.allowedTargets = ['human:owner']
+    await engine.observe(blocked)
+    expect(engine.snapshot().deliveries.slice(1)).toMatchObject([
+      { status: 'canceled', reason: 'unauthorized', attempt: 0 },
+      { status: 'canceled', reason: 'unauthorized', attempt: 0 }
+    ])
+  })
+
+  it('schreibt kein Delegate-Ergebnis für ein unbekanntes Ziel', async () => {
+    const writeAnswer = vi.fn<NonNullable<DeliveryRuntime['writeAnswer']>>(async () => ({ ok: true }))
+    const { engine } = await build({
+      ...fixtureRuntime({
+        async *startTurn() {
+          yield {
+            kind: 'result',
+            decision: { kind: 'delegate', target: 'agent:unbekannt', body: 'Bitte weitergeben.' }
+          }
+        }
+      }),
+      writeAnswer
+    })
+    const input = snapshot([message(1)])
+    const author = input.profiles.find(({ id }) => id === 'architekt')
+    author?.allowedTargets.push('agent:unbekannt')
+    await engine.observe(input)
+    await vi.waitFor(() =>
+      expect(engine.snapshot().deliveries[0]).toMatchObject({ status: 'failed', reason: 'unauthorized' })
+    )
+    expect(writeAnswer).not.toHaveBeenCalled()
   })
 
   it('behandelt nur den ausgewählten Stopp als bestätigt und schreibt beim Schließen unklar', async () => {

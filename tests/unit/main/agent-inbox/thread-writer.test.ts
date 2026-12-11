@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { createInboxThreadWriter } from '@src/main/agent-inbox'
 import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { writeInboxAnswer } from '@src/main/agent-inbox/write-answer'
+import { agentProfileSchema } from '@src/shared/agent-inbox/model'
+import * as v from 'valibot'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import type { NewChatInput } from '@src/shared/agent-inbox/chat-writes'
 
@@ -100,6 +103,60 @@ describe('Schreiben in die Inbox', () => {
     expect(await writer.publishMessage(root, answer)).toEqual(result)
     expect(await writer.publishMessage(root, { ...answer, body: 'Fremder Inhalt' })).toEqual({ reason: 'exists' })
     expect(await readdir(folder)).toHaveLength(3)
+  })
+
+  it('schreibt eine delegierte Übergabe unter der reservierten ID und mit derselben Kausalität', async () => {
+    const created = await writer.create(root, { ...input, to: ['agent:reviewer', 'agent:implementer'] })
+    if (!('ok' in created)) throw new Error(created.reason)
+    const folder = join(root, '.minimap', 'chats', created.id)
+    const first = (await readdir(folder)).find((name) => name !== 'thread.md')!
+    const message = readMessage(await readFile(join(folder, first), 'utf8'))
+    if ('reason' in message) throw new Error(message.reason)
+    const body = [
+      '## Goal',
+      'Prüfen',
+      '## Decisions',
+      'Keine',
+      '## Changed artifacts',
+      'Keine',
+      '## Open questions',
+      'Keine',
+      '## Next step',
+      'Antwort schreiben'
+    ].join('\n')
+    const answer = {
+      id: 'bbffbadc-7bb0-4b13-b3d1-c28649a51116',
+      createdAt: '2026-12-11T12:00:00Z',
+      message: { ...message, fingerprint: 'version', isNew: true },
+      profile: v.parse(agentProfileSchema, {
+        name: 'Prüfer',
+        id: 'reviewer',
+        body: '',
+        allowedTargets: ['agent:implementer']
+      }),
+      decision: { kind: 'delegate' as const, target: 'agent:implementer', body }
+    }
+    await expect(writeInboxAnswer(writer, root, answer)).resolves.toEqual({ ok: true })
+    await expect(writeInboxAnswer(writer, root, answer)).resolves.toEqual({ ok: true })
+    expect(await readdir(folder)).toHaveLength(3)
+    expect(readMessage(await readFile(join(folder, answer.id + '.md'), 'utf8'))).toMatchObject({
+      kind: 'handoff',
+      from: 'agent:reviewer',
+      to: ['agent:implementer'],
+      expectsResponse: true,
+      replyTo: message.id,
+      correlationId: message.correlationId
+    })
+    await expect(
+      writeInboxAnswer(writer, root, {
+        ...answer,
+        decision: { ...answer.decision, target: 'agent:unbekannt' }
+      })
+    ).resolves.toEqual({ reason: 'unauthorized' })
+  })
+
+  it('verweigert das Veröffentlichen einer unvollständigen Übergabe', async () => {
+    expect(await writer.create(root, { ...input, kind: 'handoff' })).toEqual({ reason: 'invalid-fields' })
   })
 
   it('ergänzt gitignore nur auf Aufforderung und höchstens einmal', async () => {

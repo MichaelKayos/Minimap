@@ -13,6 +13,7 @@ import { inboxIdSchema, messageSchema, threadSchema, type Thread } from '../../s
 import { splitHead } from '../../shared/frontmatter'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { readMessage, readThread } from './markdown'
+import { completeHandoff } from './handoff'
 
 type Files = Pick<EnvironmentFiles, 'kind' | 'makeFolder' | 'readText' | 'update' | 'remove' | 'checkReference'>
 type Message = v.InferOutput<typeof messageSchema>
@@ -68,6 +69,10 @@ async function safeFolders(files: Files, root: AbsolutePath, folder: EntryPath):
 async function safeReferences(files: Files, root: AbsolutePath, references: Thread['references']): Promise<boolean> {
   const checks = await Promise.all(references.map((ref) => ref.kind === 'epic' || files.checkReference(root, ref.path)))
   return checks.every(Boolean)
+}
+
+function validMessage(message: Message): boolean {
+  return v.is(messageSchema, message) && (message.kind !== 'handoff' || completeHandoff(message))
 }
 
 function fits(text: string): boolean {
@@ -136,7 +141,7 @@ async function putMessage(
 }
 
 async function publishMessage(files: Files, root: AbsolutePath, message: Message): Promise<ChatWriteResult> {
-  if (!v.is(messageSchema, message)) return { reason: 'invalid-fields' }
+  if (!validMessage(message)) return { reason: 'invalid-fields' }
   const folder = folderFor(message.threadId)
   if (!folder) return { reason: 'invalid-fields' }
   const current = await loadThread(files, root, folder, message.threadId)
@@ -192,7 +197,7 @@ async function createChat(files: Files, root: AbsolutePath, input: NewChatInput)
     body: ''
   }
   const folder = folderFor(id)
-  if (!folder || !v.is(threadSchema, thread) || !v.is(messageSchema, message)) return { reason: 'invalid-fields' }
+  if (!folder || !v.is(threadSchema, thread) || !validMessage(message)) return { reason: 'invalid-fields' }
   if (!(await safeReferences(files, root, thread.references))) return { reason: 'unsafe-reference' }
   const unavailable = await ensureChatDirectory(files, root)
   if (unavailable) return unavailable
