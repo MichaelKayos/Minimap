@@ -224,3 +224,27 @@ describe('Neuer Worktree bei offener Anordnung (worktree-management/06)', () => 
     ])
   })
 })
+
+describe('Kopieren beim Anlegen ehrlich zeigen (worktree-management/25)', () => {
+  const ticket = '.scratch/board/issues/12-karte.md'
+  const request = {
+    folder: '',
+    name: 'Neu',
+    prompt: '',
+    worktree: { kind: 'new' as const, base: 'main', ticket, short: 'x' }
+  }
+
+  it('die Meldungen zum Kopieren kommen zum Aufbau, eine fremde Anfrage nicht', async () => {
+    newSessions.follow()
+    api.newSession.start.mockReturnValue(new Promise(() => {}))
+    void newSessions.startNewSession(request)
+    await vi.waitFor(() => expect(terminals.newSession).toBeDefined())
+    const { requestId } = terminals.newSession!
+    api.emit('sessions.progress', { kind: 'copy', requestId: requestId + 1, note: 'nothing' })
+    expect(terminals.newSession!.build.nothingToCopy).toBeUndefined()
+    api.emit('sessions.progress', { kind: 'copy', requestId, note: { notCopied: ticket } })
+    api.emit('sessions.progress', { kind: 'copy', requestId, note: 'nothing' })
+    expect(terminals.newSession!.build).toMatchObject({ notCopied: ticket, nothingToCopy: true })
+    expect(terminals.newSession!.build.failure).toBeUndefined()
+  })
+})

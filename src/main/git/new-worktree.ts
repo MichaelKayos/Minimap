@@ -23,7 +23,7 @@ import {
 import { gitMessageOf } from '../../shared/git/git-message'
 import { commitCountOf, currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
-import type { NewWorktreeFailure } from '../../shared/git/worktree-preparation'
+import type { NewWorktreeFailure, TicketCopy } from '../../shared/git/worktree-preparation'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
 import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
@@ -47,8 +47,12 @@ export interface NewWorktreeSources {
   locationOf?: (environmentPath: string) => Promise<string>
 }
 
-/** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06), sonst wie es scheiterte. */
-export type NewWorktreeResult = { path: string; branch: string; base: string } | NewWorktreeFailure
+/**
+ * Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`,
+ * worktree-management/06), sonst wie es scheiterte. `ticket`: Die Datei des
+ * Tickets musste mit und ließ sich kopieren oder nicht (worktree-management/25).
+ */
+export type NewWorktreeResult = { path: string; branch: string; base: string; ticket?: TicketCopy } | NewWorktreeFailure
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
@@ -183,13 +187,23 @@ async function dropFreshBranch(environmentPath: string, branch: string, base: st
     await cli.forceDeleteBranch(environmentPath, branch)
 }
 
-/** Die Datei des Tickets in den Worktree, wenn sie im Hauptordner neu oder geändert und nicht committet ist (Q15). */
-async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
+/**
+ * Die Datei des Tickets in den Worktree, wenn sie im Hauptordner neu oder
+ * geändert und nicht committet ist (Q15); ob sie sich kopieren ließ, sonst
+ * nichts (worktree-management/25).
+ */
+async function copyTicket(
+  environmentPath: string,
+  worktree: string,
+  ticket: string,
+  sources: NewWorktreeSources
+): Promise<TicketCopy | undefined> {
   const status = await sources.cli.status(environmentPath)
-  if ('reason' in status || status.exitCode !== 0 || !ticketNeedsCopy(status.stdout, ticket)) return
+  if ('reason' in status || status.exitCode !== 0 || !ticketNeedsCopy(status.stdout, ticket)) return undefined
   const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket), worktree)
   // Der Worktree steht trotzdem; der Agent findet das Ticket dann im Stand des letzten Commits.
   if (copied !== 'copied') sources.log.error('worktrees.copy-ticket', new Error(`${copied}: ${ticket}`))
+  return { path: ticket, copied: copied === 'copied' }
 }
 
 /**
@@ -235,6 +249,9 @@ export async function createWorktree(
     return { reason: 'cancelled' }
   }
   remember()
-  if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
-  return { path: names.path, branch: names.branch, base: request.base }
+  const copied =
+    ticket !== undefined && purpose.kind === 'ticket'
+      ? await copyTicket(environmentPath, names.path, ticket, sources)
+      : undefined
+  return { path: names.path, branch: names.branch, base: request.base, ...(copied && { ticket: copied }) }
 }

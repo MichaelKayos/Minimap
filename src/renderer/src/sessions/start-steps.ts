@@ -5,7 +5,7 @@
  */
 import type { HostInfo } from '../../../shared/host'
 import type { SessionStatus } from '../../../shared/session'
-import type { StartPhase } from '../../../shared/session-progress'
+import type { CopyNote, StartPhase } from '../../../shared/session-progress'
 import type { SetupOrigin } from '../../../shared/git/worktree-setup'
 import { currentLocale, m } from '../composables/use-i18n'
 
@@ -63,6 +63,10 @@ export interface Build {
   cancelling?: true
   /** Bei `asking`: woher die Befehle kommen, als Beschriftung über ihnen (worktree-management/19). */
   setupOrigins?: SetupOrigin[]
+  /** Es gab nichts zu kopieren: „Nichts zu kopieren“ statt „Dateien kopiert“ (worktree-management/25). */
+  nothingToCopy?: true
+  /** Die Datei des Tickets ließ sich nicht kopieren (worktree-management/25); „Dateien kopieren“ endet übergangen. */
+  notCopied?: string
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
@@ -149,9 +153,7 @@ export function reach(base: Build, key: StepKey, now: number): Build {
   const index = current.steps.findIndex((step) => step.key === key)
   if (index < 0 || current.steps[index]!.state !== 'open') return base
   const steps = current.steps.map((step, at): Step => {
-    if (at < index) {
-      return isSettled(step) ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
-    }
+    if (at < index) return isSettled(step) ? step : settle(step, current, now)
     return at === index ? { key, state: 'running', startedAt: now } : step
   })
   // Die Vorbereitung darf dauern: Danach zählt der Rest des Aufbaus von vorn.
@@ -181,10 +183,30 @@ export function continueWith(start: Build, attach: Build | undefined, now: numbe
 /** Das Bild steht: alles fertig. */
 export function finish(current: Build, now: number): Build {
   if (current.failure !== undefined) return current
-  const steps = current.steps.map((step): Step =>
-    isSettled(step) ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
-  )
+  const steps = current.steps.map((step): Step => (isSettled(step) ? step : settle(step, current, now)))
   return { ...current, steps }
+}
+
+/**
+ * Ein Schritt ist fertig. „Dateien kopieren“ ohne die Datei des Tickets gilt
+ * als gescheitert und übergangen: Der Start ging weiter (worktree-management/25).
+ */
+function settle(step: Step, current: Pick<Build, 'notCopied'>, now: number): Step {
+  const state = step.key === 'copying' && current.notCopied !== undefined ? 'skipped' : 'done'
+  return { ...step, state, startedAt: step.startedAt ?? now, endedAt: now }
+}
+
+/**
+ * Was beim Kopieren herauskam (worktree-management/25), in beliebiger
+ * Reihenfolge zu den Schritten: Ist „Dateien kopieren“ schon fertig und fehlt
+ * die Datei des Tickets, gilt der Schritt nachträglich als übergangen.
+ */
+export function noteCopy(current: Build, note: CopyNote, now: number): Build {
+  if (note === 'nothing') return { ...current, nothingToCopy: true }
+  const steps = current.steps.map((step): Step =>
+    step.key === 'copying' && step.state === 'done' ? settle(step, note, step.endedAt ?? now) : step
+  )
+  return { ...current, steps, notCopied: note.notCopied }
 }
 
 /** Fertig, übergangen oder abgebrochen: Ein solcher Schritt ändert sich nicht mehr. */
@@ -283,7 +305,10 @@ export function isComplete(current: Build): boolean {
  * oder gescheitert. Wartet `claude` beim Zeichnen auf den Dienst oder weckt die
  * Session, sagt der laufende Schritt das.
  */
-export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'waking' | 'service'>): string {
+export function stepLabel(
+  step: Pick<Step, 'key' | 'state'>,
+  current: Pick<Build, 'waking' | 'service' | 'nothingToCopy' | 'notCopied'>
+): string {
   const steps = m().start.steps
   if (step.key === 'drawing' && step.state === 'running') {
     if (current.service) return steps.service
@@ -293,9 +318,19 @@ export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build
   if (step.state === 'declined') return steps.setupDeclined
   if (step.state === 'incomplete') return steps.worktreeIncomplete
   if (step.state === 'cancelled') return cancelledLabel(step.key)
+  const copied = copyLabel(step, current)
+  if (copied !== undefined) return copied
   const forms = steps[step.key]
   if (step.state === 'done') return forms.done
   return step.state === 'failed' || step.state === 'skipped' ? forms.failed : forms.running
+}
+
+/** „Dateien kopieren“, wenn nichts zu kopieren war oder die Datei des Tickets fehlt (worktree-management/25). */
+function copyLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'nothingToCopy' | 'notCopied'>) {
+  if (step.key !== 'copying') return undefined
+  if (step.state === 'skipped' && current.notCopied !== undefined)
+    return m().failures.newSession.copyFailed(current.notCopied)
+  return step.state === 'done' && current.nothingToCopy ? m().start.steps.copying.nothing : undefined
 }
 
 /** Ein abgebrochener Schritt (worktree-management/19); abbrechen lassen sich nur Anlegen, Kopieren, Vorbereiten. */
@@ -308,7 +343,10 @@ function cancelledLabel(key: StepKey): string {
  * Die Zeile eines Schritts, wie Liste, Kachel und Ansage sie zeigen: Ein
  * laufender endet auf „…“. Nur hier wird sie formatiert.
  */
-export function stepText(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'waking' | 'service'>): string {
+export function stepText(
+  step: Pick<Step, 'key' | 'state'>,
+  current: Pick<Build, 'waking' | 'service' | 'nothingToCopy' | 'notCopied'>
+): string {
   const label = stepLabel(step, current)
   return step.state === 'running' ? `${label} …` : label
 }

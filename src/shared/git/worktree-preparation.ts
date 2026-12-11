@@ -27,6 +27,15 @@ export type NewWorktreeFailure =
   | { reason: 'incomplete'; worktree: string; gitMessage?: string }
 
 /**
+ * Die Datei des Tickets (relativ zur Umgebung) musste in den neuen Worktree
+ * mit (Q15): ließ sie sich kopieren (worktree-management/25)?
+ */
+export interface TicketCopy {
+  path: string
+  copied: boolean
+}
+
+/**
  * Warum ein Befehl der Vorbereitung kein Ergebnis gab: `missing` die Shell
  * startete nicht, `timeout` Zeitlimit überschritten, `cancelled` abgebrochen,
  * `failed` lief nicht bis zum Ende. Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund.

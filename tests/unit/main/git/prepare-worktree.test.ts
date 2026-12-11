@@ -56,12 +56,16 @@ function files(tree: Record<string, string>, failing: string[] = []) {
 function report() {
   const phases: string[] = []
   let output = ''
+  let nothing = 0
   return {
     phases,
     output: () => output,
+    /** Wie oft „Nichts zu kopieren“ kam (worktree-management/25). */
+    nothing: () => nothing,
     value: {
       phase: (step: 'copying' | 'setup') => void phases.push(step),
       output: (text: string) => void (output += text),
+      nothing: () => void nothing++,
       env: { MINIMAP_WORKTREE: 'wt' }
     }
   }
@@ -137,6 +141,19 @@ describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-manageme
     )
     expect(result).toEqual({ ok: false, step: 'copy', files: ['.env.local'] })
     expect(setup.calls).toEqual([])
+  })
+  it('meldet „Nichts zu kopieren“ nur ohne Treffer, nicht bei Treffern oder einem Fehler (worktree-management/25)', async () => {
+    const run = async (tree: Record<string, string>, listIgnored = gitOutput('.env\0')) => {
+      const r = report()
+      const sources = { files: files(tree).source, setup: fakeSetupShell(), platform: 'posix' as const }
+      await prepareWorktree(MAIN, WT, { ...sources, cli: fakeGitCli({ listIgnored }), approvals: allowAll() }, r.value)
+      return r
+    }
+    const none = await run({})
+    expect([none.phases, none.nothing()]).toEqual([['copying'], 1])
+    expect((await run({ [`${MAIN}/.worktreeinclude`]: '*.log' })).nothing()).toBe(1)
+    expect((await run({ [`${MAIN}/.worktreeinclude`]: '.env', [`${MAIN}/.env`]: 'A' })).nothing()).toBe(0)
+    expect((await run({ [`${MAIN}/.worktreeinclude`]: '.env' }, gitOutput('', 1))).nothing()).toBe(0)
   })
 })
 

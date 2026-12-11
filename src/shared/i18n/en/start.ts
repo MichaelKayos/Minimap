@@ -33,7 +33,9 @@ export const start: StartMessages = {
     copying: {
       running: 'Copying files',
       done: 'Files copied',
-      failed: 'Could not copy the files'
+      failed: 'Could not copy the files',
+      // Nichts traf .worktreeinclude (worktree-management/25).
+      nothing: 'Nothing to copy'
     },
     setup: {
       running: 'Preparing worktree',

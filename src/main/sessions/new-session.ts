@@ -7,14 +7,15 @@ import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { Failed, failureOf } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
-import type { StartPhase } from '../../shared/session-progress'
+import type { CopyNote, StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
 import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
 import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import {
   preparationCancelled,
   type NewWorktreeFailure,
-  type PrepareResult
+  type PrepareResult,
+  type TicketCopy
 } from '../../shared/git/worktree-preparation'
 import type { SetupOrigin } from '../../shared/git/worktree-setup'
 import { gitFolder } from '../../shared/git/worktrees'
@@ -63,12 +64,16 @@ export interface NewSessionDependencies {
      * Anlegen zuletzt lasen. Ohne `await`: Der Start meldet ihn vor dem ersten.
      */
     locationFolderOf(environmentPath: string): string | undefined
-    /** `signal` bricht `worktree add` ab und entfernt den halben Worktree wieder (worktree-management/19). */
+    /**
+     * `signal` bricht `worktree add` ab und entfernt den halben Worktree wieder
+     * (worktree-management/19); `ticket`: ob die Datei des Tickets mitkam
+     * (worktree-management/25).
+     */
     create(
       environmentPath: string,
       request: Extract<WorktreeRequest, { kind: 'new' }>,
       signal?: AbortSignal
-    ): Promise<{ path: string; branch: string; base: string } | NewWorktreeFailure>
+    ): Promise<{ path: string; branch: string; base: string; ticket?: TicketCopy } | NewWorktreeFailure>
     /**
      * Bereitet einen Worktree vor (worktree-management/06): Dateien nach
      * `.worktreeinclude`, dann die Befehle, mit den Variablen des Worktrees
@@ -82,6 +87,8 @@ export interface NewSessionDependencies {
       report: {
         phase(step: 'copying' | 'setup'): void
         output(text: string): void
+        /** `.worktreeinclude` traf keine Datei (worktree-management/25). */
+        nothing?: (() => void) | undefined
         approved?: readonly string[] | undefined
         /** Bricht Kopieren und Befehle ab (worktree-management/19). */
         signal?: AbortSignal | undefined
@@ -201,6 +208,8 @@ interface StartNotes {
   origins?: SetupOrigin[] | undefined
   incomplete?: string | undefined
   gitMessage?: string | undefined
+  /** Die Datei des Tickets musste in den neuen Worktree mit (worktree-management/25); nicht im Ergebnis. */
+  ticket?: TicketCopy | undefined
 }
 
 /**
@@ -251,6 +260,7 @@ async function placeOf(
     throw new Failed('cli-failed', text.worktreeFailed(text.worktreeReasons[result.reason]))
   }
   notes.created = result.path
+  notes.ticket = result.ticket
   return result.path
 }
 
@@ -281,6 +291,8 @@ async function prepare(
     worktrees.prepare(environmentPath, place.path, place.worktree, {
       phase: report.progress,
       output: report.output,
+      // Nichts traf .worktreeinclude (worktree-management/25); die Datei des Tickets zählt hier nicht.
+      nothing: () => report.copyNote('nothing'),
       approved,
       ...(report.signal && { signal: report.signal })
     })
@@ -302,11 +314,18 @@ interface StartReport {
   progress: (phase: StartPhase) => void
   output: (text: string) => void
   signal?: AbortSignal | undefined
+  /** Was beim Kopieren herauskam (worktree-management/25). */
+  copyNote: (note: CopyNote) => void
 }
 
 /** Abgebrochen, während der Worktree schon stand: Er bleibt, nicht vorbereitet (worktree-management/19). */
 const cancelledPreparation = (): Failed =>
   new Failed('preparation-cancelled', messages().failures.newSession.preparationCancelled)
+
+/** Die Datei des Tickets fehlt im Worktree: Der Aufbau zeigt das, der Start geht weiter (worktree-management/25). */
+function reportTicket({ ticket }: StartNotes, report: StartReport): void {
+  if (ticket?.copied === false) report.copyNote({ notCopied: ticket.path })
+}
 
 /**
  * Wie `placeOf`, mit dem, was der Agent über den Worktree erfährt
@@ -322,6 +341,7 @@ async function placeWithWorktree(
 ): Promise<Place> {
   if (!worktree) return { path: environmentPath }
   const created = await placeOf(dependencies, environmentPath, worktree, report.progress, notes, report.signal)
+  reportTicket(notes, report)
   const path = gitFolder(created)
   // `worktree add` war fertig, bevor der Abbruch griff: Der Worktree bleibt, nicht vorbereitet.
   if (report.signal?.aborted && worktree.kind === 'new') {
@@ -401,6 +421,7 @@ function startFolders(
  * ihn, ebenso die Befehle der Vorbereitung, die auf Zustimmung warten (Q34).
  * `output` bekommt die Ausgabe der Vorbereitung (worktree-management/06).
  * `signal` bricht Anlegen, Kopieren und Vorbereiten ab (worktree-management/19).
+ * `copyNote` erfährt, was beim Kopieren herauskam (worktree-management/25).
  */
 export function startNewSession(
   dependencies: NewSessionDependencies,
@@ -411,7 +432,8 @@ export function startNewSession(
   viaTerminal?: RunInTerminal,
   worktree?: WorktreeRequest,
   output: (text: string) => void = () => {},
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  copyNote: (note: CopyNote) => void = () => {}
 ): Promise<StartSessionResult> {
   // Vor dem ersten `await`: Anhängen in der Umgebung und am Ort des Worktrees wartet ab jetzt.
   const done = dependencies.terminals.beginStart(
@@ -421,7 +443,8 @@ export function startNewSession(
     startFolders(dependencies.worktrees, environmentPath, worktree)
   )
   const notes: StartNotes = {}
-  const place = () => placeWithWorktree(dependencies, environmentPath, worktree, { progress, output, signal }, notes)
+  const report = { progress, output, signal, copyNote }
+  const place = () => placeWithWorktree(dependencies, environmentPath, worktree, report, notes)
   return start(dependencies, input, progress, viaTerminal, place).then(
     ({ sessionId, attachId }): StartSessionResult => {
       done({ id: sessionId, attachId })
