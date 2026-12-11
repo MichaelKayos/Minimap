@@ -17,6 +17,7 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test('speichert eine Diagnoseaufzeichnung mit Prozesswerten und Session-Zeitmessungen', async () => {
+    test.setTimeout(75_000)
     const directory = await recordDiagnostics()
     await openProject()
     await expect(sessionHeading(sessionTitles.review)).toBeVisible()

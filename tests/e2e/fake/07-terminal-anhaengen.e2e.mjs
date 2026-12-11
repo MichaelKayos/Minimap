@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { access, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
 import {
@@ -11,6 +11,7 @@ import {
   innerText,
   keys,
   releaseKey,
+  restartApp,
   test,
   waitUntil,
   e2eRoot
@@ -310,6 +311,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
+    test.setTimeout(90_000)
     const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
@@ -320,9 +322,11 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now()
     }
+    let traceSaved = false
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await withDialogs(async ({ message }) => {
+        const directory = await recordDiagnostics()
         await openProject()
         // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
         const fixture = join(e2eRoot, `eingabe-${running.id}`)
@@ -339,7 +343,6 @@ nordlicht(({ openProject }) => {
         await more.click()
         await expect(stop).toBeEnabled()
         await keys(Key.Escape)
-        const directory = await recordDiagnostics()
         // Die Rückfrage steht in der Oberfläche, nicht als Meldung des Systems.
         const question = find('dialog.stop-question')
         if (isWindows) {
@@ -360,7 +363,12 @@ nordlicht(({ openProject }) => {
         await expect(find('.operation-stack')).toContainText('Claude Code beendet die Session', innerText)
         await expect(find('.operation-stack')).toContainText('Session beendet', innerText)
         expect(await message.calls()).toEqual([])
-        const { events } = await saveDiagnostics(directory)
+        const { trace, events } = await saveDiagnostics(directory)
+        traceSaved = await access(join(trace, 'chromium.pftrace')).then(
+          () => true,
+          () => false
+        )
+        expect(events.at(-1)).toMatchObject({ kind: 'stop' })
         const operations = events
           .filter(({ operation }) => operation?.startsWith('sessions:stop.'))
           .map(({ operation }) => operation)
@@ -372,6 +380,11 @@ nordlicht(({ openProject }) => {
       })
     } finally {
       await writeFile(agentsFile, agents)
+    }
+    // Nach einem Teil-Export kann Chromium noch belegt sein. Der nächste Fall braucht eine freie Aufzeichnung.
+    if (!traceSaved) {
+      await restartApp()
+      await expect(find('h1=Startseite')).toBeVisible({ timeout: 20_000 })
     }
   })
 
