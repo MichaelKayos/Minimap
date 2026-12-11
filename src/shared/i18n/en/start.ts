@@ -53,6 +53,7 @@ export const start: StartMessages = {
     discardFailed: {
       unknown: 'Git no longer knows this worktree.',
       'not-incomplete': 'The worktree is not from this start. Nothing was removed.',
+      used: 'Something already ran in it. Nothing was removed.',
       ahead: 'The branch has its own commits. Nothing was removed.',
       git: 'Git did not answer. Nothing was removed.',
       'remove-refused': 'Git refused to remove it. The worktree stays.',

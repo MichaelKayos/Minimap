@@ -5,7 +5,10 @@
  * `git worktree remove --force` nutzen und danach den Branch mit `branch -D`
  * löschen, damit ein neues Anlegen denselben Namen bekommt. Nur, wenn frisch
  * alle drei Bedingungen gelten: in diesem Lauf von Minimap halb angelegt, als
- * eigener gemerkt, Branch ohne eigene Commits (`discardRefusal`).
+ * eigener gemerkt, Branch ohne eigene Commits (`discardRefusal`); dazu lief
+ * darin nie etwas: Startet dort eine Session oder Shell, vergisst Minimap ihn
+ * als halb angelegt (`forget`), und `used` fragt frisch nach allem, was ihn
+ * hält oder hielt, auch nach beendeten Sessions.
  */
 import { discardRefusal, type DiscardIncompleteReason } from '../../shared/git/incomplete-worktree'
 import { commitCountOf } from '../../shared/git/worktree-output'
@@ -47,7 +50,8 @@ export async function discardIncomplete(
   path: string,
   sources: CleanUpSources,
   memory: Pick<WorktreeMemory, 'isOwn' | 'recall' | 'markRemoved'>,
-  halfCreated: HalfCreated
+  halfCreated: HalfCreated,
+  used: (path: string) => Promise<boolean>
 ): Promise<DiscardResult> {
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
@@ -59,7 +63,8 @@ export async function discardIncomplete(
   const refusal = discardRefusal({
     halfCreated: halfCreated.has(environmentPath, entry.path),
     own,
-    ahead: counted ? commitCountOf(counted) : undefined
+    ahead: counted ? commitCountOf(counted) : undefined,
+    used: await used(entry.path)
   })
   // Ohne Branch oder Basis ist er nicht der, den Minimap eben anlegte.
   if (refusal || !branch || !base) return { ok: false, reason: refusal ?? 'not-incomplete' }

@@ -5,12 +5,19 @@ import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, listing } from './worktree-watch-fakes'
+import type { SessionId } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
 /** Entfernen mit dem Nachsehen danach: offene Shells zählen wie Sessions, beim halben Worktree nicht (worktree-management/17, 22). */
 const WORKTREE = '/repo.worktrees/session-7f3a'
 const BRANCH = 'minimap/session-7f3a'
 
-function setup(shellFolders: string[], answers: Parameters<typeof fakeGitCli>[0] = {}, remembered: object = {}) {
+function setup(
+  shellFolders: string[],
+  answers: Parameters<typeof fakeGitCli>[0] = {},
+  remembered: object = {},
+  sessions: { id: SessionId; worktree: string; location: 'nowhere' }[] = []
+) {
   const cli = fakeGitCli({
     listWorktrees: listing([{ path: WORKTREE, branch: BRANCH, locked: true }]),
     status: CLEAN,
@@ -30,7 +37,7 @@ function setup(shellFolders: string[], answers: Parameters<typeof fakeGitCli>[0]
   const changed = vi.fn()
   const sources = { cli, files: folders('/repo', WORKTREE), platform: 'posix' as const, log: { error: vi.fn() } }
   const activity = {
-    sessions: { environmentSessions: async () => [] },
+    sessions: { environmentSessions: async () => sessions },
     terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => shellFolders },
     end: vi.fn(async () => true)
   }
@@ -52,11 +59,39 @@ describe('createWorktreeRemoval', () => {
   })
 
   it('den halben Worktree verwirft es nur, wenn das Anlegen ihn eben als unvollständig meldete', async () => {
-    const { changed, removal } = setup([])
-    expect(await removal.discardIncomplete('/repo', WORKTREE)).toEqual({ ok: false, reason: 'not-incomplete' })
+    const { changed, activity, removal } = setup([])
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({
+      ok: false,
+      reason: 'not-incomplete'
+    })
     removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
-    expect(await removal.discardIncomplete('/repo', WORKTREE)).toEqual({ ok: true })
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({ ok: true })
     expect(changed).toHaveBeenCalledWith('/repo')
+  })
+
+  it('den halben Worktree verwirft es nicht mit --force, wenn eine Shell darin offen ist', async () => {
+    const { cli, activity, removal } = setup([WORKTREE])
+    removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'used' })
+    expect(cli.calls.some(({ command }) => command === 'forceRemoveWorktree')).toBe(false)
+  })
+
+  it('auch eine beendete Session darin hält ihn: Ihr Transkript nennt den Ordner', async () => {
+    const { cli, activity, removal } = setup([], {}, {}, [{ id: sid('alt'), worktree: WORKTREE, location: 'nowhere' }])
+    removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'used' })
+    expect(cli.calls.some(({ command }) => command === 'forceRemoveWorktree')).toBe(false)
+  })
+
+  it('startet eine Session oder Shell darin, ist er nicht mehr der halbe aus diesem Lauf', async () => {
+    const { cli, activity, removal } = setup([])
+    removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
+    removal.noteUsed('/repo', WORKTREE)
+    expect(await removal.discardIncomplete('/repo', WORKTREE, activity)).toEqual({
+      ok: false,
+      reason: 'not-incomplete'
+    })
+    expect(cli.calls.some(({ command }) => command === 'forceRemoveWorktree')).toBe(false)
   })
 
   it('„Branch löschen …“ löscht nur den Branch, den Aufräumen hier stehen ließ, und nur mit -d', async () => {

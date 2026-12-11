@@ -55,6 +55,26 @@ export function holdsIn(
   }
 }
 
+/**
+ * War oder ist im Worktree `path` etwas, dessen Arbeit `worktree remove --force`
+ * mitnähme (Q42)? Jede Session, die die Liste dort nennt, auch eine beendete,
+ * ein Start und jede offene Shell darin.
+ */
+export function usedIn(
+  environmentPath: string,
+  { sessions, terminals }: SessionActivity & ShellActivity,
+  platform: PathPlatform
+): (path: string) => Promise<boolean> {
+  return async (path) => {
+    const listed = await sessions.environmentSessions(environmentPath, { fresh: true })
+    return (
+      listed.some((session) => session.worktree !== undefined && sameFolder(session.worktree, path, platform)) ||
+      terminals.isStartingIn(path) ||
+      terminals.shellFolders().some((folder) => cwdMatches(path, folder, platform))
+    )
+  }
+}
+
 /** Was Aufräumen und Entfernen über das Halten wissen: frisch lesen, beenden und die bestätigten freien Sessions. */
 export interface WorktreeGuard {
   holds(path: string): Promise<WorktreeHolds>

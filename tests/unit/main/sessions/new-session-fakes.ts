@@ -66,6 +66,7 @@ const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwi
 export function noWorktrees(): NewSessionDependencies['worktrees'] {
   return {
     rootsOf: () => [],
+    noteUsed: vi.fn(),
     locationFolderOf: () => undefined,
     create: vi.fn(async () => ({ reason: 'unavailable' as const })),
     prepare: vi.fn(async () => ({ ok: true as const })),

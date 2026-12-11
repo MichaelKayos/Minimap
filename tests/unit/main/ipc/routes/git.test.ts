@@ -352,7 +352,11 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
   it('verwirft den halb angelegten Worktree nur in der Umgebung des Fensters (Q42)', async () => {
     page = pageWith(23)
     expect(await route().call(git.discardIncomplete, { path: '/repo.worktrees/a' }, page)).toEqual({ ok: true })
-    expect(worktrees.discardIncomplete).toHaveBeenLastCalledWith('/repo', '/repo.worktrees/a')
+    expect(worktrees.discardIncomplete).toHaveBeenLastCalledWith(
+      '/repo',
+      '/repo.worktrees/a',
+      expect.objectContaining({ sessions: expect.anything() })
+    )
     worktrees.discardIncomplete.mockClear()
     expect(await route(() => null).call(git.discardIncomplete, { path: '/repo.worktrees/a' }, page)).toEqual({
       ok: false,

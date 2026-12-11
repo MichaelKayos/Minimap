@@ -78,6 +78,7 @@ export interface RouteDependencies {
     | 'removeWorktree'
     | 'deleteKeptBranch'
     | 'discardIncomplete'
+    | 'noteUsed'
     | 'removeEntriesPreview'
     | 'removeEntries'
     | 'markPrepared'

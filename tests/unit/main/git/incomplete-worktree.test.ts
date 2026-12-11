@@ -33,6 +33,9 @@ function halfGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
   })
 }
 
+/** Nichts war je darin: keine Session, keine Shell, kein Start. */
+const unused = async () => false
+
 function half() {
   const known = createHalfCreated('posix')
   known.add('/repo', WORKTREE)
@@ -58,7 +61,7 @@ describe('discardIncomplete', () => {
     const cli = halfGit()
     const memory = memoryOf()
     const known = half()
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memory, known)).toEqual({ ok: true })
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memory, known, unused)).toEqual({ ok: true })
     expect(changes(cli)).toEqual(['unlockWorktree', 'forceRemoveWorktree', 'forceDeleteBranch'])
     expect(cli.calls.find(({ command }) => command === 'countCommits')?.args).toEqual(['/repo', 'main', BRANCH])
     expect(memory.removedOf('/repo')).toEqual([WORKTREE])
@@ -67,7 +70,9 @@ describe('discardIncomplete', () => {
 
   it('nicht in diesem Lauf halb angelegt: nichts, auch kein --force', async () => {
     const cli = halfGit()
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), createHalfCreated('posix'))).toEqual({
+    expect(
+      await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), createHalfCreated('posix'), unused)
+    ).toEqual({
       ok: false,
       reason: 'not-incomplete'
     })
@@ -76,16 +81,27 @@ describe('discardIncomplete', () => {
 
   it('nicht als eigener gemerkt (keine Basis): nichts', async () => {
     const cli = halfGit()
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf({}), half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf({}), half(), unused)).toEqual({
       ok: false,
       reason: 'not-incomplete'
     })
     expect(changes(cli)).toEqual([])
   })
 
+  it('eine Session oder Shell war darin: nichts, auch kein --force; gefragt nach dem Ordner, wie Git ihn nennt', async () => {
+    const cli = halfGit()
+    const used = vi.fn(async () => true)
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half(), used)).toEqual({
+      ok: false,
+      reason: 'used'
+    })
+    expect(used).toHaveBeenCalledWith(WORKTREE)
+    expect(changes(cli)).toEqual([])
+  })
+
   it('der Branch hat eigene Commits: nichts', async () => {
     const cli = halfGit({ countCommits: gitOutput('1\n') })
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half(), unused)).toEqual({
       ok: false,
       reason: 'ahead'
     })
@@ -94,7 +110,7 @@ describe('discardIncomplete', () => {
 
   it('Git nennt keine Zahl: nichts', async () => {
     const cli = halfGit({ countCommits: gitOutput('', 128) })
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half(), unused)).toEqual({
       ok: false,
       reason: 'git'
     })
@@ -103,7 +119,7 @@ describe('discardIncomplete', () => {
 
   it('Git kennt ihn nicht mehr: unknown', async () => {
     const cli = halfGit({ listWorktrees: listing([]) })
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half(), unused)).toEqual({
       ok: false,
       reason: 'unknown'
     })
@@ -111,7 +127,7 @@ describe('discardIncomplete', () => {
 
   it("verweigert Git auch mit --force, sperrt es wieder und nennt Git's Zeile", async () => {
     const cli = halfGit({ forceRemoveWorktree: { stdout: '', stderr: 'fatal: nein\n', exitCode: 128 } })
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memoryOf(), half(), unused)).toEqual({
       ok: false,
       reason: 'remove-refused',
       gitMessage: 'fatal: nein'
@@ -122,7 +138,7 @@ describe('discardIncomplete', () => {
   it('bleibt der Branch, ist der Ordner trotzdem weg: branch-kept', async () => {
     const cli = halfGit({ forceDeleteBranch: gitOutput('', 1) })
     const memory = memoryOf()
-    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memory, half())).toEqual({
+    expect(await discardIncomplete('/repo', WORKTREE, sourcesOf(cli), memory, half(), unused)).toEqual({
       ok: false,
       reason: 'branch-kept'
     })

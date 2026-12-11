@@ -12,7 +12,7 @@ import type { DeleteBranchReason } from '../../shared/git/worktree-cleanup'
 import type { NewWorktreeResult } from './new-worktree'
 import { createHalfCreated, discardIncomplete } from './incomplete-worktree'
 import { cleanUpWorktree, type CleanUpSources } from './worktree-cleanup'
-import { guardOf, type WorktreeActivity } from './worktree-holds'
+import { guardOf, usedIn, type WorktreeActivity } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 import { removeWorktree } from './worktree-remove'
 
@@ -27,9 +27,12 @@ export function createWorktreeRemoval(
   /** Je Umgebung die Branches, die Aufräumen in diesem Lauf stehen ließ: Nur sie löscht „Branch löschen …“. */
   const kept = new Map<string, Set<string>>()
 
-  /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42); darin läuft noch nichts. */
-  async function discardHalf(environmentPath: string, path: string) {
-    const result = await discardIncomplete(environmentPath, path, sources, memory, halfCreated)
+  /**
+   * Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42),
+   * nur wenn darin nie etwas lief (`used`).
+   */
+  async function discardHalf(environmentPath: string, path: string, used: (path: string) => Promise<boolean>) {
+    const result = await discardIncomplete(environmentPath, path, sources, memory, halfCreated, used)
     if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
     return result
   }
@@ -83,7 +86,16 @@ export function createWorktreeRemoval(
       const gitMessage = gitMessageOf(deleted)
       return gitMessage === undefined ? { ok: false, reason: 'refused' } : { ok: false, reason: 'refused', gitMessage }
     },
-    discardIncomplete: discardHalf,
+    /** „Entfernen“ im Schritt „Worktree unvollständig“; `activity` sagt, was darin lief oder läuft. */
+    discardIncomplete: (environmentPath: string, path: string, activity: Omit<WorktreeActivity, 'end'>) =>
+      discardHalf(environmentPath, path, usedIn(environmentPath, activity, sources.platform)),
+    /**
+     * Eine Session oder Shell startet im Worktree `path`: Er ist nicht mehr der
+     * halbe aus diesem Lauf, `--force` nähme sonst ihre Arbeit mit (Q42).
+     */
+    noteUsed(environmentPath: string, path: string): void {
+      halfCreated.forget(environmentPath, path)
+    },
     /**
      * Nach abgebrochenem Anlegen (worktree-management/19): Ein halber Worktree
      * geht gleich wieder, wie mit „Entfernen“ (Q42); bleibt nur der Branch,
@@ -91,7 +103,8 @@ export function createWorktreeRemoval(
      */
     async discardCancelled(environmentPath: string, created: NewWorktreeResult): Promise<NewWorktreeResult> {
       if (!('reason' in created) || created.reason !== 'incomplete') return created
-      const discarded = await discardHalf(environmentPath, created.worktree)
+      // Noch im selben Start: Jede andere Session oder Shell darin hätte ihn mit `noteUsed` vergessen lassen.
+      const discarded = await discardHalf(environmentPath, created.worktree, async () => false)
       return discarded.ok || discarded.reason === 'branch-kept' ? { reason: 'cancelled' } : created
     },
     /** Merkt einen in diesem Lauf halb angelegten Worktree; nur ihn darf `discardIncomplete` verwerfen. */

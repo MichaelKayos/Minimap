@@ -58,6 +58,8 @@ export interface NewSessionDependencies {
    */
   worktrees: {
     rootsOf(environmentPath: string): readonly string[]
+    /** Eine Session startet im vorhandenen Worktree: Er ist nicht mehr der halbe aus diesem Lauf (Q42). */
+    noteUsed(environmentPath: string, path: string): void
     /**
      * Der Ordner, in dem neue Worktrees der Umgebung entstehen, nach dem Ort aus
      * „Workflow konfigurieren“ (worktree-management/05), wie ihn Dialog und
@@ -241,6 +243,7 @@ async function placeOf(
     const pathPlatform = pathPlatformFor(platform.id)
     if (!known.some((root) => sameFolder(root, worktree.path, pathPlatform)))
       throw new Failed('gone', text.notAWorktree)
+    worktrees.noteUsed(environmentPath, worktree.path)
     return worktree.path
   }
   progress('worktree')

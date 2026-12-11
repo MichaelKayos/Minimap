@@ -113,6 +113,7 @@ function world() {
           terminals,
           worktrees: {
             rootsOf: () => [],
+            noteUsed: () => {},
             locationFolderOf: () => undefined,
             create: async () => ({ reason: 'unavailable' }),
             prepare: async () => ({ ok: true }),

@@ -32,7 +32,7 @@ interface ShellDependencies {
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
   /** Die Worktrees der Umgebung, wie Git sie nennt („Im Terminal öffnen“, worktree-management/22). */
-  worktrees: Pick<Worktrees, 'rootsOf'>
+  worktrees: Pick<Worktrees, 'rootsOf' | 'noteUsed'>
   /** Wie das System Pfade vergleicht: Derselbe Worktree in anderer Schreibweise ist derselbe. */
   pathPlatform: PathPlatform
 }
@@ -95,6 +95,8 @@ export function routeShell(
       const cwd = known ? environment.path : await requestedFolder(environment.path, folder, worktree)
       if (!scope.alive || sender.isDestroyed()) return { ok: false, reason: 'no-environment' }
       if (!cwd) return { ok: false, reason: 'no-folder' }
+      // Eine Shell im Worktree: Er ist nicht mehr der halbe aus diesem Lauf, `--force` nähme ihre Arbeit mit (Q42).
+      if (worktree !== undefined && !known) worktreeParts.worktrees.noteUsed(environment.path, cwd)
       const running = terminals.openShell(sender, shellId, size, { command: platform.shellTerminal(), cwd })
       return { ok: true, ...running }
     },

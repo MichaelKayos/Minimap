@@ -89,7 +89,8 @@ export interface GitCli {
   /**
    * `git worktree remove --force -- <path>` (worktree-management/17, Q42): nur
    * für einen Worktree, den Minimap in diesem Lauf selbst halb angelegt hat und
-   * dessen Branch keine eigenen Commits hat (`discardIncomplete`). Sonst nie.
+   * dessen Branch keine eigenen Commits hat und in dem nie eine Session oder
+   * Shell lief (`discardIncomplete`). Sonst nie.
    */
   forceRemoveWorktree(repo: string, path: string): Promise<GitRun>
   /** `git branch -d -- <branch>`: Git löscht nur einen zusammengeführten Branch. */

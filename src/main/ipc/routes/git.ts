@@ -125,7 +125,9 @@ export function routeGit(
     },
     discardIncomplete: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
-      return environment ? worktrees.discardIncomplete(environment.path, path) : { ok: false, reason: 'unknown' }
+      return environment
+        ? worktrees.discardIncomplete(environment.path, path, activity)
+        : { ok: false, reason: 'unknown' }
     },
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)

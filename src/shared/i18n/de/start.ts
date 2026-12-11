@@ -57,6 +57,7 @@ export const start = {
     discardFailed: {
       unknown: 'Git kennt diesen Worktree nicht mehr.',
       'not-incomplete': 'Der Worktree stammt nicht aus diesem Start. Nichts wurde entfernt.',
+      used: 'Darin lief schon etwas. Nichts wurde entfernt.',
       ahead: 'Der Branch hat eigene Commits. Nichts wurde entfernt.',
       git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
       'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',

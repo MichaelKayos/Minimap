@@ -1,9 +1,11 @@
 {
   "refusal": [
-    { "name": "halb, eigen, ohne Commits: darf weg", "facts": { "halfCreated": true, "own": true, "ahead": 0 }, "reason": null },
-    { "name": "nicht in diesem Lauf halb angelegt", "facts": { "halfCreated": false, "own": true, "ahead": 0 }, "reason": "not-incomplete" },
-    { "name": "nicht als eigener gemerkt", "facts": { "halfCreated": true, "own": false, "ahead": 0 }, "reason": "not-incomplete" },
-    { "name": "eigene Commits", "facts": { "halfCreated": true, "own": true, "ahead": 1 }, "reason": "ahead" },
-    { "name": "Zahl unlesbar", "facts": { "halfCreated": true, "own": true }, "reason": "git" }
+    { "name": "halb, eigen, ohne Commits: darf weg", "facts": { "halfCreated": true, "own": true, "ahead": 0, "used": false }, "reason": null },
+    { "name": "nicht in diesem Lauf halb angelegt", "facts": { "halfCreated": false, "own": true, "ahead": 0, "used": false }, "reason": "not-incomplete" },
+    { "name": "nicht als eigener gemerkt", "facts": { "halfCreated": true, "own": false, "ahead": 0, "used": false }, "reason": "not-incomplete" },
+    { "name": "eigene Commits", "facts": { "halfCreated": true, "own": true, "ahead": 1, "used": false }, "reason": "ahead" },
+    { "name": "Zahl unlesbar", "facts": { "halfCreated": true, "own": true, "used": false }, "reason": "git" },
+    { "name": "eine Session oder Shell war darin, auch beendet: nie mit --force", "facts": { "halfCreated": true, "own": true, "ahead": 0, "used": true }, "reason": "used" },
+    { "name": "benutzt und nicht aus diesem Lauf", "facts": { "halfCreated": false, "own": true, "ahead": 0, "used": true }, "reason": "not-incomplete" }
   ]
 }

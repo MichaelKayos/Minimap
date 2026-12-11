@@ -141,16 +141,12 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const path = await worktreeFolder()
     const create = vi.fn()
     const viaTerminal = vi.fn(started)
+    const dependencies = withWorktrees(create, [path])
     try {
-      const result = await startNewSession(
-        withWorktrees(create, [path]),
-        folder,
-        { folder: '' },
-        owner,
-        () => {},
-        viaTerminal,
-        { kind: 'existing', path }
-      )
+      const result = await startNewSession(dependencies, folder, { folder: '' }, owner, () => {}, viaTerminal, {
+        kind: 'existing',
+        path
+      })
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).toHaveBeenCalledWith(
         ['--bg'],
@@ -159,6 +155,8 @@ describe('Start im Worktree (worktree-management/04)', () => {
         expect.objectContaining({ MINIMAP_WORKTREE: basename(path) })
       )
       expect(create).not.toHaveBeenCalled()
+      // Ab jetzt nie mehr der halbe Worktree aus diesem Lauf (Q42): `--force` nähme die Arbeit der Session mit.
+      expect(dependencies.worktrees.noteUsed).toHaveBeenCalledWith(folder, path)
     } finally {
       releaseNewSessionsOf(owner)
       await rm(path, { recursive: true, force: true })

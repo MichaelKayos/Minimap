@@ -38,6 +38,7 @@ const files = {
 }
 
 /** Die Worktrees der Umgebung, wie Git sie nennt: einer neben dem Ordner, einer darin. */
+const noteUsed = vi.fn()
 const rootsOf = vi.fn((environmentPath: string): readonly string[] =>
   environmentPath === 'D:\\nordlicht'
     ? ['D:\\nordlicht.worktrees\\board-12', 'D:\\nordlicht\\.claude\\worktrees\\a']
@@ -68,7 +69,7 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
       registry: { environmentOf },
       files,
       scopeOf: scopes.scopeOf,
-      worktrees: { rootsOf },
+      worktrees: { rootsOf, noteUsed },
       pathPlatform: 'win32'
     })
   )
@@ -147,6 +148,8 @@ describe('„Im Terminal öffnen“: ein Worktree der Umgebung (worktree-managem
       cwd: 'D:\\nordlicht.worktrees\\board-12'
     })
     expect(rootsOf).toHaveBeenCalledWith('D:\\nordlicht')
+    // Ab jetzt nie mehr der halbe Worktree aus diesem Lauf (Q42).
+    expect(noteUsed).toHaveBeenCalledWith('D:\\nordlicht', 'D:\\nordlicht.worktrees\\board-12')
   })
 
   it('erkennt denselben Ordner in anderer Schreibweise und startet in der Schreibweise von Git', async () => {
