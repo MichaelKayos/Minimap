@@ -5,6 +5,7 @@ import {
   Key,
   expect,
   find,
+  findAll,
   holdKey,
   inPage,
   innerText,
@@ -167,7 +168,7 @@ nordlicht(({ openProject }) => {
 
   // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
   ;(isWindows ? test : test.skip)(
-    'verbindet nach einem Absturz des Helfers alle Terminals von selbst neu',
+    'versucht nach einem Absturz des Helfers erneut anzuhängen und bleibt ohne Exit-Nachweis belegt (terminal/70)',
     async () => {
       const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
@@ -180,15 +181,18 @@ nordlicht(({ openProject }) => {
         startedAt: Date.now()
       }))
       const fixtures = running.map(({ id }) => join(e2eRoot, `eingabe-${id}`))
-      const allStarted = () =>
+      const spawnMarkers = () =>
         Promise.all(
           fixtures.map((file) =>
             readFile(file).then(
               () => true,
-              () => false
+              (error) => {
+                if (error.code !== 'ENOENT') throw error
+                return false
+              }
             )
           )
-        ).then((found) => found.every(Boolean))
+        )
       const allShown = () =>
         inPage(() => {
           const tiles = [...document.querySelectorAll('article.has-live')]
@@ -202,45 +206,58 @@ nordlicht(({ openProject }) => {
       try {
         await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
         await openProject()
-        await waitUntil(allStarted)
+        await waitUntil(async () => (await spawnMarkers()).every(Boolean))
         await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
         await Promise.all(fixtures.map((file) => rm(file)))
         // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
-        await inPage(() => {
+        const notice = 'Verbindung zu den Terminals war kurz weg'
+        await inPage((notice) => {
           window.minimapNotices = 0
           let shown = false
-          window.minimapNoticeSampler = setInterval(() => {
-            const now = !!document.querySelector('.operation-stack .window-notice')
+          const observer = new MutationObserver(() => {
+            const now = !!document.querySelector('.operation-stack .window-notice')?.textContent?.includes(notice)
             if (now && !shown) window.minimapNotices += 1
             shown = now
-          }, 50)
-        })
+          })
+          observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+          window.addEventListener('minimap-test-stop-notices', () => observer.disconnect(), { once: true })
+        }, notice)
         const killed = await host.process.kill('Minimap ConPTY')
         expect(killed).toBe(true)
-        await expect(find('.operation-stack .window-notice')).toContainText(
-          'Verbindung zu den Terminals war kurz weg',
-          innerText
+        await expect(find('.operation-stack .window-notice')).toContainText(notice, innerText)
+        // Die Schaltflächen erscheinen erst, wenn die automatischen Versuche fehlgeschlagen sind.
+        await expect(findAll('article.has-live .surface.failed button')).toHaveText(
+          running.map(() => 'Erneut versuchen'),
+          { ...innerText, timeout: 30_000 }
         )
-        // Ohne Klick hängen alle drei neu an.
-        await waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
-        await waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
-          const state = await inPage(() =>
-            [...document.querySelectorAll('article.tile.session')].map(
-              (tile) =>
-                `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`
-            )
-          )
-          throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
-        })
-        await expect(find('button=Erneut versuchen')).not.toBeAttached()
-        const notices = await inPage(() => {
-          clearInterval(window.minimapNoticeSampler)
-          return window.minimapNotices
-        })
-        expect(notices).toBe(1)
+        expect(await spawnMarkers()).toEqual(running.map(() => false))
+
+        // Ein neuer ausdrücklicher Versuch liefert erneut das bestehende Busy-Ergebnis.
+        const retried = await inPage(
+          (ids) =>
+            Promise.all(
+              ids.map((sessionId) =>
+                window.minimap.terminal.attach({
+                  sessionId,
+                  size: { cols: 80, rows: 24 },
+                  connection: crypto.randomUUID()
+                })
+              )
+            ),
+          running.map(({ sessionId }) => sessionId)
+        )
+        expect(retried).toEqual(
+          running.map(() => ({
+            ok: false,
+            failure: { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' }
+          }))
+        )
+        expect(await spawnMarkers()).toEqual(running.map(() => false))
+        expect(await inPage(() => window.minimapNotices)).toBe(1)
         await find('.operation-stack .window-notice button').click()
         await expect(find('.operation-stack .window-notice')).not.toBeAttached()
       } finally {
+        await inPage(() => window.dispatchEvent(new Event('minimap-test-stop-notices'))).catch(() => {})
         await writeFile(agentsFile, agents)
       }
     }
