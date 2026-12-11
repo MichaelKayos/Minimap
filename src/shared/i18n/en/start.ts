@@ -34,7 +34,7 @@ export const start: StartMessages = {
       running: 'Copying files',
       done: 'Files copied',
       failed: 'Could not copy the files',
-      // Nichts traf .worktreeinclude, das Ticket musste nicht mit (worktree-management/25).
+      // Nichts traf .worktreeinclude (worktree-management/25).
       nothing: 'Nothing to copy'
     },
     setup: {

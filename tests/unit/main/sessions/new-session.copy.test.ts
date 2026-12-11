@@ -63,8 +63,13 @@ describe('Start im neuen Worktree: was kopiert wurde (worktree-management/25)', 
     expect(notes).toEqual(['nothing'])
   })
 
-  it('wurde die Ticket-Datei kopiert, ist es nicht „Nichts zu kopieren“', async () => {
+  it('„Nichts zu kopieren“ spricht nur für .worktreeinclude, auch wenn die Ticket-Datei mitkam', async () => {
     const { notes } = await startWith({ ticket: { path: ticket, copied: true } }, nothingToCopy)
-    expect(notes).toEqual([])
+    expect(notes).toEqual(['nothing'])
+  })
+
+  it('beides: die nicht kopierte Ticket-Datei zuerst, dann „Nichts zu kopieren“', async () => {
+    const { notes } = await startWith({ ticket: { path: ticket, copied: false } }, nothingToCopy)
+    expect(notes).toEqual([{ notCopied: ticket }, 'nothing'])
   })
 })

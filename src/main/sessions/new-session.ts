@@ -291,10 +291,8 @@ async function prepare(
     worktrees.prepare(environmentPath, place.path, place.worktree, {
       phase: report.progress,
       output: report.output,
-      // Kam die Datei des Tickets mit, gab es etwas zu kopieren (worktree-management/25).
-      nothing: () => {
-        if (!notes.ticket) report.copyNote('nothing')
-      },
+      // Nichts traf .worktreeinclude (worktree-management/25); die Datei des Tickets zählt hier nicht.
+      nothing: () => report.copyNote('nothing'),
       approved,
       ...(report.signal && { signal: report.signal })
     })

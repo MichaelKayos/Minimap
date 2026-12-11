@@ -8,8 +8,7 @@ import type { SessionId } from './brands'
 export type StartPhase = 'worktree' | 'copying' | 'setup' | 'preparing' | 'launching' | 'discovering'
 /**
  * Was beim Kopieren in einen neuen Worktree herauskam (worktree-management/25):
- * `nothing` – `.worktreeinclude` traf keine Datei und das Ticket musste nicht
- * mit; `notCopied` – die Datei des Tickets (relativ zur Umgebung) ließ sich
+ * `nothing` – `.worktreeinclude` traf keine Datei; `notCopied` – die Datei des Tickets (relativ zur Umgebung) ließ sich
  * nicht kopieren, der Start geht trotzdem weiter.
  */
 export type CopyNote = 'nothing' | { notCopied: string }
