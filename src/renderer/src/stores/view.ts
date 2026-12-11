@@ -29,6 +29,7 @@ import {
   retainedLayoutOf,
   terminalOf,
   viaOf,
+  workspaceFrame,
   type Frame,
   type NavigationStep,
   type Step
@@ -56,11 +57,22 @@ export interface ViewChange {
   before: View
   after: View
   left: readonly Content[]
+  workspaceHistory?: { mode: 'record' | 'reset'; before: View }
+}
+
+function exactRestore(step: Step): boolean {
+  return step.type === 'restore' && step.view.kind === 'open' && !!step.view.restoreShares
+}
+
+interface WorkspaceSwitch {
+  history?: 'record' | 'reset'
+  valid?: () => boolean
+  onCommit?: () => void
 }
 
 /**
  * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.
- * Alles andere liest sie hier ab. Ändern geht nur über `navigate` (technik/178):
+ * Alles andere liest sie hier ab. `navigate` und `switchWorkspace` planen eine Änderung:
  * erst rechnet der Reducer (`advance` in `main-view.ts`), dann fragen die
  * Wächter, falls ein Feld mit Ungespeichertem geht, dann steht der neue Stand,
  * und zuletzt hören Eintritt und Austritt davon (`onNavigated`). Eine offene
@@ -118,18 +130,19 @@ export const useViewStore = defineStore('view', () => {
   })
 
   /** Setzt den neuen Stand, an der einen Stelle; hat sich die Anordnung oder Ansicht geändert, hören die Zuhörer davon. */
-  function commit(after: Frame): void {
+  function commit(after: Frame, workspaceHistory?: ViewChange['workspaceHistory']): void {
     const before = frameNow()
     view.value = after.view
     parked.value = after.parked
     maximized.value = after.maximized
     paneCount = after.paneCount
-    if (after.view === before.view && after.parked === before.parked) return
+    if (!workspaceHistory && after.view === before.view && after.parked === before.parked) return
     dropStaleJumps()
     const change = {
       before: before.view,
       after: after.view,
-      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after))
+      left: leftContents(retainedLayoutOf(before), retainedLayoutOf(after)),
+      ...(workspaceHistory && { workspaceHistory })
     }
     for (const listener of [...listeners]) listener(change)
   }
@@ -145,19 +158,82 @@ export const useViewStore = defineStore('view', () => {
    * `ask: false` für Wege, die von selbst geschehen (gelöschte Datei, beendete
    * Session, `/clear`): Sie fragen nicht.
    */
-  function navigate(steps: NavigationStep | readonly NavigationStep[], how: { ask?: boolean } = {}): Promise<boolean> {
+  function navigate(
+    steps: NavigationStep | readonly NavigationStep[],
+    how: { ask?: boolean; valid?: () => boolean } = {}
+  ): Promise<boolean> {
+    if (how.valid?.() === false) return Promise.resolve(false)
     const list: readonly Step[] = Array.isArray(steps) ? steps : [steps as NavigationStep]
-    const planned = run(list)
-    const leaving = leavingOf(retainedLayoutOf(frameNow()), retainedLayoutOf(planned))
+    const before = frameNow()
+    const planned = list.reduce(advance, before)
+    if (how.ask !== false && list.some(exactRestore)) {
+      return confirmWorkspace(
+        before,
+        planned,
+        () => {
+          commit(planned)
+          restorations.value += 1
+        },
+        how.valid
+      )
+    }
+    const leaving = leavingOf(retainedLayoutOf(before), retainedLayoutOf(planned))
     if (how.ask === false || !guards.hasUnsaved(leaving)) {
       commit(planned)
       if (list.some(({ type }) => type === 'restore')) restorations.value += 1
       return Promise.resolve(true)
     }
     return guards.confirm(leaving).then((allowed) => {
-      if (allowed) return navigate(list as readonly NavigationStep[], { ask: false })
+      if (allowed) return navigate(list as readonly NavigationStep[], { ...how, ask: false })
       return false
     })
+  }
+
+  /** Wechselt den Workspace erst, wenn derselbe Plan noch gilt und alle Abgänge bestätigt sind. */
+  async function switchWorkspace(target: Layout | undefined, options: WorkspaceSwitch = {}): Promise<boolean> {
+    const before = frameNow()
+    if (before.view.kind === 'starting') return false
+    const after = workspaceFrame(before, target)
+    const previous = arrangementOf(before)
+    const historyBefore =
+      previous && before.view.kind !== 'open' ? { kind: 'open' as const, layout: previous } : before.view
+    return confirmWorkspace(
+      before,
+      after,
+      () => {
+        options.onCommit?.()
+        commit(after, { mode: options.history ?? 'record', before: historyBefore })
+        restorations.value += 1
+      },
+      options.valid
+    )
+  }
+
+  async function confirmWorkspace(
+    before: Frame,
+    after: Frame,
+    accept: () => void,
+    valid?: () => boolean
+  ): Promise<boolean> {
+    const current = (): boolean =>
+      before.view === view.value &&
+      before.parked === parked.value &&
+      before.maximized === maximized.value &&
+      before.paneCount === paneCount &&
+      (valid?.() ?? true)
+    const leaving = leavingOf(retainedLayoutOf(before), retainedLayoutOf(after))
+    if (!current()) return false
+    if (guards.hasUnsaved(leaving)) {
+      const decisions = await guards.prepare(leaving, current)
+      if (!decisions) return false
+      for (const decision of decisions) {
+        if (!current() || (decision.save && !(await decision.save()))) return false
+      }
+      if (!current()) return false
+      for (const decision of decisions) decision.finish?.()
+    }
+    accept()
+    return true
   }
 
   /** Meldet einen Zuhörer an, der nach jedem Wechsel läuft; zurück kommt die Abmeldung. */
@@ -445,9 +521,10 @@ export const useViewStore = defineStore('view', () => {
   }
 
   return {
-    /** Nur zum Lesen: Ändern geht über `navigate`. */
+    /** Nur zum Lesen: Ändern geht über `navigate` oder `switchWorkspace`. */
     view: computed(() => view.value),
     navigate,
+    switchWorkspace,
     onNavigated,
     /** Nur zum Lesen: Ändern geht über `navigate`. */
     restorations: computed(() => restorations.value),

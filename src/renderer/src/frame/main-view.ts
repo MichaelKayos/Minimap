@@ -365,11 +365,23 @@ function restore(frame: Frame, target: View): Frame {
     return content ? openDetail(plain, content, target.via) : frame
   }
   if (target.kind !== 'open') return settle({ ...plain, parked: arrangementOf(frame) }, target)
-  const before = arrangementOf(frame)
+  const before = target.restoreShares ? retainedLayoutOf(frame) : arrangementOf(frame)
   let count = frame.paneCount
   const adopted = layouts.adoptIds(target.layout, before, () => paneIdOf(++count))
-  const layout = before ? layouts.withSharesOf(adopted, before) : adopted
-  return settle({ ...plain, paneCount: count }, { ...target, layout })
+  const layout = before && !target.restoreShares ? layouts.withSharesOf(adopted, before) : adopted
+  const { restoreShares: _history, ...view } = target
+  return settle({ ...plain, paneCount: count }, { ...view, layout })
+}
+
+/** Der Workspace übernimmt Zielanteile und Laufzeit-IDs, auch wenn gerade ein Detail sichtbar ist. */
+export function workspaceFrame(frame: Frame, target: Layout | undefined): Frame {
+  let count = frame.paneCount
+  const fresh = (): PaneId => paneIdOf(++count)
+  const layout = target ? layouts.adoptIds(target, retainedLayoutOf(frame), fresh) : layouts.single(fresh())
+  return settle(
+    { ...frame, paneCount: count, maximized: undefined },
+    withVia({ kind: 'open', layout }, viaOf(frame.view))
+  )
 }
 
 /**

@@ -47,6 +47,8 @@ export type LayoutNode = Pane | Split
 export interface Layout {
   root: LayoutNode
   active: PaneId
+  /** Die Anzahl der Plätze ändert sich nur durch bewusstes Schließen. */
+  fixed?: true
 }
 
 /** Eine Seite eines Feldes: Dort entsteht beim Teilen das neue Feld, dorthin sucht `neighbour`. */
@@ -192,7 +194,7 @@ function insert(node: LayoutNode, target: PaneId, edge: Edge, added: Pane): Layo
  */
 export function split(layout: Layout, target: PaneId, edge: Edge, id: PaneId, content?: Content): Layout {
   if (!paneById(layout, target) || paneById(layout, id)) return layout
-  return { root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
+  return { ...layout, root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
 }
 
 /**
@@ -221,7 +223,7 @@ export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Con
     }
   }
   const children = comesFirst(edge) ? [added, root] : [root, added]
-  return { root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
+  return { ...layout, root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
 }
 
 /** Welchen Anteil ein neues Feld am äußeren Rand `edge` bekäme, in Prozent (für die Vorschau). */
@@ -283,7 +285,7 @@ export function close(layout: Layout, id: PaneId): Layout | undefined {
   const root = remove(layout.root, id)
   if (!root) return undefined
   const active = layout.active === id ? order[at > 0 ? at - 1 : 1]!.id : layout.active
-  return { root, active }
+  return { ...layout, root, active }
 }
 
 /** Die Gestalt mit den IDs der Felder, ohne Anteile und Inhalte: ob eine Anordnung dieselben Felder an denselben Stellen hat. */
@@ -478,7 +480,7 @@ function sketch(node: LayoutNode): unknown {
  */
 export function layoutKey(layout: Layout): string {
   const active = panes(layout).findIndex((pane) => pane.id === layout.active)
-  return JSON.stringify({ tree: sketch(layout.root), active })
+  return JSON.stringify({ tree: sketch(layout.root), active, fixed: layout.fixed })
 }
 
 /**
@@ -486,7 +488,7 @@ export function layoutKey(layout: Layout): string {
  * gleich, welches Feld aktiv ist (Einträge im Verlauf, app-rahmen/44).
  */
 export function structureKey(layout: Layout): string {
-  return JSON.stringify(sketch(layout.root))
+  return JSON.stringify({ tree: sketch(layout.root), fixed: layout.fixed })
 }
 
 /** Dasselbe in einem Feld: dieselbe Datei, Shell oder Session, diese als Terminal oder Leseansicht. */
@@ -511,9 +513,11 @@ export function adoptIds(layout: Layout, current: Layout | undefined, fresh: () 
     const id = same ? same.id : fresh()
     const locked = same ? same.locked : pane.locked
     if (pane.id === layout.active) active = id
-    return id === pane.id && locked === pane.locked ? pane : paneOf(id, content, locked)
+    if (id === pane.id && locked === pane.locked) return pane
+    const { locked: _previous, ...rest } = pane
+    return { ...rest, id, ...(locked && { locked }) }
   })
-  return { root, active }
+  return { ...layout, root, active }
 }
 
 /**
