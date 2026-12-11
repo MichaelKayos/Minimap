@@ -187,7 +187,10 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
   function opened(id: string, result: ShellOpened): void {
-    if (!result.ok) return ended(id, { kind: 'start-failed' })
+    if (!result.ok) {
+      if (result.reason !== 'cancelled') ended(id, { kind: 'start-failed' })
+      return
+    }
     change(id, { shell: result.shell, folder: result.folder })
     const name = byId(id)?.name
     if (name) api.shell.rename({ shellId: id, name })

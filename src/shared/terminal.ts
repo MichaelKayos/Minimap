@@ -120,8 +120,9 @@ export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: fa
 /**
  * Warum keine Shell startet: `no-environment` (das Fenster zeigt keine Umgebung)
  * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
+ * `cancelled`: Die Shell wurde geschlossen, bevor die Prüfung des Ordners fertig war.
  */
-type ShellRefusal = 'no-environment' | 'no-folder'
+type ShellRefusal = 'no-environment' | 'no-folder' | 'cancelled'
 
 /**
  * Eine Shell, die das Neuladen ihres Fensters überstand (terminal/48): Die

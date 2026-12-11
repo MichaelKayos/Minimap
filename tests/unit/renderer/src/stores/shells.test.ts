@@ -106,6 +106,12 @@ describe('Shells des Fensters (terminal/42)', () => {
     shells.opened('1', { ok: false, reason: 'no-environment' })
     expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
   })
+
+  it('ein widerrufener Start zeigt keinen Startfehler', () => {
+    shells.openNew()
+    shells.opened('1', { ok: false, reason: 'cancelled' })
+    expect(shells.byId('1')).toMatchObject({ state: 'open', connected: false })
+  })
 })
 
 describe('Menü und Explorer (terminal/46)', () => {
