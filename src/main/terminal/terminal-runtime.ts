@@ -16,7 +16,7 @@ import {
 } from '../../shared/terminal/terminal-lifecycle'
 import { terminal } from '../../shared/contract/terminal'
 import { shell } from '../../shared/contract/shell'
-import type { PtyExit, TerminalSize } from '../../shared/terminal'
+import type { PtyExit, ShellData, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
 import { attachCommand, type AttachId } from '../adapters/claude-cli'
@@ -33,7 +33,7 @@ export interface Runtime {
   pty: PtyHandle
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
   owner: Page
-  /** Die Verbindung des Renderers, der dieses Attach bestellt hat. */
+  /** Die Verbindung des Renderers, der dieses Attach oder diese Shell geöffnet hat. */
   connection?: string | undefined
   /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
   timings?: TerminalTimings
@@ -90,6 +90,13 @@ export interface PtyParts {
   log: Pick<Logger, 'info'>
 }
 
+export function publishShellData(own: Runtime | undefined, phase: ShellData['phase'], data: string): void {
+  if (own?.shellId === undefined) return
+  const { owner, shellId, connection } = own
+  if (data) own.flow?.sent(data.length)
+  publish(owner, shell.data, { shellId, phase, data, ...(connection !== undefined && { connection }) })
+}
+
 /**
  * Die Wirkungen des Lebenszyklus an den PTYs in `runtimes`. `changed` hört,
  * wenn eine Session in der App auf- oder zugeht.
@@ -99,13 +106,17 @@ export function lifecyclePerformers(
   changed: (exitedId?: SessionId) => void
 ): Performers<LifecycleEffect> {
   const runtime = (pty: number): Runtime | undefined => runtimes.get(pty)
+  const connected = (pty: number, connection: string | undefined): Runtime | undefined => {
+    const own = runtime(pty)
+    return connection === undefined || own?.connection === connection ? own : undefined
+  }
   return {
     spawn(effect, spawn) {
       if (spawn) runtimes.set(effect.pty, spawn(effect))
     },
-    write: ({ pty, data }) => runtime(pty)?.pty.write(data),
-    resize({ pty, size }) {
-      const own = runtime(pty)
+    write: ({ pty, data, connection }) => connected(pty, connection)?.pty.write(data),
+    resize({ pty, size, connection }) {
+      const own = connected(pty, connection)
       own?.timings?.resized()
       own?.replay?.resize(size.rows)
       own?.pty.resize(size.cols, size.rows)
@@ -138,21 +149,30 @@ export function lifecyclePerformers(
     'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit),
     'shell-exit'({ pty, exit }) {
       const own = runtime(pty)
-      if (own?.shellId !== undefined) publish(own.owner, shell.exit, { shellId: own.shellId, exit })
+      if (own?.shellId === undefined) return
+      const { owner, shellId, connection } = own
+      publish(owner, shell.exit, { shellId, exit, ...(connection !== undefined && { connection }) })
     },
-    'shell-acked': ({ pty, chars }) => runtime(pty)?.flow?.acked(chars),
-    'shell-reopened': ({ pty }) => runtime(pty)?.flow?.reset(),
+    'shell-acked'({ pty, chars, connection }) {
+      const own = runtime(pty)
+      if (own?.connection === connection) own?.flow?.acked(chars)
+    },
+    'shell-reopened'({ pty, connection }) {
+      const own = runtime(pty)
+      if (!own) return
+      own.connection = connection
+      publishShellData(own, 'replay', '')
+      own.flow?.reset()
+    },
     'shell-hold': ({ pty, data }) => runtime(pty)?.replay?.push(data),
     'shell-away': ({ pty }) => runtime(pty)?.flow?.reset(),
-    'shell-replay'({ pty }) {
+    'shell-replay'({ pty, rows, connection }) {
       const own = runtime(pty)
       if (own?.shellId === undefined || !own.replay) return
-      // Über denselben Weg wie jede Ausgabe: Das Fenster bestätigt auch den Puffer.
+      own.connection = connection
       own.flow?.reset()
-      const data = own.replay.text()
-      if (!data) return
-      own.flow?.sent(data.length)
-      publish(own.owner, shell.data, { shellId: own.shellId, data })
+      if (rows !== undefined) own.replay.resize(rows)
+      publishShellData(own, 'replay', own.replay.text())
     }
   }
 }

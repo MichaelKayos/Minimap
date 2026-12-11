@@ -701,7 +701,11 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
   /** Öffnet die Shell mit dem Port des Falls. */
   function openShell(owner: Page, shellId: string, port: PtyPort): void {
     current = { platform, port, log }
-    terminals.openShell(owner, shellId, size, { command, cwd: '/projekt' })
+    terminals.openShell(owner, shellId, size, {
+      command,
+      cwd: '/projekt',
+      ...(connection !== undefined && { connection })
+    })
   }
 
   function page(): Page & { send: ReturnType<typeof vi.fn> } {
@@ -728,7 +732,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         tree: 'session'
       })
       ptys.last().output('Last login\r\n% ')
-      expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', data: 'Last login\r\n% ' })
+      expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', phase: 'live', data: 'Last login\r\n% ' })
       ptys.last().exit({ code: 2 })
       expect(owner.send).toHaveBeenCalledWith('shell.exit', {
         shellId: 'a',
@@ -882,7 +886,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     old.output('logout')
     fresh.output('fake$ ')
     expect(owner.send.mock.calls.filter(([channel]) => channel === 'shell.data')).toEqual([
-      ['shell.data', { shellId: 'e', data: 'fake$ ' }]
+      ['shell.data', { shellId: 'e', phase: 'live', data: 'fake$ ' }]
     ])
     old.exit({ killed: true })
     expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
@@ -978,17 +982,21 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       expect(shell.kills).toEqual([])
       shell.output('bereit auf :5173\r\n')
       terminals.writeShell(owner, 'r1', 'verloren')
-      expect(data(owner)).toEqual([{ shellId: 'r1', data: '% npm run dev\r\n' }])
+      expect(data(owner)).toEqual([{ shellId: 'r1', phase: 'live', data: '% npm run dev\r\n' }])
 
       current = { platform, port: ptys.port, log }
       terminals.openShell(owner, 'r1', { cols: 120, rows: 40 }, { command, cwd: '/anderswo' })
       expect(ptys.spawned).toHaveLength(1)
       expect(shell.resized).toEqual([[120, 40]])
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: '% npm run dev\r\nbereit auf :5173\r\n' })
+      expect(data(owner).at(-1)).toEqual({
+        shellId: 'r1',
+        phase: 'replay',
+        data: '% npm run dev\r\nbereit auf :5173\r\n'
+      })
       terminals.writeShell(owner, 'r1', 'q')
       expect(shell.written).toEqual(['q'])
       shell.output('neu')
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', data: 'neu' })
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r1', phase: 'live', data: 'neu' })
       expect(terminals.shellsOf(owner)).toEqual([{ shellId: 'r1', shell: 'zsh', folder: '/projekt', ended: false }])
       scopes.endScopeOf(owner)
       expect(shell.kills).toEqual(['hangup'])
@@ -1027,6 +1035,8 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
         await vi.advanceTimersByTimeAsync(1)
         expect(shell.kills).toEqual(['hangup'])
         shell.exit({ killed: true })
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(ptys.spawned).toHaveLength(1)
         expect(terminals.shellsOf(owner)).toEqual([])
       } finally {
         vi.useRealTimers()
@@ -1070,7 +1080,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       expect(ptys.spawned).toHaveLength(1)
       const told = owner.send.mock.calls.map(([channel]) => channel)
       expect(told.slice(-2)).toEqual(['shell.data', 'shell.exit'])
-      expect(data(owner).at(-1)).toEqual({ shellId: 'r5', data: 'Fehler\r\n' })
+      expect(data(owner).at(-1)).toEqual({ shellId: 'r5', phase: 'replay', data: 'Fehler\r\n' })
 
       terminals.forgetShell(owner, 'r5')
       expect(terminals.shellsOf(owner)).toEqual([])

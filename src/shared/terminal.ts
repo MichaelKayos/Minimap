@@ -102,12 +102,15 @@ export interface TerminalScreen {
 /** Ausgabe aus einer Shell (terminal/42); `shellId` ist die Nummer, die das Fenster vergab. */
 export interface ShellData {
   shellId: string
+  connection?: string
+  phase: 'replay' | 'live'
   data: string
 }
 
 /** Das Ende einer Shell, die von selbst endete. */
 export interface ShellExit {
   shellId: string
+  connection?: string
   exit: PtyExit
 }
 

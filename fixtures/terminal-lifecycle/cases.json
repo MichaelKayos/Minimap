@@ -3767,16 +3767,17 @@
               "timer": "reconnect"
             },
             {
+              "kind": "shell-replay",
+              "pty": 1,
+              "rows": 30
+            },
+            {
               "kind": "resize",
               "pty": 1,
               "size": {
                 "cols": 100,
                 "rows": 30
               }
-            },
-            {
-              "kind": "shell-replay",
-              "pty": 1
             }
           ]
         },

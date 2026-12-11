@@ -49,7 +49,11 @@ describe('ShellTerminal (terminal/42)', () => {
   it('startet die Shell mit seiner Größe, ohne Start-Schritte, und nimmt im aktiven Feld den Fokus', async () => {
     const { wrapper, api } = mountShell()
     await flushPromises()
-    expect(api.shell.open).toHaveBeenCalledWith({ shellId: '1', size: { cols: 80, rows: 24 } })
+    expect(api.shell.open).toHaveBeenCalledWith({
+      shellId: '1',
+      size: { cols: 80, rows: 24 },
+      connection: expect.any(String)
+    })
     expect(useShellsStore().byId('1')).toMatchObject({ shell: 'pwsh', folder: 'C:\\arbeit\\projekt' })
     expect(xterm.instances[0]!.focused).toBe(true)
     expect(wrapper.find('.start-steps').exists()).toBe(false)
@@ -59,7 +63,12 @@ describe('ShellTerminal (terminal/42)', () => {
   it('„Terminal hier öffnen“: schickt den Ordner mit, den der Hauptprozess prüft (terminal/46)', async () => {
     const { wrapper, api } = mountShell(true, 'src/main')
     await flushPromises()
-    expect(api.shell.open).toHaveBeenCalledWith({ shellId: '1', size: { cols: 80, rows: 24 }, folder: 'src/main' })
+    expect(api.shell.open).toHaveBeenCalledWith({
+      shellId: '1',
+      size: { cols: 80, rows: 24 },
+      folder: 'src/main',
+      connection: expect.any(String)
+    })
     wrapper.unmount()
   })
 
@@ -89,8 +98,8 @@ describe('ShellTerminal (terminal/42)', () => {
     const { wrapper, api } = mountShell()
     await flushPromises()
     expect(wrapper.get('.connecting').text()).toBe('Terminal wird verbunden')
-    api.emitFor('shell.data', '2', { shellId: '2', data: 'fremd' })
-    api.emitFor('shell.data', '1', { shellId: '1', data: 'PS C:\\arbeit\\projekt> ' })
+    api.emitFor('shell.data', '2', { shellId: '2', phase: 'live', data: 'fremd' })
+    api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'PS C:\\arbeit\\projekt> ' })
     await flushPromises()
     expect(xterm.instances[0]!.written).toEqual(['PS C:\\arbeit\\projekt> '])
     expect(wrapper.find('.connecting').exists()).toBe(false)
@@ -100,12 +109,16 @@ describe('ShellTerminal (terminal/42)', () => {
   it('bestätigt gezeichnete Ausgabe in Stücken, erst nach dem Zeichnen (Flusskontrolle)', async () => {
     const { wrapper, api } = mountShell()
     await flushPromises()
-    api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(3_000) })
-    api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(3_000) })
+    api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'y'.repeat(3_000) })
+    api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'y'.repeat(3_000) })
     await flushPromises()
     expect(api.shell.ack).not.toHaveBeenCalled()
     xterm.instances[0]!.drawn()
-    expect(api.shell.ack).toHaveBeenCalledExactlyOnceWith({ shellId: '1', chars: 6_000 })
+    expect(api.shell.ack).toHaveBeenCalledExactlyOnceWith({
+      shellId: '1',
+      chars: 6_000,
+      connection: expect.any(String)
+    })
     wrapper.unmount()
   })
 
@@ -114,16 +127,16 @@ describe('ShellTerminal (terminal/42)', () => {
     try {
       const { wrapper, api } = mountShell()
       await flushPromises()
-      api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(70_000) })
+      api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'y'.repeat(70_000) })
       await flushPromises()
       expect(api.shell.ack).not.toHaveBeenCalled()
       // Minimiert: xterm zeichnet nur noch gebremst, die Shell soll trotzdem weiterlaufen.
       visibility.mockReturnValue('hidden')
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 70_000 })
-      api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(6_000) })
+      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 70_000, connection: expect.any(String) })
+      api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'y'.repeat(6_000) })
       await flushPromises()
-      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 6_000 })
+      expect(api.shell.ack).toHaveBeenLastCalledWith({ shellId: '1', chars: 6_000, connection: expect.any(String) })
       // Was xterm später zeichnet, zählt nicht noch einmal.
       xterm.instances[0]!.drawn()
       expect(api.shell.ack).toHaveBeenCalledTimes(2)
@@ -140,8 +153,12 @@ describe('ShellTerminal (terminal/42)', () => {
     await flushPromises()
     xterm.instances[0]!.type('dir\r')
     xterm.instances[0]!.resize(100, 30)
-    expect(api.shell.write).toHaveBeenCalledWith({ shellId: '1', data: 'dir\r' })
-    expect(api.shell.resize).toHaveBeenCalledWith({ shellId: '1', size: { cols: 100, rows: 30 } })
+    expect(api.shell.write).toHaveBeenCalledWith({ shellId: '1', data: 'dir\r', connection: expect.any(String) })
+    expect(api.shell.resize).toHaveBeenCalledWith({
+      shellId: '1',
+      size: { cols: 100, rows: 30 },
+      connection: expect.any(String)
+    })
     wrapper.unmount()
   })
 
@@ -204,7 +221,7 @@ describe('ShellTerminal (terminal/42)', () => {
           shell: {
             kept: () => Promise.resolve([{ shellId: '1', shell: 'pwsh', folder: 'C:\\arbeit\\projekt', ended: false }]),
             open: () => {
-              if (replay) api.emitFor('shell.data', '1', { shellId: '1', data: replay })
+              api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: replay })
               return Promise.resolve(opened)
             }
           }
@@ -230,17 +247,21 @@ describe('ShellTerminal (terminal/42)', () => {
       expect(api.shell.write).not.toHaveBeenCalled()
       terminal.drawn()
       terminal.type('dir\r')
-      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        data: 'dir\r',
+        connection: expect.any(String)
+      })
       wrapper.unmount()
     })
 
     it('ebenso, wenn eine Shell dieser Seite ein neues Terminal bekommt (neu eingehängt)', async () => {
       const first = mountShell()
       await flushPromises()
-      first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> ' })
+      first.api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: 'PS> ' })
       first.wrapper.unmount()
       first.api.shell.open.mockImplementation(() => {
-        first.api.emitFor('shell.data', '1', { shellId: '1', data: 'PS> \x1b[6n' })
+        first.api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: 'PS> \x1b[6n' })
         return Promise.resolve(opened)
       })
       const again = mountWithApp(ShellTerminal, {
@@ -255,14 +276,63 @@ describe('ShellTerminal (terminal/42)', () => {
       expect(first.api.shell.write).not.toHaveBeenCalled()
       terminal.drawn()
       terminal.type('dir\r')
-      expect(first.api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      expect(first.api.shell.write).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        data: 'dir\r',
+        connection: expect.any(String)
+      })
       again.wrapper.unmount()
     })
 
-    it('ohne Puffer antwortet es ab der Antwort auf `shell.open`', async () => {
+    it('nach einem ausdrücklich leeren Puffer antwortet es sofort', async () => {
       const { wrapper, api } = await mountKept('')
       xterm.instances[0]!.type('dir\r')
-      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({ shellId: '1', data: 'dir\r' })
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        data: 'dir\r',
+        connection: expect.any(String)
+      })
+      wrapper.unmount()
+    })
+
+    it('unterdrückt Antworten auf die markierte Wiedergabe bis zu ihrem Rückruf', async () => {
+      const { wrapper, api } = mountShell()
+      await flushPromises()
+      const terminal = xterm.instances[0]!
+      api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: '\x1b[6n' })
+      api.emitFor('shell.data', '1', { shellId: '1', phase: 'live', data: '\x1b[c' })
+      terminal.type('\x1b[1;1R')
+      expect(api.shell.write).not.toHaveBeenCalled()
+      terminal.drawing.shift()?.()
+      terminal.type('\x1b[?1;2c')
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        data: '\x1b[?1;2c',
+        connection: expect.any(String)
+      })
+      wrapper.unmount()
+    })
+
+    it('bestätigt eine gezeichnete Wiedergabe nach dem Abbau nicht mehr', async () => {
+      const { wrapper, api } = await mountKept('x'.repeat(6000))
+      const terminal = xterm.instances[0]!
+      wrapper.unmount()
+      terminal.drawn()
+      expect(api.shell.ack).not.toHaveBeenCalled()
+    })
+
+    it('Ausgabe und Ende einer alten Verbindung erreichen das neue Terminal nicht', async () => {
+      const { wrapper, api } = mountShell()
+      await flushPromises()
+      const late = '11c32579-2b7c-42d7-9e97-181c3100ec84'
+      api.emitFor('shell.data', '1', { shellId: '1', connection: late, phase: 'replay', data: 'alt' })
+      api.emitFor('shell.exit', '1', {
+        shellId: '1',
+        connection: late,
+        exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false }
+      })
+      expect(xterm.instances[0]!.written).toEqual([])
+      expect(useShellsStore().byId('1')?.state).toBe('open')
       wrapper.unmount()
     })
   })
@@ -320,7 +390,7 @@ describe('ShellTerminal (terminal/42)', () => {
     it('Umschalt+Enter schickt eine neue Zeile an die Shell; Buchstaben und Menü-Kürzel bleiben, wo sie hingehören', async () => {
       const { wrapper, api, terminal } = await mountOnWindows()
       expect(terminal.keyHandler!(key({ key: 'Enter', shiftKey: true }))).toBe(false)
-      expect(api.shell.write).toHaveBeenCalledWith({ shellId: '1', data: '\n' })
+      expect(api.shell.write).toHaveBeenCalledWith({ shellId: '1', data: '\n', connection: expect.any(String) })
       expect(terminal.keyHandler!(key({ key: 'a', code: 'KeyA' }))).toBe(true)
       const menu = key({ key: 'ArrowLeft', ctrlKey: true, altKey: true, cancelable: true })
       expect(terminal.keyHandler!(menu)).toBe(false)

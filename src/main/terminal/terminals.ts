@@ -18,8 +18,6 @@ import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/ses
 import { outputFlow } from '../../shared/terminal/output-flow'
 import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
-import { shell } from '../../shared/contract/shell'
-import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
 import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
 import type { ShellCommand } from '../ports/host-platform'
@@ -36,6 +34,7 @@ import {
   forgetUnknown,
   lifecyclePerformers,
   openAttachPty,
+  publishShellData,
   trackPty,
   type Performers,
   type PtyParts,
@@ -458,41 +457,44 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       owner: Page,
       shellId: string,
       size: TerminalSize,
-      { command, cwd }: { command: ShellCommand; cwd: string }
+      { command, cwd, connection }: { command: ShellCommand; cwd: string; connection?: string }
     ): { shell: string; folder: string } {
-      dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
-        const pty = ptyParts.pty.spawn({
-          file: command.file,
-          args: command.args,
-          cwd,
-          env: ptyEnvironment(command.env),
-          cols: effect.size.cols,
-          rows: effect.size.rows,
-          tree: 'session'
-        })
-        const flow = outputFlow(pty)
-        const replay = shellReplay(effect.size.rows)
-        const send = (data: string): void => {
-          replay.push(data)
-          flow.sent(data.length)
-          publish(owner, shell.data, { shellId, data })
+      dispatchTerminal(
+        { type: 'shell-open', owner: owner.id, shellId, size, ...(connection !== undefined && { connection }) },
+        (effect) => {
+          const pty = ptyParts.pty.spawn({
+            file: command.file,
+            args: command.args,
+            cwd,
+            env: ptyEnvironment(command.env),
+            cols: effect.size.cols,
+            rows: effect.size.rows,
+            tree: 'session'
+          })
+          const flow = outputFlow(pty)
+          const replay = shellReplay(effect.size.rows)
+          const send = (data: string): void => {
+            replay.push(data)
+            publishShellData(runtimes.get(effect.pty), 'live', data)
+          }
+          return trackPty(
+            effect.pty,
+            {
+              pty,
+              owner,
+              connection,
+              log: ptyParts.log,
+              filter: startFilter(null, send),
+              cursor: { push: send, end() {} },
+              shellId,
+              flow,
+              replay,
+              shellInfo: { shell: command.name, folder: cwd }
+            },
+            dispatchTerminal
+          )
         }
-        return trackPty(
-          effect.pty,
-          {
-            pty,
-            owner,
-            log: ptyParts.log,
-            filter: startFilter(null, send),
-            cursor: { push: send, end() {} },
-            shellId,
-            flow,
-            replay,
-            shellInfo: { shell: command.name, folder: cwd }
-          },
-          dispatchTerminal
-        )
-      })
+      )
       endWithWindow(owner)
       // Eine schon offene behält, womit und wo sie startete.
       const kept = keptShells(owner).find((one) => one.shellId === shellId)
@@ -525,15 +527,33 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       dispatchTerminal({ type: 'shell-close', owner: owner.id, shellId })
     },
     /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
-    writeShell(owner: Page, shellId: string, data: string): void {
-      dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
+    writeShell(owner: Page, shellId: string, data: string, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-write',
+        owner: owner.id,
+        shellId,
+        data,
+        ...(connection !== undefined && { connection })
+      })
     },
-    resizeShell(owner: Page, shellId: string, size: TerminalSize): void {
-      dispatchTerminal({ type: 'shell-resize', owner: owner.id, shellId, size })
+    resizeShell(owner: Page, shellId: string, size: TerminalSize, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-resize',
+        owner: owner.id,
+        shellId,
+        size,
+        ...(connection !== undefined && { connection })
+      })
     },
     /** Das Fenster hat `chars` Zeichen der Ausgabe verarbeitet. */
-    ackShell(owner: Page, shellId: string, chars: number): void {
-      dispatchTerminal({ type: 'shell-ack', owner: owner.id, shellId, chars })
+    ackShell(owner: Page, shellId: string, chars: number, connection?: string): void {
+      dispatchTerminal({
+        type: 'shell-ack',
+        owner: owner.id,
+        shellId,
+        chars,
+        ...(connection !== undefined && { connection })
+      })
     },
     /**
      * Ob in den offenen Shells gerade ein Programm läuft (terminal/49), nur auf

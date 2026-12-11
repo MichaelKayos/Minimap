@@ -155,11 +155,35 @@ export type LifecycleEvent =
   /** Die App beendet genau diesen Start, etwa sobald der Hinweis bestätigt ist. */
   | { readonly type: 'start-stop'; readonly pty: number }
   /** Das Fenster öffnet eine Shell; läuft die Nummer dort schon, startet nichts, die Flusskontrolle beginnt neu. */
-  | { readonly type: 'shell-open'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
-  | { readonly type: 'shell-write'; readonly owner: number; readonly shellId: string; readonly data: string }
-  | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
+  | {
+      readonly type: 'shell-open'
+      readonly owner: number
+      readonly shellId: string
+      readonly size: TerminalSize
+      readonly connection?: string
+    }
+  | {
+      readonly type: 'shell-write'
+      readonly owner: number
+      readonly shellId: string
+      readonly data: string
+      readonly connection?: string
+    }
+  | {
+      readonly type: 'shell-resize'
+      readonly owner: number
+      readonly shellId: string
+      readonly size: TerminalSize
+      readonly connection?: string
+    }
   /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle, `output-flow.ts`). */
-  | { readonly type: 'shell-ack'; readonly owner: number; readonly shellId: string; readonly chars: number }
+  | {
+      readonly type: 'shell-ack'
+      readonly owner: number
+      readonly shellId: string
+      readonly chars: number
+      readonly connection?: string
+    }
   /** Das Fenster braucht die beendete Shell nicht mehr, etwa weil ihre Kachel schloss. */
   | { readonly type: 'shell-forget'; readonly owner: number; readonly shellId: string }
   /** Das Fenster schließt die Shell (terminal/43): Eine offene endet wie beim Schließen des Fensters, eine beendete fällt heraus. */
@@ -168,8 +192,8 @@ export type LifecycleEvent =
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
   | { readonly kind: 'spawn'; readonly sessionId?: SessionId; readonly pty: number; readonly size: TerminalSize }
-  | { readonly kind: 'write'; readonly pty: number; readonly data: string }
-  | { readonly kind: 'resize'; readonly pty: number; readonly size: TerminalSize }
+  | { readonly kind: 'write'; readonly pty: number; readonly data: string; readonly connection?: string }
+  | { readonly kind: 'resize'; readonly pty: number; readonly size: TerminalSize; readonly connection?: string }
   | { readonly kind: 'kill'; readonly pty: number; readonly mode: KillMode }
   | { readonly kind: 'set-timer'; readonly pty: number; readonly timer: LifecycleTimer; readonly ms: number }
   | { readonly kind: 'clear-timer'; readonly pty: number; readonly timer: LifecycleTimer }
@@ -197,18 +221,18 @@ export type LifecycleEffect =
   /** Die Shell endete von selbst; ihr Fenster erfährt es. Kein `changed`: Eine Shell ist keine Session. */
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
   /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
-  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number }
+  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number; readonly connection?: string }
   /**
    * Das Fenster öffnet die Shell, die es zeigt, erneut (sein Terminal wurde neu aufgebaut): Was das alte
    * Terminal nicht bestätigt hat, zählt nicht mehr. Dieselbe Flusskontrolle (`reset`) wie `shell-away` und `shell-replay`.
    */
-  | { readonly kind: 'shell-reopened'; readonly pty: number }
+  | { readonly kind: 'shell-reopened'; readonly pty: number; readonly connection?: string }
   /** Ausgabe einer Shell, deren Fenster neu lädt: nur in ihren Puffer, nicht ans Fenster. */
   | { readonly kind: 'shell-hold'; readonly pty: number; readonly data: string }
   /** Das Fenster der Shell lädt neu: Was es noch nicht bestätigt hat, zählt nicht mehr (Flusskontrolle). */
   | { readonly kind: 'shell-away'; readonly pty: number }
   /** Die neue Seite öffnet die Shell wieder: Sie bekommt den Puffer als Ausgabe. */
-  | { readonly kind: 'shell-replay'; readonly pty: number }
+  | { readonly kind: 'shell-replay'; readonly pty: number; readonly rows?: number; readonly connection?: string }
 
 /** Ein Ereignis dieser Art. */
 type Of<K extends LifecycleEvent['type']> = Extract<LifecycleEvent, { type: K }>
@@ -630,12 +654,9 @@ const back = ({ away: _away, ...shell }: Shell): Shell => shell
  * ist keine Session. Gibt es die Nummer schon, öffnet die neue Seite sie nach
  * dem Neuladen wieder (`reopenShell`).
  */
-function openShell(
-  state: Lifecycle,
-  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
-): LifecycleStep {
+function openShell(state: Lifecycle, { owner, shellId, size, connection }: Of<'shell-open'>): LifecycleStep {
   const known = liveShell(state, owner, shellId)
-  if (known !== undefined) return reopenShell(state, known, size)
+  if (known !== undefined) return reopenShell(state, known, size, connection)
   const pty = state.nextId
   const shell: Shell = { owner, shellId, started: false }
   return {
@@ -650,51 +671,46 @@ function openShell(
  * Puffer und ihr Ende. Eine offene, die das Fenster zeigt, bleibt, wie sie
  * ist; nur ihre Flusskontrolle beginnt neu (`shell-reopened`, terminal/42).
  */
-function reopenShell(state: Lifecycle, pty: number, size: TerminalSize): LifecycleStep {
+function reopenShell(state: Lifecycle, pty: number, size: TerminalSize, connection: string | undefined): LifecycleStep {
   const shell = state.shells[pty]!
+  const receiver = connection === undefined ? {} : { connection }
   if (shell.exited)
     return {
       state,
       effects: [
-        { kind: 'shell-replay', pty },
+        { kind: 'shell-replay', pty, ...receiver },
         { kind: 'shell-exit', pty, exit: shell.exited }
       ]
     }
   // Das Fenster zeigt sie schon: Nur sein Terminal ist neu, das alte bestätigt nichts mehr (terminal/42).
-  if (!shell.away) return { state, effects: [{ kind: 'shell-reopened', pty }] }
+  if (!shell.away) return { state, effects: [{ kind: 'shell-reopened', pty, ...receiver }] }
   return {
     state: withOwned(state, 'shells', pty, back(shell)),
     effects: [
       { kind: 'clear-timer', pty, timer: 'reconnect' },
-      { kind: 'resize', pty, size },
-      { kind: 'shell-replay', pty }
+      { kind: 'shell-replay', pty, rows: size.rows, ...receiver },
+      { kind: 'resize', pty, size }
     ]
   }
 }
 
 /** Nur das Fenster, das sie zeigt, tippt und ändert die Größe; eine endende, beendete oder fensterlose nimmt nichts an. */
-function shellWrite(
-  state: Lifecycle,
-  { owner, shellId, data }: { owner: number; shellId: string; data: string }
-): LifecycleStep {
+function shellWrite(state: Lifecycle, { owner, shellId, data, connection }: Of<'shell-write'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'write', pty, data, ...receiver }] }
 }
 
-function shellResize(
-  state: Lifecycle,
-  { owner, shellId, size }: { owner: number; shellId: string; size: TerminalSize }
-): LifecycleStep {
+function shellResize(state: Lifecycle, { owner, shellId, size, connection }: Of<'shell-resize'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size, ...receiver }] }
 }
 
-function shellAck(
-  state: Lifecycle,
-  { owner, shellId, chars }: { owner: number; shellId: string; chars: number }
-): LifecycleStep {
+function shellAck(state: Lifecycle, { owner, shellId, chars, connection }: Of<'shell-ack'>): LifecycleStep {
   const pty = shownShell(state, owner, shellId)
-  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars }] }
+  const receiver = connection === undefined ? {} : { connection }
+  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars, ...receiver }] }
 }
 
 /** Eine endende Shell hat kein Fenster mehr; lädt ihr Fenster neu, kommt die Ausgabe nur in den Puffer. */
