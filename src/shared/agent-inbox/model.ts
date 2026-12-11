@@ -63,6 +63,7 @@ export const messageSchema = v.object({
   replyTo: v.nullish(inboxIdSchema, null),
   correlationId: inboxIdSchema,
   expectsResponse: v.boolean(),
+  round: v.optional(v.boolean()),
   references,
   sessionId: v.optional(sessionIdSchema),
   body: v.pipe(

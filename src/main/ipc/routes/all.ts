@@ -189,7 +189,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeCanvas(router, files, registry, scopeOf, log, parts.canvases),
       routeSearch(router, files, registry, scopeOf, log, parts.searches),
-      routeInbox(router, parts.inbox, registry, scopeOf, parts.inboxDelivery),
+      routeInbox(router, parts.inbox, registry, scopeOf, parts.inboxDelivery, parts.files, parts.appData),
       routeWorkflow(router, {
         files,
         board: parts.board,

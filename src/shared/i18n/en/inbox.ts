@@ -1,6 +1,9 @@
 import type { inbox as German } from '../de/inbox'
 
+import { chatWrites } from './inbox-chat-writes'
+
 export const inbox: typeof German = {
+  chatWrites,
   title: 'Inbox',
   agents: 'Agents',
   settings: 'Settings',

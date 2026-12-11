@@ -1,0 +1,115 @@
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { createInboxThreadWriter } from '@src/main/agent-inbox'
+import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import type { NewChatInput } from '@src/shared/agent-inbox/chat-writes'
+
+const input: NewChatInput = {
+  title: 'Erster Chat',
+  to: ['agent:reviewer'],
+  kind: 'question',
+  expectsResponse: true,
+  mode: 'addressed',
+  references: [],
+  body: 'Bitte prüfen'
+}
+
+describe('Schreiben in die Inbox', () => {
+  let directory: string
+  let root: AbsolutePath
+  const writer = createInboxThreadWriter(environmentFiles)
+
+  beforeEach(async () => {
+    directory = await realpath(await mkdtemp(join(tmpdir(), 'minimap-inbox-write-')))
+    root = absolutePath(join(directory, 'project'))
+    await mkdir(root)
+  })
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  async function create(): Promise<string> {
+    const created = await writer.create(root, input)
+    if (!('ok' in created)) throw new Error(created.reason)
+    return created.id
+  }
+
+  it('schreibt Metadaten und eine unveränderliche Datei je Nachricht', async () => {
+    const threadId = await create()
+    const folder = join(root, '.minimap', 'chats', threadId)
+    const files = await readdir(folder)
+    expect(files).toHaveLength(2)
+    const first = files.find((name) => name !== 'thread.md')!
+    const original = await readFile(join(folder, first), 'utf8')
+    const sent = await writer.send(root, { ...input, threadId, body: 'Noch eine Frage', round: true })
+    expect(sent).toHaveProperty('ok', true)
+    if (!('ok' in sent)) return
+    expect(readMessage(await readFile(join(folder, `${sent.id}.md`), 'utf8'))).toMatchObject({
+      round: true,
+      from: 'human:owner',
+      to: ['agent:reviewer'],
+      body: 'Noch eine Frage'
+    })
+    expect(await writer.change(root, { threadId, change: { kind: 'rename', title: 'Neuer Titel' } })).toHaveProperty(
+      'ok',
+      true
+    )
+    expect(readThread(await readFile(join(folder, 'thread.md'), 'utf8'))).toMatchObject({ title: 'Neuer Titel' })
+    expect(await readFile(join(folder, first), 'utf8')).toBe(original)
+  })
+
+  it('verweigert Löschen offener Chats und Senden an archivierte Chats', async () => {
+    const threadId = await create()
+    const change = (kind: 'delete' | 'archive' | 'reopen') => writer.change(root, { threadId, change: { kind } })
+    expect(await change('delete')).toEqual({ reason: 'not-archived' })
+    expect(await change('archive')).toHaveProperty('ok', true)
+    expect(await writer.send(root, { ...input, threadId })).toEqual({ reason: 'archived' })
+    expect(await change('reopen')).toHaveProperty('ok', true)
+    expect(await writer.send(root, { ...input, threadId, to: ['agent:outsider'] })).toEqual({
+      reason: 'invalid-recipients'
+    })
+    expect(await change('archive')).toHaveProperty('ok', true)
+    expect(await change('delete')).toHaveProperty('ok', true)
+    expect(await readdir(join(root, '.minimap', 'chats'))).toEqual([])
+  })
+
+  it('veröffentlicht dieselbe reservierte Antwort nur einmal und lehnt andere Inhalte unter ihrer ID ab', async () => {
+    const threadId = await create()
+    const folder = join(root, '.minimap', 'chats', threadId)
+    const first = (await readdir(folder)).find((name) => name !== 'thread.md')!.slice(0, -3)
+    const answer = {
+      id: 'bbffbadc-7bb0-4b13-b3d1-c28649a51116',
+      threadId,
+      createdAt: '2026-12-11T12:00:00Z',
+      from: 'agent:reviewer',
+      to: ['human:owner'],
+      kind: 'response' as const,
+      replyTo: first,
+      correlationId: first,
+      expectsResponse: false,
+      references: [],
+      body: 'Geprüft'
+    }
+    const result = { ok: true, id: answer.id }
+    expect(await writer.publishMessage(root, answer)).toEqual(result)
+    expect(await writer.publishMessage(root, answer)).toEqual(result)
+    expect(await writer.publishMessage(root, { ...answer, body: 'Fremder Inhalt' })).toEqual({ reason: 'exists' })
+    expect(await readdir(folder)).toHaveLength(3)
+  })
+
+  it('ergänzt gitignore nur auf Aufforderung und höchstens einmal', async () => {
+    await create()
+    const path = join(root, '.gitignore')
+    await expect(readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await writer.ignoreOffered(root)).toBe(true)
+    expect(await writer.ignore(root)).toEqual({ ok: true })
+    expect(await writer.ignoreOffered(root)).toBe(false)
+    expect(await writer.ignore(root)).toEqual({ ok: true })
+    expect(await readFile(path, 'utf8')).toBe('/.minimap/chats/\n')
+  })
+})

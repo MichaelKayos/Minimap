@@ -6,7 +6,7 @@
 
 **Blocked by:** 04, 05
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [`prototype/agent-inbox/`](../prototype/agent-inbox/README.md)
 
@@ -21,3 +21,5 @@ Plan: [spec.md](../spec.md), §4, Q4, Q18, Q21, Q32, MI-01, MI-14. Clickdummy: [
 - [ ] Unit-Tests für Writer und Entwürfe; e2e: Chat anlegen, schreiben, archivieren, löschen.
 
 ## Comments
+
+- Vier Writer-Tests mit temporären Dateien, ein Entwurfstest mit Ersatz-API und zwei Vertragskanaltests bestanden. Der Fake-E2E-Fall 41 ist für den gemeinsamen Lauf vorgesehen. Die Zustellung wertet die neue Nachrichtenmarke für Runden im folgenden Integrationsschritt aus.

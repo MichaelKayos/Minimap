@@ -6,7 +6,15 @@ import {
   deliverySnapshotSchema,
   pauseThreadSchema
 } from '../agent-inbox/delivery'
-import { inboxSnapshotSchema } from '../agent-inbox/model'
+import {
+  changeChatSchema,
+  chatDraftSchema,
+  chatWriteResultSchema,
+  ignoreChatResultSchema,
+  newChatSchema,
+  sendChatMessageSchema
+} from '../agent-inbox/chat-writes'
+import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
 import { event, none, request } from './define'
 
 export const inbox = {
@@ -19,5 +27,19 @@ export const inbox = {
     in: v.object({ settings: deliverySettingsSchema }),
     out: deliveryCommandResultSchema
   }),
-  pauseThread: request('inbox.pause-thread', { in: pauseThreadSchema, out: deliveryCommandResultSchema })
+  pauseThread: request('inbox.pause-thread', { in: pauseThreadSchema, out: deliveryCommandResultSchema }),
+  createChat: request('inbox.create-chat', { in: newChatSchema, out: chatWriteResultSchema }),
+  sendMessage: request('inbox.send-message', { in: sendChatMessageSchema, out: chatWriteResultSchema }),
+  changeChat: request('inbox.change-chat', { in: changeChatSchema, out: chatWriteResultSchema }),
+  ignoreOffered: request('inbox.ignore-offered', { in: none, out: v.boolean(), reads: true }),
+  ignoreChats: request('inbox.ignore-chats', { in: none, out: ignoreChatResultSchema }),
+  chatDraft: request('inbox.chat-draft', {
+    in: v.object({ threadId: inboxIdSchema }),
+    out: v.nullable(chatDraftSchema),
+    reads: true
+  }),
+  saveChatDraft: request('inbox.save-chat-draft', {
+    in: v.object({ threadId: inboxIdSchema, draft: v.nullable(chatDraftSchema) }),
+    out: ignoreChatResultSchema
+  })
 }

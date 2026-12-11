@@ -6,6 +6,9 @@ import { useInboxReferences } from '../../composables/use-inbox-references'
 import { useInboxStore } from '../../stores/inbox'
 import AppIcon from '../ui/AppIcon.vue'
 import InboxConversation from './InboxConversation.vue'
+import InboxChatActions from './InboxChatActions.vue'
+import InboxComposer from './InboxComposer.vue'
+import InboxNewChat from './InboxNewChat.vue'
 import InboxThreadDetails from './InboxThreadDetails.vue'
 import InboxThreadList from './InboxThreadList.vue'
 import InboxToolbar from './InboxToolbar.vue'
@@ -16,6 +19,7 @@ const references = useInboxReferences()
 const filter = ref<InboxFilter>('all')
 const search = ref('')
 const selectedId = ref<string>()
+const newChat = ref(false)
 const showConversation = ref(false)
 const showDetails = ref(false)
 const root = useTemplateRef('root')
@@ -55,6 +59,15 @@ const diagnostics = computed(() => {
   )
 })
 
+function created(id: string): void {
+  filter.value = 'all'
+  search.value = ''
+  selectedId.value = id
+  showConversation.value = true
+  showDetails.value = false
+  newChat.value = false
+}
+
 async function select(row: InboxRow): Promise<void> {
   const focusConversation = root.value?.clientWidth !== undefined && root.value.clientWidth <= 760
   if (selectedId.value !== row.thread.id) showDetails.value = false
@@ -89,12 +102,20 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
     <InboxToolbar :has-chats="store.rows.length > 0" :profile-count="store.profiles.length">
       <template v-if="$slots['agents']" #agents><slot name="agents" /></template>
       <template v-if="$slots['settings']" #settings><slot name="settings" /></template>
-      <template v-if="$slots['new-chat']" #new-chat><slot name="new-chat" /></template>
+      <template #new-chat>
+        <slot name="new-chat">
+          <button class="button" type="button" @click="newChat = true">
+            <AppIcon name="plus" />{{ t.inbox.newChat }}
+          </button>
+        </slot>
+      </template>
     </InboxToolbar>
     <div v-if="store.unavailable" class="empty" role="status">{{ t.inbox.unavailable }}</div>
     <div v-else-if="store.loaded && !store.rows.length && !diagnostics.length" class="empty">
       <slot name="empty-new-chat">
-        <button class="button primary" type="button" disabled><AppIcon name="plus" />{{ t.inbox.newChat }}</button>
+        <button class="button primary" type="button" @click="newChat = true">
+          <AppIcon name="plus" />{{ t.inbox.newChat }}
+        </button>
       </slot>
       <slot name="empty-new-agent">
         <button class="button" type="button" disabled>{{ t.inbox.newAgent }}</button>
@@ -120,20 +141,50 @@ onMounted(() => root.value?.querySelector('h1')?.focus({ preventScroll: true }))
         @back="back"
         @details="details"
       >
-        <template v-if="$slots['menu']" #menu="scope"><slot name="menu" v-bind="scope" /></template>
-        <template #message-actions="scope"><slot name="message-actions" v-bind="scope" /></template>
+        <template #menu="scope">
+          <slot name="menu" v-bind="scope"><InboxChatActions :key="scope.thread.id" :thread="scope.thread" /></slot>
+        </template>
+        <template #message-actions="scope">
+          <slot name="message-actions" v-bind="scope">
+            <span
+              v-if="
+                scope.message.isNew &&
+                scope.message.expectsResponse &&
+                scope.message.to.some((id) => id.startsWith('agent:'))
+              "
+              class="waiting"
+            >
+              {{ t.inbox.chatWrites.queued }}
+            </span>
+          </slot>
+        </template>
         <template #timeline-end="scope"><slot name="timeline-end" v-bind="scope" /></template>
-        <template #footer="scope"><slot name="footer" v-bind="scope" /></template>
+        <template #footer="scope">
+          <slot name="footer" v-bind="scope">
+            <InboxChatActions
+              v-if="scope.thread.lifecycle === 'archived'"
+              :key="scope.thread.id"
+              :thread="scope.thread"
+              footer
+            />
+            <InboxComposer v-else :key="scope.thread.id" :thread="scope.thread" />
+          </slot>
+        </template>
       </InboxConversation>
       <div v-else class="conversation empty">{{ t.inbox.noSelection }}</div>
       <InboxThreadDetails v-if="selected && showDetails" :row="selected" :profiles="store.profiles" @close="details">
         <template #default="scope"><slot name="details" v-bind="scope" /></template>
       </InboxThreadDetails>
     </div>
+    <InboxNewChat v-if="newChat" @close="newChat = false" @created="created" />
   </div>
 </template>
 
 <style scoped>
+.waiting {
+  color: var(--muted);
+  font-size: 12px;
+}
 .inbox {
   display: flex;
   flex-direction: column;

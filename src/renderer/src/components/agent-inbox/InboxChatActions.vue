@@ -1,0 +1,183 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { ChangeChat } from '../../../../shared/agent-inbox/chat-writes'
+import type { InboxThread } from '../../agent-inbox/threads'
+import { useMessages } from '../../composables/use-i18n'
+import { useDialogsStore } from '../../stores/dialogs'
+import { useInboxChatWrites } from '../../stores/inbox-chat-writes'
+import { useInboxStore } from '../../stores/inbox'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+
+const props = defineProps<{ thread: InboxThread; footer?: boolean }>()
+const t = useMessages()
+const words = computed(() => t.value.inbox.chatWrites)
+const writes = useInboxChatWrites()
+const dialogs = useDialogsStore()
+const store = useInboxStore()
+const opened = ref(false)
+const renaming = ref(false)
+const title = ref('')
+const failed = ref(false)
+const busy = ref(false)
+
+async function change(change: ChangeChat['change']): Promise<void> {
+  if (busy.value) return
+  const threadId = props.thread.id
+  busy.value = true
+  failed.value = false
+  opened.value = false
+  const result = await writes.change({ threadId, change })
+  failed.value = 'reason' in result
+  if (!failed.value) renaming.value = false
+  busy.value = false
+}
+
+function rename(): void {
+  title.value = props.thread.title
+  opened.value = false
+  failed.value = false
+  renaming.value = true
+}
+
+async function archive(): Promise<void> {
+  opened.value = false
+  const saved = await writes.deliveries()
+  const questions = store.rows.find(({ thread }) => thread.id === props.thread.id)?.questions ?? 0
+  const pending =
+    saved?.deliveries.filter(
+      (item) => item.threadId === props.thread.id && !['completed', 'canceled'].includes(item.status)
+    )?.length ?? 0
+  const confirmed = await dialogs.confirm({
+    title: words.value.archiveTitle,
+    action: words.value.archiveAction,
+    body: words.value.archiveOpen(questions, pending),
+    name: 'chat-archive-question'
+  })
+  if (confirmed) await change({ kind: 'archive' })
+}
+
+async function remove(): Promise<void> {
+  opened.value = false
+  const confirmed = await dialogs.confirm({
+    title: words.value.deleteTitle,
+    action: words.value.deleteAction,
+    body: props.thread.title,
+    name: 'chat-delete-question',
+    destructive: true
+  })
+  if (confirmed) await change({ kind: 'delete' })
+}
+
+function reveal(): void {
+  opened.value = false
+  writes.reveal(props.thread.id)
+}
+</script>
+
+<template>
+  <div v-if="footer" class="archive-actions">
+    <button class="button" type="button" :disabled="busy" @click="change({ kind: 'reopen' })">
+      {{ words.reopen }}
+    </button>
+    <button class="button quiet" type="button" :disabled="busy" @click="remove">{{ words.delete }}</button>
+    <span v-if="failed" role="status">{{ words.failed }}</span>
+  </div>
+  <div v-else class="chat-actions" @keydown.esc.stop="opened = false">
+    <button
+      class="icon-button"
+      type="button"
+      :aria-label="t.inbox.menu"
+      :aria-expanded="opened"
+      @click="opened = !opened"
+    >
+      <AppIcon name="more" />
+    </button>
+    <div v-if="opened" class="chat-menu">
+      <template v-if="thread.lifecycle === 'open'">
+        <button class="button quiet" type="button" @click="rename">{{ words.rename }}</button>
+        <button class="button quiet" type="button" @click="reveal">{{ words.showFolder }}</button>
+        <button class="button quiet" type="button" @click="archive">{{ words.archive }}</button>
+      </template>
+      <template v-else>
+        <button class="button quiet" type="button" @click="change({ kind: 'reopen' })">{{ words.reopen }}</button>
+        <button class="button quiet" type="button" @click="reveal">{{ words.showFolder }}</button>
+        <button class="button quiet" type="button" @click="remove">{{ words.delete }}</button>
+      </template>
+    </div>
+    <span v-if="failed && !renaming" role="status">{{ words.failed }}</span>
+    <ModalDialog
+      v-if="renaming"
+      class="modal-dialog chat-rename"
+      :busy="busy"
+      return-focus
+      aria-labelledby="inbox-rename-title"
+      @close="renaming = false"
+    >
+      <header class="dialog-heading">
+        <h1 id="inbox-rename-title">{{ words.renameTitle }}</h1>
+        <button
+          type="button"
+          class="button quiet close"
+          :aria-label="t.sessionDialogs.closeDialog"
+          @click="renaming = false"
+        >
+          <AppIcon name="close" />
+        </button>
+      </header>
+      <form class="rename-form" @submit.prevent="change({ kind: 'rename', title: title.trim() })">
+        <label>{{ words.title }} <input v-model="title" type="text" maxlength="1000" autofocus /></label>
+        <p v-if="failed" role="status">{{ words.failed }}</p>
+        <div class="rename-actions">
+          <button type="button" class="button" @click="renaming = false">{{ t.sessionDialogs.cancel }}</button>
+          <button type="submit" class="button primary" :disabled="!title.trim() || busy">{{ words.save }}</button>
+        </div>
+      </form>
+    </ModalDialog>
+  </div>
+</template>
+
+<style scoped>
+.chat-actions {
+  position: relative;
+}
+.chat-menu {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: grid;
+  width: max-content;
+  min-width: 150px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.chat-menu button {
+  justify-content: flex-start;
+}
+.archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px var(--page-inline) 12px;
+  border-top: 1px solid var(--line);
+}
+.chat-rename {
+  width: min(390px, calc(100vw - 24px));
+}
+.rename-form,
+.rename-form label {
+  display: grid;
+  gap: 8px;
+}
+.rename-form {
+  padding: 12px;
+}
+.rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+</style>

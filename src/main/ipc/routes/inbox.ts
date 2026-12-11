@@ -1,5 +1,16 @@
 import { inbox } from '../../../shared/contract/inbox'
-import { emptyDeliverySnapshot, emptyInboxSnapshot, type InboxDelivery, type InboxReadModel } from '../../agent-inbox'
+import {
+  createInboxThreadWriter,
+  emptyDeliverySnapshot,
+  emptyInboxSnapshot,
+  type InboxDelivery,
+  type InboxReadModel
+} from '../../agent-inbox'
+import { safeParse } from 'valibot'
+import { chatDraftSchema } from '../../../shared/agent-inbox/chat-writes'
+import { isRecord } from '../../../shared/util/as-object'
+import { APP_FILES, type AppData } from '../../ports/app-data'
+import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { DeliveryCommandResult } from '../../../shared/agent-inbox/delivery'
 import { publish } from '../../page/publish'
 import { WindowPart, type ScopeOf } from '../../page/window-scope'
@@ -13,8 +24,12 @@ export function routeInbox(
   model: InboxReadModel,
   registry: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf,
-  delivery?: InboxDelivery
+  delivery?: InboxDelivery,
+  files?: EnvironmentFiles,
+  appData?: AppData
 ) {
+  const writer = files && createInboxThreadWriter(files)
+  const rootOf = (sender: Page) => registry.environmentOf(sender)?.path
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
   const deliverySubscriptions = new WindowPart<Disposable>()
   const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
@@ -53,6 +68,50 @@ export function routeInbox(
     pauseThread: ({ threadId, paused }, sender) => {
       const root = followDelivery(sender)
       return root && delivery ? delivery.pauseThread(root, threadId, paused) : unavailable
+    },
+    createChat: (input, sender) => {
+      const root = rootOf(sender)
+      return root && writer ? writer.create(root, input) : { reason: 'unavailable' as const }
+    },
+    sendMessage: (input, sender) => {
+      const root = rootOf(sender)
+      return root && writer ? writer.send(root, input) : { reason: 'unavailable' as const }
+    },
+    changeChat: (input, sender) => {
+      const root = rootOf(sender)
+      return root && writer ? writer.change(root, input) : { reason: 'unavailable' as const }
+    },
+    ignoreOffered: (_input, sender) => {
+      const root = rootOf(sender)
+      return root && writer ? writer.ignoreOffered(root) : false
+    },
+    ignoreChats: (_input, sender) => {
+      const root = rootOf(sender)
+      return root && writer ? writer.ignore(root) : { reason: 'unavailable' as const }
+    },
+    chatDraft: ({ threadId }, sender) => {
+      const root = rootOf(sender)
+      if (!root || !appData) return null
+      try {
+        const drafts = appData.read(APP_FILES.inboxDrafts)
+        const parsed = safeParse(
+          chatDraftSchema,
+          isRecord(drafts) ? drafts[JSON.stringify([root, threadId])] : undefined
+        )
+        return parsed.success ? parsed.output : null
+      } catch {
+        return null
+      }
+    },
+    saveChatDraft: ({ threadId, draft }, sender) => {
+      const root = rootOf(sender)
+      if (!root || !appData) return { reason: 'unavailable' as const }
+      try {
+        appData.setKey(APP_FILES.inboxDrafts, JSON.stringify([root, threadId]), draft ?? undefined)
+        return { ok: true as const }
+      } catch {
+        return { reason: 'failed' as const }
+      }
     }
   })
 }
