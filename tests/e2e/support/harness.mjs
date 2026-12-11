@@ -68,7 +68,13 @@ async function shutdown() {
   pressed.keys.clear()
   pressed.buttons.clear()
   if (!app) return
-  const process = app.process()
+  let process
+  try {
+    process = app.process()
+  } catch {
+    // Nach einem Absturz des Hauptprozesses ist auch die Verbindung fort: nichts mehr zu beenden.
+    return
+  }
   // Ein abgestürzter Hauptprozess (`host.process.crashMain`) ist fort: nichts zu fragen, nichts zu schließen.
   const ended = () => process.exitCode !== null || process.signalCode !== null
   if (ended()) return

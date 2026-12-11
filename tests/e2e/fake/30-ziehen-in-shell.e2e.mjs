@@ -112,6 +112,9 @@ nordlicht(({ openProject }) => {
     await newShell()
     await keys('exit 3', 'Enter')
     await expect(find('.shell-pane .bar .state-word')).toHaveText('beendet (Code 3)', innerText)
+    // Das Echo von „exit 3“ kann nach dem Zustandswort ankommen; verglichen wird mit dem fertigen Puffer.
+    await expect.poll(bufferText).toContain('fake$ exit 3')
+    await settle()
     const before = await bufferText()
     await fileRow('README.md').dragTo(find('.shell-pane .stage'))
     await settle()
