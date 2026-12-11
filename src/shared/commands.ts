@@ -350,6 +350,10 @@ export interface WorktreeMenuState {
   removable: boolean
   /** „Sauber“ oder „n Commits voraus“ ohne laufende Session: „Worktree entfernen …“ (worktree-management/17, `removeOffered`). */
   folderRemovable?: boolean
+  /** „nicht vorbereitet“ (worktree-management/20): „Vorbereiten“ steht da. */
+  unprepared?: boolean
+  /** Und nichts hält ihn, auch keine freie Session: „Vorbereiten“ geht (`prepare` in der Oberfläche). */
+  preparable?: boolean
   offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
 }
 
@@ -364,6 +368,12 @@ export const worktreeMenuCommands = {
   'worktree-open-terminal': {
     title: (m) => m.sidebar.worktreeList.menu.openTerminal,
     enabled: (s) => present(s) && s.offers.shell,
+    section: 'open'
+  },
+  'worktree-prepare': {
+    title: (m) => m.sidebar.worktreeList.menu.prepare,
+    visible: (s) => present(s) && s.unprepared === true,
+    enabled: (s) => s.preparable === true,
     section: 'open'
   },
   'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, section: 'copy' },

@@ -32,7 +32,8 @@ export const sidebar: SidebarMessages = {
       merge: 'Merge …',
       cleanUp: 'Clean up',
       removeEntry: 'Remove entry …',
-      removeWorktree: 'Remove worktree …'
+      removeWorktree: 'Remove worktree …',
+      prepare: 'Prepare'
     },
     openFailed: 'The folder could not be opened.',
     mergeFailed: 'Could not start the merge.',
@@ -111,6 +112,21 @@ export const sidebar: SidebarMessages = {
         git: "Git didn't answer. Nothing was removed.",
         kept: "Git didn't remove every entry; locked ones stay.",
         unconfirmed: "Git didn't answer afterwards. It's unclear which entries were removed."
+      }
+    },
+    prepareDialog: {
+      title: (name) => `Prepare ${name}`,
+      starting: 'Preparing …',
+      cancelling: 'Cancelling …',
+      done: (name) => `${name} prepared`,
+      close: 'Close',
+      failed: {
+        unknown: 'Git no longer knows this worktree.',
+        missing: 'The worktree folder is missing.',
+        prepared: 'The worktree is already prepared.',
+        held: 'A session or terminal is running in it.',
+        busy: 'Preparation is already running.',
+        git: 'Preparation could not be started.'
       }
     }
   },

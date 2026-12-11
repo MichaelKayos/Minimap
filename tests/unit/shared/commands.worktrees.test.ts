@@ -103,4 +103,18 @@ describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
     expect(entries).not.toContain('worktree-clean-up')
     expect(enabled(state)).toContain('worktree-remove')
   })
+
+  it('„Vorbereiten“ nur bei „nicht vorbereitet“ mit Ordner, gesperrt, solange etwas ihn hält (worktree-management/20)', () => {
+    expect(ids(menuEntries(worktreeMenuCommands, de, worktree(), 'win32'))).not.toContain('worktree-prepare')
+    expect(
+      ids(menuEntries(worktreeMenuCommands, de, worktree({ missing: true, unprepared: true }), 'win32'))
+    ).not.toContain('worktree-prepare')
+    const entries = menuEntries(worktreeMenuCommands, de, worktree({ unprepared: true, preparable: true }), 'win32')
+    expect(entries.map(({ label }) => label)).toContain('Vorbereiten')
+    expect(enabled(worktree({ unprepared: true, preparable: true }))).toContain('worktree-prepare')
+    expect(enabled(worktree({ unprepared: true, preparable: false }))).not.toContain('worktree-prepare')
+    expect(
+      menuEntries(worktreeMenuCommands, en, worktree({ unprepared: true }), 'win32').map(({ label }) => label)
+    ).toContain('Prepare')
+  })
 })

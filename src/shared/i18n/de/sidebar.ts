@@ -33,7 +33,9 @@ export const sidebar = {
       cleanUp: 'Aufräumen',
       removeEntry: 'Eintrag entfernen …',
       /** Ordner weg, Branch bleibt (worktree-management/17, Q36). */
-      removeWorktree: 'Worktree entfernen …'
+      removeWorktree: 'Worktree entfernen …',
+      /** Die Vorbereitung nachholen (worktree-management/20). */
+      prepare: 'Vorbereiten'
     },
     openFailed: 'Der Ordner ließ sich nicht öffnen.',
     mergeFailed: 'Zusammenführen ließ sich nicht starten.',
@@ -118,6 +120,22 @@ export const sidebar = {
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         kept: 'Git hat nicht alle Einträge entfernt; gesperrte bleiben.',
         unconfirmed: 'Git hat danach nicht geantwortet. Ob die Einträge entfernt sind, ist offen.'
+      }
+    },
+    /** „Vorbereiten“ (worktree-management/20): der Schritt, die Rückfrage zu den Befehlen (Q34), Abbrechen. */
+    prepareDialog: {
+      title: (name: string) => `${name} vorbereiten`,
+      starting: 'Wird vorbereitet …',
+      cancelling: 'Wird abgebrochen …',
+      done: (name: string) => `${name} vorbereitet`,
+      close: 'Schließen',
+      failed: {
+        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        missing: 'Der Ordner des Worktrees fehlt.',
+        prepared: 'Der Worktree ist schon vorbereitet.',
+        held: 'Eine Session oder ein Terminal läuft darin.',
+        busy: 'Die Vorbereitung läuft schon.',
+        git: 'Die Vorbereitung ließ sich nicht starten.'
       }
     }
   },
