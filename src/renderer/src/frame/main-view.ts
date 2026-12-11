@@ -126,6 +126,7 @@ function paneWith(layout: Layout, content: Content | undefined): Pane | undefine
   if (!content) return undefined
   if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
   if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
+  if (content.kind === 'ticketCopy') return layouts.paneOfTicketCopy(layout, content.path)
   return layouts.paneOfSession(layout, content.id)
 }
 
@@ -440,6 +441,11 @@ export function readingOf(content: Content | undefined): SessionId | undefined {
 /** Die Shell eines Feldes (terminal/42). */
 export function shellOf(content: Content | undefined): string | undefined {
   return content?.kind === 'shell' ? content.shell : undefined
+}
+
+/** Die Worktree-Kopie eines Tickets in einem Feld (worktree-management/23). */
+export function ticketCopyOf(content: Content | undefined): Extract<Content, { kind: 'ticketCopy' }> | undefined {
+  return content?.kind === 'ticketCopy' ? content : undefined
 }
 
 /** Die Datei eines Feldes. */

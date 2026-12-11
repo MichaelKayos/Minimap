@@ -11,7 +11,7 @@ import type { Session } from '../../../../shared/session'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import type { Pane } from '../../frame/layout'
-import { fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
+import { fileOf, readingOf, shellOf, terminalOf, ticketCopyOf } from '../../frame/main-view'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -25,6 +25,8 @@ import ReadingView from '../sessions/ReadingView.vue'
 
 /** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
+/** Die Worktree-Kopie eines Tickets (worktree-management/23) lädt erst, wenn es eine gibt. */
+const TicketCopyPreview = defineAsyncComponent(() => import('../preview/TicketCopyPreview.vue'))
 
 const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
@@ -39,6 +41,7 @@ const terminalId = computed(() => terminalOf(props.pane.content))
 const readingId = computed(() => readingOf(props.pane.content))
 const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
+const ticketCopy = computed(() => ticketCopyOf(props.pane.content))
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
@@ -120,6 +123,17 @@ function typeAhead(event: KeyboardEvent): void {
       :active="hasKeys"
       shared-toolbar
       @back="emit('back')"
+      @close="terminals.closePane(pane.id)"
+    />
+    <TicketCopyPreview
+      v-else-if="ticketCopy"
+      :key="`copy:${ticketCopy.path}`"
+      :path="ticketCopy.path"
+      :worktree="ticketCopy.worktree"
+      :pane="pane.id"
+      :class="{ current }"
+      :split="mainView.isSplit"
+      :active="hasKeys"
       @close="terminals.closePane(pane.id)"
     />
     <PaneTerminal

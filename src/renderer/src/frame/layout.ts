@@ -16,11 +16,16 @@ import type { SessionId } from '../../../shared/brands'
  * `shell`: die Nummer einer Shell dieses Fensters (terminal/42); sie lebt so
  * lange wie das Fenster, über ein Neuladen hinweg (terminal/48). Gemerkt wird
  * sie fürs Neuladen; nach einem Neustart fällt ihr Feld weg (`layout-memory.ts`).
+ * `ticketCopy`: die Kopie eines Tickets in einem Worktree, nur zum Lesen
+ * (worktree-management/23). `path` ist der Pfad des Tickets relativ zur
+ * Umgebung, `worktree` nur für den Titel; welche Datei gilt, bestimmt der
+ * Hauptprozess. Keine Datei der Umgebung: Gemerkt wird sie nicht.
  */
 export type Content =
   | { kind: 'file'; path: string }
   | { kind: 'session'; id: SessionId; reading: boolean }
   | { kind: 'shell'; shell: string }
+  | { kind: 'ticketCopy'; path: string; worktree: string }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -100,6 +105,11 @@ export function paneOfSession(layout: Layout, sessionId: SessionId): Pane | unde
 /** Das Feld mit der Shell. */
 export function paneOfShell(layout: Layout, shellId: string): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'shell' && content.shell === shellId)
+}
+
+/** Das Feld mit der Worktree-Kopie des Tickets `path`. */
+export function paneOfTicketCopy(layout: Layout, path: string): Pane | undefined {
+  return findPane(layout, (content) => content.kind === 'ticketCopy' && content.path === path)
 }
 
 /** Das Feld mit der Datei, relativ zur Umgebung. */

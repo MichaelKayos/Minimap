@@ -14,17 +14,26 @@ export interface PaneFacts {
   status: string
 }
 
+/** Der Name einer Datei ohne Pfad. */
+const fileName = (path: string): string => path.split('/').pop() || path
+
 /**
  * Titel und Status des Feldes, wie seine Kopfzeile sie zeigt: bei einer Datei
- * der Name ohne Pfad, bei einer Session oder Shell ihr Titel und ihr Statuswort,
- * bei einem leeren Feld sein Name `empty`.
+ * der Name ohne Pfad, bei der Worktree-Kopie eines Tickets dazu ihr Worktree
+ * (`worktree`, worktree-management/23), bei einer Session oder Shell ihr Titel
+ * und ihr Statuswort, bei einem leeren Feld sein Name `empty`.
  */
 export function paneFacts(
   content: Content | undefined,
-  { session, shell }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts },
+  {
+    session,
+    shell,
+    worktree
+  }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts; worktree: (path: string) => string },
   empty: string
 ): PaneFacts {
-  if (content?.kind === 'file') return { title: content.path.split('/').pop() || content.path, status: '' }
+  if (content?.kind === 'file') return { title: fileName(content.path), status: '' }
+  if (content?.kind === 'ticketCopy') return { title: fileName(content.path), status: worktree(content.worktree) }
   if (content?.kind === 'session') return session(content.id)
   if (content?.kind === 'shell') return shell(content.shell)
   return { title: empty, status: '' }

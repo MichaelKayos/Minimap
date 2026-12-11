@@ -6,6 +6,7 @@ import {
   next,
   readingOf,
   terminalOf,
+  ticketCopyOf,
   viaOf,
   type ViewEvent
 } from '@src/renderer/src/frame/main-view'
@@ -17,6 +18,7 @@ import { sid } from '@tests/fakes/session-id'
 const terminal = (id: string): Content => ({ kind: 'session', id: sid(id), reading: false })
 const reading = (id: string): Content => ({ kind: 'session', id: sid(id), reading: true })
 const file = (path: string): Content => ({ kind: 'file', path })
+const copy = (path: string): Content => ({ kind: 'ticketCopy', path, worktree: '/repo.worktrees/alpha' })
 
 const grid: View = { kind: 'grid' }
 const archive: View = { kind: 'archive' }
@@ -77,6 +79,41 @@ const transitions: [string, View, ViewEvent, View][] = [
     split(reading('a'), file('x.md'), 'beside'),
     { type: 'open', content: terminal('a'), edge: 'right' },
     split(terminal('a'), file('x.md'), 'base')
+  ],
+  // Die Worktree-Kopie eines Tickets (worktree-management/23) ist nicht die Datei im Hauptordner.
+  [
+    'Worktree-Kopie, die schon im anderen Feld steht: Es wird aktiv',
+    split(terminal('a'), copy('x.md'), 'base'),
+    { type: 'open', content: copy('x.md'), edge: 'right' },
+    split(terminal('a'), copy('x.md'))
+  ],
+  [
+    'Worktree-Kopie neben derselben Datei im Hauptordner: ein eigenes Feld',
+    split(terminal('a'), file('x.md'), 'base'),
+    { type: 'split', edge: 'bottom', pane: 'p1', content: copy('x.md') },
+    {
+      kind: 'open',
+      layout: {
+        root: {
+          kind: 'split',
+          direction: 'row',
+          children: [
+            {
+              kind: 'split',
+              direction: 'column',
+              children: [
+                { kind: 'pane', id: 'p1', content: terminal('a') },
+                { kind: 'pane', id: 'p3', content: copy('x.md') }
+              ],
+              shares: [50, 50]
+            },
+            { kind: 'pane', id: 'p2', content: file('x.md') }
+          ],
+          shares: [50, 50]
+        },
+        active: 'p3'
+      }
+    }
   ],
   [
     'dieselbe Datei im aktiven Feld: nichts',
@@ -420,6 +457,10 @@ describe('was eine Ansicht zeigt', () => {
     expect(readingOf(file('x'))).toBeUndefined()
     expect(fileOf(file('x'))).toBe('x')
     expect(fileOf(undefined)).toBeUndefined()
+    // Die Worktree-Kopie ist keine Datei der Umgebung: Speichern, Menü und Explorer meinen sie nie.
+    expect(fileOf(copy('x'))).toBeUndefined()
+    expect(ticketCopyOf(copy('x'))).toEqual(copy('x'))
+    expect(ticketCopyOf(file('x'))).toBeUndefined()
   })
 
   it('das Board darunter', () => {

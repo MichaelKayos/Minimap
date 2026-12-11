@@ -5,7 +5,6 @@ import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket } from '@src/shared/workflow/model'
-import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
@@ -286,31 +285,19 @@ describe('TicketDetails', () => {
     expect(wrapper.find('aside').exists()).toBe(false)
   })
 
-  it('„Datei öffnen“ bei einer Fassung aus einem Worktree: Der Hauptprozess öffnet diese Datei (worktree-management/12)', async () => {
+  it('„Datei öffnen“ bei einer Fassung aus einem Worktree: die Kopie in der Vorschau, mit dem Worktree (worktree-management/23)', async () => {
     const tickets = standardTickets().map((one) =>
       one.number === '02' ? { ...one, worktree: '/repo.worktrees/alpha' } : one
     )
     const { wrapper, api } = await openDetails('02', { tickets })
     const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
-    api.workflow.openTicketFile.mockResolvedValue({ kind: 'opened' })
+    const open = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
     await wrapper.get('button.open-file').trigger('click')
     await flushPromises()
-    // Nur der Pfad im Hauptordner; welcher Ordner gilt, bestimmt der Hauptprozess.
-    expect(api.workflow.openTicketFile).toHaveBeenCalledWith({ path: path('02') })
+    // Nur der Pfad im Hauptordner; welcher Ordner gilt, bestimmt der Hauptprozess beim Lesen.
+    expect(open).toHaveBeenCalledWith({ kind: 'ticketCopy', path: path('02'), worktree: '/repo.worktrees/alpha' })
     expect(show).not.toHaveBeenCalled()
-    // Gilt inzwischen wieder der Hauptordner, zeigt die Vorschau sie.
-    api.workflow.openTicketFile.mockResolvedValue({ kind: 'main' })
-    await wrapper.get('button.open-file').trigger('click')
-    await flushPromises()
-    expect(show).toHaveBeenCalledWith(path('02'))
-    // Öffnet das System sie nicht, sagt es ein Hinweis, und die Vorschau zeigt nicht die falsche Datei.
-    show.mockClear()
-    const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
-    api.workflow.openTicketFile.mockResolvedValue({ kind: 'failed' })
-    await wrapper.get('button.open-file').trigger('click')
-    await flushPromises()
-    expect(notice).toHaveBeenCalledWith('Die Ticketdatei ließ sich nicht öffnen.')
-    expect(show).not.toHaveBeenCalled()
+    expect(api.workflow.openTicketFile).not.toHaveBeenCalled()
   })
 
   it('eine Fassung aus einem Worktree nennt im Kopf „im Worktree <Name>“ wie die Karte (worktree-management/23)', async () => {

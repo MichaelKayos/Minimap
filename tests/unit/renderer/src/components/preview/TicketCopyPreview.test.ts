@@ -1,0 +1,87 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountWithApp } from '@tests/unit/mount'
+import { createFakeApi } from '@tests/unit/fake-api'
+import type { FilePreview as Preview } from '@src/shared/explorer'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import TicketCopyPreview from '@src/renderer/src/components/preview/TicketCopyPreview.vue'
+import { worker } from './file-preview-worker.testutil'
+
+// Der Arbeits-Thread färbt nur ein (`file-preview-worker.testutil.ts`).
+vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
+
+const PATH = '.scratch/alpha/issues/23-t.md'
+const text = (value: string): Preview => ({ kind: 'text', text: value, truncated: false, hash: 'h1' })
+
+const views: VueWrapper[] = []
+afterEach(() => {
+  for (const view of views.splice(0)) view.unmount()
+  worker.html = undefined
+})
+
+async function open(kind: 'shown' | 'main' = 'shown') {
+  const api = createFakeApi()
+  api.workflow.showTicketCopy.mockResolvedValue({ kind })
+  const mounted = mountWithApp(TicketCopyPreview, {
+    props: { path: PATH, worktree: '/repo.worktrees/alpha', pane: 'p2' },
+    stubs: { MarkdownView: { props: ['html'], template: '<div class="markdown" v-html="html" />' } },
+    api
+  })
+  views.push(mounted.wrapper)
+  await flushPromises()
+  const send = async (preview: Preview, slot = 'p2') => {
+    mounted.api.emit('preview.update', { slot, path: PATH, preview })
+    await flushPromises()
+  }
+  return { ...mounted, send }
+}
+
+describe('TicketCopyPreview: die Worktree-Kopie eines Tickets in der Vorschau (worktree-management/23)', () => {
+  it('fragt den Hauptprozess nach der Kopie für sein Feld und zeigt sie dargestellt, nur lesend', async () => {
+    worker.html = () => '<h1>Kopie</h1>'
+    const { wrapper, api, send } = await open()
+    expect(api.workflow.showTicketCopy).toHaveBeenCalledWith({ slot: 'p2', path: PATH })
+    expect(api.preview.show).not.toHaveBeenCalled()
+    await send(text('# Kopie'))
+    expect(wrapper.get('.markdown').html()).toContain('<h1>Kopie</h1>')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+  })
+
+  it('nennt im Titel Namen und Worktree', async () => {
+    const { wrapper } = await open()
+    expect(wrapper.get('h1.name').text()).toBe('23-t.md')
+    expect(wrapper.get('.bar .in-worktree .worktree-name').text()).toBe('alpha')
+  })
+
+  it('beachtet Stände eines anderen Feldes nicht', async () => {
+    worker.html = () => '<p>fremd</p>'
+    const { wrapper, send } = await open()
+    await send(text('fremd'), 'p1')
+    expect(wrapper.find('.markdown').exists()).toBe(false)
+  })
+
+  it('gilt keine Kopie mehr, sagt es das, statt die Datei im Hauptordner zu zeigen', async () => {
+    const { wrapper } = await open('main')
+    expect(wrapper.text()).toContain('Diese Datei gibt es nicht (mehr).')
+  })
+
+  it('räumt beim Schließen den Slot seines Feldes', async () => {
+    const { wrapper, api } = await open()
+    expect(api.listeners('preview.update')).toBe(1)
+    wrapper.unmount()
+    views.splice(0)
+    expect(api.listeners('preview.update')).toBe(0)
+    expect(api.preview.show).toHaveBeenLastCalledWith({ slot: 'p2' })
+  })
+
+  it('„Im Standardprogramm öffnen“ öffnet die Kopie über den Hauptprozess; scheitert es, sagt es ein Hinweis', async () => {
+    const { wrapper, api, send } = await open()
+    await send({ kind: 'none' })
+    const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
+    api.workflow.openTicketFile.mockResolvedValue({ kind: 'failed' })
+    await wrapper.get('.nothing button').trigger('click')
+    await flushPromises()
+    expect(api.workflow.openTicketFile).toHaveBeenCalledWith({ path: PATH })
+    expect(notice).toHaveBeenCalledWith('Die Ticketdatei ließ sich nicht öffnen.')
+  })
+})
