@@ -11,18 +11,12 @@ import {
   parseWorktreeList,
   type WorktreeEntry
 } from '../../shared/git/worktree-output'
-import { linkedWorktrees, worktreeState, type WorktreeState, type WorktreeView } from '../../shared/git/worktrees'
+import { linkedWorktrees, worktreeState, type WorktreeState } from '../../shared/git/worktrees'
 import { sameContentOf, squashPathsOf } from '../../shared/git/worktree-squash'
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { WorktreeMemory } from './worktree-memory'
-
-/** „nicht vorbereitet“ (worktree-management/20) nur, wenn es so ist und der Ordner da ist. */
-export function withUnprepared(view: WorktreeView, folder: boolean, prepared: boolean): WorktreeView {
-  if (folder && !prepared) view.unprepared = true
-  return view
-}
 
 /** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
 export const NOT_MAIN = 'not-main'

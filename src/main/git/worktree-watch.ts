@@ -32,7 +32,6 @@ import {
   NOT_MAIN,
   behindOf,
   stateOf,
-  withUnprepared,
   type AheadCache,
   type CommittedCache,
   type StateInputs
@@ -40,7 +39,7 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
-import { isPruneCandidate, withOffBase } from '../../shared/git/worktree-cleanup'
+import { withExtras } from './worktree-view-extras'
 import { agentWorktree } from './agent-worktree'
 import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
 import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
@@ -175,33 +174,17 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
-    const behind = await behindOf(entry, base, state, inputs)
-    withUnprepared(view, folder, memory.isPrepared(environmentPath, entry.path))
-    return markLockedByOther(withHead(withOffBase(withBehind(view, behind), list.main), entry.head), {
+    return withExtras(view, {
+      behind: await behindOf(entry, base, state, inputs),
+      main: list.main,
+      head: entry.head,
       folder,
       locked: entry.locked,
-      own: memory.isOwn(environmentPath, entry.path)
+      own: memory.isOwn(environmentPath, entry.path),
+      prepared: memory.isPrepared(environmentPath, entry.path)
     })
   })
   return { views, changed, committed }
-}
-
-/** „Basis n neuer“ nur, wenn die Basis weitergelaufen ist (worktree-management/24). */
-function withBehind(view: WorktreeView, behind: number | undefined): WorktreeView {
-  if (behind) view.behind = behind
-  return view
-}
-
-/** Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu (worktree-management/16). */
-function withHead(view: WorktreeView, head: string | null): WorktreeView {
-  if (head) view.head = head
-  return view
-}
-
-/** Fehlt der Ordner und sperrt ein anderer den Eintrag, lässt „Eintrag entfernen …“ ihn stehen: Die Sicht sagt es. */
-function markLockedByOther(view: WorktreeView, entry: Parameters<typeof isPruneCandidate>[0]): WorktreeView {
-  if (!entry.folder && !isPruneCandidate(entry)) view.lockedByOther = true
-  return view
 }
 
 /**
