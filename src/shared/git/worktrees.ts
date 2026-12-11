@@ -26,7 +26,8 @@ export type WorktreeOwner =
  * Der Zustand als Wort (Q11). `missing`: Der Ordner fehlt, auch wenn Git den
  * Eintrag noch führt (ein gesperrter Worktree ohne Ordner ist nicht `prunable`).
  * `merged` mit `squash`: Der Branch hat noch Commits voraus, sein Inhalt steckt
- * aber in der Basis (Squash-Merge, Q37); Aufräumen löscht ihn dann mit `branch -D`.
+ * aber in der Basis (Squash-Merge, Q37); Aufräumen löscht ihn dann auch
+ * ohne `branch -d`, nur auf dem geprüften Commit.
  */
 export type WorktreeState =
   | { kind: 'clean' }

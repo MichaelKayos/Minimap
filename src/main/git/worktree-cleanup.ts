@@ -29,6 +29,7 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
+import { deleteSquashedBranch } from './squash-branch'
 import type { WorktreeMemory } from './worktree-memory'
 
 export interface CleanUpSources {
@@ -173,12 +174,14 @@ export async function cleanUpWorktree(
   const removed = await removeFolder(environmentPath, entry, own, sources)
   if (!removed.ok) return removed
   memory.markRemoved(environmentPath, [entry.path])
-  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. `-D` nur
-  // nach dem frischen Squash-Vergleich eben (Q37), nie nach dem, was die Seite meinte.
-  const remove = branchDeletion(state) === 'force' ? cli.forceDeleteBranch : cli.deleteBranch
-  const deleted = await remove(environmentPath, entry.branch!)
-  if (succeeded(deleted)) return { ok: true }
-  const gitMessage = gitMessageOf(deleted)
+  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
+  // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
+  const deleted =
+    branchDeletion(state) === 'force'
+      ? await deleteSquashedBranch(environmentPath, entry.branch!, entry.head, sources)
+      : await cli.deleteBranch(environmentPath, entry.branch!)
+  if (deleted && succeeded(deleted)) return { ok: true }
+  const gitMessage = deleted && gitMessageOf(deleted)
   const kept = { ok: false as const, reason: 'branch-kept' as const, keptBranch: entry.branch! }
   return gitMessage === undefined ? kept : { ...kept, gitMessage }
 }

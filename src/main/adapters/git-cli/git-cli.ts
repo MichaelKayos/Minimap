@@ -27,6 +27,9 @@ const STATUS_ARGS = ['--no-optional-locks', 'status', '--porcelain=v2', '--branc
  */
 const WORKTREE = ['-c', 'core.longpaths=true', 'worktree'] as const
 
+/** Ein voller Hash in Kleinbuchstaben, wie `worktree list` ihn nennt (SHA-1 oder SHA-256). */
+const FULL_HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+
 /** Ein Name, den `git` als Option lesen könnte, startet kein `git` (`ref-name.ts`). */
 const REFUSED: GitRun = { reason: 'refused' }
 
@@ -120,8 +123,13 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     forceRemoveWorktree: (repo, path) =>
       inRepo(repo, [...WORKTREE, 'remove', '--force', '--', path], WORKTREE_WRITE_TIMEOUT_MS),
     deleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-d', '--', branch])),
-    // Nur nach bestätigtem Squash-Merge (worktree-management/17, Q37); wer ihn ruft, prüft das vorher.
+    // Nur für den halben oder eben abgebrochenen Worktree ohne Commits (Q40, Q42); wer ihn ruft, prüft das vorher.
     forceDeleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-D', '--', branch])),
+    // Nur nach bestätigtem Squash-Merge und nur, wenn der Branch noch dort steht (Q37).
+    deleteBranchAt: (repo, branch, tip) =>
+      FULL_HASH.test(tip)
+        ? withRefs([branch], () => inRepo(repo, ['update-ref', '--no-deref', '-d', '--', `refs/heads/${branch}`, tip]))
+        : Promise.resolve(REFUSED),
     pruneWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'prune']),
     listIgnored: (repo) =>
       inRepo(repo, [

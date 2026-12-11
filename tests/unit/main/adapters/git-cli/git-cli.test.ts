@@ -107,6 +107,11 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       ['branch', '-D', '--', 'minimap/x']
     ],
     [
+      'deleteBranchAt: nur, wenn der Branch noch auf dem geprüften Commit steht (Q37)',
+      (cli) => cli.deleteBranchAt('/repo', 'minimap/x', 'd7d5b1d2bdd3804e9bdae2c103695137a670671a'),
+      ['update-ref', '--no-deref', '-d', '--', 'refs/heads/minimap/x', 'd7d5b1d2bdd3804e9bdae2c103695137a670671a']
+    ],
+    [
       'sameContent: nur lesend, ohne Programme aus der Konfiguration, Pfade wörtlich',
       (cli) => cli.sameContent('/repo', 'main', 'minimap/x', ['a.txt', ':(glob)*.md']),
       [
@@ -175,6 +180,20 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     expect(runGit).not.toHaveBeenCalled()
   })
 
+  it.each([
+    '',
+    'HEAD',
+    'main',
+    '-D',
+    'abc',
+    'd7d5b1d2bdd3804e9bdae2c103695137a670671',
+    'D7D5B1D2BDD3804E9BDAE2C103695137A670671A'
+  ])('deleteBranchAt nimmt als Commit nur einen vollen Hash, nicht „%s“', async (tip) => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    expect(await gitCliOn({ runGit }).deleteBranchAt('/r', 'b', tip)).toEqual({ reason: 'refused' })
+    expect(runGit).not.toHaveBeenCalled()
+  })
+
   it('-D steht nur in forceDeleteBranch', async () => {
     const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
     await gitCliOn({ runGit }).deleteBranch('/r', 'b')
@@ -229,6 +248,7 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     ['isMerged (Basis)', (cli, name) => cli.isMerged('/r', 'b', name)],
     ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)],
     ['forceDeleteBranch', (cli, name) => cli.forceDeleteBranch('/r', name)],
+    ['deleteBranchAt', (cli, name) => cli.deleteBranchAt('/r', name, 'd7d5b1d2bdd3804e9bdae2c103695137a670671a')],
     ['sameContent (Basis)', (cli, name) => cli.sameContent('/r', name, 'b', ['a.txt'])],
     ['sameContent (Branch)', (cli, name) => cli.sameContent('/r', 'main', name, ['a.txt'])]
   ]

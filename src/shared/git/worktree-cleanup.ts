@@ -127,7 +127,8 @@ export interface CleanUpFacts {
  * misst `branch -d` am selben Branch wie der Zustand; `unmerged` bleibt als
  * Rückhalt, falls Git es anders sieht. Nach einem
  * Squash-Merge (Q37) enthält kein HEAD die Commits des Branches; dann zählt der
- * frische Vergleich der Dateien, und `branch -D` löscht ihn (`branchDeletion`).
+ * frische Vergleich der Dateien, und Minimap löscht ihn nur auf dem geprüften
+ * Commit (`branchDeletion`).
  */
 export function cleanUpRefusal({
   state,
@@ -148,7 +149,7 @@ export function cleanUpRefusal({
 
 /**
  * Wie Aufräumen den Branch löscht: `safe` mit `branch -d` (Git löscht nur einen
- * zusammengeführten), `force` mit `branch -D` nur, wenn der frische Zustand den
+ * zusammengeführten), `force` ohne diese Prüfung (`update-ref -d` auf dem geprüften Commit) nur, wenn der frische Zustand den
  * Squash-Merge bestätigt (Q37, ADR 0016). Nie nach dem, was die Seite meint.
  */
 export function branchDeletion(fresh: WorktreeState): 'safe' | 'force' {

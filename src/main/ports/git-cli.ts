@@ -96,12 +96,21 @@ export interface GitCli {
   /** `git branch -d -- <branch>`: Git löscht nur einen zusammengeführten Branch. */
   deleteBranch(repo: string, branch: string): Promise<GitRun>
   /**
-   * `git branch -D -- <branch>` (worktree-management/17, Q37): nur beim Aufräumen
-   * eines Worktrees, dessen Squash-Merge der frische Zustand eben bestätigt hat
-   * (`branchDeletion`), nach der Rückfrage, die den Branch nennt; und nach
-   * `forceRemoveWorktree` für den Branch des halben Worktrees (Q42). Sonst nie.
+   * `git branch -D -- <branch>` (worktree-management/17, 19, Q40, Q42): nur nach
+   * `forceRemoveWorktree` für den Branch des halben Worktrees und nach
+   * abgebrochenem Anlegen für den eben angelegten Branch ohne Commits. Sonst nie;
+   * nach einem Squash-Merge `deleteBranchAt`.
    */
   forceDeleteBranch(repo: string, branch: string): Promise<GitRun>
+  /**
+   * `git update-ref --no-deref -d -- refs/heads/<branch> <tip>` (worktree-management/17,
+   * Q37): löscht den Branch nur, wenn er noch auf `tip` steht, atomar in Git.
+   * Für das Aufräumen nach einem Squash-Merge statt `branch -D`: Ein Commit, der
+   * nach dem frischen Vergleich dazukam, bleibt. Anders als `branch` prüft es
+   * nicht, ob der Branch ausgecheckt ist; das prüft der Aufrufer frisch vorher
+   * (`deleteSquashedBranch`). `tip` nur als voller Hash.
+   */
+  deleteBranchAt(repo: string, branch: string, tip: string): Promise<GitRun>
   /** `git worktree prune`: entfernt alle verwaisten, nicht gesperrten Einträge des Repos. */
   pruneWorktrees(repo: string): Promise<GitRun>
   /**

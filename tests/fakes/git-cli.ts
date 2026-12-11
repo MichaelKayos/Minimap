@@ -38,6 +38,7 @@ const WORKTREE_COMMANDS = Object.keys({
   forceRemoveWorktree: true,
   deleteBranch: true,
   forceDeleteBranch: true,
+  deleteBranchAt: true,
   pruneWorktrees: true,
   listIgnored: true
 } satisfies Record<WorktreeCommand, true>) as WorktreeCommand[]

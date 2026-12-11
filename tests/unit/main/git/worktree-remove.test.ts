@@ -6,7 +6,7 @@ import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { sid } from '@tests/fakes/session-id'
-import { CLEAN, folders, listing } from './worktree-watch-fakes'
+import { CLEAN, folders, listing, MAIN_HEAD } from './worktree-watch-fakes'
 
 const WORKTREE = '/repo.worktrees/board-12'
 const BRANCH = 'minimap/board/12-a'
@@ -55,7 +55,14 @@ const changes = (cli: ReturnType<typeof fakeGitCli>) =>
   cli.calls
     .map(({ command }) => command)
     .filter((command) =>
-      ['unlockWorktree', 'lockWorktree', 'removeWorktree', 'deleteBranch', 'forceDeleteBranch'].includes(command)
+      [
+        'unlockWorktree',
+        'lockWorktree',
+        'removeWorktree',
+        'deleteBranch',
+        'forceDeleteBranch',
+        'deleteBranchAt'
+      ].includes(command)
     )
 
 describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', () => {
@@ -199,12 +206,18 @@ describe('Worktree entfernen bei „zusammengeführt“ neben der Basis (worktre
 })
 
 describe('Aufräumen nach einem Squash-Merge (worktree-management/17, Q37)', () => {
-  it('frisch bestätigt: entfernt und löscht den Branch mit -D, ohne am HEAD des Hauptordners zu messen', async () => {
-    const cli = aheadGit({ sameContent: gitOutput('', 0) })
+  it('frisch bestätigt: entfernt und löscht den Branch nur auf dem geprüften Commit, ohne am HEAD des Hauptordners zu messen', async () => {
+    let lists = 0
+    const cli = aheadGit({
+      sameContent: gitOutput('', 0),
+      deleteBranchAt: gitOutput(''),
+      // Nach `worktree remove` nennt Git ihn nicht mehr.
+      listWorktrees: () => (++lists === 1 ? listing([{ path: WORKTREE, branch: BRANCH, locked: true }]) : listing([]))
+    })
     const memory = memoryOf()
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: true })
-    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'forceDeleteBranch'])
-    expect(cli.calls.find(({ command }) => command === 'forceDeleteBranch')?.args).toEqual(['/repo', BRANCH])
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree', 'deleteBranchAt'])
+    expect(cli.calls.find(({ command }) => command === 'deleteBranchAt')?.args).toEqual(['/repo', BRANCH, MAIN_HEAD])
     expect(cli.calls.find(({ command }) => command === 'committedPaths')?.args).toEqual(['/repo', 'main', BRANCH, '.'])
     expect(cli.calls.find(({ command }) => command === 'sameContent')?.args).toEqual([
       '/repo',
