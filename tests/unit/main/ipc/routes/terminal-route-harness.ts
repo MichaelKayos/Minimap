@@ -5,7 +5,7 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import type { AttachId, Backgrounded } from '@src/main/ports/claude-cli'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { Whereabouts } from '@src/main/sessions/activity'
-import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '@src/main/ipc/routes/terminal'
+import { routeTerminal, type TerminalDependencies } from '@src/main/ipc/routes/terminal'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { resumeSession } from '@src/main/sessions/resume'
 import { stopRunning } from '@src/main/quit/stop'
@@ -36,7 +36,8 @@ export function world() {
   const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
   const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
   const focusPage = vi.fn<(pageId: number) => void>()
-  const registry = { environmentOf, focusPage }
+  const pages = new Set<Page>()
+  const registry = { environmentOf, focusPage, pages: () => [...pages] }
   const sessions = {
     listedNow: vi.fn<TerminalDependencies['sessions']['listedNow']>(async () => undefined),
     listedAfresh: vi.fn<TerminalDependencies['sessions']['listedAfresh']>(async () => undefined),
@@ -48,7 +49,7 @@ export function world() {
   }
   // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
   const terminals = createTerminals({ platform, pty: ptys.port, log, scopeOf: scopes.scopeOf })
-  const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, terminals, log }
+  const dependencies: TerminalDependencies = { data: { liveJobAttachId }, sessions, registry, scopes, terminals, log }
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 
   /** Kurze IDs aus Starts, nach denen `sessionIdOf` die Session nennt. */
@@ -70,7 +71,13 @@ export function world() {
       ),
     detachMount: (sessionId: SessionId, sender: Page, connection: string): void =>
       route.send(terminal.detach, { sessionId, connection }, sender),
-    showElsewhere: (sessionId: SessionId, asking: Page) => showTerminalElsewhere(sessionId, asking, dependencies),
+    async showElsewhere(sessionId: SessionId, asking: Page) {
+      const prepared = await route.call(terminal.showElsewhere, sessionId, asking)
+      return prepared ? route.call(terminal.focusElsewhere, prepared.permit, asking) : false
+    },
+    prepareFocus: (sessionId: SessionId, asking: Page, includeResuming = false) =>
+      route.call(terminal.showElsewhere, includeResuming ? { sessionId, includeResuming: true } : sessionId, asking),
+    commitFocus: (permit: number, asking: Page) => route.call(terminal.focusElsewhere, permit, asking),
     detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
       terminals.detachTerminal(sessionId, owner, movedTo),
     /** Die kurze ID, mit der die letzte PTY anhängt. */
@@ -109,6 +116,7 @@ export function world() {
     },
     /** Fortsetzen im Fenster; es wartet auf `found`, wo die Session ist. */
     resume(owner: Page, sessionId: SessionId) {
+      pages.add(owner)
       const found = deferred<Whereabouts>()
       const result = resumeSession(
         {

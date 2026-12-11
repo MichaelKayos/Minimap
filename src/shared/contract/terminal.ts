@@ -50,11 +50,13 @@ const terminalExit = schemaOf<TerminalExit>()(
 )
 
 export const terminal = {
-  /**
-   * Ist die Session in einem anderen Fenster offen, kommt dieses nach vorn und
-   * zeigt sie. Dann ist das Ergebnis `true`.
-   */
-  showElsewhere: request('terminal.show-elsewhere', { in: sessionId, out: v.boolean() }),
+  /** Prüft das andere Fenster, ohne es schon nach vorn zu holen. */
+  showElsewhere: request('terminal.show-elsewhere', {
+    in: v.union([sessionId, v.object({ sessionId, includeResuming: v.literal(true) })]),
+    out: v.union([v.literal(false), v.object({ permit: requestId })])
+  }),
+  /** Erst der weiterhin gewünschte Aufruf zeigt das andere Fenster. Die Freigabe gilt einmal. */
+  focusElsewhere: request('terminal.focus-elsewhere', { in: requestId, out: v.boolean() }),
   /** Dieses Fenster soll die offene Session zeigen. */
   show: event('terminal.show', sessionId),
   /**

@@ -198,7 +198,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
-      routeTerminal(router, { data, sessions: list, registry, terminals, log }),
+      routeTerminal(router, { data, sessions: list, registry, terminals, scopes, log }),
       routeShell(router, { platform, terminals, registry, files, scopeOf, worktrees: parts.worktrees }),
       routeSessions(router, {
         ...sessions,
