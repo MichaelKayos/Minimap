@@ -260,7 +260,8 @@ test.describe('Session-Baum (sessions/42)', () => {
       await expect(heading).toBeVisible({ timeout: 20_000 })
       await expect(heading).toContainText('Baum › 01 Ansicht prüfen', innerText)
       await expect(heading).toHaveAttribute('aria-level', '1')
-      await expect(heading).toHaveAttribute('aria-label', 'Baum, Ticket 01 Ansicht prüfen')
+      // Die Überschrift nennt auch, was unter ihr geschieht (671f8f12): Die Session läuft.
+      await expect(heading).toHaveAttribute('aria-label', 'Baum, Ticket 01 Ansicht prüfen, 1 läuft')
       // Die Session steht gleich darunter, eine Ebene tiefer.
       const [next, level] = await inPage(() => {
         const row = document.querySelector('#session-tree li.kind-ticket').nextElementSibling
@@ -405,7 +406,7 @@ test.describe('Session-Baum (sessions/42)', () => {
       await closeTicket()
 
       await heading.click({ button: 'right' })
-      await expect(treeMenu()).toHaveAttribute('aria-label', 'Aktionen für „Baum, Ticket 01 Ansicht prüfen“')
+      await expect(treeMenu()).toHaveAttribute('aria-label', 'Aktionen für „Baum, Ticket 01 Ansicht prüfen, 1 läuft“')
       expect(await menuEntries()).toEqual(['Ticket öffnen', 'Neue Session hier starten', 'Zuklappen'])
       await find('[role="menuitem"]=Ticket öffnen').click()
       await expect(details()).toContainText('Ansicht prüfen')
