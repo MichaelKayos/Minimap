@@ -26,6 +26,7 @@ function deferred<T>() {
 
 /** Die Umgebung `D:\nordlicht`: Ordner `src` und `docs`, Datei `README.md`, Verweis `nach-src` auf `src`, `raus` nach draußen. */
 const entries: Record<string, { kind: EntryKind; target?: string }> = {
+  '': { kind: 'folder' },
   src: { kind: 'folder' },
   docs: { kind: 'folder' },
   'README.md': { kind: 'file' },
@@ -72,6 +73,7 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChec
       terminals,
       registry: { environmentOf },
       files: fileChecks,
+      worktrees: { reserveShellFolder: () => ({ dispose() {} }) },
       scopeOf: scopes.scopeOf
     })
   )
@@ -97,6 +99,7 @@ it.each(['Fristablauf', 'Ende mit Code 0'])('öffnet nach %s aus einer alten Lis
       terminals,
       registry: { environmentOf: () => environment },
       files,
+      worktrees: { reserveShellFolder: () => ({ dispose() {} }) },
       scopeOf: scopes.scopeOf
     })
   )
@@ -134,7 +137,11 @@ it('öffnet die Shell im Wurzelordner der Umgebung des Fensters und nennt Shell 
     shell: 'pwsh',
     folder: 'D:\\nordlicht'
   })
-  expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, { command, cwd: 'D:\\nordlicht' })
+  expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
+    command,
+    cwd: 'D:\\nordlicht',
+    takeFolderUse: expect.any(Function)
+  })
 })
 
 describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', () => {
@@ -149,7 +156,8 @@ describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', (
     })
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
       command,
-      cwd: 'D:\\nordlicht\\src'
+      cwd: 'D:\\nordlicht\\src',
+      takeFolderUse: expect.any(Function)
     })
   })
 
@@ -158,7 +166,8 @@ describe('„Terminal hier öffnen“: ein Ordner der Umgebung (terminal/46)', (
     await route.call(shell.open, { shellId: 's1', size, folder: 'nach-src' }, page)
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, 's1', size, {
       command,
-      cwd: 'D:\\nordlicht\\src'
+      cwd: 'D:\\nordlicht\\src',
+      takeFolderUse: expect.any(Function)
     })
   })
 
@@ -222,7 +231,8 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
     await new Promise<void>((done) => setImmediate(done))
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
       command,
-      cwd: 'D:\\nordlicht\\docs'
+      cwd: 'D:\\nordlicht\\docs',
+      takeFolderUse: expect.any(Function)
     })
   })
 
@@ -258,7 +268,8 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
     expect(await newer).toEqual({ ok: true, shell: 'pwsh', folder: 'D:\\nordlicht\\docs' })
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
       command,
-      cwd: 'D:\\nordlicht\\docs'
+      cwd: 'D:\\nordlicht\\docs',
+      takeFolderUse: expect.any(Function)
     })
     expect(route.log).not.toHaveBeenCalled()
   })
@@ -278,7 +289,8 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
     expect(checks.resolve.mock.calls).toEqual([[environment.path, 'src']])
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(other, shellId, size, {
       command,
-      cwd: environment.path
+      cwd: environment.path,
+      takeFolderUse: expect.any(Function)
     })
   })
 
@@ -295,7 +307,8 @@ describe('Ausstehenden Shell-Start widerrufen (terminal/71)', () => {
     expect(terminals.openShell).toHaveBeenCalledExactlyOnceWith(page, shellId, size, {
       connection: current,
       command,
-      cwd: 'D:\\nordlicht\\docs'
+      cwd: 'D:\\nordlicht\\docs',
+      takeFolderUse: expect.any(Function)
     })
   })
 })
