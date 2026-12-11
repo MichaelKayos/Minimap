@@ -86,7 +86,28 @@ const sessions: Session[] = [
     lastMessage: 'Erledigt.',
     recentMessages: ['Erledigt.'],
     subagents: []
-  }
+  },
+  // Weitere Sessions, damit der Session-Baum Gruppen zeigt: Feature, Ticket, Nachkommen, „Ohne Ticket“.
+  ...[
+    ['sitzung-5', 'running', 'Formular-Tests schreiben', 'sitzung-1'],
+    ['sitzung-6', 'free', 'Sitzungsdauer klären', undefined],
+    ['sitzung-7', 'running', 'Spezifikation Export lesen', undefined],
+    ['sitzung-8', 'ended', 'Export-Format vergleichen', undefined],
+    ['sitzung-9', 'free', 'Release-Notizen', undefined]
+  ].map(([name, status, title, from], index): Session => ({
+    id: sid(name!),
+    cwd: environment.path,
+    lastActivity: Date.UTC(2026, 11, 8, 5, 0) - index * hour,
+    archived: false,
+    status: status as Session['status'],
+    location: status === 'ended' ? 'nowhere' : 'background',
+    origin: 'app',
+    title: title!,
+    startedFrom: from ? sid(from) : undefined,
+    lastMessage: '',
+    recentMessages: [],
+    subagents: []
+  }))
 ]
 
 const folder = (name: string): ExplorerEntry => ({ name, kind: 'folder' })
@@ -124,6 +145,16 @@ const feature: Feature = {
   specHash: 'spec'
 }
 
+const exportFeature: Feature = {
+  ...feature,
+  id: 'export',
+  path: entryPath('.scratch/export'),
+  title: 'Export',
+  description: 'Daten als Datei.',
+  sessions: [sid('sitzung-7'), sid('sitzung-8')],
+  specHash: 'spec-export'
+}
+
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {
   return {
     path: entryPath(`.scratch/anmeldung/issues/${number}.md`),
@@ -152,16 +183,22 @@ function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket 
 
 const snapshot: WorkflowSnapshot = {
   root: config.root,
-  features: [feature],
+  features: [feature, exportFeature],
   tickets: [
     ticket('01', 'Formular bauen', {
       status: 'ready-for-agent',
+      sessions: [sid('sitzung-1')],
       criteria: [
         { checked: true, label: 'Felder da' },
         { checked: false, label: 'Prüfung' }
       ]
     }),
-    ticket('02', 'Sitzung halten', { status: 'needs-info', statusText: 'needs-info', blockedBy: ['01'] }),
+    ticket('02', 'Sitzung halten', {
+      status: 'needs-info',
+      statusText: 'needs-info',
+      blockedBy: ['01'],
+      sessions: [sid('sitzung-6')]
+    }),
     ticket('03', 'Fehler bei leerem Namen', { type: 'bug', status: 'needs-triage', statusText: 'needs-triage' }),
     ticket('04', 'Altes aufräumen', { status: 'resolved', statusText: 'resolved' })
   ],

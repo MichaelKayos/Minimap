@@ -1,8 +1,10 @@
+import { messagesFor } from '@src/shared/i18n'
 import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import {
   canOpenBeside,
   ancestorKeys,
+  groupActivityWords,
   carriedKeys,
   firstOpenable,
   highlight,
@@ -154,7 +156,7 @@ describe('Gruppen im Session-Baum', () => {
         session('fertig', { hostApp: 'vscode', status: 'ended' })
       ]
     })
-    expect(tree[0]).toMatchObject({ kind: 'hosted', needsYou: true })
+    expect(tree[0]).toMatchObject({ kind: 'hosted', activity: 'needs-you' })
     expect(ancestorKeys(tree, 's:fertig')).toEqual([HOSTED_KEY, `fold:${HOSTED_KEY}`])
   })
 
@@ -372,21 +374,21 @@ describe('Beendete im Session-Baum', () => {
     expect(keys).toEqual(expect.arrayContaining(['s:mit', 's:kind']))
   })
 
-  it('needsYou an Überschriften gilt, wenn irgendeine Session darunter dich braucht', () => {
+  it('Überschriften zeigen braucht dich, wenn irgendeine Session darunter dich braucht', () => {
     const tree = build({
       sessions: [session('s1', { status: 'needs-you' }), session('s2')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2'])],
       features
     })
-    expect(tree[0]).toMatchObject({ kind: 'feature', needsYou: true })
-    expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ needsYou: true })
-    expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ needsYou: false })
+    expect(tree[0]).toMatchObject({ kind: 'feature', activity: 'needs-you' })
+    expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ activity: 'needs-you' })
+    expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ activity: undefined })
   })
 
-  it('needsYou findet Sessions in einer Faltung und tiefer unten', () => {
+  it('die Aktivität findet Sessions in einer Faltung und tiefer unten', () => {
     // In der Faltung: eine beendete braucht dich nicht, aber der Status zählt, wie er ist.
     const folded = build({ sessions: [session('e', { status: 'needs-you' }), session('x', { status: 'ended' })] })
-    expect(folded[0]).toMatchObject({ kind: 'loose', needsYou: true })
+    expect(folded[0]).toMatchObject({ kind: 'loose', activity: 'needs-you' })
 
     const deep = build({
       sessions: [
@@ -397,12 +399,48 @@ describe('Beendete im Session-Baum', () => {
       tickets: [ticket('1', 'a', ['a'])],
       features
     })
-    expect(deep[0]).toMatchObject({ kind: 'ticket', needsYou: true })
+    expect(deep[0]).toMatchObject({ kind: 'ticket', activity: 'needs-you' })
 
     const endedHidden = build({
       sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: sid('a') })]
     })
-    expect(endedHidden[0]).toMatchObject({ needsYou: false })
+    expect(endedHidden[0]).toMatchObject({ activity: undefined })
+  })
+
+  it('Überschriften zeigen läuft, wenn darunter eine Session läuft, auch tief unten', () => {
+    const tree = build({
+      sessions: [session('a'), session('b', { startedFrom: sid('a'), status: 'running' }), session('c')],
+      tickets: [ticket('1', 'a', ['a']), ticket('2', 'a', ['c'])],
+      features
+    })
+    expect(tree[0]).toMatchObject({ kind: 'feature', activity: 'running' })
+    expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ activity: 'running' })
+    expect(find(tree, 't:tickets/a/2.md')).toMatchObject({ activity: undefined })
+  })
+
+  it('braucht dich geht vor läuft; frei allein zeigt keinen Punkt', () => {
+    const both = build({ sessions: [session('a', { status: 'running' }), session('b', { status: 'needs-you' })] })
+    expect(both[0]).toMatchObject({ kind: 'loose', activity: 'needs-you' })
+    const idle = build({ sessions: [session('a'), session('b', { status: 'ended' })] })
+    expect(idle[0]).toMatchObject({ kind: 'loose', activity: undefined })
+  })
+
+  it('auch „In anderer App“ zeigt, dass dort etwas läuft', () => {
+    const tree = build({ sessions: [session('h', { status: 'running', hostApp: 'vscode' })] })
+    expect(tree[0]).toMatchObject({ kind: 'hosted', activity: 'running' })
+  })
+
+  it('groupActivityWords nennt beide Zahlen in der Sprache der App', () => {
+    const tree = build({
+      sessions: [
+        session('a', { status: 'needs-you' }),
+        session('b', { status: 'running' }),
+        session('c', { status: 'running' })
+      ]
+    })
+    expect(groupActivityWords(tree[0]!, messagesFor('de'))).toEqual(['1 braucht dich', '2 laufen'])
+    expect(groupActivityWords(tree[0]!, messagesFor('en'))).toEqual(['1 needs you', '2 running'])
+    expect(groupActivityWords(build({ sessions: [session('a')] })[0]!, messagesFor('de'))).toEqual([])
   })
 })
 
@@ -669,7 +707,7 @@ describe('Gruppe „Terminals“ (terminal/45)', () => {
   it('auch ohne Sessions steht die Gruppe da, und sie braucht nie dich', () => {
     const tree = build({ sessions: [session('w', { status: 'needs-you' })], shells })
     const group = find(tree, TERMINALS_KEY)
-    expect(group?.kind === 'terminals' && group.needsYou).toBe(false)
+    expect(group?.kind === 'terminals' && group.activity).toBeUndefined()
     expect(outline(build({ shells }))[0]).toBe(`terminals:${TERMINALS_KEY}`)
   })
 

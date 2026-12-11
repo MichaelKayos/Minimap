@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import type { TreeNode, TreeRow } from '../../sessions/session-tree'
+import { groupActivityWords, type TreeNode, type TreeRow } from '../../sessions/session-tree'
 import { statusClass } from '../../sessions/status'
 import MarkedText from './MarkedText.vue'
 import AppIcon from '../ui/AppIcon.vue'
@@ -60,12 +60,15 @@ const kindClass = computed(() => [
   { current: props.current, 'in-field': props.inField, 'entry-ended': ended.value, busy: !!props.busy }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
-/** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen, Shells keinen. */
+/**
+ * Sessions zeigen immer ihren Punkt, Shells keinen. Überschriften zeigen ihn, solange darunter
+ * etwas geschieht: *braucht dich* vor *läuft*. Er pulsiert nicht: Es pulsiert nur die Session selbst.
+ */
 const dotClass = computed(() => {
   const shown = node.value
   if (shown.kind === 'session') return 'dot status-dot'
-  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.needsYou) return undefined
-  return 'dot status-dot status-needs-you'
+  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.activity) return undefined
+  return `dot status-dot group-dot ${statusClass(shown.activity)}`
 })
 /** Sessions und Shells zeigen ihren Titel mit dem Gesuchten markiert und „im Feld“. */
 const entryTitle = computed(() =>
@@ -79,14 +82,16 @@ const sessionSuffix = computed(() => {
   return [props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
 })
 
-/** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
+/** Der volle Text einer Überschrift als Tooltip, dazu das Wort zum Punkt. Sessions haben ihren eigenen. */
 function headingTitle(node: TreeNode<Session>): string | undefined {
+  const activity = groupActivityWords(node, t.value).join(', ')
+  const withActivity = (text: string): string => (activity ? `${text} · ${activity}` : text)
   if (node.kind === 'ticket') {
     const text = `${node.ticket.number} ${node.ticket.title}`
-    return node.featureTitle ? `${node.featureTitle} › ${text}` : text
+    return withActivity(node.featureTitle ? `${node.featureTitle} › ${text}` : text)
   }
   return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' || node.kind === 'terminals'
-    ? node.title
+    ? withActivity(node.title)
     : undefined
 }
 
@@ -257,6 +262,11 @@ function ticketClicked(event: MouseEvent): void {
 
 .entry-ended .dot {
   background: var(--hidden);
+}
+
+/* Der Punkt einer Überschrift fasst zusammen und bleibt ruhig; nur die Session selbst atmet. */
+.status-dot.group-dot {
+  animation: none;
 }
 
 @media (forced-colors: active) {

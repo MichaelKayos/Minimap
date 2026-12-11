@@ -29,6 +29,7 @@ import {
   sessionsUnder,
   typeAheadIndex,
   visibleRows,
+  groupActivityWords,
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../../sessions/session-tree'
@@ -255,18 +256,19 @@ function labelOf(row: TreeRow): string {
     const busy = busyWord(node)
     return [words.endedLabel(node.children.length), busy].filter(Boolean).join(', ')
   }
-  const waiting = countNeeds(node)
-  const needs = waiting ? `, ${words.needsYou(waiting)}` : ''
+  const activity = activityWords(node)
   if (node.kind === 'ticket') {
     const prefix = node.featureTitle ? `${node.featureTitle}, ` : ''
-    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${needs}`
+    return `${prefix}${words.ticket(node.ticket.number, node.ticket.title)}${activity}`
   }
-  return `${node.title}${needs}`
+  return `${node.title}${activity}`
 }
 
-function countNeeds(node: TreeNode): number {
-  const own = node.kind === 'session' && node.session.status === 'needs-you' ? 1 : 0
-  return own + node.children.reduce((sum, child) => sum + countNeeds(child), 0)
+/** Was unter einer Überschrift geschieht, als Wörter zum Punkt: „, 1 braucht dich, 2 laufen“. */
+function activityWords(node: TreeNode): string {
+  return groupActivityWords(node, t.value)
+    .map((part) => `, ${part}`)
+    .join('')
 }
 
 // ---------- Auf- und Zuklappen ----------

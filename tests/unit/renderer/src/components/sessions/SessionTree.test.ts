@@ -128,12 +128,12 @@ describe('SessionTree', () => {
       'aria-setsize': '2',
       'aria-posinset': '1',
       'aria-expanded': 'true',
-      'aria-label': 'Baum, Ticket 01 Ansicht prüfen, 1 braucht dich',
+      'aria-label': 'Baum, Ticket 01 Ansicht prüfen, 1 braucht dich, 1 läuft',
       'data-key': 't:issues/01.md',
       style: '--depth:0;'
     })
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toMatch(
-      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot status-dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
+      /> <span class="chevron" aria-hidden="true"> <svg class="icon" viewBox="0 0 20 20"> <path d="m5 8 5 5 5-5"> <\/path> <\/svg> <\/span> <span class="title" title="Baum › 01 Ansicht prüfen · 1 braucht dich, 1 läuft">Baum › <span class="number">01<\/span> <span class="ticket-title">Ansicht prüfen<\/span> <\/span> <span class="dot group-dot status-dot status-needs-you" aria-hidden="true"> <\/span> <\/li>$/
     )
 
     // Eine Session: Status als Klasse, Wort und Grund im Namen, Titel ohne eigenen Tooltip.
@@ -211,10 +211,10 @@ describe('SessionTree', () => {
       class: 'kind-hosted row',
       'aria-level': '1',
       'aria-posinset': '2',
-      'aria-label': 'In anderer App'
+      'aria-label': 'In anderer App, 1 läuft'
     })
     expect(rowHtml(html, 'data-key="f:hosted"')).toContain(
-      '<span class="title" title="In anderer App">In anderer App</span> </li>'
+      '<span class="title" title="In anderer App · 1 läuft">In anderer App</span> <span class="dot group-dot status-dot status-running" aria-hidden="true"> </span> </li>'
     )
   })
 
@@ -238,13 +238,13 @@ describe('SessionTree', () => {
     expect(keys).toEqual(['f:baum', 't:issues/01.md', 's:a', 't:issues/02.md', 's:b'])
     expect(attributesOf(html, 'data-key="f:baum"')).toMatchObject({
       class: 'kind-feature row',
-      'aria-label': 'Baum, 1 braucht dich'
+      'aria-label': 'Baum, 1 braucht dich, 1 läuft'
     })
     expect(rowHtml(html, 'data-key="f:baum"')).toContain(
-      '<span class="title" title="Baum">Baum</span> <span class="dot status-dot status-needs-you" aria-hidden="true"> </span> </li>'
+      '<span class="title" title="Baum · 1 braucht dich, 1 läuft">Baum</span> <span class="dot group-dot status-dot status-needs-you" aria-hidden="true"> </span> </li>'
     )
     expect(rowHtml(html, 'data-key="t:issues/01.md"')).toContain(
-      '<span class="title" title="01 Eins"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> </li>'
+      '<span class="title" title="01 Eins · 1 läuft"> <span class="number">01</span> <span class="ticket-title">Eins</span> </span> <span class="dot group-dot status-dot status-running" aria-hidden="true"> </span> </li>'
     )
   })
 })

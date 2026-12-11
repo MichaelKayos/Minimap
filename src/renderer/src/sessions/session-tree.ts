@@ -12,7 +12,8 @@
  * Nur Daten: `sessionTree` baut die Knoten, `visibleRows` legt sie für die
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
  */
-import type { Session } from '../../../shared/session'
+import type { Messages } from '../../../shared/i18n'
+import type { Session, SessionStatus } from '../../../shared/session'
 import { sessionLookup } from '../../../shared/workflow/board'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 
@@ -42,7 +43,7 @@ interface TicketNode<S extends TreeSession = TreeSession> {
   ticket: Pick<Ticket, 'path' | 'number' | 'title'>
   /** Hat das Feature nur dieses Ticket, steht sein Titel davor: „Feature › 22 Titel“. */
   featureTitle?: string | undefined
-  needsYou: boolean
+  activity: GroupActivity | undefined
   hit: boolean
   children: TreeNode<S>[]
 }
@@ -71,10 +72,16 @@ interface GroupNode<S extends TreeSession = TreeSession> {
   /** Bei einem Feature seine ID (Ordnername). */
   feature?: string | undefined
   title: string
-  needsYou: boolean
+  activity: GroupActivity | undefined
   hit: boolean
   children: TreeNode<S>[]
 }
+
+/**
+ * Was eine Überschrift als Punkt zeigt: den dringendsten Status unter ihr, auch
+ * eingeklappt, aber nur, solange dort etwas geschieht. *frei* und *beendet* zeigen keinen.
+ */
+export type GroupActivity = Extract<SessionStatus, 'needs-you' | 'running'>
 
 export type TreeNode<S extends TreeSession = TreeSession> =
   | SessionNode<S>
@@ -198,13 +205,33 @@ function sessionNodes<S extends TreeSession>(
   )
 }
 
-/** Braucht irgendeine Session darunter dich, auch eingeklappt? */
-function needsYouIn(nodes: readonly TreeNode[]): boolean {
+/** Gibt es darunter eine Session mit diesem Status, auch eingeklappt? */
+function hasStatus(nodes: readonly TreeNode[], status: GroupActivity): boolean {
   return nodes.some(
-    (node) =>
-      (node.kind === 'session' && node.session.status === 'needs-you') ||
-      ('children' in node && needsYouIn(node.children))
+    (node) => (node.kind === 'session' && node.session.status === status) || hasStatus(node.children, status)
   )
+}
+
+/** Wie viele Sessions unter einem Knoten diesen Status haben, er selbst eingeschlossen. */
+export function countStatus(node: TreeNode, status: SessionStatus): number {
+  const own = node.kind === 'session' && node.session.status === status ? 1 : 0
+  return own + node.children.reduce((sum: number, child: TreeNode) => sum + countStatus(child, status), 0)
+}
+
+/** Die Wörter zum Punkt einer Überschrift: „1 braucht dich“, „2 laufen“; leer, wenn nichts geschieht. */
+export function groupActivityWords(node: TreeNode, text: Pick<Messages, 'sidebar' | 'status'>): string[] {
+  const waiting = countStatus(node, 'needs-you')
+  const running = countStatus(node, 'running')
+  return [
+    waiting ? text.sidebar.needsYou(waiting) : '',
+    running ? `${running} ${text.status.sessionCount.running(running)}` : ''
+  ].filter(Boolean)
+}
+
+/** Der Punkt einer Überschrift: *braucht dich* vor *läuft*, sonst keiner. */
+function activityIn(nodes: readonly TreeNode[]): GroupActivity | undefined {
+  if (hasStatus(nodes, 'needs-you')) return 'needs-you'
+  return hasStatus(nodes, 'running') ? 'running' : undefined
 }
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
@@ -265,7 +292,7 @@ function ticketNode<S extends TreeSession>(
   const key = `t:${ticket.path}`
   const children = sessionNodes(roots, context, key, all)
   if (!children.length) return undefined
-  return { kind: 'ticket', key, ticket, needsYou: needsYouIn(children), hit, children }
+  return { kind: 'ticket', key, ticket, activity: activityIn(children), hit, children }
 }
 
 /**
@@ -297,7 +324,7 @@ function featureNodes<S extends TreeSession>(
     if (!own.length && !nodes.length) return []
     if (!own.length && tickets.length === 1) return [{ ...nodes[0]!, featureTitle: title }]
     const children = [...own, ...nodes]
-    return [{ kind: 'feature', key, feature: id, title, needsYou: needsYouIn(children), hit, children }]
+    return [{ kind: 'feature', key, feature: id, title, activity: activityIn(children), hit, children }]
   })
 }
 
@@ -309,7 +336,7 @@ function groupNode<S extends TreeSession>(
   context: Context<S>
 ): GroupNode<S>[] {
   const children = sessionNodes(list, context, key, false)
-  return children.length ? [{ kind, key, title, needsYou: needsYouIn(children), hit: false, children }] : []
+  return children.length ? [{ kind, key, title, activity: activityIn(children), hit: false, children }] : []
 }
 
 /**
@@ -327,7 +354,7 @@ function terminalsNode<S extends TreeSession>(
     return [{ kind: 'shell', key: shellKey(shell.id), shell, title: shell.title, hit, children: [] }]
   })
   return children.length
-    ? [{ kind: 'terminals', key: TERMINALS_KEY, title, needsYou: false, hit: false, children }]
+    ? [{ kind: 'terminals', key: TERMINALS_KEY, title, activity: undefined, hit: false, children }]
     : []
 }
 

@@ -45,7 +45,7 @@ describe('SessionTreeRow', () => {
       kind: 'ticket',
       key: 't:x.md',
       ticket: { path: entryPath('x.md'), number: '07', title: 'Baum zeigen' },
-      needsYou: false,
+      activity: 'needs-you',
       hit: true,
       children: [sessionNode()]
     }
@@ -58,7 +58,7 @@ describe('SessionTreeRow', () => {
       })
     )
     expect(html).toContain(
-      '<span class="title" title="07 Baum zeigen"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> </li>'
+      '<span class="title" title="07 Baum zeigen · 1 braucht dich"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> <span class="dot status-dot group-dot status-needs-you" aria-hidden="true"> </span> </li>'
     )
     expect(html).toContain('<path d="m8 5 5 5-5 5">')
   })
