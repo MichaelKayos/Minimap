@@ -7,7 +7,7 @@ import { useTerminalIntent } from '../composables/use-terminal-intent'
 
 interface FocusIntent {
   sameView(): boolean
-  focused: Element | null | undefined
+  sameFocus(): boolean
 }
 
 /** Die Prüfung im Hauptprozess ist noch kein Fokuswechsel. */
@@ -17,16 +17,20 @@ export function useSessionWindowFocus(removeLocal: (sessionId: SessionId) => voi
   let latest: FocusIntent | undefined
 
   function isCurrent(intent: FocusIntent): boolean {
-    // Ein Menü darf seinen eigenen Knopf beim Schließen aus dem Dokument nehmen.
-    return (
-      latest === intent &&
-      intent.sameView() &&
-      (!intent.focused?.isConnected || intent.focused === document.activeElement)
-    )
+    return latest === intent && intent.sameView() && intent.sameFocus()
   }
 
-  function newFocusIntent(trackFocus = true): () => boolean {
-    const intent = { sameView: context(), focused: trackFocus ? document.activeElement : undefined }
+  function newFocusIntent(trackFocus = true, allowsBlur?: (focused: Element) => boolean): () => boolean {
+    const focused = trackFocus ? document.activeElement : undefined
+    const intent: FocusIntent = {
+      sameView: context(),
+      sameFocus() {
+        // Ein Menü darf seinen eigenen Knopf beim Schließen aus dem Dokument nehmen.
+        if (!focused?.isConnected) return true
+        const active = document.activeElement
+        return active === focused || (active === document.body && allowsBlur?.(focused) === true)
+      }
+    }
     latest = intent
     return () => isCurrent(intent)
   }

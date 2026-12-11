@@ -111,7 +111,10 @@ export function useViewHistory(): void {
    */
   async function show(view: View): Promise<boolean> {
     drag.closePicker()
-    const stillWanted = terminals.newFocusIntent()
+    // Beim letzten Schritt gibt der nun deaktivierte Knopf die Tastatur ab.
+    const stillWanted = terminals.newFocusIntent(true, (focused) =>
+      focused.matches('button.history-back:disabled, button.history-forward:disabled')
+    )
     const target = await restored(view)
     if (!stillWanted() || (await shownElsewhere(target, stillWanted))) return false
     if (!stillWanted()) return false
