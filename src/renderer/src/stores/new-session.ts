@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
-import type { RemoveWorktreeReason } from '../../../shared/git/worktree-remove'
+import type { DiscardIncompleteReason } from '../../../shared/git/incomplete-worktree'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
@@ -419,10 +419,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
 
   /**
    * „Entfernen“ (`recreate: false`) und „Erneut anlegen“ beim halb angelegten
-   * Worktree (worktree-management/17): erst der halbe weg, über dieselbe Anfrage
-   * wie „Worktree entfernen …“ (ohne `--force`, der Branch bleibt), dann zurück
-   * oder derselbe Start noch einmal; so entsteht nie ein zweiter neben ihm.
-   * Verweigert Git, steht der Grund mit Git's Zeile unter dem Schritt.
+   * Worktree (worktree-management/17): erst der halbe weg, mit `--force` und
+   * samt Branch, wenn der Hauptprozess frisch bestätigt, dass er ihn eben selbst
+   * halb angelegt hat und der Branch keine Commits hat (Q42); dann zurück oder
+   * derselbe Start noch einmal, mit demselben Namen. So entsteht nie ein
+   * zweiter neben ihm. Bleibt nur der Branch, ist der Ordner trotzdem weg.
+   * Verweigert es, steht der Grund mit Git's Zeile unter dem Schritt.
    */
   async function removeIncomplete(recreate: boolean): Promise<void> {
     const failed = incompleteStart()
@@ -431,7 +433,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     const removed = await removeWorktreeAt(failed.incomplete)
     removingIncomplete = false
     if (terminals.newSession?.requestId !== failed.requestId) return
-    if (!removed?.ok) return refusedRemoval(failed, removed)
+    if (!removed?.ok && removed?.reason !== 'branch-kept') return refusedRemoval(failed, removed)
     if (recreate) return startNewSessionNow(failed.request, failed.ticket)
     terminals.newSession = undefined
     void terminals.back()
@@ -447,9 +449,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
   /** Git entfernte den halben Worktree nicht: der Grund, dazu Git's Zeile vom Entfernen statt der vom Anlegen. */
   function refusedRemoval(
     failed: NewSessionState,
-    removed: { reason: RemoveWorktreeReason; gitMessage?: string } | undefined
+    removed: { reason: DiscardIncompleteReason; gitMessage?: string } | undefined
   ) {
-    const reason = m().sidebar.worktreeList.removeWorktreeDialog.failed[removed?.reason ?? 'git']
+    const reason = m().start.steps.discardFailed[removed?.reason ?? 'git']
     const { gitMessage: _added, ...build } = failed.build
     terminals.newSession = {
       ...failed,
@@ -457,10 +459,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
   }
 
-  /** Die Anfrage „Worktree entfernen“; wirft sie, nichts. */
+  /** Die Anfrage „halben Worktree verwerfen“; wirft sie, nichts. */
   async function removeWorktreeAt(path: string) {
     try {
-      return await api.git.removeWorktree({ path })
+      return await api.git.discardIncomplete({ path })
     } catch (error) {
       reportError('Halb angelegten Worktree entfernen', error)
       return undefined

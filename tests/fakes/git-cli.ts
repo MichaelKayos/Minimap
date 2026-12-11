@@ -35,6 +35,7 @@ const WORKTREE_COMMANDS = Object.keys({
   unlockWorktree: true,
   lockWorktree: true,
   removeWorktree: true,
+  forceRemoveWorktree: true,
   deleteBranch: true,
   forceDeleteBranch: true,
   pruneWorktrees: true,

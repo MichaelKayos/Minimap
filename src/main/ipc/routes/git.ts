@@ -22,6 +22,7 @@ interface WorktreeRouteParts {
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeWorktree'
+    | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
   >
@@ -84,6 +85,10 @@ export function routeGit(
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
       return worktrees.removeWorktree(environment.path, path, { sessions, terminals })
+    },
+    discardIncomplete: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.discardIncomplete(environment.path, path) : { ok: false, reason: 'unknown' }
     },
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)

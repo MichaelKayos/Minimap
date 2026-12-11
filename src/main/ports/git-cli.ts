@@ -86,12 +86,19 @@ export interface GitCli {
   lockWorktree(repo: string, path: string): Promise<GitRun>
   /** `git worktree remove -- <path>`, ohne `--force`: Git verweigert es bei ungespeicherter Arbeit und Sperre. */
   removeWorktree(repo: string, path: string): Promise<GitRun>
+  /**
+   * `git worktree remove --force -- <path>` (worktree-management/17, Q42): nur
+   * für einen Worktree, den Minimap in diesem Lauf selbst halb angelegt hat und
+   * dessen Branch keine eigenen Commits hat (`discardIncomplete`). Sonst nie.
+   */
+  forceRemoveWorktree(repo: string, path: string): Promise<GitRun>
   /** `git branch -d -- <branch>`: Git löscht nur einen zusammengeführten Branch. */
   deleteBranch(repo: string, branch: string): Promise<GitRun>
   /**
    * `git branch -D -- <branch>` (worktree-management/17, Q37): nur beim Aufräumen
    * eines Worktrees, dessen Squash-Merge der frische Zustand eben bestätigt hat
-   * (`branchDeletion`), nach der Rückfrage, die den Branch nennt. Sonst nie.
+   * (`branchDeletion`), nach der Rückfrage, die den Branch nennt; und nach
+   * `forceRemoveWorktree` für den Branch des halben Worktrees (Q42). Sonst nie.
    */
   forceDeleteBranch(repo: string, branch: string): Promise<GitRun>
   /** `git worktree prune`: entfernt alle verwaisten, nicht gesperrten Einträge des Repos. */

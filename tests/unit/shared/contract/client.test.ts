@@ -264,6 +264,7 @@ describe('createApi', () => {
     expect(Object.keys(api.git).sort()).toEqual([
       'cleanUp',
       'cleanUpPreview',
+      'discardIncomplete',
       'onBranch',
       'onCheckout',
       'onWorktreeSupport',

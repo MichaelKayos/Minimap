@@ -2,6 +2,7 @@
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
 import { CLEAN_UP_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
+import { DISCARD_INCOMPLETE_REASONS } from '../git/incomplete-worktree'
 import { REMOVE_WORKTREE_REASONS } from '../git/worktree-remove'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
 import {
@@ -205,6 +206,18 @@ export const git = {
     out: v.variant('ok', [
       v.object({ ok: v.literal(true) }),
       v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_WORKTREE_REASONS), gitMessage })
+    ])
+  }),
+  /**
+   * Verwirft den halb angelegten Worktree (worktree-management/17, Q42): mit
+   * `--force` und `branch -D`, nur wenn der Hauptprozess frisch bestätigt, dass
+   * er ihn in diesem Lauf halb angelegt hat und der Branch keine Commits hat.
+   */
+  discardIncomplete: request('git.discard-incomplete', {
+    in: worktreePath,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(DISCARD_INCOMPLETE_REASONS), gitMessage })
     ])
   }),
   /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */

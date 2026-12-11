@@ -1,0 +1,9 @@
+{
+  "refusal": [
+    { "name": "halb, eigen, ohne Commits: darf weg", "facts": { "halfCreated": true, "own": true, "ahead": 0 }, "reason": null },
+    { "name": "nicht in diesem Lauf halb angelegt", "facts": { "halfCreated": false, "own": true, "ahead": 0 }, "reason": "not-incomplete" },
+    { "name": "nicht als eigener gemerkt", "facts": { "halfCreated": true, "own": false, "ahead": 0 }, "reason": "not-incomplete" },
+    { "name": "eigene Commits", "facts": { "halfCreated": true, "own": true, "ahead": 1 }, "reason": "ahead" },
+    { "name": "Zahl unlesbar", "facts": { "halfCreated": true, "own": true }, "reason": "git" }
+  ]
+}

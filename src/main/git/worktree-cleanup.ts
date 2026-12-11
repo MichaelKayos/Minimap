@@ -183,17 +183,22 @@ export async function cleanUpWorktree(
  * Entfernt den Ordner eines geprüften Worktrees: die eigene Sperre lösen,
  * `worktree remove` ohne `--force`. Verweigert Git, sperrt Minimap wieder, was
  * sie entsperrt hat, und nennt Git's erste Zeile. Nach einem Zeitlimit kann der
- * Ordner halb gelöscht sein. Das Gedächtnis ändert, wer ihn ruft.
+ * Ordner halb gelöscht sein. Das Gedächtnis ändert, wer ihn ruft. `force`
+ * nur für den halb angelegten Worktree (`discardIncomplete`, Q42).
  */
 export async function removeFolder(
   environmentPath: string,
   entry: WorktreeEntry,
   own: boolean,
-  sources: CleanUpSources
+  sources: CleanUpSources,
+  force = false
 ): Promise<RemoveFolderResult> {
   const unlocked = own ? await unlockOwn(environmentPath, entry, sources.cli) : false
   if (unlocked === 'failed') return { ok: false, reason: 'git' }
-  const removed = await sources.cli.removeWorktree(environmentPath, entry.path)
+  const removed = await (force ? sources.cli.forceRemoveWorktree : sources.cli.removeWorktree)(
+    environmentPath,
+    entry.path
+  )
   if (succeeded(removed)) return { ok: true }
   if (unlocked) await lockAgain(environmentPath, entry.path, sources)
   if ('reason' in removed) return { ok: false, reason: removed.reason === 'timeout' ? 'timeout' : 'remove-refused' }

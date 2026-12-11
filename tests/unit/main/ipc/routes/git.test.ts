@@ -36,6 +36,7 @@ const worktrees = {
       ? { ok: false as const, reason: 'running' as const }
       : { ok: false as const, reason: 'remove-refused' as const, gitMessage: 'fatal: nein' }
   ),
+  discardIncomplete: vi.fn(async () => ({ ok: true as const })),
   removeEntriesPreview: vi.fn(async () => ({ ok: true as const, entries: [] })),
   removeEntries: vi.fn(async () => ({ ok: true as const }))
 }
@@ -257,6 +258,18 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
       reason: 'unknown'
     })
     expect(worktrees.removeWorktree).not.toHaveBeenCalled()
+  })
+
+  it('verwirft den halb angelegten Worktree nur in der Umgebung des Fensters (Q42)', async () => {
+    page = pageWith(23)
+    expect(await route().call(git.discardIncomplete, { path: '/repo.worktrees/a' }, page)).toEqual({ ok: true })
+    expect(worktrees.discardIncomplete).toHaveBeenLastCalledWith('/repo', '/repo.worktrees/a')
+    worktrees.discardIncomplete.mockClear()
+    expect(await route(() => null).call(git.discardIncomplete, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'unknown'
+    })
+    expect(worktrees.discardIncomplete).not.toHaveBeenCalled()
   })
 
   it('reicht die bestätigten Einträge an die Umgebung des Fensters', async () => {

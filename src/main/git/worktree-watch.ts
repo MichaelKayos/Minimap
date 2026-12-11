@@ -41,15 +41,8 @@ import { worktreeLocation } from '../../shared/git/new-worktree'
 import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
 import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
-import {
-  cleanUpPreview,
-  cleanUpWorktree,
-  removeEntries,
-  removeEntriesPreview,
-  sessionRunningIn,
-  type SessionActivity
-} from './worktree-cleanup'
-import { removeWorktreeIn } from './worktree-remove'
+import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
+import { createWorktreeRemoval } from './worktree-removal'
 import { followReflog } from './worktree-triggers'
 
 /**
@@ -371,6 +364,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     }
   }
   const memory = createWorktreeMemory(appData, sources.log, sources.platform)
+  const { noteCreated, ...removal } = createWorktreeRemoval(sources, memory, changed)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
@@ -479,6 +473,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
     request: Extract<WorktreeRequest, { kind: 'new' }>
   ): Promise<NewWorktreeResult> {
     const created = await createWorktree(environmentPath, request, sources, memory)
+    noteCreated(environmentPath, created)
     if ('path' in created) {
       fresh.set(environmentPath, [...(fresh.get(environmentPath) ?? []), created.path])
       rootsChanged()
@@ -491,24 +486,6 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   function changed(environmentPath: string): void {
     rootsChanged()
     sessionsChanged(environmentPath)
-  }
-
-  /**
-   * Räumt einen Worktree auf (worktree-management/11); `activity` sagt, ob
-   * gerade eine Session darin läuft. Auch ein halber Erfolg ändert die Ordner.
-   */
-  async function cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
-    const running = sessionRunningIn(environmentPath, activity, sources.platform)
-    const result = await cleanUpWorktree(environmentPath, path, sources, memory, running)
-    if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
-    return result
-  }
-
-  /** „Worktree entfernen …“ (worktree-management/17): wie `cleanUp`, der Branch bleibt. */
-  async function removeOne(environmentPath: string, path: string, activity: SessionActivity) {
-    const result = await removeWorktreeIn(environmentPath, path, sources, memory, activity)
-    if (result.ok || result.reason === 'timeout') changed(environmentPath)
-    return result
   }
 
   /**
@@ -551,8 +528,8 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
       rootsOf(environmentPath).includes(path) ? worktreeFileToOpen(path, file, sources) : undefined,
     /** Was die Rückfrage beim Aufräumen nennt. */
     cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
-    cleanUp,
-    removeWorktree: removeOne,
+    // Aufräumen, „Worktree entfernen …“, halben Worktree verwerfen (worktree-removal.ts).
+    ...removal,
     /** Was die Rückfrage bei „Eintrag entfernen …“ nennt. */
     removeEntriesPreview: (environmentPath: string) => removeEntriesPreview(environmentPath, sources, memory),
     removeEntries: removeMissing,

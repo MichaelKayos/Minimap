@@ -155,6 +155,12 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     expect(options.timeoutMs).toBeGreaterThan(10_000)
   })
 
+  it('--force nur in forceRemoveWorktree, für den halb angelegten Worktree (Q42)', async () => {
+    const [args, options] = (await called((cli) => cli.forceRemoveWorktree('/repo', '/wt a')))!
+    expect(args).toEqual([...longPaths, 'remove', '--force', '--', '/wt a'])
+    expect(options.timeoutMs).toBeGreaterThan(10_000)
+  })
+
   it('sameContent ohne Pfad startet kein git: es verglich sonst ganze Bäume', async () => {
     const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
     expect(await gitCliOn({ runGit }).sameContent('/r', 'main', 'b', [])).toEqual({ reason: 'refused' })

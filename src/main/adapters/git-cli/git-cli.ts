@@ -116,6 +116,9 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     unlockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'unlock', '--', path]),
     lockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'lock', '--', path]),
     removeWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'remove', '--', path], WORKTREE_WRITE_TIMEOUT_MS),
+    // Nur für einen selbst halb angelegten Worktree ohne eigene Commits (worktree-management/17, Q42).
+    forceRemoveWorktree: (repo, path) =>
+      inRepo(repo, [...WORKTREE, 'remove', '--force', '--', path], WORKTREE_WRITE_TIMEOUT_MS),
     deleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-d', '--', branch])),
     // Nur nach bestätigtem Squash-Merge (worktree-management/17, Q37); wer ihn ruft, prüft das vorher.
     forceDeleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-D', '--', branch])),

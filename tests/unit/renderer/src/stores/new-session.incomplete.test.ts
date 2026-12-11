@@ -47,21 +47,21 @@ describe('Halb angelegter Worktree beim Start (worktree-management/17)', () => {
 
   it('„Entfernen“ entfernt den halben Worktree und geht zurück, ohne Start', async () => {
     api.newSession.start.mockResolvedValueOnce(incomplete)
-    api.git.removeWorktree.mockResolvedValueOnce({ ok: true })
+    api.git.discardIncomplete.mockResolvedValueOnce({ ok: true })
     await newSessions.startNewSession(request)
     await newSessions.removeIncomplete(false)
-    expect(api.git.removeWorktree).toHaveBeenCalledWith({ path: half })
+    expect(api.git.discardIncomplete).toHaveBeenCalledWith({ path: half })
     expect(terminals.newSession).toBeUndefined()
     expect(api.newSession.start).toHaveBeenCalledTimes(1)
   })
 
   it('„Erneut anlegen“ entfernt erst den halben, dann startet derselbe Start mit neuem Worktree', async () => {
     api.newSession.start.mockResolvedValueOnce(incomplete)
-    api.git.removeWorktree.mockResolvedValueOnce({ ok: true })
+    api.git.discardIncomplete.mockResolvedValueOnce({ ok: true })
     await newSessions.startNewSession(request)
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
     await newSessions.removeIncomplete(true)
-    expect(api.git.removeWorktree.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(api.git.discardIncomplete.mock.invocationCallOrder[0]).toBeLessThan(
       api.newSession.start.mock.invocationCallOrder[1]!
     )
     expect(api.newSession.start).toHaveBeenLastCalledWith(expect.objectContaining({ request }))
@@ -69,7 +69,7 @@ describe('Halb angelegter Worktree beim Start (worktree-management/17)', () => {
 
   it("verweigert Git das Entfernen, steht der Grund mit Git's Zeile da, und nichts startet", async () => {
     api.newSession.start.mockResolvedValueOnce(incomplete)
-    api.git.removeWorktree.mockResolvedValueOnce({
+    api.git.discardIncomplete.mockResolvedValueOnce({
       ok: false,
       reason: 'remove-refused',
       gitMessage: "fatal: '../w' contains modified or untracked files, use --force to delete it"
@@ -88,7 +88,7 @@ describe('Halb angelegter Worktree beim Start (worktree-management/17)', () => {
     api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'nein' } })
     await newSessions.startNewSession(request)
     await newSessions.removeIncomplete(false)
-    expect(api.git.removeWorktree).not.toHaveBeenCalled()
+    expect(api.git.discardIncomplete).not.toHaveBeenCalled()
   })
 
   it("ein gescheitertes Anlegen ohne halben Worktree zeigt Git's Zeile auch", async () => {
@@ -104,13 +104,13 @@ describe('Halb angelegter Worktree beim Start (worktree-management/17)', () => {
 
   it('auch der Schnellstart mit vorbereitetem Auftrag (worktree-management/21) zeigt „Entfernen“ und „Erneut anlegen“', async () => {
     api.newSession.start.mockResolvedValueOnce(incomplete)
-    api.git.removeWorktree.mockResolvedValueOnce({ ok: true })
+    api.git.discardIncomplete.mockResolvedValueOnce({ ok: true })
     await newSessions.startPrepared(async () => ({ request }))
     expect(worktreeStep()?.state).toBe('incomplete')
     expect(terminals.newSession?.incomplete).toBe(half)
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
     await newSessions.removeIncomplete(true)
-    expect(api.git.removeWorktree).toHaveBeenCalledWith({ path: half })
+    expect(api.git.discardIncomplete).toHaveBeenCalledWith({ path: half })
     expect(api.newSession.start).toHaveBeenCalledTimes(2)
   })
 })
