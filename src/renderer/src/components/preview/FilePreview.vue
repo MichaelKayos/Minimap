@@ -11,7 +11,7 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
-import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
+import { isHtmlFile, PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../frame/pane-slots'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
@@ -40,6 +40,7 @@ import {
 } from '../../preview/file-view'
 import { jumpScroll, type CaretSpot } from '../../preview/line-target'
 import { createRenderer } from '../../preview/renderer'
+import { htmlModeOf } from '../../preview/html-mode'
 import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
@@ -61,6 +62,8 @@ import { followCommands } from '../../menus/window-commands'
  */
 // Erst beim Öffnen einer Canvas: vue-flow gehört nicht in den Start.
 const CanvasView = defineAsyncComponent(() => import('../canvas/CanvasView.vue'))
+// Erst bei einer HTML-Datei: Rahmen und Leiste gehören nicht in den Start.
+const HtmlView = defineAsyncComponent(() => import('./HtmlView.vue'))
 
 const props = withDefaults(
   defineProps<{
@@ -88,9 +91,10 @@ const label = visibleName(name)
 const pathLabel = visibleName(props.path)
 const isMarkdown = isMarkdownName(name)
 const isCanvas = name.toLowerCase().endsWith('.canvas')
+const isHtml = isHtmlFile(name)
 
 const preview = shallowRef<FilePreview>()
-/** Bei Markdown: der Quelltext statt der Darstellung. */
+/** Bei Markdown und HTML: der Quelltext statt der Darstellung. */
 const showSource = ref(false)
 /** Das Öffnen im Standardprogramm: läuft es noch, und warum es nicht ging. */
 const { opening, failure: openFailure, label: openLabel, open: openExternally } = useExternalOpen()
@@ -115,6 +119,13 @@ const content = useTemplateRef('content')
 
 const text = computed(() => shownText(editable.value, model.draft.value, preview.value))
 const asMarkdown = computed(() => isMarkdown && !showSource.value)
+/** Bei HTML: Rahmen, „zu groß“ oder Quelltext; sonst `undefined`. */
+const htmlMode = computed(() => (isHtml ? htmlModeOf(preview.value, showSource.value) : undefined))
+/** Die Adresse des Rahmens, solange er zu sehen ist. */
+const frameUrl = computed(() => (htmlMode.value?.show === 'frame' ? htmlMode.value.url : undefined))
+const htmlTooLarge = computed(() => htmlMode.value?.show === 'too-large')
+/** Der Text ist zu sehen (als Code oder Markdown), nicht der Rahmen oder „zu groß“. */
+const showsText = computed(() => htmlMode.value === undefined || htmlMode.value.show === 'source')
 
 /** Wie die Canvas-Ansicht ihre Datei sieht; ohne brauchbaren Stand zeigt die Vorschau den Quelltext. */
 const canvasMode = ref<CanvasMode>('loading')
@@ -126,7 +137,12 @@ const canvasBanner = computed(() => {
   return key ? t.value.files.canvas[key] : undefined
 })
 const modeSwitch = computed(() =>
-  showsModeSwitch({ isMarkdown, hasText: text.value !== undefined, isCanvas, canvasUsable: canvasUsable.value })
+  showsModeSwitch({
+    rendersText: isMarkdown || isHtml,
+    hasText: text.value !== undefined,
+    isCanvas,
+    canvasUsable: canvasUsable.value
+  })
 )
 
 const noticeText = computed(() => {
@@ -200,7 +216,9 @@ watch([jump, preview], () => void jumpToLine(), { immediate: true })
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed(() =>
-  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName: name, uiLanguage: currentLanguage() })
+  showsText.value
+    ? renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName: name, uiLanguage: currentLanguage() })
+    : undefined
 )
 
 /**
@@ -208,7 +226,7 @@ const job = computed(() =>
  * ist. So springt die Ansicht nicht.
  */
 const rendered = shallowRef<Rendered>()
-const html = computed(() => htmlFor(rendered.value, job.value))
+const renderedHtml = computed(() => htmlFor(rendered.value, job.value))
 /** Die Darstellung steht noch aus. Beim Code ist so lange der reine Text zu sehen. */
 const pending = computed(() => isRenderPending(rendered.value, job.value))
 
@@ -217,7 +235,8 @@ const renderer = createRenderer(({ kind }, result) => {
 })
 watch(
   // Auch die Sprache: Die Darstellung fügt eigenen Text ein (Eigenschaften, Bild).
-  () => [text.value, asMarkdown.value, currentLanguage()],
+  // Bei HTML auch der Wechsel zum Quelltext: Erst dann gibt es Code einzufärben.
+  () => [text.value, asMarkdown.value, showsText.value, currentLanguage()],
   () => {
     // Ist die Datei weg oder kein Text mehr, gilt auch das Dargestellte nicht mehr.
     if (text.value === undefined) rendered.value = undefined
@@ -225,7 +244,8 @@ watch(
   }
 )
 
-const truncated = computed(() => isTruncated(preview.value))
+// Der Rahmen zeigt die ganze Datei, „zu groß“ sagt selbst warum.
+const truncated = computed(() => showsText.value && isTruncated(preview.value))
 
 function openFile(): void {
   void openExternally(props.path)
@@ -325,7 +345,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <SplitSessionButton :pane="pane" />
-        <MaximizeButton v-if="pane !== undefined" :pane="pane" />
+        <MaximizeButton :pane="pane" />
         <button
           type="button"
           class="button more"
@@ -358,7 +378,7 @@ onBeforeUnmount(() => {
     <div
       ref="body"
       class="body"
-      :class="{ 'has-canvas': showCanvas }"
+      :class="{ 'has-canvas': showCanvas, 'has-frame': frameUrl }"
       tabindex="0"
       :aria-label="t.files.preview.content"
     >
@@ -372,16 +392,18 @@ onBeforeUnmount(() => {
         @mode="canvasMode = $event"
         @close="leave()"
       />
+      <HtmlView v-if="frameUrl" :url="frameUrl" :title="t.files.preview.frameTitle(label)" :pane="pane" :path="path" />
       <FilePreviewContent
-        v-if="!showCanvas"
+        v-else-if="!showCanvas"
         ref="content"
         :preview="preview"
         :editable="editable"
         :label="label"
         :text="text"
         :as-markdown="asMarkdown"
-        :html="html"
+        :html="renderedHtml"
         :pending="pending"
+        :html-too-large="htmlTooLarge"
         :opening="opening"
         @open="openFile"
         @input="session.input"
@@ -532,8 +554,9 @@ onBeforeUnmount(() => {
   overflow: auto;
 }
 
-/* Die Canvas pannt und zoomt selbst. */
-.body.has-canvas {
+/* Die Canvas pannt und zoomt selbst, der Rahmen rollt selbst. */
+.body.has-canvas,
+.body.has-frame {
   overflow: hidden;
 }
 

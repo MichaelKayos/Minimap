@@ -24,7 +24,7 @@ test.describe('Oberfläche über das Schema app://', () => {
     const [page, ...outside] = answers
     expect(page.status).toBe(200)
     expect(page.csp).toContain("object-src 'none'")
-    expect(page.csp).toContain("frame-src 'none'")
+    expect(page.csp).toContain('frame-src minimap-preview: http: https:')
     // Über dem Ordner der Oberfläche liegt die package.json des Repositorys: Keine Schreibweise erreicht sie.
     expect(outside.map(({ status }) => status)).toEqual([404, 404, 404, 404])
   })

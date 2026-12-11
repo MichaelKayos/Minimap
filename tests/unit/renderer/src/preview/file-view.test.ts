@@ -23,14 +23,17 @@ import {
 
 const texts = {
   imageTooLarge: (size: string) => `Bild über ${size}`,
+  htmlTooLarge: (size: string) => `Seite über ${size}`,
   missing: 'weg',
   outside: 'draußen',
   unreadable: 'unlesbar',
   imageBroken: 'kaputt'
 }
 const text = (value: string, truncated = false): FilePreview => ({ kind: 'text', text: value, truncated, hash: 'h' })
-const nothing = (preview: FilePreview | undefined, extra: { editable?: boolean; imageBroken?: boolean } = {}) =>
-  nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
+const nothing = (
+  preview: FilePreview | undefined,
+  extra: { editable?: boolean; imageBroken?: boolean; htmlTooLarge?: boolean } = {}
+) => nothingOf({ preview, editable: false, imageBroken: false, imageLimit: 5 * 1024 * 1024, texts, ...extra })
 
 describe('megabytes', () => {
   it('rechnet Byte in MB', () => {
@@ -61,6 +64,10 @@ describe('nothingOf', () => {
     expect(nothing({ kind: 'image', data: new Uint8Array(), mimeType: 'image/png' }, { imageBroken: true })).toEqual({
       reason: 'kaputt'
     })
+  })
+
+  it('nennt bei einer zu großen HTML-Datei die Grenze des Rahmens', () => {
+    expect(nothing(text('<p>', true), { htmlTooLarge: true })).toEqual({ reason: 'Seite über 20 MB' })
   })
 
   it('zeigt im Editor nie „keine Vorschau“', () => {
@@ -120,14 +127,14 @@ describe('Canvas', () => {
 })
 
 describe('showsModeSwitch', () => {
-  const base = { isMarkdown: false, hasText: false, isCanvas: false, canvasUsable: false }
+  const base = { rendersText: false, hasText: false, isCanvas: false, canvasUsable: false }
   it('gibt es bei Markdown mit Text und bei einer brauchbaren Canvas', () => {
-    expect(showsModeSwitch({ ...base, isMarkdown: true, hasText: true })).toBe(true)
+    expect(showsModeSwitch({ ...base, rendersText: true, hasText: true })).toBe(true)
     expect(showsModeSwitch({ ...base, isCanvas: true, canvasUsable: true })).toBe(true)
   })
 
   it('fehlt sonst', () => {
-    expect(showsModeSwitch({ ...base, isMarkdown: true })).toBe(false)
+    expect(showsModeSwitch({ ...base, rendersText: true })).toBe(false)
     expect(showsModeSwitch({ ...base, hasText: true })).toBe(false)
     expect(showsModeSwitch({ ...base, isCanvas: true })).toBe(false)
   })

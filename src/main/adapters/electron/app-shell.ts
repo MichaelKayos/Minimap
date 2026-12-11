@@ -1,11 +1,13 @@
-/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `screen` und `session` von Electron (technik/123). */
+/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `protocol`, `screen`, `session` und `webFrameMain` von Electron (technik/123). */
 import {
   app,
   BrowserWindow,
   ipcMain,
   nativeTheme,
+  protocol,
   screen,
   session,
+  webFrameMain,
   type IpcMainEvent,
   type IpcMainInvokeEvent
 } from 'electron'
@@ -66,6 +68,15 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     emitter.on(event, listener)
     return { dispose: () => void emitter.removeListener(event, listener) }
   },
+  handleScheme(scheme, respond) {
+    protocol.handle(scheme, async (request) => {
+      const { status, headers, body } = await respond(request.url)
+      // Eine Kopie: `Response` nimmt nur Bytes mit eigenem `ArrayBuffer`.
+      return new Response(body ? new Uint8Array(body) : null, { status, ...(headers && { headers }) })
+    })
+    return { dispose: () => protocol.unhandle(scheme) }
+  },
+  frameOf: (processId, routingId) => webFrameMain.fromId(processId, routingId) ?? null,
   useDarkTheme: () => {
     nativeTheme.themeSource = 'dark'
   },

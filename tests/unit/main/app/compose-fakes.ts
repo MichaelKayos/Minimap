@@ -128,6 +128,7 @@ export function fakeShell({
   const listeners = new Map<string, unknown>()
   const events = new Map<keyof AppShellEvents, Set<Listener>>()
   const permissions = { active: 0, allows: undefined as ((permission: string) => boolean) | undefined }
+  const schemes = new Set<string>()
   let isReady = false
   const shell = {
     setAppUserModelId: vi.fn(() => void order.push('hülle.appId')),
@@ -171,6 +172,12 @@ export function fakeShell({
       events.set(event, set.add(listener))
       return { dispose: () => void set.delete(listener) }
     },
+    handleScheme: vi.fn((scheme: string) => {
+      order.push(`hülle.schema:${scheme}`)
+      schemes.add(scheme)
+      return { dispose: () => void schemes.delete(scheme) }
+    }),
+    frameOf: () => null,
     useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
     workAreas: () => [{ x: 0, y: 0, width: 1920, height: 1040 }],
     preferredLanguages: vi.fn(() => {
@@ -183,11 +190,12 @@ export function fakeShell({
   /** Löst ein Ereignis aus, wie die Hülle es täte. */
   const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
     (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und das Menü. */
+  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte, Schemata und das Menü. */
   const registered = () => ({
     ipc: handlers.size + listeners.size,
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
     permissions: permissions.active,
+    schemes: [...schemes],
     menus: host.menus
   })
   /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */

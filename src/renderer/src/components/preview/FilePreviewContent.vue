@@ -25,6 +25,8 @@ const props = defineProps<{
   html: string | undefined
   /** Die Darstellung steht noch aus. */
   pending: boolean
+  /** Eine HTML-Datei ist zu groß für die gerenderte Ansicht: „Keine Vorschau“ mit Grund. */
+  htmlTooLarge?: boolean
   /** Die Datei wird gerade im Standardprogramm geöffnet. */
   opening?: boolean
 }>()
@@ -70,6 +72,7 @@ const nothing = computed(() =>
     editable: props.editable,
     imageBroken: imageBroken.value,
     imageLimit: PREVIEW_IMAGE_BYTES,
+    htmlTooLarge: props.htmlTooLarge,
     texts: t.value.files.preview
   })
 )
