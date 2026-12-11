@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import type { JsonSchema } from '@valibot/to-json-schema'
 import { describe, expect, it } from 'vitest'
 import { contractEntries } from '@src/shared/contract'
 import { contractManifest } from '../../../support/contract-manifest'
@@ -31,6 +32,37 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       required: ['kind', 'paths'],
       properties: { paths: { type: 'array' } }
     })
+  })
+
+  it('beschreibt Layouts in Anfragen und Ergebnissen mit optionalen freien Plätzen', () => {
+    const manifest = contractManifest()
+    const oldInput = manifest['app.set-layout']?.input
+    const layout = {
+      type: 'object',
+      required: ['root', 'active'],
+      properties: { root: { $ref: expect.any(String) }, active: { type: 'integer' }, fixed: { const: true } }
+    }
+    expect(oldInput).toMatchObject({ anyOf: [layout, { type: 'null' }] })
+    expect(manifest['app.layout']?.output?.anyOf?.[0]).toMatchObject({ properties: { layout } })
+    const object = (schema: JsonSchema | boolean | undefined): JsonSchema | undefined =>
+      typeof schema === 'object' ? schema : undefined
+    const presetChanges = object(manifest['app.change-workspace']?.input?.oneOf?.[0])
+    const createPreset = object(presetChanges?.oneOf?.[0])
+    const preset = object(createPreset?.properties?.['preset'])
+    expect(preset?.properties?.['layout']).toMatchObject(layout)
+    expect(manifest['app.workspace-library']?.output?.oneOf?.[0]).toMatchObject({
+      properties: { library: { properties: { views: { items: { properties: { layout } } } } } }
+    })
+    expect(Object.values(oldInput?.$defs ?? {})).toContainEqual(
+      expect.objectContaining({
+        oneOf: expect.arrayContaining([
+          expect.objectContaining({
+            required: ['kind'],
+            properties: expect.objectContaining({ kind: { const: 'pane' }, content: expect.any(Object) })
+          })
+        ])
+      })
+    )
   })
 
   it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {
