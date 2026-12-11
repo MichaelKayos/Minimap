@@ -17,7 +17,7 @@ defineProps<{
 </script>
 
 <template>
-  <AppIcon name="branch" />
+  <AppIcon name="branch" class="switch-icon" />
   <template v-if="name">
     <span class="switch-name truncate">{{ name }}</span>
     <span v-if="state" class="switch-state">· {{ state }}</span>
@@ -26,7 +26,7 @@ defineProps<{
 </template>
 
 <style scoped>
-.ui-icon {
+.switch-icon {
   flex: none;
   width: 13px;
   height: 13px;
