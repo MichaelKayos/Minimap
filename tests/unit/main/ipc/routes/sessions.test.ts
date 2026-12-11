@@ -21,12 +21,13 @@ const other = { id: 2, isDestroyed: () => false, send: vi.fn() } as unknown as P
 
 function setup(owner: Page | undefined, resuming: number | undefined) {
   const list = { sessionInEnvironment: vi.fn().mockResolvedValue(true), schedulePush: vi.fn() }
-  const registry = { environmentOf: () => ({ path: '/a', name: 'a' }), focusPage: vi.fn() }
-  const terminals = { terminalOwner: () => owner, resumingWindow: () => resuming }
+  const environment = { path: '/a', name: 'a' }
+  const registry = { environmentOf: () => environment, focusPage: vi.fn() }
+  const terminals = { terminalOwner: vi.fn(() => owner), resumingWindow: () => resuming }
   const scopes = createWindowScopes(vi.fn())
   const dependencies = { resume: {}, list, registry, scopes, terminals } as unknown as SessionsDependencies
   const route = routeHarness<Page>((router) => routeSessions(router, dependencies))
-  return { list, registry, call: () => route.call(sessions.resume, 's1', asking) }
+  return { list, registry, environment, scopes, terminals, call: () => route.call(sessions.resume, 's1', asking) }
 }
 
 beforeEach(() => resumeSession.mockReset())
@@ -39,6 +40,35 @@ describe('sessions.resume', () => {
     expect(resumeSession).not.toHaveBeenCalled()
     expect(list.schedulePush).not.toHaveBeenCalled()
   })
+
+  it.each(['unverändert', 'Neuladen', 'Ordnerwechsel'] as const)(
+    'setzt nach Ende des entfernten Besitzers nur im aktuellen fragenden Bereich fort (%s)',
+    async (change) => {
+      resumeSession.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
+      const { call, list, environment, scopes, terminals } = setup(other, undefined)
+      let allow!: (allowed: boolean) => void
+      list.sessionInEnvironment.mockReturnValueOnce(new Promise<boolean>((resolve) => (allow = resolve)))
+      const result = call()
+      expect(list.sessionInEnvironment).toHaveBeenCalledExactlyOnceWith('/a', 's1')
+
+      terminals.terminalOwner.mockReturnValue(undefined)
+      if (change === 'Neuladen') {
+        scopes.endScopeOf(asking, 'reload')
+        scopes.scopeOf(asking)
+      }
+      if (change === 'Ordnerwechsel') environment.path = '/b'
+      allow(true)
+
+      expect(await result).toEqual({ outcome: change === 'unverändert' ? 'resumed' : 'elsewhere' })
+      if (change !== 'unverändert') {
+        expect(resumeSession).not.toHaveBeenCalled()
+        expect(list.schedulePush).not.toHaveBeenCalled()
+      } else {
+        expect(resumeSession).toHaveBeenCalledExactlyOnceWith({}, '/a', 's1', asking)
+        expect(list.schedulePush).toHaveBeenCalledOnce()
+      }
+    }
+  )
 
   it('meldet „resumed“, wenn das fragende Fenster die Session schon hält', async () => {
     const { call, list } = setup(asking, undefined)
