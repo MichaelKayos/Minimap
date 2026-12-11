@@ -103,6 +103,56 @@ describe('fileLinkProvider', () => {
     }
   })
 
+  it('bindet einen umgebrochenen Link mit Zeile und Spalte an die geprüfte Fassung im Worktree', async () => {
+    const currentCwd = { ...context, cwd: '/app/.claude/worktrees/zwei/web' }
+    const front = '.claude/worktrees/zwei/web/src/gleich.ts'
+    const fallback = '.claude/worktrees/zwei/src/gleich.ts'
+    const rootCopy = 'src/gleich.ts'
+    const { setup, existing, open, present } = setupWith(
+      bufferOf('漢字 src/glei', {
+        text: 'ch.ts:19:7 fehlt.ts /app-fremd/src/gleich.ts',
+        wrapped: true
+      }),
+      [front, fallback, rootCopy],
+      { context: () => currentCwd }
+    )
+
+    const overFirst = (await linksOf(setup, 1))?.[0]
+    const overSecond = (await linksOf(setup, 2)) ?? []
+    expect(overSecond).toHaveLength(1)
+    expect(overSecond[0]).toMatchObject({
+      text: 'src/gleich.ts:19:7',
+      range: { start: { x: 6, y: 1 }, end: { x: 10, y: 2 } }
+    })
+    expect(overFirst?.range).toEqual(overSecond[0]?.range)
+    expect(existing).toHaveBeenLastCalledWith([
+      front,
+      fallback,
+      '.claude/worktrees/zwei/web/fehlt.ts',
+      '.claude/worktrees/zwei/fehlt.ts'
+    ])
+
+    overFirst?.activate(new MouseEvent('click'), overFirst.text)
+    await settle()
+    expect(open).toHaveBeenCalledExactlyOnceWith(front, { line: 19, column: 7 })
+
+    // Zwischen Zeigen und Klick verschwand das Ziel. Der alte Link springt nicht zu einer anderen Fassung.
+    present.delete(front)
+    overSecond[0]?.activate(new MouseEvent('click'), overSecond[0].text)
+    await settle()
+    expect(existing).toHaveBeenLastCalledWith([front])
+    expect(open).toHaveBeenCalledOnce()
+
+    const fallbackLink = (await linksOf(setup, 2))?.[0]
+    fallbackLink?.activate(new MouseEvent('click'), fallbackLink.text)
+    await settle()
+    expect(open).toHaveBeenLastCalledWith(fallback, { line: 19, column: 7 })
+
+    present.delete(fallback)
+    expect(await linksOf(setup, 2)).toBeUndefined()
+    expect(present.has(rootCopy)).toBe(true)
+  })
+
   it('rechnet die Spalten hinter breiten Zeichen richtig', async () => {
     const { setup } = setupWith(bufferOf('漢字 a.md'), ['a.md'])
     expect((await linksOf(setup, 1))?.[0]?.range).toEqual({ start: { x: 6, y: 1 }, end: { x: 9, y: 1 } })
