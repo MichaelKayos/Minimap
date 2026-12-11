@@ -60,3 +60,34 @@ describe('Im Worktree (worktree-management/22)', () => {
     expect(shells.titleOf('2')).toBe('Terminal · board-12')
   })
 })
+
+describe('„Neues Terminal“ für die gezeigte Ansicht (worktree-management/22)', () => {
+  const worktree = 'D:\\nordlicht.worktrees\\board-12'
+  const starts = () => shells.shells.map((one) => one.worktree)
+
+  it('in der Ansicht eines Worktrees im Worktree, sonst im Hauptordner', async () => {
+    shells.openHere()
+    await view.navigate({ type: 'worktree', path: worktree })
+    shells.openHere()
+    await view.navigate({ type: 'worktree', path: null })
+    shells.openHere()
+    expect(starts()).toEqual([undefined, worktree, undefined])
+  })
+
+  it('der Befehl im App-Menü startet ebenso im gezeigten Worktree', async () => {
+    shells.follow()
+    await view.navigate({ type: 'worktree', path: worktree })
+    fakeApi().emit('app.commandRequested', 'new-terminal')
+    expect(starts()).toEqual([worktree])
+  })
+
+  it('leeres Feld und Auswahl „Daneben“ nehmen dieselbe Regel', async () => {
+    fakeApi()
+    await view.navigate({ type: 'worktree', path: worktree })
+    // Ohne Anordnung entsteht daneben keine Shell; ins Feld geht sie mit dem Worktree.
+    shells.openAt({ pane: 'root', edge: 'left' })
+    expect(starts()).toEqual([])
+    shells.openInto('p1')
+    expect(starts()).toEqual([worktree])
+  })
+})

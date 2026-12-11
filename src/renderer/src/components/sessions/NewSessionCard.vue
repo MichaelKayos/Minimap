@@ -64,12 +64,6 @@ const disabled = computed(() => {
   return missing.value || !worktrees.offers.startIn
 })
 
-/** „Neues Terminal“ (worktree-management/22): im Worktree der Ansicht, sonst im Hauptordner. */
-function openTerminal(): void {
-  const worktree = viewWorktree.value
-  shells.openNew(worktree === undefined ? undefined : { worktree })
-}
-
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
 const quickChoices = ref('')
 let stopChoices: (() => void) | undefined
@@ -158,7 +152,12 @@ onBeforeUnmount(() => stopChoices?.())
         @start="continueWithTemplate"
       />
       <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42); nur ein fehlender Worktree. -->
-      <button type="button" class="button quiet new-options new-terminal" :disabled="missing" @click="openTerminal">
+      <button
+        type="button"
+        class="button quiet new-options new-terminal"
+        :disabled="missing"
+        @click="shells.openHere()"
+      >
         <AppIcon name="terminal" />
         {{ t.environment.shell.newTerminal }}
       </button>

@@ -192,6 +192,17 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path, undefined])
   })
 
+  it('Kürzel und App-Menü starten das Terminal im gezeigten Worktree (worktree-management/22)', async () => {
+    const { api, open } = await view()
+    await open(board.path)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, cancelable: true }))
+    await open(board.path)
+    api.emit('app.commandRequested', 'new-terminal')
+    await open(null)
+    api.emit('app.commandRequested', 'new-terminal')
+    expect(useShellsStore().shells.map(({ worktree }) => worktree)).toEqual([board.path, board.path, undefined])
+  })
+
   it('fehlt der Ordner, sind „Im Terminal öffnen“ und „Neues Terminal“ gesperrt', async () => {
     const { wrapper, api, open } = await view()
     api.emit('git.worktrees', [{ ...board, state: { kind: 'missing' } }])

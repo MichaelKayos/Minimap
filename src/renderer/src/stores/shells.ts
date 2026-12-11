@@ -185,9 +185,24 @@ export const useShellsStore = defineStore('shells', () => {
     void view.open({ kind: 'shell', shell: create(start) })
   }
 
+  /**
+   * Wo „Neues Terminal“ ohne Ordner startet (worktree-management/22): in der
+   * Ansicht eines Worktrees in ihm, sonst im Hauptordner. Für Karte, Kürzel,
+   * Menü der App, Plus im Session-Baum, leeres Feld und Auswahl „Daneben“.
+   */
+  function startHere(): ShellStart | undefined {
+    const path = view.worktree?.path
+    return path ? { worktree: path } : undefined
+  }
+
+  /** „Neues Terminal“ für die gezeigte Ansicht (`startHere`). */
+  function openHere(): void {
+    openNew(startHere())
+  }
+
   /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
   const follow = followOnce(() => [
-    followCommands({ 'new-terminal': () => openNew() }),
+    followCommands({ 'new-terminal': () => openHere() }),
     api.explorer.onTerminalChosen((folder) => openNew(folder))
   ])
 
@@ -198,12 +213,12 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
-    view.splitAt(target, { kind: 'shell', shell: create() })
+    view.splitAt(target, { kind: 'shell', shell: create(startHere()) })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
+    void view.navigate({ type: 'replace', pane, content: { kind: 'shell', shell: create(startHere()) } })
     view.activate(pane)
   }
 
@@ -420,6 +435,7 @@ export const useShellsStore = defineStore('shells', () => {
     retitled,
     restore,
     openNew,
+    openHere,
     openAt,
     follow,
     openInto,
