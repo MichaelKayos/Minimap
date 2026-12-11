@@ -8,6 +8,7 @@ import {
   sessionRunningIn
 } from '@src/main/git/worktree-cleanup'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
+import { createWorktreeUse } from '@src/main/git/worktree-use'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
@@ -48,7 +49,8 @@ const sourcesOf = (cli: ReturnType<typeof fakeGitCli>, files = folders('/repo', 
   cli,
   files,
   platform: 'posix' as const,
-  log: { error: vi.fn() }
+  log: { error: vi.fn() },
+  reserveCleanup: createWorktreeUse('posix').reserveCleanup
 })
 
 /** Git für einen zusammengeführten, sauberen, gesperrten Worktree; einzelne Antworten lassen sich ersetzen. */

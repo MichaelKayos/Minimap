@@ -66,6 +66,7 @@ export interface RouteDependencies {
     Worktrees,
     | 'show'
     | 'rootsOf'
+    | 'reserveShellFolder'
     | 'create'
     | 'form'
     | 'agentWorktreeOf'
@@ -198,7 +199,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeSetup(router, { files, settings: parts.settings, appFiles, registry, log }),
       routeSettings(router, parts.settings),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeShell(router, { platform, terminals, registry, files, scopeOf }),
+      routeShell(router, { platform, terminals, registry, files, scopeOf, worktrees: parts.worktrees }),
       routeSessions(router, {
         ...sessions,
         quit: parts.quit,
