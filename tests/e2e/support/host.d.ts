@@ -94,6 +94,8 @@ export interface Host {
   mockDialog(method: string): Promise<HostMock>
   /** Ersetzt eine Methode des Ports `ShellHost` (`openUrl`, `openPath`, `openFolder`, `reveal`, `trash`). */
   mockShell(method: string): Promise<HostMock>
+  /** Hält das nächste Ergebnis der Typprüfung dieses Eintrags bis zur ausdrücklichen Freigabe zurück. */
+  holdFolderKind(folder: string): Promise<{ started(): Promise<boolean>; release(): Promise<void> }>
 
   /** Die Fenster der App. */
   window: {
