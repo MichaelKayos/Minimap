@@ -52,7 +52,7 @@ function setup({
   const activity = {
     sessions: { environmentSessions: async () => [] },
     terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => (holding ? [WORKTREE] : []) },
-    end: vi.fn(async () => true)
+    end: vi.fn(async () => 'ended' as const)
   }
   const removal = createWorktreeRemoval(sources, memory, vi.fn())
   /** Das erste Aufräumen endet am Zeitlimit; danach steht der Ordner, wie `after` sagt. */

@@ -14,6 +14,7 @@ import type { ListedNow } from '../../shared/sessions/listed-activity'
 import type { StopSessionResult } from '../../shared/session'
 import type { Terminals } from '../terminal'
 import type { SessionId } from '../../shared/brands'
+import type { EndFree } from '../../shared/git/worktree-holds'
 
 export interface StopDependencies {
   platform: Pick<HostPlatform, 'id'>
@@ -123,11 +124,14 @@ async function cliStop(deps: StopDependencies, attachId: AttachId): Promise<Stop
  * (worktree-management/18, Q38), ohne eigene Rückfrage: Die Rückfrage am
  * Worktree nannte sie schon. Frisch nachgesehen, auch unter der ID nach `/bg`;
  * arbeitet sie inzwischen oder braucht sie den Nutzer, beendet Minimap sie
- * nicht. `true`: Sie läuft nicht mehr.
+ * nicht (`working`). Scheitert das Beenden, `failed`, nie „arbeitet“ (Q38).
  */
-export async function stopIfFree(deps: StopDependencies, sessionId: SessionId): Promise<boolean> {
+export async function stopIfFree(deps: StopDependencies, sessionId: SessionId): Promise<EndFree> {
   const running = await runningOf(deps, sessionId, true)
-  if (!running) return true
-  if (running.status !== 'free') return false
-  return (await stopRunning(deps, running.id, undefined, running)).ok
+  if (!running) return 'ended'
+  if (running.status !== 'free') return 'working'
+  const stopped = await stopRunning(deps, running.id, undefined, running)
+  if (stopped.ok) return 'ended'
+  // Nicht im Hintergrund: Sie läuft in einem Terminal, das beendet Minimap nie.
+  return stopped.failure.kind === 'elsewhere' ? 'working' : 'failed'
 }

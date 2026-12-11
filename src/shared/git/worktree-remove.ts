@@ -11,7 +11,8 @@ import type { WorktreeState } from './worktrees'
 /**
  * Warum der Worktree nicht entfernt wurde. Vor dem ersten Schritt: `unknown`
  * kein Worktree dieses Fensters, `changed` nicht mehr „sauber“ oder „n Commits
- * voraus“ (etwa offene Änderungen) und nicht zusammengeführt neben der Basis (Q39), `running` eine Session läuft darin,
+ * voraus“ (etwa offene Änderungen) und nicht zusammengeführt neben der Basis (Q39), `running` eine Session läuft darin, `stop-failed` eine freie Session ließ
+ * sich nicht beenden,
  * `locked` fremd gesperrt, `detached` ohne Branch (detached HEAD: Kein Branch
  * hielte seine Commits), `git` Git sagte nichts Lesbares oder verweigerte das
  * Entsperren. Danach: `remove-refused` Git verweigerte `worktree remove` (der
@@ -22,6 +23,7 @@ export const REMOVE_WORKTREE_REASONS = [
   'unknown',
   'changed',
   'running',
+  'stop-failed',
   'locked',
   'detached',
   'git',

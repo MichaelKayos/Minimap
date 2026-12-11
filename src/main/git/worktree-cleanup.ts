@@ -173,7 +173,8 @@ export async function cleanUpWorktree(
     running: heldBack(holds, guard.confirmed)
   })
   if (refusal || !state) return { ok: false, reason: refusal ?? 'changed' }
-  if (!(await endFreeSessions(entry.path, guard, holds.ending))) return { ok: false, reason: 'running' }
+  const ended = await endFreeSessions(entry.path, guard, holds.ending)
+  if (ended !== 'ended') return { ok: false, reason: ended }
   // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
   // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
   const plan = { branch: entry.branch!, squash: branchDeletion(state) === 'force', tip: entry.head }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { endFreeSessions, holdsIn } from '@src/main/git/worktree-holds'
-import type { WorktreeHolds } from '@src/shared/git/worktree-holds'
+import type { EndFree, WorktreeHolds } from '@src/shared/git/worktree-holds'
 import type { SessionLocation, SessionStatus } from '@src/shared/session'
 import { sid, sids } from '@tests/fakes/session-id'
 
@@ -59,35 +59,68 @@ describe('Was hält den Worktree? (Q17, Q38)', () => {
 
 describe('Freie Sessions beenden (Q38)', () => {
   const free: WorktreeHolds = { ending: [], sessions: 0, terminals: 0 }
+  /** Ohne echtes Warten: zählt nur, wie oft gewartet wurde. */
+  const guardWith = (end: () => Promise<EndFree>, ...answers: WorktreeHolds[]) => {
+    const left = [...answers]
+    return {
+      end: vi.fn(end),
+      holds: vi.fn(async () => (left.length > 1 ? left.shift()! : (left[0] ?? free))),
+      wait: vi.fn(async () => {})
+    }
+  }
 
   it('beendet jede und sieht danach frisch nach', async () => {
-    const guard = { end: vi.fn(async () => true), holds: vi.fn(async () => free) }
-    expect(await endFreeSessions('/w', guard, sids('a', 'b'))).toBe(true)
+    const guard = guardWith(async () => 'ended')
+    expect(await endFreeSessions('/w', guard, sids('a', 'b'))).toBe('ended')
     expect(guard.end.mock.calls).toEqual([[sid('a')], [sid('b')]])
     expect(guard.holds).toHaveBeenCalledWith('/w')
   })
 
   it('ohne freie Session beendet es nichts und liest nicht noch einmal', async () => {
-    const guard = { end: vi.fn(async () => true), holds: vi.fn(async () => free) }
-    expect(await endFreeSessions('/w', guard, [])).toBe(true)
+    const guard = guardWith(async () => 'ended')
+    expect(await endFreeSessions('/w', guard, [])).toBe('ended')
     expect(guard.holds).not.toHaveBeenCalled()
   })
 
-  it('endet eine nicht (sie arbeitet inzwischen), hört es auf', async () => {
-    const guard = { end: vi.fn(async () => false), holds: vi.fn(async () => free) }
-    expect(await endFreeSessions('/w', guard, sids('a', 'b'))).toBe(false)
+  it('arbeitet eine inzwischen, hört es auf: `running`', async () => {
+    const guard = guardWith(async () => 'working')
+    expect(await endFreeSessions('/w', guard, sids('a', 'b'))).toBe('running')
     expect(guard.end).toHaveBeenCalledTimes(1)
   })
 
-  it('nennt die Liste eine eben beendete noch kurz als frei, hält sie nicht; eine neue freie schon', async () => {
-    const still = { end: vi.fn(async () => true), holds: vi.fn(async () => ({ ...free, ending: sids('a') })) }
-    expect(await endFreeSessions('/w', still, sids('a'))).toBe(true)
-    const fresh = { end: vi.fn(async () => true), holds: vi.fn(async () => ({ ...free, ending: sids('neu') })) }
-    expect(await endFreeSessions('/w', fresh, sids('a'))).toBe(false)
+  it('scheitert das Beenden, sagt es das ehrlich: `stop-failed`, nicht „läuft“', async () => {
+    const guard = guardWith(async () => 'failed')
+    expect(await endFreeSessions('/w', guard, sids('a', 'b'))).toBe('stop-failed')
+    expect(guard.end).toHaveBeenCalledTimes(1)
   })
 
-  it('hält danach wieder etwas, ist es kein Erfolg', async () => {
-    const guard = { end: vi.fn(async () => true), holds: vi.fn(async () => ({ ...free, sessions: 1 })) }
-    expect(await endFreeSessions('/w', guard, sids('a'))).toBe(false)
+  it('wartet, bis die beendete nicht mehr läuft, erst dann weiter', async () => {
+    const guard = guardWith(async () => 'ended', { ...free, ending: sids('a') }, { ...free, ending: sids('a') }, free)
+    expect(await endFreeSessions('/w', guard, sids('a'))).toBe('ended')
+    expect(guard.holds).toHaveBeenCalledTimes(3)
+    expect(guard.wait).toHaveBeenCalledTimes(2)
+  })
+
+  it('läuft sie nach der Frist noch, entfernt es nichts: `stop-failed`', async () => {
+    const guard = guardWith(async () => 'ended', { ...free, ending: sids('a') })
+    expect(await endFreeSessions('/w', guard, sids('a'))).toBe('stop-failed')
+    expect(guard.wait.mock.calls.length).toBeGreaterThan(0)
+  })
+
+  it('eine neue freie Session oder etwas, das sperrt: `running`', async () => {
+    expect(
+      await endFreeSessions(
+        '/w',
+        guardWith(async () => 'ended', { ...free, ending: sids('neu') }),
+        sids('a')
+      )
+    ).toBe('running')
+    expect(
+      await endFreeSessions(
+        '/w',
+        guardWith(async () => 'ended', { ...free, sessions: 1 }),
+        sids('a')
+      )
+    ).toBe('running')
   })
 })

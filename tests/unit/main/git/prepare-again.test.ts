@@ -48,7 +48,7 @@ function setup(
   const activity: WorktreeActivity = {
     sessions: { environmentSessions: async () => options.sessions ?? [] },
     terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => options.shells ?? [] },
-    end: async () => true
+    end: async () => 'ended' as const
   }
   const phases: string[] = []
   const run = (extra: { approved?: readonly string[]; signal?: AbortSignal } = {}) =>
@@ -132,7 +132,7 @@ describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-mana
     const activity: WorktreeActivity = {
       sessions: { environmentSessions: async () => [] },
       terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => [] },
-      end: async () => true
+      end: async () => 'ended' as const
     }
     expect(await other.run(ENV, WORKTREE, activity, { phase: () => {} })).toEqual({ ok: false, reason: 'unknown' })
     expect(await run()).toEqual({ ok: true })

@@ -8,7 +8,7 @@
  * `src/shared/git/worktree-holds.ts`.
  */
 import type { SessionId } from '../../shared/brands'
-import { blocked, worktreeHolds, type WorktreeHolds } from '../../shared/git/worktree-holds'
+import { blocked, worktreeHolds, type EndFree, type WorktreeHolds } from '../../shared/git/worktree-holds'
 import { cwdMatches, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { Session } from '../../shared/session'
 
@@ -28,10 +28,10 @@ interface ShellActivity {
   terminals: { shellFolders(): readonly string[] }
 }
 
-/** Alles, was den Worktree hält, und wie Minimap eine freie Session beendet (`false`: Sie arbeitet inzwischen oder endete nicht). */
+/** Alles, was den Worktree hält, und wie Minimap eine freie Session beendet (`EndFree`). */
 export type WorktreeActivity = SessionActivity &
   ShellActivity & {
-    end(sessionId: SessionId): Promise<boolean>
+    end(sessionId: SessionId): Promise<EndFree>
   }
 
 /**
@@ -78,7 +78,9 @@ export function usedIn(
 /** Was Aufräumen und Entfernen über das Halten wissen: frisch lesen, beenden und die bestätigten freien Sessions. */
 export interface WorktreeGuard {
   holds(path: string): Promise<WorktreeHolds>
-  end(sessionId: SessionId): Promise<boolean>
+  end(sessionId: SessionId): Promise<EndFree>
+  /** Wartet zwischen zwei Blicken, bis eine beendete Session nicht mehr läuft; Tests geben eins ohne Zeit. */
+  wait?: (ms: number) => Promise<void>
   /** Die freien Sessions, die die Rückfrage unter „Wird beendet“ nannte. */
   confirmed: readonly SessionId[]
 }
@@ -92,19 +94,35 @@ export function guardOf(
   return { holds: holdsIn(environmentPath, activity, platform), end: (id) => activity.end(id), confirmed }
 }
 
+/** So lange wartet Minimap höchstens, bis eine beendete Session nicht mehr läuft: Ihr Prozess endet erst nach `claude stop`. */
+const SETTLE_TRIES = 20
+const SETTLE_INTERVAL_MS = 500
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 /**
- * Beendet die freien Sessions `ending`, eine nach der anderen, und sieht danach
- * frisch nach. `false`: Eine endete nicht (etwa weil sie inzwischen arbeitet),
- * oder danach hält den Worktree wieder etwas; dann ändert der Aufrufer nichts.
- * Eine eben beendete, die die Liste noch kurz als frei nennt, hält nicht mehr.
+ * Beendet die freien Sessions `ending`, eine nach der anderen, und wartet, bis
+ * keine davon mehr läuft (höchstens `SETTLE_TRIES` Blicke). `running`: Eine
+ * arbeitet inzwischen, oder danach hält den Worktree etwas anderes; `stop-failed`:
+ * Das Beenden scheiterte, oder sie lief nach der Frist noch. Dann ändert der
+ * Aufrufer nichts.
  */
 export async function endFreeSessions(
   path: string,
-  guard: Pick<WorktreeGuard, 'holds' | 'end'>,
+  guard: Pick<WorktreeGuard, 'holds' | 'end' | 'wait'>,
   ending: readonly SessionId[]
-): Promise<boolean> {
-  if (ending.length === 0) return true
-  for (const sessionId of ending) if (!(await guard.end(sessionId))) return false
-  const after = await guard.holds(path)
-  return !blocked(after) && after.ending.every((sessionId) => ending.includes(sessionId))
+): Promise<'ended' | 'running' | 'stop-failed'> {
+  if (ending.length === 0) return 'ended'
+  for (const sessionId of ending) {
+    const ended = await guard.end(sessionId)
+    if (ended !== 'ended') return ended === 'working' ? 'running' : 'stop-failed'
+  }
+  const wait = guard.wait ?? pause
+  for (let tries = 1; ; tries++) {
+    const after = await guard.holds(path)
+    if (blocked(after) || after.ending.some((sessionId) => !ending.includes(sessionId))) return 'running'
+    if (after.ending.length === 0) return 'ended'
+    if (tries >= SETTLE_TRIES) return 'stop-failed'
+    await wait(SETTLE_INTERVAL_MS)
+  }
 }

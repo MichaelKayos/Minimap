@@ -12,7 +12,8 @@ import type { WorktreeState, WorktreeView } from './worktrees'
 /**
  * Warum Aufräumen nicht geschah oder nur halb. Vor dem ersten Schritt:
  * `unknown` kein Worktree dieses Fensters, `changed` nicht mehr
- * zusammengeführt und sauber, `running` eine Session läuft darin, `locked`
+ * zusammengeführt und sauber, `running` eine Session läuft darin, `stop-failed` eine freie Session ließ
+ * sich nicht beenden (oder lief nach der Frist noch), `locked`
  * fremd gesperrt (Minimap löst nur die eigene Sperre), `base-elsewhere` die
  * Basis ist nicht im Hauptordner ausgecheckt (Q39), `unmerged` nicht im HEAD
  * des Hauptordners enthalten (daran misst `branch -d`), `git`
@@ -25,6 +26,7 @@ export const CLEAN_UP_REASONS = [
   'unknown',
   'changed',
   'running',
+  'stop-failed',
   'locked',
   'base-elsewhere',
   'unmerged',

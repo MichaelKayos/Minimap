@@ -120,7 +120,7 @@ describe('createWorktrees', () => {
     const idle = {
       sessions: { environmentSessions: async () => [] },
       terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => [] as string[] },
-      end: async () => true
+      end: async () => 'ended' as const
     }
     // Eine offene Shell im Worktree: Er läuft, nichts wird entfernt (worktree-management/22).
     const shellOpen = { ...idle, terminals: { ...idle.terminals, shellFolders: () => ['/repo.worktrees/a'] } }

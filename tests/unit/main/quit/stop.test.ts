@@ -215,7 +215,7 @@ describe('Freie Session vor dem Aufräumen beenden (worktree-management/18, Q38)
   it('eine freie Session im Hintergrund: ohne Rückfrage mit claude stop', async () => {
     const deps = dependencies()
     deps.listedAfresh.mockResolvedValue({ ...background, status: 'free' })
-    expect(await stopIfFree(deps, id)).toBe(true)
+    expect(await stopIfFree(deps, id)).toBe('ended')
     expect(askStop).not.toHaveBeenCalled()
     expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
   })
@@ -225,7 +225,7 @@ describe('Freie Session vor dem Aufräumen beenden (worktree-management/18, Q38)
     async (status) => {
       const deps = dependencies()
       deps.listedAfresh.mockResolvedValue({ ...background, status })
-      expect(await stopIfFree(deps, id)).toBe(false)
+      expect(await stopIfFree(deps, id)).toBe('working')
       expect(deps.platform.runClaude).not.toHaveBeenCalled()
     }
   )
@@ -233,14 +233,14 @@ describe('Freie Session vor dem Aufräumen beenden (worktree-management/18, Q38)
   it('läuft sie schon nicht mehr, ist nichts zu tun', async () => {
     const deps = dependencies()
     deps.listedAfresh.mockResolvedValue(undefined)
-    expect(await stopIfFree(deps, id)).toBe(true)
+    expect(await stopIfFree(deps, id)).toBe('ended')
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 
-  it('scheitert claude stop, ist sie nicht beendet', async () => {
+  it('scheitert claude stop, sagt es das: nicht „arbeitet“, sondern `failed`', async () => {
     const deps = dependencies()
     deps.listedAfresh.mockResolvedValue({ ...background, status: 'free' })
     deps.platform.runClaude.mockResolvedValue({ stdout: '', stderr: 'nein', exitCode: 1 })
-    expect(await stopIfFree(deps, id)).toBe(false)
+    expect(await stopIfFree(deps, id)).toBe('failed')
   })
 })

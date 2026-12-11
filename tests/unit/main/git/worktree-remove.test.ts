@@ -47,7 +47,7 @@ function aheadGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
 
 const notRunning = {
   holds: vi.fn(async () => ({ ending: [], sessions: 0, terminals: 0 })),
-  end: vi.fn(async () => true),
+  end: vi.fn(async () => 'ended' as const),
   confirmed: []
 }
 /** Die Befehle, die etwas ändern, in ihrer Reihenfolge. */
@@ -188,7 +188,7 @@ describe('Worktree entfernen bei „zusammengeführt“ neben der Basis (worktre
   it('beendet vorher die bestätigte freie Session; eine nicht genannte hält es auf', async () => {
     const free = { ending: [sid('frei')], sessions: 0, terminals: 0 }
     const none = { ending: [], sessions: 0, terminals: 0 }
-    const unconfirmed = { holds: vi.fn(async () => free), end: vi.fn(async () => true), confirmed: [] }
+    const unconfirmed = { holds: vi.fn(async () => free), end: vi.fn(async () => 'ended' as const), confirmed: [] }
     const cli = aheadGit()
     expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), unconfirmed)).toEqual({
       ok: false,
@@ -197,7 +197,7 @@ describe('Worktree entfernen bei „zusammengeführt“ neben der Basis (worktre
     expect(unconfirmed.end).not.toHaveBeenCalled()
     const confirmed = {
       holds: vi.fn().mockResolvedValueOnce(free).mockResolvedValue(none),
-      end: vi.fn(async () => true),
+      end: vi.fn(async () => 'ended' as const),
       confirmed: [sid('frei')]
     }
     expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), confirmed)).toEqual({ ok: true })

@@ -45,7 +45,8 @@ export async function removeWorktree(
     running: heldBack(holds, guard.confirmed)
   })
   if (refusal) return { ok: false, reason: refusal }
-  if (!(await endFreeSessions(entry.path, guard, holds.ending))) return { ok: false, reason: 'running' }
+  const ended = await endFreeSessions(entry.path, guard, holds.ending)
+  if (ended !== 'ended') return { ok: false, reason: ended }
   const removed = await removeFolder(environmentPath, entry, own, sources)
   if (removed.ok) memory.markRemoved(environmentPath, [entry.path])
   return removed

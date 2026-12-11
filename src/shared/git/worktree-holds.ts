@@ -30,6 +30,13 @@ export function sessionHold({ status, location, resuming }: HeldSession): 'endin
   return status === 'free' && runsInBackground(location) ? 'ending' : 'blocking'
 }
 
+/**
+ * Wie das Beenden einer freien Session vor dem Aufräumen ausging (Q38):
+ * `ended` sie läuft nicht mehr (oder lief schon nicht), `working` sie arbeitet
+ * inzwischen oder läuft in einem Terminal, `failed` das Beenden scheiterte.
+ */
+export type EndFree = 'ended' | 'working' | 'failed'
+
 /** Was den Worktree hält: die freien Sessions, die Minimap beenden würde, und was sperrt. */
 export interface WorktreeHolds {
   /** Freie Sessions: „Wird beendet“ in der Rückfrage. */

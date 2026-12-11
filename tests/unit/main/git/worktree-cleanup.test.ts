@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { sid } from '@tests/fakes/session-id'
 import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from '@src/main/git/worktree-cleanup'
 import type { WorktreeGuard } from '@src/main/git/worktree-holds'
-import type { WorktreeHolds } from '@src/shared/git/worktree-holds'
+import type { EndFree, WorktreeHolds } from '@src/shared/git/worktree-holds'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
@@ -65,11 +65,12 @@ function mergedGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
 
 const NOTHING: WorktreeHolds = { ending: [], sessions: 0, terminals: 0 }
 /** Was den Worktree hält: frisch gelesen nacheinander `holds` (der letzte bleibt), beendet mit `end`. */
-function guardOf(holds: WorktreeHolds[] = [NOTHING], confirmed: string[] = [], ends = true) {
+function guardOf(holds: WorktreeHolds[] = [NOTHING], confirmed: string[] = [], ends: EndFree = 'ended') {
   const answers = [...holds]
   return {
     holds: vi.fn(async (_path: string) => (answers.length > 1 ? answers.shift()! : answers[0]!)),
     end: vi.fn(async () => ends),
+    wait: vi.fn(async () => {}),
     confirmed: confirmed.map(sid)
   } satisfies WorktreeGuard
 }
@@ -319,7 +320,7 @@ describe('Aufräumen: freie Sessions (Q38)', () => {
 
   it('arbeitet die Session inzwischen, endet sie nicht: `running`, nichts entfernt', async () => {
     const cli = mergedGit()
-    const guard = guardOf([FREE], ['frei'], false)
+    const guard = guardOf([FREE], ['frei'], 'working')
     const memory = memoryOf()
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, guard)).toEqual({
       ok: false,
@@ -327,6 +328,23 @@ describe('Aufräumen: freie Sessions (Q38)', () => {
     })
     expect(changes(cli)).toEqual([])
     expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('scheitert das Beenden, sagt es das: `stop-failed`, nichts entfernt', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE], ['frei'], 'failed')
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({
+      ok: false,
+      reason: 'stop-failed'
+    })
+    expect(changes(cli)).toEqual([])
+  })
+
+  it('wartet, bis die beendete Session nicht mehr läuft, erst dann `worktree remove`', async () => {
+    const cli = mergedGit()
+    const guard = guardOf([FREE, FREE, FREE, NOTHING], ['frei'])
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), guard)).toEqual({ ok: true })
+    expect(guard.wait).toHaveBeenCalledTimes(2)
   })
 
   it('hält nach dem Beenden wieder etwas, bleibt alles stehen', async () => {

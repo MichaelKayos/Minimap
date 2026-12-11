@@ -310,7 +310,7 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     await route().call(git.cleanUp, { path: '/repo.worktrees/a', end: [sid('1')] }, page)
     const [, , activity, confirmed] = worktrees.cleanUp.mock.calls[0]!
     expect(confirmed).toEqual([sid('1')])
-    expect(await activity.end(sid('1'))).toBe(true)
+    expect(await activity.end(sid('1'))).toBe('ended')
     expect(stop.cli.stop).toHaveBeenCalledWith(aid('1234abcd'))
   })
 
