@@ -26,6 +26,9 @@ const xterm = vi.hoisted(() => ({
     init: ITerminalOptions
     linkProviders: ILinkProvider[]
     lines: string[]
+    pasted: string[]
+    focus: ReturnType<typeof vi.fn>
+    keyHandler?: (event: KeyboardEvent) => boolean
   }[]
 }))
 
@@ -37,6 +40,10 @@ vi.mock('@xterm/xterm', () => ({
     written: string[] = []
     linkProviders: ILinkProvider[] = []
     lines: string[] = []
+    pasted: string[] = []
+    focus = vi.fn()
+    element: HTMLElement | undefined
+    keyHandler?: (event: KeyboardEvent) => boolean
     get buffer() {
       const lines = this.lines
       const lineOf = (text: string) => ({
@@ -62,19 +69,24 @@ vi.mock('@xterm/xterm', () => ({
       return { dispose: (): void => void this.linkProviders.splice(this.linkProviders.indexOf(provider), 1) }
     }
     loadAddon(): void {}
-    open(): void {}
+    open(element: HTMLElement): void {
+      this.element = element
+    }
     write(data: string, done?: () => void): void {
       if (data) this.written.push(data)
       done?.()
     }
-    focus(): void {}
     blur(): void {}
     dispose(): void {}
-    paste(): void {}
+    paste(text: string): void {
+      this.pasted.push(text)
+    }
     hasSelection(): boolean {
       return false
     }
-    attachCustomKeyEventHandler(): void {}
+    attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
+      this.keyHandler = handler
+    }
     onData() {
       return { dispose(): void {} }
     }
@@ -103,6 +115,66 @@ beforeEach(() => {
 })
 
 const exited = { kind: 'exited', code: 0, beforeOutput: false, killed: false } as const
+
+describe('TerminalPane: verspätetes Einfügen', () => {
+  it.each(['gleich', 'wechselt', 'zurück'] as const)('prüft den Fokuswunsch, wenn das Feld %s bleibt', async (how) => {
+    const { wrapper, api } = mountWithApp(TerminalPane, {
+      props: { sessionId: sid('a'), fullscreen: true },
+      api: {
+        host: { id: 'win32' },
+        terminal: { attach: () => Promise.resolve({ ok: true, attached: true }) }
+      },
+      attach: true
+    })
+    const store = useTerminalsStore()
+    await store.open(sid('a'))
+    await flushPromises()
+    const terminal = xterm.instances[0]!
+    let paste!: (value: { kind: 'text'; text: string }) => void
+    api.clipboard.readPaste.mockReturnValueOnce(new Promise((resolve) => (paste = resolve)))
+    terminal.keyHandler!(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }))
+
+    if (how !== 'gleich') await store.open(sid('b'))
+    if (how === 'zurück') await store.open(sid('a'))
+    await flushPromises()
+    terminal.focus.mockClear()
+    paste({ kind: 'text', text: 'aus der Zwischenablage' })
+    await flushPromises()
+
+    expect(terminal.pasted).toEqual(how === 'gleich' ? ['aus der Zwischenablage'] : [])
+    expect(terminal.focus).toHaveBeenCalledTimes(how === 'gleich' ? 1 : 0)
+    wrapper.unmount()
+  })
+})
+
+describe('TerminalPane: verspätetes Anhängen', () => {
+  it.each([false, true])(
+    'holt ein anderes Fenster nur beim aktuellen Fokuswunsch nach vorn (Wechsel: %s)',
+    async (switches) => {
+      let reply!: (result: AttachSessionResult) => void
+      const pending = new Promise<AttachSessionResult>((resolve) => (reply = resolve))
+      const { wrapper, api } = mountWithApp(TerminalPane, {
+        props: { sessionId: sid('a'), fullscreen: true },
+        api: { terminal: { attach: () => pending, showElsewhere: () => Promise.resolve(false) } },
+        attach: true
+      })
+      const view = useViewStore()
+      await useTerminalsStore().open(sid('a'))
+      await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
+      if (switches) {
+        view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: sid('b'), reading: false })
+        expect(view.activeTerminal).toBe('b')
+      }
+      api.terminal.showElsewhere.mockClear()
+      reply({ ok: true, attached: false })
+      await flushPromises()
+
+      expect(api.terminal.showElsewhere.mock.calls).toEqual(switches ? [] : [['a']])
+      expect(view.activeTerminal).toBe(switches ? 'b' : undefined)
+      wrapper.unmount()
+    }
+  )
+})
 
 describe('TerminalPane: Hinweis zum Ende', () => {
   async function mounted(language: 'de' | 'en') {

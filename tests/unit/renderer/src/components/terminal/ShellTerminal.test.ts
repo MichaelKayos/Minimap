@@ -301,6 +301,22 @@ describe('ShellTerminal (terminal/42)', () => {
       wrapper.unmount()
     })
 
+    it.each([false, true])('verwirft altes Einfügen nach einem Feldwechsel (Rückkehr: %s)', async (returns) => {
+      const { wrapper, api, terminal } = await mountOnWindows()
+      let paste!: (value: { kind: 'text'; text: string }) => void
+      api.clipboard.readPaste.mockReturnValueOnce(new Promise((resolve) => (paste = resolve)))
+      terminal.keyHandler!(key({ key: 'v', code: 'KeyV', ctrlKey: true }))
+
+      const shells = useShellsStore()
+      shells.openNew()
+      if (returns) await shells.show('1')
+      paste({ kind: 'text', text: 'verspätet' })
+      await flushPromises()
+
+      expect(terminal.pasted).toEqual([])
+      wrapper.unmount()
+    })
+
     it('Umschalt+Enter schickt eine neue Zeile an die Shell; Buchstaben und Menü-Kürzel bleiben, wo sie hingehören', async () => {
       const { wrapper, api, terminal } = await mountOnWindows()
       expect(terminal.keyHandler!(key({ key: 'Enter', shiftKey: true }))).toBe(false)
@@ -320,6 +336,21 @@ describe('ShellTerminal (terminal/42)', () => {
       terminal.selection = 'zeile'
       terminal.element!.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))
       expect(api.clipboard.writeText).toHaveBeenCalledWith('zeile')
+      wrapper.unmount()
+    })
+
+    it('fügt nach Rechtsklick auch dann ein, wenn das gewählte Terminal inzwischen den Fokus erhält', async () => {
+      const { wrapper, api, terminal } = await mountOnWindows()
+      let paste!: (value: { kind: 'text'; text: string }) => void
+      api.clipboard.readPaste.mockReturnValueOnce(new Promise((resolve) => (paste = resolve)))
+      const host = terminal.element!
+      host.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))
+      host.tabIndex = -1
+      host.focus()
+      paste({ kind: 'text', text: 'gewünscht' })
+      await flushPromises()
+
+      expect(terminal.pasted).toEqual(['gewünscht'])
       wrapper.unmount()
     })
   })
