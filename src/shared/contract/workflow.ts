@@ -45,7 +45,18 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, entry, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import {
+  bytes,
+  entry,
+  fileProblemFields,
+  filledEntry,
+  filledPath,
+  MAX_NAME,
+  paneId,
+  path,
+  revision,
+  sessionId
+} from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -443,14 +454,33 @@ export const workflow = {
     reads: true
   }),
   /**
-   * „Datei öffnen“ eines Tickets, dessen Fassung aus einem Worktree gilt
-   * (worktree-management/12): öffnet diese Datei mit dem Programm des Systems.
+   * Eine Ticketdatei, deren Fassung aus einem Worktree gilt, mit dem Programm des
+   * Systems öffnen (worktree-management/12); seit worktree-management/23 nur noch
+   * „Im Standardprogramm öffnen“ in deren Vorschau (`showTicketCopy`).
    * Welche Datei, bestimmt der Hauptprozess, nie die Seite. `main`: Es gilt die
    * im Hauptordner, die Seite zeigt sie selbst; `failed`: Das System öffnete sie nicht.
    */
   openTicketFile: request('workflow.open-ticket-file', {
     in: v.object({ path: filledPath }),
     out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
+  }),
+  /**
+   * „Datei öffnen“ eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/23): zeigt diese Datei nur lesend in der Vorschau des
+   * Feldes `slot`; ihr Inhalt kommt wie bei `preview.show` über
+   * `preview.update`, beendet wird mit `preview.show` ohne Pfad. Welcher Ordner
+   * gilt, bestimmt der Hauptprozess, nie die Seite. `shown` nennt den Ordner
+   * des Worktrees, aus dem er liest (für den Titel); `main`: Es gilt keine Kopie
+   * mehr, das Feld zeigt nichts; `stale`: Das Feld hat inzwischen anderes
+   * gemeldet, die Anfrage gilt nicht mehr.
+   */
+  showTicketCopy: request('workflow.show-ticket-copy', {
+    in: v.object({ slot: paneId, path: filledEntry }),
+    out: v.variant('kind', [
+      v.object({ kind: v.literal('shown'), worktree: filledPath }),
+      v.object({ kind: v.picklist(['main', 'stale']) })
+    ]),
+    reads: true
   }),
   /**
    * Klick auf ein Bild eines Tickets, dessen Fassung aus einem Worktree gilt

@@ -31,6 +31,8 @@ type BackgroundStart =
   | { kind: 'confirm' }
   /** Ein Dialog ist offen oder ein anderer Start läuft im Vollbild: Nichts gestartet. */
   | { kind: 'busy' }
+  /** Der Worktree steht halb (worktree-management/17): Der Start ist im Vollbild, mit „Entfernen“ und „Erneut anlegen“. */
+  | { kind: 'incomplete' }
 
 /**
  * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
@@ -135,6 +137,42 @@ export const useNewSessionStore = defineStore('newSession', () => {
     await launch(state)
   }
 
+  /**
+   * Ein Start in einem neuen Worktree, dessen Auftrag erst `prepare` fertig macht
+   * (worktree-management/21): Der Aufbau steht sofort da, „Worktree wird
+   * angelegt“ läuft, solange `prepare` Basis und Namen liest. Scheitert das,
+   * scheitert der Schritt; „Erneut versuchen“ beginnt von vorn.
+   */
+  async function startPrepared(
+    prepare: () => Promise<{ request: NewSessionRequest } | { failure: Failure }>,
+    ticket?: SessionLink
+  ): Promise<void> {
+    if (!startup.requireClaude() || dialogs.busy()) return
+    dialogs.close('search')
+    if (isStarting()) return showNewSession(terminals.newSession!)
+    const startedAt = performance.now()
+    const state: NewSessionState = {
+      requestId: ++requestId,
+      ticket,
+      build: steps.startBuild(startedAt, { worktree: { kind: 'new' } }),
+      again: () => startPrepared(prepare, ticket)
+    }
+    showNewSession(state)
+    const prepared = await prepare().catch((error: unknown) => ({ failure: readableFailure(error) }))
+    if (terminals.newSession?.requestId !== state.requestId) return
+    if ('failure' in prepared) return showNewSession(failedStart(state, prepared, performance.now()))
+    // Mit dem Auftrag kennt der Aufbau auch die Vorbereitung; seine Uhr läuft seit dem Klick.
+    const { request } = prepared
+    const launched: NewSessionState = {
+      requestId: state.requestId,
+      request,
+      ticket,
+      build: steps.startBuild(startedAt, request)
+    }
+    terminals.newSession = launched
+    await launch(launched)
+  }
+
   /** Startet und zeigt danach die Session oder den Fehler. */
   async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
     const result = await api.newSession
@@ -189,6 +227,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       .start({ request, requestId: state.requestId })
       .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
     if (!result.ok) {
+      if (result.failure.kind === 'worktree-incomplete') return showIncomplete({ ...state, ticket }, result)
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
       // Das Vollbild legt die Anordnung nur beiseite: Es verlässt kein Feld, also fragt nichts.
@@ -314,6 +353,20 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
   }
 
+  /**
+   * Ein Start im Hintergrund, dessen Worktree halb steht (worktree-management/17):
+   * ins Vollbild, dort „Entfernen“ und „Erneut anlegen“; nie ein neuer Versuch
+   * daneben. Ist das Vollbild belegt, bleibt es bei der Meldung im Feld.
+   */
+  function showIncomplete(
+    state: NewSessionState,
+    result: { failure: Failure; incomplete?: string | undefined; gitMessage?: string | undefined }
+  ): BackgroundStart {
+    if (dialogs.busy() || isStarting()) return { kind: 'failed', message: result.failure.message }
+    showNewSession(failedStart(state, result, performance.now()))
+    return { kind: 'incomplete' }
+  }
+
   /** Bringt die startende oder gescheiterte neue Session ins Vollbild. */
   function showStarting(): void {
     if (terminals.newSession) showNewSession(terminals.newSession)
@@ -329,6 +382,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     // Ebenso beim halb angelegten Worktree: „Entfernen“ und „Erneut anlegen“ stehen im Vollbild (worktree-management/17).
     if (failed && (startsAnyway(failed) || failed.kind === 'worktree-incomplete'))
       return Promise.resolve(showStarting())
+    const again = terminals.newSession?.again
+    if (failed && again) return again()
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
   }
 
@@ -477,6 +532,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startInPane,
     startAt,
     startNewSession,
+    startPrepared,
     retryNewSession,
     confirmNewSession,
     startAnyway,

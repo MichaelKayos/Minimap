@@ -85,7 +85,9 @@ export function committedRows(files: readonly CommittedFile[], place: Place): Fi
 
 export function uncommittedRows(files: readonly UncommittedFile[], place: Place): FileRow[] {
   const staging = m().environment.worktree.details.staging
-  return files.map((file) => rowOf(file, place, { staging: file.staging === 'unstaged' ? '' : staging[file.staging], lines: undefined }))
+  return files.map((file) =>
+    rowOf(file, place, { staging: file.staging === 'unstaged' ? '' : staging[file.staging], lines: undefined })
+  )
 }
 
 /**

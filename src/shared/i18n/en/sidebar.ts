@@ -31,6 +31,7 @@ export const sidebar: SidebarMessages = {
       removeWorktree: 'Remove worktree …'
     },
     openFailed: 'The folder could not be opened.',
+    mergeFailed: 'Could not start the merge.',
     cleanUpDialog: {
       title: (name) => `Clean up ${name}?`,
       folder: 'Folder',

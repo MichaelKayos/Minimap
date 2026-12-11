@@ -59,6 +59,8 @@ export interface NewSessionState {
   setup?: string[] | undefined
   /** Der halb angelegte Worktree (worktree-management/17): „Entfernen“ und „Erneut anlegen“ entfernen ihn. */
   incomplete?: string | undefined
+  /** Solange der Auftrag erst entsteht (worktree-management/21): „Erneut versuchen“ beginnt damit von vorn. */
+  again?: (() => Promise<void>) | undefined
 }
 
 /**
