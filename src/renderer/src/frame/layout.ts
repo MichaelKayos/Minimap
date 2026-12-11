@@ -27,6 +27,8 @@ export interface Pane {
   kind: 'pane'
   id: PaneId
   content?: Content
+  /** Die gemerkte Belegung eines freien Feldes, deren Ressource gerade fehlt. */
+  unresolved?: Content
   locked?: true
 }
 
@@ -47,6 +49,8 @@ export type LayoutNode = Pane | Split
 export interface Layout {
   root: LayoutNode
   active: PaneId
+  /** Auch ohne feste Aufteilung hat eine benannte Ansicht dauerhafte Plätze. */
+  durable?: true
   /** Die Anzahl der Plätze ändert sich nur durch bewusstes Schließen. */
   fixed?: true
 }
@@ -131,17 +135,32 @@ export function replace(layout: Layout, id: PaneId, content: Content | undefined
   return withRoot(
     layout,
     mapPanes(layout.root, (pane) =>
-      pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content, pane.locked) : pane
+      pane.id === id && (pane.unresolved || !sameContent(pane.content, content))
+        ? paneOf(id, content, pane.locked)
+        : pane
     )
+  )
+}
+
+/** Die Ressource fehlt; ihr Platz und die gemerkte Belegung bleiben erhalten. */
+export function withoutResolvedContent(layout: Layout, id: PaneId): Layout {
+  return withRoot(
+    layout,
+    mapPanes(layout.root, (pane) => {
+      if (pane.id !== id || !pane.content) return pane
+      return { kind: 'pane', id, unresolved: pane.content }
+    })
   )
 }
 
 export function setPaneLocked(layout: Layout, id: PaneId, locked: boolean): Layout {
   return withRoot(
     layout,
-    mapPanes(layout.root, (pane) =>
-      pane.id === id && !!pane.locked !== locked ? paneOf(id, pane.content, locked) : pane
-    )
+    mapPanes(layout.root, (pane) => {
+      if (pane.id !== id || !!pane.locked === locked) return pane
+      const { locked: _previous, ...rest } = pane
+      return { ...rest, ...(locked && { locked: true }) }
+    })
   )
 }
 
@@ -214,6 +233,7 @@ export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Con
     const rest = root.shares.map((part) => (part * (100 - share)) / 100)
     const first = comesFirst(edge)
     return {
+      ...layout,
       root: {
         ...root,
         children: first ? [added, ...root.children] : [...root.children, added],
@@ -309,7 +329,11 @@ export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: 
   if (!rest) return layout
   const moved =
     target === 'root' ? insertRoot(rest, edge, id, pane.content) : split(rest, target, edge, id, pane.content)
-  return arrangementOf(moved.root) === arrangementOf(layout.root) ? layout : moved
+  if (arrangementOf(moved.root) === arrangementOf(layout.root)) return layout
+  return withRoot(
+    moved,
+    mapPanes(moved.root, (entry) => (entry.id === id ? pane : entry))
+  )
 }
 
 /** Ein Rechteck im Hauptbereich, als Bruchteil seiner Breite und Höhe. */

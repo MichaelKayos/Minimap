@@ -7,7 +7,7 @@ import { useDialogsStore } from '../stores/dialogs'
 import { useEditingStore } from '../stores/editing'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useExplorerStore } from '../stores/explorer'
-import { useLayoutMemoryStore } from '../stores/layout-memory'
+import { useWorkspaceLibraryStore } from '../stores/workspace-library'
 import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
@@ -56,7 +56,7 @@ function laterFollowers() {
     useWorktreesStore(),
     useSessionsStore(),
     useExplorerStore(),
-    useLayoutMemoryStore(),
+    useWorkspaceLibraryStore(),
     useSidebarStore()
   ]
 }

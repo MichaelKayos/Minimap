@@ -219,7 +219,8 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function remove(id: string): void {
     const pane = paneOf(id)
-    if (pane !== undefined) void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    if (pane !== undefined && !view.keepMissing([pane]))
+      void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
     view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
     sentNumbers.delete(id)
