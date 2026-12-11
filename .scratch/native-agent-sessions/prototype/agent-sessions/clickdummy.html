@@ -428,9 +428,14 @@ textarea,
     .composer-context svg { width: 13px; height: 13px; }
     .composer-options { min-width: 0; flex: 1 1 10rem; }
     .composer-options .button { min-height: 28px; padding: 3px 6px; font-size: var(--text-s); white-space: normal; text-align: left; }
-    .session-facts { margin: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 7px 14px; }
+    .session-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: 7px 12px; }
     .session-facts dt { color: var(--muted); }
     .session-facts dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+    .context-groups { display: grid; gap: 14px; min-width: 0; }
+    .context-groups section + section { border-top: 1px solid var(--line); padding-top: 12px; }
+    .context-groups h3 { margin-bottom: 7px; }
+    .context-links { margin: 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
+    .context-links li + li { margin-top: 3px; }
     .empty-conversation { display: grid; align-content: center; justify-items: start; min-height: min(46vh, 320px); gap: 12px; }
     .empty-conversation h2 { font-size: var(--text-l); }
     .empty-conversation .button { min-width: 0; max-width: 100%; text-align: left; white-space: normal; }
@@ -1048,10 +1053,13 @@ textarea,
       const running = session.status === 'running';
       const options = chatSettings(session);
       const modelSummary = modelName(session, options) + ' · ' + effortLabels[options.effort];
+      const stagedModel = (blocked || running) && session.runSettings &&
+        (options.model !== session.runSettings.model || options.effort !== session.runSettings.effort);
       const note = blocked ? (session.scene === 'question' ? 'Antwort erforderlich' : 'Freigabe erforderlich')
         : running ? 'Entwurf für die nächste Nachricht' : session.scene === 'quota' ? 'Senden erst nach Erneuerung des Kontingents' : '';
       return `<div class="composer">
-        ${note ? `<div class="chat-column composer-note row small muted"><span>${note}</span>
+        ${note ? `<div class="chat-column composer-note row wrap small muted"><span>${note}</span>
+          ${stagedModel ? '<span>Neue Modellwahl ab nächstem Auftrag</span>' : ''}
           ${blocked ? button('Zur Entscheidung', 'decision', { style: 'quiet right' }) : ''}</div>` : ''}
         <form class="chat-column input-box" id="composer" aria-label="Nachricht schreiben">
           ${session.reply ? `<div class="quote row">
@@ -1412,6 +1420,7 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         ${efforts.length > 1 ? `<label>Aufwand<select id="chat-effort-value" name="chatEffort">
           ${efforts.map(id => `<option value="${id}" ${effort === id ? 'selected' : ''}>${effortLabels[id]}</option>`).join('')}
         </select></label>` : '<div class="small muted">Aufwand · vom Modell vorgegeben</div>'}
+        ${state.chatEdit.adjusted ? '<p class="small muted" role="status">Die bisherige Stufe ist für dieses Modell nicht verfügbar. Der Aufwand wurde auf Standard gesetzt.</p>' : ''}
       </div>${dialogFooter('Übernehmen')}</form>`;
     }
     const sessionFolder = session => 'C:\\Projekte\\' + projectName() +
@@ -1427,20 +1436,35 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
         </fieldset>
       </div>${dialogFooter('Übernehmen')}</form>`;
     }
-    function sessionContext(session) {
+    function sessionContextGroups(session) {
       const options = chatSettings(session);
       const format = item => modelName(session, item) + ' · ' + effortLabels[item.effort] + ' · ' + accessLabels[item.access];
-      const references = (session.references ?? []).map(item => item.path + ':' + item.line + (item.revision !== codeRevision(session, item.path) ? ' (veraltet)' : ''));
-      const facts = [
-        ['Session', session.title], ['Anbieter', providers[session.provider]], ['Arbeitsordner', sessionFolder(session)],
-        ['Branch', session.code && codeScope(session) !== 'Hauptordner' ? codeBranch : 'main'],
+      const facts = entries => `<dl class="session-facts">${entries.map(([label, value]) => {
+        const text = escape(value);
+        return `<dt>${label}</dt><dd>${label === 'Arbeitsordner' ? text.replaceAll('\\', '\\<wbr>') : text}</dd>`;
+      }).join('')}</dl>`;
+      const location = [
+        ['Session', session.title], ['Arbeitsordner', sessionFolder(session)],
+        ['Branch', session.code && codeScope(session) !== 'Hauptordner' ? codeBranch : 'main']
+      ];
+      const execution = [
+        ['Anbieter', providers[session.provider]],
         ['Phase', session.code ? session.phase === 'plan' ? 'Planen' : 'Umsetzen und prüfen' : 'Dateiarbeit'],
         ...(session.runSettings ? [[['running','needs'].includes(session.status) ? 'Aktiver Auftrag' : 'Letzter Auftrag', format(session.runSettings)]] : []),
-        ...(session.status !== 'ended' ? [['Nächster Auftrag', format(options)], ['Kontext im Entwurf', [...session.files, ...references].join(', ') || 'Keine Dateibezüge']] : [])
+        ...(session.status !== 'ended' ? [['Nächster Auftrag', format(options)]] : [])
       ];
-      return `<div class="dialog-body"><dl class="session-facts">
-        ${facts.map(([label, value]) => `<dt>${label}</dt><dd>${escape(value)}</dd>`).join('')}
-      </dl></div><div class="dialog-foot row">${button('Schließen','close-modal')}</div>`;
+      const draftContext = [...session.files, ...(session.references ?? []).map(item =>
+        item.path + ':' + item.line + (item.revision !== codeRevision(session, item.path) ? ' (veraltet)' : '')),
+        ...(session.reply ? ['Antwort auf: ' + session.reply.text] : [])];
+      return `<section><h3>Arbeitsort</h3>${facts(location)}</section>
+        <section><h3>Ausführung</h3>${facts(execution)}</section>
+        ${session.status !== 'ended' ? `<section><h3>Kontext im Entwurf</h3>${draftContext.length ?
+          `<ul class="context-links">${draftContext.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` :
+          '<div class="muted small">Keine Bezüge hinzugefügt</div>'}</section>` : ''}`;
+    }
+    function sessionContext(session) {
+      return `<div class="dialog-body context-groups" id="session-context-groups">${sessionContextGroups(session)}</div>
+        <div class="dialog-foot row">${button('Schließen','close-modal')}</div>`;
     }
     function modalBody() {
       const session = active();
@@ -1528,7 +1552,9 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       if (newDemo && previousDemo?.dataset.demoStep === newDemo.dataset.demoStep) {
         newDemo.scrollTop = previousDemo.scrollTop;
       }
-      if (state.modal && !(preserveDialog && dialog.open)) {
+      if (state.modal === 'context' && preserveDialog && dialog.open && dialog.querySelector('#session-context-groups')) {
+        dialog.querySelector('#session-context-groups').innerHTML = sessionContextGroups(session);
+      } else if (state.modal && !(preserveDialog && dialog.open)) {
         dialog.classList.toggle('new-session-dialog', state.modal === 'new');
         dialog.innerHTML = `<header class="dialog-head row"><h1 id="dialog-heading">${dialogTitle[state.modal]}</h1>
           ${button(icon('close'), 'close-modal', { style: 'square quiet right', aria: 'aria-label="Dialog schließen"' })}</header>${modalBody()}`;
@@ -1964,10 +1990,16 @@ ${session.status === 'running' ? 'Tests für das Anmeldeformular laufen …' : '
       const field = event.target;
       if (field.id === 'chat-model-value') {
         state.chatEdit.model = field.value;
-        if (!modelsFor(active())[field.value][1].includes(state.chatEdit.effort)) state.chatEdit.effort = 'standard';
+        state.chatEdit.adjusted = !modelsFor(active())[field.value][1].includes(state.chatEdit.effort);
+        if (state.chatEdit.adjusted) state.chatEdit.effort = 'standard';
         render({ focus: '#chat-model-value' }); return;
       }
-      if (field.id === 'chat-effort-value') { state.chatEdit.effort = field.value; return; }
+      if (field.id === 'chat-effort-value') {
+        state.chatEdit.effort = field.value;
+        state.chatEdit.adjusted = false;
+        field.form.querySelector('[role="status"]')?.remove();
+        return;
+      }
       if (field.id === 'demo-chapter-select') {
         action('demo-chapter', field.value, field);
         return;

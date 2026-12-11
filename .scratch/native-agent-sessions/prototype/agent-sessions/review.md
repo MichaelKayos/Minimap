@@ -10,6 +10,8 @@ Stand: 11. Dezember 2026 · [Neuer Clickdummy](clickdummy.html)
 
 Die Korrektur setzt Modell und Aufwand für den nächsten Auftrag. Der aktive Auftrag behält seine eigenen Werte. Berechtigungen lassen sich im freien Zustand ändern. **Nur lesen** hält die Umsetzung an der Profilwahl an. **Mit Freigabe** erhält die einzelnen Rückfragen zu Änderung und Testbefehl. Forschungsquellen und Adaptergrenzen stehen in der [Recherche zu Chat-Mustern](../../chat-patterns.md).
 
+Die Politur gruppiert Arbeitsort, Ausführung und Entwurfsbezüge. Der offene Kontext aktualisiert den Auftragsstand bei Testende und behält den Tastaturfokus. Der Composer kennzeichnet eine geänderte Modellwahl während des laufenden Auftrags. Falls eine Aufwandsstufe beim Modellwechsel entfällt, erklärt der Dialog die Rückkehr zum Standard. Diese Zustände wurden in Edge bei 1280 und 390 Pixeln geprüft.
+
 Questions skipped: Die Person hat Recherche, Review und Überarbeitung gemeinsam beauftragt.
 
 ## Folgeprüfung für Code-Arbeit
