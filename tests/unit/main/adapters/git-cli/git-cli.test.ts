@@ -149,6 +149,14 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     expect(options.timeoutMs).toBeGreaterThan(10_000)
   })
 
+  it('addWorktree gibt das Signal zum Abbrechen weiter (worktree-management/19)', async () => {
+    const stop = new AbortController()
+    const [, options] = (await called((cli) =>
+      cli.addWorktree('/repo', { path: '/w', branch: 'b', base: 'main' }, stop.signal)
+    ))!
+    expect(options.signal).toBe(stop.signal)
+  })
+
   it('removeWorktree ohne --force', async () => {
     const [args, options] = (await called((cli) => cli.removeWorktree('/repo', '/wt a')))!
     expect(args).toEqual([...longPaths, 'remove', '--', '/wt a'])

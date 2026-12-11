@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import type { BranchWatch, GitCheckoutWatch, Worktrees } from '../../git'
+import type { BranchWatch, GitCheckoutWatch, SetupApprovals, Worktrees } from '../../git'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { ShellHost } from '../../ports/host-shell'
@@ -29,6 +29,8 @@ interface WorktreeRouteParts {
   shell: Pick<ShellHost, 'openPath'>
   sessions: Pick<Sessions, 'environmentSessions'>
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
+  /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
+  approvals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
 }
 
 export function routeGit(
@@ -39,7 +41,7 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { worktrees, shell, sessions, terminals }: WorktreeRouteParts
+  { worktrees, shell, sessions, terminals, approvals }: WorktreeRouteParts
 ): Disposable {
   return router.area(git, {
     watchBranch: (_input, sender) => {
@@ -93,6 +95,15 @@ export function routeGit(
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       return environment ? worktrees.removeEntriesPreview(environment.path) : { ok: false, reason: 'unknown' }
+    },
+    setupApproval: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      const commands = environment && approvals.commandsOf(environment.path)
+      return commands ? { commands } : {}
+    },
+    revokeSetupApproval: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      return { ok: environment ? approvals.revoke(environment.path) : false }
     },
     removeEntries: async ({ paths }, sender) => {
       const environment = registry.environmentOf(sender)

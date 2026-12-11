@@ -5,7 +5,7 @@
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { AppFiles, SystemHost } from '../../host'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
-import type { BranchWatch, GitCheckoutWatch, WorktreePreparation, Worktrees } from '../../git'
+import type { BranchWatch, GitCheckoutWatch, SetupApprovals, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
@@ -79,8 +79,11 @@ export interface RouteDependencies {
     | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
+    | 'markPrepared'
   > &
     Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
+  /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
+  setupApprovals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -177,7 +180,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         worktrees: parts.worktrees,
         shell: system.shell,
         sessions: list,
-        terminals
+        terminals,
+        approvals: parts.setupApprovals
       }),
       routePreview(router, {
         host,

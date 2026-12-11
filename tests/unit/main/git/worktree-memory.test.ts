@@ -214,3 +214,33 @@ describe('Entfernte Worktrees (worktree-management/11)', () => {
     expect(memory.recall('/repo', '/repo.worktrees/a', null).base).toBe('main')
   })
 })
+
+describe('Nicht vorbereitet (worktree-management/19, für Ticket 20)', () => {
+  it('merkt `prepared: false`, wenn die Vorbereitung nicht bis zum Ende lief, und vergisst es danach', () => {
+    const { memory, setKey } = memoryOf({ '/repo': { '/repo.worktrees/a': { base: 'main', portBase: 41010 } } })
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(true)
+    memory.markPrepared('/repo', '/repo.worktrees/a', false)
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(false)
+    expect(setKey).toHaveBeenLastCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { base: 'main', portBase: 41010, prepared: false }
+    })
+    memory.markPrepared('/repo', '/repo.worktrees/a', true)
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(true)
+    expect(setKey).toHaveBeenLastCalledWith('worktrees.json', '/repo', {
+      '/repo.worktrees/a': { base: 'main', portBase: 41010 }
+    })
+  })
+
+  it('liest `prepared: false` aus der Datei; ein neuer Worktree am selben Ort beginnt ohne', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { prepared: false } } })
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(false)
+    memory.remember('/repo', '/repo.worktrees/a', { owner: { kind: 'none' }, base: 'main' })
+    expect(memory.isPrepared('/repo', '/repo.worktrees/a')).toBe(true)
+  })
+
+  it('schreibt nichts, wenn sich nichts ändert', () => {
+    const { memory, setKey } = memoryOf({ '/repo': { '/repo.worktrees/a': {} } })
+    memory.markPrepared('/repo', '/repo.worktrees/a', true)
+    expect(setKey).not.toHaveBeenCalled()
+  })
+})

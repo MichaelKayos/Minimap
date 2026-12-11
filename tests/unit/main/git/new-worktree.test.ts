@@ -279,3 +279,68 @@ describe('Anlegen scheitert, der Worktree steht aber halb (worktree-management/1
     expect(remembered.remember).not.toHaveBeenCalled()
   })
 })
+
+describe('Anlegen abbrechen (worktree-management/19)', () => {
+  const memory = () => ({ remember: vi.fn() })
+  const request = { kind: 'new', base: 'main', short: 'x' } as const
+
+  it('gibt das Signal an `worktree add` weiter', async () => {
+    const cli = repo()
+    const stop = new AbortController()
+    await createWorktree('/repo', request, sources(cli).parts, memory(), stop.signal)
+    expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args[2]).toBe(stop.signal)
+  })
+
+  it('abgebrochen, bevor Git ihn führt: `cancelled`, der eben angelegte Branch ohne Commits geht mit -D', async () => {
+    const stop = new AbortController()
+    const cli = repo({
+      addWorktree: () => (stop.abort(), { reason: 'failed' }),
+      countCommits: gitOutput('0\n'),
+      forceDeleteBranch: gitOutput('')
+    })
+    const { parts, log } = sources(cli)
+    const remembered = memory()
+    expect(await createWorktree('/repo', request, parts, remembered, stop.signal)).toEqual({ reason: 'cancelled' })
+    expect(cli.calls.find(({ command }) => command === 'countCommits')?.args).toEqual([
+      '/repo',
+      'main',
+      'minimap/session-x'
+    ])
+    expect(cli.calls.find(({ command }) => command === 'forceDeleteBranch')?.args).toEqual([
+      '/repo',
+      'minimap/session-x'
+    ])
+    expect(remembered.remember).not.toHaveBeenCalled()
+    // Kein Fehler: Der Nutzer wollte es so.
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('gibt es den Branch nicht (mehr) oder hat er Commits, bleibt er', async () => {
+    for (const counted of [gitOutput('', 128), gitOutput('2\n')]) {
+      const stop = new AbortController()
+      const cli = repo({ addWorktree: () => (stop.abort(), { reason: 'failed' }), countCommits: counted })
+      expect(await createWorktree('/repo', request, sources(cli).parts, memory(), stop.signal)).toEqual({
+        reason: 'cancelled'
+      })
+      expect(cli.calls.some(({ command }) => command === 'forceDeleteBranch')).toBe(false)
+    }
+  })
+
+  it('führt Git ihn schon, ist er halb angelegt und als eigener gemerkt: Der Aufrufer verwirft ihn', async () => {
+    const stop = new AbortController()
+    const cli = repo({ addWorktree: () => (stop.abort(), { reason: 'failed' }) })
+    const answered = cli.listWorktrees.bind(cli)
+    cli.listWorktrees = async (folder) => {
+      await answered(folder)
+      return cli.calls.some(({ command }) => command === 'addWorktree')
+        ? list(['/repo.worktrees/session-x', 'minimap/session-x'])
+        : list()
+    }
+    const remembered = memory()
+    expect(await createWorktree('/repo', request, sources(cli).parts, remembered, stop.signal)).toEqual({
+      reason: 'incomplete',
+      worktree: '/repo.worktrees/session-x'
+    })
+    expect(remembered.remember).toHaveBeenCalled()
+  })
+})

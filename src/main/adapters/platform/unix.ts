@@ -165,7 +165,7 @@ export function createUnixPlatform(
           isFile,
           flavor.gitUsable
         ),
-      (git, args, { cwd, timeoutMs }) => spawnGit(git.file, args, { cwd, env: git.env, timeoutMs })
+      (git, args, { cwd, timeoutMs, signal }) => spawnGit(git.file, args, { cwd, env: git.env, timeoutMs, signal })
     ),
     claudeTerminal(args) {
       if (resolved?.kind === 'direct') {

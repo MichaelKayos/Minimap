@@ -28,6 +28,7 @@ import { publish } from '../../page/publish'
 import type { Disposable } from '../../ports/disposable'
 import type { StartPhase } from '../../../shared/session-progress'
 import { environmentPathIn, reportSessionProgress } from './window'
+import { startCancels } from './start-cancels'
 
 /** So oft geht die Ausgabe der Vorbereitung höchstens an die Seite. */
 const OUTPUT_EVERY_MS = 100
@@ -115,6 +116,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Record<string, string | undefined>> | undefined
+  const cancels = startCancels()
   return router.area(newSession, {
     start: ({ request, requestId, terminal }, sender) =>
       timeOperation('sessions:start', async () => {
@@ -132,6 +134,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           output.flush()
           reportSessionProgress(sender, { kind: 'start', requestId, phase })
         }
+        const running = cancels.begin(sender, requestId)
         return startNewSession(
           dependencies,
           path,
@@ -140,9 +143,14 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           progress,
           viaTerminal,
           request?.worktree,
-          output.write
-        ).finally(output.flush)
+          output.write,
+          running.signal
+        ).finally(() => {
+          running.end()
+          output.flush()
+        })
       }),
+    cancel: async ({ requestId }, sender) => cancels.cancel(sender, requestId),
     form: async (_input, sender): Promise<NewSessionForm> => {
       shellVariables = undefined
       return {

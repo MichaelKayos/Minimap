@@ -13,8 +13,10 @@ import { includedIn, includePlan, parseIgnoredEntries, parseWorktreeInclude } fr
 import {
   lockfileNames,
   sameCommands,
+  setupOrigins,
   setupPlan,
   WORKTREE_CONFIG,
+  type SetupOrigin,
   type SetupPlan,
   type SetupSystem
 } from '../../shared/git/worktree-setup'
@@ -39,7 +41,7 @@ export interface PrepareSources {
   setup: SetupShell
   platform: PathPlatform
   /** Welche Befehle der Nutzer je Ordner zugelassen hat (Q34). */
-  approvals: SetupApprovals
+  approvals: Pick<SetupApprovals, 'approved' | 'approve'>
 }
 
 /** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
@@ -50,6 +52,7 @@ interface PrepareReport {
   output(text: string): void
   /** Variablen für die Befehle (`worktreeEnvironment`). */
   env: Readonly<Record<string, string>>
+  /** Bricht Kopieren und Befehle ab: beim Beenden der App und mit „Abbrechen“ (worktree-management/19). */
   signal?: AbortSignal | undefined
   /**
    * Die Befehle, die der Nutzer gerade mit „Ausführen“ zugelassen hat (Q34).
@@ -83,37 +86,37 @@ async function includedFiles(
   return found
 }
 
-/** Kopiert, was `.worktreeinclude` nennt; ohne die Datei nichts. */
+/** Kopiert, was `.worktreeinclude` nennt; ohne die Datei nichts. Ein Abbruch hält vor der nächsten Datei (worktree-management/19). */
 async function copyIncluded(
   environmentPath: string,
   worktree: string,
-  sources: Pick<PrepareSources, 'cli' | 'files'>
+  sources: Pick<PrepareSources, 'cli' | 'files'>,
+  signal: AbortSignal | undefined
 ): Promise<PrepareResult> {
   const found = await includedFiles(environmentPath, sources)
   if (!found) return { ok: false, step: 'copy', ignored: true }
   const failed: string[] = []
   for (const file of found) {
+    if (signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
     const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file), worktree)
     if (copied === 'failed') failed.push(file)
   }
   return failed.length ? { ok: false, step: 'copy', files: failed } : { ok: true }
 }
 
-/** Die Befehle der Vorbereitung in `folder` (Worktree oder, für den Dialog, Hauptordner). */
+/** Die Befehle der Vorbereitung in `folder` (Worktree oder, für den Dialog, Hauptordner), mit ihrer Herkunft. */
 async function setupPlanIn(
   folder: string,
   { files, platform }: Pick<PrepareSources, 'files' | 'platform'>
-): Promise<SetupPlan | undefined> {
+): Promise<(SetupPlan & { origins: SetupOrigin[] }) | undefined> {
   const names = lockfileNames()
   const [config, kinds] = await Promise.all([
     files.readConfig(join(folder, WORKTREE_CONFIG)),
     Promise.all(names.map((name) => files.kind(join(folder, name))))
   ])
-  return setupPlan(
-    config,
-    names.filter((_name, index) => kinds[index] === 'file'),
-    systemOf(platform)
-  )
+  const present = names.filter((_name, index) => kinds[index] === 'file')
+  const plan = setupPlan(config, present, systemOf(platform))
+  return plan && { ...plan, origins: setupOrigins(plan, present) }
 }
 
 /** Führt die Befehle nacheinander aus; der erste, der scheitert, beendet die Vorbereitung. */
@@ -134,7 +137,12 @@ async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, re
 }
 
 /** Darf die Vorbereitung diese Befehle ausführen? Eine frische Zustimmung merkt sie sich. */
-function allowed(environmentPath: string, commands: string[], approvals: SetupApprovals, approved?: readonly string[]) {
+function allowed(
+  environmentPath: string,
+  commands: string[],
+  approvals: PrepareSources['approvals'],
+  approved?: readonly string[]
+) {
   if (!sameCommands(approved, commands)) return approvals.approved(environmentPath, commands)
   approvals.approve(environmentPath, commands)
   return true
@@ -154,14 +162,15 @@ export async function prepareWorktree(
 ): Promise<PrepareResult> {
   if (report.approved === undefined) {
     report.phase('copying')
-    const copied = await copyIncluded(environmentPath, worktree, sources)
+    const copied = await copyIncluded(environmentPath, worktree, sources, report.signal)
     if (!copied.ok) return copied
+    if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
   }
   const plan = await setupPlanIn(worktree, sources)
   if (!plan) return { ok: true }
   report.phase('setup')
   if (!allowed(environmentPath, plan.commands, sources.approvals, report.approved)) {
-    return { ok: false, step: 'setup', approval: plan.commands }
+    return { ok: false, step: 'setup', approval: plan.commands, origins: plan.origins }
   }
   return runSetup(worktree, plan, sources.setup, report)
 }
@@ -179,15 +188,18 @@ export function createWorktreePreparation(sources: PrepareSources) {
       environmentPath: string,
       worktreePath: string,
       worktree: AgentWorktree,
-      report: Pick<PrepareReport, 'phase' | 'output' | 'approved'>
+      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)
+      // „Abbrechen“ im Aufbau (worktree-management/19) wie das Beenden der App.
+      const { signal: cancel, ...rest } = report
+      const signal = cancel ? AbortSignal.any([controller.signal, cancel]) : controller.signal
       try {
         return await prepareWorktree(environmentPath, worktreePath, sources, {
-          ...report,
+          ...rest,
           env: worktreeEnvironment(worktree),
-          signal: controller.signal
+          signal
         })
       } finally {
         running.delete(controller)

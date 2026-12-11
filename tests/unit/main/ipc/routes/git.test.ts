@@ -41,6 +41,11 @@ const worktrees = {
   removeEntries: vi.fn(async () => ({ ok: true as const }))
 }
 const shell = { openPath: vi.fn(async (): Promise<string | null> => null) }
+/** Die Zustimmungen zur Vorbereitung (worktree-management/19). */
+const approvals = {
+  commandsOf: vi.fn((_folder: string): string[] | undefined => ['npm ci']),
+  revoke: vi.fn((_folder: string) => true)
+}
 /** Starts und Fortsetzen, die die Terminals gerade kennen. */
 const terminals = {
   isStartingIn: vi.fn((_folder: string) => false),
@@ -80,7 +85,8 @@ function routeWith(
     worktrees,
     shell,
     sessions,
-    terminals
+    terminals,
+    approvals
   })
 }
 
@@ -286,5 +292,17 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
     page = pageWith(22)
     expect(await route().call(git.removeEntries, { paths: ['/repo.worktrees/x'] }, page)).toEqual({ ok: true })
     expect(worktrees.removeEntries).toHaveBeenLastCalledWith('/repo', ['/repo.worktrees/x'])
+  })
+
+  it('nennt und entzieht die Zustimmung zur Vorbereitung nur für die Umgebung des Fensters (worktree-management/19)', async () => {
+    page = pageWith(24)
+    expect(await route().call(git.setupApproval, undefined, page)).toEqual({ commands: ['npm ci'] })
+    expect(approvals.commandsOf).toHaveBeenLastCalledWith('/repo')
+    expect(await route().call(git.revokeSetupApproval, undefined, page)).toEqual({ ok: true })
+    expect(approvals.revoke).toHaveBeenLastCalledWith('/repo')
+    approvals.revoke.mockClear()
+    expect(await route(() => null).call(git.setupApproval, undefined, page)).toEqual({})
+    expect(await route(() => null).call(git.revokeSetupApproval, undefined, page)).toEqual({ ok: false })
+    expect(approvals.revoke).not.toHaveBeenCalled()
   })
 })
