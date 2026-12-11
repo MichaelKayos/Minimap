@@ -105,7 +105,10 @@ async function back(): Promise<void> {
   showDetails.value = false
   showConversation.value = false
   await nextTick()
-  root.value?.querySelector<HTMLElement>('.chat-item[aria-current="true"], .search')?.focus({ preventScroll: true })
+  const current = root.value?.querySelector<HTMLElement>('.chat-item[aria-current="true"]')
+  const search = root.value?.querySelector<HTMLElement>('.search')
+  const target = current ?? search
+  target?.focus({ preventScroll: true })
 }
 
 async function details(): Promise<void> {

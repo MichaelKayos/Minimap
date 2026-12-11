@@ -6,7 +6,7 @@
 
 **Blocked by:** 10, 11, 12, 13, 14
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 
@@ -20,3 +20,7 @@ Plan: [spec.md](../spec.md), §9.1, §9.2, §9.3, §10, MI-09, MI-11.
 - [ ] `npm run check` und relevante e2e grün; bestehende Qualitäts-Gates nicht abgeschwächt.
 
 ## Comments
+
+- Fake-E2E ergänzt für Wiederanlauf nach einem Hauptprozess-Absturz, modellierten Checkout an der Git-Sperre, Kettenlimit über Chatgrenzen, ungültige Dateieingaben, fremde Umgebungsfenster und Tastaturbedienung mit zugänglichen Namen. Der Rückweg aus dem schmalen Verlauf fokussiert den zuvor gewählten Chat.
+- Die Windows-Worktree-Suite meldete zuvor drei unbehandelte `FontFace is not defined`-Fehler. Ein lokaler Mock der Schriftfassung in dieser Testsuite beseitigt die Fehler. Alle zwölf bestehenden Assertions bestanden. Die eigentlichen Schrifttests werden weiterhin separat ausgeführt.
+- Der [opt-in Lastlauf und die Nutzerprobe](../research/agent-inbox/lastmessung.md) sind beschrieben. Lastmessungen, Screenreader auf den Zielplattformen, menschliche Nutzerprobe und integrierte Abnahme folgen.

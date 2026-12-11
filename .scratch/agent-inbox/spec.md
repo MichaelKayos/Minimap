@@ -564,6 +564,10 @@ Teststrategie: Unit für reine Policy, Schemas, States, Kausalität, Context Bui
 
 Erfolg ist nicht die Zahl automatisch generierter Nachrichten, sondern zuverlässig geklärte Arbeitsübergaben ohne manuelles Kopieren. Nutzerprobe mit mindestens den sechs Szenarien; Messhypothesen: weniger manuelle Relay-Aktionen gegenüber Terminal-Workflow, 0 stille Verluste in kontrollierten Recovery-Tests, 0 ungebremste Aktivierungsketten, Nutzer findet offene Entscheidung und versteht Zustellstatus. Kleine qualitative Pilotstichprobe zunächst, keine behauptete Marktrepräsentativität.
 
+### 10.2 Lastmessung und Nutzerprobe
+
+[Messverfahren, Nachweis und Ablauf der Nutzerprobe](research/agent-inbox/lastmessung.md).
+
 ## 11. Hinweise aus der Produktrecherche (nicht entschieden)
 
 Übernommen aus der bestehenden Spec auf PR20 (Research vom 2026-12-10, lokal unter `docs/research/`, nicht versioniert; ursprünglicher Report nicht eingesehen):
