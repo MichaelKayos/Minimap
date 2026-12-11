@@ -111,7 +111,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
   const onReady = (effect: AccessEffect): AccessEvent[] =>
     effect.kind === 'ready'
       ? [
-          { type: 'attach-admit', attempt: 1, generation: effect.generation, size },
+          { type: 'attach-admit', attempt: 1, generation: effect.generation, attachId: attachIdFrom('k')!, size },
           { type: 'attach-end', attempt: 1 }
         ]
       : []
@@ -144,7 +144,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
 
   it.each(rest.map((_, at) => at).concat(rest.length))('die Kachel meldet sich nach %i weiteren Ereignissen', (at) => {
     const opened = [
-      terminal({ type: 'attach', sessionId: sid('alt'), owner: 1, size }),
+      terminal({ type: 'attach', sessionId: sid('alt'), attachId: attachIdFrom('k')!, owner: 1, size }),
       terminal({ type: 'started', pty: 1 })
     ]
     const { state, effects } = run([...opened, ...rest.slice(0, at), detach, ...rest.slice(at)])

@@ -14,6 +14,7 @@
  */
 import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 import type { SessionId } from '../brands'
+import type { AttachId } from '../claude/claude-cli'
 
 import {
   beginEnding,
@@ -50,6 +51,7 @@ interface Waiting {
 interface Attached {
   /** Dieselbe ID wie der Schlüssel, als Marke: `Object.keys` kennt nur `string`. */
   readonly sessionId: SessionId
+  readonly attachId: AttachId
   readonly pty: number
   /** Die `id` des Fensters, das das Terminal zeigt. */
   readonly owner: number
@@ -58,6 +60,7 @@ interface Attached {
 
 interface Detached {
   readonly sessionId: SessionId
+  readonly attachId: AttachId
   /**
    * Nachfolgende IDs derselben Session nach `/clear`. Claude Code beendet
    * dabei das alte `claude attach` nicht (terminal/28).
@@ -122,7 +125,13 @@ export type LifecycleEvent =
   /** Das Fenster beginnt, die Session anzuhängen; die kurze ID fehlt noch. */
   | { readonly type: 'attach-starting'; readonly sessionId: SessionId; readonly owner: number }
   | { readonly type: 'attach-done'; readonly sessionId: SessionId; readonly token: number }
-  | { readonly type: 'attach'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
+  | {
+      readonly type: 'attach'
+      readonly sessionId: SessionId
+      readonly attachId: AttachId
+      readonly owner: number
+      readonly size: TerminalSize
+    }
   | { readonly type: 'resize'; readonly sessionId: SessionId; readonly owner: number; readonly size: TerminalSize }
   | { readonly type: 'write'; readonly sessionId: SessionId; readonly owner: number; readonly data: string }
   | { readonly type: 'started'; readonly pty: number }
@@ -261,12 +270,12 @@ function sessionOf(state: Lifecycle, pty: number): SessionId | undefined {
 }
 
 /** Die endenden PTYs der Session, auch die unter ihrer alten ID (`movedTo`). */
-export function endingOf(state: Lifecycle, sessionId: SessionId): number[] {
+export function endingOf(state: Lifecycle, sessionId: SessionId, attachId?: AttachId): number[] {
   return Object.keys(state.ending)
     .map(Number)
     .filter((pty) => {
       const ending = state.ending[pty]!
-      return ending.sessionId === sessionId || ending.successors?.includes(sessionId)
+      return ending.sessionId === sessionId || ending.attachId === attachId || ending.successors?.includes(sessionId)
     })
 }
 
@@ -287,18 +296,20 @@ function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: Session
 }
 
 /**
- * Jede Session höchstens einmal: Zeigt dieses Fenster sie schon, geschieht
- * nichts; ein anderes Fenster wird abgewiesen, ebenso jedes, solange ihr
- * letztes `attach` noch endet. Eine Größe aus dem Anhängen gilt beim Start.
+ * Das Terminal gehört dem Fenster und der angefragten Session. Der Schreiber
+ * ist zusätzlich durch die wirkliche kurze ID gebunden: Die CLI kann sie
+ * zeitweise unter zwei Sessions melden. Eine Größe aus dem Anhängen gilt beim Start.
  */
-function attach(state: Lifecycle, { sessionId, owner, size }: Of<'attach'>): LifecycleStep {
+function attach(state: Lifecycle, { sessionId, attachId, owner, size }: Of<'attach'>): LifecycleStep {
   const open = state.attached[sessionId]
   if (open) return { state, effects: open.owner === owner ? [] : [{ kind: 'refused', reason: 'elsewhere' }] }
-  if (endingOf(state, sessionId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
+  if (Object.values(state.attached).some((other) => other.attachId === attachId))
+    return { state, effects: [{ kind: 'refused', reason: 'elsewhere' }] }
+  if (endingOf(state, sessionId, attachId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
   const waiting = state.attaching[sessionId]
   const start = waiting?.owner === owner && waiting.size ? waiting.size : size
   const pty = state.nextId
-  const opened: Attached = { sessionId, pty, owner, started: false }
+  const opened: Attached = { sessionId, attachId, pty, owner, started: false }
   return {
     state: { ...state, nextId: pty + 1, attached: { ...state.attached, [sessionId]: opened } },
     effects: [
@@ -367,13 +378,15 @@ function exit(state: Lifecycle, { pty, exit: how, processEnded }: Of<'exit'>): L
   if (pty in state.shells) return shellExit(state, pty, how)
   const sessionId = sessionOf(state, pty)
   if (sessionId === undefined) return stepDetached(state, pty, { type: 'exit' }, processEnded)
+  const { attachId, started } = state.attached[sessionId]!
   const ending = processEnded
     ? state.ending
     : {
         ...state.ending,
         [pty]: {
           sessionId,
-          ending: { stage: 'over' as const, started: state.attached[sessionId]!.started },
+          attachId,
+          ending: { stage: 'over' as const, started },
           waitExpired: true as const
         }
       }
@@ -406,6 +419,7 @@ function detach(
   const begun = beginEnding('hangup', open.started)
   const detached: Detached = {
     sessionId,
+    attachId: open.attachId,
     ...(movedTo !== undefined && { successors: [movedTo] }),
     ending: begun.ending
   }

@@ -211,3 +211,67 @@ it.each([
     for (const pty of ptys.spawned) pty.exit()
   }
 })
+
+it.each([
+  { name: 'laufendes Attach', startedAtOnce: true, lost: false },
+  { name: 'wartender PTY-Start', startedAtOnce: false, lost: false },
+  { name: 'ungeklärtes Ende', startedAtOnce: true, lost: true }
+])('mehrdeutige Attach-ID: $name behält die einzige Schreibfreigabe', async ({ lost, startedAtOnce }) => {
+  const runClaude = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot([job]))
+    .mockResolvedValue(snapshot([job, current]))
+  const ptys = fakePtyPort({ startedAtOnce })
+  const scopes = createWindowScopes(vi.fn())
+  const terminals = createTerminals({
+    pty: ptys.port,
+    platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+    log: { info: vi.fn() },
+    scopeOf: scopes.scopeOf
+  })
+  const watch = watchActivity(
+    {
+      cli: claudeCli({ runClaude }),
+      data: { readHostApp: async () => undefined },
+      log: { error: vi.fn(), info: vi.fn() }
+    },
+    () => false,
+    vi.fn(),
+    terminals.isAttached,
+    terminals.isStopping,
+    () => true,
+    terminals.clearedTerminal
+  )
+  const owner = fakePage(1)
+  const other = fakePage(2)
+  const size = { cols: 80, rows: 24 }
+  const open = (id: typeof before, page: typeof owner) =>
+    terminals.attachSession(id, size, page, {
+      lookUp: async () => (await watch.listedAfresh(id))?.attachId,
+      check: async ({ attachId }) => (attachId ? { id, attachId, cwd: '/repo' } : false)
+    })
+  try {
+    expect(await open(before, owner)).toEqual({ ok: true, attached: true })
+    const writer = ptys.last()
+    if (lost) writer.exit({ kind: 'host-lost' })
+
+    expect(await watch.listedAfresh(after)).toMatchObject({ attachId: job.id })
+    expect(watch.clearedFrom(after)).toBeUndefined()
+    const result = await open(after, other)
+    if (lost) expect(result).toMatchObject({ ok: false, failure: { kind: 'busy' } })
+    else expect(result).toEqual({ ok: true, attached: false })
+    expect(ptys.spawned).toEqual([writer])
+
+    if (!lost) {
+      expect(await open(before, owner)).toEqual({ ok: true, attached: true })
+      expect(ptys.spawned).toEqual([writer])
+      writer.exit()
+      expect(await open(after, other)).toEqual({ ok: true, attached: true })
+      expect(ptys.spawned).toHaveLength(2)
+    }
+  } finally {
+    watch.dispose()
+    scopes.dispose()
+    for (const pty of ptys.spawned) pty.exit()
+  }
+})

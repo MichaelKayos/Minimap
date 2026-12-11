@@ -164,8 +164,10 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       busy: detachIncomplete,
       admit(target, generation) {
         const existing = attachedRuntime(sessionId)
-        const effects = dispatch({ type: 'attach-admit', attempt, generation, size }, (effect) =>
-          openAttachPty(ptyParts, target, { ...effect, connection: steps.connection }, asking, dispatchTerminal)
+        const effects = dispatch(
+          { type: 'attach-admit', attempt, generation, attachId: target.attachId, size },
+          (effect) =>
+            openAttachPty(ptyParts, target, { ...effect, connection: steps.connection }, asking, dispatchTerminal)
         )
         const otherConnection =
           existing?.owner.id === asking.id && steps.connection !== undefined && existing.connection !== steps.connection
