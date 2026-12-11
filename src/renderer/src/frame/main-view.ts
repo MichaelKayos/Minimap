@@ -344,6 +344,18 @@ function parkedAfter(parked: Layout | undefined, event: ViewEvent): Layout | und
 /** Ereignisse, nach denen ein vergrößertes Feld vergrößert bleiben darf; alle anderen stellen die Anordnung wieder her. */
 const keepsMaximized = new Set<ViewEvent['type']>(['show', 'open', 'replace', 'follow', 'activate'])
 
+/** Explizites Teilen macht die Detailansicht zum Workspace. */
+function arrangeFromDetail(frame: Frame, detail: Extract<View, { kind: 'detail' }>, edge: Edge): Frame {
+  const pane = activePaneOf(detail)!
+  const workspace = frame.parked
+  const layout =
+    workspace && pane.content
+      ? layoutOf(open({ kind: 'open', layout: workspace }, pane.content, edge, pane.id))!
+      : detail.layout
+  const arranged = layouts.setPaneLocked(layout, pane.id, !!pane.locked)
+  return settle(frame, withVia({ kind: 'open', layout: arranged }, detail.via))
+}
+
 /** Ein Ereignis des Reducers; die behaltene Anordnung folgt, wo es sie betrifft. */
 function apply(frame: Frame, event: ViewEvent): Frame {
   const splits = event.type === 'split' || event.type === 'splitRoot'
@@ -352,20 +364,7 @@ function apply(frame: Frame, event: ViewEvent): Frame {
   const closesDetail = detail && event.type === 'close' && detail.layout.active === event.pane
   const parked = closesDetail ? frame.parked : parkedAfter(frame.parked, event)
   let current: Frame = { ...frame, parked }
-  // Explizites Teilen macht die Detailansicht zum Workspace.
-  if (detail && splits) {
-    const pane = activePaneOf(frame.view)!
-    const edge = event.edge
-    const workspace = frame.parked
-    const layout =
-      workspace && pane.content
-        ? layoutOf(open({ kind: 'open', layout: workspace }, pane.content, edge, pane.id))!
-        : layoutOf(frame.view)!
-    current = settle(
-      current,
-      withVia({ kind: 'open', layout: layouts.setPaneLocked(layout, pane.id, !!pane.locked) }, viaOf(frame.view))
-    )
-  }
+  if (detail && splits) current = arrangeFromDetail(current, detail, event.edge)
   // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
   if (event.type === 'show' || event.type === 'open') current = advance(current, { type: 'unpark' })
   if (!keepsMaximized.has(event.type)) current = { ...current, maximized: undefined }
@@ -403,45 +402,57 @@ export function workspaceFrame(frame: Frame, target: Layout | undefined): Frame 
   )
 }
 
+function closePane(frame: Frame, id: PaneId): Frame {
+  const layout = layoutOf(frame.view)
+  if (!layout) return frame
+  const pane = layouts.paneById(layout, id)
+  if (!pane || pane.locked) return frame
+  if (layout.fixed && pane.content) return apply(frame, { type: 'empty-pane', pane: id })
+  const singleShell = pane.content?.kind === 'shell' && layout.root.kind === 'pane'
+  return apply(frame, singleShell ? { type: 'leave' } : { type: 'close', pane: id })
+}
+
+function unpark(frame: Frame): Frame {
+  return frame.parked && frame.view.kind !== 'open' ? apply(frame, { type: 'arrange', layout: frame.parked }) : frame
+}
+
+function openWorkspace(frame: Frame): Frame {
+  if (frame.view.kind === 'open') return frame
+  if (frame.parked) return unpark(frame)
+  return apply(frame, { type: 'arrange', layout: layouts.single(paneIdOf(frame.paneCount + 1)) })
+}
+
+function park(frame: Frame): Frame {
+  const now = frame.view
+  if (now.kind !== 'open') return apply(frame, { type: 'leave' })
+  const view = next(now, { type: 'leave' }, paneIdOf(frame.paneCount + 1))
+  return { ...frame, view, parked: now.layout, maximized: undefined }
+}
+
+function reshape(frame: Frame, change: (layout: Layout) => Layout): Frame {
+  const layout = layoutOf(frame.view)
+  const after = layout && change(layout)
+  return after && after !== layout && frame.view.kind === 'open'
+    ? { ...frame, view: { ...frame.view, layout: after } }
+    : frame
+}
+
 /**
  * Der nächste Stand nach einem Schritt. Reine Funktion: `navigate` rechnet
  * erst alle Schritte durch, fragt dann die Wächter und setzt den Stand einmal.
  */
 export function advance(frame: Frame, step: Step): Frame {
-  if (step.type === 'close-pane') {
-    const layout = layoutOf(frame.view)
-    const pane = layout && layouts.paneById(layout, step.pane)
-    if (!pane || pane.locked) return frame
-    if (layout?.fixed && pane.content) return apply(frame, { type: 'empty-pane', pane: step.pane })
-    const singleShell = pane.content?.kind === 'shell' && layout?.root.kind === 'pane'
-    return apply(frame, singleShell ? { type: 'leave' } : { type: 'close', pane: step.pane })
-  }
+  if (step.type === 'close-pane') return closePane(frame, step.pane)
   if (step.type === 'lock-pane') {
     const change = (layout: Layout): Layout => layouts.setPaneLocked(layout, step.pane, step.locked)
     return { ...frame, view: inLayout(frame.view, change), parked: frame.parked && change(frame.parked) }
   }
   if (step.type === 'detail') return openDetail(frame, step.content, viaOf(frame.view))
-  if (step.type === 'workspace') {
-    if (frame.view.kind === 'open') return frame
-    if (frame.parked) return advance(frame, { type: 'unpark' })
-    return apply(frame, { type: 'arrange', layout: layouts.single(paneIdOf(frame.paneCount + 1)) })
-  }
-  if (step.type === 'park') {
-    const now = frame.view
-    if (now.kind !== 'open') return apply(frame, { type: 'leave' })
-    const view = next(now, { type: 'leave' }, paneIdOf(frame.paneCount + 1))
-    return { ...frame, view, parked: now.layout, maximized: undefined }
-  }
-  if (step.type === 'unpark')
-    return frame.parked && frame.view.kind !== 'open' ? apply(frame, { type: 'arrange', layout: frame.parked }) : frame
+  if (step.type === 'workspace') return openWorkspace(frame)
+  if (step.type === 'park') return park(frame)
+  if (step.type === 'unpark') return unpark(frame)
   if (step.type === 'restore') return restore(frame, step.view)
-  if (step.type === 'reshape') {
-    const layout = layoutOf(frame.view)
-    const after = layout && step.change(layout)
-    return after && after !== layout && frame.view.kind === 'open'
-      ? { ...frame, view: { ...frame.view, layout: after } }
-      : frame
-  }
+  if (step.type === 'reshape') return reshape(frame, step.change)
   return apply(frame, step)
 }
 
