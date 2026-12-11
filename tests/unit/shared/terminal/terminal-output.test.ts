@@ -323,6 +323,79 @@ describe('Ruhige Schreibmarke', () => {
     expect(out).toEqual(sent)
   })
 
+  it.each([
+    ['Farbe', '\x1b[0;93m'],
+    ['OSC mit BEL', '\x1b]0;Titel\x07'],
+    ['OSC mit ST', '\x1b]2;Titel\x1b\\'],
+    ['Abbruch mit CAN', '\x1b[0;\x18'],
+    ['ignorierte CSI-Parameter', '\x1b[?25;?éq'],
+    ['unbekannte Steuerzeichenfolge', '\x1b_unbekannt\x1b\\'],
+    ['Unicode-Zeichen', HIGH + LOW]
+  ])('fügt das Verbergen zwischen zwei Teilen nicht ein: %s', (_name, text) => {
+    for (let split = 1; split < text.length; split++) {
+      const clock = manualTimers()
+      const out: string[] = []
+      const cursor = steadyCursor((data) => out.push(data), clock.timers)
+      cursor.push(HIDE)
+      cursor.push(text.slice(0, split))
+      clock.advance(150)
+      cursor.push(text.slice(split))
+      expect(out.join(''), `Teilung bei ${split}`).toBe(text + HIDE)
+      expect(clock.pending()).toBe(0)
+    }
+  })
+
+  it('erkennt Verbergen und Zeigen auch an jeder Stückgrenze', () => {
+    for (let split = 1; split < HIDE.length; split++) {
+      const clock = manualTimers()
+      const out: string[] = []
+      const cursor = steadyCursor((data) => out.push(data), clock.timers)
+      cursor.push(HIDE.slice(0, split))
+      cursor.push(HIDE.slice(split) + 'Fertig')
+      clock.advance(100)
+      cursor.push(SHOW.slice(0, split))
+      cursor.push(SHOW.slice(split))
+      clock.advance(50)
+      expect(out).toEqual(['Fertig'])
+      expect(clock.pending()).toBe(0)
+    }
+  })
+
+  it('ersetzt keine Cursorfolge, die eine unvollständige OSC-Zeichenkette abbricht', () => {
+    const clock = manualTimers()
+    const out: string[] = []
+    const cursor = steadyCursor((data) => out.push(data), clock.timers)
+    const osc = `\x1b]0;Titel${HIDE}\x07`
+    cursor.push(osc)
+    clock.advance(150)
+    expect(out.join('')).toBe(osc)
+  })
+
+  it.each([SHOW, '\x9b?25h'])('verwirft ein altes Verbergen nach einem durchgereichten Zeigen %j', (show) => {
+    const clock = manualTimers()
+    const out: string[] = []
+    const cursor = steadyCursor((data) => out.push(data), clock.timers)
+    cursor.push(HIDE)
+    cursor.push('\x1b[0;')
+    clock.advance(150)
+    cursor.push(show[0]!)
+    cursor.push(show.slice(1))
+    expect(out.join('')).toBe('\x1b[0;' + show)
+    expect(clock.pending()).toBe(0)
+  })
+
+  it('gibt eine am Ende unvollständige Steuerfolge unverändert aus und räumt den Timer auf', () => {
+    const clock = manualTimers()
+    const out: string[] = []
+    const cursor = steadyCursor((data) => out.push(data), clock.timers)
+    cursor.push(HIDE)
+    cursor.push('\x1b[')
+    cursor.end()
+    clock.advance(150)
+    expect(out.join('')).toBe('\x1b[')
+    expect(clock.pending()).toBe(0)
+  })
+
   it('nach dem Ende wartet kein Timer mehr', () => {
     const clock = manualTimers()
     const cursor = steadyCursor(() => {}, clock.timers)
