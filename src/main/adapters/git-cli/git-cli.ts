@@ -97,10 +97,28 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
       ),
     isMerged: (repo, branch, base) =>
       withRefs([branch, base], () => inRepo(repo, ['merge-base', '--is-ancestor', '--', branch, base])),
+    sameContent: (repo, base, branch, paths) =>
+      paths.length === 0
+        ? Promise.resolve(REFUSED)
+        : withRefs([base, branch], () =>
+            inRepo(repo, [
+              '--literal-pathspecs',
+              'diff',
+              '--quiet',
+              '--no-ext-diff',
+              '--no-textconv',
+              base,
+              branch,
+              '--',
+              ...paths
+            ])
+          ),
     unlockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'unlock', '--', path]),
     lockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'lock', '--', path]),
     removeWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'remove', '--', path], WORKTREE_WRITE_TIMEOUT_MS),
     deleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-d', '--', branch])),
+    // Nur nach bestätigtem Squash-Merge (worktree-management/17, Q37); wer ihn ruft, prüft das vorher.
+    forceDeleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-D', '--', branch])),
     pruneWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'prune']),
     listIgnored: (repo) =>
       inRepo(repo, [

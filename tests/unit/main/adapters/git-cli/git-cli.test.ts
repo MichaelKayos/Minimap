@@ -97,9 +97,30 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     ['unlockWorktree', (cli) => cli.unlockWorktree('/repo', '/wt a'), [...longPaths, 'unlock', '--', '/wt a']],
     ['lockWorktree', (cli) => cli.lockWorktree('/repo', '/wt a'), [...longPaths, 'lock', '--', '/wt a']],
     [
-      'deleteBranch nur zusammengeführt (-d, nie -D)',
+      'deleteBranch nur zusammengeführt (-d)',
       (cli) => cli.deleteBranch('/repo', 'minimap/x'),
       ['branch', '-d', '--', 'minimap/x']
+    ],
+    [
+      'forceDeleteBranch mit -D, nur nach bestätigtem Squash-Merge (Q37)',
+      (cli) => cli.forceDeleteBranch('/repo', 'minimap/x'),
+      ['branch', '-D', '--', 'minimap/x']
+    ],
+    [
+      'sameContent: nur lesend, ohne Programme aus der Konfiguration, Pfade wörtlich',
+      (cli) => cli.sameContent('/repo', 'main', 'minimap/x', ['a.txt', ':(glob)*.md']),
+      [
+        '--literal-pathspecs',
+        'diff',
+        '--quiet',
+        '--no-ext-diff',
+        '--no-textconv',
+        'main',
+        'minimap/x',
+        '--',
+        'a.txt',
+        ':(glob)*.md'
+      ]
     ],
     ['pruneWorktrees', (cli) => cli.pruneWorktrees('/repo'), [...longPaths, 'prune']]
   ] satisfies [string, (cli: ReturnType<typeof gitCliOn>) => Promise<unknown>, string[]][])(
@@ -134,6 +155,18 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     expect(options.timeoutMs).toBeGreaterThan(10_000)
   })
 
+  it('sameContent ohne Pfad startet kein git: es verglich sonst ganze Bäume', async () => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    expect(await gitCliOn({ runGit }).sameContent('/r', 'main', 'b', [])).toEqual({ reason: 'refused' })
+    expect(runGit).not.toHaveBeenCalled()
+  })
+
+  it('-D steht nur in forceDeleteBranch', async () => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    await gitCliOn({ runGit }).deleteBranch('/r', 'b')
+    expect(runGit.mock.calls.flatMap(([args]) => args)).not.toContain('-D')
+  })
+
   it('kein Befehl erzwingt etwas oder schreibt die Konfiguration', async () => {
     const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
     const cli = gitCliOn({ runGit })
@@ -148,6 +181,7 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       cli.commitLog('/r', 'main', 'b'),
       cli.changedFiles('/r', 'main', 'b'),
       cli.isMerged('/r', 'b', 'main'),
+      cli.sameContent('/r', 'main', 'b', ['a.txt']),
       cli.unlockWorktree('/r', '/w'),
       cli.lockWorktree('/r', '/w'),
       cli.removeWorktree('/r', '/w'),
@@ -179,7 +213,10 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     ['changedFiles (Branch)', (cli, name) => cli.changedFiles('/r', 'main', name)],
     ['isMerged (Branch)', (cli, name) => cli.isMerged('/r', name, 'main')],
     ['isMerged (Basis)', (cli, name) => cli.isMerged('/r', 'b', name)],
-    ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)]
+    ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)],
+    ['forceDeleteBranch', (cli, name) => cli.forceDeleteBranch('/r', name)],
+    ['sameContent (Basis)', (cli, name) => cli.sameContent('/r', name, 'b', ['a.txt'])],
+    ['sameContent (Branch)', (cli, name) => cli.sameContent('/r', 'main', name, ['a.txt'])]
   ]
   const hostile = ['-D', '-m', '--output=/tmp/x', '-n1', 'a..b']
 
