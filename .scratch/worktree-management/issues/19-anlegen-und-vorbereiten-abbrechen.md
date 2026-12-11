@@ -6,7 +6,7 @@
 
 **Blocked by:** 04, 06
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 4 und 16).
 
@@ -21,6 +21,11 @@ Die Rückfrage zur Vorbereitung bietet nur „Ohne Vorbereitung starten“ und �
 - „Abbrechen“ / “Cancel” an den laufenden Schritten „Worktree anlegen“, „Dateien kopieren“, „Vorbereiten“. Abbrechen beendet den Schritt (`AbortController` gibt es in `prepare-worktree.ts`); der Schritt zeigt „abgebrochen“ / “cancelled”, der Worktree bleibt, der nächste Schritt bietet „Ohne Vorbereitung starten“ und „Abbrechen“.
 - Die Rückfrage zur Vorbereitung bekommt „Abbrechen“; über dem Block der Befehle als Beschriftung die Quelle: „.minimap/worktree.json“ oder „package-lock.json → npm ci“.
 - Erteilte Zustimmungen unter „Workflow konfigurieren › Worktrees“ mit „Zustimmung entziehen“ / “Revoke”.
+
+## Entscheidungen (Interview 2026-12-11)
+
+- **Abbrechen bei „Worktree anlegen“:** ja. Minimap beendet `git worktree add` und entfernt den halb angelegten Worktree, den sie gerade selbst angelegt hat, sofort wieder (Ordner und Branch); der Schritt zeigt „abgebrochen“.
+- **Abbrechen der Vorbereitung:** Der Worktree bleibt mit Zustand „nicht vorbereitet“ (Ticket 20); der nächste Schritt bietet „Ohne Vorbereitung starten“ und „Abbrechen“ (kein Start).
 
 ## Abnahmekriterien
 

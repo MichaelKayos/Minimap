@@ -6,7 +6,7 @@
 
 **Blocked by:** 11
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 2, 3, 15).
 
@@ -23,10 +23,10 @@ Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 2, 3, 15).
 - Ein Maßstab: Aufräumen nur anbieten, wenn die Basis der im Hauptordner ausgecheckte Branch ist; sonst Zustand „zusammengeführt in main · Hauptordner auf feature-x“ / “merged into main · main folder on feature-x”, ohne Knopf. Alternative: `branch -d` gegen die Basis prüfen und die HEAD-Prüfung fallen lassen.
 - Nach Erfolg eine Meldung „<name> aufgeräumt“ / “<name> cleaned up”. Bei `branch-kept` ein Knopf „Branch löschen …“ / “Delete branch …”, bei `timeout` ein freigegebenes „Erneut versuchen“ / “Try again”, bei `remove-refused` die erste Zeile von Git's stderr.
 
-## Offene Fragen
+## Entscheidungen (Interview 2026-12-11)
 
-- Darf die Rückfrage freie Sessions im Worktree beenden, oder nur nennen?
-- Ein Maßstab: Aufräumen an den ausgecheckten Branch knüpfen oder `branch -d` gegen die gemerkte Basis?
+- **Sessions:** Die Rückfrage nennt freie Sessions im Worktree unter „Wird beendet“ / “Will be ended” und beendet sie vor dem Aufräumen. Arbeitet eine oder braucht sie den Nutzer, bleibt Aufräumen gesperrt mit „Aufräumen · n Session(s) läuft/laufen“.
+- **Maßstab:** „Aufräumen“ nur, wenn die Basis im Hauptordner ausgecheckt ist. Sonst Zustand „zusammengeführt in <basis> · Hauptordner auf <branch>“ und stattdessen „Worktree entfernen …“ (Branch bleibt, Ticket 17).
 
 ## Abnahmekriterien
 

@@ -6,7 +6,7 @@
 
 **Blocked by:** 05, 06
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 5 und 14).
 
@@ -21,6 +21,10 @@ Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 5 und 14).
 - Aktion „Vorbereiten“ / “Prepare” im ⋯-Menü und im Kopf: dieselben Schritte wie beim Anlegen, mit der Zustimmung aus Q34.
 - Vorauswahl ohne `merged`.
 - Der Schalter bzw. das Kästchen nennt bei vorgewähltem Worktree dessen Zustand: „⑂ 07-slug · 2 Commits voraus“ / “⑂ 07-slug · 2 commits ahead”.
+
+## Entscheidungen (Interview 2026-12-11)
+
+- Abgebrochene, übersprungene und gescheiterte Vorbereitung ergeben gleichermaßen „nicht vorbereitet“; „Vorbereiten“ holt sie nach (Ticket 19).
 
 ## Abnahmekriterien
 

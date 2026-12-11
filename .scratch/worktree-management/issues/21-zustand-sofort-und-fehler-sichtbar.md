@@ -6,7 +6,7 @@
 
 **Blocked by:** 08, 09
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P2 (empfohlen als fünfter Schritt), aus dem UX-Review vom 11. Dezember 2026 (Befunde 7 und 8).
 
@@ -22,6 +22,10 @@ Priorität P2 (empfohlen als fünfter Schritt), aus dem UX-Review vom 11. Dezemb
 - Der Aufbau erscheint sofort mit „Worktree wird angelegt“ als laufendem Schritt; das Lesen des Formulars gehört in diesen Schritt.
 - Abgefangene Fehler werden zu einem gescheiterten Schritt oder einer Meldung („Zusammenführen ließ sich nicht starten“ / “Could not start the merge”, „Ordner ließ sich nicht öffnen“ gibt es schon).
 
+## Entscheidungen (Interview 2026-12-11)
+
+- Keine offenen Fragen; der Entwurf gilt.
+
 ## Abnahmekriterien
 
 - [ ] Nach einem Merge im Hauptordner zeigt der Worktree „zusammengeführt“ innerhalb von 2 s.
@@ -31,4 +35,4 @@ Priorität P2 (empfohlen als fünfter Schritt), aus dem UX-Review vom 11. Dezemb
 
 ## Comments
 
-- 2026-12-11, aus dem UX-Review der Worktree-Abläufe. Die übrigen Befunde des Reviews (P2/P3: Terminal im Worktree, Link im Session-Kopf, Hinweis in den Ticket-Details, Rückweg im Kopf, „ungespeicherte Änderungen“ → „nicht committet“, „Basis n neuer“, Q17 „Ticket erledigt · n Commits voraus“) sind noch nicht als Tickets angelegt.
+- 2026-12-11, aus dem UX-Review der Worktree-Abläufe. Die übrigen Befunde des Reviews (P2/P3: Terminal im Worktree, Link im Session-Kopf, Hinweis in den Ticket-Details, Rückweg im Kopf, „ungespeicherte Änderungen“ → „nicht committet“, „Basis n neuer“, Q17 „Ticket erledigt · n Commits voraus“) stehen in den Tickets 22–25; der Reiter „Work“ bleibt (bewusst so, Commit 9c18bc14).

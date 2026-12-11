@@ -6,7 +6,7 @@
 
 **Blocked by:** 11
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Priorität P1, aus dem UX-Review vom 11. Dezember 2026 (Befunde 1 und 6).
 
@@ -23,10 +23,10 @@ Nach gescheitertem Anlegen (Zeitüberschreitung, Fehler von `worktree add`) legt
 - Squash-Merge erkennen: Inhalt des Branches steckt in der Basis (etwa leeres `git diff <basis>...<branch>` gegen den heutigen Stand oder `git cherry`). Zustand „zusammengeführt (Squash)“ / “merged (squash)”; Aufräumen löscht den Branch dann erst nach Rückfrage mit `branch -D`. Braucht einen Eintrag in ADR 0016 (bisher nur `branch -d`).
 - Nach gescheitertem Anlegen: Prüfen, ob der Ordner in `git worktree list` steht; dann neuer Schritt „Worktree unvollständig“ / “Worktree incomplete” mit „Entfernen“ und „Erneut anlegen“, statt einen zweiten anzulegen. Die erste Zeile von Git's stderr unter dem gescheiterten Schritt, zugeklappt wie die „Ausgabe“ der Vorbereitung.
 
-## Offene Fragen
+## Entscheidungen (Interview 2026-12-11)
 
-- Darf Minimap bei erkanntem Squash-Merge `branch -D` ausführen (ADR-Änderung), oder bleibt der Branch immer und nur der Ordner geht?
-- „Worktree entfernen …“ auch bei `ahead` anbieten, oder nur bei `clean`?
+- **Squash erkannt:** Zustand „zusammengeführt (Squash)“ / “merged (squash)”, wenn jede auf dem Branch geänderte Datei in der Basis genauso steht (rein lesend: `git diff --name-only <basis>...<branch>`, dann `git diff --quiet <basis> <branch> -- <diese Dateien>`). „Aufräumen“ entfernt den Ordner und löscht den Branch mit `branch -D` erst nach der Rückfrage, die den Branch nennt. ADR 0016 bekommt `branch -D` nur für diesen Fall.
+- **„Worktree entfernen …“** bei „sauber“ und „n Commits voraus“, nicht bei offenen Änderungen oder laufender Session; ohne `--force`, der Branch bleibt.
 
 ## Abnahmekriterien
 
