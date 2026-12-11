@@ -33,7 +33,7 @@ export interface SessionListingOptions {
   onUnreadable?: (count: number) => void
 }
 
-export type InboxBackgroundFailure = 'unavailable' | 'failed' | 'unclear'
+type InboxBackgroundFailure = 'unavailable' | 'failed' | 'unclear'
 export type InboxBackgroundResult<T> = { value: T } | { reason: InboxBackgroundFailure }
 
 export interface InboxBackgroundControl {

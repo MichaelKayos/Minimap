@@ -68,18 +68,20 @@ function actorAnswered(message: InboxMessage, question: InboxMessage, actor: str
   )
 }
 
-async function leaseQuestion({ runs, sessions }: Dependencies, target: Bound): Promise<void> {
-  const { root, snapshot, question, open, live } = target
-  const run = await runs.find(root, question.id)
-  if (!run || !matches(run, snapshot, question) || !live()) return
+function eligibleRun(run: AutopilotQuestionRun, { snapshot, question, open, live }: Bound): boolean {
+  if (!live() || !matches(run, snapshot, question)) return false
   const answered = publishedAnswer(snapshot, run, question)
-  if (!open && !answered) return
-  const eligible = run.phase === 'active' || run.phase === 'holding' || (run.phase === 'waiting' && answered)
-  if (!eligible) return
+  if (run.phase === 'waiting') return answered
+  return (open || answered) && (run.phase === 'active' || run.phase === 'holding')
+}
+
+async function leaseQuestion({ runs, sessions }: Dependencies, target: Bound): Promise<void> {
+  const { root, question, live } = target
+  const run = await runs.find(root, question.id)
+  if (!run || !eligibleRun(run, target)) return
   await sessions.lease(run.sessionId, async () => {
     const current = await runs.find(root, question.id)
-    if (!current || !matches(current, snapshot, question) || !live()) return
-    if (current.phase === 'waiting' && !publishedAnswer(snapshot, current, question)) return
+    if (!current || !eligibleRun(current, target)) return
     await advance({ runs, sessions }, root, current, live)
   })
 }
@@ -144,6 +146,16 @@ async function sendAnswer(
   await runs.update(root, sending, { phase: continued ? 'resumed' : 'uncertain' })
 }
 
+function* watchedQuestions(snapshot: InboxSnapshot) {
+  for (const thread of snapshot.threads) {
+    if (thread.lifecycle !== 'open') continue
+    const open = new Set(openQuestions(thread.messages).map(({ id }) => id))
+    for (const question of thread.messages) {
+      if (question.kind === 'question' && question.sessionId) yield { question, open: open.has(question.id) }
+    }
+  }
+}
+
 export function createAutopilotQuestions(deps: Dependencies) {
   const watchers = new Map<AbsolutePath, { count: number; dispose(): void }>()
 
@@ -158,19 +170,9 @@ export function createAutopilotQuestions(deps: Dependencies) {
         const current = snapshot
         const unchanged = () =>
           live && snapshot?.checkout === current.checkout && snapshot?.revision === current.revision
-        for (const thread of current.threads) {
-          if (!live || thread.lifecycle !== 'open') continue
-          const open = new Set(openQuestions(thread.messages).map(({ id }) => id))
-          for (const question of thread.messages) {
-            if (question.kind !== 'question' || !question.sessionId || !live) continue
-            await leaseQuestion(deps, {
-              root,
-              snapshot: current,
-              question,
-              open: open.has(question.id),
-              live: unchanged
-            })
-          }
+        for (const item of watchedQuestions(current)) {
+          if (!unchanged()) break
+          await leaseQuestion(deps, { root, snapshot: current, ...item, live: unchanged })
         }
       } catch {
         // Ein unlesbarer Lauf kann weder angehalten noch fortgesetzt werden.

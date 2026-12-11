@@ -59,8 +59,9 @@ function attach(
   dependencies: TerminalDependencies
 ): Promise<AttachSessionResult> {
   const { sessions, data, registry, terminals, log } = dependencies
+  const environmentOfAsking = () => (asking.isDestroyed() ? undefined : registry.environmentOf(asking))
   return terminals.attachSession(sessionId, size, asking, {
-    environment: asking.isDestroyed() ? undefined : registry.environmentOf(asking)?.path,
+    environment: environmentOfAsking()?.path,
     // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
     lookUp: async () =>
       (await sessions.listedNow(sessionId))?.attachId ??
@@ -70,7 +71,7 @@ function attach(
     async check({ attachId, own }) {
       if (await sessions.isInboxSession?.(sessionId)) return notInBackground()
       // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-      const environment = asking.isDestroyed() ? null : registry.environmentOf(asking)
+      const environment = environmentOfAsking()
       // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
       const owner = terminals.terminalOwner(sessionId)
       if (owner && owner.id !== asking.id) return false

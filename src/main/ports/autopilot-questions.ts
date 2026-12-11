@@ -1,9 +1,9 @@
 import type { AttachId } from '../../shared/claude/claude-cli'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 
-export type AutopilotQuestionPhase = 'active' | 'holding' | 'waiting' | 'resuming' | 'resumed' | 'uncertain'
+type AutopilotQuestionPhase = 'active' | 'holding' | 'waiting' | 'resuming' | 'resumed' | 'uncertain'
 
-export interface AutopilotAnswerReceipt {
+interface AutopilotAnswerReceipt {
   id: string
   body: string
 }
