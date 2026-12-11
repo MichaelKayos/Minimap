@@ -27,6 +27,8 @@ nordlicht(({ openProject }) => {
       await mkdir(join(project, '.minimap', 'chats'), { recursive: true })
       await mkdir(join(project, '.scratch', 'e2e-autopilot-question'), { recursive: true })
       await writeFile(join(project, ticket), '# 13: Freigabe\n')
+      await openProject()
+      await showInbox()
       await writeFile(
         agentsFile,
         JSON.stringify([
@@ -41,8 +43,6 @@ nordlicht(({ openProject }) => {
           }
         ])
       )
-      await openProject()
-      await showInbox()
       await waitUntil(() => inPage(async () => (await window.minimap.inbox.list()).baseline > 0))
       const checkout = await inPage(async () => (await window.minimap.inbox.list()).checkout)
       await writeFile(
@@ -98,14 +98,20 @@ nordlicht(({ openProject }) => {
         ].join('\n')
       )
 
-      await waitUntil(async () => (await runPhase()) === 'waiting', { timeout: 20_000 })
+      await waitUntil(async () => (await runPhase()) === 'waiting', {
+        timeout: 20_000,
+        message: 'Der freie Orchestrator hielt nicht an.'
+      })
       await find('button.view-row*=Alle Sessions').click()
       const attention = find('button*=' + title, find('.inbox-attention-links'))
       await expect(attention).toBeVisible()
       await attention.click()
       await find('.inbox-question textarea').fill(answer)
       await find('button=Antworten', find('.inbox-question')).click()
-      await waitUntil(async () => (await runPhase()) === 'resumed', { timeout: 20_000 })
+      await waitUntil(async () => (await runPhase()) === 'resumed', {
+        timeout: 20_000,
+        message: 'Der Orchestrator wurde nicht fortgesetzt.'
+      })
       expect(JSON.parse(await readFile(callFile, 'utf8')).slice(-5)).toEqual([
         '--bg',
         '--resume',

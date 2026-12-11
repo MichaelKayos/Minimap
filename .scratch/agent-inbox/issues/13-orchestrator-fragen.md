@@ -25,3 +25,5 @@ Plan: [spec.md](../spec.md), Q5, Q16, MI-19. Clickdummy: [`prototype/agent-inbox
 - Der erste integrierte Lauf von `npm run check` endete bei der Typprüfung. `tests/fakes/autopilot-questions.ts(22,46): error TS2769: No overload matches this call.` Valibot leitete für die ID-Transformation `unknown` als Eingabetyp ab. Folgefehler bei `(48,11): error TS2322`: `Type 'unknown' is not assignable to type 'AttachId | undefined'.` Die Transformation nimmt jetzt ausdrücklich einen `string` an.
 
 - Der integrierte ESLint-Lauf meldete im Phasenwechsel drei fehlende Fälle (resuming, resumed, uncertain). Die drei Phasen sind jetzt ausdrücklich ohne weitere Aktion behandelt.
+
+- Der gezielte Fake-Lauf wartete zu lange auf die Übergabe. Das Testprofil meldet den freien Orchestrator erst nach dem Öffnen der Inbox, damit das Session-Raster ihn vorher nicht anhängt. Die beiden Wartebedingungen melden nun getrennt Anhalten und Fortsetzen.
