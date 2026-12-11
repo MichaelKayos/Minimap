@@ -367,6 +367,16 @@ export function showsOutput(step: Pick<Step, 'key' | 'state'>, current: Pick<Bui
   return step.key === 'setup' && step.state !== 'open' && !!current.output
 }
 
+/** Was sich unter einem Schritt aufklappen lässt (höchstens eins): die Ausgabe der Vorbereitung oder Git's Zeile. */
+export function stepDetails(
+  step: Pick<Step, 'key' | 'state'>,
+  current: Pick<Build, 'output' | 'gitMessage'>
+): { key: 'output' | 'gitMessage'; text: string }[] {
+  if (showsOutput(step, current)) return [{ key: 'output', text: current.output ?? '' }]
+  if (showsGitMessage(step, current)) return [{ key: 'gitMessage', text: current.gitMessage ?? '' }]
+  return []
+}
+
 type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }
 
 /** Wie die Tastatur des Systems vor dem ersten Bild zählt: Werte, keine Abfragen je System. */

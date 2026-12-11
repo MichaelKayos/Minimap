@@ -56,7 +56,7 @@ export const sidebar: SidebarMessages = {
     removeWorktreeDialog: {
       title: (name) => `Remove ${name}?`,
       folder: 'Folder',
-      kept: 'Kept',
+      branch: 'Kept',
       sessions: 'Can no longer be resumed',
       ignored: 'Will be lost',
       moreIgnored: (count) => `and ${count} more`,

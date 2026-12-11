@@ -26,7 +26,7 @@ import { worktreeName } from '../../shared/git/worktrees'
 import type { NewWorktreeFailure } from '../../shared/git/worktree-preparation'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
 import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
-import type { GitCli } from '../ports/git-cli'
+import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { WorktreeMemory } from './worktree-memory'
@@ -152,6 +152,25 @@ async function listedNow(environmentPath: string, path: string, sources: NewWork
   return typeof list === 'object' && list.linked.some((entry) => sameFolder(entry.path, path, sources.platform))
 }
 
+/**
+ * Nach einem gescheiterten `worktree add`: ganz ins Protokoll, für den Schritt
+ * nur Git's erste Zeile. Führt Git den Ordner doch als Worktree, ist er halb
+ * angelegt (`incomplete`) und wird als eigener gemerkt (`remember`), so löst
+ * „Entfernen“ seine Sperre.
+ */
+async function failedAdd(
+  environmentPath: string,
+  { path, run, remember }: { path: string; run: GitRun; remember: () => void },
+  sources: NewWorktreeSources
+): Promise<NewWorktreeFailure> {
+  if (!('reason' in run)) sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
+  const gitMessage = gitMessageOf(run)
+  const failed = { reason: 'reason' in run ? run.reason : ('exit' as const), ...(gitMessage && { gitMessage }) }
+  if (!(await listedNow(environmentPath, path, sources))) return failed
+  remember()
+  return { ...failed, reason: 'incomplete', worktree: path }
+}
+
 /** Die Datei des Tickets in den Worktree, wenn sie im Hauptordner neu oder geändert und nicht committet ist (Q15). */
 async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
   const status = await sources.cli.status(environmentPath)
@@ -195,18 +214,10 @@ export async function createWorktree(
     base: request.base
   })
   const remembered = { owner: worktreeOwnerOf(purpose), base: request.base }
-  if ('reason' in run || run.exitCode !== 0) {
-    // Ganz ins Protokoll; unter dem Schritt nur Git's erste Zeile.
-    if (!('reason' in run))
-      sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
-    const gitMessage = gitMessageOf(run)
-    const failed = { reason: 'reason' in run ? run.reason : ('exit' as const), ...(gitMessage && { gitMessage }) }
-    if (!(await listedNow(environmentPath, names.path, sources))) return failed
-    // Halb angelegt: als eigener gemerkt, so löst „Entfernen“ seine Sperre.
-    memory.remember(environmentPath, names.path, remembered)
-    return { ...failed, reason: 'incomplete', worktree: names.path }
-  }
-  memory.remember(environmentPath, names.path, remembered)
+  const remember = () => memory.remember(environmentPath, names.path, remembered)
+  if ('reason' in run || run.exitCode !== 0)
+    return failedAdd(environmentPath, { path: names.path, run, remember }, sources)
+  remember()
   if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
   return { path: names.path, branch: names.branch, base: request.base }
 }

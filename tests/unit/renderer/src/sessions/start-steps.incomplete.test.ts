@@ -6,6 +6,7 @@ import {
   isComplete,
   showsGitMessage,
   startBuild,
+  stepDetails,
   stepLine,
   withGitMessage
 } from '@src/renderer/src/sessions/start-steps'
@@ -42,5 +43,14 @@ describe("Git's Zeile unter dem gescheiterten Anlegen", () => {
     expect(showsGitMessage(worktree!, failed)).toBe(false)
     const half = withGitMessage(incomplete(build, 'halb', 10), 'error: unable to create file a.txt')
     expect(showsGitMessage(half.steps[0]!, half)).toBe(true)
+  })
+
+  it("aufklappbar ist höchstens eins: die Ausgabe der Vorbereitung oder Git's Zeile", () => {
+    const failed = withGitMessage(fail(build, 'nein', 10), 'fatal: nope')
+    expect(stepDetails(failed.steps[0]!, failed)).toEqual([{ key: 'gitMessage', text: 'fatal: nope' }])
+    expect(stepDetails(failed.steps[1]!, failed)).toEqual([])
+    expect(stepDetails({ key: 'setup', state: 'running' }, { output: '> npm ci' })).toEqual([
+      { key: 'output', text: '> npm ci' }
+    ])
   })
 })

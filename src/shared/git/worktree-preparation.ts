@@ -11,7 +11,7 @@
  * worktree-management/17), sonst der Grund des Ports (`missing`, `timeout`,
  * `failed`, `refused`).
  */
-export type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
+type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
 /**
  * Wie Anlegen scheiterte (worktree-management/17): ein Grund, dazu Git's erste

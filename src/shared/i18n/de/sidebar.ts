@@ -58,7 +58,7 @@ export const sidebar = {
     removeWorktreeDialog: {
       title: (name: string) => `${name} entfernen?`,
       folder: 'Ordner',
-      kept: 'Bleibt',
+      branch: 'Bleibt',
       sessions: 'Nicht mehr fortsetzbar',
       ignored: 'Geht verloren',
       moreIgnored: (count: number) => `und ${count} weitere`,

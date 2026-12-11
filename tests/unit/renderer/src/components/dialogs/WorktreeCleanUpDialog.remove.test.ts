@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import WorktreeRemoveDialog from '@src/renderer/src/components/dialogs/WorktreeRemoveDialog.vue'
+import WorktreeCleanUpDialog from '@src/renderer/src/components/dialogs/WorktreeCleanUpDialog.vue'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
@@ -30,7 +30,12 @@ async function open(api: FakeApi, sessions: Session[] = []) {
   setActivePinia(pinia)
   useSessionsStore().sessions = sessions
   const onClose = vi.fn()
-  const { wrapper } = mountWithApp(WorktreeRemoveDialog, { props: { path: PATH, onClose }, attach: true, api, pinia })
+  const { wrapper } = mountWithApp(WorktreeCleanUpDialog, {
+    props: { path: PATH, keepsBranch: true, onClose },
+    attach: true,
+    api,
+    pinia
+  })
   mounted = wrapper
   await flushPromises()
   return { wrapper, onClose, store: useWorktreesStore() }

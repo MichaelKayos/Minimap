@@ -36,7 +36,6 @@ const ShellRenameDialog = defineAsyncComponent(() => import('./ShellRenameDialog
 // Ebenso die Rückfragen beim Aufräumen eines Worktrees: selten und nie im ersten Bild.
 const WorktreeCleanUpDialog = defineAsyncComponent(() => import('./WorktreeCleanUpDialog.vue'))
 const WorktreeRemoveEntriesDialog = defineAsyncComponent(() => import('./WorktreeRemoveEntriesDialog.vue'))
-const WorktreeRemoveDialog = defineAsyncComponent(() => import('./WorktreeRemoveDialog.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 
@@ -133,8 +132,9 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="worktrees.closeCleanUp"
   />
   <WorktreeRemoveEntriesDialog v-if="worktrees.removingEntries" @close="worktrees.closeRemoveEntries" />
-  <WorktreeRemoveDialog
+  <WorktreeCleanUpDialog
     v-if="worktrees.removingWorktree"
+    keeps-branch
     :key="worktrees.removingWorktree"
     :path="worktrees.removingWorktree"
     @close="worktrees.closeRemoveWorktree"

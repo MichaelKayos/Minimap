@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { confirmsInTerminal, startsAnyway, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -8,8 +8,7 @@ import {
   isComplete,
   isSlow,
   shownSteps,
-  showsGitMessage,
-  showsOutput,
+  stepDetails,
   stepDuration,
   stepText,
   type Build
@@ -55,17 +54,24 @@ const t = useMessages()
 const now = ref(performance.now())
 
 const shown = computed(() => shownSteps(props.build))
+/** Schrift wie das Terminal; unsichtbar, bis sie geladen ist. */
+const rootStyle = computed(() => ({
+  fontFamily,
+  fontSize: `${fontSize}px`,
+  visibility: terminalFontReady.value ? undefined : ('hidden' as const)
+}))
 const slow = computed(() => isSlow(props.build, now.value))
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
 const anyway = computed(() => !!props.failure && startsAnyway(props.failure))
-/** Die Ausgabe der Vorbereitung ist aufgeklappt; nach einem Scheitern von selbst. */
-const outputOpen = ref(false)
-/** Git's Zeile unter einem gescheiterten Anlegen ist aufgeklappt; anfangs zu. */
-const gitOpen = ref(false)
+/**
+ * Aufgeklappt: die Ausgabe der Vorbereitung, nach einem Scheitern von selbst;
+ * Git's Zeile unter einem gescheiterten Anlegen, anfangs zu.
+ */
+const opened = reactive({ output: false, gitMessage: false })
 watch(
   anyway,
   (failed) => {
-    if (failed) outputOpen.value = true
+    if (failed) opened.output = true
   },
   { immediate: true }
 )
@@ -80,6 +86,11 @@ useInterval(
   200,
   () => !isComplete(props.build) && props.build.failure === undefined
 )
+
+/** Was unter dem Schritt aufgeklappt ist. */
+function openDetails(step: Build['steps'][number]) {
+  return stepDetails(step, props.build).filter(({ key }) => opened[key])
+}
 
 function keydown(event: KeyboardEvent): void {
   if (event.target !== root.value) return
@@ -106,14 +117,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="start-steps"
-    :style="{ fontFamily, fontSize: `${fontSize}px`, visibility: terminalFontReady ? undefined : 'hidden' }"
-    tabindex="-1"
-    @keydown="keydown"
-    @mousedown="mousedown"
-  >
+  <div ref="root" class="start-steps" :style="rootStyle" tabindex="-1" @keydown="keydown" @mousedown="mousedown">
     <!-- Angesagt wird im Live-Bereich des Fensters (use-announcer.ts), nicht hier. -->
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
@@ -123,25 +127,17 @@ onMounted(() => {
           >{{ stepText(step, build)
           }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span
           ><button
-            v-if="showsOutput(step, build)"
+            v-for="detail in stepDetails(step, build)"
+            :key="detail.key"
             type="button"
             class="output-toggle"
-            :aria-expanded="outputOpen"
-            @click="outputOpen = !outputOpen"
+            :aria-expanded="opened[detail.key]"
+            @click="opened[detail.key] = !opened[detail.key]"
           >
-            {{ t.start.steps.output }}</button
-          ><button
-            v-if="showsGitMessage(step, build)"
-            type="button"
-            class="output-toggle"
-            :aria-expanded="gitOpen"
-            @click="gitOpen = !gitOpen"
-          >
-            {{ t.start.steps.gitMessage }}
+            {{ t.start.steps[detail.key] }}
           </button></span
         >
-        <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
-        <pre v-if="showsGitMessage(step, build) && gitOpen" class="step-output">{{ build.gitMessage }}</pre>
+        <pre v-for="detail in openDetails(step)" :key="detail.key" class="step-output">{{ detail.text }}</pre>
         <StartIncomplete v-if="step.state === 'incomplete'" :reason="build.failure" />
         <StartApproval
           v-if="step.state === 'asking'"

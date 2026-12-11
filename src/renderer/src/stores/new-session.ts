@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
+import type { RemoveWorktreeReason } from '../../../shared/git/worktree-remove'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
@@ -369,20 +370,31 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * Verweigert Git, steht der Grund mit Git's Zeile unter dem Schritt.
    */
   async function removeIncomplete(recreate: boolean): Promise<void> {
-    const failed = terminals.newSession
-    const path = failed?.incomplete
-    if (!failed || path === undefined || removingIncomplete || dialogs.busy()) return
+    const failed = incompleteStart()
+    if (!failed) return
     removingIncomplete = true
-    const removed = await removeWorktreeAt(path)
+    const removed = await removeWorktreeAt(failed.incomplete)
     removingIncomplete = false
     if (terminals.newSession?.requestId !== failed.requestId) return
-    if (removed?.ok) {
-      if (recreate) return startNewSessionNow(failed.request, failed.ticket)
-      terminals.newSession = undefined
-      return void terminals.back()
-    }
+    if (!removed?.ok) return refusedRemoval(failed, removed)
+    if (recreate) return startNewSessionNow(failed.request, failed.ticket)
+    terminals.newSession = undefined
+    terminals.back()
+  }
+
+  /** Der gescheiterte Start mit halbem Worktree, wenn gerade nichts anderes läuft. */
+  function incompleteStart(): (NewSessionState & { incomplete: string }) | undefined {
+    const failed = terminals.newSession
+    if (failed?.incomplete === undefined || removingIncomplete || dialogs.busy()) return undefined
+    return { ...failed, incomplete: failed.incomplete }
+  }
+
+  /** Git entfernte den halben Worktree nicht: der Grund, dazu Git's Zeile vom Entfernen statt der vom Anlegen. */
+  function refusedRemoval(
+    failed: NewSessionState,
+    removed: { reason: RemoveWorktreeReason; gitMessage?: string } | undefined
+  ) {
     const reason = m().sidebar.worktreeList.removeWorktreeDialog.failed[removed?.reason ?? 'git']
-    // Git's Zeile vom Anlegen gilt nicht mehr, nur die vom Entfernen.
     const { gitMessage: _added, ...build } = failed.build
     terminals.newSession = {
       ...failed,

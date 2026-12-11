@@ -49,7 +49,7 @@ export interface WorktreeBusyQuestion {
 }
 
 /** Warum Git etwas nicht entfernte, mit seiner ersten Zeile, wenn es eine gab (worktree-management/17). */
-export interface GitRefusal<Reason extends string> {
+interface GitRefusal<Reason extends string> {
   reason: Reason
   gitMessage?: string | undefined
 }
