@@ -11,7 +11,7 @@ import { cleanUpOffer } from '../../../shared/git/worktree-cleanup'
 import { heldAtAll, worktreeHolds, type WorktreeHolds } from '../../../shared/git/worktree-holds'
 import { removeOffer } from '../../../shared/git/worktree-remove'
 import type { WorktreeView } from '../../../shared/git/worktrees'
-import type { MenuEntry } from '../../../shared/commands'
+import type { MenuEntry, WorktreeMenuCommandId, WorktreeMenuState } from '../../../shared/commands'
 import type { Session } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
 
@@ -45,19 +45,71 @@ export function withHeld(label: string, held: string): string {
 }
 
 /**
- * Die Einträge des Menüs ⋯ mit dem Wort, warum „Aufräumen“ oder „Worktree
- * entfernen …“ gesperrt ist: „Aufräumen · 1 Session läuft“ (Q38). Nie stumm
- * gesperrt, und kein Tooltip.
+ * Was den Eintrag `id` sperrt, als Wort; leer, wenn er nicht gesperrt ist. Die
+ * eine Regel „gesperrt → Name mit Wort“ für Menü ⋯, Reiter und Kopf der Ansicht.
+ */
+export function heldOf(id: string, offers: WorktreeOffers): string {
+  if (id === 'worktree-clean-up') return offers.cleanUp === 'blocked' ? offers.held : ''
+  if (id === 'worktree-remove') return offers.remove === 'blocked' ? offers.held : ''
+  if (id === 'worktree-prepare') return offers.prepare === 'blocked' ? offers.prepareHeld : ''
+  return ''
+}
+
+/**
+ * Die Einträge des Menüs ⋯ mit dem Wort, warum „Aufräumen“, „Worktree
+ * entfernen …“ oder „Vorbereiten“ gesperrt ist: „Aufräumen · 1 Session läuft“
+ * (Q38). Nie stumm gesperrt, und kein Tooltip.
  */
 export function heldLabels<Id extends string>(entries: MenuEntry<Id>[], offers: WorktreeOffers): MenuEntry<Id>[] {
-  const blocked = (id: string) =>
-    (id === 'worktree-clean-up' && offers.cleanUp === 'blocked') ||
-    (id === 'worktree-remove' && offers.remove === 'blocked')
   return entries.map((entry) => {
-    if (blocked(entry.id)) return { ...entry, label: withHeld(entry.label, offers.held) }
-    if (entry.id === 'worktree-prepare' && offers.prepare === 'blocked')
-      return { ...entry, label: withHeld(entry.label, offers.prepareHeld) }
-    return entry
+    const held = heldOf(entry.id, offers)
+    return held ? { ...entry, label: withHeld(entry.label, held) } : entry
+  })
+}
+
+/** Was das Menü ⋯ und der Kopf der Ansicht über einen Worktree wissen, aus seinen Angeboten. */
+export function worktreeMenuState(
+  worktree: Pick<WorktreeView, 'state' | 'lockedByOther'>,
+  offers: WorktreeOffers,
+  features: WorktreeMenuState['offers'],
+  host: WorktreeMenuState['host']
+): WorktreeMenuState {
+  const missing = worktree.state?.kind === 'missing'
+  return {
+    host,
+    missing,
+    merged: worktree.state?.kind === 'merged',
+    cleanable: offers.cleanUp === 'offered',
+    mergedElsewhere: offers.cleanUp === 'elsewhere',
+    removable: missing && !worktree.lockedByOther,
+    folderRemovable: offers.remove === 'offered',
+    removeHeld: offers.remove === 'blocked',
+    unprepared: offers.prepare !== 'none',
+    preparable: offers.prepare === 'offered',
+    offers: features
+  }
+}
+
+/** Was der Kopf der Ansicht aus dem Menü ⋯ als Knopf zeigt; Öffnen und Zusammenführen stehen dort fest. */
+const HEADER_ACTIONS: ReadonlySet<string> = new Set<WorktreeMenuCommandId>([
+  'worktree-prepare',
+  'worktree-clean-up',
+  'worktree-remove',
+  'worktree-remove-entry'
+])
+
+/**
+ * Die Knöpfe im Kopf der Ansicht eines Worktrees: dieselben Einträge wie im
+ * Menü ⋯ (dieselbe Sichtbarkeit, dieselben Namen mit Wort), nur ruhiger: Ein
+ * gesperrter Eintrag steht nur da, wenn ein Wort sagt, warum, und ein
+ * gesperrtes „Worktree entfernen …“ nur, wo es „Aufräumen“ ersetzt (Q39).
+ */
+export function headerActions<Id extends string>(entries: MenuEntry<Id>[], offers: WorktreeOffers): MenuEntry<Id>[] {
+  return entries.filter(({ id, enabled }) => {
+    if (!HEADER_ACTIONS.has(id)) return false
+    if (enabled) return true
+    if (id === 'worktree-remove' && offers.cleanUp !== 'elsewhere') return false
+    return heldOf(id, offers) !== ''
   })
 }
 

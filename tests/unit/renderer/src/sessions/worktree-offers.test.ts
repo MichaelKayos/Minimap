@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { menuEntries, worktreeMenuCommands } from '@src/shared/commands'
 import { messagesFor } from '@src/shared/i18n'
-import { heldLabels, heldWord, withHeld, worktreeOffers } from '@src/renderer/src/sessions/worktree-offers'
+import {
+  headerActions,
+  heldLabels,
+  heldOf,
+  heldWord,
+  withHeld,
+  worktreeMenuState,
+  worktreeOffers
+} from '@src/renderer/src/sessions/worktree-offers'
 import type { WorktreeState } from '@src/shared/git/worktrees'
 import { sids } from '@tests/fakes/session-id'
 import { session } from '../../../builders'
@@ -84,7 +92,7 @@ describe('Menü ⋯: gesperrte Einträge sagen, warum (Q38)', () => {
   })
 
   it('„Worktree entfernen … · 1 Terminal offen“, wenn es „Aufräumen“ neben der Basis ersetzt', () => {
-    const elsewhere = { ...state, mergedElsewhere: true }
+    const elsewhere = { ...state, mergedElsewhere: true, removeHeld: true }
     const entries = menuEntries(worktreeMenuCommands, messagesFor('de'), elsewhere, 'win32')
     const labels = heldLabels(entries, worktreeOffers(merged('feature-x'), [], 1)).map(({ label }) => label)
     expect(labels).toContain('Worktree entfernen … · 1 Terminal offen')
@@ -130,5 +138,57 @@ describe('„Vorbereiten“ anbieten (worktree-management/20)', () => {
       label: 'Vorbereiten · 1 Session läuft',
       enabled: false
     })
+  })
+})
+
+describe('Eine Regel für Menü ⋯, Reiter und Kopf der Ansicht (worktree-management/18, 20)', () => {
+  const de = messagesFor('de')
+  const features = { shell: true, merge: true, cleanUp: true, removeEntry: true }
+  /** Die Einträge, wie Menü ⋯ und Kopf sie aus Worktree und Angeboten bauen. */
+  const entriesOf = (
+    worktree: ReturnType<typeof view> & { unprepared?: true },
+    running = [] as (typeof free)[],
+    shells = 0
+  ) => {
+    const offers = worktreeOffers(worktree, running, shells)
+    const state = worktreeMenuState(worktree, offers, features, 'win32')
+    return { offers, entries: heldLabels(menuEntries(worktreeMenuCommands, de, state, 'win32'), offers) }
+  }
+  const labels = (entries: { label: string }[]) => entries.map(({ label }) => label)
+
+  it('heldOf: das Wort, warum ein Eintrag gesperrt ist, sonst leer', () => {
+    const offers = worktreeOffers(merged(), [working], 0)
+    expect(heldOf('worktree-clean-up', offers)).toBe('1 Session läuft')
+    expect(heldOf('worktree-remove', offers)).toBe('')
+    expect(heldOf('worktree-copy-path', offers)).toBe('')
+  })
+
+  it('„Worktree entfernen …“ steht im Menü nie stumm gesperrt: bei offenen Änderungen gar nicht', () => {
+    const { entries } = entriesOf(view({ kind: 'dirty' }))
+    expect(entries.map(({ id }) => id)).not.toContain('worktree-remove')
+    const clean = entriesOf(view({ kind: 'clean' }))
+    expect(clean.entries.find(({ id }) => id === 'worktree-remove')).toMatchObject({ enabled: true })
+    const held = entriesOf(view({ kind: 'clean' }), [working])
+    expect(held.entries.find(({ id }) => id === 'worktree-remove')).toMatchObject({
+      label: 'Worktree entfernen … · 1 Session läuft',
+      enabled: false
+    })
+  })
+
+  it('der Kopf zeigt dieselben Einträge, ruhiger: nichts stumm Gesperrtes, gesperrtes Entfernen nur statt „Aufräumen“', () => {
+    const heads = (worktree: Parameters<typeof entriesOf>[0], running = [] as (typeof free)[], shells = 0) => {
+      const { entries, offers } = entriesOf(worktree, running, shells)
+      return labels(headerActions(entries, offers))
+    }
+    expect(heads(view({ kind: 'clean' }))).toEqual(['Worktree entfernen …'])
+    expect(heads(view({ kind: 'clean' }), [working])).toEqual([])
+    expect(heads(merged(), [working])).toEqual(['Aufräumen · 1 Session läuft'])
+    expect(heads(merged('feature-x'), [], 1)).toEqual(['Worktree entfernen … · 1 Terminal offen'])
+    // Eine freie Session hält nur „Vorbereiten“ (`heldAtAll`), nicht das Entfernen.
+    expect(heads({ ...view({ kind: 'clean' }), unprepared: true }, [free])).toEqual([
+      'Vorbereiten · 1 Session läuft',
+      'Worktree entfernen …'
+    ])
+    expect(heads(view({ kind: 'missing' }))).toEqual(['Eintrag entfernen …'])
   })
 })

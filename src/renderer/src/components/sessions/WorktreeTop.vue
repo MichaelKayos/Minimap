@@ -21,7 +21,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
 import { ticketDone } from '../../../../shared/git/worktree-preselect'
-import { withHeld } from '../../sessions/worktree-offers'
+import { menuEntries, worktreeMenuCommands, type WorktreeMenuCommandId } from '../../../../shared/commands'
+import { headerActions, heldLabels, worktreeMenuState } from '../../sessions/worktree-offers'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
@@ -58,28 +59,32 @@ const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : 
 /** Ein fehlender oder schon zusammengeführter Worktree hat nichts zusammenzuführen. */
 const showMerge = computed(() => props.path !== null && !missing.value && worktree.value?.state?.kind !== 'merged')
 /**
- * „Aufräumen“ und „Worktree entfernen …“ (worktree-management/11, 17, 18): angeboten,
- * gesperrt mit dem Wort, warum („Aufräumen · 1 Session läuft“), oder gar nicht;
- * neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (Q39).
+ * „Vorbereiten“, „Aufräumen“, „Worktree entfernen …“ und „Eintrag entfernen …“
+ * (worktree-management/11, 17, 18, 20, 24): dieselben Einträge wie im Menü ⋯,
+ * mit dem Wort, warum einer gesperrt ist; ruhiger als dort (`headerActions`).
  */
-const offers = computed(() => (worktree.value ? offersOf(worktree.value) : undefined))
-const cleanUpShown = computed(
-  () => store.offers.cleanUp && (offers.value?.cleanUp === 'offered' || offers.value?.cleanUp === 'blocked')
-)
-/** Gesperrt steht „Worktree entfernen …“ im Kopf nur, wo es „Aufräumen“ ersetzt; sonst bleibt der Kopf ruhig. */
-const removeShown = computed(
-  () =>
-    offers.value?.remove === 'offered' || (offers.value?.remove === 'blocked' && offers.value.cleanUp === 'elsewhere')
-)
-const label = (text: string, offer: string | undefined): string =>
-  offer === 'blocked' ? withHeld(text, offers.value?.held ?? '') : text
+const actionsOf = computed(() => {
+  const known = worktree.value
+  if (!known || props.path === null) return []
+  const offers = offersOf(known)
+  const state = worktreeMenuState(known, offers, store.offers, api.host.id)
+  return headerActions(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), offers)
+})
 /** Ticket erledigt, Commits nicht zusammengeführt (Q17): „Zusammenführen …“ ist der nächste Schritt. */
 const mergeNext = computed(
   () => worktree.value?.state?.kind === 'ahead' && ticketDone(worktree.value.owner, workflow.tickets)
 )
-/** „Eintrag entfernen …“ wie im Menü ⋯ (Q30): nur bei „fehlt“ ohne fremde Sperre. */
-const offerRemoveEntry = computed(() => missing.value && !worktree.value?.lockedByOther && store.offers.removeEntry)
 const folder = computed(() => props.path ?? props.environmentPath)
+
+/** Was ein Knopf aus `actionsOf` tut, wie im Menü ⋯ (WorktreeList.vue). */
+function run(id: WorktreeMenuCommandId): void {
+  const path = props.path
+  if (path === null) return
+  if (id === 'worktree-prepare') void preparation.open(path)
+  else if (id === 'worktree-clean-up') store.cleanUp(path)
+  else if (id === 'worktree-remove') store.removeWorktree(path)
+  else if (id === 'worktree-remove-entry') store.removeEntry(path)
+}
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -122,34 +127,14 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
           {{ t.sidebar.worktreeList.menu.openTerminal }}
         </button>
         <button
-          v-if="offers && offers.prepare !== 'none' && path !== null"
+          v-for="action in actionsOf"
+          :key="action.id"
           type="button"
           class="button"
-          :disabled="offers.prepare !== 'offered'"
-          @click="preparation.open(path)"
+          :disabled="!action.enabled"
+          @click="run(action.id)"
         >
-          {{ withHeld(t.sidebar.worktreeList.menu.prepare, offers.prepare === 'blocked' ? offers.prepareHeld : '') }}
-        </button>
-        <button
-          v-if="cleanUpShown && path !== null"
-          type="button"
-          class="button"
-          :disabled="offers?.cleanUp !== 'offered'"
-          @click="store.cleanUp(path)"
-        >
-          {{ label(t.sidebar.worktreeList.cleanUp, offers?.cleanUp) }}
-        </button>
-        <button
-          v-if="removeShown && path !== null"
-          type="button"
-          class="button"
-          :disabled="offers?.remove !== 'offered'"
-          @click="store.removeWorktree(path)"
-        >
-          {{ label(t.sidebar.worktreeList.menu.removeWorktree, offers?.remove) }}
-        </button>
-        <button v-if="offerRemoveEntry && path !== null" type="button" class="button" @click="store.removeEntry(path)">
-          {{ t.sidebar.worktreeList.menu.removeEntry }}
+          {{ action.label }}
         </button>
       </div>
     </div>

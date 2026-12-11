@@ -30,6 +30,8 @@ export interface WorktreeMenuState {
   removable: boolean
   /** „Sauber“ oder „n Commits voraus“ ohne laufende Session: „Worktree entfernen …“ (worktree-management/17, `removeOffered`). */
   folderRemovable?: boolean
+  /** Ginge, aber eine Session oder ein Terminal hält ihn: „Worktree entfernen …“ steht gesperrt, mit dem Wort dahinter. */
+  removeHeld?: boolean
   /** „nicht vorbereitet“ (worktree-management/20): „Vorbereiten“ steht da. */
   unprepared?: boolean
   /** Und nichts hält ihn, auch keine freie Session: „Vorbereiten“ geht (`prepare` in der Oberfläche). */
@@ -71,7 +73,8 @@ export const worktreeMenuCommands = {
   },
   'worktree-remove': {
     title: (m) => m.sidebar.worktreeList.menu.removeWorktree,
-    visible: (s) => present(s) && (!s.merged || s.mergedElsewhere === true),
+    // Nie stumm gesperrt: bei offenen Änderungen, ohne Branch oder ohne lesbaren Zustand gar nicht.
+    visible: (s) => present(s) && (s.folderRemovable === true || s.removeHeld === true),
     enabled: (s) => s.folderRemovable === true,
     section: 'merge',
     danger: true

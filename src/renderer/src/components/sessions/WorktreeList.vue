@@ -9,7 +9,7 @@
  * ebenso Rechtsklick (Q30).
  */
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { menuEntries, worktreeMenuCommands, type WorktreeMenuState } from '../../../../shared/commands'
+import { menuEntries, worktreeMenuCommands } from '../../../../shared/commands'
 import { worktreeName, type WorktreeView } from '../../../../shared/git/worktrees'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
@@ -18,7 +18,7 @@ import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { ticketDone } from '../../../../shared/git/worktree-preselect'
 import { sessionsIn, worktreeSections } from '../../sessions/worktree-list'
 import { useWorktreeOffers } from '../../composables/use-worktree-offers'
-import { heldLabels } from '../../sessions/worktree-offers'
+import { heldLabels, heldOf, worktreeMenuState } from '../../sessions/worktree-offers'
 import { nextEntryIndex } from '../../start/start-page'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
@@ -186,18 +186,7 @@ const menuItems = computed<MenuItem[]>(() => {
   const { path } = worktree
   // Gesperrt mit dem Wort, warum; neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (worktree-management/18).
   const offers = offersOf(worktree)
-  const state: WorktreeMenuState = {
-    host: api.host.id,
-    missing: worktree.state?.kind === 'missing',
-    merged: worktree.state?.kind === 'merged',
-    cleanable: offers.cleanUp === 'offered',
-    mergedElsewhere: offers.cleanUp === 'elsewhere',
-    removable: worktree.state?.kind === 'missing' && !worktree.lockedByOther,
-    folderRemovable: offers.remove === 'offered',
-    unprepared: offers.prepare !== 'none',
-    preparable: offers.prepare === 'offered',
-    offers: store.offers
-  }
+  const state = worktreeMenuState(worktree, offers, store.offers, api.host.id)
   return toMenuItems(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), {
     'worktree-open-folder': () => void store.openFolder(path),
     'worktree-open-terminal': () => store.openShell(path),
@@ -213,10 +202,7 @@ const menuItems = computed<MenuItem[]>(() => {
 const offerCleanUp = (worktree: WorktreeView): boolean =>
   store.offers.cleanUp && offersOf(worktree).cleanUp === 'offered'
 /** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
-const cleanUpHeld = (worktree: WorktreeView): string => {
-  const offers = offersOf(worktree)
-  return offers.cleanUp === 'blocked' ? offers.held : ''
-}
+const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', offersOf(worktree))
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
