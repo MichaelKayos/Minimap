@@ -15,7 +15,8 @@
  * Terminal (DA, DSR, Farben) fallen weg: Das frische xterm.js beantwortete sie
  * sonst in die Shell (`escape-sequences.ts`).
  */
-import { lastTitle, withoutQueries } from './escape-sequences'
+import { terminalStreamBoundary } from '../../shared/terminal/stream-boundary'
+import { trackShellTitle, withoutQueries } from './escape-sequences'
 
 export const SHELL_REPLAY = {
   /** Rund 1 MiB: Ein Zeichen in JavaScript sind 2 Byte (UTF-16). */
@@ -31,7 +32,7 @@ export interface ShellReplay {
   push(data: string): void
   /** Die Zahl der Zeilen des Bildschirms: Der Puffer hält sie zusätzlich zu `scrollbackLines`. */
   resize(rows: number): void
-  /** Was die neue Seite schreibt: der letzte Titel, dann die Ausgabe ab einem Zeilenanfang, ohne Abfragen an das Terminal. */
+  /** Was die neue Seite schreibt: der letzte Titel, dann die Ausgabe ab einer sicheren Grenze, ohne Terminalabfragen. */
   text(): string
   /** Der letzte Titel (OSC 0 und 2), roh; für die neue Seite, bevor ihr Puffer ankommt (Entscheidung 19). */
   title(): string | undefined
@@ -49,13 +50,16 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
   let chars = 0
   let lines = 0
   let screenRows = rows
-  let title: string | undefined
+  const titles = trackShellTitle()
+  const front = terminalStreamBoundary()
 
   const maxLines = (): number => limits.scrollbackLines + screenRows
 
-  /** Nimmt vorn `count` Zeichen des ersten Stücks weg. */
+  /** Nimmt mindestens `count` Zeichen des ersten Stücks weg, bis zur nächsten sicheren Grenze. */
   function dropFront(count: number): void {
     const first = chunks[0]!
+    for (let at = 0; at < count; at++) front.read(first.charCodeAt(at))
+    while (count < first.length && !front.atBoundary()) front.read(first.charCodeAt(count++))
     const gone = first.slice(0, count)
     chars -= gone.length
     const goneLines = countLines(gone)
@@ -69,11 +73,7 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
     }
   }
 
-  /** Bis beides passt, Zeichen und Zeilen; geschnitten wird nach einem Zeilenende. */
-  function trim(): void {
-    while (chunks.length > 1 && (chars - chunks[0]!.length >= limits.maxChars || lines - lineCounts[0]! >= maxLines()))
-      dropFront(chunks[0]!.length)
-    if (chars <= limits.maxChars && lines <= maxLines()) return
+  function trimFirstChunk(): void {
     const first = chunks[0]!
     let cut = Math.max(0, chars - limits.maxChars)
     for (let skip = lines - maxLines(), at = 0; skip > 0; skip--) {
@@ -85,10 +85,19 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
     dropFront(lineEnd === -1 ? cut : lineEnd + 1)
   }
 
+  /** Hält Zeichen- und Zeilengrenzen ein, möglichst ab einem Zeilenanfang. */
+  function trim(): void {
+    while (chunks.length > 1 && (chars - chunks[0]!.length >= limits.maxChars || lines - lineCounts[0]! >= maxLines()))
+      dropFront(chunks[0]!.length)
+    if (chars > limits.maxChars || lines > maxLines()) trimFirstChunk()
+    // Nach einer ganz verdrängten Teilfolge kann die Fortsetzung erst im nächsten Stück eintreffen.
+    while (chunks.length && !front.atBoundary()) dropFront(0)
+  }
+
   return {
     push(data: string): void {
       if (!data) return
-      title = lastTitle(data) ?? title
+      titles.push(data)
       const last = chunks.length - 1
       if (last >= 0 && chunks[last]!.length < JOIN_BELOW_CHARS) {
         chunks[last] += data
@@ -106,9 +115,10 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
       trim()
     },
     text(): string {
+      const title = titles.latest()
       const named = title === undefined ? '' : `\x1b]0;${title}\x07`
       return named + withoutQueries(chunks.join(''))
     },
-    title: () => title
+    title: titles.latest
   } satisfies ShellReplay
 }
