@@ -436,12 +436,12 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   ): Promise<void> {
     const choice = choiceFor(subject, preferNew)
     if (choice === NEW_WORKTREE) {
-      const rest = async () => ({ ...(await api.newSession.form()).choices, folder: '', ...session })
+      const rest = async () => ({ ...(await api.newSession.choices()), folder: '', ...session })
       return startInNew(subject, rest, ticket)
     }
     const extra = await requestFor(choice, subject)
     if (!extra) return
-    const { choices } = await api.newSession.form()
+    const choices = await api.newSession.choices()
     await start({ ...choices, folder: '', ...session, ...extra }, ticket, subject)
   }
 

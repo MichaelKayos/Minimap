@@ -39,7 +39,7 @@ let workflow: ReturnType<typeof useWorkflowStateStore>
 let started: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
-  fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
+  fakeApi().newSession.choices.mockResolvedValue({ model: 'opus' } as never)
   setActivePinia(createPinia())
   started = vi.spyOn(useNewSessionStore(), 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
   // Ein neuer Worktree zeigt seinen Aufbau ab dem Klick (worktree-management/21): Der fertige Auftrag landet ebenso in `started`.

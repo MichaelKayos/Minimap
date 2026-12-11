@@ -101,7 +101,7 @@ describe('Schnellstart in einem neuen Worktree zeigt seinen Aufbau ab dem Klick'
     const ticket = '.scratch/board/issues/12-karte.md'
     const answer = held<typeof form>()
     api.newSession.worktreeForm.mockReturnValue(answer.promise)
-    api.newSession.form.mockResolvedValue({ choices: { folder: '/repo', model: 'opus' } } as never)
+    api.newSession.choices.mockResolvedValue({ folder: '/repo', model: 'opus' } as never)
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const started = store.startAt(
       { ticket, feature: 'board' },
