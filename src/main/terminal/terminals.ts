@@ -15,14 +15,9 @@ import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
 import type { ResumeSessionResult, StopSessionResult } from '../../shared/session'
 import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
 import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
-import { outputFlow } from '../../shared/terminal/output-flow'
-import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
 import type { Page } from '../ports/page'
 import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
-import type { ShellCommand } from '../ports/host-platform'
-import { ptyEnvironment } from './terminal-pty'
-import { shellReplay } from './shell-replay'
 import { keptShellsOf, openShellInfo, shellProgramsOf, type ShellProgramOf, type ShellQuery } from './shell-queries'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
@@ -34,12 +29,13 @@ import {
   forgetUnknown,
   lifecyclePerformers,
   openAttachPty,
-  publishShellData,
+  openShellPty,
   trackPty,
   type Performers,
   type PtyParts,
   type Runtime,
   type RuntimeParts,
+  type ShellOpening,
   type Spawn
 } from './terminal-runtime'
 import type { SessionId } from '../../shared/brands'
@@ -461,43 +457,13 @@ export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyPar
       owner: Page,
       shellId: string,
       size: TerminalSize,
-      { command, cwd, connection }: { command: ShellCommand; cwd: string; connection?: string }
+      opening: ShellOpening
     ): { shell: string; folder: string } {
+      const { command, cwd, connection } = opening
       dispatchTerminal(
         { type: 'shell-open', owner: owner.id, shellId, size, ...(connection !== undefined && { connection }) },
-        (effect) => {
-          const pty = ptyParts.pty.spawn({
-            file: command.file,
-            args: command.args,
-            cwd,
-            env: ptyEnvironment(command.env),
-            cols: effect.size.cols,
-            rows: effect.size.rows,
-            tree: 'session'
-          })
-          const flow = outputFlow(pty)
-          const replay = shellReplay(effect.size.rows)
-          const send = (data: string): void => {
-            replay.push(data)
-            publishShellData(runtimes.get(effect.pty), 'live', data)
-          }
-          return trackPty(
-            effect.pty,
-            {
-              pty,
-              owner,
-              connection,
-              log: ptyParts.log,
-              filter: startFilter(null, send),
-              cursor: { push: send, end() {} },
-              shellId,
-              flow,
-              replay,
-              shellInfo: { shell: command.name, folder: cwd }
-            },
-            dispatchTerminal
-          )
-        }
+        (effect) =>
+          openShellPty(ptyParts, { owner, shellId, opening }, effect, () => runtimes.get(effect.pty), dispatchTerminal)
       )
       endWithWindow(owner)
       // Eine schon offene behält, womit und wo sie startete.
