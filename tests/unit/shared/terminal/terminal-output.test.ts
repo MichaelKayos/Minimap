@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  EAGER_SENDS,
   HELD_LIMIT,
   outputBatcher,
+  SMALL_OUTPUT_CHARS,
   startFilter,
   steadyCursor,
   type BatchTimers
@@ -38,6 +40,22 @@ type Step = { push: string } | { advance: number } | { end: true }
 
 const HIGH = '\ud83d'
 const LOW = '\ude00'
+/** Mehr, als sofort geht: Das wartet auf den Takt. */
+const BULK = 'x'.repeat(SMALL_OUTPUT_CHARS + 1)
+const BULK2 = 'y'.repeat(SMALL_OUTPUT_CHARS + 1)
+
+/** Führt die Schritte gegen einen Bündler aus; Takt `milliseconds`. */
+function run(steps: Step[], milliseconds = 5) {
+  const clock = manualTimers()
+  const out: string[] = []
+  const batcher = outputBatcher((data) => out.push(data), milliseconds, clock.timers)
+  for (const step of steps) {
+    if ('push' in step) batcher.push(step.push)
+    else if ('advance' in step) clock.advance(step.advance)
+    else batcher.end()
+  }
+  return { out, clock }
+}
 
 describe('Bündeln der Terminal-Ausgabe', () => {
   it.each<{ name: string; steps: Step[]; sent: string[] }>([
@@ -47,14 +65,14 @@ describe('Bündeln der Terminal-Ausgabe', () => {
       sent: ['a']
     },
     {
-      name: 'was danach kommt, nach 5 ms als ein Bündel, in der Reihenfolge',
-      steps: [{ push: 'a' }, { push: 'b' }, { advance: 4 }, { push: 'c' }, { advance: 1 }],
-      sent: ['a', 'bc']
+      name: 'viel Ausgabe danach, nach 5 ms als ein Bündel, in der Reihenfolge',
+      steps: [{ push: 'a' }, { push: BULK }, { advance: 4 }, { push: 'c' }, { advance: 1 }],
+      sent: ['a', `${BULK}c`]
     },
     {
-      name: 'solange Ausgabe kommt, alle 5 ms ein Bündel',
-      steps: [{ push: 'a' }, { push: 'b' }, { advance: 5 }, { push: 'c' }, { advance: 5 }, { push: 'd' }],
-      sent: ['a', 'b', 'c']
+      name: 'solange viel Ausgabe kommt, alle 5 ms ein Bündel',
+      steps: [{ push: 'a' }, { push: BULK }, { advance: 5 }, { push: BULK2 }, { advance: 5 }, { push: BULK }],
+      sent: ['a', BULK, BULK2]
     },
     {
       name: 'nach einer Pause wieder sofort',
@@ -63,17 +81,17 @@ describe('Bündeln der Terminal-Ausgabe', () => {
     },
     {
       name: 'der letzte Block geht vor dem Ende, ohne zu warten',
-      steps: [{ push: 'a' }, { push: 'Tschüss' }, { end: true }, { advance: 10 }],
-      sent: ['a', 'Tschüss']
+      steps: [{ push: 'a' }, { push: BULK }, { push: 'Tschüss' }, { end: true }, { advance: 10 }],
+      sent: ['a', `${BULK}Tschüss`]
     },
     {
       name: 'eine Zeichenhälfte am Ende des Bündels wartet auf das nächste Stück',
-      steps: [{ push: 'a' }, { push: `b${HIGH}` }, { advance: 5 }, { push: `${LOW}c` }, { advance: 5 }],
-      sent: ['a', 'b', `${HIGH}${LOW}c`]
+      steps: [{ push: 'a' }, { push: `${BULK}${HIGH}` }, { advance: 5 }, { push: `${LOW}c` }, { advance: 5 }],
+      sent: ['a', BULK, `${HIGH}${LOW}c`]
     },
     {
       name: 'auch im ersten Stück: die Hälfte geht mit dem nächsten',
-      steps: [{ push: `x${HIGH}` }, { push: LOW }, { advance: 5 }],
+      steps: [{ push: `x${HIGH}` }, { push: LOW }],
       sent: ['x', `${HIGH}${LOW}`]
     },
     {
@@ -87,15 +105,7 @@ describe('Bündeln der Terminal-Ausgabe', () => {
       sent: ['a', HIGH]
     }
   ])('$name', ({ steps, sent }) => {
-    const clock = manualTimers()
-    const out: string[] = []
-    const batcher = outputBatcher((data) => out.push(data), 5, clock.timers)
-    for (const step of steps) {
-      if ('push' in step) batcher.push(step.push)
-      else if ('advance' in step) clock.advance(step.advance)
-      else batcher.end()
-    }
-    expect(out).toEqual(sent)
+    expect(run(steps).out).toEqual(sent)
   })
 
   it('nach dem Ende wartet kein Timer mehr', () => {
@@ -105,6 +115,89 @@ describe('Bündeln der Terminal-Ausgabe', () => {
     batcher.push('b')
     batcher.end()
     expect(clock.pending()).toBe(0)
+  })
+})
+
+/** Das Echo eines Tastendrucks in PowerShell (PSReadLine), wie gemessen: sieben Stücke in rund 5 ms, das Zeichen im dritten. */
+const ECHO = ['\x1b[?25l', '\x1b[93m', 'q', '\x1b[0m', '\x1b[1;5H', '\x1b[?12l', '\x1b[?25h']
+
+describe('Kleine Ausgabe geht sofort (terminal/62)', () => {
+  /**
+   * Das Echo, wie es ans Fenster geht: Die Steuerfolgen vor dem Zeichen warten auf
+   * es. So ist das Zeichen in der ersten Sendung nach der Taste; nur die verarbeitet
+   * xterm.js sofort, jede weitere erst nach einem `setTimeout`.
+   */
+  const SENT_ECHO = [ECHO.slice(0, 3).join(''), ...ECHO.slice(3)]
+
+  it('das Echo eines Tastendrucks wartet nicht auf den Takt, auch bei 16 ms wie unter Windows', () => {
+    const { out } = run(
+      ECHO.map((push) => ({ push })),
+      16
+    )
+    expect(out).toEqual(SENT_ECHO)
+  })
+
+  it('auch der nächste Tastendruck 30 ms später geht sofort', () => {
+    const keystroke: Step[] = ECHO.map((push) => ({ push }))
+    const { out } = run([...keystroke, { advance: 30 }, ...keystroke], 16)
+    expect(out).toEqual([...SENT_ECHO, ...SENT_ECHO])
+  })
+
+  it('Verbergen der Schreibmarke und Farben allein warten auf den Text, längstens bis zum Takt', () => {
+    const { out, clock } = run([{ push: '\x1b[?25l' }, { push: '\x1b[0;93m' }], 16)
+    expect(out).toEqual([])
+    clock.advance(16)
+    expect(out).toEqual(['\x1b[?25l\x1b[0;93m'])
+  })
+
+  it.each<{ name: string; chunks: string[]; sent: string[] }>([
+    { name: 'Pfeil nach links', chunks: ['\x1b[D'], sent: ['\x1b[D'] },
+    { name: 'Rückschritt', chunks: ['\b'], sent: ['\b'] },
+    { name: 'Zeilenende', chunks: ['\r\n'], sent: ['\r\n'] },
+    { name: 'Titel', chunks: ['\x1b]0;Titel\x07'], sent: ['\x1b]0;Titel\x07'] },
+    {
+      name: 'Schreibmarke bewegen, verborgen',
+      chunks: ['\x1b[?25l', '\x1b[1;5H', '\x1b[?25h'],
+      sent: ['\x1b[?25l\x1b[1;5H', '\x1b[?25h']
+    }
+  ])('ohne Text, der nichts zeigt, geht sofort: $name', ({ chunks, sent }) => {
+    expect(
+      run(
+        chunks.map((push) => ({ push })),
+        16
+      ).out
+    ).toEqual(sent)
+  })
+
+  it('ein kleines Stück überholt keine wartende Ausgabe', () => {
+    expect(run([{ push: 'a' }, { push: BULK }, { push: 'b' }, { advance: 5 }]).out).toEqual(['a', `${BULK}b`])
+  })
+
+  it('viele kleine Stücke ohne Pause: nach EAGER_SENDS sofortigen Sendungen wieder gebündelt', () => {
+    const steps: Step[] = Array.from({ length: 100 }, (_, index) => ({ push: `${index},` }))
+    const { out, clock } = run(steps)
+    expect(out).toHaveLength(1 + EAGER_SENDS)
+    clock.advance(5)
+    expect(out).toHaveLength(2 + EAGER_SENDS)
+    expect(out.join('')).toBe(steps.map((step) => ('push' in step ? step.push : '')).join(''))
+  })
+
+  it('ein steter Strom kleiner Stücke bleibt gebündelt, solange er nicht pausiert', () => {
+    const steps: Step[] = []
+    for (let index = 0; index < 1000; index++) steps.push({ push: 'y'.repeat(99) + '\n' }, { advance: 1 })
+    const { out } = run(steps)
+    // Ohne sofortige Sendungen: eine je Takt, 200 bei 1000 ms; dazu höchstens EAGER_SENDS.
+    expect(out.length).toBeLessThanOrEqual(201 + EAGER_SENDS)
+  })
+
+  it('nach einem ruhigen Takt sind wieder alle sofortigen Sendungen frei', () => {
+    const steps: Step[] = Array.from({ length: 40 }, () => ({ push: 'z' }))
+    const { out } = run([...steps, { advance: 5 }, { advance: 5 }, { advance: 5 }, ...steps, { advance: 5 }])
+    expect(out).toHaveLength(2 * (2 + EAGER_SENDS))
+  })
+
+  it('eine Zeichenhälfte zählt nicht als Sendung und bleibt ganz', () => {
+    expect(run([{ push: 'a' }, { push: HIGH }, { push: LOW }]).out).toEqual(['a', `${HIGH}${LOW}`])
   })
 })
 

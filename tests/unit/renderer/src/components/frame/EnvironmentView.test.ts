@@ -395,6 +395,23 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(main.activeTerminal).toBe(finished.id)
     expect(main.arrangement).toBe(workspace)
   })
+
+  it('merkt die Tabelle und behält die Kacheln beim Umschalten', async () => {
+    const { wrapper, api } = await view()
+    useSettingsStore().follow()
+    const card = wrapper.findAll<HTMLElement>('.raster .open-session')[0]!.element
+    await wrapper.get('.view-switch button:last-child').trigger('click')
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sessionsLayout', value: 'table' })
+    expect(wrapper.get('.sessions-table tbody tr:first-child th').text()).toContain('Review')
+    expect(wrapper.findAll('.raster .open-session')[0]!.element).toBe(card)
+    await wrapper.get('.view-switch button:first-child').trigger('click')
+    expect(wrapper.find('.sessions-table').exists()).toBe(false)
+    expect(wrapper.findAll('.raster .open-session')[0]!.element).toBe(card)
+    card.focus()
+    api.emit('settings.changed', { key: 'sessionsLayout', value: 'table' })
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('.view-switch button:last-child').element)
+  })
 })
 
 describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', () => {

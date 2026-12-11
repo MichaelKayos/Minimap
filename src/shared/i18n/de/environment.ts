@@ -52,6 +52,21 @@ export const environment = {
     claudePending: 'Neue Sessions gehen, sobald Claude Code geprüft ist.'
   },
   view: {
+    sessionsLayout: {
+      label: 'Darstellung der Sessions',
+      cards: 'Karten',
+      table: 'Tabelle',
+      allSessions: 'Alle Sessions',
+      name: 'Name',
+      status: 'Status',
+      context: 'Kontext',
+      activity: 'Letzte Aktivität',
+      actions: 'Aktionen',
+      noMatches: 'Keine Sessions mit diesem Status.',
+      unknown: 'Unbekannt',
+      sessionActions: (name: string) => `Aktionen für ${name}`,
+      terminalAction: (action: string, name: string) => `${action}: ${name}`
+    },
     startPage: 'Startseite',
     explorer: 'Explorer',
     switchFolder: 'Ordner wechseln',
@@ -171,15 +186,17 @@ export const environment = {
     empty: 'Keine aktiven Sessions in diesem Ordner.'
   },
   picker: {
-    title: 'Session daneben öffnen',
+    title: 'Daneben öffnen',
     cancel: 'Abbrechen',
     close: 'Schließen',
-    /** Alle Sessions sind schon offen oder ihr Ort ist unbekannt: nichts zu wählen. */
-    noneAvailable: 'Keine andere Session zum Öffnen.',
+    noneAvailable: 'Keine Session und kein Terminal zum Öffnen verfügbar.',
+    create: 'Neu erstellen',
+    chooseItem: 'Session oder Terminal auswählen.',
+    selected: (title: string) => `Ausgewählt: ${title}`,
     alreadyOpen: 'schon offen',
     locationUnknown: 'Ort noch unbekannt',
     withReason: (title: string, reason: string) => `${title} (${reason})`,
-    none: 'Keine Session verfügbar.',
+    none: 'Keine Sessions oder Terminals vorhanden.',
     openLeft: 'Links öffnen',
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
@@ -190,13 +207,12 @@ export const environment = {
     right: 'Rechts',
     top: 'Oben',
     bottom: 'Unten',
-    /** „Session wählen“ im leeren Feld (app-rahmen/38). */
-    intoTitle: 'Session für das leere Feld',
+    intoTitle: 'In leerem Feld öffnen',
     openInto: 'In diesem Feld öffnen'
   },
   split: {
     beside: 'Daneben',
-    openBeside: 'Eine Session daneben öffnen',
+    openBeside: 'Session oder Terminal daneben öffnen',
     divider: 'Teiler zwischen den Feldern',
     /** Über der Randzone eines Feldes: wo das neue Feld entsteht. */
     zone: { left: 'Links öffnen', right: 'Rechts öffnen', top: 'Oben öffnen', bottom: 'Unten öffnen' },
@@ -213,7 +229,7 @@ export const environment = {
     empty: 'Leeres Feld',
     emptyFacts: 'Session oder Datei wählen',
     emptyQuestion: 'Was soll hier stehen?',
-    chooseSession: 'Session wählen',
+    chooseSession: 'Session oder Terminal wählen',
     newSession: 'Neue Session',
     chooseFile: 'Datei wählen',
     starting: 'Neue Session startet …',

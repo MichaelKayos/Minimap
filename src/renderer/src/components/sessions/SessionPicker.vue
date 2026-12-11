@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useOverlay } from '../../composables/use-overlay'
 import { useWindowKey } from '../../composables/use-window-key'
-import { startNewDrag, startSessionDrag } from '../../explorer/file-drag'
+import { startNewDrag, startSessionDrag, startShellDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import PickerCard from './PickerCard.vue'
@@ -18,12 +18,14 @@ import {
 } from '../../sessions/session-picker'
 import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useShellsStore, type ShellEntry } from '../../stores/shells'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
+import { shellStateWord } from '../../terminal/shell-facts'
 import type { Edge } from '../../frame/layout'
 
 /**
- * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an die Randzone
+ * Das Popup für Sessions und Terminals. Man zieht einen Eintrag an die Randzone
  * eines Feldes oder an den äußeren Rand des Hauptbereichs, oder wählt eine
  * Session und eine Seite des Feldes, aus dem das Popup kam. Für ein leeres Feld
  * („Session wählen“) kommt die gewählte Session in dieses Feld. Sobald das
@@ -34,19 +36,21 @@ import type { Edge } from '../../frame/layout'
  * dort ein neues Feld mit einer neuen Session bzw. Shell. Die Seite geht auch
  * mit den Pfeiltasten.
  */
-const props = defineProps<{ sessions: Session[] }>()
+const props = defineProps<{ sessions: Session[]; opener?: HTMLElement | undefined }>()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
 const startup = useStartupStore()
 const t = useMessages()
+const words = computed(() => t.value.environment.picker)
 const popup = useTemplateRef('popup')
 const choice = ref<PickerChoice>()
-let opener: HTMLElement | undefined
+let restoreTarget: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
 const openHere = computed(() =>
-  openHereIds(mainView.panes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
+  openHereIds(mainView.retainedPanes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
 )
 /** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
 const into = computed(() => drag.pickerFor?.mode === 'into')
@@ -62,6 +66,16 @@ const selected = computed(() => {
   const now = choice.value
   return now?.kind === 'session' ? props.sessions.find(({ id }) => id === now.id) : undefined
 })
+const selectedShell = computed(() => (choice.value?.kind === 'shell' ? shells.byId(choice.value.id) : undefined))
+const shellRows = computed(() =>
+  shells.shells.map((shell) => ({
+    shell,
+    title: shells.titleOf(shell.id),
+    status: shellStateWord(shell, t.value.environment.shell),
+    folder: shells.folderOf(shell.id),
+    blocked: !drag.shellAvailable(shell.id)
+  }))
+)
 /** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
 const newCards = computed(() =>
   into.value
@@ -86,15 +100,24 @@ const ordered = computed(() => [
   ...props.sessions.filter(unavailable)
 ])
 const choosable = computed(() => props.sessions.filter((session) => !unavailable(session)))
-/**
- * Für ein leeres Feld: Sessions gibt es, aber keine lässt sich wählen; statt gesperrter Knöpfe sagt das
- * Popup das. Daneben gibt es immer „Neues Terminal“ (terminal/56).
- */
-const nothingToChoose = computed(() => into.value && props.sessions.length > 0 && choosable.value.length === 0)
-/** Für ein leeres Feld ohne Sessions: „Keine Sessions“ (daneben stehen die neuen Karten). */
-const noSessions = computed(() => into.value && !props.sessions.length)
-/** Welche Karte gewählt ist: eine Session oder eine der neuen. */
-const pressed = computed(() => (choice.value?.kind === 'new' ? `new:${choice.value.what}` : selected.value?.id))
+const available = computed(() => [
+  ...choosable.value.map(({ id }): PickerChoice => ({ kind: 'session', id })),
+  ...shellRows.value
+    .filter(({ blocked }) => !blocked)
+    .map(({ shell }): PickerChoice => ({ kind: 'shell', id: shell.id }))
+])
+const noItems = computed(() => into.value && !props.sessions.length && !shellRows.value.length)
+const nothingToChoose = computed(() => into.value && !available.value.length)
+const pressed = computed(() => {
+  const next = choice.value
+  return next && (next.kind === 'new' ? `new:${next.what}` : `${next.kind}:${next.id}`)
+})
+const selectedTitle = computed(() => {
+  if (chosenNew.value) return chosenNew.value.label
+  if (selected.value) return titleOf(selected.value)
+  if (selectedShell.value) return shells.titleOf(selectedShell.value.id)
+  return undefined
+})
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
@@ -108,6 +131,12 @@ function cardTitle(session: Session): string {
 function dragStart(event: DragEvent, session: Session): void {
   if (unavailable(session) || !event.dataTransfer) return event.preventDefault()
   startSessionDrag(event.dataTransfer, session.id)
+  drag.sessionDragStarted()
+}
+
+function dragShellStart(event: DragEvent, shell: ShellEntry): void {
+  if (!drag.shellAvailable(shell.id) || !event.dataTransfer) return event.preventDefault()
+  startShellDrag(event.dataTransfer, shell.id)
   drag.sessionDragStarted()
 }
 
@@ -127,6 +156,10 @@ async function select(session: Session): Promise<void> {
   if (!unavailable(session)) await pick({ kind: 'session', id: session.id })
 }
 
+async function selectShell(shell: ShellEntry): Promise<void> {
+  if (drag.shellAvailable(shell.id)) await pick({ kind: 'shell', id: shell.id })
+}
+
 async function selectNew(card: { what: NewKind; blocked: boolean }): Promise<void> {
   if (!card.blocked) await pick({ kind: 'new', what: card.what })
 }
@@ -134,11 +167,14 @@ async function selectNew(card: { what: NewKind; blocked: boolean }): Promise<voi
 function choose(edge: Edge): void {
   if (cannotChoose.value) return
   if (chosenNew.value) drag.chooseNewAtEdge(edge, chosenNew.value.what)
+  else if (selectedShell.value) drag.chooseShellAtEdge(edge, selectedShell.value.id)
   else if (selected.value) drag.chooseSessionAtEdge(edge, selected.value.id)
 }
 
 function chooseInto(): void {
-  if (selected.value && !unavailable(selected.value)) drag.chooseSessionInto(selected.value.id)
+  if (cannotChoose.value) return
+  if (selectedShell.value) drag.chooseShellInto(selectedShell.value.id)
+  else if (selected.value) drag.chooseSessionInto(selected.value.id)
 }
 
 /** Die Überschrift: für ein leeres Feld „hinein“, sonst „daneben“. */
@@ -154,14 +190,16 @@ const sideChoices = computed(() =>
   }))
 )
 /** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
-const cannotChoose = computed(() =>
-  chosenNew.value ? chosenNew.value.blocked : !selected.value || unavailable(selected.value)
-)
+const cannotChoose = computed(() => {
+  if (chosenNew.value) return chosenNew.value.blocked
+  if (selectedShell.value) return !drag.shellAvailable(selectedShell.value.id)
+  return !selected.value || unavailable(selected.value)
+})
 
 async function dismiss(): Promise<void> {
   drag.closePicker()
   await nextTick()
-  if (!drag.pickerOpen && opener?.isConnected) opener.focus({ preventScroll: true })
+  if (!drag.pickerOpen && restoreTarget?.isConnected) restoreTarget.focus({ preventScroll: true })
 }
 
 /** Was im Popup den Fokus nehmen kann, in der Reihenfolge des Dokuments. */
@@ -201,11 +239,9 @@ function onKeydown(event: KeyboardEvent): void {
 // Die Tasten gehören dem Popup, solange es oben liegt (technik/137).
 useWindowKey(onKeydown, { owner: useOverlay('picker') })
 onMounted(() => {
-  if (document.activeElement instanceof HTMLElement) opener = document.activeElement
-  const [only, ...others] = choosable.value
-  // Für ein leeres Feld kommt nur eine Session in Frage: Sie ist gleich gewählt. Daneben
-  // stehen immer auch „Neue Session“ und „Neues Terminal“ (terminal/56).
-  if (into.value && only && others.length === 0) return void select(only)
+  restoreTarget = props.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
+  const [only, ...others] = available.value
+  if (into.value && only && others.length === 0) return void pick(only)
   popup.value?.focus({ preventScroll: true })
 })
 </script>
@@ -226,7 +262,7 @@ onMounted(() => {
           <AppIcon name="close" />
         </button>
       </header>
-      <div class="grid">
+      <div v-if="newCards.length" class="new-choices" role="group" :aria-label="words.create">
         <PickerCard
           v-for="card in newCards"
           :key="card.what"
@@ -241,37 +277,68 @@ onMounted(() => {
         >
           <span class="title"><AppIcon :name="card.icon" /> {{ card.label }}</span>
         </PickerCard>
-        <PickerCard
-          v-for="session in ordered"
-          :key="session.id"
-          :class="statusClass(session.status)"
-          :data-session="session.id"
-          :disabled="unavailable(session)"
-          :pressed="pressed === session.id"
-          :title="cardTitle(session)"
-          @choose="select(session)"
-          @dragstart="dragStart($event, session)"
-          @dragend="drag.fileDragEnded()"
-        >
-          <span class="title">{{ titleOf(session) }}</span>
-          <span class="facts">
-            <span class="status-word">{{ sessionStatusWord(session.status) }}</span>
-            <!-- Der Grund steht sichtbar auf der Karte, nicht nur im Tooltip (F22). -->
-            <span v-if="openHere.has(session.id)" class="reason">{{ t.environment.picker.alreadyOpen }}</span>
-            <span v-else-if="unavailable(session)" class="reason">{{ t.environment.picker.locationUnknown }}</span>
-            <span v-else>{{ originWord(session) }}</span>
-          </span>
-        </PickerCard>
-        <p v-if="noSessions" class="empty">{{ t.environment.picker.none }}</p>
+      </div>
+      <div v-if="ordered.length || shellRows.length || noItems" class="grid">
+        <section v-if="ordered.length" class="choice-group" aria-labelledby="picker-sessions">
+          <h2 id="picker-sessions">{{ t.sidebar.sessions }}</h2>
+          <div class="choice-list">
+            <PickerCard
+              v-for="session in ordered"
+              :key="session.id"
+              :class="statusClass(session.status)"
+              :data-session="session.id"
+              :disabled="unavailable(session)"
+              :pressed="pressed === `session:${session.id}`"
+              :title="cardTitle(session)"
+              @choose="select(session)"
+              @dragstart="dragStart($event, session)"
+              @dragend="drag.fileDragEnded()"
+            >
+              <span class="title">{{ titleOf(session) }}</span>
+              <span class="facts">
+                <span class="status-word">{{ sessionStatusWord(session.status) }}</span>
+                <span v-if="openHere.has(session.id)" class="reason">{{ words.alreadyOpen }}</span>
+                <span v-else-if="unavailable(session)" class="reason">{{ words.locationUnknown }}</span>
+                <span v-else>{{ originWord(session) }}</span>
+              </span>
+            </PickerCard>
+          </div>
+        </section>
+        <section v-if="shellRows.length" class="choice-group" aria-labelledby="picker-terminals">
+          <h2 id="picker-terminals">{{ t.sidebar.shells.group }}</h2>
+          <div class="choice-list">
+            <PickerCard
+              v-for="{ shell, title, status, folder, blocked } in shellRows"
+              :key="shell.id"
+              :data-shell="shell.id"
+              :disabled="blocked"
+              :pressed="pressed === `shell:${shell.id}`"
+              :title="blocked ? words.withReason(title, words.alreadyOpen) : title"
+              @choose="selectShell(shell)"
+              @dragstart="dragShellStart($event, shell)"
+              @dragend="drag.fileDragEnded()"
+            >
+              <span class="title">{{ title }}</span>
+              <span class="facts">
+                <span>{{ status }}</span>
+                <span v-if="blocked" class="reason">{{ words.alreadyOpen }}</span>
+                <span v-else-if="folder" class="folder truncate">{{ folder }}</span>
+              </span>
+            </PickerCard>
+          </div>
+        </section>
+        <p v-if="noItems" class="empty">{{ words.none }}</p>
       </div>
       <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
-      <div class="placement actions">
+      <div class="placement">
+        <p class="selection truncate" aria-live="polite" :title="selectedTitle">
+          <template v-if="!cannotChoose && selectedTitle">{{ words.selected(selectedTitle) }}</template>
+          <template v-else-if="nothingToChoose && !noItems">{{ words.noneAvailable }}</template>
+          <template v-else-if="!noItems">{{ words.chooseItem }}</template>
+        </p>
         <button type="button" class="button quiet cancel" @click="dismiss">
-          {{ nothingToChoose ? t.environment.picker.close : t.environment.picker.cancel }} <kbd>Esc</kbd>
+          {{ nothingToChoose ? words.close : words.cancel }} <kbd>Esc</kbd>
         </button>
-        <span class="selection truncate" aria-live="polite">
-          <template v-if="nothingToChoose">{{ t.environment.picker.noneAvailable }}</template>
-        </span>
         <template v-if="!nothingToChoose">
           <button v-if="into" type="button" class="button primary" :disabled="cannotChoose" @click="chooseInto">
             {{ t.environment.picker.openInto }}
@@ -297,151 +364,4 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped>
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--backdrop);
-}
-
-/* Unsichtbar, aber da: Das Ziehen läuft weiter, die Randzonen darunter bekommen es. */
-.dragging {
-  visibility: hidden;
-}
-
-/* Rahmen, Kopf und Leiste aus `modal-dialog` (dialogs.css); kein natives `<dialog>`,
-   dessen oberste Ebene beim Ziehen die Randzonen verdecken würde. */
-.popup {
-  display: flex;
-  flex-direction: column;
-  width: min(720px, 90%);
-  max-height: calc(100% - 24px);
-  outline: none;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
-  gap: 8px;
-  padding: 16px;
-  overflow: auto;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 12px;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  cursor: grab;
-}
-
-.card:not(.disabled):hover {
-  background: var(--hover);
-  border-color: var(--line-hover);
-}
-
-.card[aria-pressed='true'] {
-  background: var(--selected);
-  border-color: var(--line-accent);
-}
-
-.card:focus-visible {
-  outline-offset: -2px;
-}
-
-/* Gesperrt ohne Deckkraft: Statusfarbe und Grund bleiben lesbar, nur die Fläche tritt zurück. */
-.card.disabled {
-  background: transparent;
-  cursor: not-allowed;
-}
-
-.card.disabled .title {
-  color: var(--muted);
-}
-
-/* Neues: Zeichen und Wort in einer Zeile, ohne Angaben darunter. */
-.card.new .title {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-/* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */
-.title {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-m);
-  font-weight: 650;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Derselbe Punkt mit Wort wie auf der Kachel (F4). */
-.facts .status-word {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.facts .status-word::before {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  background: currentColor;
-  border-radius: 50%;
-  content: '';
-}
-
-.facts .status-word:empty::before {
-  display: none;
-}
-
-@media (forced-colors: active) {
-  .facts .status-word::before {
-    border: 1px solid CanvasText;
-  }
-}
-
-.facts {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  /* Unten in der Karte: In einer Zeile stehen die Angaben gleich hoch, auch neben zweizeiligen Titeln. */
-  margin-top: auto;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.empty {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--muted);
-}
-
-.selection {
-  flex: 1 1 0;
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Die vier Seiten brechen nur gemeinsam um, nie ein Knopf allein. */
-.sides {
-  display: flex;
-  gap: 6px;
-}
-
-.sides kbd {
-  min-width: 1ch;
-  text-align: center;
-}
-</style>
+<style scoped src="./session-picker.css"></style>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DA1_ANSWER } from '@src/main/adapters/node-pty/win32/da1'
 import { DRAIN_LIMIT_MS, fatalExit, ptyHost, type PtyMessage } from '@src/main/adapters/node-pty/win32/host'
+import { SMALL_OUTPUT_CHARS } from '@src/shared/terminal/terminal-output'
 import { fakePty, setupHost as setup } from './host-fakes'
 
 describe('Ein Helfer für viele Terminals', () => {
@@ -342,7 +343,10 @@ describe('Beenden einer angehaltenen PTY (Flusskontrolle, terminal/42)', () => {
 describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
   const data = (sent: PtyMessage[]) => sent.filter(({ kind }) => kind === 'data')
 
-  it('das erste Stück nach einer Pause sofort, was danach kommt, 5 ms gesammelt, in der Reihenfolge', () => {
+  /** Mehr, als sofort geht (terminal/62): Das wartet auf den Takt. */
+  const bulk = (text: string) => text.repeat(SMALL_OUTPUT_CHARS + 1)
+
+  it('das erste Stück nach einer Pause sofort, viel Ausgabe danach 5 ms gesammelt, in der Reihenfolge', () => {
     vi.useFakeTimers()
     try {
       const { sent, ptys, start } = setup()
@@ -355,17 +359,17 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
         { kind: 'data', id: 1, data: 'a' },
         { kind: 'data', id: 2, data: 'x' }
       ])
-      ptys[0]!.output('b')
+      ptys[0]!.output(bulk('b'))
       vi.advanceTimersByTime(4)
       ptys[0]!.output('c')
       expect(data(sent)).toHaveLength(2)
       vi.advanceTimersByTime(1)
-      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'bc' })
-      // Solange Ausgabe kommt, bleibt es beim Takt.
-      ptys[0]!.output('d')
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: `${bulk('b')}c` })
+      // Solange viel Ausgabe kommt, bleibt es beim Takt.
+      ptys[0]!.output(bulk('d'))
       expect(data(sent)).toHaveLength(3)
       vi.advanceTimersByTime(5)
-      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: 'd' })
+      expect(data(sent).at(-1)).toEqual({ kind: 'data', id: 1, data: bulk('d') })
       // Nach einem ruhigen Takt geht das nächste wieder sofort.
       vi.advanceTimersByTime(5)
       ptys[0]!.output('e')

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PtyExit } from '@src/main/ports/pty'
 import { unixPty } from '@src/main/adapters/node-pty/unix'
+import { SMALL_OUTPUT_CHARS } from '@src/shared/terminal/terminal-output'
 import { fakeNodePty, request } from './unix-fakes'
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
@@ -96,21 +97,23 @@ describe('PTY unter Unix (node-pty)', () => {
     expect(exits).toEqual([{ kind: 'exited', code: 0, signal: 15, beforeOutput: false, killed: true }])
   })
 
-  it('bündelt die Ausgabe wie unter Windows: erstes Stück sofort, dann alle 5 ms, der Rest vor dem Ende', () => {
+  it('bündelt die Ausgabe wie unter Windows: erstes Stück sofort, viel Ausgabe alle 5 ms, der Rest vor dem Ende', () => {
     vi.useFakeTimers()
     try {
       const { node, pty, exits } = setup()
       const data: string[] = []
       pty.onData((text) => data.push(text))
+      // Mehr, als sofort geht (terminal/62).
+      const b = 'b'.repeat(SMALL_OUTPUT_CHARS + 1)
       node.emit('data', 'a')
-      node.emit('data', 'b')
+      node.emit('data', b)
       node.emit('data', 'c')
       expect(data).toEqual(['a'])
       vi.advanceTimersByTime(5)
-      expect(data).toEqual(['a', 'bc'])
+      expect(data).toEqual(['a', `${b}c`])
       node.emit('data', 'd')
       node.emit('exit', { exitCode: 0 })
-      expect(data).toEqual(['a', 'bc', 'd'])
+      expect(data).toEqual(['a', `${b}c`, 'd'])
       expect(exits).toEqual([{ kind: 'exited', code: 0, beforeOutput: false, killed: false }])
     } finally {
       vi.useRealTimers()

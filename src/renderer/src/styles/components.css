@@ -149,7 +149,7 @@
   background: var(--inset);
 }
 
-.new-card:has(.new-session:not(:disabled)):hover {
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
   border-color: var(--line-accent);
   background: var(--accent-bg);
 }

@@ -34,7 +34,11 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     'components/sessions/NewSessionCard.vue',
     // Das Raster, aus EnvironmentView.vue gezogen (app-rahmen/51).
     'components/sessions/SessionOverview.vue',
+    // „Daneben“ bietet auch die Terminals an, die schon da sind.
+    'components/sessions/SessionPicker.vue',
     'components/sessions/SessionTree.vue',
+    // Die Terminals als Tabelle in der Session-Übersicht.
+    'components/sessions/TerminalOverviewTable.vue',
     'components/terminal/ShellPane.vue',
     'components/terminal/ShellTerminal.vue',
     'components/terminal/ShellTile.vue',

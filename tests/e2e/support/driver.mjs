@@ -566,6 +566,48 @@ export const host = {
             seconds: (Date.now() - startedAt) / 1000
           }
         })
+    },
+
+    /**
+     * Zeitmarken für die Messung der Eingabe-Latenz (terminal/62, `tests/e2e/messen/`): Eingang
+     * von `terminal.write` und `shell.write`, Senden von `terminal.data` und `shell.data`
+     * (über 2000 Zeichen nur gezählt), Lücken der Ereignisschleife über 40 ms; Zeiten in ms
+     * seit 1970. `start` beginnt von vorn, `read` liefert alles samt den Messpunkten eines
+     * veränderten Baus (`scripts/measure/latenz-messpunkte.mjs`).
+     */
+    inputLatency: {
+      start: () =>
+        main(({ ipcMain, webContents }) => {
+          const now = () => performance.timeOrigin + performance.now()
+          globalThis.__latMain = { ipcIn: [], sendOut: [], stalls: [], bulkChars: 0, bulkSends: 0 }
+          if (globalThis.__latHelper) globalThis.__latHelper.length = 0
+          if (globalThis.__latMainInstalled) return
+          globalThis.__latMainInstalled = true
+          let last = now()
+          setInterval(() => {
+            const t = now()
+            if (t - last > 40) globalThis.__latMain.stalls.push([t, t - last])
+            last = t
+          }, 10)
+          for (const channel of ['shell.write', 'terminal.write'])
+            ipcMain.prependListener(channel, (_event, input) =>
+              globalThis.__latMain.ipcIn.push([input?.data ?? '', now()])
+            )
+          for (const contents of webContents.getAllWebContents()) {
+            const send = contents.send.bind(contents)
+            contents.send = (channel, value, ...rest) => {
+              if (channel === 'shell.data' || channel === 'terminal.data') {
+                const data = value?.data ?? ''
+                if (data.length > 2000) {
+                  globalThis.__latMain.bulkChars += data.length
+                  globalThis.__latMain.bulkSends++
+                } else globalThis.__latMain.sendOut.push([data, now()])
+              }
+              return send(channel, value, ...rest)
+            }
+          }
+        }),
+      read: () => main(() => ({ ...globalThis.__latMain, helper: globalThis.__latHelper ?? [] }))
     }
   }
 }
