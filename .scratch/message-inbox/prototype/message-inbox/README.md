@@ -28,12 +28,13 @@ Bereiche und Ticket-Titel stammen aus diesem Repo (Stand 11. Dezember 2026). Age
    - „Senden“ oder Strg+Enter.
    - Ohne „Antwort erwartet“ aktiviert eine Nachricht keinen Agenten.
    - Der Entwurf bleibt je Chat erhalten.
+   - „Referenz“ öffnet eine Auswahl mit Suche, Tickets nach Bereich und Mehrfachwahl (Pfeiltasten, Enter, Esc).
 7. **Runde:** Im Chat „Runde: Fehlermeldungen prüfen“ antworten Architekt und Prüfer.
    - Der Tester startet *manuell* und steht als *wartet auf Freigabe*; die Zustelldetails bieten „Ausführen“.
    - Eine neue Runde lässt sich im Composer anstoßen.
 8. **Grenze:** Im Chat „Worktree vorbereiten“ ist die Kette nach 8 Aktivierungen *angehalten*.
    - Eine neue Nachricht von dir beginnt sie neu (Q19); die alte Zustellung wird *abgebrochen*.
-9. **Details** (Knopf im Kopf des Chats): Teilnehmer mit Aktivierung, Modus, verknüpfte Tickets, offene Fragen und Zustellungen, Grenzen der Kette und der Ordner unter `.minimap/chats/`.
+9. **Details** (Knopf im Kopf des Chats, × schließt): Teilnehmer mit Aktivierung, Modus, verknüpfte Tickets, offene Fragen und Zustellungen, Grenzen der Kette und der Ordner unter `.minimap/chats/`.
 10. **⋯ am Chat:** „Umbenennen …“, „Anhalten“/„Fortsetzen“, „Ordner zeigen“ und „Archivieren …“.
     - Archivieren fragt nach offenen Fragen und Zustellungen.
     - Ein archivierter Chat hat „Wieder öffnen“ und „Löschen …“.

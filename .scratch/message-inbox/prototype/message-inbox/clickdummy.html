@@ -564,8 +564,8 @@ button, input, select, textarea { font: inherit; }
 .chat-pane .config-tabs .n.needs { color: var(--amber); font-weight: 600; }
 .search { width: 100%; min-height: 32px; padding: 5px 8px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
 .search::placeholder { color: var(--muted); }
-.chat-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 12px; overflow-y: auto; list-style: none; }
-.chat-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; width: 100%; padding: 8px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-m); text-align: left; cursor: pointer; }
+.chat-list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 12px; overflow-y: auto; list-style: none; display: grid; align-content: start; gap: 4px; }
+.chat-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; width: 100%; padding: 10px 10px 11px; color: var(--text); background: none; border: 0; border-radius: var(--radius-m); text-align: left; cursor: pointer; }
 .chat-item:hover { background: var(--hover); }
 .chat-item[aria-current='true'] { background: var(--selected); }
 .chat-item .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-m); font-weight: 600; }
@@ -660,7 +660,8 @@ button, input, select, textarea { font: inherit; }
 
 /* Details eines Chats (UI08): Leiste rechts wie die Ticket-Details des Boards (.details). */
 .conv-details { width: 300px; min-height: 0; overflow-y: auto; padding: 16px; background: var(--sidebar); border-left: 1px solid var(--line); }
-.conv-details h2 { margin: 0 0 10px; font-size: var(--text-l); }
+.conv-details .details-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -4px 6px 0; }
+.conv-details h2 { margin: 0; font-size: var(--text-l); }
 .conv-details h3 { margin: 16px 0 6px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
 .conv-details ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .conv-details li { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--text-m); }
@@ -672,6 +673,24 @@ button, input, select, textarea { font: inherit; }
 .conv-details .stack { display: grid; gap: 6px; margin-top: 16px; }
 .conv-details .stack .button { justify-content: flex-start; }
 .conv-details .icon-button .ui-icon { width: 14px; height: 14px; }
+
+/* Tickets verknüpfen: Aufklapper am Knopf „Referenz“, Rahmen wie .context-menu; Suche, Bereiche, Mehrfachwahl. */
+.ref-pick { position: fixed; z-index: 60; display: flex; flex-direction: column; width: 380px; max-width: calc(100vw - 16px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.ref-pick[hidden] { display: none; }
+.ref-pick .rp-search { padding: 8px; border-bottom: 1px solid var(--line); }
+.ref-pick .rp-search input { width: 100%; min-height: 30px; padding: 4px 10px; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.ref-pick .rp-search input:focus { outline: none; border-color: var(--accent); }
+.ref-pick .rp-list { height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.ref-pick .rp-area { padding: 8px 8px 4px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.ref-pick .rp-item { display: grid; grid-template-columns: 16px 34px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.ref-pick .rp-item:hover, .ref-pick .rp-item.active { background: var(--hover); }
+.ref-pick .rp-item .num { color: var(--muted); font: var(--text-s) var(--mono); }
+.ref-pick .rp-item .ttl { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-pick .rp-item .ui-icon { width: 14px; height: 14px; color: var(--accent); }
+.ref-pick .rp-item[aria-checked='true'] .ttl { font-weight: 600; }
+.ref-pick .rp-none { padding: 16px 8px; color: var(--muted); font-size: var(--text-m); }
+.ref-pick .rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-s); }
+.ref-pick .rp-foot .button { min-height: 28px; }
 
 /* Leerer Zustand (UI01, Q27): nur die zwei Handlungen, kein Erklärtext. */
 .inbox-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 24px; }
@@ -733,6 +752,7 @@ button, input, select, textarea { font: inherit; }
     <!-- Pfade aus components/frame/AppIcon.vue; i-more, i-back und i-file wie dort gezeichnet -->
     <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
     <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><path d="m5 10.5 3.2 3L15 6.5"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
     <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
     <symbol id="i-back" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
@@ -797,6 +817,7 @@ button, input, select, textarea { font: inherit; }
 
 <dialog id="dialog" class="modal-dialog simple-dialog dlg ib-dialog"></dialog>
 <div class="context-menu" id="menu" role="menu" hidden></div>
+<div class="ref-pick" id="refpick" role="dialog" aria-label="Tickets verknüpfen" hidden></div>
 <script>
 'use strict'
 
@@ -1412,7 +1433,7 @@ function detailsHtml(c) {
   const queued = c.messages.flatMap((m) => Object.values(m.deliveries || {})).filter((d) => ['queued', 'running', 'approval', 'halted'].includes(d.s)).length
   const over = (a, b) => (a >= b ? ' class="over"' : '')
   return `<aside class="conv-details" aria-label="Details">
-    <h2>Details</h2>
+    <div class="details-head"><h2>Details</h2><button type="button" class="icon-button" data-act="details" aria-label="Details schließen" title="Details schließen">${icon('close')}</button></div>
     <h3>Teilnehmer</h3>
     <ul>${c.participants.map((p) => `<li><span>${esc(nameOf(p))}</span><span class="sub">${p === 'human:owner' ? '' : esc(isAgent(p) ? ACTIVATION[agentOf(p).activation] : 'automatisch')}</span>${isAgent(p) && c.lifecycle === 'open' ? `<button type="button" class="icon-button push" data-rmpart="${p}" aria-label="${esc(nameOf(p))} entfernen">${icon('close')}</button>` : ''}</li>`).join('')}</ul>
     ${c.lifecycle === 'open' ? '<div class="stack"><button type="button" class="button" data-act="add-part" aria-haspopup="menu">' + icon('plus') + 'Teilnehmer</button></div>' : ''}
@@ -1619,6 +1640,53 @@ function openMenu(anchor, items) {
 }
 function closeMenu() { $('#menu').hidden = true; S.menu = null }
 
+/* Tickets verknüpfen (Referenz): bleibt offen, bis Esc, „Fertig“ oder ein Klick daneben. */
+function openRefPick(anchor) {
+  const p = $('#refpick')
+  S.refPick = { q: '', active: 0, anchor }
+  p.innerHTML = `<div class="rp-search"><input id="rp-q" type="search" placeholder="Tickets durchsuchen" aria-label="Tickets durchsuchen" autocomplete="off"></div>
+    <div class="rp-list" id="rp-list" role="listbox" aria-multiselectable="true"></div>
+    <div class="rp-foot"><span id="rp-count"></span><button type="button" class="button" data-act="rp-done">Fertig</button></div>`
+  p.hidden = false
+  renderRefPick()
+  const r = anchor.getBoundingClientRect()
+  const w = p.offsetWidth, h = p.offsetHeight
+  p.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`
+  p.style.top = `${r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)}px`
+  const q = $('#rp-q')
+  q.addEventListener('input', () => { S.refPick.q = q.value; S.refPick.active = 0; renderRefPick() })
+  q.focus()
+}
+function refMatches() {
+  const q = S.refPick.q.trim().toLowerCase()
+  return Object.entries(TICKETS).filter(([r, t]) => !q || `${r} ${ticketLabel(r)} ${t}`.toLowerCase().includes(q))
+}
+function renderRefPick() {
+  const c = chatOf(S.chatId); const d = draftOf(c)
+  const hits = refMatches()
+  S.refPick.active = Math.max(0, Math.min(S.refPick.active, hits.length - 1))
+  let html = '', area = '', i = 0
+  for (const [r, title] of hits) {
+    const [a, n] = r.split('/')
+    if (a !== area) { area = a; html += `<div class="rp-area" role="presentation">${esc(a)}</div>` }
+    const on = d.refs.includes(r)
+    html += `<button type="button" class="rp-item${i === S.refPick.active ? ' active' : ''}" role="option" aria-checked="${on}" aria-selected="${on}" data-rp="${r}" data-i="${i}">${on ? icon('check') : '<span></span>'}<span class="num">#${esc(n)}</span><span class="ttl">${esc(title)}</span></button>`
+    i++
+  }
+  $('#rp-list').innerHTML = html || '<div class="rp-none">Keine Tickets</div>'
+  $('#rp-count').textContent = d.refs.length ? `${d.refs.length} verknüpft` : ''
+  const act = $('#rp-list .rp-item.active'); if (act) act.scrollIntoView({ block: 'nearest' })
+}
+function toggleRef(r) {
+  const c = chatOf(S.chatId); const d = draftOf(c)
+  d.refs = d.refs.includes(r) ? d.refs.filter((x) => x !== r) : [...d.refs, r]
+  renderRefPick()
+  const keep = S.refPick; const q = $('#rp-q').value
+  render()
+  S.refPick = keep; $('#rp-q').value = q; $('#rp-q').focus()
+}
+function closeRefPick() { if (!S.refPick) return; const a = S.refPick.anchor; $('#refpick').hidden = true; S.refPick = null; const b = document.querySelector('[data-act=add-ref]') || a; if (b && b.focus) b.focus() }
+
 function chatMenu(anchor) {
   const c = chatOf(S.chatId)
   if (c.lifecycle === 'archived') return openMenu(anchor, [{ id: 'unarchive', label: 'Wieder öffnen' }, { id: 'folder', label: 'Ordner zeigen' }, '-', { id: 'delete', label: 'Löschen …', danger: true }])
@@ -1647,6 +1715,8 @@ function selectChat(id) {
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest('button, [data-menu]')
   if (!$('#menu').hidden && !ev.target.closest('#menu')) closeMenu()
+  if (S.refPick && !ev.target.closest('#refpick') && !ev.target.closest('[data-act=add-ref]')) closeRefPick()
+  const rp = ev.target.closest('[data-rp]'); if (rp) { toggleRef(rp.dataset.rp); return }
   if (!t) return
   const ds = t.dataset
   if (ds.view) { S.view = ds.view; render(); return }
@@ -1683,7 +1753,8 @@ function action(act, t) {
       if (agents.length > 1) items.push('-', { id: 'rcpt:round', label: `Alle Agenten (${agents.length}) · Runde` })
       openMenu(t, items.length ? items : [{ id: 'none', label: 'Alle Teilnehmer gewählt', disabled: true }])
     } break
-    case 'add-ref': openMenu(t, Object.entries(TICKETS).map(([r, title]) => ({ id: `ref:${r}`, label: ticketLabel(r), sub: title }))); break
+    case 'add-ref': if (S.refPick) closeRefPick(); else openRefPick(t); break
+    case 'rp-done': closeRefPick(); break
     case 'add-part': openMenu(t, S.agents.filter((a) => !c.participants.includes(`agent:${a.id}`) && !a.invalid).map((a) => ({ id: `part:agent:${a.id}`, label: a.name, sub: ACTIVATION[a.activation] }))); break
     case 'unarchive': c.lifecycle = 'open'; S.filter = 'all'; log(`.minimap/chats/${c.uuid}/thread.md`, 'lifecycle: "open"'); render(); break
     case 'delete': openDialog('delete'); break
@@ -1841,6 +1912,12 @@ document.addEventListener('change', (ev) => {
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && !$('#menu').hidden) { closeMenu(); return }
+  if (S.refPick) {
+    if (ev.key === 'Escape') { ev.preventDefault(); closeRefPick(); return }
+    const n = refMatches().length
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) { ev.preventDefault(); S.refPick.active = (S.refPick.active + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n; renderRefPick(); return }
+    if (ev.key === 'Enter' && ev.target.id === 'rp-q') { ev.preventDefault(); const hit = refMatches()[S.refPick.active]; if (hit) toggleRef(hit[0]); return }
+  }
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && ev.target.id === 'composer') { ev.preventDefault(); action('send') }
   if (!$('#menu').hidden && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
     const items = [...document.querySelectorAll('#menu [role=menuitem]:not([aria-disabled])')]
