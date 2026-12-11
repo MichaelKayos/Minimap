@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
 import { chatDeliveryStatus } from '../../agent-inbox/delivery-state'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
@@ -7,7 +8,7 @@ import { inboxFilters, nameOf, type InboxFilter, type InboxRow } from '../../age
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
 
-defineProps<{
+const props = defineProps<{
   rows: InboxRow[]
   profiles: AgentProfile[]
   counts: Record<InboxFilter, number>
@@ -29,15 +30,41 @@ function time(timestamp: string): string {
   return new Intl.DateTimeFormat(currentLocale(), options).format(date)
 }
 
-function dispatchState(threadId: string) {
-  return chatDeliveryStatus(delivery.byThread.get(threadId) ?? [])
-}
-
-function state({ invalid, questions, thread }: InboxRow) {
+function state({ invalid, questions, thread }: InboxRow): 'invalid' | 'archived' | 'needs' | undefined {
   if (invalid) return 'invalid'
   if (thread.lifecycle === 'archived') return 'archived'
   return questions > 0 ? 'needs' : undefined
 }
+
+function snippet(row: InboxRow) {
+  if (!row.latest) return undefined
+  return {
+    sender: nameOf(row.latest.from, props.profiles, t.value.inbox.owner),
+    body: row.latest.body.slice(0, 256).replace(/\s+/g, ' ').trim()
+  }
+}
+
+const items = computed(() =>
+  props.rows.map((row) => {
+    const local = state(row)
+    const status = chatDeliveryStatus(delivery.byThread.get(row.thread.id) ?? [])
+    const link = row.thread.references[0]
+    const timestamp = row.latest?.createdAt ?? row.thread.createdAt
+    return {
+      row,
+      status,
+      local,
+      selected: row.thread.id === props.selectedId ? ('true' as const) : undefined,
+      timestamp,
+      time: time(timestamp),
+      snippet: snippet(row),
+      reference: link && references.label(link),
+      hasFacts: Boolean(local || status || row.unread || link)
+    }
+  })
+)
+const empty = computed(() => !props.rows.length && !props.diagnostics.length)
+const emptyLabel = computed(() => (search.value ? t.value.inbox.noMatches : t.value.inbox.noChats))
 </script>
 
 <template>
@@ -58,42 +85,36 @@ function state({ invalid, questions, thread }: InboxRow) {
       <input v-model="search" class="search" type="search" :placeholder="t.inbox.search" :aria-label="t.inbox.search" />
     </div>
     <ul class="chat-list" :aria-label="t.inbox.chats">
-      <li v-for="row in rows" :key="row.thread.id">
+      <li v-for="item in items" :key="item.row.thread.id">
         <button
           class="chat-item"
-          :class="{ unread: row.unread }"
+          :class="{ unread: item.row.unread }"
           type="button"
-          :aria-current="row.thread.id === selectedId ? 'true' : undefined"
-          @click="emit('select', row)"
+          :aria-current="item.selected"
+          @click="emit('select', item.row)"
         >
-          <span class="title truncate">{{ row.thread.title }}</span>
-          <time :datetime="row.latest?.createdAt ?? row.thread.createdAt">{{
-            time(row.latest?.createdAt ?? row.thread.createdAt)
-          }}</time>
-          <span v-if="row.latest" class="snippet truncate">
-            <b>{{ nameOf(row.latest.from, profiles, t.inbox.owner) }}:</b>
-            {{ row.latest.body.slice(0, 256).replace(/\s+/g, ' ').trim() }}
+          <span class="title truncate">{{ item.row.thread.title }}</span>
+          <time :datetime="item.timestamp">{{ item.time }}</time>
+          <span v-if="item.snippet" class="snippet truncate">
+            <b>{{ item.snippet.sender }}:</b> {{ item.snippet.body }}
           </span>
-          <span
-            v-if="state(row) || dispatchState(row.thread.id) || row.unread || row.thread.references[0]"
-            class="facts"
-          >
-            <span v-if="state(row)" class="status" :class="state(row)">{{ t.inbox.states[state(row)!] }}</span>
-            <InboxDeliveryStatus v-else-if="dispatchState(row.thread.id)" :status="dispatchState(row.thread.id)!" />
-            <span v-if="row.unread" class="new">{{ t.inbox.unread(row.unread) }}</span>
-            <span v-if="row.thread.references[0]" class="reference truncate">{{
-              references.label(row.thread.references[0])
-            }}</span>
+          <span v-if="item.hasFacts" class="facts inline-content">
+            <span v-if="item.local" class="status" :class="item.local">{{ t.inbox.states[item.local] }}</span>
+            <InboxDeliveryStatus v-else-if="item.status" :status="item.status" />
+            <span v-if="item.row.unread" class="new">{{ t.inbox.unread(item.row.unread) }}</span>
+            <span v-if="item.reference" class="reference truncate">{{ item.reference }}</span>
           </span>
         </button>
       </li>
-      <li v-for="diagnostic in diagnostics" :key="diagnostic.entry + diagnostic.reason" class="diagnostic">
+      <li
+        v-for="diagnostic in diagnostics"
+        :key="diagnostic.entry + diagnostic.reason"
+        class="diagnostic inline-content"
+      >
         <span class="status invalid">{{ t.inbox.states.invalid }}</span>
         <span class="reference truncate" :title="diagnostic.entry">{{ diagnostic.entry }}</span>
       </li>
-      <li v-if="!rows.length && !diagnostics.length" class="list-empty">
-        {{ search ? t.inbox.noMatches : t.inbox.noChats }}
-      </li>
+      <li v-if="empty" class="list-empty">{{ emptyLabel }}</li>
     </ul>
   </div>
 </template>
@@ -251,14 +272,6 @@ time {
 .new {
   color: var(--text);
   font-weight: 600;
-}
-
-.facts,
-.diagnostic {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-width: 0;
 }
 
 .reference {

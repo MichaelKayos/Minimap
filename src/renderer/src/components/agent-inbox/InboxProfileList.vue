@@ -10,16 +10,16 @@ const t = useMessages()
 </script>
 
 <template>
-  <ul class="agent-list">
+  <ul class="agent-list compact-list">
     <li v-for="profile in profiles" :key="profile.id" class="agent-row">
       <span class="name">{{ profile.name }} <span class="id">{{ profile.id }}</span></span>
       <span class="facts">
         <span v-if="profile.description">{{ profile.description }}</span>
-        <span>{{
+        <span :class="{ 'fact-separator': profile.description }">{{
           t.inboxProfile.providerModel(t.inboxProfile.claude, t.inboxProfile.models[modelChoice(profile.model)])
         }}</span>
-        <span>{{ t.inbox.involvement[profile.activation] }}</span>
-        <span>{{ t.inboxProfile.capabilities[profile.capabilityProfile] }}</span>
+        <span class="fact-separator">{{ t.inbox.involvement[profile.activation] }}</span>
+        <span class="fact-separator">{{ t.inboxProfile.capabilities[profile.capabilityProfile] }}</span>
       </span>
       <button class="button edit" type="button" :disabled="busy" @click="$emit('edit', profile.id)">
         {{ t.inboxProfile.edit }}
@@ -29,7 +29,7 @@ const t = useMessages()
       <span class="name">{{ invalidProfileName(problem.entry) }}</span>
       <span class="facts">
         <span class="invalid">{{ t.inboxProfile.invalid }}</span>
-        <span>{{ profileProblem(problem.reason, t) }}</span>
+        <span class="fact-separator">{{ profileProblem(problem.reason, t) }}</span>
       </span>
       <button
         v-if="repairableProfile(problem)"
@@ -45,15 +45,6 @@ const t = useMessages()
 </template>
 
 <style scoped>
-.agent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .agent-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -86,7 +77,7 @@ const t = useMessages()
   overflow-wrap: anywhere;
 }
 
-.facts span + span::before {
+.fact-separator::before {
   margin-inline: 6px;
   content: '·';
 }

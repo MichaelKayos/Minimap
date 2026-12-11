@@ -25,7 +25,7 @@ const open = computed(
     <dt>{{ t.inbox.delivery.chain.openDeliveries }}</dt>
     <dd>{{ open }}</dd>
   </dl>
-  <h3>{{ t.inbox.delivery.chain.limits }}</h3>
+  <h3 class="inbox-detail-heading">{{ t.inbox.delivery.chain.limits }}</h3>
   <dl>
     <dt>{{ t.inbox.delivery.chain.activations }}</dt>
     <dd :class="{ reached: current && current.activations >= limits.activations }">
@@ -43,13 +43,6 @@ const open = computed(
 </template>
 
 <style scoped>
-h3 {
-  margin: 16px 0 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
 dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

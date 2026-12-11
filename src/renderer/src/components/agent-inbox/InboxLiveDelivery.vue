@@ -38,14 +38,14 @@ watch(running, async () => {
 <template>
   <div ref="live">
     <article v-for="row in running" :key="row.id" class="live-answer">
-      <header>
-        <strong>{{ nameOf('agent:' + row.recipient, inbox.profiles, t.inbox.owner) }}</strong>
-        <span>{{ t.inbox.kinds.response }}</span>
+      <header class="message-byline live-heading">
+        <strong class="live-author">{{ nameOf('agent:' + row.recipient, inbox.profiles, t.inbox.owner) }}</strong>
+        <span class="live-kind">{{ t.inbox.kinds.response }}</span>
         <InboxDeliveryStatus status="running" />
       </header>
-      <p v-if="row.text">{{ row.text }}</p>
+      <p v-if="row.text" class="live-text">{{ row.text }}</p>
     </article>
-    <div v-if="halted" class="chain-stop">
+    <div v-if="halted" class="chain-stop message-byline">
       <InboxDeliveryStatus status="blocked" />
       <span>{{ t.inbox.delivery.chain.reached }}</span>
       <span v-if="chain">
@@ -63,29 +63,21 @@ watch(running, async () => {
   border-top: 1px solid var(--line);
 }
 
-.live-answer header,
-.chain-stop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-
-.live-answer header,
-.live-answer p {
+.live-heading,
+.live-text {
   color: var(--muted);
 }
 
-.live-answer header :not(strong),
+.live-kind,
 .chain-stop {
   font-size: var(--text-s);
 }
 
-.live-answer header strong {
+.live-author {
   color: var(--text);
 }
 
-.live-answer p {
+.live-text {
   margin: 4px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

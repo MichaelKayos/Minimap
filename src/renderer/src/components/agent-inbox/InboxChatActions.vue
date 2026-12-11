@@ -85,6 +85,26 @@ function reveal(): void {
   opened.value = false
   writes.reveal(props.thread.id)
 }
+const menu = computed(() =>
+  props.thread.lifecycle === 'open'
+    ? [
+        { label: words.value.rename, run: rename },
+        {
+          label: paused.value ? t.value.inbox.delivery.chain.resume : t.value.inbox.delivery.chain.pause,
+          run: togglePaused,
+          disabled: busy.value
+        },
+        { label: words.value.showFolder, run: reveal },
+        { label: words.value.archive, run: archive }
+      ]
+    : [
+        { label: words.value.reopen, run: () => change({ kind: 'reopen' }) },
+        { label: words.value.showFolder, run: reveal },
+        { label: words.value.delete, run: remove }
+      ]
+)
+const menuFailed = computed(() => failed.value && !renaming.value)
+const renameDisabled = computed(() => !title.value.trim() || busy.value)
 </script>
 
 <template>
@@ -106,21 +126,18 @@ function reveal(): void {
       <AppIcon name="more" />
     </button>
     <div v-if="opened" class="chat-menu">
-      <template v-if="thread.lifecycle === 'open'">
-        <button class="button quiet" type="button" @click="rename">{{ words.rename }}</button>
-        <button class="button quiet" type="button" :disabled="busy" @click="togglePaused">
-          {{ paused ? t.inbox.delivery.chain.resume : t.inbox.delivery.chain.pause }}
-        </button>
-        <button class="button quiet" type="button" @click="reveal">{{ words.showFolder }}</button>
-        <button class="button quiet" type="button" @click="archive">{{ words.archive }}</button>
-      </template>
-      <template v-else>
-        <button class="button quiet" type="button" @click="change({ kind: 'reopen' })">{{ words.reopen }}</button>
-        <button class="button quiet" type="button" @click="reveal">{{ words.showFolder }}</button>
-        <button class="button quiet" type="button" @click="remove">{{ words.delete }}</button>
-      </template>
+      <button
+        v-for="item in menu"
+        :key="item.label"
+        class="button quiet"
+        type="button"
+        :disabled="item.disabled"
+        @click="item.run()"
+      >
+        {{ item.label }}
+      </button>
     </div>
-    <span v-if="failed && !renaming" role="status">{{ words.failed }}</span>
+    <span v-if="menuFailed" role="status">{{ words.failed }}</span>
     <ModalDialog
       v-if="renaming"
       class="modal-dialog chat-rename"
@@ -145,7 +162,7 @@ function reveal(): void {
         <p v-if="failed" role="status">{{ words.failed }}</p>
         <div class="rename-actions">
           <button type="button" class="button" @click="renaming = false">{{ t.sessionDialogs.cancel }}</button>
-          <button type="submit" class="button primary" :disabled="!title.trim() || busy">{{ words.save }}</button>
+          <button type="submit" class="button primary" :disabled="renameDisabled">{{ words.save }}</button>
         </div>
       </form>
     </ModalDialog>

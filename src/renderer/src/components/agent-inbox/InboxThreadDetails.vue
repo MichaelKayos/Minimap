@@ -24,7 +24,7 @@ const t = useMessages()
         <AppIcon name="close" />
       </button>
     </div>
-    <h3>{{ t.inbox.labels.participants }}</h3>
+    <h3 class="inbox-detail-heading">{{ t.inbox.labels.participants }}</h3>
     <ul class="participants">
       <li v-for="participant in row.thread.participants" :key="participant">
         <span>{{ nameOf(participant, profiles, t.inbox.owner) }}</span>
@@ -33,17 +33,17 @@ const t = useMessages()
         }}</span>
       </li>
     </ul>
-    <h3>{{ t.inbox.labels.mode }}</h3>
+    <h3 class="inbox-detail-heading">{{ t.inbox.labels.mode }}</h3>
     <div>{{ t.inbox.modes[row.thread.mode] }}</div>
-    <h3 v-if="row.thread.references.length">{{ t.inbox.labels.links }}</h3>
+    <h3 class="inbox-detail-heading" v-if="row.thread.references.length">{{ t.inbox.labels.links }}</h3>
     <InboxReferences :entries="row.thread.references" show-kind />
-    <h3>{{ t.inbox.labels.open }}</h3>
+    <h3 class="inbox-detail-heading">{{ t.inbox.labels.open }}</h3>
     <dl>
       <dt>{{ t.inbox.labels.questions }}</dt>
       <dd>{{ row.questions }}</dd>
     </dl>
     <slot :thread="row.thread" />
-    <h3>{{ t.inbox.labels.folder }}</h3>
+    <h3 class="inbox-detail-heading">{{ t.inbox.labels.folder }}</h3>
     <code>.minimap/chats/{{ row.thread.id }}/</code>
   </aside>
 </template>
@@ -73,13 +73,6 @@ const t = useMessages()
 h2 {
   margin: 0;
   font-size: var(--text-l);
-}
-
-h3 {
-  margin: 16px 0 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
 }
 
 .participants {

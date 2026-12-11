@@ -80,6 +80,10 @@ const diagnostics = computed(() => {
   )
 })
 
+const empty = computed(() => store.loaded && !store.rows.length && !diagnostics.value.length)
+const detailRow = computed(() => (showDetails.value ? selected.value : undefined))
+const narrowShowsConversation = computed(() => showConversation.value && Boolean(selected.value))
+
 function created(id: string): void {
   filter.value = 'all'
   search.value = ''
@@ -143,40 +147,31 @@ watch(
   <div ref="root" class="inbox">
     <InboxToolbar :has-chats="store.rows.length > 0" :profile-count="profileCount">
       <template #agents>
-        <slot name="agents">
-          <button class="button" type="button" @click="profileDialog = 'list'">
-            {{ t.inbox.agents }} <span class="profile-count">({{ profileCount }})</span>
-          </button>
-        </slot>
+        <button class="button" type="button" @click="profileDialog = 'list'">
+          {{ t.inbox.agents }} <span class="profile-count">({{ profileCount }})</span>
+        </button>
       </template>
       <template #settings>
-        <slot name="settings">
-          <button class="button" type="button" @click="deliverySettings = true">{{ t.inbox.settings }}</button>
-        </slot>
+        <button class="button" type="button" @click="deliverySettings = true">{{ t.inbox.settings }}</button>
       </template>
       <template #new-chat>
-        <slot name="new-chat">
-          <button class="button" type="button" @click="newChat = true">
-            <AppIcon name="plus" />{{ t.inbox.newChat }}
-          </button>
-        </slot>
+        <button class="button" type="button" @click="newChat = true">
+          <AppIcon name="plus" />{{ t.inbox.newChat }}
+        </button>
       </template>
     </InboxToolbar>
     <div v-if="store.unavailable" class="empty" role="status">{{ t.inbox.unavailable }}</div>
-    <div v-else-if="store.loaded && !store.rows.length && !diagnostics.length" class="empty">
-      <slot name="empty-new-chat">
-        <button class="button primary" type="button" @click="newChat = true">
-          <AppIcon name="plus" />{{ t.inbox.newChat }}
-        </button>
-      </slot>
-      <slot name="empty-new-agent">
-        <button class="button" type="button" @click="profileDialog = 'new'">{{ t.inbox.newAgent }}</button>
-      </slot>
+    <div v-else-if="empty" class="empty">
+      <button class="button primary" type="button" @click="newChat = true">
+        <AppIcon name="plus" />{{ t.inbox.newChat }}
+      </button>
+      <button class="button" type="button" @click="profileDialog = 'new'">{{ t.inbox.newAgent }}</button>
     </div>
-    <div v-else-if="store.loaded" class="inbox-body" :class="{ 'show-conversation': showConversation && selected }">
+    <div v-else-if="store.loaded" class="inbox-body">
       <InboxThreadList
         v-model:filter="filter"
         v-model:search="search"
+        :class="{ 'narrow-hidden': narrowShowsConversation }"
         :rows="visible"
         :profiles="store.profiles"
         :counts="counts"
@@ -187,40 +182,24 @@ watch(
       <InboxConversation
         v-if="selected"
         ref="conversation"
+        :class="{ 'narrow-hidden': !narrowShowsConversation }"
         :row="selected"
         :profiles="store.profiles"
         :details-open="showDetails"
         @back="back"
         @details="details"
       >
-        <template #menu="scope">
-          <slot name="menu" v-bind="scope"><InboxChatActions :key="scope.thread.id" :thread="scope.thread" /></slot>
-        </template>
-        <template #message-actions="scope">
-          <slot name="message-actions" v-bind="scope">
-            <InboxMessageDeliveries :message="scope.message" />
-          </slot>
-        </template>
-        <template #timeline-end="scope">
-          <slot name="timeline-end" v-bind="scope"><InboxLiveDelivery :thread="scope.thread" /></slot>
-        </template>
-        <template #footer="scope">
-          <slot name="footer" v-bind="scope">
-            <InboxChatActions
-              v-if="scope.thread.lifecycle === 'archived'"
-              :key="scope.thread.id"
-              :thread="scope.thread"
-              footer
-            />
-            <InboxComposer v-else :key="scope.thread.id" :thread="scope.thread" />
-          </slot>
+        <template #menu="{ thread }"><InboxChatActions :key="thread.id" :thread="thread" /></template>
+        <template #message-actions="{ message }"><InboxMessageDeliveries :message="message" /></template>
+        <template #timeline-end="{ thread }"><InboxLiveDelivery :thread="thread" /></template>
+        <template #footer="{ thread }">
+          <InboxChatActions v-if="thread.lifecycle === 'archived'" :key="thread.id" :thread="thread" footer />
+          <InboxComposer v-else :key="thread.id" :thread="thread" />
         </template>
       </InboxConversation>
-      <div v-else class="conversation empty">{{ t.inbox.noSelection }}</div>
-      <InboxThreadDetails v-if="selected && showDetails" :row="selected" :profiles="store.profiles" @close="details">
-        <template #default="scope">
-          <slot name="details" v-bind="scope"><InboxDeliveryLimits :thread="scope.thread" /></slot>
-        </template>
+      <div v-else class="conversation empty narrow-hidden">{{ t.inbox.noSelection }}</div>
+      <InboxThreadDetails v-if="detailRow" :row="detailRow" :profiles="store.profiles" @close="details">
+        <template #default="{ thread }"><InboxDeliveryLimits :thread="thread" /></template>
       </InboxThreadDetails>
     </div>
     <InboxDeliverySettings v-if="deliverySettings" @close="deliverySettings = false" />
@@ -266,8 +245,7 @@ watch(
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .inbox-body.show-conversation .chat-pane,
-  .inbox-body:not(.show-conversation) .conversation {
+  .narrow-hidden {
     display: none;
   }
 }

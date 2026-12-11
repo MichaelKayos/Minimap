@@ -64,7 +64,7 @@ function back(): void {
     </div>
     <div id="sunset-consequence" class="consequence">
       <p>{{ t.workflow.sunset.openTickets(affected.length) }}</p>
-      <ul v-if="affected.length" class="affected">
+      <ul v-if="affected.length" class="affected compact-list">
         <li v-for="ticket in shown" :key="ticket.path">
           <span class="number">#{{ ticket.number }}</span> <span class="ticket-title truncate">{{ ticket.title }}</span>
         </li>
@@ -113,15 +113,6 @@ function back(): void {
 .consequence p {
   margin: 0;
   font-weight: 600;
-}
-
-.affected {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .affected li {

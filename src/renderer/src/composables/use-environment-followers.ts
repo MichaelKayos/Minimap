@@ -29,7 +29,7 @@ import { followOnce, useFollowers } from './use-followers'
 export function useEnvironmentFollowers(commands: Handlers<WindowCommandId, void>): void {
   const notices = useNoticesStore()
   const inbox = useInboxStore()
-  const delivery = useInboxDelivery()
+  const delivery = { follow: useInboxDelivery().follow }
   const windowCommands = {
     follow: followOnce(() => [
       followCommands(commands),

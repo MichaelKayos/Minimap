@@ -4,11 +4,15 @@ import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/
 import { INBOX_OWNER, nameOf, profileOf } from '../../agent-inbox/threads'
 import { currentLanguage, currentLocale, useMessages } from '../../composables/use-i18n'
 import { renderMessageMarkdown } from '../../preview/markdown'
+import { useSessionsStore } from '../../stores/sessions'
 import MarkdownView from '../preview/MarkdownView.vue'
 import InboxReferences from './InboxReferences.vue'
 
 const props = defineProps<{ message: InboxMessage; reply?: InboxMessage | undefined; profiles: AgentProfile[] }>()
 const t = useMessages()
+const sessions = useSessionsStore()
+const linked = computed(() => sessions.sessions?.find(({ id }) => id === props.message.sessionId))
+const hasLinks = computed(() => Boolean(props.message.references.length || linked.value))
 const role = computed(() => profileOf(props.message.from, props.profiles)?.description)
 const html = computed(() => renderMessageMarkdown(props.message.body, currentLanguage()))
 
@@ -23,7 +27,7 @@ function time(timestamp: string): string {
 
 <template>
   <article class="message" :data-inbox-message="message.id" tabindex="-1">
-    <header class="message-head">
+    <header class="message-head message-byline">
       <strong class="who">{{ name(message.from) }}</strong>
       <span v-if="role" class="role">{{ role }}</span>
       <span class="kind">{{ t.inbox.kinds[message.kind] }}</span>
@@ -36,7 +40,7 @@ function time(timestamp: string): string {
       <span aria-hidden="true">↪</span> {{ t.inbox.reply(name(reply.from), time(reply.createdAt)) }}
     </p>
     <MarkdownView class="message-body" :html="html" />
-    <InboxReferences v-if="message.references.length" class="message-references" :entries="message.references" />
+    <InboxReferences v-if="hasLinks" class="message-references" :entries="message.references" :session="linked" />
     <slot />
   </article>
 </template>
@@ -45,13 +49,6 @@ function time(timestamp: string): string {
 .message {
   padding: 12px 0;
   border-top: 1px solid var(--line);
-}
-
-.message-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
 }
 
 .who {

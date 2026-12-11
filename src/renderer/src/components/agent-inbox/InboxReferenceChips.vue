@@ -29,7 +29,7 @@ const references = useInboxReferences()
   align-items: center;
   padding-inline: 8px 4px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
 }
 button {
   display: grid;

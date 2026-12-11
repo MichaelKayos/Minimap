@@ -29,6 +29,19 @@ const references = computed(() =>
 const recipients = computed(() => forwardTargets(props.thread, props.message, props.profiles))
 const ready = computed(() => !busy.value && (options.value.length ? option.value !== undefined : !!notes.value.trim()))
 
+const description = computed(() =>
+  [
+    { label: words.value.reason, text: props.message.question?.reason },
+    { label: words.value.impact, text: props.message.question?.impact }
+  ].filter(({ text }) => Boolean(text))
+)
+const detailsVisible = computed(() => Boolean(description.value.length || references.value.length))
+const isDecision = computed(() => props.message.kind === 'decision_request')
+const heading = computed(() => (isDecision.value ? t.value.inbox.kinds.decision : t.value.inbox.kinds.question))
+const answerLabel = computed(() => (isDecision.value ? words.value.decide : words.value.answer))
+const forwardDisabled = computed(() => busy.value || !recipients.value.length)
+const actionFailed = computed(() => failed.value && !dialog.value)
+
 function show(next: 'forward' | 'dismiss'): void {
   failed.value = false
   dialog.value = next
@@ -51,18 +64,14 @@ async function act(action: QuestionAction['action']): Promise<void> {
 <template>
   <section v-if="!finished" class="inbox-question">
     <header class="ask-head">
-      <strong>{{ message.kind === 'decision_request' ? t.inbox.kinds.decision : t.inbox.kinds.question }}</strong>
+      <strong>{{ heading }}</strong>
       <span class="status-needs-you status-word">{{ t.inbox.states.needs }}</span>
     </header>
-    <dl v-if="message.question?.reason || message.question?.impact || references.length">
-      <template v-if="message.question?.reason"
-        ><dt>{{ words.reason }}</dt>
-        <dd>{{ message.question.reason }}</dd></template
-      >
-      <template v-if="message.question?.impact"
-        ><dt>{{ words.impact }}</dt>
-        <dd>{{ message.question.impact }}</dd></template
-      >
+    <dl v-if="detailsVisible">
+      <template v-for="fact in description" :key="fact.label">
+        <dt>{{ fact.label }}</dt>
+        <dd>{{ fact.text }}</dd>
+      </template>
       <template v-if="references.length"
         ><dt>{{ words.references }}</dt>
         <dd><InboxReferences :entries="references" /></dd>
@@ -84,14 +93,14 @@ async function act(action: QuestionAction['action']): Promise<void> {
     />
     <div class="ask-actions">
       <button type="button" class="button" :disabled="!ready" @click="act({ kind: 'answer', option, note: notes })">
-        {{ message.kind === 'decision_request' ? words.decide : words.answer }}
+        {{ answerLabel }}
       </button>
-      <button type="button" class="button" :disabled="busy || !recipients.length" @click="show('forward')">
+      <button type="button" class="button" :disabled="forwardDisabled" @click="show('forward')">
         {{ words.forward }}
       </button>
       <button type="button" class="button quiet" :disabled="busy" @click="show('dismiss')">{{ words.dismiss }}</button>
     </div>
-    <p v-if="failed && !dialog" role="status">{{ t.inbox.chatWrites.failed }}</p>
+    <p v-if="actionFailed" role="status">{{ t.inbox.chatWrites.failed }}</p>
     <InboxQuestionActionDialog
       v-if="dialog"
       :kind="dialog"

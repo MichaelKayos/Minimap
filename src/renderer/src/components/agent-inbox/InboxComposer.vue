@@ -99,7 +99,7 @@ function shortcutSend(event: KeyboardEvent): void {
 
 <template>
   <form class="composer" @submit.prevent="send" @keydown.enter="shortcutSend">
-    <div class="to-row">
+    <div class="to-row control-row">
       <span class="caption">{{ words.to }}</span>
       <span v-if="draft.round" class="chip">
         {{ words.roundChip(receivers.length) }}
@@ -144,7 +144,7 @@ function shortcutSend(event: KeyboardEvent): void {
       :disabled="busy"
       @blur="saveDraft"
     />
-    <div class="composer-foot">
+    <div class="composer-foot control-row">
       <select v-model="kind" :aria-label="words.kind">
         <option v-for="kind in authoredMessageKinds" :key="kind" :value="kind">{{ t.inbox.kinds[kind] }}</option>
       </select>
@@ -171,18 +171,11 @@ function shortcutSend(event: KeyboardEvent): void {
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
-.to-row,
-.composer-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
 .caption,
 .activation,
 label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-s);
 }
 label,
 .chip {
@@ -193,7 +186,7 @@ label,
 .chip {
   padding-inline: 8px 4px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-round);
 }
 .chip button {
   display: grid;

@@ -98,7 +98,7 @@ function editFile(): void {
     <form ref="form" class="profile-form" @submit.prevent="save">
       <header class="dialog-heading">
         <div>
-          <h1 id="inbox-profile-title">
+          <h1 id="inbox-profile-title" class="profile-title">
             {{ dialog.kind === 'list' ? t.inbox.agents : dialog.kind === 'new' ? t.inbox.newAgent : fields.name }}
           </h1>
           <p v-if="dialog.kind === 'list'" class="subtitle">
@@ -162,7 +162,8 @@ function editFile(): void {
   max-height: calc(100vh - 34px);
 }
 
-.profile-form :is(h1, .path) {
+.profile-title,
+.path {
   overflow-wrap: anywhere;
 }
 

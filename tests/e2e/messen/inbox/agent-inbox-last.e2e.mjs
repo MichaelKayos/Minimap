@@ -2,9 +2,16 @@ import { randomUUID } from 'node:crypto'
 import { unlink, writeFile } from 'node:fs/promises'
 import { arch, cpus, release } from 'node:os'
 import { join } from 'node:path'
-import { expect, find, page, test, waitUntil } from '../support/harness.mjs'
-import { inboxFixture, inboxMarkdown, messageFields, owner, publish, snapshot } from './support/inbox-fixture.mjs'
-import { nordlicht } from './support/nordlicht.mjs'
+import { expect, find, page, test, waitUntil } from '../../support/harness.mjs'
+import {
+  inboxFixture,
+  inboxMarkdown,
+  messageFields,
+  owner,
+  publish,
+  snapshot
+} from '../../fake/support/inbox-fixture.mjs'
+import { nordlicht } from '../../fake/support/nordlicht.mjs'
 
 const threads = 100
 const messagesPerThread = 100
@@ -64,10 +71,6 @@ async function seed(files) {
 
 nordlicht(({ openProject }) => {
   test('misst Inbox-Dateipublikation bis Sichtbarkeit bei zehntausend Nachrichten', async () => {
-    test.skip(
-      process.env.MINIMAP_E2E_INBOX_BENCH !== '1' || !['win32', 'darwin'].includes(process.platform),
-      'Opt-in auf Windows oder macOS mit MINIMAP_E2E_INBOX_BENCH=1'
-    )
     test.setTimeout(300_000)
     const files = inboxFixture()
     /** @type {number[]} */

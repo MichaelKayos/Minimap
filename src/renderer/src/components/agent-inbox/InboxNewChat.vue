@@ -114,7 +114,7 @@ async function send(): Promise<void> {
         <div v-if="draft.references.length" class="chips"><InboxReferenceChips v-model="draft.references" /></div>
       </div>
       <p v-if="failed" role="status">{{ words.failed }}</p>
-      <div class="actions">
+      <div class="actions control-row">
         <span class="activation">{{
           draft.mode === 'round' ? words.roundActivation(count) : words.activation(count)
         }}</span>
@@ -172,12 +172,6 @@ fieldset label {
 }
 .pair .field {
   flex: 1;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 .activation {
   margin-inline-end: auto;

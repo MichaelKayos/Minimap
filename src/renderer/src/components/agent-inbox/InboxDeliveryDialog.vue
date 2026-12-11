@@ -24,6 +24,18 @@ function time(timestamp: number): string {
   return new Intl.DateTimeFormat(currentLocale(), { timeStyle: 'short' }).format(timestamp)
 }
 
+function actionState(row: Delivery) {
+  return deliveryActions(row).map((action) => {
+    const stoppingNow = action === 'stop' && stopping.value.has(row.id)
+    return {
+      action,
+      quiet: action === 'cancel',
+      disabled: pending.value.has(row.id) || stoppingNow,
+      label: stoppingNow ? t.value.inbox.delivery.stopping : t.value.inbox.delivery.actions[action]
+    }
+  })
+}
+
 async function act(row: Delivery, action: DeliveryControl['action']): Promise<void> {
   if (pending.value.has(row.id)) return
   pending.value.add(row.id)
@@ -98,19 +110,15 @@ async function act(row: Delivery, action: DeliveryControl['action']): Promise<vo
             <td>
               <div class="delivery-actions">
                 <button
-                  v-for="action in deliveryActions(row)"
-                  :key="action"
+                  v-for="action in actionState(row)"
+                  :key="action.action"
                   type="button"
                   class="button"
-                  :class="{ quiet: action === 'cancel' }"
-                  :disabled="pending.has(row.id) || (action === 'stop' && stopping.has(row.id))"
-                  @click="act(row, action)"
+                  :class="{ quiet: action.quiet }"
+                  :disabled="action.disabled"
+                  @click="act(row, action.action)"
                 >
-                  {{
-                    action === 'stop' && stopping.has(row.id)
-                      ? t.inbox.delivery.stopping
-                      : t.inbox.delivery.actions[action]
-                  }}
+                  {{ action.label }}
                 </button>
                 <slot name="transcript" :delivery="row" />
               </div>

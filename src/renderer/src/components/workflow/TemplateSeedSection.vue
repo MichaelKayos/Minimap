@@ -40,7 +40,7 @@ function seedLine(entry: SeedEntry): string {
     <div v-if="!choosing && !plan">
       <button type="button" class="button" :disabled="busy" @click="emit('choose', true)">{{ words.seed }}</button>
     </div>
-    <div v-else-if="!plan" class="seed-choice" role="group" :aria-label="words.seedQuestion">
+    <div v-else-if="!plan" class="seed-choice control-row" role="group" :aria-label="words.seedQuestion">
       <span class="seed-question">{{ words.seedQuestion }}</span>
       <button type="button" class="button" :disabled="busy" @click="emit('plan', 'repo')">{{ words.seedRepo }}</button>
       <button type="button" class="button" :disabled="busy" @click="emit('plan', 'local')">
@@ -57,7 +57,7 @@ function seedLine(entry: SeedEntry): string {
           <code>{{ templateFileName(entry.id) }}</code> <span>{{ seedLine(entry) }}</span>
         </li>
       </ul>
-      <div class="seed-actions">
+      <div class="seed-actions control-row">
         <button type="button" class="button quiet" :disabled="busy" @click="emit('cancel')">
           {{ words.seedCancel }}
         </button>
@@ -85,14 +85,6 @@ function seedLine(entry: SeedEntry): string {
   margin: 0;
   font-size: var(--text-m);
   line-height: 1.5;
-}
-
-.seed-choice,
-.seed-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .seed-plan ul {

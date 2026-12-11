@@ -63,7 +63,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 <template>
   <div class="top raster-top worktree-top">
     <div class="overview-title">
-      <h1 ref="heading" tabindex="-1" class="page-title">
+      <h1 ref="heading" tabindex="-1" class="page-title inline-content">
         <AppIcon :name="path === null ? 'folder' : 'branch'" />
         <bdi class="truncate">{{ name }}</bdi>
       </h1>
@@ -107,13 +107,6 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 <style scoped>
 .overview-title {
   margin-bottom: 8px;
-}
-
-.overview-title h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
 }
 
 .overview-title h1 svg {
