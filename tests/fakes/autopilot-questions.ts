@@ -19,7 +19,12 @@ const entry = v.object({
     threadId: v.string(),
     questionId: v.string(),
     phase: v.picklist(['active', 'holding', 'waiting', 'resuming', 'resumed', 'uncertain']),
-    stoppedId: v.optional(v.pipe(v.string(), v.transform(attachIdFrom))),
+    stoppedId: v.optional(
+      v.pipe(
+        v.string(),
+        v.transform((value: string) => attachIdFrom(value))
+      )
+    ),
     answer: v.optional(v.object({ id: v.string(), body: v.string() }))
   })
 })
