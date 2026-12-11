@@ -129,6 +129,28 @@ describe('Lesemodell aus Beispieldateien', () => {
     expect(sessions.at(-1)).toMatchObject({ worktree, worktreeRemoved: undefined })
   })
 
+  it('blendet Inbox-IDs im SDK-Inventar, in der Live-Liste und in der Startseite aus', async () => {
+    const stored = sid('aaaa0000-0000-4000-8000-000000000001')
+    const running = sid('aaaa0000-0000-4000-8000-000000000002')
+    const { all, transcripts, desktop } = await readModel([
+      ...listed,
+      { sessionId: stored, cwd: environment, summary: 'Inbox aus dem Inventar', lastModified: 1 }
+    ])
+    const withInbox = { ...folders, inboxSessionIds: new Set([stored, running]) }
+    const activity: ActivityWatch = {
+      ...ended,
+      inBackground: () => [[running, { cwd: environment, name: 'Inbox aus der laufenden Liste' }]],
+      activityOf: (id) =>
+        id === running || id === stored ? { status: 'needs-you', location: 'background' } : ended.activityOf(id)
+    }
+
+    expect((await sessionsOf(withInbox, all, transcripts, desktop, activity)).map(({ id }) => id)).toEqual([
+      drafted,
+      archived
+    ])
+    expect(await overviewOf(withInbox, all, transcripts, desktop, activity)).toEqual({ count: 1, status: 'ended' })
+  })
+
   it('zählt auf der Startseite nur, was nicht archiviert ist', async () => {
     const { all, transcripts, desktop } = await readModel()
 

@@ -41,7 +41,24 @@ type JournalEntry = v.InferOutput<typeof entrySchema>
 type Changes = Omit<v.InferInput<typeof entrySchema>, 'version'>
 type Seed = v.InferOutput<typeof seed>
 
+function decodeEntry(line: string) {
+  return v.safeParse(entrySchema, parsedJson(line))
+}
+
+/** Auch ersetzte Runden gehören weiter zur Inbox. Die Journalzeile ist die Quelle. */
+export async function inspectSessionIds(
+  lines: AsyncIterable<string>,
+  remember: (id: SessionId) => void
+): Promise<void> {
+  for await (const line of lines) {
+    const decoded = decodeEntry(line)
+    if (!decoded.success) continue
+    for (const row of decoded.output.deliveries) if (row.sessionId) remember(row.sessionId)
+  }
+}
+
 export class DeliveryJournal {
+  readonly sessionIds = new Set<SessionId>()
   readonly deliveries = new Map<string, DeliveryRecord>()
   readonly seeds = new Map<string, Seed>()
   settings = defaultDeliverySettings
@@ -49,21 +66,28 @@ export class DeliveryJournal {
   available = true
 
   private readonly file: InboxJournal
+  private readonly remember: (id: SessionId) => void
 
-  constructor(file: InboxJournal) {
+  constructor(file: InboxJournal, remember: (id: SessionId) => void) {
     this.file = file
+    this.remember = remember
   }
 
   private apply(entry: JournalEntry): void {
     for (const seed of entry.seeds) this.seeds.set(seed.id, seed)
-    for (const row of entry.deliveries) this.deliveries.set(row.id, row)
+    for (const row of entry.deliveries) {
+      this.deliveries.set(row.id, row)
+      if (!row.sessionId || this.sessionIds.has(row.sessionId)) continue
+      this.sessionIds.add(row.sessionId)
+      this.remember(row.sessionId)
+    }
     this.settings = entry.settings ?? this.settings
     this.pausedThreads = entry.pausedThreads ?? this.pausedThreads
   }
 
   recover(): boolean {
     for (const line of this.file.lines) {
-      const decoded = v.safeParse(entrySchema, parsedJson(line))
+      const decoded = decodeEntry(line)
       if (!decoded.success) return false
       this.apply(decoded.output)
     }
@@ -91,11 +115,12 @@ export class DeliveryJournal {
 
 export async function loadDeliveryJournal(
   open: OpenInboxJournal,
-  root: AbsolutePath
+  root: AbsolutePath,
+  remember: (id: SessionId) => void = () => {}
 ): Promise<DeliveryJournal | JournalRefusal> {
   const file = await open(root)
   if ('reason' in file) return file
-  const journal = new DeliveryJournal(file)
+  const journal = new DeliveryJournal(file, remember)
   if (journal.recover()) return journal
   await journal.close()
   return { reason: 'damaged' }

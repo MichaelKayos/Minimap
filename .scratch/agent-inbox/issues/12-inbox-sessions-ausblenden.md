@@ -6,7 +6,7 @@
 
 **Blocked by:** 09, 10
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), Q7, Q14, MI-20.
 
@@ -19,3 +19,10 @@ Plan: [spec.md](../spec.md), Q7, Q14, MI-20.
 - [ ] Unit-Tests für den Filter im Read-Model; e2e mit einer Inbox-Session im Fixture.
 
 ## Comments
+
+- Der erste gezielte Lauf meldete `Unexpected token` in `sessions.ts` und `Unable to get .delivery-button` im Dialogtest. Die überzählige Klammer ist entfernt und der Test wartet auf das Neuzeichnen. Danach bestanden alle 60 gezielten Tests in sechs Dateien. Die Typprüfung bestand.
+- ESLint meldete `no-restricted-syntax` für ein Set im Modul und `max-lines` (401/400) in `compose.ts`. Das Set liegt nun in der Sessions-Instanz, der vorhandene Anschluss des Inbox-Lesemodells ist kompakter.
+- Das Fake-E2E-Szenario mit Transkript und der visuelle Abgleich folgen in der integrierten Prüfung.
+
+- Die Zuordnung zu „Inbox“ stammt aus allen dauerhaft geschriebenen Session-Reservierungen und bleibt nach einem Neuaufbau unter neuer ID erhalten. Das Lesemodell nutzt sie für offene Fenster und die Startseite. Der Verlauf prüft die Besitzzuordnung im Journal der Umgebung.
+- Im Basisbranch ist die Kostenansicht noch nicht implementiert (siehe [Kosten](../../kosten/spec.md)). Die von Sessions genutzte Journal-Zuordnung steht ihr zur späteren Übernahme zur Verfügung.

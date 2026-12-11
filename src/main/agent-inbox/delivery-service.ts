@@ -6,14 +6,14 @@ import type {
   DeliverySnapshot
 } from '../../shared/agent-inbox/delivery'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { AgentProvider } from '../ports/agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { Logger } from '../ports/logger'
 import { DeliveryEngine, emptyDeliverySnapshot } from './delivery-engine'
 import type { DeliveryRuntime } from './delivery-turn'
-import { loadDeliveryJournal } from './delivery-journal'
+import { inspectSessionIds, loadDeliveryJournal, type DeliveryJournal } from './delivery-journal'
 
 type Listener = (snapshot: DeliverySnapshot) => void
 type WatchInbox = (
@@ -32,6 +32,7 @@ class EnvironmentDelivery {
   readonly listeners = new Set<Listener>()
   readonly engine: Promise<DeliveryEngine | undefined>
   private current: DeliveryEngine | undefined
+  private journal: DeliveryJournal | undefined
   private watch: Disposable | undefined
   private generation = 0
   private timer: NodeJS.Timeout | undefined
@@ -39,18 +40,19 @@ class EnvironmentDelivery {
   private readonly root: AbsolutePath
   private readonly parts: DeliveryServiceParts
 
-  constructor(root: AbsolutePath, parts: DeliveryServiceParts) {
+  constructor(root: AbsolutePath, parts: DeliveryServiceParts, remember: (id: SessionId) => void) {
     this.root = root
     this.parts = parts
-    this.engine = this.open().catch((error: unknown) => {
+    this.engine = this.open(remember).catch((error: unknown) => {
       this.parts.log.error('Inbox-Journal öffnen', error)
       return undefined
     })
   }
 
-  private async open(): Promise<DeliveryEngine | undefined> {
-    const journal = await loadDeliveryJournal(this.parts.openJournal, this.root)
+  private async open(remember: (id: SessionId) => void): Promise<DeliveryEngine | undefined> {
+    const journal = await loadDeliveryJournal(this.parts.openJournal, this.root, remember)
     if ('reason' in journal) return undefined
+    this.journal = journal
     const engine = new DeliveryEngine(this.root, journal, this.parts, (snapshot) => {
       for (const listener of this.listeners) listener(snapshot)
     })
@@ -61,6 +63,11 @@ class EnvironmentDelivery {
 
   runningCount(): number {
     return this.current?.runningCount() ?? 0
+  }
+
+  async ownsSession(id: SessionId): Promise<boolean> {
+    await this.engine
+    return this.journal?.sessionIds.has(id) ?? false
   }
 
   follow(): void {
@@ -113,10 +120,15 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
   const environments = new Map<AbsolutePath, EnvironmentDelivery>()
   let ending = false
   let shutdown: Promise<void> | undefined
+  const sessionIds = new Set<SessionId>()
+  let inspection: Promise<void> | undefined
+  const remember = (id: SessionId): void => {
+    sessionIds.add(id)
+  }
 
   function subscribe(root: AbsolutePath, onChange: Listener): Disposable {
     if (ending) return { dispose() {} }
-    const entry = environments.get(root) ?? new EnvironmentDelivery(root, parts)
+    const entry = environments.get(root) ?? new EnvironmentDelivery(root, parts, remember)
     environments.set(root, entry)
     entry.listeners.add(onChange)
     entry.follow()
@@ -131,6 +143,20 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
   const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
   return {
     name: 'inbox.shutdown',
+    /** Die Zuordnung für Sessions und für die spätere Kostenansicht. */
+    async knownSessionIds(): Promise<ReadonlySet<SessionId>> {
+      const read = parts.openJournal.inspect
+      if (read) {
+        inspection ??= inspectSessionIds(read(), remember).catch((error: unknown) =>
+          parts.log.error('Inbox-Sessions aus Journalen lesen', error)
+        )
+        await inspection
+      }
+      return sessionIds
+    },
+    async ownsSession(root: AbsolutePath, id: SessionId): Promise<boolean> {
+      return (await environments.get(root)?.ownsSession(id)) ?? false
+    },
     runningCount(): number {
       let count = 0
       for (const environment of environments.values()) count += environment.runningCount()

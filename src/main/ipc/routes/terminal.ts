@@ -68,6 +68,7 @@ function attach(
       (await sessions.listedAfresh(sessionId))?.attachId ??
       (await data.liveJobAttachId(sessionId)),
     async check({ attachId, own }) {
+      if (await sessions.isInboxSession?.(sessionId)) return notInBackground()
       // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
       const environment = asking.isDestroyed() ? null : registry.environmentOf(asking)
       // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
@@ -91,7 +92,8 @@ function attach(
 
 export interface TerminalDependencies {
   data: Pick<ClaudeData, 'liveJobAttachId'>
-  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'>
+  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'> &
+    Partial<Pick<Sessions, 'isInboxSession'>>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
   /** Die Terminals und der Zugang zu den Sessions, einmal im Zusammenbau gebaut. */
   terminals: Pick<

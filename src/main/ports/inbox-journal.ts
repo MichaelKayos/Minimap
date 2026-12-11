@@ -9,4 +9,7 @@ export interface InboxJournal {
   close(): Promise<void>
 }
 
-export type OpenInboxJournal = (root: AbsolutePath) => Promise<InboxJournal | JournalRefusal>
+export type OpenInboxJournal = ((root: AbsolutePath) => Promise<InboxJournal | JournalRefusal>) & {
+  /** Vollständige Zeilen aus allen inzwischen geschriebenen Journalen, ohne etwas zu reparieren. */
+  inspect?(): AsyncIterable<string>
+}

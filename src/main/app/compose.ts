@@ -213,9 +213,8 @@ function build(
   // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
-  const inbox = own(
-    createInboxReadModel({ files, watcher, log, branchOf: (root) => readInboxCheckout(root, gitFiles) })
-  )
+  const inboxCheckout = (root: Parameters<typeof readInboxCheckout>[0]) => readInboxCheckout(root, gitFiles)
+  const inbox = own(createInboxReadModel({ files, watcher, log, branchOf: inboxCheckout }))
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
     attachSession: attach,
@@ -330,6 +329,7 @@ function build(
     sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    knownInboxSessions: inboxDelivery.knownSessionIds,
     worktreeRootsOf: worktrees.rootsOf,
     removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged,

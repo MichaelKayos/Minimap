@@ -198,7 +198,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         parts.inboxDelivery,
         parts.files,
         parts.appData,
-        parts.inboxWriter
+        parts.inboxWriter,
+        parts.list.sessionHistory
       ),
       routeWorkflow(router, {
         files,

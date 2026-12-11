@@ -6,6 +6,18 @@ import { questions } from './inbox-questions'
 export const inbox = {
   chatWrites,
   delivery,
+  transcript: {
+    open: 'Verlauf ansehen',
+    title: 'Verlauf',
+    attempt: (name: string, count: number) => `${name} · Versuch ${count}`,
+    session: (id: string, name: string) => `Session ${id} · ${name} · nur lesen`,
+    roles: { user: 'user', assistant: 'assistant' },
+    tool: (name: string) => `assistant · ${name}`,
+    back: 'Zurück',
+    loading: 'Verlauf wird geladen …',
+    empty: 'Kein Verlauf',
+    unavailable: 'Verlauf nicht verfügbar'
+  },
   questions,
   title: 'Inbox',
   agents: 'Agenten',

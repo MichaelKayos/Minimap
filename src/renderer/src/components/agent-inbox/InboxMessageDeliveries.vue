@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { Delivery } from '../../../../shared/agent-inbox/delivery'
+import type { SessionId } from '../../../../shared/brands'
 import type { InboxMessage } from '../../../../shared/agent-inbox/model'
 import { nameOf } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
@@ -7,16 +9,27 @@ import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useInboxStore } from '../../stores/inbox'
 import InboxDeliveryDialog from './InboxDeliveryDialog.vue'
 import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
+import InboxTranscriptDialog from './InboxTranscriptDialog.vue'
 
 const props = defineProps<{ message: InboxMessage }>()
 const delivery = useInboxDelivery()
 const inbox = useInboxStore()
 const draft = ref(false)
+const transcript = ref<{ id: SessionId; name: string; attempt: number }>()
 const t = useMessages()
 const rows = computed(() => delivery.byMessage.get(props.message.id) ?? [])
 
 function recipient(id: string): string {
   return nameOf('agent:' + id, inbox.profiles, t.value.inbox.owner)
+}
+
+function openTranscript(row: Delivery): void {
+  if (row.sessionId) transcript.value = { id: row.sessionId, name: recipient(row.recipient), attempt: row.attempt }
+}
+
+function closeTranscript(): void {
+  transcript.value = undefined
+  draft.value = false
 }
 </script>
 
@@ -30,7 +43,21 @@ function recipient(id: string): string {
       </button>
     </li>
   </ul>
-  <InboxDeliveryDialog v-if="draft" :message="message" :deliveries="rows" @close="draft = false" />
+  <InboxDeliveryDialog v-if="draft && !transcript" :message="message" :deliveries="rows" @close="draft = false">
+    <template #transcript="{ delivery: row }">
+      <button v-if="row.sessionId" class="button quiet" type="button" @click="openTranscript(row)">
+        {{ t.inbox.transcript.open }}
+      </button>
+    </template>
+  </InboxDeliveryDialog>
+  <InboxTranscriptDialog
+    v-if="transcript"
+    :session-id="transcript.id"
+    :name="transcript.name"
+    :attempt="transcript.attempt"
+    @back="transcript = undefined"
+    @close="closeTranscript"
+  />
 </template>
 
 <style scoped>

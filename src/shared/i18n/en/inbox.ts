@@ -8,6 +8,18 @@ import { questions } from './inbox-questions'
 export const inbox: typeof German = {
   chatWrites,
   delivery,
+  transcript: {
+    open: 'View transcript',
+    title: 'Transcript',
+    attempt: (name: string, count: number) => `${name} · Attempt ${count}`,
+    session: (id: string, name: string) => `Session ${id} · ${name} · read only`,
+    roles: { user: 'user', assistant: 'assistant' },
+    tool: (name: string) => `assistant · ${name}`,
+    back: 'Back',
+    loading: 'Loading transcript …',
+    empty: 'No transcript',
+    unavailable: 'Transcript unavailable'
+  },
   questions,
   title: 'Inbox',
   agents: 'Agents',

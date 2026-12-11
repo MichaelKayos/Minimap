@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
-import { mkdir, open, stat, type FileHandle } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, stat, type FileHandle } from 'node:fs/promises'
 import type { AbsolutePath } from '../../../shared/brands'
 import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../../ports/inbox-journal'
 
 type FileFor = (...parts: string[]) => AbsolutePath
 
 export function inboxJournal(file: FileFor): OpenInboxJournal {
-  return async (root) => {
+  const openJournal: OpenInboxJournal = async (root) => {
     const name = createHash('sha256').update(root).digest('hex') + '.jsonl'
     await mkdir(file('agent-inbox'), { recursive: true, mode: 0o700 }).catch(() => undefined)
     const path = file('agent-inbox', name)
@@ -19,6 +19,26 @@ export function inboxJournal(file: FileFor): OpenInboxJournal {
       return { reason: 'unavailable' }
     }
   }
+  openJournal.inspect = () => inspectJournals(file)
+  return openJournal
+}
+
+function completeLines(bytes: Buffer, committed = bytes.lastIndexOf(10) + 1): string[] {
+  return committed
+    ? bytes
+        .subarray(0, committed - 1)
+        .toString('utf8')
+        .split('\n')
+    : []
+}
+
+async function* inspectJournals(file: FileFor): AsyncIterable<string> {
+  const entries = await readdir(file('agent-inbox'), { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    if (!entry.isFile() || !/^[0-9a-f]{64}\.jsonl$/.test(entry.name)) continue
+    const bytes = await readFile(file('agent-inbox', entry.name)).catch(() => undefined)
+    if (bytes) yield* completeLines(bytes)
+  }
 }
 
 async function readyJournal(path: string, handle: FileHandle): Promise<InboxJournal> {
@@ -27,12 +47,7 @@ async function readyJournal(path: string, handle: FileHandle): Promise<InboxJour
   const committed = bytes.lastIndexOf(10) + 1
   if (committed !== bytes.length) await repairTail(path, committed, identity)
   let expectedSize = committed
-  const lines = committed
-    ? bytes
-        .subarray(0, committed - 1)
-        .toString('utf8')
-        .split('\n')
-    : []
+  const lines = completeLines(bytes, committed)
   const unavailable: JournalRefusal = { reason: 'unavailable' }
   return {
     lines,

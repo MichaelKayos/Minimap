@@ -1,4 +1,5 @@
 import { inbox } from '../../../shared/contract/inbox'
+import type { Sessions } from '../../sessions'
 import {
   answerInboxQuestion,
   createInboxThreadWriter,
@@ -31,7 +32,8 @@ export function routeInbox(
   delivery?: InboxDelivery,
   files?: EnvironmentFiles,
   appData?: AppData,
-  writer: InboxThreadWriter | undefined = files && createInboxThreadWriter(files)
+  writer: InboxThreadWriter | undefined = files && createInboxThreadWriter(files),
+  readHistory?: Sessions['sessionHistory']
 ) {
   const rootOf = (sender: Page) => registry.environmentOf(sender)?.path
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
@@ -68,6 +70,16 @@ export function routeInbox(
     deliveries: (_input, sender) => {
       const root = followDelivery(sender)
       return root && delivery ? delivery.read(root) : emptyDeliverySnapshot
+    },
+    transcript: async (id, sender) => {
+      const root = followDelivery(sender)
+      if (!root || !readHistory || !(await delivery?.ownsSession(root, id))) return { reason: 'missing' as const }
+      if (sender.isDestroyed() || rootOf(sender) !== root) return { reason: 'missing' as const }
+      try {
+        return { ok: true as const, history: await readHistory(id) }
+      } catch {
+        return { reason: 'unavailable' as const }
+      }
     },
     deliveryProvider: (_input, sender) => {
       const root = followDelivery(sender)

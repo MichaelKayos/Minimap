@@ -24,6 +24,15 @@ import {
   profileWriteSchema
 } from '../agent-inbox/profile-edit'
 import { event, none, request } from './define'
+import { sessionHistorySchema } from './sessions'
+import { sessionId } from './values'
+
+const transcriptResult = v.union([
+  v.object({ ok: v.literal(true), history: sessionHistorySchema }),
+  v.object({ reason: v.picklist(['missing', 'unavailable']) })
+])
+
+export type InboxTranscriptResult = v.InferOutput<typeof transcriptResult>
 
 export const inbox = {
   openProfile: request('inbox.open-profile', { in: profileOpenSchema, out: profileOpenResultSchema, reads: true }),
@@ -33,6 +42,7 @@ export const inbox = {
   deliveries: request('inbox.deliveries', { in: none, out: deliverySnapshotSchema, reads: true }),
   deliveryProvider: request('inbox.delivery-provider', { in: none, out: deliveryProviderSchema, reads: true }),
   deliveriesChanged: event('inbox.deliveries-changed', deliverySnapshotSchema),
+  transcript: request('inbox.transcript', { in: sessionId, out: transcriptResult, reads: true }),
   controlDelivery: request('inbox.control-delivery', { in: deliveryControlSchema, out: deliveryCommandResultSchema }),
   configureDelivery: request('inbox.configure-delivery', {
     in: v.object({ settings: deliverySettingsSchema }),

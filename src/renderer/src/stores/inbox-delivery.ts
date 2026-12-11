@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
+import type { SessionId } from '../../../shared/brands'
+import type { InboxTranscriptResult } from '../../../shared/contract/inbox'
 import {
   defaultDeliverySettings,
   type Delivery,
@@ -66,5 +68,9 @@ export const useInboxDelivery = defineStore('inbox-delivery', () => {
     return api.inbox.deliveryProvider().catch(() => ({ authStatus: 'unknown' }))
   }
 
-  return { snapshot, byThread, byMessage, follow, control, configure, pauseThread, probeProvider }
+  function transcript(id: SessionId): Promise<InboxTranscriptResult> {
+    return api.inbox.transcript(id).catch(() => ({ reason: 'unavailable' }))
+  }
+
+  return { snapshot, byThread, byMessage, follow, control, configure, pauseThread, probeProvider, transcript }
 })

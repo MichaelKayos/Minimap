@@ -5,8 +5,10 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
 import { inboxJournal } from '@src/main/adapters/app-data/inbox-journal'
 import { DeliveryEngine } from '@src/main/agent-inbox/delivery-engine'
+import { createInboxDelivery } from '@src/main/agent-inbox/delivery-service'
 import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
-import { loadDeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
+import { inspectSessionIds, loadDeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
+import { sid } from '@tests/fakes/session-id'
 import { routeRecipients } from '@src/main/agent-inbox/delivery-policy'
 import { type TurnEvent, type TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
@@ -150,6 +152,52 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     expect(calls[2]?.session.id).not.toBe(calls[1]?.session.id)
     expect(calls[2]?.deliveryId).toBe(calls[1]?.deliveryId)
     expect(calls[2]?.deadline).toBe(calls[1]?.deadline)
+  })
+
+  it('ordnet auch die ersetzte Session einer Zustellung der Inbox zu', async () => {
+    const { engine, journal } = await build(fixtureRuntime())
+    await engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    const [row] = journal.deliveries.values()
+    if (!row?.sessionId) throw new Error('Inbox-Session fehlt')
+    const replacement = sid(uid(499))
+    expect(await journal.append({ deliveries: [{ ...row, sessionId: replacement }] })).toBe(true)
+    expect(journal.sessionIds).toEqual(new Set([row.sessionId, replacement]))
+
+    const reopen = await load()
+    if ('reason' in reopen) throw new Error(reopen.reason)
+    try {
+      expect([...reopen.deliveries.values()].map(({ sessionId }) => sessionId)).toEqual([replacement])
+      expect(reopen.sessionIds).toEqual(new Set([row.sessionId, replacement]))
+    } finally {
+      await reopen.close()
+    }
+
+    const readOnly = inboxJournal((...names) => absolutePath(join(dir, ...names))).inspect?.()
+    if (!readOnly) throw new Error('Journal-Leseweg fehlt')
+    const inventory = new Set<string>()
+    await inspectSessionIds(readOnly, (id) => inventory.add(id))
+    expect(inventory).toEqual(new Set([row.sessionId, replacement]))
+    await engine.close()
+    engines.splice(engines.indexOf(engine), 1)
+    const other = absolutePath(join(tmpdir(), 'minimap-andere-umgebung'))
+    const delivery = createInboxDelivery({
+      ...fixtureRuntime(),
+      openJournal: inboxJournal((...names) => absolutePath(join(dir, ...names))),
+      watchInbox: () => ({ read: async () => snapshot([]), dispose: vi.fn() }),
+      log: { error: vi.fn() }
+    })
+    expect(await delivery.knownSessionIds()).toEqual(inventory)
+    const active = delivery.subscribe(root, vi.fn())
+    const foreign = delivery.subscribe(other, vi.fn())
+    try {
+      expect(await delivery.ownsSession(root, row.sessionId)).toBe(true)
+      expect(await delivery.ownsSession(other, row.sessionId)).toBe(false)
+    } finally {
+      active.dispose()
+      foreign.dispose()
+      await delivery.shutdown()
+    }
   })
 
   it('reserviert getrennte IDs für die Freigabefrage und eine spätere Antwort', async () => {
