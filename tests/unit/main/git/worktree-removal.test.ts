@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
+import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, listing } from './worktree-watch-fakes'
 
@@ -9,7 +10,7 @@ import { CLEAN, folders, listing } from './worktree-watch-fakes'
 const WORKTREE = '/repo.worktrees/session-7f3a'
 const BRANCH = 'minimap/session-7f3a'
 
-function setup(shellFolders: string[]) {
+function setup(shellFolders: string[], answers: Parameters<typeof fakeGitCli>[0] = {}, remembered: object = {}) {
   const cli = fakeGitCli({
     listWorktrees: listing([{ path: WORKTREE, branch: BRANCH, locked: true }]),
     status: CLEAN,
@@ -17,10 +18,11 @@ function setup(shellFolders: string[]) {
     unlockWorktree: gitOutput(''),
     removeWorktree: gitOutput(''),
     forceRemoveWorktree: gitOutput(''),
-    forceDeleteBranch: gitOutput('')
+    forceDeleteBranch: gitOutput(''),
+    ...answers
   })
   const appData = {
-    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main' } } }),
+    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', ...remembered } } }),
     setKey: vi.fn(),
     update: vi.fn()
   } as unknown as AppData
@@ -29,7 +31,8 @@ function setup(shellFolders: string[]) {
   const sources = { cli, files: folders('/repo', WORKTREE), platform: 'posix' as const, log: { error: vi.fn() } }
   const activity = {
     sessions: { environmentSessions: async () => [] },
-    terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => shellFolders }
+    terminals: { isStartingIn: () => false, isResuming: () => false, shellFolders: () => shellFolders },
+    end: vi.fn(async () => true)
   }
   return { cli, changed, activity, removal: createWorktreeRemoval(sources, memory, changed) }
 }
@@ -54,5 +57,30 @@ describe('createWorktreeRemoval', () => {
     removal.noteCreated('/repo', { reason: 'incomplete', worktree: WORKTREE })
     expect(await removal.discardIncomplete('/repo', WORKTREE)).toEqual({ ok: true })
     expect(changed).toHaveBeenCalledWith('/repo')
+  })
+
+  it('„Branch löschen …“ löscht nur den Branch, den Aufräumen hier stehen ließ, und nur mit -d', async () => {
+    let deleted: GitRun = { stdout: '', stderr: `error: branch '${BRANCH}' not found\n`, exitCode: 1 }
+    const { cli, changed, activity, removal } = setup(
+      [],
+      {
+        countCommits: gitOutput('0\n'),
+        isMerged: gitOutput(''),
+        deleteBranch: () => deleted
+      },
+      { commitsOn: BRANCH }
+    )
+    expect(await removal.deleteKeptBranch('/repo', BRANCH)).toEqual({ ok: false, reason: 'unknown' })
+    expect(cli.calls.some(({ command }) => command === 'deleteBranch')).toBe(false)
+    const cleaned = await removal.cleanUp('/repo', WORKTREE, activity)
+    expect(cleaned).toEqual({ ok: false, reason: 'branch-kept', gitMessage: `error: branch '${BRANCH}' not found` })
+    expect(await removal.deleteKeptBranch('/repo', BRANCH)).toMatchObject({ ok: false, reason: 'refused' })
+    expect(await removal.deleteKeptBranch('/anders', BRANCH)).toEqual({ ok: false, reason: 'unknown' })
+    deleted = gitOutput('')
+    changed.mockClear()
+    expect(await removal.deleteKeptBranch('/repo', BRANCH)).toEqual({ ok: true })
+    expect(changed).toHaveBeenCalledWith('/repo')
+    expect(await removal.deleteKeptBranch('/repo', BRANCH)).toEqual({ ok: false, reason: 'unknown' })
+    expect(cli.calls.map(({ command }) => command)).not.toContain('forceDeleteBranch')
   })
 })

@@ -10,7 +10,9 @@
  */
 import { gitMessageOf } from '../../shared/git/git-message'
 import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { heldBack } from '../../shared/git/worktree-holds'
 import {
+  baseCheckedOut,
   branchDeletion,
   cleanUpRefusal,
   ignoredFilesOf,
@@ -21,11 +23,11 @@ import {
   type RemoveEntriesReason
 } from '../../shared/git/worktree-cleanup'
 import type { WorktreeState } from '../../shared/git/worktrees'
-import { cwdMatches, sameFolder, type PathPlatform } from '../../shared/path-containment'
-import type { Session } from '../../shared/session'
+import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
+import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
 
@@ -41,8 +43,12 @@ type CleanUpPreview =
   | { ok: true; path: string; branch: string | null; ignored: string[] }
   | { ok: false; reason: 'unknown' | 'git' }
 
-/** `gitMessage`: Git's erste Zeile, wenn es `worktree remove` verweigerte (worktree-management/17). */
-type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string }
+/**
+ * `gitMessage`: Git's erste Zeile, wenn es `worktree remove` oder `branch -d`
+ * verweigerte (worktree-management/17, 18). `keptBranch`: der Branch, der bei
+ * `branch-kept` blieb; nur im Hauptprozess, „Branch löschen …“ darf nur ihn löschen.
+ */
+type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: string }
 
 /** Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“. */
 type RemoveFolderResult =
@@ -72,52 +78,6 @@ export async function findWorktree(
   return entry ? { main: list.main, entry } : { reason: 'unknown' }
 }
 
-/** Was „läuft eine Session darin?“ braucht: die Sessions der Umgebung und was die Terminals gerade starten oder fortsetzen. */
-export interface SessionActivity {
-  sessions: {
-    environmentSessions(
-      environmentPath: string,
-      options: { fresh: boolean }
-    ): Promise<readonly Pick<Session, 'id' | 'worktree' | 'location'>[]>
-  }
-  terminals: { isStartingIn(folder: string): boolean; isResuming(sessionId: string): boolean }
-}
-
-/**
- * Läuft gerade eine Session im Worktree `path`? Frisch gelesen, kurz vor dem
- * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
- * Derselbe Ordner zählt, wie Git und die Session ihn auch schreiben (`sameFolder`).
- */
-export function sessionRunningIn(
-  environmentPath: string,
-  { sessions, terminals }: SessionActivity,
-  platform: PathPlatform
-): (path: string) => Promise<boolean> {
-  return async (path) =>
-    terminals.isStartingIn(path) ||
-    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
-      (session) =>
-        session.worktree !== undefined &&
-        sameFolder(session.worktree, path, platform) &&
-        (session.location !== 'nowhere' || terminals.isResuming(session.id))
-    )
-}
-
-/** Was „ist eine Shell im Worktree offen?“ braucht: die Startordner der Shells, die noch nicht beendet sind. */
-export interface ShellActivity {
-  terminals: { shellFolders(): readonly string[] }
-}
-
-/**
- * Ist eine Shell im Worktree `path` offen, in seinem Ordner oder darunter
- * (worktree-management/22)? Dann läuft er wie mit einer Session: Aufräumen und
- * Entfernen warten. Derselbe Ordner zählt in jeder Schreibweise (`cwdMatches`).
- * Ein Start, der gerade erst geprüft wird, fehlt hier noch (Ticket 15).
- */
-export function shellOpenIn({ terminals }: ShellActivity, platform: PathPlatform): (path: string) => boolean {
-  return (path) => terminals.shellFolders().some((folder) => cwdMatches(path, folder, platform))
-}
-
 /** Die Rückfrage beim Aufräumen: Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen. */
 export async function cleanUpPreview(
   environmentPath: string,
@@ -132,6 +92,27 @@ export async function cleanUpPreview(
   return { ok: true, path: found.entry.path, branch: found.entry.branch, ignored: ignoredFilesOf(run.stdout) }
 }
 
+/** Die Basis wie im Beobachter: gemerkt, sonst der Branch des Hauptordners. */
+function baseOf(
+  environmentPath: string,
+  { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
+  memory: WorktreeMemory
+): string | null {
+  return memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+}
+
+/**
+ * Ist die Basis im Hauptordner ausgecheckt (Q39)? Derselbe Maßstab wie das
+ * Angebot in der Oberfläche, frisch aus der Liste von Git.
+ */
+export function onBase(
+  environmentPath: string,
+  found: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
+  memory: WorktreeMemory
+): boolean {
+  return baseCheckedOut(baseOf(environmentPath, found, memory), found.main?.branch ?? null)
+}
+
 /** Der Zustand des Worktrees wie im Beobachter (`stateOf`), aber frisch gezählt: ohne gemerkte Zahlen. */
 export async function freshState(
   environmentPath: string,
@@ -140,7 +121,7 @@ export async function freshState(
   memory: WorktreeMemory
 ): Promise<WorktreeState | null> {
   const folder = (await sources.files.kind(entry.path)) === 'directory'
-  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+  const base = baseOf(environmentPath, { main, entry }, memory)
   const inputs = { environmentPath, main, cli: sources.cli, memory, cache: new Map() }
   return (await stateOf(entry, folder, base, inputs)).state
 }
@@ -157,18 +138,19 @@ async function mergedIntoMain(
 }
 
 /**
- * Räumt den Worktree `path` auf (Q17, Q25): prüfen, Sperre lösen,
- * `worktree remove` ohne `--force`, dann `branch -d`. Verweigert Git das
- * Entfernen, sperrt Minimap wieder, was sie entsperrt hat. Nach einem
- * Zeitlimit kann der Ordner halb gelöscht sein; dann folgt kein `branch -d`.
- * `running` fragt erst nach allen Blicken in Git, so nah wie möglich am ersten Schritt.
+ * Räumt den Worktree `path` auf (Q17, Q25, Q38, Q39): prüfen, die freien
+ * Sessions der Rückfrage beenden, Sperre lösen, `worktree remove` ohne
+ * `--force`, dann `branch -d`. Verweigert Git das Entfernen, sperrt Minimap
+ * wieder, was sie entsperrt hat. Nach einem Zeitlimit kann der Ordner halb
+ * gelöscht sein; dann folgt kein `branch -d`. `guard` liest erst nach allen
+ * Blicken in Git, so nah wie möglich am ersten Schritt.
  */
 export async function cleanUpWorktree(
   environmentPath: string,
   path: string,
   sources: CleanUpSources,
   memory: WorktreeMemory,
-  running: (path: string) => Promise<boolean>
+  guard: WorktreeGuard
 ): Promise<CleanUpResult> {
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
@@ -176,14 +158,18 @@ export async function cleanUpWorktree(
   const { cli } = sources
   const own = memory.isOwn(environmentPath, entry.path)
   const state = await freshState(environmentPath, found, sources, memory)
+  const merged = await mergedIntoMain(environmentPath, entry.branch, main, cli)
+  const holds = await guard.holds(entry.path)
   const refusal = cleanUpRefusal({
     state,
-    mergedIntoMain: await mergedIntoMain(environmentPath, entry.branch, main, cli),
+    mergedIntoMain: merged,
+    baseCheckedOut: onBase(environmentPath, found, memory),
     locked: entry.locked,
     own,
-    running: await running(entry.path)
+    running: heldBack(holds, guard.confirmed)
   })
   if (refusal || !state) return { ok: false, reason: refusal ?? 'changed' }
+  if (!(await endFreeSessions(entry.path, guard, holds.ending))) return { ok: false, reason: 'running' }
   const removed = await removeFolder(environmentPath, entry, own, sources)
   if (!removed.ok) return removed
   memory.markRemoved(environmentPath, [entry.path])
@@ -191,7 +177,10 @@ export async function cleanUpWorktree(
   // nach dem frischen Squash-Vergleich eben (Q37), nie nach dem, was die Seite meinte.
   const remove = branchDeletion(state) === 'force' ? cli.forceDeleteBranch : cli.deleteBranch
   const deleted = await remove(environmentPath, entry.branch!)
-  return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
+  if (succeeded(deleted)) return { ok: true }
+  const gitMessage = gitMessageOf(deleted)
+  const kept = { ok: false as const, reason: 'branch-kept' as const, keptBranch: entry.branch! }
+  return gitMessage === undefined ? kept : { ...kept, gitMessage }
 }
 
 /**

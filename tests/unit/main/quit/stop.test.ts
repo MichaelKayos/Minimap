@@ -5,7 +5,7 @@ import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import type { Failure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
-import { runningOf, stopRunning } from '@src/main/quit/stop'
+import { runningOf, stopIfFree, stopRunning } from '@src/main/quit/stop'
 import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main/quit/stop-from-window'
 import type { StopQuestions } from '@src/main/quit/stop-question'
 import { createTerminals } from '@src/main/terminal/terminals'
@@ -204,5 +204,43 @@ describe('Session stoppen', () => {
       expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
       expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
     })
+  })
+})
+
+describe('Freie Session vor dem Aufräumen beenden (worktree-management/18, Q38)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('eine freie Session im Hintergrund: ohne Rückfrage mit claude stop', async () => {
+    const deps = dependencies()
+    deps.listedAfresh.mockResolvedValue({ ...background, status: 'free' })
+    expect(await stopIfFree(deps, id)).toBe(true)
+    expect(askStop).not.toHaveBeenCalled()
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+  })
+
+  it.each(['running', 'needs-you'] as const)(
+    'arbeitet sie inzwischen (%s), beendet Minimap sie nicht',
+    async (status) => {
+      const deps = dependencies()
+      deps.listedAfresh.mockResolvedValue({ ...background, status })
+      expect(await stopIfFree(deps, id)).toBe(false)
+      expect(deps.platform.runClaude).not.toHaveBeenCalled()
+    }
+  )
+
+  it('läuft sie schon nicht mehr, ist nichts zu tun', async () => {
+    const deps = dependencies()
+    deps.listedAfresh.mockResolvedValue(undefined)
+    expect(await stopIfFree(deps, id)).toBe(true)
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
+  })
+
+  it('scheitert claude stop, ist sie nicht beendet', async () => {
+    const deps = dependencies()
+    deps.listedAfresh.mockResolvedValue({ ...background, status: 'free' })
+    deps.platform.runClaude.mockResolvedValue({ stdout: '', stderr: 'nein', exitCode: 1 })
+    expect(await stopIfFree(deps, id)).toBe(false)
   })
 })

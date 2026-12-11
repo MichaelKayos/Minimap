@@ -76,6 +76,7 @@ export interface RouteDependencies {
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeWorktree'
+    | 'deleteKeptBranch'
     | 'discardIncomplete'
     | 'removeEntriesPreview'
     | 'removeEntries'
@@ -177,7 +178,8 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         worktrees: parts.worktrees,
         shell: system.shell,
         sessions: list,
-        terminals
+        terminals,
+        stop: sessions.stop
       }),
       routePreview(router, {
         host,

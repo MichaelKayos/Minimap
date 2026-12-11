@@ -2,31 +2,21 @@
  * Was einen Worktree entfernt, mit dem Nachsehen danach (aus worktree-watch.ts,
  * dort wären es zu viele Zeilen): Aufräumen (worktree-management/11),
  * „Worktree entfernen …“ und das Verwerfen des halb angelegten Worktrees
- * (worktree-management/17, Q36, Q42). Ändert sich etwas an den Ordnern, auch
- * nur halb, ruft es `changed`.
+ * (worktree-management/17, Q36, Q42), dazu „Branch löschen …“ für den Branch,
+ * den Aufräumen stehen ließ (worktree-management/18). Ändert sich etwas an den
+ * Ordnern, auch nur halb, ruft es `changed`.
  */
+import type { SessionId } from '../../shared/brands'
+import { gitMessageOf } from '../../shared/git/git-message'
+import type { DeleteBranchReason } from '../../shared/git/worktree-cleanup'
 import type { NewWorktreeResult } from './new-worktree'
 import { createHalfCreated, discardIncomplete } from './incomplete-worktree'
-import {
-  cleanUpWorktree,
-  sessionRunningIn,
-  shellOpenIn,
-  type CleanUpSources,
-  type SessionActivity,
-  type ShellActivity
-} from './worktree-cleanup'
+import { cleanUpWorktree, type CleanUpSources } from './worktree-cleanup'
+import { guardOf, type WorktreeActivity } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 import { removeWorktree } from './worktree-remove'
 
-/** Was „läuft darin etwas?“ braucht: Sessions, Starts und offene Shells (worktree-management/22). */
-type Activity = SessionActivity & ShellActivity
-
-/** Läuft im Ordner eine Session, startet dort eine oder ist eine Shell darin offen? */
-function busyIn(environmentPath: string, activity: Activity, sources: CleanUpSources) {
-  const sessionIn = sessionRunningIn(environmentPath, activity, sources.platform)
-  const shellIn = shellOpenIn(activity, sources.platform)
-  return async (folder: string): Promise<boolean> => shellIn(folder) || (await sessionIn(folder))
-}
+type DeleteBranchResult = { ok: true } | { ok: false; reason: DeleteBranchReason; gitMessage?: string }
 
 export function createWorktreeRemoval(
   sources: CleanUpSources,
@@ -34,30 +24,58 @@ export function createWorktreeRemoval(
   changed: (environmentPath: string) => void
 ) {
   const halfCreated = createHalfCreated(sources.platform)
+  /** Je Umgebung die Branches, die Aufräumen in diesem Lauf stehen ließ: Nur sie löscht „Branch löschen …“. */
+  const kept = new Map<string, Set<string>>()
+
   return {
-    /** Räumt einen Worktree auf; `activity` sagt, ob gerade eine Session darin läuft oder eine Shell offen ist. */
-    async cleanUp(environmentPath: string, path: string, activity: Activity) {
-      const result = await cleanUpWorktree(
-        environmentPath,
-        path,
-        sources,
-        memory,
-        busyIn(environmentPath, activity, sources)
-      )
+    /**
+     * Räumt einen Worktree auf; `activity` sagt, was ihn hält, und beendet
+     * freie Sessions, aber nur die bestätigten (`confirmed`, Q38).
+     */
+    async cleanUp(
+      environmentPath: string,
+      path: string,
+      activity: WorktreeActivity,
+      confirmed: readonly SessionId[] = []
+    ) {
+      const guard = guardOf(environmentPath, activity, sources.platform, confirmed)
+      const { keptBranch, ...result } = {
+        keptBranch: undefined,
+        ...(await cleanUpWorktree(environmentPath, path, sources, memory, guard))
+      }
+      if (keptBranch) kept.set(environmentPath, (kept.get(environmentPath) ?? new Set()).add(keptBranch))
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
       return result
     },
     /** „Worktree entfernen …“: wie `cleanUp`, der Branch bleibt; auch eine offene Shell heißt `running`. */
-    async removeWorktree(environmentPath: string, path: string, activity: Activity) {
-      const result = await removeWorktree(
-        environmentPath,
-        path,
-        sources,
-        memory,
-        busyIn(environmentPath, activity, sources)
-      )
+    async removeWorktree(
+      environmentPath: string,
+      path: string,
+      activity: WorktreeActivity,
+      confirmed: readonly SessionId[] = []
+    ) {
+      const guard = guardOf(environmentPath, activity, sources.platform, confirmed)
+      const result = await removeWorktree(environmentPath, path, sources, memory, guard)
       if (result.ok || result.reason === 'timeout') changed(environmentPath)
       return result
+    },
+    /**
+     * „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur ein
+     * Branch, den Aufräumen hier stehen ließ, und nur mit `branch -d`, das einen
+     * nicht zusammengeführten verweigert. Nie `-D`.
+     */
+    async deleteKeptBranch(environmentPath: string, branch: string): Promise<DeleteBranchResult> {
+      const branches = kept.get(environmentPath)
+      if (!branches?.has(branch)) return { ok: false, reason: 'unknown' }
+      const deleted = await sources.cli.deleteBranch(environmentPath, branch)
+      if ('reason' in deleted) return { ok: false, reason: 'git' }
+      if (deleted.exitCode === 0) {
+        branches.delete(branch)
+        changed(environmentPath)
+        return { ok: true }
+      }
+      const gitMessage = gitMessageOf(deleted)
+      return gitMessage === undefined ? { ok: false, reason: 'refused' } : { ok: false, reason: 'refused', gitMessage }
     },
     /** Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42); darin läuft noch nichts. */
     async discardIncomplete(environmentPath: string, path: string) {

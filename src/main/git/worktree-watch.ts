@@ -38,7 +38,7 @@ import {
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
-import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
+import { baseCheckedOut, isPruneCandidate } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
 import { worktreeDetails, worktreeFileToOpen } from './worktree-details'
 import { cleanUpPreview, removeEntries, removeEntriesPreview } from './worktree-cleanup'
@@ -173,13 +173,20 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
-    return markLockedByOther(withHead(view, entry.head), {
+    return markLockedByOther(withHead(withOffBase(view, list.main), entry.head), {
       folder,
       locked: entry.locked,
       own: memory.isOwn(environmentPath, entry.path)
     })
   })
   return { views, changed, committed }
+}
+
+/** Steht der Hauptordner nicht auf der Basis, sagt die Sicht es; derselbe Maßstab wie die Prüfung beim Aufräumen (Q39, worktree-management/18). */
+function withOffBase(view: WorktreeView, main: { branch: string | null } | undefined): WorktreeView {
+  const mainBranch = main?.branch ?? null
+  if (!baseCheckedOut(view.base, mainBranch)) view.offBase = { mainBranch }
+  return view
 }
 
 /** Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu (worktree-management/16). */

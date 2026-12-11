@@ -117,3 +117,17 @@ async function cliStop(deps: StopDependencies, attachId: AttachId): Promise<Stop
   const message = `${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`
   return { ok: false, failure: { kind: 'cli-failed', message } }
 }
+
+/**
+ * Beendet eine freie Session vor dem Aufräumen ihres Worktrees
+ * (worktree-management/18, Q38), ohne eigene Rückfrage: Die Rückfrage am
+ * Worktree nannte sie schon. Frisch nachgesehen, auch unter der ID nach `/bg`;
+ * arbeitet sie inzwischen oder braucht sie den Nutzer, beendet Minimap sie
+ * nicht. `true`: Sie läuft nicht mehr.
+ */
+export async function stopIfFree(deps: StopDependencies, sessionId: SessionId): Promise<boolean> {
+  const running = await runningOf(deps, sessionId, true)
+  if (!running) return true
+  if (running.status !== 'free') return false
+  return (await stopRunning(deps, running.id, undefined, running)).ok
+}

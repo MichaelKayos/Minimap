@@ -5,6 +5,7 @@ import { removeWorktree } from '@src/main/git/worktree-remove'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { sid } from '@tests/fakes/session-id'
 import { CLEAN, folders, listing } from './worktree-watch-fakes'
 
 const WORKTREE = '/repo.worktrees/board-12'
@@ -44,7 +45,11 @@ function aheadGit(answers: Parameters<typeof fakeGitCli>[0] = {}) {
   })
 }
 
-const notRunning = async () => false
+const notRunning = {
+  holds: vi.fn(async () => ({ ending: [], sessions: 0, terminals: 0 })),
+  end: vi.fn(async () => true),
+  confirmed: []
+}
 /** Die Befehle, die etwas ändern, in ihrer Reihenfolge. */
 const changes = (cli: ReturnType<typeof fakeGitCli>) =>
   cli.calls
@@ -87,7 +92,12 @@ describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', 
 
   it('eine Session läuft darin: nichts entfernt', async () => {
     const cli = aheadGit()
-    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), async () => true)).toEqual({
+    expect(
+      await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), {
+        ...notRunning,
+        holds: async () => ({ ending: [], sessions: 1, terminals: 0 })
+      })
+    ).toEqual({
       ok: false,
       reason: 'running'
     })
@@ -134,6 +144,35 @@ describe('Worktree entfernen (worktree-management/17, Q36): der Branch bleibt', 
       ok: false,
       reason: 'timeout'
     })
+  })
+})
+
+describe('Worktree entfernen bei „zusammengeführt“ neben der Basis (worktree-management/18, Q39)', () => {
+  const elsewhere = () => memoryOf({ [WORKTREE]: { owner: { kind: 'none' }, base: 'develop', commitsOn: BRANCH } })
+
+  it('der Hauptordner steht auf einem anderen Branch: entfernt den Ordner, der Branch bleibt', async () => {
+    const cli = aheadGit({ countCommits: gitOutput('0\n') })
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), elsewhere(), notRunning)).toEqual({ ok: true })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'removeWorktree'])
+  })
+
+  it('beendet vorher die bestätigte freie Session; eine nicht genannte hält es auf', async () => {
+    const free = { ending: [sid('frei')], sessions: 0, terminals: 0 }
+    const none = { ending: [], sessions: 0, terminals: 0 }
+    const unconfirmed = { holds: vi.fn(async () => free), end: vi.fn(async () => true), confirmed: [] }
+    const cli = aheadGit()
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), unconfirmed)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    expect(unconfirmed.end).not.toHaveBeenCalled()
+    const confirmed = {
+      holds: vi.fn().mockResolvedValueOnce(free).mockResolvedValue(none),
+      end: vi.fn(async () => true),
+      confirmed: [sid('frei')]
+    }
+    expect(await removeWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), confirmed)).toEqual({ ok: true })
+    expect(confirmed.end).toHaveBeenCalledWith(sid('frei'))
   })
 })
 
