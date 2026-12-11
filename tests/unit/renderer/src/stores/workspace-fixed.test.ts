@@ -1,10 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
+import { session } from '../../../builders'
+import type { NewSessionRequest } from '@src/shared/new-session'
 import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
@@ -16,6 +19,12 @@ const two = (right?: Content) => ({
   ...split(single('p1', file('eins')), 'p1', 'right', 'p2', right),
   fixed: true as const
 })
+const worktree: NewSessionRequest = {
+  folder: '',
+  name: 'Neu',
+  prompt: '',
+  worktree: { kind: 'new', base: 'main', short: '7f3a', prepares: true }
+}
 
 beforeEach(() => {
   fakeApi()
@@ -100,5 +109,151 @@ describe('Feste Arbeitsanordnung füllen', () => {
     await pending
     expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), undefined])
     expect(useTerminalsStore().openIds).toEqual(['neu'])
+  })
+})
+
+describe('Start mit neuem Worktree im festen Workspace', () => {
+  it('legt bei Abbruch der Platzauswahl keinen Worktree an', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const original = view.layout
+    const pending = useNewSessionStore().startNewSession(worktree)
+    const dialogs = useDialogsStore()
+    expect(dialogs.open?.kind).toBe('workspace-capacity')
+    dialogs.answerCapacity()
+    await pending
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(view.layout).toBe(original)
+  })
+
+  it('fragt vor einem neuen Worktree und erhält den Entwurf bei Abbruch der Ersetzung', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const original = view.layout
+    const first = view.panes[0]!.id
+    const editing = useEditingStore()
+    const save = vi.fn(() => Promise.resolve(true))
+    editing.register(first, {
+      path: 'eins',
+      name: 'eins',
+      isDirty: () => true,
+      canAutoSave: () => false,
+      save,
+      autoSave: save,
+      snapshot: () => undefined
+    })
+    const dialogs = useDialogsStore()
+    const pending = useNewSessionStore().startNewSession(worktree)
+    expect(dialogs.open?.kind).toBe('workspace-capacity')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    dialogs.answerCapacity({ mode: 'replace', pane: first })
+    await vi.waitFor(() => expect(editing.asking).toBeDefined())
+    editing.asking!.resolve('cancel')
+    await pending
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(view.layout).toBe(original)
+  })
+
+  it('übernimmt einen bestätigten Platz nach der Vorbereitung im Vollbild', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const first = view.panes[0]!.id
+    const newSessions = useNewSessionStore()
+    const dialogs = useDialogsStore()
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'preparation-failed', message: 'kaputt' },
+      worktree: '/repo.worktrees/session-7f3a'
+    })
+    const pending = newSessions.startNewSession(worktree)
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    dialogs.answerCapacity({ mode: 'replace', pane: first })
+    await pending
+    expect(view.view.kind).toBe('starting')
+    expect(view.parked?.fixed).toBe(true)
+    expect(api.newSession.start).toHaveBeenCalledOnce()
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
+    await newSessions.startAnyway()
+    expect(view.activePane).toBe(first)
+    expect(view.panes.map(({ content }) => content)).toEqual([
+      { kind: 'session', id: 'neu', reading: false },
+      file('zwei')
+    ])
+    expect(dialogs.open).toBeUndefined()
+  })
+
+  it('stellt einen verspäteten Start im anderen Workspace nur im Hintergrund bereit', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two())
+    let finish!: () => void
+    api.newSession.start.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, sessionId: sid('neu') })
+      })
+    )
+    const pending = useNewSessionStore().startNewSession(worktree)
+    await vi.waitFor(() => expect(view.view.kind).toBe('starting'))
+    await view.navigate({ type: 'park' })
+    await view.switchWorkspace(two())
+    finish()
+    await pending
+    expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), undefined])
+    expect(useTerminalsStore().openIds).toEqual(['neu'])
+  })
+
+  it('öffnet keine weitere Platzfrage, wenn der reservierte Platz inzwischen belegt ist', async () => {
+    const api = fakeApi()
+    const view = useViewStore()
+    await view.switchWorkspace(two())
+    const reserved = view.activePane!
+    let finish!: () => void
+    api.newSession.start.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, sessionId: sid('neu') })
+      })
+    )
+    const pending = useNewSessionStore().startNewSession(worktree)
+    await vi.waitFor(() => expect(view.view.kind).toBe('starting'))
+    await view.navigate({ type: 'replace', pane: reserved, content: file('zwei') })
+    finish()
+    await pending
+    expect(useDialogsStore().open).toBeUndefined()
+    expect(view.view.kind).toBe('open')
+    expect(view.contentOf(reserved)).toEqual(file('zwei'))
+    expect(useTerminalsStore().openIds).toEqual(['neu'])
+  })
+})
+
+describe('Bestehende Sessions im festen Workspace', () => {
+  it('hängt eine Session erst nach der bestätigten Platzwahl an', async () => {
+    const view = useViewStore()
+    await view.switchWorkspace(two(file('zwei')))
+    const first = view.panes[0]!.id
+    const terminals = useTerminalsStore()
+    const dialogs = useDialogsStore()
+    terminals.syncWithSessions([session({ id: 'vorhanden', location: 'app' })])
+    terminals.openSessionAt({ pane: view.activePane!, edge: 'right' }, sid('vorhanden'))
+    expect(terminals.openIds).toEqual([])
+    dialogs.answerCapacity()
+    await flushPromises()
+    expect(terminals.openIds).toEqual([])
+    terminals.openSessionAt({ pane: view.activePane!, edge: 'right' }, sid('vorhanden'))
+    dialogs.answerCapacity({ mode: 'replace', pane: first })
+    await flushPromises()
+    expect(terminals.openIds).toEqual(['vorhanden'])
+    expect(view.activePane).toBe(first)
+  })
+
+  it('hängt nichts an, wenn das gewählte Feld inzwischen fehlt', async () => {
+    await useViewStore().switchWorkspace(two())
+    const terminals = useTerminalsStore()
+    terminals.syncWithSessions([session({ id: 'vorhanden', location: 'app' })])
+    terminals.openSessionInto('p999', sid('vorhanden'))
+    expect(terminals.openIds).toEqual([])
   })
 })
