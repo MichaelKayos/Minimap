@@ -396,7 +396,8 @@ nordlicht(({ openProject }) => {
 
       const steps = find('.start-steps')
       await expect(steps).toContainText('Worktree angelegt')
-      await expect(steps).toContainText('Dateien kopiert')
+      // Ohne .worktreeinclude im Projekt: nichts zu kopieren (worktree-management/25).
+      await expect(steps).toContainText('Nichts zu kopieren')
       // Vor der ersten Vorbereitung fragt der Aufbau nach den Befehlen (Q34).
       await expect(find('.approval .commands', steps)).toHaveText(failing)
       await find('button*=Ausführen', steps).click()

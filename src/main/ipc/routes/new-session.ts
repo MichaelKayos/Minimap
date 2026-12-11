@@ -26,7 +26,7 @@ import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
 import { publish } from '../../page/publish'
 import type { Disposable } from '../../ports/disposable'
-import type { StartPhase } from '../../../shared/session-progress'
+import type { CopyNote, StartPhase } from '../../../shared/session-progress'
 import { environmentPathIn, reportSessionProgress } from './window'
 import { startCancels } from './start-cancels'
 
@@ -134,6 +134,10 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           output.flush()
           reportSessionProgress(sender, { kind: 'start', requestId, phase })
         }
+        const copyNote = (note: CopyNote) => {
+          output.flush()
+          reportSessionProgress(sender, { kind: 'copy', requestId, note })
+        }
         const running = cancels.begin(sender, requestId)
         return startNewSession(
           dependencies,
@@ -144,7 +148,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           viaTerminal,
           request?.worktree,
           output.write,
-          running.signal
+          running.signal,
+          copyNote
         ).finally(() => {
           running.end()
           output.flush()
