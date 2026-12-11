@@ -54,39 +54,45 @@ export function workFolders(work) {
 export async function attachAndClose(port, project) {
   const { targets, page, connect } = devtools(port)
   try {
-    const start = await page((target) => target.type === 'page')
-    if (
-      !(await until(
-        () => start.evaluate('typeof window.minimap?.environments'),
-        (type) => type === 'object',
-        30_000
-      ))
-    ) {
-      throw new Error('Die Startseite lädt nicht.')
-    }
-    // Nicht warten: Das Startfenster schließt, sobald die Umgebung offen ist.
-    await start.evaluate(`void window.minimap.environments.open(${JSON.stringify(project)}), 1`)
-    const shown = await until(
-      async () => {
-        for (const target of await targets()) {
-          const text = await (
-            await connect(target)
-          ).evaluate(`document.querySelector('article.has-live .xterm-rows')?.innerText ?? ''`)
-          if (text.includes(LINE)) return true
-        }
-        return undefined
-      },
-      Boolean,
-      30_000
-    )
-    if (!shown)
+    await openEnvironment(await page((target) => target.type === 'page'), project)
+    if (!(await terminalShowsLine(targets, connect)))
       throw new Error(`Das Terminal zeigt „${LINE}“ nicht. Die Kacheln zeigen: ${await tiles(targets, connect)}`)
     console.log(`Terminal angehängt, Ausgabe gelesen: ${LINE}`)
-    for (const target of await targets()) await (await connect(target)).evaluate('window.close(), 1').catch(() => {})
+    await closeAll(targets, connect)
     return undefined
   } catch (error) {
     return error
   }
+}
+
+/** Wartet auf die Startseite `start` und öffnet darin die Umgebung `project`. */
+async function openEnvironment(start, project) {
+  const ready = await until(
+    () => start.evaluate('typeof window.minimap?.environments'),
+    (type) => type === 'object',
+    30_000
+  )
+  if (!ready) throw new Error('Die Startseite lädt nicht.')
+  // Nicht warten: Das Startfenster schließt, sobald die Umgebung offen ist.
+  await start.evaluate(`void window.minimap.environments.open(${JSON.stringify(project)}), 1`)
+}
+
+/** Wartet, bis ein angehängtes Terminal in einem der Fenster `LINE` zeigt. */
+function terminalShowsLine(targets, connect) {
+  const anyShows = async () => {
+    for (const target of await targets()) {
+      const text = await (
+        await connect(target)
+      ).evaluate(`document.querySelector('article.has-live .xterm-rows')?.innerText ?? ''`)
+      if (text.includes(LINE)) return true
+    }
+    return undefined
+  }
+  return until(anyShows, Boolean, 30_000)
+}
+
+async function closeAll(targets, connect) {
+  for (const target of await targets()) await (await connect(target)).evaluate('window.close(), 1').catch(() => {})
 }
 
 /** Was die Kacheln zeigen, gekürzt: für die Meldung, wenn der Lauf scheitert. */
@@ -112,12 +118,7 @@ async function tiles(targets, connect) {
  */
 export async function finish({ app, leftover, work, failure, signal = 'SIGTERM', settle = 1000 }) {
   const ended = await until(() => app.exitCode !== null || app.signalCode !== null, Boolean, 15_000)
-  const left =
-    (await until(
-      () => leftover(),
-      (list) => list.length === 0,
-      5_000
-    )) ?? leftover()
+  const left = await settledLeftover(leftover)
   if (!ended || left.length) stop([app.pid, ...left.map((p) => p.pid)], signal)
   await pause(settle)
   removeWork(work)
@@ -125,6 +126,16 @@ export async function finish({ app, leftover, work, failure, signal = 'SIGTERM',
   if (problem) fail(problem)
   console.log('Paket gestartet, Terminal angehängt, App beendet, kein Prozess übrig.')
   process.exit(0)
+}
+
+/** Die Prozesse des Laufs, die nach kurzem Warten noch laufen. */
+async function settledLeftover(leftover) {
+  const none = await until(
+    () => leftover(),
+    (list) => list.length === 0,
+    5_000
+  )
+  return none ?? leftover()
 }
 
 /** Was schiefging, in dieser Reihenfolge: der Ablauf, das Beenden, übrige Prozesse. */

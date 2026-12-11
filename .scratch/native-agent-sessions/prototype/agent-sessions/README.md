@@ -8,17 +8,18 @@
 
 ## Geführte Demo
 
-Über **Demo** in der Statusleiste oder den [Direkteinstieg zur Demo](clickdummy.html#demo=start) öffnen. Die Tour hat sieben Kapitel und 19 Schritte in den Beispielordnern Sommerfest und Nordlicht. **Weiter** und **Zurück** wechseln einzelne Schritte. **Abspielen** ist optional und hält bei Interaktion mit dem Arbeitsbereich an. **Selbst ausprobieren** blendet die Anleitung aus und lässt den aktuellen Chat, Entwurf und Dateikontext stehen. Kapitelwechsel laden die jeweilige Ausgangssituation. **Szenarien** führt zurück zur freien Auswahl mit den zusätzlichen Randfällen.
+Über **Demo** in der Statusleiste oder den [Direkteinstieg zur Demo](clickdummy.html#demo=start) öffnen. Die Tour hat sieben Kapitel und 20 Schritte in den Beispielordnern Sommerfest und Nordlicht. **Weiter** und **Zurück** wechseln einzelne Schritte. **Abspielen** ist optional und hält bei Interaktion mit dem Arbeitsbereich an. **Selbst ausprobieren** blendet die Anleitung aus und lässt den aktuellen Chat, Entwurf und Dateikontext stehen. Kapitelwechsel laden die jeweilige Ausgangssituation. **Szenarien** führt zurück zur freien Auswahl mit den zusätzlichen Randfällen.
 
 | Kapitel | Was sich ausprobieren lässt |
 | --- | --- |
 | [Starten](clickdummy.html#demo=start) | Agenten- und Terminal-Sessions im Raster finden, Status filtern, einen Auftrag in einer leeren Session schreiben. |
-| [Nachrichten](clickdummy.html#demo=context) | Kopieren, zitieren und zum Original springen. Dateibezüge über **@**, **+** oder **Dateien** hinzufügen und einzeln entfernen. |
+| [Nachrichten](clickdummy.html#demo=context) | Kopieren, zitieren und zum Original springen. **@** öffnet die Dateiliste über dem Composer. Nach Namen oder Pfad filtern und per Tastatur oder Maus auswählen. **+** und der Reiter **Dateien** bieten weitere Einstiege. |
 | [Agentenarbeit](clickdummy.html#demo=live) | Langen Verlauf lesen, Arbeitsschritte öffnen, zum neuesten Beitrag springen, unterbrechen und fortsetzen. Rückfrage und Dateifreigabe bearbeiten. |
 | [Ergebnisse](clickdummy.html#demo=result) | Datei neben dem Chat prüfen, gerenderte Ansicht und Quelle vergleichen, die Teilung ändern und den Workspace wieder öffnen. |
 | [Wiederaufnahme](clickdummy.html#demo=connection) | Verbindung wiederherstellen, einen Entwurf bei Kontingentgrenze behalten und einen beendeten Verlauf fortsetzen. |
 | [Session-Arten](clickdummy.html#demo=terminal) | Terminal öffnen, in die Übersicht zurückkehren, eine Agenten-Session mit Optionen starten. Die vollständige simulierte Anmeldung steht unter **Szenarien → Anbieter einrichten**. |
 | [Code-Arbeit](clickdummy.html#demo=coding) | Modell und Aufwand für den nächsten Auftrag wählen, [Sessionkontext](clickdummy.html#demo=code-context) prüfen, [Berechtigungen](clickdummy.html#demo=code-permissions) ändern und [Umsetzung und Tests](clickdummy.html#demo=code-run) durchführen. Chat, Einstellungen, Entwurf und Freigabe bleiben zwischen diesen Schritten erhalten. |
+| [Skills und Dateien](clickdummy.html#demo=code-skills) | Mit **/** am Anfang des Entwurfs die Liste über dem Composer öffnen. Weitertippen filtert, Pfeiltasten und Enter wählen einen Skill, Escape schließt die Liste. **Skills** bleibt als eigener Einstieg verfügbar. Eine Datei aus **Dateien** oder dem Dateimanager auf den Composer ziehen. Der Clickdummy zeigt externe Dateinamen und simuliert Skills. Er liest keine externen Dateiinhalte. |
 
 ## Rundgang
 

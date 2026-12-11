@@ -18,6 +18,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import AppIcon from '../ui/AppIcon.vue'
+import './row-more.css'
 import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
@@ -112,25 +113,7 @@ function close(restoreFocus: boolean): void {
 }
 
 .row-more {
-  position: absolute;
   top: 12px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.row-more:hover,
-.row-more.open {
-  color: var(--text);
-  background: var(--selected);
 }
 
 /* Auf dem ⋯-Knopf gehört die Karte dazu, wie beim Zeigen auf die Karte selbst. */

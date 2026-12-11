@@ -137,6 +137,20 @@ export function sideAt(box: Box, point: Point): Side {
   return best[0]
 }
 
+/** Das Rechteck eines Knotens von Vue Flow im Fluss; noch nicht gemessen hat er die Größe 0. */
+export function measuredBox(node: {
+  internals: { positionAbsolute: Point }
+  measured: { width?: number | undefined; height?: number | undefined }
+}): Box {
+  return { ...node.internals.positionAbsolute, width: node.measured.width ?? 0, height: node.measured.height ?? 0 }
+}
+
+/** Die ID des Knotens von Vue Flow, zu dem das Element `hit` gehört, wenn er auf der Fläche `surface` liegt. */
+export function flowNodeIdOf(hit: Element | null | undefined, surface: Element | null | undefined): string | undefined {
+  const element = hit?.closest<HTMLElement>('.vue-flow__node')
+  return element && surface?.contains(element) ? element.dataset['id'] : undefined
+}
+
 /** Welches Ende einer Kante gezogen wird. */
 export type EdgeEnd = 'from' | 'to'
 

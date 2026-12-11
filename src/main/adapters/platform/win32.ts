@@ -83,6 +83,12 @@ async function runGitInWorker(
   }
 }
 
+/** Der Fehler zu einer gescheiterten Antwort des Workers: nicht gestartet, zu lange gelaufen oder sonst gescheitert. */
+function workerError(message: { error: string; notStarted?: boolean; timedOut?: boolean }): Error {
+  if (message.notStarted) return new ClaudeNotStarted(message.error)
+  return message.timedOut ? new CommandTimedOut(message.error) : new Error(message.error)
+}
+
 function startInWorker(command: WindowsCommand): Promise<ShellResult> {
   const timing = command.timing ? timingSink() : undefined
   const text = messages().failures.platform
@@ -97,14 +103,7 @@ function startInWorker(command: WindowsCommand): Promise<ShellResult> {
     }
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message)
-        reject(
-          message.notStarted
-            ? new ClaudeNotStarted(message.error)
-            : message.timedOut
-              ? new CommandTimedOut(message.error)
-              : new Error(message.error)
-        )
+      if ('error' in message) reject(workerError(message))
       else resolve(message.result)
     })
     worker.once('error', (error) => reject(readableWorkerFailure(error)))

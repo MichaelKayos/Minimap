@@ -71,9 +71,11 @@ import {
   deleteSelection,
   doubleClickAddsText,
   fileValueFor,
+  flowNodeIdOf,
   isTypingTarget,
   keyAction,
   keyBelongsHere,
+  measuredBox,
   moveSelection,
   reconnectEdge,
   sideAt,
@@ -484,16 +486,11 @@ function onReconnectEnd(): void {
 }
 /** Der Knoten unter dem Punkt und die Seite, deren Rand ihm am nächsten liegt. */
 function dropTarget(event: { clientX: number; clientY: number }): { node: string; side: Side } | undefined {
-  const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
-  const id = element && surface.value?.contains(element) ? element.dataset['id'] : undefined
+  const id = flowNodeIdOf(document.elementFromPoint(event.clientX, event.clientY), surface.value)
   const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
-  const box = {
-    ...target.internals.positionAbsolute,
-    width: target.measured.width ?? 0,
-    height: target.measured.height ?? 0
-  }
-  return { node: target.id, side: sideAt(box, screenToFlowPosition({ x: event.clientX, y: event.clientY })) }
+  const point = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+  return { node: target.id, side: sideAt(measuredBox(target), point) }
 }
 /**
  * Wie in Obsidian reicht es, die Kante irgendwo auf dem Zielknoten loszulassen; Vue Flow verbindet nur in der

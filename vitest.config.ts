@@ -22,12 +22,13 @@ function fakeApiModule(): Plugin {
     async resolveId(source, importer, options) {
       if (!source.endsWith('api')) return null
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-      return normalize(resolved?.id ?? '') === normalize(realApi) ? fakeApi : null
+      return isRealApi(resolved?.id) ? fakeApi : null
     }
   }
 }
 
 const normalize = (path: string): string => path.replaceAll('\\', '/').toLowerCase()
+const isRealApi = (id: string | undefined): boolean => normalize(id ?? '') === normalize(realApi)
 
 // Worktrees anderer Sessions liegen im Projektordner und haben eigene Tests.
 const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.test.ts']

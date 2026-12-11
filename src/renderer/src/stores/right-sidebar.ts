@@ -5,6 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import { sessionByAnyId, type Session } from '../../../shared/session'
 import type { SidebarDragItem } from '../explorer/file-drag'
 import type { Content } from '../frame/layout'
+import { followSessionList } from '../frame/sidebar-follow'
 import { m } from '../composables/use-i18n'
 import { canOpen } from '../sessions/session-facts'
 import { latest } from '../util/latest'
@@ -157,14 +158,9 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     (list, previous) => {
       const item = selection.value
       if (item?.kind !== 'session' || !list) return
-      const session = sessionByAnyId(list, item.id)
-      if (!session) {
-        if (previous && sessionByAnyId(previous, item.id)) selection.value = undefined
-      } else if (session.archived || sessionPane(session.id)) {
-        selection.value = undefined
-      } else if (session.id !== item.id || isReadOnly(session) !== item.reading) {
-        selection.value = terminals.contentFor(session)
-      }
+      const next = followSessionList(item, list, previous, { inPane: (id) => !!sessionPane(id), readOnly: isReadOnly })
+      if (next.kind === 'clear') selection.value = undefined
+      else if (next.kind === 'update') selection.value = terminals.contentFor(next.session)
     }
   )
   watch(

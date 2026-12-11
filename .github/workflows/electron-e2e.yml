@@ -21,6 +21,9 @@ jobs:
   # Nach den E2E-Teilen: GitHub gibt einem Konto höchstens fünf macOS-Runner zugleich. Drei
   # E2E-Teile und die zwei macOS-Jobs aus checks.yml belegen sie; ein sechster wartete ohne Runner
   # bis zum Abbruch. `!cancelled()`: auch dann, wenn ein E2E-Teil scheitert.
+  # Die Wartezeit auf einen Runner zählt zu `timeout-minutes`: Ein macOS-Job, der hinter den Jobs
+  # aus checks.yml wartete, brach nach 15 Minuten ohne Runner ab. Unter macOS hat der Job darum
+  # 35 Minuten; die Laufzeit der Prüfung begrenzen die Limits der Schritte.
   unit:
     name: Typprüfung und Unit-Tests (${{ matrix.platform }})
     needs: electron
@@ -34,7 +37,7 @@ jobs:
           - platform: windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
     env:
       TZ: Etc/UTC
     steps:
@@ -46,8 +49,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 5
       - run: npm run typecheck
+        timeout-minutes: 5
       - run: npm test
+        timeout-minutes: 12
 
   electron:
     name: Electron (${{ matrix.platform }}, ${{ matrix.shard }}/3)
@@ -62,7 +68,7 @@ jobs:
           - platform: windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
     env:
       TZ: Etc/UTC
     steps:
@@ -74,8 +80,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 5
       - run: npm run build:e2e
+        timeout-minutes: 3
       - name: Prüfe Electron und erzeuge README-Screenshots
+        timeout-minutes: 12
         run: node tests/e2e/run.mjs --screenshots --shard=${{ matrix.shard }}/3
         env:
           MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots

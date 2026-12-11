@@ -263,22 +263,27 @@ function paste(text: string): void {
 /** Was eine Taste oder ein Rechtsklick auslöst (`terminal-keys.ts`). */
 async function perform(action: TerminalAction): Promise<void> {
   if (!currentMount()) return
-  const { sessionId } = props
   if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
     terminal.clearSelection()
   } else if (action.kind === 'send') {
-    api.terminal.write({ sessionId, data: action.data })
+    api.terminal.write({ sessionId: props.sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    if (!props.fullscreen || !hasKeys.value || overlays.covered || attachState.value === 'ended') return
-    const stillWanted = focus.intent(true, terminal.element)
-    const content = await api.clipboard.readPaste()
-    if (!stillWanted()) return
-    const step = pasteStepOf(content, keys?.pasteImage)
-    if (step.kind === 'insert') paste(step.text)
-    else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
-    else showPasteNotice()
+    await pasteFromClipboard()
   }
+}
+
+/** Strg+V: Text wie eingefügt, ein Bild als Taste für claude, sonst ein kurzer Hinweis. */
+async function pasteFromClipboard(): Promise<void> {
+  if (!props.fullscreen || !hasKeys.value || overlays.covered || attachState.value === 'ended') return
+  const { sessionId } = props
+  const stillWanted = focus.intent(true, terminal.element)
+  const content = await api.clipboard.readPaste()
+  if (!stillWanted()) return
+  const step = pasteStepOf(content, keys?.pasteImage)
+  if (step.kind === 'insert') paste(step.text)
+  else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
+  else showPasteNotice()
 }
 
 /** Kurz sichtbar, wenn Strg+V nichts fand, was ins Terminal passt (T14). */
@@ -485,13 +490,13 @@ function drop(event: DragEvent): void {
   if (!takes(event)) return
   event.preventDefault()
   const transfer = event.dataTransfer
-  const text = droppedInput(
-    droppedMention(transfer),
-    keys?.droppedPathsText,
-    transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
-  )
+  const text = droppedInput(droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
   if (text) paste(text)
 }
+
+/** Die Pfade der gezogenen Dateien, erst auf Nachfrage gelesen. */
+const droppedFiles = (transfer: DataTransfer | null) =>
+  transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
 
 /** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
 function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {

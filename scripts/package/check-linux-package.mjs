@@ -7,6 +7,7 @@
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fuseProblems } from '../lib/fuses.mjs'
+import { nodePtyVersionProblem } from '../lib/package-check.mjs'
 
 const root = resolve(import.meta.dirname, '..', '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'linux-unpacked'))
@@ -16,10 +17,8 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 const problems = []
 const wanted = manifest.dependencies['node-pty']
-const packagedFile = join(nodePty, 'package.json')
-const packaged = existsSync(packagedFile) ? JSON.parse(readFileSync(packagedFile, 'utf8')).version : undefined
-if (packaged !== wanted)
-  problems.push(`node-pty im Paket ist ${packaged ?? 'nicht vorhanden'}, package.json legt ${wanted} fest`)
+const versionProblem = nodePtyVersionProblem(nodePty, wanted)
+if (versionProblem) problems.push(versionProblem)
 
 if (!existsSync(join(nodePty, 'prebuilds', 'linux-x64', 'pty.node')))
   problems.push(`Im Paket fehlt pty.node in ${join(nodePty, 'prebuilds', 'linux-x64')}`)
@@ -53,5 +52,5 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(
-  `Paket enthält node-pty ${packaged} mit pty.node für linux-x64, ${manifest.name}, Lizenzen und ${appImage.slice(root.length + 1)}`
+  `Paket enthält node-pty ${wanted} mit pty.node für linux-x64, ${manifest.name}, Lizenzen und ${appImage.slice(root.length + 1)}`
 )

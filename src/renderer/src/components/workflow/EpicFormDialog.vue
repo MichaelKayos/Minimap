@@ -14,6 +14,7 @@ import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { oneLine } from '../../stores/workflow-epics'
 import AppIcon from '../ui/AppIcon.vue'
+import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ mode: 'new' | 'register' | 'edit'; epicId?: string | undefined }>()
@@ -145,9 +146,7 @@ function remove(): void {
       >
         {{ words.edit.delete }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
-        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
-      </button>
+      <DialogCancelButton :shortcut="keys.cancel" :disabled="busy" @click="emit('close')" />
       <button type="submit" class="button primary" :disabled="!canSave" :title="submitTitle">
         <AppIcon name="check" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>

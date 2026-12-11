@@ -49,6 +49,7 @@ export const useDragStore = defineStore('drag', () => {
   const pickerFor = ref<PickerFor>()
   const pickerOpen = computed(() => picker.value !== 'closed')
   const fromSidebar = computed(() => dragging.value === 'from-sidebar')
+  const movesResource = computed(() => fromSidebar.value || dragging.value === 'session')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
   /** Randzonen gibt es an jedem Feld, sobald eine Anordnung offen ist, auch wenn schon geteilt ist. */
   const workspaceDrag = computed(() => !!dragging.value && dragging.value !== 'sidebar' && !!view.layout)
@@ -288,6 +289,7 @@ export const useDragStore = defineStore('drag', () => {
     draggedPane,
     draggedItem,
     fromSidebar,
+    movesResource,
     picker,
     pickerFor,
     pickerOpen,
