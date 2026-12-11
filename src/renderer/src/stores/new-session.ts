@@ -81,6 +81,13 @@ function stopped(build: steps.Build, failure: Failure, now: number): steps.Build
   return cancelled(steps.reach(build, 'copying', now), failure.message, now)
 }
 
+/** Ein Fortschritt aus dem Hauptprozess im Aufbau: Ausgabe, Meldung zum Kopieren (worktree-management/25) oder Schritt. */
+function progressed(build: steps.Build, progress: Exclude<SessionProgress, { kind: 'stop' }>, now: number) {
+  if (progress.kind === 'output') return steps.addOutput(build, progress.text)
+  if (progress.kind === 'copy') return steps.noteCopy(build, progress.note, now)
+  return steps.reach(build, steps.stepOfPhase[progress.phase], now)
+}
+
 /** Woher die Befehle der Rückfrage kommen (worktree-management/19); ohne Angabe bleibt alles. */
 const withOrigins = (build: steps.Build, setupOrigins: SetupOrigin[] | undefined): steps.Build =>
   setupOrigins ? { ...build, setupOrigins } : build
@@ -550,11 +557,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (progress.kind === 'stop') return
     const state = terminals.newSession
     if (state?.requestId !== progress.requestId || state.failure) return
-    const build =
-      progress.kind === 'output'
-        ? steps.addOutput(state.build, progress.text)
-        : steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
-    terminals.newSession = { ...state, build }
+    terminals.newSession = { ...state, build: progressed(state.build, progress, performance.now()) }
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
