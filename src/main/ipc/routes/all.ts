@@ -194,6 +194,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         appFiles,
         registry,
         shell: system.shell,
+        previews: parts.previews,
         scopeOf,
         log
       }),

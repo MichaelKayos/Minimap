@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
   showWorkflow: vi.fn(),
   copyOfTicket: vi.fn(),
   openPath: vi.fn(),
+  showPreview: vi.fn(),
   log: { error: vi.fn(), info: vi.fn() }
 }))
 
@@ -133,6 +134,7 @@ beforeEach(() => {
         state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
     },
     shell: { openPath: mocks.openPath },
+    previews: { showPreview: mocks.showPreview },
     log: mocks.log
   } as unknown as WorkflowParts
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
@@ -191,6 +193,26 @@ describe('Bilder und „Datei öffnen“ eines Tickets aus einem Worktree (workt
     vi.mocked(ticketImageToOpen).mockResolvedValueOnce('/echt/a.png')
     mocks.openPath.mockResolvedValueOnce('kein Programm')
     expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'failed' })
+  })
+})
+
+describe('Vorschau der Worktree-Kopie eines Tickets (worktree-management/23)', () => {
+  const TICKET = '.scratch/board/issues/12-karte.md'
+  const slot = 'p3'
+
+  it('zeigt die Datei aus dem Ordner der geltenden Fassung, den der Hauptprozess bestimmt', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    expect(await call(workflow.showTicketCopy, { slot, path: TICKET })).toEqual({ kind: 'shown' })
+    expect(mocks.copyOfTicket).toHaveBeenCalledWith(board.state, files, '/ost', TICKET)
+    // Der Worktree ist die Wurzel des Lesens: Der Datei-Port prüft, dass die Datei darin liegt.
+    expect(mocks.showPreview).toHaveBeenCalledWith('/ost.worktrees/board', slot, TICKET, { environment: '/ost' })
+  })
+
+  it('gilt keine Kopie mehr, liest es nichts und sagt `main`; ein alter Wächter des Feldes endet', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    expect(await call(workflow.showTicketCopy, { slot, path: TICKET })).toEqual({ kind: 'main' })
+    expect(mocks.showPreview).toHaveBeenCalledTimes(1)
+    expect(mocks.showPreview).toHaveBeenCalledWith('/ost', slot, undefined, { environment: '/ost' })
   })
 })
 

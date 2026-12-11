@@ -45,7 +45,18 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, entry, fileProblemFields, filledEntry, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import {
+  bytes,
+  entry,
+  fileProblemFields,
+  filledEntry,
+  filledPath,
+  MAX_NAME,
+  paneId,
+  path,
+  revision,
+  sessionId
+} from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -451,6 +462,19 @@ export const workflow = {
   openTicketFile: request('workflow.open-ticket-file', {
     in: v.object({ path: filledPath }),
     out: v.object({ kind: v.picklist(['main', 'opened', 'failed']) })
+  }),
+  /**
+   * „Datei öffnen“ eines Tickets, dessen Fassung aus einem Worktree gilt
+   * (worktree-management/23): zeigt diese Datei nur lesend in der Vorschau des
+   * Feldes `slot`; ihr Inhalt kommt wie bei `preview.show` über
+   * `preview.update`, beendet wird mit `preview.show` ohne Pfad. Welcher Ordner
+   * gilt, bestimmt der Hauptprozess, nie die Seite. `main`: Es gilt keine Kopie
+   * mehr, das Feld zeigt nichts.
+   */
+  showTicketCopy: request('workflow.show-ticket-copy', {
+    in: v.object({ slot: paneId, path: filledEntry }),
+    out: v.object({ kind: v.picklist(['shown', 'main']) }),
+    reads: true
   }),
   /**
    * Klick auf ein Bild eines Tickets, dessen Fassung aus einem Worktree gilt
