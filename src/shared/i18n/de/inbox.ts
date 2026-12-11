@@ -45,5 +45,6 @@ export const inbox = {
     questions: 'Fragen an dich',
     folder: 'Ordner'
   },
+  permissionQuestion: 'Freigabe nötig. Erlaube den benötigten Zugriff in Claude Code und versuche es erneut.',
   unavailable: 'Inbox nicht lesbar'
 }

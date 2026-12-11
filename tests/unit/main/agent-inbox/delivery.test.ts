@@ -124,6 +124,58 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     return join(journalDir, file)
   }
 
+  it('reserviert eine neue Session vor einem einmaligen Neuaufbau nach fehlendem Verlauf', async () => {
+    const calls: TurnInput[] = []
+    const runtime = fixtureRuntime({
+      async *startTurn(input) {
+        calls.push(input)
+        const opened = await load()
+        if ('reason' in opened) throw new Error(opened.reason)
+        expect(opened.deliveries.get(input.deliveryId)).toMatchObject({
+          sessionId: input.session.id,
+          runId: input.runId
+        })
+        await opened.close()
+        if (input.session.kind === 'resume') yield { kind: 'failure', reason: 'session-not-found' }
+        else yield noReply
+      }
+    })
+    const { engine } = await build(runtime)
+    await engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    await engine.observe(snapshot([message(1), message(2)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[1]?.status).toBe('completed'))
+    expect(calls.map(({ session }) => session.kind)).toEqual(['new', 'resume', 'new'])
+    expect(calls[0]?.session.id).toBe(calls[1]?.session.id)
+    expect(calls[2]?.session.id).not.toBe(calls[1]?.session.id)
+    expect(calls[2]?.deliveryId).toBe(calls[1]?.deliveryId)
+    expect(calls[2]?.deadline).toBe(calls[1]?.deadline)
+  })
+
+  it('reserviert getrennte IDs für die Freigabefrage und eine spätere Antwort', async () => {
+    let calls = 0
+    const runtime = {
+      ...fixtureRuntime({
+        async *startTurn() {
+          calls++
+          if (calls === 1) yield { kind: 'failure', reason: 'permission-required' }
+          else yield { kind: 'result', decision: { kind: 'reply', body: 'Darf jetzt antworten.' } }
+        }
+      }),
+      writeAnswer: vi.fn<NonNullable<DeliveryRuntime['writeAnswer']>>(async () => ({ ok: true }))
+    }
+    const { engine } = await build(runtime)
+    await engine.observe(snapshot([message(1)]))
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('awaiting_approval'))
+    const waiting = engine.snapshot().deliveries[0]
+    expect(waiting?.reason).toBe('permission-required')
+    await engine.control({ id: waiting?.id ?? '', action: 'run' })
+    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    const answers = runtime.writeAnswer.mock.calls.map(([, answer]) => answer)
+    expect(answers.map(({ decision }) => decision.kind)).toEqual(['request_human', 'reply'])
+    expect(answers[0]?.id).not.toBe(answers[1]?.id)
+  })
+
   it('stellt eine ausdrückliche Runde genau einmal je Empfänger zu und startet Antworten nicht', async () => {
     const calls: string[] = []
     const runtime = fixtureRuntime({

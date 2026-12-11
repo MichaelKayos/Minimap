@@ -7,7 +7,7 @@
 import { inboxJournal } from '../adapters/app-data/inbox-journal'
 import { createAppData } from '../adapters/app-data'
 import { claudeCli } from '../adapters/claude-cli'
-import { claudeProvider } from '../adapters/claude-provider'
+import { claudeProvider, claudeTurnSettings } from '../adapters/claude-provider'
 import { electronAppShell } from '../adapters/electron/app-shell'
 import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
@@ -62,7 +62,7 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     logged: (log) => {
       const data = claudeData(platform, log, fileWatcher)
       return {
-        agentProvider: claudeProvider(platform, claudeCli(platform), data),
+        agentProvider: claudeProvider(platform, claudeCli(platform), data, claudeTurnSettings(platform)),
         sessionPreferences: data,
         dialog: electronDialog(windowOfPage),
         shell: electronShell,

@@ -6,6 +6,9 @@ import { attachCommand } from '../claude-cli'
 import type { AgentProvider, AgentSessions, SessionResult } from '../../ports/agent-provider'
 import type { ClaudeCli, ClaudeProcess } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
+import { claudePrintAuth, claudeTurns } from './turns'
+import type { ClaudeTurnSettings } from './turn-settings'
+export { claudeTurnSettings } from './turn-settings'
 
 const authSchema = v.object({ loggedIn: v.boolean(), authMethod: v.optional(v.string()) })
 
@@ -31,7 +34,8 @@ async function fromSession<T>(run: () => Promise<T>): Promise<SessionResult<T>> 
 export function claudeProvider(
   platform: ClaudeProcess,
   cli: ClaudeCli,
-  data: ClaudeData
+  data: ClaudeData,
+  turnSettings?: ClaudeTurnSettings
 ): AgentProvider & { sessions: AgentSessions } {
   const {
     listSessions,
@@ -40,9 +44,21 @@ export function claudeProvider(
     claudeDefaults: _claudeDefaults,
     ...metadata
   } = data
+  const print = platform.printClaude?.bind(platform)
   return {
     id: 'claude',
-    authStatus: () => authStatus(platform),
+    authStatus: async () => {
+      if (!print) return authStatus(platform)
+      if (turnSettings && !(await turnSettings.available().catch(() => false))) return 'unavailable'
+      const state = await claudePrintAuth(print, {
+        stdin: '',
+        deadline: Date.now() + 10_000,
+        signal: new AbortController().signal
+      })
+      if (state === 'signed-in' || state === 'signed-out') return state
+      return state === 'not-installed' || state === 'unsupported' ? 'unavailable' : 'unknown'
+    },
+    ...(print && turnSettings ? { turns: claudeTurns(print, turnSettings) } : {}),
     sessions: {
       listAgents: (options) => fromSession(() => cli.listAgents(options)),
       startInBackground: (...args) => fromSession(() => cli.startInBackground(...args)),

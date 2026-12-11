@@ -133,7 +133,8 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
       return (await environments.get(root)?.engine)?.configure(settings) ?? unavailable
     },
     async pauseThread(root: AbsolutePath, threadId: string, paused: boolean): Promise<DeliveryCommandResult> {
-      return (await environments.get(root)?.engine)?.pauseThread(threadId, paused) ?? unavailable
+      const engine = await environments.get(root)?.engine
+      return engine ? engine.pauseThread(threadId, paused) : unavailable
     },
     shutdown(): Promise<void> | void {
       ending = true

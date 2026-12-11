@@ -47,5 +47,6 @@ export const inbox: typeof German = {
     questions: 'Questions for you',
     folder: 'Folder'
   },
+  permissionQuestion: 'Approval needed. Allow the required access in Claude Code and try again.',
   unavailable: 'Inbox unavailable'
 }

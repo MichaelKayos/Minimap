@@ -1,7 +1,12 @@
 import * as v from 'valibot'
-import { deliverySchema, deliverySettingsSchema, defaultDeliverySettings } from '../../shared/agent-inbox/delivery'
+import {
+  deliverySchema,
+  deliverySettingsSchema,
+  defaultDeliverySettings,
+  type Delivery
+} from '../../shared/agent-inbox/delivery'
 import { inboxIdSchema } from '../../shared/agent-inbox/model'
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { parsedJson } from '../../shared/workflow/repo-config'
 import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../ports/inbox-journal'
 
@@ -12,6 +17,7 @@ const recordSchema = v.object({
   ...deliverySchema.entries,
   correlationId: inboxIdSchema,
   responseId: inboxIdSchema,
+  approvalId: v.optional(inboxIdSchema),
   fingerprint: v.string(),
   history: v.optional(v.array(v.object({ id: inboxIdSchema, fingerprint: v.string() })), []),
   checkout,
@@ -93,4 +99,23 @@ export async function loadDeliveryJournal(
   if (journal.recover()) return journal
   await journal.close()
   return { reason: 'damaged' }
+}
+export function deliveryView(row: DeliveryRecord, text?: string): Delivery {
+  const { id, threadId, messageId, recipient, status, reason, attempt, updatedAt, sessionId } = row
+  return { id, threadId, messageId, recipient, status, reason, attempt, updatedAt, sessionId, text }
+}
+
+export function previousSession(row: DeliveryRecord, deliveries: Iterable<DeliveryRecord>): SessionId | undefined {
+  let latest: DeliveryRecord | undefined
+  for (const entry of deliveries) {
+    if (
+      entry.threadId !== row.threadId ||
+      entry.recipient !== row.recipient ||
+      entry.checkout !== row.checkout ||
+      !entry.sessionId
+    )
+      continue
+    if (!latest || latest.updatedAt <= entry.updatedAt) latest = entry
+  }
+  return latest?.sessionId
 }

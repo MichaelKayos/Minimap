@@ -28,7 +28,8 @@ import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
 import { createQuit, runningShells } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
-import { createInboxDelivery, createInboxReadModel } from '../agent-inbox'
+import { createInboxDelivery, createInboxReadModel, createInboxThreadWriter } from '../agent-inbox'
+import { inboxTurnContext } from './inbox-turn-context'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
@@ -224,11 +225,13 @@ function build(
     // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
     worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
   })
+  const inboxWriter = createInboxThreadWriter(files)
   const inboxDelivery = own(
     createInboxDelivery({
       openJournal: parts.inboxJournal(appFiles.file),
       watchInbox: inbox.subscribe,
       provider: agentProvider,
+      ...inboxTurnContext(files, appFiles, inboxWriter),
       sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions.listedAfresh(id)),
       now: Date.now,
       uuid: () => crypto.randomUUID(),
@@ -384,6 +387,7 @@ function build(
         board,
         inbox,
         inboxDelivery,
+        inboxWriter,
         leave,
         quit,
         registry,

@@ -6,7 +6,8 @@ import {
   readEditableInboxProfile,
   saveInboxProfile,
   type InboxDelivery,
-  type InboxReadModel
+  type InboxReadModel,
+  type InboxThreadWriter
 } from '../../agent-inbox'
 import { safeParse } from 'valibot'
 import { chatDraftSchema } from '../../../shared/agent-inbox/chat-writes'
@@ -28,9 +29,9 @@ export function routeInbox(
   scopeOf: ScopeOf,
   delivery?: InboxDelivery,
   files?: EnvironmentFiles,
-  appData?: AppData
+  appData?: AppData,
+  writer: InboxThreadWriter | undefined = files && createInboxThreadWriter(files)
 ) {
-  const writer = files && createInboxThreadWriter(files)
   const rootOf = (sender: Page) => registry.environmentOf(sender)?.path
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
   const deliverySubscriptions = new WindowPart<Disposable>()

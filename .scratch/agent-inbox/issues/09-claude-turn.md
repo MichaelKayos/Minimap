@@ -6,7 +6,7 @@
 
 **Blocked by:** 03, 07, 08, 18
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Plan: [spec.md](../spec.md), §6, Q1, Q8, Q9, Q11, Q15, Q24, Q25, MI-03, MI-13, MI-21.
 
@@ -20,3 +20,7 @@ Plan: [spec.md](../spec.md), §6, Q1, Q8, Q9, Q11, Q15, Q24, Q25, MI-03, MI-13, 
 - [ ] Unit-Tests mit Ersatz-`claude`; ein ausdrücklich freigegebener Smoke-Test mit echter CLI und eigener Anmeldung.
 
 ## Comments
+
+- Start und Wiederaufbau über einen direkt aufgelösten Prozess mit bereinigter Umgebung, stdin und Valibot-Stream. Antwort und zusätzliche Freigabefrage bekommen getrennte im Journal reservierte IDs und verwenden denselben Schreiber wie die Chat-Oberfläche.
+- `full` übernimmt nur geprüfte `allow`-, `ask`- und `deny`-Regeln des Nutzers. Erkannte verwaltete Dateien, pauschal erlaubende oder durch die Übergabe umgedeutete Regeln sperren die Ausführung. Verwaltung über GPO/MDM ohne erkennbare lokale Datei und tatsächliche Dateiänderungsgrenzen der echten CLI sind nicht verifiziert.
+- Der Opt-in-Smoke `MINIMAP_REAL_CLAUDE_TURN=1` wurde nicht ausgelöst. Die Ersatz-CLI prüft Argumente, stdin, Rechteprofile, fehlenden Verlauf, Freigabe und Prozessabbruch. Die erste Prüfung der Ersatz-CLI erwartete irrtümlich ein nicht vorhandenes Feld; die Erwartung wurde korrigiert.

@@ -1,14 +1,17 @@
 import * as v from 'valibot'
-import { turnEventSchema, type TurnDecision, type TurnInput } from '../../shared/agent-provider'
+import { turnEventSchema, type TurnDecision, type TurnEvent, type TurnInput } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { AgentProfile, InboxMessage } from '../../shared/agent-inbox/model'
+import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { DeliveryReason, DeliveryStatus } from '../../shared/agent-inbox/delivery'
+import { efforts } from '../../shared/new-session'
+import { messages } from '../../shared/i18n/current'
+import { turnPrompt } from './delivery-policy'
 import type { DeliveryRecord } from './delivery-journal'
 import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
 
 export type TurnOutcome = { decision: TurnDecision } | { reason: DeliveryReason }
 
-export async function collectTurn(
+async function collectTurn(
   turns: AgentTurns,
   input: TurnInput,
   signal: AbortSignal,
@@ -20,13 +23,10 @@ export async function collectTurn(
       const decoded = v.safeParse(turnEventSchema, candidate)
       if (!decoded.success) return { reason: 'invalid-result' }
       const event = decoded.output
-      if (event.kind === 'session-bound' && event.sessionId !== input.session.id) return { reason: 'unclear' }
       if (event.kind === 'text-delta' && !signal.aborted) onText(event.text)
       if (event.kind === 'permission-required') permissionRequired = true
-      if (event.kind === 'result') {
-        return permissionRequired ? { reason: 'permission-required' } : { decision: event.decision }
-      }
-      if (event.kind === 'failure') return { reason: event.reason }
+      const ended = terminalOutcome(event, input.session.id, permissionRequired)
+      if (ended) return ended
     }
   } catch {
     // Der Prozess könnte bereits begonnen haben. Denselben Auftrag nicht von selbst wiederholen.
@@ -34,8 +34,64 @@ export async function collectTurn(
   return { reason: 'unclear' }
 }
 
+function terminalOutcome(event: TurnEvent, id: SessionId, permissionRequired: boolean): TurnOutcome | undefined {
+  if (event.kind === 'session-bound' && event.sessionId !== id) return { reason: 'unclear' }
+  if (event.kind === 'result') {
+    return permissionRequired ? { reason: 'permission-required' } : { decision: event.decision }
+  }
+  if (event.kind === 'failure') return { reason: event.reason }
+  return undefined
+}
+
+export async function collectWithRebuild(
+  turns: AgentTurns,
+  input: TurnInput,
+  signal: AbortSignal,
+  { timeLeft, onDeadline }: { timeLeft: number; onDeadline(): void },
+  onText: (chunk: string) => void,
+  rebuild: () => Promise<TurnInput | undefined>
+): Promise<TurnOutcome> {
+  const timer = setTimeout(onDeadline, Math.max(0, timeLeft))
+  timer.unref()
+  try {
+    const outcome = await collectTurn(turns, input, signal, onText)
+    if (input.session.kind !== 'resume' || !('reason' in outcome) || outcome.reason !== 'session-not-found')
+      return outcome
+    const next = await rebuild()
+    return next ? await collectTurn(turns, next, signal, onText) : outcome
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function prepareTurnInput(
+  cwd: AbsolutePath,
+  row: DeliveryRecord & { sessionId: SessionId; runId: string },
+  profile: AgentProfile,
+  source: { thread: InboxSnapshot['threads'][number]; message: InboxMessage },
+  kind: TurnInput['session']['kind'],
+  deadline: number,
+  template?: string
+): TurnInput {
+  return {
+    cwd,
+    threadId: row.threadId,
+    agentId: row.recipient,
+    deliveryId: row.id,
+    runId: row.runId,
+    session: { kind, id: row.sessionId },
+    deadline,
+    prompt: turnPrompt(profile, source.thread, source.message, row.history, template),
+    capabilityProfile: profile.capabilityProfile,
+    model: profile.model === 'default' ? undefined : profile.model,
+    effort: efforts.find((effort) => effort === profile.effort)
+  }
+}
+
 export type InboxAnswer = {
   id: string
+  createdAt: string
+  sessionId?: SessionId | undefined
   message: InboxMessage
   profile: AgentProfile
   decision: Exclude<TurnDecision, { kind: 'no_reply' }>
@@ -45,6 +101,7 @@ export interface DeliveryRuntime {
   provider: Pick<AgentProvider, 'turns' | 'authStatus'>
   writeAnswer?(root: AbsolutePath, answer: InboxAnswer): Promise<{ ok: true } | { reason: 'failed' | 'unauthorized' }>
   sessionBusy?(id: SessionId): Promise<boolean>
+  templateOf?(root: AbsolutePath, id: string): Promise<string | undefined>
   now(): number
   uuid(): string
 }
@@ -71,6 +128,25 @@ export async function finalizeTurn(
     return { status: 'canceled', reason: 'canceled' }
   if (stop) return { status: 'uncertain', reason: stop === 'timeout' ? 'timeout' : 'interrupted' }
   if ('decision' in outcome) return writeDecision(runtime, turn, outcome.decision)
+  if (outcome.reason === 'permission-required') {
+    const id = turn.row.approvalId
+    if (!id) return { status: 'uncertain', reason: 'journal-unavailable' }
+    const row = {
+      ...turn.row,
+      responseId: id,
+      sessionId: undefined,
+      updatedAt: turn.row.firstStartedAt ?? turn.row.updatedAt
+    }
+    const saved = await writeDecision(
+      runtime,
+      { ...turn, row },
+      {
+        kind: 'request_human',
+        body: messages().inbox.permissionQuestion
+      }
+    )
+    return saved.status === 'completed' ? { status: 'awaiting_approval', reason: 'permission-required' } : saved
+  }
   const ambiguous = outcome.reason === 'unclear' || outcome.reason === 'timeout' || outcome.reason === 'canceled'
   return { status: ambiguous ? 'uncertain' : 'failed', reason: outcome.reason }
 }
@@ -81,16 +157,34 @@ async function writeDecision(
   decision: TurnDecision
 ): Promise<FinalTurn> {
   if (decision.kind === 'no_reply') return { status: 'completed' }
-  const target =
-    decision.kind === 'delegate' ? decision.target : decision.kind === 'request_human' ? 'human:owner' : message.from
-  const invalidDelegation =
-    decision.kind === 'delegate' && (!target.startsWith('agent:') || target === 'agent:' + row.recipient)
-  if (invalidDelegation || !profile.allowedTargets.includes(target) || !current?.allowedTargets.includes(target))
-    return { status: 'failed', reason: 'unauthorized' }
+  if (!answerAllowed(decision, message, profile, current)) return { status: 'failed', reason: 'unauthorized' }
   const saved = await runtime
-    .writeAnswer?.(root, { id: row.responseId, message, profile, decision })
+    .writeAnswer?.(root, {
+      id: row.responseId,
+      createdAt: new Date(row.updatedAt).toISOString(),
+      sessionId: row.sessionId,
+      message,
+      profile,
+      decision
+    })
     .catch(() => ({ reason: 'failed' }) as const)
   if (saved && 'ok' in saved) return { status: 'completed' }
   if (saved?.reason === 'unauthorized') return { status: 'failed', reason: 'unauthorized' }
   return { status: 'uncertain', reason: 'answer-unconfirmed' }
+}
+
+export function answerTarget(decision: InboxAnswer['decision'], message: InboxMessage): string {
+  if (decision.kind === 'delegate') return decision.target
+  return decision.kind === 'request_human' ? 'human:owner' : message.from
+}
+
+function answerAllowed(
+  decision: InboxAnswer['decision'],
+  message: InboxMessage,
+  profile: AgentProfile,
+  current?: AgentProfile
+): boolean {
+  const target = answerTarget(decision, message)
+  if (decision.kind === 'delegate' && (!target.startsWith('agent:') || target === 'agent:' + profile.id)) return false
+  return profile.allowedTargets.includes(target) && current?.allowedTargets.includes(target) === true
 }

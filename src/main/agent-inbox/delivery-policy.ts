@@ -7,7 +7,7 @@ type Chat = InboxSnapshot['threads'][number]
 const transitions: Record<DeliveryStatus, readonly DeliveryStatus[]> = {
   queued: ['awaiting_approval', 'running', 'blocked', 'canceled'],
   awaiting_approval: ['queued', 'canceled'],
-  running: ['completed', 'failed', 'uncertain', 'blocked', 'canceled'],
+  running: ['completed', 'failed', 'uncertain', 'blocked', 'canceled', 'awaiting_approval'],
   completed: [],
   failed: ['queued', 'canceled'],
   uncertain: ['completed', 'queued', 'canceled'],
@@ -83,7 +83,8 @@ export function turnPrompt(
   profile: AgentProfile,
   thread: Chat,
   message: InboxMessage,
-  selected: DeliveryRecord['history']
+  selected: DeliveryRecord['history'],
+  template?: string
 ): string {
   const maxBytes = 64 * 1024
   const toBytes = (text: string) => Buffer.from(text, 'utf8')
@@ -93,8 +94,12 @@ export function turnPrompt(
     .map(({ from, body }) => from + '\n' + body)
     .join('\n\n')
   // Die adressierte Nachricht hat Vorrang. Pfade werden für den Turn nicht gelesen.
-  const assignment = toBytes('Auftrag von ' + message.from + ':\n' + message.body).subarray(0, maxBytes / 2)
-  const role = toBytes(profile.body).subarray(0, maxBytes / 4)
+  const references = message.references.map((reference) => ('path' in reference ? reference.path : reference.id))
+  const details = references.length ? '\nVerweise: ' + references.join(', ') : ''
+  const assignment = toBytes('Auftrag von ' + message.from + ':\n' + message.body + details).subarray(0, maxBytes / 2)
+  const role = toBytes(
+    [profile.body, template, 'Freigegebene Adressen: ' + profile.allowedTargets.join(', ')].filter(Boolean).join('\n\n')
+  ).subarray(0, maxBytes / 4)
   const prefix = 'Rolle:\n' + role.toString('utf8') + '\n\n' + assignment.toString('utf8') + '\n\n'
   const historyBytes = toBytes(history)
   const limit = maxBytes - toBytes(prefix).length - 100

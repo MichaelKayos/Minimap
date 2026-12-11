@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { sessionIdSchema, type AbsolutePath } from './brands'
+import { efforts } from './new-session'
 
 export const capabilityProfileSchema = v.picklist(['read-only', 'edit', 'full'])
 export type CapabilityProfile = v.InferOutput<typeof capabilityProfileSchema>
@@ -44,6 +45,8 @@ export const turnInputSchema = v.object({
   session: turnSessionSchema,
   prompt: v.pipe(v.string(), v.nonEmpty()),
   capabilityProfile: capabilityProfileSchema,
+  model: v.optional(v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/))),
+  effort: v.optional(v.picklist(efforts)),
   // Zeitpunkt in Millisekunden seit 1970.
   deadline: v.pipe(v.number(), v.integer(), v.minValue(0))
 })

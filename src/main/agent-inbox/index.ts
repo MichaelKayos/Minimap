@@ -227,6 +227,6 @@ export type InboxReadModel = ReturnType<typeof createInboxReadModel>
 export { readEditableInboxProfile, saveInboxProfile } from './profile-writer'
 
 export { createInboxDelivery, type InboxDelivery } from './delivery-service'
-export { createInboxThreadWriter } from './thread-writer'
+export { createInboxThreadWriter, type InboxThreadWriter } from './thread-writer'
+export { writeInboxAnswer } from './write-answer'
 export { emptyDeliverySnapshot } from './delivery-engine'
-export type { InboxAnswer } from './delivery-turn'

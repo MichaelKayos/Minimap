@@ -19,10 +19,27 @@ interface ClaudeRunOptions {
   env?: Readonly<Record<string, string>> | undefined
 }
 
+export interface ClaudePrintOptions {
+  cwd?: string | undefined
+  stdin: string
+  deadline: number
+  signal: AbortSignal
+}
+
+export type ClaudePrintResult =
+  | { exitCode: number; stderr: string }
+  | { reason: 'not-installed' | 'unsupported' | 'canceled' | 'timeout' | 'failed' | 'unclear' }
+
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */
 export interface ClaudeProcess {
   /** Führt Claude Code mit einzelnen Argumenten aus. Ein Exit-Code ungleich 0 ist ein Ergebnis. */
   runClaude(args: readonly string[], options?: ClaudeRunOptions): Promise<ShellResult>
+  /** Nur die direkt aufgelöste CLI. Die Plattform begrenzt die Laufzeit und filtert die Umgebung. */
+  printClaude?(
+    args: readonly string[],
+    options: ClaudePrintOptions,
+    stdout: (text: string) => void
+  ): Promise<ClaudePrintResult>
   /** Wie Claude Code in einem Terminal läuft. */
   claudeTerminal(args: readonly string[]): TerminalCommand
 }

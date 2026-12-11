@@ -96,6 +96,9 @@ async function removeWorktree(args: readonly string[], answers: RecordedGit[]): 
   await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
 }
 
+// Die Print-Fixtures für Inbox arbeiten ausschließlich mit dem temporären Profil des E2E-Laufs.
+const failedPrintSessions = new Set<string>()
+
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
@@ -185,6 +188,35 @@ export const platform: HostPlatform = {
       default:
         throw new Error(`Kein Testdatensatz für Claude Code: ${args.join(' ')}`)
     }
+  },
+  async printClaude(args, { stdin, signal }, stdout) {
+    if (args.includes('auth')) {
+      stdout(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }))
+      return { exitCode: 0, stderr: '' }
+    }
+    const sessionId = args[args.indexOf(args.includes('--resume') ? '--resume' : '--session-id') + 1]
+    if (!sessionId) return { reason: 'failed' }
+    if (signal.aborted) return { reason: 'canceled' }
+    if (stdin.includes('INBOX_RETRY') && !failedPrintSessions.has(sessionId)) {
+      failedPrintSessions.add(sessionId)
+      return { exitCode: 1, stderr: 'ENOTFOUND' }
+    }
+    stdout(JSON.stringify({ type: 'system', subtype: 'init', session_id: sessionId }) + '\n')
+    if (stdin.includes('INBOX_WAIT')) {
+      await pause(120_000, undefined, { signal }).catch(() => undefined)
+      return { reason: signal.aborted ? 'canceled' : 'timeout' }
+    }
+    const answer = stdin.includes('INBOX_REPLY') || stdin.includes('INBOX_RETRY')
+    stdout(
+      JSON.stringify({
+        type: 'result',
+        subtype: 'success',
+        session_id: sessionId,
+        is_error: false,
+        structured_output: answer ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' } : { kind: 'no_reply' }
+      }) + '\n'
+    )
+    return { exitCode: 0, stderr: '' }
   },
   claudeTerminal([command, attachId]) {
     const node = process.env['MINIMAP_E2E_NODE']
