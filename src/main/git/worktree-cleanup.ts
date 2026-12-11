@@ -167,6 +167,18 @@ export async function cleanUpWorktree(
   if (folder === undefined) return { ok: false, reason: 'git' }
   const reservation = sources.reserveCleanup(folder)
   if (!reservation) return { ok: false, reason: 'running' }
+  return removeReservedWorktree(environmentPath, { entry, own }, sources, memory, reservation)
+}
+
+/** Hält die bestätigte Nutzungssperre bis zum letzten Git-Schritt. */
+async function removeReservedWorktree(
+  environmentPath: string,
+  { entry, own }: { entry: WorktreeEntry; own: boolean },
+  sources: CleanUpSources,
+  memory: WorktreeMemory,
+  reservation: Disposable
+): Promise<CleanUpResult> {
+  const { cli } = sources
   let uncertain = false
   try {
     const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false

@@ -16,7 +16,7 @@ import { fakePtyPort } from '@tests/fakes/pty'
 import { fakeWorktreeFiles } from '@tests/fakes/worktree-files'
 import { routeHarness } from '@tests/support/route-harness'
 import type { Page } from '@src/main/ports/page'
-import { CLEAN, listing } from './worktree-watch-fakes'
+import { CLEAN, listing } from '@tests/unit/main/git/worktree-watch-fakes'
 
 const repo = '/repo'
 const listedFolder = '/verweise/thema'
