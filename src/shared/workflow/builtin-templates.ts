@@ -3,7 +3,8 @@
  * .scratch/session-templates/spec.md, „Vorgaben statt stiller Migration“):
  * sechs Startvorlagen, drei Vorlagen, die den Text aus `prompt`,
  * `featurePrompt` und `boardPrompt` der Workflow-Konfiguration übernehmen,
- * eine für die Session im Epic und vier für Sessions ohne Feature.
+ * eine für die Session im Epic, vier für Sessions ohne Feature und eine an
+ * einem Worktree.
  * Er gilt für Einstiege, die keine Datei-Vorlage anbietet (`templatesFor`), und
  * ist die Quelle, die der Reiter „Vorlagen“ als Dateien anlegt
  * (`seedBuiltinTemplates`). Rein: ohne Dateien und ohne Oberfläche.
@@ -18,6 +19,8 @@
  *   `{{beschreibung}}`, `{{features}}`.
  * - Session ohne Feature (`session`): nur `{{datei}}`, die Datei aus dem
  *   Explorer, sonst leer; ohne den Platzhalter steht sie am Anfang.
+ * - Worktree (`worktree`, „Zusammenführen …“): `{{worktree}}`, `{{branch}}`,
+ *   `{{base}}` (worktree-management/07), ohne Branch oder Basis leer.
  * Vorlagen für mehrere Arten von Einstiegen (Grilling, Recherche) nutzen nur
  * `{{ticket}}` und `{{spezifikation}}`, die in beiden gelten.
  *
@@ -55,7 +58,8 @@ export const builtinTemplateIds = [
   'idee-zu-feature',
   'worktree-vorbereiten',
   'grilling-ohne-ticket',
-  'recherche-ohne-ticket'
+  'recherche-ohne-ticket',
+  'worktree-zusammenfuehren'
 ] as const
 
 /** Die Vorlagen nur für `session` (Session ohne Feature), mit eigenem Text je Sprache. */
@@ -168,6 +172,24 @@ const free: Record<Language, Record<FreeId, Words>> = {
   }
 }
 
+/**
+ * Der Text von „Worktree zusammenführen“ (worktree-management/10, Spec Q4 und
+ * Q16): Die Session arbeitet im Worktree und führt ihn zusammen, wie es die
+ * Agenten-Datei des Projekts vorsieht; Minimap merged nie selbst. Branch und
+ * Basis stehen je auf einer Zeile, damit der Text auch ohne sie (detached,
+ * Basis unbekannt) eine Anweisung bleibt. Aufräumen bleibt bei Minimap (Q17).
+ */
+const merge: Record<Language, Words> = {
+  de: {
+    prompt:
+      'Führe den Worktree {{worktree}} zusammen. Lies zuerst CLAUDE.md (oder AGENTS.md) und, falls es sie gibt, docs/agents/: Dort steht, wie dieses Projekt Arbeit zusammenführt.\n\nBranch: {{branch}}\nBasis: {{base}}\nFehlt Branch oder Basis, finde sie mit git heraus oder frag mich.\n\n1. Übernimm den aktuellen Stand der Basis in diesen Branch, so wie das Projekt es vorsieht (Merge oder Rebase).\n2. Löse Konflikte. Ist eine Lösung nicht eindeutig, frag mich, statt zu raten.\n3. Prüfe mit den Befehlen, die das Projekt vorsieht, und behebe, was dabei scheitert. Committe auf diesem Branch.\n4. Führe dann zusammen, wie es die Agenten-Datei vorsieht: lokal in die Basis mergen (sie ist meist im Hauptordner ausgecheckt, nicht hier) oder einen Pull Request öffnen. Sagt sie nichts dazu, frag mich, welches von beiden.\n\nLösche weder den Worktree noch den Branch; aufräumen tue ich danach in Minimap. Berichte zum Schluss, was du getan hast und was offen ist.'
+  },
+  en: {
+    prompt:
+      'Merge the worktree {{worktree}}. Read CLAUDE.md (or AGENTS.md) first and, if it exists, docs/agents/: they say how this project merges work.\n\nBranch: {{branch}}\nBase: {{base}}\nIf the branch or the base is missing, find it out with git or ask me.\n\n1. Bring the current state of the base into this branch, the way the project does it (merge or rebase).\n2. Resolve conflicts. If a resolution is not clear, ask me instead of guessing.\n3. Check with the commands the project provides and fix what fails. Commit on this branch.\n4. Then merge the way the agent file says: merge locally into the base (it is usually checked out in the main folder, not here) or open a pull request. If it says nothing about it, ask me which of the two.\n\nDo not remove the worktree or delete the branch; I will clean up in Minimap afterwards. At the end, report what you did and what is still open.'
+  }
+}
+
 /** Der Text der Vorlage für eine Session im Epic, je Sprache. */
 const epicWords: Record<Language, Words> = {
   de: {
@@ -184,7 +206,7 @@ const epicWords: Record<Language, Words> = {
 const configured = (value: string | undefined, fallback: string): string => (value && value.trim() ? value : fallback)
 
 /**
- * Der eingebaute Satz in der Sprache der App (vierzehn Vorlagen, Herkunft
+ * Der eingebaute Satz in der Sprache der App (fünfzehn Vorlagen, Herkunft
  * `builtin`, feste IDs, in der Folge von `builtinTemplateIds`).
  *
  * `source` ist die Workflow-Konfiguration: Aus ihr kommen die Spalte
@@ -251,6 +273,8 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
     make('idee-zu-feature', free[language]['idee-zu-feature'], ['session']),
     make('worktree-vorbereiten', free[language]['worktree-vorbereiten'], ['session']),
     make('grilling-ohne-ticket', free[language]['grilling-ohne-ticket'], ['session']),
-    make('recherche-ohne-ticket', free[language]['recherche-ohne-ticket'], ['session'])
+    make('recherche-ohne-ticket', free[language]['recherche-ohne-ticket'], ['session']),
+    // An einem Worktree (worktree-management/10): dort Standard.
+    make('worktree-zusammenfuehren', merge[language], ['worktree'], ['worktree'])
   ]
 }

@@ -289,6 +289,7 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
     expect(dialog).toHaveBeenCalledWith({
       name: '#01 T01',
       prompt: 'Mein Text',
+      feature: 'alpha',
       ticket: {
         path: '.scratch/alpha/issues/01-t.md',
         label: '#01',
@@ -351,7 +352,8 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
     expect(dialog).toHaveBeenLastCalledWith({
       name: 'Alpha',
       prompt: 'B Alpha .scratch/alpha',
-      link: { feature: 'alpha' }
+      link: { feature: 'alpha' },
+      feature: 'alpha'
     })
     expect(started).not.toHaveBeenCalled()
   })

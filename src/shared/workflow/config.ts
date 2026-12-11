@@ -24,6 +24,8 @@ export const MAX_PROMPT_TEMPLATE = 10_000
 export const MAX_EPICS = 200
 export const MAX_EPIC_TITLE = 80
 export const MAX_EPIC_DESCRIPTION = 1_000
+/** Der Ort der Worktrees (worktree-management/05), als Pfad. */
+export const MAX_WORKTREE_LOCATION = 1_000
 
 /** Die Spalten des Clickdummys. Die Namen kommen aus dem Katalog der Sprache. */
 const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
@@ -93,7 +95,9 @@ export function defaultConfig(
     featureSession: true,
     featurePrompt,
     boardPrompt,
-    epics: []
+    epics: [],
+    worktreeDefault: false,
+    worktreeLocation: ''
   }
 }
 
@@ -207,6 +211,13 @@ function templateOf(value: unknown, otherwise: string): string {
 
 const switchOf = (value: unknown, otherwise: boolean): boolean => (typeof value === 'boolean' ? value : otherwise)
 
+/** Der Ort der Worktrees ohne Leerzeichen am Rand; zu lang oder kein Text: die Vorgabe. */
+function locationOf(value: unknown, otherwise: string): string {
+  if (typeof value !== 'string') return otherwise
+  const trimmed = value.trim()
+  return trimmed.length <= MAX_WORKTREE_LOCATION ? trimmed : otherwise
+}
+
 /**
  * Übernimmt aus gespeicherten oder geschickten Einstellungen, was gültig ist,
  * und ergänzt den Rest aus `fallback`. Zuordnungen zeigen danach immer auf
@@ -226,7 +237,9 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
     featureSession: switchOf(input.featureSession, fallback.featureSession),
     featurePrompt: templateOf(input.featurePrompt, fallback.featurePrompt),
     boardPrompt: templateOf(input.boardPrompt, fallback.boardPrompt),
-    epics: Array.isArray(input.epics) ? normalizeEpics(input.epics) : fallback.epics.map((epic) => ({ ...epic }))
+    epics: Array.isArray(input.epics) ? normalizeEpics(input.epics) : fallback.epics.map((epic) => ({ ...epic })),
+    worktreeDefault: switchOf(input.worktreeDefault, fallback.worktreeDefault),
+    worktreeLocation: locationOf(input.worktreeLocation, fallback.worktreeLocation)
   }
 }
 
@@ -247,7 +260,9 @@ const configKeys: Record<keyof WorkflowConfig | 'version', true> = {
   featureSession: true,
   featurePrompt: true,
   boardPrompt: true,
-  epics: true
+  epics: true,
+  worktreeDefault: true,
+  worktreeLocation: true
 }
 const epicKeys: Record<keyof WorkflowEpic, true> = { id: true, title: true, description: true }
 const knownConfigKeys: ReadonlySet<string> = new Set(Object.keys(configKeys))

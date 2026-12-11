@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/git/checkout-status.json'
-import { operationFrom, parseCheckoutStatus, sameCheckout, type CheckoutStatus } from '@src/shared/git/checkout-status'
+import {
+  operationFrom,
+  parseCheckoutStatus,
+  sameCheckout,
+  statusPaths,
+  type CheckoutStatus
+} from '@src/shared/git/checkout-status'
 import { gitVersionOf, gitVersionSuffices } from '@src/shared/git/git-version'
 
 describe('Zustand des Checkouts aus `git status` (fixtures/git)', () => {
   it.each(table.status)('$name', ({ output, expected }) => {
     expect(parseCheckoutStatus(output) ?? null).toEqual(expected)
+  })
+})
+
+describe('Pfade aus `git status` im Worktree (fixtures/git)', () => {
+  it.each(table.paths)('$name', ({ output, expected }) => {
+    expect(statusPaths(output) ?? null).toEqual(expected)
   })
 })
 

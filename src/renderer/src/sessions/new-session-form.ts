@@ -49,6 +49,33 @@ export function startRequest(input: NewSessionInput): NewSessionRequest {
 }
 
 /**
+ * Nach einem gescheiterten Start, der seinen Worktree schon angelegt hatte:
+ * Ein neuer Versuch (auch im Terminal zur Bestätigung) startet in diesem
+ * Worktree, statt einen zweiten anzulegen (worktree-management/04).
+ */
+export function retryRequest(
+  request: NewSessionRequest | undefined,
+  result: { ok: boolean; worktree?: string | undefined }
+): NewSessionRequest | undefined {
+  if (result.ok || !request || result.worktree === undefined) return request
+  return { ...request, worktree: { kind: 'existing', path: result.worktree } }
+}
+
+/**
+ * Der Start im vorhandenen Worktree der Anfrage, mit (`setup`: „Ausführen“)
+ * oder ohne zugelassene Befehle der Vorbereitung (Q34). Nur für eine Anfrage,
+ * die schon im Worktree startet (`retryRequest`); sonst bleibt sie, wie sie ist.
+ */
+export function withSetup(
+  request: NewSessionRequest | undefined,
+  setup: string[] | undefined
+): NewSessionRequest | undefined {
+  if (request?.worktree?.kind !== 'existing') return request
+  const { path } = request.worktree
+  return { ...request, worktree: setup === undefined ? { kind: 'existing', path } : { kind: 'existing', path, setup } }
+}
+
+/**
  * Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein
  * Ticket dabei die Spalte wechselt. Ohne Ticket-Vorgabe gilt die Wahl im Feld
  * „Verknüpfen mit“ (`picked`, sessions/60), die mit `preset.link` beginnt.

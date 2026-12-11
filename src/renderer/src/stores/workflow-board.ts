@@ -13,6 +13,7 @@
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
+import { sessionInWorktree } from '../../../shared/git/worktree-preselect'
 import type { Ticket, WorkflowEpic, WorkflowSnapshot } from '../../../shared/workflow/model'
 import { sessionName, type PromptEpic, type PromptFeature } from '../../../shared/workflow/prompt'
 import { ticketEntry, type SessionTemplate } from '../../../shared/workflow/templates'
@@ -27,13 +28,19 @@ import type { SessionLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore } from './workflow-notices'
 import { useWorkflowSessionsStore } from './workflow-sessions'
 import { useWorkflowStateStore } from './workflow-state'
 import { useWorkflowTemplatesStore } from './workflow-templates'
 import { useWorkflowWritesStore } from './workflow-writes'
+import { useSessionsStore } from './sessions'
+import { useWorktreesStore } from './worktrees'
 import type { SessionId } from '../../../shared/brands'
+
+/** Ein Ticket mit dem Worktree seiner geltenden Fassung (worktree-management/12). */
+type TicketCopy = { path: string; worktree?: string | undefined }
 
 /** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
 export interface StartQuestion {
@@ -163,8 +170,19 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     const found = findTicket(path)
     if (!found) return
     const running = boardSessions.runningSessionOf(found)
-    if (running) startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
-    else startSession(path, withOptions ? workflowTemplates.optionsChoice(ticketEntry(found)) : undefined)
+    // Geht der Start in einen Worktree, in dem schon eine Session läuft, fragt der Start selbst (worktree-management/05).
+    if (running && !worktreeBusy(found)) {
+      startQuestion.value = { path, sessionId: running.id, ...(withOptions ? { withOptions } : {}) }
+    } else startSession(path, withOptions ? workflowTemplates.optionsChoice(ticketEntry(found)) : undefined)
+  }
+
+  /** Woran eine Session am Ticket hängt, für Schalter und Vorauswahl. */
+  const ticketStartSubject = (found: Ticket) => ({ ticket: found.path, feature: found.feature })
+
+  /** Läuft im Worktree, den ein Start am Ticket nähme, schon eine Session? Dann fragt der Start (Q12). */
+  function worktreeBusy(found: Ticket): boolean {
+    const choice = useWorktreesStore().choiceFor(ticketStartSubject(found), state.worktreeDefault)
+    return sessionInWorktree(choice, useSessionsStore().sessions ?? []) !== undefined
   }
 
   /** Die Antwort auf die Rückfrage: zur laufenden Session, trotzdem neu starten oder nichts. */
@@ -195,6 +213,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     newSessions.openDialog({
       name: sessionName(found),
       prompt,
+      feature: found.feature,
       ticket: {
         path: found.path,
         label: `#${found.number}`,
@@ -235,7 +254,13 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       return
     }
     try {
-      await startFromForm(sessionName(found), prompt, { path, stage })
+      // Den Worktree legt der Schalter fest, nicht die Vorlage (worktree-management/05).
+      await useWorktreesStore().startAt(
+        ticketStartSubject(found),
+        state.worktreeDefault,
+        { name: sessionName(found), prompt },
+        { path, stage }
+      )
     } catch (error) {
       reportError('Session zum Ticket starten', error)
       notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
@@ -332,8 +357,14 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       const prompt = workflowTemplates.promptOf(choice ?? { template }, { kind: 'board', feature: owner })
       // Nach dem Start hängt die Session am Feature selbst (sessions/54).
       const link = { feature: owner.id }
-      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, link })
-      await startFromForm(owner.title, prompt, link)
+      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt, link, feature: owner.id })
+      // Den Worktree legt der Schalter neben „▶ Neue Session“ fest (worktree-management/05).
+      await useWorktreesStore().startAt(
+        { feature: owner.id },
+        state.worktreeDefault,
+        { name: owner.title, prompt },
+        link
+      )
     } catch (error) {
       reportError('Session im Feature starten', error)
       notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
@@ -369,7 +400,50 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
     return { id, title: listed.title, description: listed.description, features }
   }
 
+  /**
+   * „Datei öffnen“ eines Tickets (worktree-management/12): Gilt die Fassung aus
+   * einem Worktree, öffnet der Hauptprozess deren Datei; welcher Ordner gilt,
+   * bestimmt er, nicht die Seite. Sonst, oder gilt inzwischen wieder der
+   * Hauptordner, zeigt die Vorschau die Datei. Öffnet das System sie nicht,
+   * sagt es ein Hinweis.
+   */
+  async function openTicketFile(ticket: TicketCopy): Promise<void> {
+    if (ticket.worktree) {
+      try {
+        const opened = await api.workflow.openTicketFile({ path: ticket.path })
+        if (opened.kind === 'failed') notices.showNotice(m().workflow.ticket.openFileFailed)
+        if (opened.kind !== 'main') return
+      } catch (error) {
+        reportError('Ticketdatei im Worktree öffnen', error)
+        return
+      }
+    }
+    void useViewStore().showFile(ticket.path)
+  }
+
+  /**
+   * Klick auf ein Bild eines Tickets (worktree-management/12), wie
+   * `openTicketFile`: Gilt die Fassung aus einem Worktree, öffnet der
+   * Hauptprozess das Bild aus deren Ordner. Sonst zeigt die Vorschau `asset`,
+   * das Bild im Hauptordner.
+   */
+  async function openTicketImage(ticket: TicketCopy, src: string, asset: string): Promise<void> {
+    if (ticket.worktree) {
+      try {
+        const opened = await api.workflow.openTicketImage({ ticket: ticket.path, src })
+        if (opened.kind === 'failed') notices.showNotice(m().workflow.images.openFailed)
+        if (opened.kind !== 'main') return
+      } catch (error) {
+        reportError('Bild im Worktree öffnen', error)
+        return
+      }
+    }
+    void useViewStore().showFile(asset)
+  }
+
   return {
+    openTicketFile,
+    openTicketImage,
     follow,
     startQuestion,
     requestStart,

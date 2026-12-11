@@ -119,3 +119,32 @@ export function cwdMatches(environment: string, cwd: string, platform: PathPlatf
   }
   return containsPath(lenient(environment), lenient(cwd), platform)
 }
+
+/**
+ * Derselbe Ordner nach den Regeln von `cwdMatches`, in beide Richtungen: für
+ * Ordner, die Git, das Gedächtnis oder die Seite verschieden schreiben (Worktrees,
+ * worktree-management/08). Keine Sicherheitsprüfung, dafür `containsPath`.
+ */
+export function sameFolder(a: string, b: string, platform: PathPlatform): boolean {
+  return cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
+}
+
+/**
+ * Ein Ordner als Schlüssel in den App-Daten (Gedächtnis der Worktrees,
+ * Zustimmung zur Vorbereitung): unter Windows ohne Groß und klein und mit `/`,
+ * wie Git ihn nennt; sonst wie er ist.
+ */
+export function folderKey(path: string, platform: PathPlatform): string {
+  return platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
+}
+
+/**
+ * Ein relativer Pfad, wie Git oder die Seite ihn nennt, der im Ordner bleibt:
+ * nicht leer, kein Laufwerk, keine Wurzel, kein `..` und kein `.` als Teil, mit
+ * `/` oder `\`. Rein, ohne Dateisystem; gegen Verweise hilft erst `containsPath`
+ * auf den echten Pfaden.
+ */
+export function isRelativeInside(path: string): boolean {
+  if (path === '' || /^([a-z]:|[\\/])/i.test(path)) return false
+  return !path.split(/[\\/]/).some((part) => part === '..' || part === '.')
+}

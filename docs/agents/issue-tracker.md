@@ -122,7 +122,9 @@ The board's columns, status mapping, base folder and session templates are store
   ],
   "prompt": "…",
   "featurePrompt": "…",
-  "boardPrompt": "…"
+  "boardPrompt": "…",
+  "worktreeDefault": false,
+  "worktreeLocation": ""
 }
 ```
 
@@ -132,6 +134,7 @@ The board's columns, status mapping, base folder and session templates are store
 - `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen"; _Prüfspalte_, see **Spalte** in `GLOSSARY.md`). A column's `id` stays when its title changes.
 - `epics`: the epics, a group of features shown as a card on the feature overview (_Epic_, see `GLOSSARY.md`). Each entry has `id`, `title` and an optional `description` (one sentence, without Markdown). The order of the list is the order on the board. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `epic:` in a feature's `spec.md` holds; it stays fixed after creation, only `title` and `description` change. `title` is at most 80 characters and `description` at most 1000; a longer description is cut. Invalid entries are ignored when reading and dropped when Minimap next writes the file. The file holds no assignment of features; that is `epic:` in the `spec.md`.
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the former single session prompts. Without any template file they fill the built-in templates "Ticket bearbeiten", "Feature klären" and "Feature testen"; "Workflow konfigurieren" no longer edits them, its "Vorlagen" tab edits the template files instead. Once any session template file exists (in `.minimap/templates/` or locally), these three are no longer the source of the built-in set and the board no longer writes them to this file.
+- `worktreeDefault`, `worktreeLocation` (worktree-management/05): whether new sessions start in a new worktree by default when neither ticket nor feature has one (default `false`), and where worktrees live, absolute or relative to the folder (empty: next to the folder under `<folder name>.worktrees`).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the known keys in this order, indented by two spaces, with a newline at the end. Keys it does not know, at the top level and inside `epics` entries, are kept after the known ones when it writes the file.
 
 ### Session templates: `.minimap/templates/`
@@ -157,14 +160,36 @@ target: "build"
 ```
 
 - `name`, `description`: shown in the picker; without `name` the id is used.
-- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` ("Neue Session" on a feature's board), `epic-session` ("Neue Session in diesem Epic" in an epic card's menu; placeholders `{{name}}`, `{{epic}}`, `{{beschreibung}}`, `{{features}}`) and `session` ("Session ohne Feature": the arrow next to "Mit Optionen" in the sessions grid, and "Neue Session mit Datei…" in the explorer). Unknown values are ignored.
+- `entries`: where the template is offered: `ticket` (a ticket card of any type except `bug`), `bug-ticket` (a card of type `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` ("Neue Session" on a feature's board), `epic-session` ("Neue Session in diesem Epic" in an epic card's menu; placeholders `{{name}}`, `{{epic}}`, `{{beschreibung}}`, `{{features}}`), `session` ("Session ohne Feature": the arrow next to "Mit Optionen" in the sessions grid, and "Neue Session mit Datei…" in the explorer) and `worktree` ("Zusammenführen …" on a worktree; placeholders `{{worktree}}`, `{{branch}}`, `{{base}}`). Unknown values are ignored.
 - `default`: the entries for which it is the default; only entries listed in `entries` count. If several templates are the default for an entry, the local one wins, then the first by id; if none is, the first offered by id. Exception: `session` has no implicit default. Its main button starts without a template; a template marked as default for `session` is only preselected in the picker.
 - `target`: the column a ticket moves to when the session starts. Without it, `sessionTarget` of the workflow configuration applies; `target: ""` keeps the ticket where it is; an unknown column counts as missing.
 - Below the frontmatter: the prompt, with the same placeholders as the prompts in the workflow configuration (`{{file}}`, `{{spec}}`, `{{task}}` …). Skills are written into the text (`/grilling …`).
 - For `session` there is no ticket and no feature, so the only placeholder is `{{datei}}`/`{{file}}`: the mention of the file (`@path`, as when dragging it onto a terminal) when the session starts from "Neue Session mit Datei…", otherwise empty. When the clicked file belongs to a multi-selection in the explorer, it holds the mentions of all selected files in tree order, separated by spaces (`@a @b`); selected folders are left out. A template that does not use it gets the mention at the start of the prompt, so put `{{file}}` after a skill (`/grilling {{file}}`) to keep the skill first. Since one template has one text for all its entries, a template offered at `session` should not also be offered at entries whose placeholders it would need.
+- In every template and at every entry, `{{worktree}}`, `{{branch}}` and `{{base}}` hold the worktree the session starts in: its name (the last part of its folder), its branch and the branch it was created from (for a worktree Minimap did not create, the branch of the main folder). Minimap fills them when the session starts, after the worktree exists; in the picker and the "Neue Session" dialog they still show as written. Without a worktree they are empty, and spaces they leave at the end of a line are removed. They have no German alias.
+- A session started in a worktree also gets a fixed paragraph at the end of its first message, shown and editable in the "Neue Session" dialog: worktree, branch, base, "commit on this branch, do not merge it yourself" and, with a ticket, the ticket's path in the worktree. Its process gets `MINIMAP_WORKTREE`, `MINIMAP_WORKTREE_BRANCH`, `MINIMAP_WORKTREE_BASE` and `MINIMAP_PORT_BASE`, the first of 10 ports (`MINIMAP_PORT_BASE` to `+9`) that no other worktree on the machine has; the block stays with the worktree until Git no longer lists it.
 - The picker for `session` does not start a session: its button is "Weiter" ("Continue") and opens the "Neue Session" dialog with the prompt filled in, where folder, worktree and model are chosen.
 - Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with LF (`
 `) line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
+
+### Worktree preparation: `.worktreeinclude` and `.minimap/worktree.json`
+
+When Minimap creates a worktree for a session, it prepares it before `claude` starts, as steps of the build: "Worktree wird angelegt", "Dateien werden kopiert", "Worktree wird vorbereitet" (the last one only when there are commands). Both files are optional and checked in for the team; "Projekt einrichten …" creates neither, the setup session may suggest `.minimap/worktree.json`.
+
+- `.worktreeinclude` in the root folder, the same format Claude Code, Codex, Conductor and worktrunk read: `.gitignore` syntax; Minimap copies the files that are ignored by Git **and** match a pattern from the root folder into the new worktree (tracked files never). Into a wholly ignored folder (such as `node_modules/`) a pattern only reaches if it matches the folder itself, starts with the folder (`vendor/**/config.json`), or, for `**/…` and patterns without `/`, if the first name after `**/` is one of the folder's names. Symbolic links and files that already exist in the worktree are skipped.
+- `.minimap/worktree.json`, read from the new worktree, holds the commands per operating system:
+
+```json
+{
+  "setup": {
+    "windows": ["npm ci", "copy .env.example .env"],
+    "posix": ["npm ci", "cp .env.example .env"]
+  }
+}
+```
+
+- `setup.windows` runs in `cmd.exe`, `setup.posix` in `/bin/sh` on macOS and Linux, each in the worktree, one after the other; a single command may be a string. An empty list means no preparation. Invalid entries count as missing.
+- Without commands for the system, Minimap installs by lockfile in the worktree root, one per ecosystem: `bun.lock`/`bun.lockb` `bun install`, `pnpm-lock.yaml` `pnpm install`, `yarn.lock` `yarn`, `package-lock.json`/`npm-shrinkwrap.json` `npm ci`, `uv.lock` `uv sync`, `poetry.lock` `poetry install`, `Pipfile.lock` `pipenv sync`, `Gemfile.lock` `bundle install`, `composer.lock` `composer install`. Without a lockfile there is no preparation step. `node_modules` is never linked to the main folder.
+- The commands get `MINIMAP_WORKTREE` (name), `MINIMAP_WORKTREE_BRANCH`, `MINIMAP_WORKTREE_BASE` and `MINIMAP_PORT_BASE`, like the session started there. Their output can be expanded under the step. If a step fails, it stays as failed with "Trotzdem starten" (start in the worktree without the rest of the preparation) and "Abbrechen"; the worktree remains either way.
 
 ### Setup record: `.minimap/setup.json`
 

@@ -2,7 +2,8 @@
 /**
  * Was sich im Board anlegen lässt: „Neue Session“ startet die Standard-Vorlage
  * des Einstiegs `feature-session` (session-templates/05), Alt-Klick mit
- * Optionen; daneben „Neu“ für Ticket und Bug. Nur in einem aktiven Feature.
+ * Optionen; daneben der Schalter „Worktree“ (worktree-management/05) und „Neu“
+ * für Ticket und Bug. Nur in einem aktiven Feature.
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -14,6 +15,7 @@ import type { TemplateChoice } from '../../workflow/template-picker'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
+import WorktreeSwitch from '../sessions/WorktreeSwitch.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const board = useWorkflowStateStore()
@@ -67,6 +69,11 @@ function startFromButton(event: MouseEvent): void {
         <AppIcon name="terminal" /><span class="label">{{ boardTemplate.name }}</span>
       </button>
     </TemplateSplitButton>
+    <WorktreeSwitch
+      v-if="boardTemplate && board.featureId"
+      :subject="{ feature: board.featureId }"
+      :disabled="!!startup.sessionBlock"
+    />
     <BoardNewMenu
       :light="!board.ticketPath"
       :disabled="false"

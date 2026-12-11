@@ -5,7 +5,8 @@
  * Fokus von außen in die Suche (Strg/Cmd+F).
  */
 import { computed, useTemplateRef } from 'vue'
-import { ariaKeys, commandKeys, keyLabel } from '../../../../shared/commands'
+import { commandKeys } from '../../../../shared/commands'
+import { ariaKeys, keyLabel } from '../../../../shared/command-keys'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'

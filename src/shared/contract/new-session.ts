@@ -8,15 +8,38 @@ import {
   type FolderList,
   type NewSessionChoices,
   type NewSessionForm,
-  type NewSessionRequest
+  type NewSessionRequest,
+  type WorktreeForm,
+  type WorktreeRequest
 } from '../new-session'
+import { WORKTREE_UNAVAILABLE } from '../git/new-worktree'
 import type { StartSessionResult } from '../session'
 import type { StartTerminalData, StartTerminalExit } from '../terminal'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
-import { failure, name, path, prompt, requestId, sessionId, size, terminalText } from './values'
+import { failure, filledPath, name, path, prompt, requestId, sessionId, size, terminalText } from './values'
 
 const model = v.optional(v.picklist(models))
+
+/** Ordnername eines Features als Besitzer (worktree-management/05); ob er taugt, prüft `worktreePurpose`. */
+const featureName = v.pipe(v.string(), v.nonEmpty(), v.maxLength(255))
+
+/** Name eines Branches oder Commits; ob `git` ihn nehmen darf, prüft der Adapter (`isSafeRefName`). */
+const refName = v.pipe(v.string(), v.nonEmpty(), v.maxLength(255))
+
+const worktreeRequest = schemaOf<WorktreeRequest>()(
+  v.variant('kind', [
+    v.object({
+      kind: v.literal('new'),
+      base: refName,
+      ticket: v.optional(path),
+      feature: v.optional(featureName),
+      short: v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/)),
+      prepares: v.optional(v.boolean())
+    }),
+    v.object({ kind: v.literal('existing'), path: filledPath, setup: v.optional(v.array(v.string())) })
+  ])
+)
 
 const newSessionRequest = schemaOf<NewSessionRequest>()(
   v.object({
@@ -25,7 +48,20 @@ const newSessionRequest = schemaOf<NewSessionRequest>()(
     effort: v.optional(v.picklist(efforts)),
     permissionMode: v.optional(v.picklist(permissionModes)),
     name,
-    prompt
+    prompt,
+    worktree: v.optional(worktreeRequest)
+  })
+)
+
+const worktreeForm = schemaOf<WorktreeForm>()(
+  v.object({
+    unavailable: v.optional(v.picklist(WORKTREE_UNAVAILABLE)),
+    base: v.optional(v.string()),
+    bases: v.array(v.string()),
+    dirty: v.boolean(),
+    short: v.string(),
+    names: v.optional(v.object({ name: v.string(), branch: v.string(), path: v.string() })),
+    prepares: v.optional(v.boolean())
   })
 )
 
@@ -39,7 +75,15 @@ const choices = schemaOf<NewSessionChoices>()(
 )
 
 const startResult = schemaOf<StartSessionResult>()(
-  v.variant('ok', [v.object({ ok: v.literal(true), sessionId }), v.object({ ok: v.literal(false), failure })])
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), sessionId }),
+    v.object({
+      ok: v.literal(false),
+      failure,
+      worktree: v.optional(v.string()),
+      setup: v.optional(v.array(v.string()))
+    })
+  ])
 )
 
 export const newSession = {
@@ -63,6 +107,17 @@ export const newSession = {
   resetChoices: request('new-session.reset-choices', { in: none, out: nothing }),
   /** Die gemerkte Wahl hat sich geändert, durch einen Start aus dem Dialog oder „Zurücksetzen“. */
   choicesChanged: event('new-session.choices-changed', choices),
+  /**
+   * Was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04):
+   * ob Git taugt, die Basis, ob der Hauptordner Ungespeichertes hat, und Name,
+   * Branch und Ort eines neuen Worktrees für dieses Ticket (Pfad relativ zur
+   * Umgebung), sonst dieses Feature (Ordnername, worktree-management/05).
+   */
+  worktreeForm: request('new-session.worktree-form', {
+    in: v.object({ ticket: v.optional(path), feature: v.optional(featureName) }),
+    out: worktreeForm,
+    reads: true
+  }),
   /** Die wählbaren Startordner der Umgebung. */
   folders: request('new-session.folders', {
     in: none,

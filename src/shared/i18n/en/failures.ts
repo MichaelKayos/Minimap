@@ -49,13 +49,35 @@ export const failures: FailuresMessages = {
     endedInTerminal: (command, exitCode) => `"${command}" exited without a new session (exit code ${exitCode}).`,
     notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
     listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,
-    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`
+    notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`,
+    worktreeFailed: (reason) => `The worktree was not created: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git cannot be used in this folder',
+      exists: 'no free name',
+      exit: 'Git refused',
+      missing: 'Git is missing',
+      timeout: 'timed out',
+      failed: 'Git did not finish',
+      refused: 'name refused'
+    },
+    notAWorktree: 'This worktree does not belong to the open folder.',
+    ignoredUnknown: 'Git did not list the ignored files. Nothing from .worktreeinclude was copied.',
+    copyFailed: (files) => `Not copied: ${files}.`,
+    setupExit: (command, exitCode) => `“${command}” exited with code ${exitCode}.`,
+    setupStopped: (command, reason) => `“${command}”: ${reason}.`,
+    setupReasons: {
+      missing: 'the shell did not start',
+      timeout: 'timed out',
+      cancelled: 'cancelled',
+      failed: 'did not finish'
+    }
   },
   resume: {
     noHistory: 'This session has no history in this folder.',
     folderMissing: (folder) => `The working folder "${folder}" is missing.`,
     inTerminal: 'The session is now running in a terminal.',
     elsewhere: 'The session is now running somewhere else.',
+    worktreeRemoved: "This session's worktree was cleaned up. It can only be read now.",
     newId: 'The session now continues under a new ID.',
     listFailed: (attachId, error) =>
       `The session ${attachId} is running in the background, but Claude Code could not list the sessions (${error}). ` +

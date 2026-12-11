@@ -6,6 +6,7 @@ export const ticket = {
     close: 'Details ausblenden (Esc)',
     openFile: (path: string) => `Ticketdatei öffnen: ${path}`,
     openAsFile: 'Als Datei öffnen',
+    openFileFailed: 'Die Ticketdatei ließ sich nicht öffnen.',
     column: 'Workflow-Spalte',
     fromStage: 'Spalte im Ticket festgelegt (stage)',
     fromStatus: 'Spalte folgt dem Status des Tickets',
@@ -123,6 +124,9 @@ export const ticket = {
     refused: 'Dieses Bild kann Minimap nicht anzeigen.',
     tooLargeToShow: (max: string) => `Das Bild ist größer als ${max} und wird darum nicht angezeigt.`,
     /** Klick aufs Bild in den Details: öffnet es in der Vorschau. */
-    open: (label: string) => `${label} groß in der Vorschau öffnen`
+    open: (label: string) => `${label} groß in der Vorschau öffnen`,
+    /** Dasselbe für ein Bild der Fassung aus einem Worktree (worktree-management/12). */
+    openWithSystem: (label: string) => `${label} mit dem Programm des Systems öffnen`,
+    openFailed: 'Das Bild ließ sich nicht öffnen.'
   }
 }

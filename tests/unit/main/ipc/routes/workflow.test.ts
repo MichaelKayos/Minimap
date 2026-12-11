@@ -1,24 +1,23 @@
+import { join } from 'node:path'
 import type * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutputOf } from '@src/shared/contract/define'
 import { workflow } from '@src/shared/contract/workflow'
 import { defaultConfig } from '@src/shared/workflow/config'
-import type { WorkflowConfigState } from '@src/shared/workflow/model'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
 import { followWorkflow } from '@src/main/workflow/follow'
 import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
+import { readTicketImage, ticketImageToOpen } from '@src/main/workflow/images'
 import { resolveRoot } from '@src/main/workflow/read'
 import { checkReference } from '@src/main/workflow/entries'
 import type { AppData } from '@src/main/ports/app-data'
 import type { Page } from '@src/main/ports/page'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
+import { config, content, contentsOf, saved, sentTo, settle, titles, windowOf, type FakeWindow } from './workflow-fakes'
 
 /** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
 const files = memoryFiles({})
-
-type FakeContents = { name: string; destroyed: boolean; isDestroyed: () => boolean; send: ReturnType<typeof vi.fn> }
-type FakeWindow = { environment: { path: string }; contents: FakeContents }
 
 const state = vi.hoisted(() => ({
   windows: [] as FakeWindow[],
@@ -40,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   deleteTemplate: vi.fn(),
   seedBuiltinTemplates: vi.fn(),
   showWorkflow: vi.fn(),
+  copyOfTicket: vi.fn(),
+  openPath: vi.fn(),
   log: { error: vi.fn(), info: vi.fn() }
 }))
 
@@ -49,8 +50,9 @@ vi.mock('@src/main/workflow/config-store', () => ({
   storedWorkflowEntry: vi.fn(),
   workflowDefaults: vi.fn()
 }))
-vi.mock('@src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
+vi.mock('@src/main/workflow/images', () => ({ readTicketImage: vi.fn(), ticketImageToOpen: vi.fn() }))
 vi.mock('@src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
+vi.mock('@src/main/workflow/worktree-board', () => ({ copyOfTicket: mocks.copyOfTicket }))
 vi.mock('@src/shared/workflow/pending-links', () => ({
   forgetLink: vi.fn(),
   pendingLinks: vi.fn(),
@@ -92,12 +94,6 @@ const board = {
 
 let route: RouteHarness<Page>
 
-function contentsOf(name: string): FakeContents {
-  const contents: FakeContents = { name, destroyed: false, isDestroyed: () => contents.destroyed, send: vi.fn() }
-  return contents
-}
-const windowOf = (path: string, contents: FakeContents): FakeWindow => ({ environment: { path }, contents })
-
 const ost = contentsOf('ost-1')
 const ost2 = contentsOf('ost-2')
 const west = contentsOf('west')
@@ -108,31 +104,6 @@ const call = <E extends Parameters<RouteHarness<Page>['call']>[0]>(
   input: v.InferInput<E['input']>,
   folder = '/ost'
 ): Promise<OutputOf<E>> => route.call(entry, input, { environment: folder } as unknown as Page)
-
-const titles = {
-  inbox: 'Eingang',
-  clarify: 'Klären',
-  ready: 'Bereit',
-  build: 'Bauen',
-  verify: 'Nachprüfen',
-  closed: 'Geschlossen'
-}
-
-/** Ein vollständiger Stand: Was die Route meldet, prüft `publish` im Entwicklungs-Build gegen den Vertrag. */
-const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = {}): WorkflowConfigState => ({
-  config: defaultConfig(titles, 'p', 'f', 'b'),
-  source,
-  ...(source === 'repo' ? { hash: 'h1' } : {}),
-  ...extra
-})
-
-/** Eine Vorlage, wie die Oberfläche sie schickt, und wie die Route sie gespeichert meldet. */
-const content = { name: 'Bauen', description: '', entries: [], defaults: [], prompt: 'p' }
-const saved = { kind: 'saved', template: { id: 'a', origin: 'local', ...content } } as const
-
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
-const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
-  contents.send.mock.calls.filter(([channel]) => channel === entry.channel).map(([, value]) => value)
 
 let following: { dispose(): void }
 
@@ -161,13 +132,66 @@ beforeEach(() => {
       environmentPages: () =>
         state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
     },
-    backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
-    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
+    shell: { openPath: mocks.openPath },
     log: mocks.log
   } as unknown as WorkflowParts
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
   // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
   following = followWorkflow(parts)
+})
+
+describe('Bilder und „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12)', () => {
+  const TICKET = '.scratch/board/issues/12-karte.md'
+
+  it('liest ein Bild aus dem Ordner der geltenden Fassung, sonst aus der Umgebung', async () => {
+    vi.mocked(readTicketImage).mockResolvedValue({ kind: 'missing' })
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    await call(workflow.ticketImage, { ticket: TICKET, src: 'assets/a.png' })
+    expect(mocks.copyOfTicket).toHaveBeenCalledWith(board.state, files, '/ost', TICKET)
+    expect(readTicketImage).toHaveBeenLastCalledWith(files, '/ost.worktrees/board', TICKET, 'assets/a.png')
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    await call(workflow.ticketImage, { ticket: TICKET, src: 'assets/a.png' })
+    expect(readTicketImage).toHaveBeenLastCalledWith(files, '/ost', TICKET, 'assets/a.png')
+  })
+
+  it('öffnet die Datei im Worktree mit dem System; gilt der Hauptordner, öffnet nichts', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'main' })
+    expect(mocks.openPath).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    mocks.openPath.mockResolvedValueOnce(null)
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'opened' })
+    expect(mocks.openPath).toHaveBeenCalledWith(
+      join('/ost.worktrees/board', '.scratch', 'board', 'issues', '12-karte.md')
+    )
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    mocks.openPath.mockResolvedValueOnce('kein Programm')
+    expect(await call(workflow.openTicketFile, { path: TICKET })).toEqual({ kind: 'failed' })
+  })
+
+  it('öffnet ein Bild der Fassung im Worktree mit dem System, aufgelöst im Hauptprozess', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'main' })
+    expect(ticketImageToOpen).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce('/echt/a.png')
+    mocks.openPath.mockResolvedValueOnce(null)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'opened' })
+    expect(mocks.copyOfTicket).toHaveBeenLastCalledWith(board.state, files, '/ost', TICKET)
+    expect(ticketImageToOpen).toHaveBeenCalledWith(files, '/ost.worktrees/board', TICKET, 'assets/a.png')
+    expect(mocks.openPath).toHaveBeenCalledWith('/echt/a.png')
+  })
+
+  it('öffnet nichts, wenn das Bild nicht im Ordner der Fassung liegt, und meldet es', async () => {
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce(undefined)
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: '../../x.png' })).toEqual({ kind: 'failed' })
+    expect(mocks.openPath).not.toHaveBeenCalled()
+    mocks.copyOfTicket.mockResolvedValueOnce('/ost.worktrees/board')
+    vi.mocked(ticketImageToOpen).mockResolvedValueOnce('/echt/a.png')
+    mocks.openPath.mockResolvedValueOnce('kein Programm')
+    expect(await call(workflow.openTicketImage, { ticket: TICKET, src: 'assets/a.png' })).toEqual({ kind: 'failed' })
+  })
 })
 
 describe('workflow.saveConfig („Speichern“ im Einstellungsdialog)', () => {

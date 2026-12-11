@@ -11,6 +11,7 @@ import { type Feature, type SunsetResult, type Ticket } from '../../shared/workf
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
+import { readBoard, ticketCopy } from './worktree-board'
 import { findFeature } from './write-spec'
 import { writeTicket } from './write-ticket'
 
@@ -33,7 +34,15 @@ export async function setFeatureSunset(
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
-  const sunset = { ...write, ...found }
+  // Die Tickets, wie die Karten sie zeigen: mit den Fassungen aus den Worktrees (worktree-management/12).
+  // Ein Worktree, der sich nicht lesen lässt, zählt nicht; das Protokoll hat ihn schon beim Lesen des Boards.
+  const { state, files, environmentPath, config } = write
+  const worktrees = state.worktreesOf?.(environmentPath) ?? []
+  const { tickets } =
+    worktrees.length === 0
+      ? found
+      : await readBoard(state.readWorkflow, files, environmentPath, config.root, worktrees, { error: () => undefined })
+  const sunset = { ...write, ...found, tickets }
 
   const done = input.reason === undefined ? 0 : await sunsetTickets(sunset, input.reason)
   if (typeof done !== 'number') return done
@@ -111,8 +120,10 @@ function wontfix(
 /**
  * Wendet eine Änderung des Einstellens oder Wiederbelebens auf ein Ticket an,
  * über den Helfer für Tickets (`writeTicket` ohne Stand): Ändert es sich
- * gerade, rechnet `update` mit dem neuen Stand noch einmal. `changed` sagt, ob
- * das gespeicherte Ticket die Änderung trägt; sonst war nichts zu tun.
+ * gerade, rechnet `update` mit dem neuen Stand noch einmal. Gilt die Fassung
+ * aus einem Worktree, geht das Schreiben dorthin (`ticketCopy`,
+ * worktree-management/12). `changed` sagt, ob das gespeicherte Ticket die
+ * Änderung trägt; sonst war nichts zu tun.
  */
 async function rewrite(
   write: BoardWrite,
@@ -121,8 +132,11 @@ async function rewrite(
   changed: (ticket: Ticket) => boolean
 ): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
   const entry = ticketTarget(write.config.root, path)
-  if (!entry || typeof (await write.files.kind(write.environmentPath, entry)) === 'object') return { kind: 'skipped' }
-  const result = await writeTicket(write, entry, undefined, change)
+  if (!entry) return { kind: 'skipped' }
+  const { state, files, environmentPath } = write
+  const copy = await ticketCopy(files, environmentPath, entry, state.worktreesOf?.(environmentPath) ?? [])
+  if (typeof (await files.kind(copy ?? environmentPath, entry)) === 'object') return { kind: 'skipped' }
+  const result = await writeTicket(write, entry, undefined, change, copy)
   switch (result.kind) {
     case 'saved':
       return { kind: changed(result.ticket) ? 'saved' : 'skipped' }

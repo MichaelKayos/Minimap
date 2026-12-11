@@ -11,17 +11,10 @@
  */
 import type { Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
-import type { PathPlatform } from '../../shared/path-containment'
+import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
 import type { StopSessionResult } from '../../shared/session'
-import {
-  isChanging,
-  isResuming,
-  nextAccess,
-  noAccess,
-  resumingOwner,
-  type AccessEffect,
-  type AccessEvent
-} from '../../shared/sessions/session-access'
+import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
+import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
 import { outputFlow } from '../../shared/terminal/output-flow'
 import { startFilter } from '../../shared/terminal/terminal-output'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
@@ -64,6 +57,11 @@ interface ResumeRun {
 interface TerminalParts extends PtyParts {
   /** Der Bereich eines Fensters: Was es hält, endet mit ihm (`page/window-scope.ts`). */
   scopeOf: ScopeOf
+  /**
+   * Die Ordner der Worktrees einer Umgebung (worktree-management/08): Ein Start
+   * dort hält das Anhängen in der Umgebung auf und umgekehrt. Ohne Angabe keine.
+   */
+  worktreeRootsOf?(environmentPath: string): readonly string[]
 }
 
 export type Terminals = ReturnType<typeof createTerminals>
@@ -72,7 +70,7 @@ export type Terminals = ReturnType<typeof createTerminals>
 const detachIncomplete = (): Failure => ({ kind: 'busy', message: messages().failures.stop.detachIncomplete })
 
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
-export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
+export function createTerminals({ scopeOf, worktreeRootsOf = () => [], ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
   let state = noAccess
   /** Die PTYs, die der Lebenszyklus kennt, nach ihrer Nummer. */
@@ -190,7 +188,10 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
       attempt,
       sessionId,
       owner: asking.id,
-      ...(steps.environment !== undefined && { environment: steps.environment })
+      ...(steps.environment !== undefined && {
+        environment: steps.environment,
+        folders: worktreeRootsOf(steps.environment)
+      })
     })
     // Nach dem Eintrag: Ist der Bereich schon zu Ende, gilt das sofort auch für dieses Anhängen.
     endWithWindow(asking, scope)
@@ -200,15 +201,34 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
   /**
    * Ein Start einer neuen Session beginnt. Das Ergebnis beendet ihn; mit
    * `session` ist die neue Session dem Fenster reserviert, bis es sie anhängt.
+   * `also`: Ordner, in denen sie arbeiten wird, die die Worktrees der Umgebung
+   * noch nicht nennen, etwa der Ort eines neuen Worktrees (worktree-management/04).
    */
+  /**
+   * Die offenen Starts mit den Ordnern aus `also` (worktree-management/11):
+   * Ein Start in einem vorhandenen Worktree nennt dessen Pfad, ein neuer
+   * Worktree nur den Ordner, in dem er entsteht.
+   */
+  const openStarts = new Map<number, { folders: readonly string[]; platform: PathPlatform }>()
+
   function beginStart(
     owner: Page,
     environment: string,
-    pathPlatform: PathPlatform
+    pathPlatform: PathPlatform,
+    also: readonly string[] = []
   ): (session?: { id: SessionId; attachId: AttachId }) => void {
     const start = ++lastId
-    dispatch({ type: 'start-begin', start, owner: owner.id, environment, platform: pathPlatform })
+    openStarts.set(start, { folders: also, platform: pathPlatform })
+    dispatch({
+      type: 'start-begin',
+      start,
+      owner: owner.id,
+      environment,
+      folders: [...worktreeRootsOf(environment), ...also],
+      platform: pathPlatform
+    })
     return (session) => {
+      openStarts.delete(start)
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
@@ -306,6 +326,12 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
       isAttached(sessionId) || endingOf(state.terminals, sessionId).length > 0,
     /** Das Fenster, in dem die Session offen ist. */
     terminalOwner: (sessionId: SessionId): Page | undefined => attachedRuntime(sessionId)?.owner,
+    /**
+     * Ob gerade eine neue Session in `folder` oder darunter startet, etwa in
+     * einem vorhandenen Worktree (worktree-management/11: Aufräumen wartet darauf).
+     */
+    isStartingIn: (folder: string): boolean =>
+      [...openStarts.values()].some((open) => open.folders.some((one) => cwdMatches(folder, one, open.platform))),
     /** Die Session wird gerade fortgesetzt, oder ihr Fenster hängt sie gleich an. */
     isResuming: (sessionId: SessionId): boolean => isResuming(state, sessionId),
     /** Das Fenster (seine `id`), das die Session fortsetzt und noch nicht angehängt hat. */

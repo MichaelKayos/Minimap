@@ -1,0 +1,106 @@
+{
+  "comment": "`.worktreeinclude` (worktree-management/06): Muster wie in `.gitignore`, kopiert wird nur Ignoriertes, das ein Muster trifft. `ignored` ist aufgezeichnet (git 2.48.1 unter Windows, `ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z`, `\\u0000` als Trenner) mit `.gitignore` „.env, node_modules/, *.log, .claude/, sub/secret.json“; der Rest ist von Hand gebaut.",
+  "ignored": {
+    "output": ".claude/\u0000.env\u0000node_modules/\u0000src/\u0000sub/secret.json\u0000",
+    "expected": [
+      { "path": ".claude", "folder": true },
+      { "path": ".env", "folder": false },
+      { "path": "node_modules", "folder": true },
+      { "path": "src", "folder": true },
+      { "path": "sub/secret.json", "folder": false }
+    ]
+  },
+  "ignoredOutside": {
+    "output": "../ausserhalb\u0000/abs\u0000C:/abs\u0000a/./b\u0000ok.env\u0000",
+    "expected": [{ "path": "ok.env", "folder": false }]
+  },
+  "matches": [
+    { "name": "Name ohne / trifft auf jeder Ebene", "include": ".env", "path": "apps/web/.env", "expected": true },
+    { "name": "Name ohne / trifft genau", "include": ".env", "path": ".env.local", "expected": false },
+    { "name": "Stern im Namen", "include": ".env*", "path": ".env.local", "expected": true },
+    { "name": "Stern geht nicht über /", "include": "config/*.json", "path": "config/a/b.json", "expected": false },
+    { "name": "Muster mit / ist am Wurzelordner verankert", "include": "config/secrets.json", "path": "x/config/secrets.json", "expected": false },
+    { "name": "führender / verankert", "include": "/.env", "path": "a/.env", "expected": false },
+    { "name": "**/ vorn trifft jede Tiefe", "include": "**/secrets.json", "path": "a/b/secrets.json", "expected": true },
+    { "name": "/**/ in der Mitte auch ohne Ordner dazwischen", "include": "a/**/b.txt", "path": "a/b.txt", "expected": true },
+    { "name": "/** am Ende trifft alles darin", "include": "vendor/**", "path": "vendor/x/y.txt", "expected": true },
+    { "name": "Ordner trifft alles darin", "include": "certs/", "path": "certs/dev/key.pem", "expected": true },
+    { "name": "nur-Ordner-Muster trifft keine Datei", "include": "certs/", "path": "certs", "expected": false },
+    { "name": "Ausnahme mit !", "include": ".env*\n!.env.production", "path": ".env.production", "expected": false },
+    { "name": "spätere Zeile gewinnt", "include": "!.env\n.env", "path": ".env", "expected": true },
+    { "name": "Kommentar und Leerzeile", "include": "# .env\n\n", "path": ".env", "expected": false },
+    { "name": "Fragezeichen", "include": "key?.pem", "path": "key1.pem", "expected": true },
+    { "name": "Zeichenklasse", "include": "key[0-9].pem", "path": "keyx.pem", "expected": false },
+    { "name": "verneinte Zeichenklasse", "include": "key[!0-9].pem", "path": "keyx.pem", "expected": true },
+    { "name": "Punkt ist kein Joker", "include": "a.env", "path": "abenv", "expected": false },
+    { "name": "Windows-Zeilenende", "include": ".env\r\n", "path": ".env", "expected": true },
+    { "name": "Leerzeichen am Ende zählen nicht", "include": ".env   ", "path": ".env", "expected": true },
+    { "name": "\\# trifft eine Datei mit # vorn", "include": "\\#notiz", "path": "#notiz", "expected": true }
+  ],
+  "plans": [
+    {
+      "name": "Datei und Ordner, die ein Muster trifft; .env sucht nicht in node_modules",
+      "include": ".env\nnode_modules/\n",
+      "entries": [
+        { "path": ".env", "folder": false },
+        { "path": "node_modules", "folder": true },
+        { "path": "dist", "folder": true }
+      ],
+      "expected": { "files": [".env"], "folders": ["node_modules"], "search": [] }
+    },
+    {
+      "name": "**/ greift in einen ganz ignorierten Ordner, wenn er seinen ersten Namen trägt",
+      "include": "**/.claude/skills/*.md\n**/config.json\n",
+      "entries": [
+        { "path": ".claude", "folder": true },
+        { "path": "node_modules", "folder": true }
+      ],
+      "expected": { "files": [], "folders": [], "search": [".claude"] }
+    },
+    {
+      "name": "der Ordner vorn im Muster greift hinein",
+      "include": "vendor/**/config.json\nsub/a/*.json\n",
+      "entries": [
+        { "path": "vendor", "folder": true },
+        { "path": "sub/a", "folder": true },
+        { "path": "sub/b", "folder": true }
+      ],
+      "expected": { "files": [], "folders": [], "search": ["vendor", "sub/a"] }
+    },
+    {
+      "name": "ohne Muster nichts",
+      "include": "# nur Kommentar\n",
+      "entries": [{ "path": ".env", "folder": false }],
+      "expected": { "files": [], "folders": [], "search": [] }
+    },
+    {
+      "name": "Getracktes ist nie in der Liste: nur, was Git als ignoriert nennt",
+      "include": "*.json\n",
+      "entries": [{ "path": "sub/secret.json", "folder": false }],
+      "expected": { "files": ["sub/secret.json"], "folders": [], "search": [] }
+    }
+  ],
+  "search": [
+    {
+      "name": "im durchsuchten Ordner zählt nur das Muster, das hineingreift",
+      "include": "**/.claude/skills/*.md\n.env\n",
+      "folder": ".claude",
+      "files": [".claude/skills/a.md", ".claude/skills/x/b.md", ".claude/.env"],
+      "expected": [".claude/skills/a.md"]
+    },
+    {
+      "name": "Ausnahme gilt auch dort",
+      "include": "vendor/**/*.json\nvendor/**/*.log\n!vendor/b/c.log\n",
+      "folder": "vendor",
+      "files": ["vendor/a.json", "vendor/b/c.log", "vendor/b/d.log"],
+      "expected": ["vendor/a.json", "vendor/b/d.log"]
+    },
+    {
+      "name": "wie in .gitignore: Ist ein Ordner darüber getroffen, holt ! nichts zurück",
+      "include": "vendor/**\n!vendor/**/*.log\n",
+      "folder": "vendor",
+      "files": ["vendor/b/c.log"],
+      "expected": ["vendor/b/c.log"]
+    }
+  ]
+}

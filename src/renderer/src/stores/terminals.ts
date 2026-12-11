@@ -55,6 +55,8 @@ export interface NewSessionState {
   build: steps.Build
   /** Aus einem Ticket oder Feature gestartet: Erst nach dem Start wird die Session verknüpft. */
   ticket?: SessionLink | undefined
+  /** Die Befehle der Vorbereitung, nach denen der Start fragt (Q34); „Ausführen“ lässt genau sie zu. */
+  setup?: string[] | undefined
 }
 
 /**

@@ -41,9 +41,9 @@ export const useSidebarStore = defineStore('sidebar', () => {
     return []
   })
 
-  /** Der Reiter eines Ordners; `sessions` nur, wenn es gemerkt ist. */
+  /** Der Reiter eines Ordners; ohne gemerkten der Explorer. */
   function tabOf(folder: string): SidebarTab {
-    return tabs.value[folder] === 'sessions' ? 'sessions' : 'explorer'
+    return tabs.value[folder] ?? 'explorer'
   }
 
   /** Merkt den Reiter eines Ordners sofort, auch über einen Neustart. */

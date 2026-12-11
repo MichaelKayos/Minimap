@@ -28,6 +28,29 @@ export const start = {
   steps: {
     label: 'Aufbau der Session',
     // Jeder Schritt in drei Formen: laufend, fertig, gescheitert.
+    worktree: {
+      running: 'Worktree wird angelegt',
+      done: 'Worktree angelegt',
+      failed: 'Worktree konnte nicht angelegt werden'
+    },
+    copying: {
+      running: 'Dateien werden kopiert',
+      done: 'Dateien kopiert',
+      failed: 'Dateien konnten nicht kopiert werden'
+    },
+    setup: {
+      running: 'Worktree wird vorbereitet',
+      done: 'Worktree vorbereitet',
+      failed: 'Worktree konnte nicht vorbereitet werden'
+    },
+    // Vor der ersten Vorbereitung: Die Befehle aus dem Repository warten auf Zustimmung (Q34).
+    setupAsking: 'Befehle der Vorbereitung ausführen?',
+    setupDeclined: 'Ohne Vorbereitung gestartet',
+    runSetup: 'Ausführen',
+    withoutSetup: 'Ohne Vorbereitung starten',
+    output: 'Ausgabe',
+    startAnyway: 'Trotzdem starten',
+    cancel: 'Abbrechen',
     folder: {
       running: 'Startordner wird geprüft',
       done: 'Startordner geprüft',
@@ -54,7 +77,15 @@ export const start = {
       'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
     retry: 'Erneut versuchen',
     // Für Bildschirmleser: der Zustand vor dem Text des Schritts, und der Abschluss.
-    state: { open: 'offen', running: 'läuft', done: 'erledigt', failed: 'gescheitert' },
+    state: {
+      open: 'offen',
+      running: 'läuft',
+      done: 'erledigt',
+      failed: 'gescheitert',
+      skipped: 'gescheitert, übergangen',
+      asking: 'wartet auf dich',
+      declined: 'übergangen'
+    },
     ready: 'Session bereit'
   }
 }

@@ -49,10 +49,10 @@ export function sensitiveIn(targets: readonly string[]): SensitiveFolder[] {
 /** So viele Namen nennt die Rückfrage, danach nur noch die Anzahl. */
 const NAMED_IN_QUESTION = 5
 
-/** Die ersten Einträge und wie viele danach noch kommen. */
-export function listed(paths: readonly string[], limit = NAMED_IN_QUESTION): { shown: string[]; more: number } {
-  const shown = paths.slice(0, limit)
-  return { shown, more: paths.length - shown.length }
+/** Die ersten Einträge und wie viele danach noch kommen; auch für die Rückfragen an Worktrees. */
+export function listed<T>(items: readonly T[], limit = NAMED_IN_QUESTION): { shown: T[]; more: number } {
+  const shown = items.slice(0, limit)
+  return { shown, more: items.length - shown.length }
 }
 
 /**

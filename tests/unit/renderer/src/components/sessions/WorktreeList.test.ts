@@ -1,0 +1,279 @@
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import WorktreeList from '@src/renderer/src/components/sessions/WorktreeList.vue'
+import type { WorktreeState, WorktreeView } from '@src/shared/git/worktrees'
+import type { Session } from '@src/shared/session'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+})
+
+function worktree(
+  name: string,
+  since: number,
+  state: WorktreeState | null,
+  owner?: WorktreeView['owner']
+): WorktreeView {
+  return {
+    path: `/repo.worktrees/${name}`,
+    branch: `minimap/${name}`,
+    base: 'main',
+    owner: owner ?? { kind: 'none' },
+    state,
+    since
+  }
+}
+
+const board = worktree('board-12', 3, { kind: 'ahead', commits: 2 }, { kind: 'ticket', feature: 'board', number: '12' })
+const old = worktree('alt', 1, { kind: 'clean' })
+const done = worktree('fertig', 2, { kind: 'merged' })
+
+const sessions: Session[] = [
+  session({ id: 'm1', title: 'Im Hauptordner', status: 'running' }),
+  session({ id: 'b1', title: 'Beendet', status: 'ended', worktree: board.path }),
+  session({ id: 'b2', title: 'Läuft', status: 'running', worktree: board.path }),
+  session({ id: 'b3', title: 'Wartet', status: 'needs-you', worktree: board.path })
+]
+
+async function list(options: { support?: 'git' | 'none'; worktrees?: WorktreeView[] } = {}) {
+  const { wrapper, api } = mountWithApp(WorktreeList, { attach: true, api: { host: { id: 'win32' } } })
+  mounted = wrapper
+  const store = useWorktreesStore()
+  store.support = options.support ?? 'git'
+  store.worktrees = options.worktrees ?? [old, done, board]
+  useSessionsStore().sessions = sessions
+  api.emit('git.branch', 'main')
+  await flushPromises()
+  return { wrapper, api }
+}
+
+const names = (wrapper: Awaited<ReturnType<typeof list>>['wrapper']) =>
+  wrapper.findAll('.worktree-item .name').map((name) => name.text())
+
+describe('Reiter „Worktrees“ (worktree-management/09)', () => {
+  it('ohne Git „Kein Git“ statt einer leeren Liste', async () => {
+    const { wrapper } = await list({ support: 'none', worktrees: [] })
+    expect(wrapper.text()).toBe('Kein Git')
+    expect(wrapper.find('[data-worktree-item]').exists()).toBe(false)
+  })
+
+  it('ohne Worktrees der Hauptordner und „Keine Worktrees“', async () => {
+    const { wrapper } = await list({ worktrees: [] })
+    expect(wrapper.get('.caption').text()).toBe('0 Worktrees')
+    expect(wrapper.get('.main-row').text()).toContain('Hauptordner')
+    expect(wrapper.text()).toContain('Keine Worktrees')
+  })
+
+  it('die Zahl ohne den Hauptordner; seine Zeile mit Branch und der Zahl seiner Sessions (Q29)', async () => {
+    const { wrapper } = await list()
+    expect(wrapper.get('.caption').text()).toBe('3 Worktrees')
+    const main = wrapper.get('.main-row')
+    expect(main.get('.main-branch').text()).toBe('main')
+    expect(main.get('.count').text()).toBe('1')
+    expect(main.attributes('aria-label')).toBe('Hauptordner, main, 1 Session')
+    expect(main.find('.more').exists()).toBe(false)
+  })
+
+  it('neueste zuerst, zusammengeführte unter „Zusammengeführt (n)“', async () => {
+    const { wrapper } = await list()
+    expect(names(wrapper)).toEqual(['board-12', 'alt', 'fertig'])
+    expect(wrapper.get('.section').text()).toBe('Zusammengeführt (1)')
+  })
+
+  it('je Worktree Zustand · Besitzer und Branch ← Basis', async () => {
+    const { wrapper } = await list()
+    const item = wrapper.get(`[data-path="${board.path}"]`)
+    expect(item.get('.state').text()).toBe('2 Commits voraus')
+    expect(item.get('.owner').text()).toBe('board #12')
+    expect(item.get('.branch-name').text()).toBe('minimap/board-12')
+    expect(item.get('.base').text()).toBe('← main')
+    expect(item.attributes('aria-label')).toBe('board-12, 2 Commits voraus, board #12, minimap/board-12 ← main')
+    expect(wrapper.get(`[data-path="${old.path}"] .owner`).text()).toBe('ohne Besitzer')
+  })
+
+  it('höchstens zwei Sessions, dringendste zuerst, das Statuswort als Tooltip und im Namen (Q32); „+n“ öffnet die Ansicht', async () => {
+    const { wrapper } = await list()
+    const item = wrapper.get(`[data-path="${board.path}"]`)
+    const rows = item.findAll('.session-row')
+    expect(rows.map((row) => row.text())).toEqual(['Wartet', 'Läuft'])
+    expect(rows[0]!.attributes('title')).toBe('braucht dich')
+    expect(rows[0]!.attributes('aria-label')).toBe('Wartet, braucht dich')
+    const more = item.get('.more-sessions')
+    expect(more.text()).toBe('+1')
+    expect(more.attributes('aria-label')).toBe('1 weitere Session')
+    await more.trigger('click')
+    expect(wrapper.emitted('open-worktree')).toEqual([[board.path]])
+  })
+
+  it('ein Klick öffnet die Ansicht, eine Session-Zeile die Session', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('click')
+    await wrapper.get('.main-row').trigger('click')
+    expect(wrapper.emitted('open-worktree')).toEqual([[old.path], [null]])
+    await wrapper.get(`[data-path="${board.path}"] .session-row`).trigger('click')
+    expect(wrapper.emitted('open-session')?.[0]?.[0]).toMatchObject({ id: 'b3' })
+    expect(wrapper.emitted('open-worktree')).toHaveLength(2)
+  })
+
+  it('die offene Ansicht ist markiert und trägt die Tab-Stelle', async () => {
+    const { wrapper } = await list()
+    await useViewStore().navigate({ type: 'worktree', path: old.path })
+    await flushPromises()
+    const item = wrapper.get(`[data-path="${old.path}"]`)
+    expect(item.classes()).toContain('current')
+    expect(item.attributes('aria-current')).toBe('page')
+    expect(wrapper.findAll('[tabindex="0"]').map((one) => one.attributes('data-path'))).toEqual([old.path])
+  })
+})
+
+describe('Tastatur im Reiter „Worktrees“', () => {
+  it('eine Tab-Stelle; ↑/↓, Pos1 und Ende wandern, Enter öffnet', async () => {
+    const { wrapper } = await list()
+    const focusable = wrapper.findAll('[tabindex="0"]')
+    expect(focusable).toHaveLength(1)
+    expect(focusable[0]!.classes()).toContain('main-row')
+    const main = wrapper.get('.main-row').element as HTMLElement
+    main.focus()
+    await wrapper.get('.main-row').trigger('keydown', { key: 'ArrowDown' })
+    expect((document.activeElement as HTMLElement).dataset['path']).toBe(board.path)
+    await wrapper.get(`[data-path="${board.path}"]`).trigger('keydown', { key: 'End' })
+    expect((document.activeElement as HTMLElement).dataset['path']).toBe(done.path)
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('keydown', { key: 'ArrowDown' })
+    expect((document.activeElement as HTMLElement).dataset['path']).toBe(done.path)
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(main)
+    await wrapper.get('.main-row').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('open-worktree')).toEqual([[null]])
+    // Wer zuletzt den Fokus hatte, trägt die Tab-Stelle.
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('focusin')
+    expect(wrapper.findAll('[tabindex="0"]').map((one) => one.attributes('data-path'))).toEqual([old.path])
+  })
+
+  it('Umschalt+F10 öffnet das Menü ⋯; der Hauptordner hat keins', async () => {
+    const { wrapper } = await list()
+    await wrapper.get('.main-row').trigger('keydown', { key: 'F10', shiftKey: true })
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('keydown', { key: 'F10', shiftKey: true })
+    const menu = wrapper.get('[role="menu"]')
+    expect(menu.attributes('aria-label')).toBe('Aktionen für alt')
+    expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+      'Im Explorer öffnen',
+      'Im Terminal öffnen',
+      'Pfad kopieren',
+      'Zusammenführen …',
+      'Aufräumen'
+    ])
+  })
+})
+
+describe('Menü ⋯ eines Worktrees (Q30)', () => {
+  async function menuOf(path: string) {
+    const setup = await list()
+    await setup.wrapper.get(`[data-path="${path}"]`).trigger('contextmenu')
+    const item = (label: string) => setup.wrapper.findAll('[role="menuitem"]').find((one) => one.text() === label)!
+    return { ...setup, item }
+  }
+
+  it('Rechtsklick öffnet dasselbe Menü wie ⋯', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${old.path}"] .more`).trigger('click')
+    const fromButton = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
+    expect(wrapper.emitted('open-worktree')).toBeUndefined()
+    await wrapper.get(`[data-path="${old.path}"]`).trigger('contextmenu')
+    expect(wrapper.findAll('[role="menuitem"]').map((one) => one.text())).toEqual(fromButton)
+  })
+
+  it('„Im Explorer öffnen“ öffnet den Worktree im Dateimanager', async () => {
+    const { api, item } = await menuOf(old.path)
+    api.git.openFolder.mockResolvedValue({ ok: true })
+    await item('Im Explorer öffnen').trigger('click')
+    expect(api.git.openFolder).toHaveBeenCalledWith({ path: old.path })
+  })
+
+  it('„Pfad kopieren“ legt den Pfad in die Zwischenablage', async () => {
+    const { api, item } = await menuOf(old.path)
+    api.clipboard.writeText.mockResolvedValue({ ok: true })
+    await item('Pfad kopieren').trigger('click')
+    expect(api.clipboard.writeText).toHaveBeenCalledWith(old.path)
+  })
+
+  it('„Zusammenführen …“ öffnet die Auswahl der Vorlage für diesen Worktree (worktree-management/10)', async () => {
+    const { item } = await menuOf(old.path)
+    expect(item('Zusammenführen …').attributes('aria-disabled')).toBeUndefined()
+    await item('Zusammenführen …').trigger('click')
+    expect(useWorktreesStore().merging).toBe(old.path)
+  })
+
+  it('Terminal steht da, gesperrt, bis sein Ticket es bringt; Zusammenführen nicht mehr, wenn zusammengeführt', async () => {
+    const { item } = await menuOf(done.path)
+    expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBe('true')
+    expect(item('Zusammenführen …').attributes('aria-disabled')).toBe('true')
+    expect(item('Pfad kopieren').attributes('aria-disabled')).toBeUndefined()
+  })
+
+  it('fehlt der Ordner: „Eintrag entfernen …“ statt „Aufräumen“, Öffnen gesperrt', async () => {
+    const gone = worktree('weg', 4, { kind: 'missing' })
+    const { wrapper } = await list({ worktrees: [gone] })
+    expect(wrapper.get(`[data-path="${gone.path}"] .state`).text()).toBe('fehlt')
+    await wrapper.get(`[data-path="${gone.path}"]`).trigger('contextmenu')
+    const items = wrapper.findAll('[role="menuitem"]')
+    expect(items.map((one) => one.text())).toContain('Eintrag entfernen …')
+    expect(items.map((one) => one.text())).not.toContain('Aufräumen')
+    expect(items.find((one) => one.text() === 'Im Explorer öffnen')?.attributes('aria-disabled')).toBe('true')
+  })
+
+  it('fehlt der Ordner eines fremd gesperrten Eintrags: kein „Eintrag entfernen …“, den die Rückfrage nicht entfernt', async () => {
+    const held: WorktreeView = { ...worktree('fremd', 4, { kind: 'missing' }), lockedByOther: true }
+    const { wrapper } = await list({ worktrees: [held] })
+    await wrapper.get(`[data-path="${held.path}"]`).trigger('contextmenu')
+    const items = wrapper.findAll('[role="menuitem"]').map((one) => one.text())
+    expect(items).toContain('Pfad kopieren')
+    expect(items).not.toContain('Eintrag entfernen …')
+  })
+})
+
+describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
+  it('der Knopf „Aufräumen“ steht nur am zusammengeführten ohne laufende Session; er öffnet die Rückfrage', async () => {
+    const { wrapper } = await list()
+    expect(wrapper.findAll('.offer button').length).toBe(1)
+    const offer = wrapper.get(`[data-path="${done.path}"] .offer button`)
+    expect(offer.text()).toBe('Aufräumen')
+    await offer.trigger('click')
+    expect(useWorktreesStore().cleaning).toBe(done.path)
+    expect(wrapper.emitted('open-worktree')).toBeUndefined()
+  })
+
+  it('im Menü ⋯ dasselbe; läuft eine Session darin, gesperrt und ohne Knopf', async () => {
+    const { wrapper } = await list()
+    await wrapper.get(`[data-path="${done.path}"]`).trigger('contextmenu')
+    const cleanUp = () => wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Aufräumen')!
+    expect(cleanUp().attributes('aria-disabled')).toBeUndefined()
+    useSessionsStore().sessions = [...sessions, session({ id: 'f1', status: 'running', worktree: done.path })]
+    await flushPromises()
+    expect(cleanUp().attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find(`[data-path="${done.path}"] .offer`).exists()).toBe(false)
+  })
+
+  it('bei „fehlt“ öffnet „Eintrag entfernen …“ die Rückfrage für alle verwaisten Einträge', async () => {
+    const gone = worktree('weg', 4, { kind: 'missing' })
+    const { wrapper } = await list({ worktrees: [gone] })
+    await wrapper.get(`[data-path="${gone.path}"]`).trigger('contextmenu')
+    const entry = wrapper.findAll('[role="menuitem"]').find((one) => one.text() === 'Eintrag entfernen …')!
+    expect(entry.attributes('aria-disabled')).toBeUndefined()
+    await entry.trigger('click')
+    expect(useWorktreesStore().removingEntries).toBe(true)
+  })
+
+  it('keine Sammelaktion: kein „Alle aufräumen“ (Q31)', async () => {
+    const { wrapper } = await list({ worktrees: [done, worktree('auch-fertig', 5, { kind: 'merged' })] })
+    expect(wrapper.text()).not.toMatch(/Alle aufräumen/)
+    expect(wrapper.findAll('.offer button').length).toBe(2)
+  })
+})

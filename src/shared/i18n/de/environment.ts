@@ -123,6 +123,23 @@ export const environment = {
     stop: 'Beenden',
     closePane: 'Feld schließen'
   },
+  /** Der Worktree einer Session auf Kachel und Kopfzeile (worktree-management/08), der Zustand als Wort (Q11). */
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'sauber',
+      dirty: 'ungespeicherte Änderungen',
+      ahead: (count: number) => (count === 1 ? '1 Commit voraus' : `${count} Commits voraus`),
+      merged: 'zusammengeführt',
+      missing: 'fehlt'
+    },
+    /** Ort einer Session, deren Worktree aufgeräumt oder entfernt ist (worktree-management/11, Q18). */
+    removed: 'Worktree entfernt',
+    /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
+    view: {
+      ended: (count: number) => `${count} beendet`
+    }
+  },
   tile: {
     open: 'Session öffnen',
     openNamed: (title: string) => `Session öffnen: ${title}`,

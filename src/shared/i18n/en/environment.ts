@@ -105,6 +105,20 @@ export const environment: EnvironmentMessages = {
     stop: 'End',
     closePane: 'Close pane'
   },
+  worktree: {
+    label: 'Worktree',
+    states: {
+      clean: 'clean',
+      dirty: 'uncommitted changes',
+      ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
+      merged: 'merged',
+      missing: 'missing'
+    },
+    removed: 'Worktree removed',
+    view: {
+      ended: (count) => `${count} ended`
+    }
+  },
   tile: {
     open: 'Open session',
     openNamed: (title) => `Open session: ${title}`,

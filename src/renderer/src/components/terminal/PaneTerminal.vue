@@ -34,7 +34,15 @@ defineProps<{
   takesKeys?: boolean
   startRequestId?: number | undefined
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; key: [event: KeyboardEvent]; ready: [size: TerminalSize] }>()
+const emit = defineEmits<{
+  retry: []
+  confirm: []
+  anyway: []
+  run: []
+  cancel: []
+  key: [event: KeyboardEvent]
+  ready: [size: TerminalSize]
+}>()
 
 const stage = useTemplateRef<HTMLElement>('stage')
 
@@ -62,6 +70,9 @@ defineExpose({ stage })
           :takes-keys="takesKeys"
           @retry="emit('retry')"
           @confirm="emit('confirm')"
+          @anyway="emit('anyway')"
+          @run="emit('run')"
+          @cancel="emit('cancel')"
           @key="(event) => emit('key', event)"
         />
       </Transition>

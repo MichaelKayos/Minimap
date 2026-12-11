@@ -16,7 +16,10 @@ const OLD_FORMS = [
   'FeatureEditResult',
   'FileHitResult',
   'FileSaveResult',
+  // Aus worktree-management, älter als diese Liste (Merge von PR 20): `{ reason }` ohne `Refused` und `{ ok: false } & Schritt`.
+  'NewWorktreeResult',
   'ParseResult',
+  'PrepareResult',
   'ReadResult',
   'RenderResult',
   'ResumeSessionResult',

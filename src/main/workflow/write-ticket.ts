@@ -24,9 +24,11 @@ import {
 import { relativePath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
+import { gitFolder } from '../../shared/git/worktrees'
 import { checkRoot } from './read'
 import { queueKey, type BoardWrite } from './board'
 import { checkReference, namesIn, readEntry, writeOutcome } from './entries'
+import { readBoard, ticketCopy } from './worktree-board'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
@@ -54,14 +56,28 @@ async function gatherFacts(
   const facts: ChangeFacts = {}
   if (needed.reference !== undefined)
     facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
-  if (needed.board) facts.boardTickets = (await state.readWorkflow(files, environmentPath, config.root)).tickets
+  // Das Board, wie es die Karten zeigt: mit den Fassungen aus den Worktrees (worktree-management/12). Ein
+  // Worktree, der sich nicht lesen lässt, zählt hier nicht; das Protokoll hat ihn schon beim Lesen des Boards.
+  if (needed.board)
+    facts.boardTickets = (
+      await readBoard(
+        state.readWorkflow,
+        files,
+        environmentPath,
+        config.root,
+        state.worktreesOf?.(environmentPath) ?? [],
+        { error: () => undefined }
+      )
+    ).tickets
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
 }
 
 /**
  * Wendet `change` auf das Ticket an, wenn die Datei noch den Stand `hash` hat.
- * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt.
+ * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt. Gilt
+ * die Fassung aus einem Worktree, geht das Schreiben in dessen Datei
+ * (`ticketCopy`, worktree-management/12).
  */
 export async function updateTicket(
   write: BoardWrite,
@@ -71,7 +87,9 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const entry = ticketTarget(write.config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return writeTicket(write, entry, hash, change)
+  const { state, files, environmentPath } = write
+  const copy = await ticketCopy(files, environmentPath, entry, state.worktreesOf?.(environmentPath) ?? [])
+  return writeTicket(write, entry, hash, change, copy)
 }
 
 type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
@@ -81,18 +99,24 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  * (relativ zur Umgebung, `ticketEntry`) mit `applyTicketChange`, in einem
  * Aufruf von `update`. `hash`: die Version, gegen die es schreibt; ohne gilt
  * der jeweils gelesene Stand, und ändert sich die Datei dazwischen, rechnet es
- * mit dem neuen noch einmal (Einstellen und Wiederbeleben).
+ * mit dem neuen noch einmal (Einstellen und Wiederbeleben). `copy`: der
+ * Worktree, in dessen Datei es schreibt; die Fakten (Verweise, Board,
+ * Einstellen) gelten weiter für die Umgebung. Das Ticket danach trägt ihn.
  */
 export async function writeTicket(
   write: BoardWrite,
   path: EntryPath,
   hash: string | undefined,
-  change: Change
+  change: Change,
+  copy?: AbsolutePath
 ): Promise<TicketWriteResult> {
   const { files, environmentPath, config, language } = write
   let refused: TicketRefusal | undefined
+  const base = copy ?? environmentPath
+  const marked = (ticket: Ticket | undefined): Ticket | undefined =>
+    ticket && copy !== undefined ? { ...ticket, worktree: copy } : ticket
   const result = await files.update(
-    environmentPath,
+    base,
     path,
     async (text, version) => {
       const ticket = readTicket(path, text, version)
@@ -111,11 +135,11 @@ export async function writeTicket(
   const outcome = writeOutcome(result, path)
   switch (outcome.kind) {
     case 'saved':
-      return { kind: 'saved', ticket: readTicket(path, outcome.text, outcome.version)! }
+      return { kind: 'saved', ticket: marked(readTicket(path, outcome.text, outcome.version))! }
     case 'changed':
     case 'exists': {
-      const current = await readEntry(files, environmentPath, path)
-      return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
+      const current = await readEntry(files, base, path)
+      return { kind: 'changed', ticket: marked(current && readTicket(path, current.text, current.version)) }
     }
     case 'refused':
       return { kind: 'refused', reason: 'outside' }
@@ -132,7 +156,8 @@ export async function writeTicket(
  *
  * Bilder eines Bugs kommen vor dem Ticket nach `issues/assets/NN-<slug>-<i>.<ext>`
  * und als Markdown-Bild unter „Was passiert“. Eine Nummer, zu der es dort
- * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
+ * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird;
+ * ebenso keine, die es in einem aktiven Worktree schon gibt (worktree-management/12).
  */
 export async function createTicket(write: BoardWrite, input: NewTicket): Promise<CreateResult> {
   const { state, files, environmentPath, config, language } = write
@@ -150,8 +175,9 @@ export async function createTicket(write: BoardWrite, input: NewTicket): Promise
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
+  const worktrees = (state.worktreesOf?.(environmentPath) ?? []).map(({ path }) => gitFolder(path))
   return state.serially(queueKey(environmentPath, issues), () =>
-    writeNewTicket(files, environmentPath, input, issues, created, language)
+    writeNewTicket(files, { environmentPath, worktrees }, input, issues, created, language)
   )
 }
 
@@ -171,17 +197,43 @@ async function prepareAssets(
     : fileProblem('not-a-file', assets)
 }
 
-/** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
+/** Wo ein neues Ticket landet (die Umgebung) und wo seine Nummer sonst noch vergeben sein kann (die aktiven Worktrees). */
+interface NewTicketPlace {
+  environmentPath: AbsolutePath
+  worktrees: readonly AbsolutePath[]
+}
+
+/** Die Namen in einem Ordner der aktiven Worktrees; einer, der sich nicht lesen lässt, nennt keine. */
+async function worktreeNames(
+  files: EnvironmentFiles,
+  worktrees: readonly AbsolutePath[],
+  folder: EntryPath
+): Promise<string[]> {
+  const listed = await Promise.all(worktrees.map((worktree) => namesIn(files, worktree, folder)))
+  return listed.flatMap((names) => (Array.isArray(names) ? names : []))
+}
+
+/**
+ * Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`, im
+ * Hauptordner und dazu in jedem aktiven Worktree (worktree-management/12):
+ * Eine Nummer, die ein Agent dort schon vergab, nimmt die App nicht noch einmal.
+ */
 async function namesFor(
   files: EnvironmentFiles,
-  environmentPath: AbsolutePath,
+  { environmentPath, worktrees }: NewTicketPlace,
   issues: EntryPath,
   assets: EntryPath | undefined
 ): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(files, environmentPath, issues)
   if (!Array.isArray(names)) return names
   const more = assets ? await namesIn(files, environmentPath, assets) : []
-  return Array.isArray(more) ? { issues: names, assets: more } : more
+  if (!Array.isArray(more)) return more
+  if (worktrees.length === 0) return { issues: names, assets: more }
+  const [copies, copiedAssets] = await Promise.all([
+    worktreeNames(files, worktrees, issues),
+    assets ? worktreeNames(files, worktrees, assets) : []
+  ])
+  return { issues: [...names, ...copies], assets: [...more, ...copiedAssets] }
 }
 
 /**
@@ -212,19 +264,20 @@ async function writeTicketFiles(
 /** `issues`: der Ordner des Features, relativ zur Umgebung. */
 async function writeNewTicket(
   files: EnvironmentFiles,
-  environmentPath: AbsolutePath,
+  place: NewTicketPlace,
   input: NewTicket,
   issues: EntryPath,
   created: string[],
   language: Language
 ): Promise<CreateResult> {
+  const { environmentPath } = place
   const slug = folderSlug(input.title) || 'ticket'
   const assets = assetsFolder(issues, input)
   const failed = (problem: FileProblem): CreateResult => ({ kind: 'failed', ...problem, created })
   const assetsProblem = assets && (await prepareAssets(files, environmentPath, assets, created))
   if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
-    const names = await namesFor(files, environmentPath, issues, assets)
+    const names = await namesFor(files, place, issues, assets)
     if (!('issues' in names)) return failed(fileProblem(names.reason, issues))
     const ticket = newTicketFiles(input, slug, issues, assets, names, language)
     if (ticket === undefined) return { kind: 'invalid', reason: 'name' }

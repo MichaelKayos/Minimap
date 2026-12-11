@@ -7,12 +7,12 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardColumnSelect from './BoardColumnSelect.vue'
 import BoardDescription from './BoardDescription.vue'
-import BoardHint from './BoardHint.vue'
+import BoardHints from './BoardHints.vue'
 import BoardStageDot from './BoardStageDot.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, type BoardColumn, type Hint } from '../../workflow/board-view'
+import { canWorkOn, hintsOf, type BoardColumn } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 defineProps<{ rows: { ticket: Ticket; column: BoardColumn }[] }>()
@@ -27,7 +27,8 @@ const rowClass = (ticket: Ticket, column: BoardColumn): Record<string, boolean> 
   done: isClosed(ticket) || isArchived(ticket),
   'needs-you': boardSessions.sessionState(ticket) === 'needs-you'
 })
-const hints = (ticket: Ticket): Hint[] => hintsOf(ticket, t.value.workflow.board)
+/** Hat die Zeile Hinweise, auch „im Worktree“? Sonst steht kein leerer Rahmen da. */
+const hasHints = (ticket: Ticket): boolean => !!ticket.worktree || hintsOf(ticket, t.value.workflow.board).length > 0
 /** Verschieben nur, wo sich am Ticket arbeiten lässt, und nie aus dem Archiv. */
 const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(ticket, board.feature) && !column.archive
 </script>
@@ -50,9 +51,7 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
           <BoardTicketType v-if="ticket.type === 'bug'" mark :type="ticket.type" />
           <BoardTicketTitle :ticket="ticket" @keydown="emit('keyMove', $event, ticket)" />
           <BoardDescription v-if="ticket.description" :text="ticket.description" />
-          <span v-if="hints(ticket).length" class="row-hints">
-            <BoardHint v-for="hint in hints(ticket)" :key="hint.key" :hint="hint" />
-          </span>
+          <span v-if="hasHints(ticket)" class="row-hints"><BoardHints :ticket="ticket" /></span>
         </td>
         <td class="type">
           <BoardTicketType :type="ticket.type" />

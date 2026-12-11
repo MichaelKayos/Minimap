@@ -19,6 +19,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
 import { archiveNeedsConfirmation } from '../../workflow/ticket-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
+import WorktreeSwitch from '../sessions/WorktreeSwitch.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()
 const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
@@ -111,25 +112,28 @@ function archive(): void {
       >
         <AppIcon name="terminal" class="small" /> {{ t.workflow.ticketDetails.openSession }}
       </button>
-      <TemplateSplitButton
-        v-else-if="start"
-        :entry="entry"
-        :subject="() => workflowTemplates.ticketSubject(ticket)"
-        arrow-class="button primary"
-        :disabled="startDisabled"
-        :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
-        @start="(choice) => workflow.startSession(ticket.path, choice)"
-      >
-        <button
-          type="button"
-          class="button primary main"
+      <div v-else-if="start" class="start-group">
+        <!-- Neben dem Start, nicht auf der Karte (worktree-management/05, Q26); bricht es um, dann beide zusammen. -->
+        <WorktreeSwitch :subject="{ ticket: ticket.path, feature: ticket.feature }" :disabled="startDisabled" />
+        <TemplateSplitButton
+          :entry="entry"
+          :subject="() => workflowTemplates.ticketSubject(ticket)"
+          arrow-class="button primary"
           :disabled="startDisabled"
-          :title="startTitle"
-          @click="(event: MouseEvent) => primary(event.altKey)"
+          :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
+          @start="(choice) => workflow.startSession(ticket.path, choice)"
         >
-          <AppIcon name="play" class="small" /> {{ start.template.name }}
-        </button>
-      </TemplateSplitButton>
+          <button
+            type="button"
+            class="button primary main"
+            :disabled="startDisabled"
+            :title="startTitle"
+            @click="(event: MouseEvent) => primary(event.altKey)"
+          >
+            <AppIcon name="play" class="small" /> {{ start.template.name }}
+          </button>
+        </TemplateSplitButton>
+      </div>
     </div>
   </footer>
 </template>
@@ -148,6 +152,13 @@ footer {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Schalter und Start bleiben beieinander, auch wenn die Zeile umbricht. */
+.start-group {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
 }
 
 /* Seltener und folgenreicher als Schließen und Starten: abgesetzt links, leise. */

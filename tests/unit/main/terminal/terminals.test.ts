@@ -670,6 +670,104 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
   })
 })
 
+describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)', () => {
+  /** Eigene Terminals mit den Worktrees von `/repo`, wie der Zusammenbau sie reicht. */
+  const withWorktrees = createTerminals({
+    platform,
+    pty: fakePtyPort().port,
+    log,
+    scopeOf: scopes.scopeOf,
+    worktreeRootsOf: (environment) => (environment === '/repo' ? ['/repo.worktrees/x'] : [])
+  })
+
+  /** Hängt an und meldet, ob schon nachgeschlagen wurde (also kein Start mehr aufhält). */
+  function attachFrom(environment: string, owner: Page) {
+    const looked = { up: false }
+    void withWorktrees.attachSession(sid('s'), { cols: 80, rows: 24 }, owner, {
+      environment,
+      lookUp: async () => {
+        looked.up = true
+        return undefined
+      },
+      check: async () => false
+    })
+    return looked
+  }
+
+  it('ein Start im Worktree eines anderen Fensters hält das Anhängen im Hauptordner auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/repo.worktrees/x', 'posix')
+    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+
+  it('und umgekehrt: ein Start im Hauptordner hält das Anhängen im Worktree auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/repo', 'posix')
+    const looked = attachFrom('/repo.worktrees/x', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+
+  it('ein Start in einer fremden Umgebung hält nicht auf', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = withWorktrees.beginStart(starter, '/anderswo', 'posix')
+    const looked = attachFrom('/repo', { id: pageId(), isDestroyed: () => false } as unknown as Page)
+    await settle()
+    expect(looked.up).toBe(true)
+    done()
+  })
+})
+
+describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
+  const plain = createTerminals({ platform, pty: fakePtyPort().port, log, scopeOf: scopes.scopeOf })
+
+  it('nennt offene Starts je Ordner: der vorhandene Worktree ja, der Ort eines neuen nur für sich (worktree-management/11)', () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const existing = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees/a'])
+    const fresh = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees'])
+    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(true)
+    expect(plain.isStartingIn('/repo.worktrees/b')).toBe(false)
+    expect(plain.isStartingIn('/repo')).toBe(false)
+    existing()
+    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(false)
+    expect(plain.isStartingIn('/repo.worktrees')).toBe(true)
+    fresh()
+    expect(plain.isStartingIn('/repo.worktrees')).toBe(false)
+  })
+
+  it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const done = plain.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
+    const looked = { up: false }
+    void plain.attachSession(
+      sid('s'),
+      { cols: 80, rows: 24 },
+      { id: pageId(), isDestroyed: () => false } as unknown as Page,
+      {
+        environment: '/repo.worktrees/session-7f3a',
+        lookUp: async () => {
+          looked.up = true
+          return undefined
+        },
+        check: async () => false
+      }
+    )
+    await settle()
+    expect(looked.up).toBe(false)
+    done()
+    await settle()
+    expect(looked.up).toBe(true)
+  })
+})
+
 describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
   const command = { file: '/bin/zsh', args: ['-l'], env: { TERM: 'xterm-256color', LANG: undefined }, name: 'zsh' }
   const size = { cols: 80, rows: 24 }

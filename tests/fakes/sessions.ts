@@ -8,9 +8,17 @@ import { fakeAppData, fakeClaudeData, fakeDesktopArchive, fakeTranscriptIndex } 
 
 export type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
 
+/** Die Worktrees der Umgebung (worktree-management/08, 11); ohne Angabe keine, wie ohne Git. */
+interface FakeWorktrees {
+  roots?: string[]
+  removed?: string[]
+  sessionCwdsChanged?: (path: string) => void
+}
+
 export function sessionsWithFakes(
   environmentPages: () => EnvironmentPage[] = () => [],
-  listSessions: () => Promise<LocatedSession[]> = async () => []
+  listSessions: () => Promise<LocatedSession[]> = async () => [],
+  { roots = [], removed = [], sessionCwdsChanged }: FakeWorktrees = {}
 ) {
   const transcripts = fakeTranscriptIndex()
   const archive = fakeDesktopArchive()
@@ -34,6 +42,9 @@ export function sessionsWithFakes(
     sessionCleared: vi.fn(),
     isStopping: () => false,
     recentEnvironments: () => [],
+    worktreeRootsOf: () => roots,
+    removedWorktreesOf: () => removed,
+    ...(sessionCwdsChanged && { sessionCwdsChanged }),
     log: { error: vi.fn(), info: vi.fn() }
   })
   return {

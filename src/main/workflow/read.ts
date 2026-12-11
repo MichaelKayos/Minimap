@@ -33,13 +33,20 @@ interface Memo {
 
 const newMemo = (): Memo => ({ tickets: new Map(), specs: new Map() })
 
-/** So viele Basisordner (je Umgebung und Wurzel) halten ihren Stand; der am längsten nicht gelesene fällt heraus. */
-const MAX_REMEMBERED = 8
+/**
+ * So viele Basisordner (je Umgebung oder Worktree und Wurzel) halten ihren Stand; der am längsten nicht
+ * gelesene fällt heraus. Ein Fenster liest den Hauptordner und jeden aktiven Worktree (worktree-management/12).
+ */
+const MAX_REMEMBERED = 32
 
-/** Der Stand der letzten Lesung und der, der bei dieser entsteht. */
+/**
+ * Der Stand der letzten Lesung und der, der bei dieser entsteht. `worktree`: Der Basisordner liegt in
+ * diesem Worktree; seine Tickets tragen ihn (worktree-management/12), auch im Gedächtnis.
+ */
 interface Remembering {
   before: Memo
   after: Memo
+  worktree: string | undefined
 }
 
 /** Der Text eines Eintrags und seine Version, wenn er eine normale Datei aus UTF-8 bis `MAX_TICKET_BYTES` ist. */
@@ -180,7 +187,7 @@ async function readTickets(
   folder: EntryPath,
   issueEntries: Entries | undefined,
   snapshot: WorkflowSnapshot,
-  { before, after }: Remembering
+  { before, after, worktree }: Remembering
 ): Promise<void> {
   const issueFiles = (issueEntries?.files ?? [])
     .filter((name) => ISSUE_FILE.test(name))
@@ -202,8 +209,9 @@ async function readTickets(
             return known.ticket
           }
           const read = await readEntryText(files, environmentPath, path)
-          const ticket = read && readTicket(path, read.text, read.version)
-          if (!ticket) return path
+          const parsed = read && readTicket(path, read.text, read.version)
+          if (!parsed) return path
+          const ticket = worktree === undefined ? parsed : { ...parsed, worktree }
           if (stamp !== undefined) after.tickets.set(path, { stamp, ticket })
           return ticket
         })
@@ -216,11 +224,15 @@ async function readTickets(
   }
 }
 
-/** Liest alle Features unter `root` mit ihren Tickets (`createWorkflowReader`). */
+/**
+ * Liest alle Features unter `root` mit ihren Tickets (`createWorkflowReader`). Mit `worktree` ist
+ * `environmentPath` der Ordner eines Worktrees, und jedes Ticket trägt ihn (worktree-management/12).
+ */
 export type ReadWorkflow = (
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
-  root: string
+  root: string,
+  options?: { worktree?: boolean }
 ) => Promise<WorkflowSnapshot>
 
 /**
@@ -229,14 +241,15 @@ export type ReadWorkflow = (
  */
 export function createWorkflowReader(): ReadWorkflow {
   const remembered = new Map<string, Memo>()
-  return async function readWorkflow(files, environmentPath, root) {
+  return async function readWorkflow(files, environmentPath, root, options = {}) {
     const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
     const checked = await checkRoot(files, environmentPath, root)
     if ('problem' in checked) return { ...snapshot, problem: checked.problem }
     const entries = await entriesOf(files, environmentPath, checked.root)
     if (!entries) return { ...snapshot, problem: 'unreadable' }
-    const key = `${environmentPath}\0${checked.root}`
-    const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo() }
+    const worktree = options.worktree ? environmentPath : undefined
+    const key = `${environmentPath}\0${checked.root}${worktree === undefined ? '' : '\0worktree'}`
+    const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo(), worktree }
     for (const id of entries.folders.slice(0, MAX_FEATURES)) {
       await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
     }

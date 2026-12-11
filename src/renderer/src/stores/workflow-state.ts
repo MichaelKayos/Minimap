@@ -39,6 +39,8 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   const config = shallowRef<WorkflowConfig>()
   /** Woher `config` kommt: `.minimap/workflow.json` im Ordner (`repo`) oder diesem Rechner (`local`), workflow-board/41. */
   const configSource = ref<ConfigSource>('local')
+  /** Die Voreinstellung des Ordners: neue Sessions in einem neuen Worktree (worktree-management/05). */
+  const worktreeDefault = computed(() => config.value?.worktreeDefault ?? false)
   /** Bei `repo`: der gelesene Stand der Datei, für Speichern ohne Überschreiben. */
   const configHash = ref<string>()
   /** Es gibt `.minimap/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
@@ -146,6 +148,7 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     snapshot,
     config,
     configSource,
+    worktreeDefault,
     configHash,
     configProblem,
     useConfigState,

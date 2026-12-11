@@ -158,6 +158,8 @@ export const board: Pick<
     hintReferences: (count) => (count === 1 ? '1 file reference' : `${count} file references`),
     hintCriteria: (checked, all) => `${checked} of ${all} acceptance criteria checked`,
     hintSessions: (count) => (count === 1 ? '1 linked session' : `${count} linked sessions`),
+    inWorktree: 'in worktree',
+    inWorktreeLabel: (name) => `in worktree ${name}`,
     noMatch: 'No ticket matches the search and filter.',
     dropHere: 'Drop here',
     shown: (shown, all) => `${shown} of ${tickets(all)}`,

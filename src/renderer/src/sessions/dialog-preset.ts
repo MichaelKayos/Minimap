@@ -38,4 +38,19 @@ export interface DialogPreset {
    * im Board (sessions/54).
    */
   link?: SessionLink | undefined
+  /** Das Feature (Ordnername), an dem die Session startet: Besitzer eines neuen Worktrees (worktree-management/05). */
+  feature?: string | undefined
+  /** Der vorhandene Worktree, in dem die Session startet: aus seiner Ansicht (worktree-management/09, Q28). */
+  worktree?: string | undefined
+}
+
+/** Woran die Session im Dialog hängt, für den Schalter „Worktree“ (worktree-management/05). */
+export function presetSubject(preset: DialogPreset | undefined): { ticket?: string; feature?: string } {
+  const ticket = preset?.ticket?.path
+  const linked = preset?.link && isFeatureLink(preset.link) ? preset.link.feature : undefined
+  const feature = preset?.feature ?? linked
+  return {
+    ...(ticket !== undefined && { ticket }),
+    ...(feature !== undefined && { feature })
+  }
 }

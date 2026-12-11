@@ -72,6 +72,13 @@ const entryTitle = computed(() =>
   node.value.kind === 'session' || node.value.kind === 'shell' ? node.value.title : undefined
 )
 
+/** Leise hinter dem Titel einer Session oder Shell: „im Feld“ oder „Worktree entfernt“ (Q18), oder beides. */
+const sessionSuffix = computed(() => {
+  const shown = node.value
+  const removed = shown.kind === 'session' && shown.session.worktreeRemoved ? t.value.environment.worktree.removed : ''
+  return [props.inField ? t.value.sidebar.inField : '', removed].filter(Boolean).join(' · ')
+})
+
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
 function headingTitle(node: TreeNode<Session>): string | undefined {
   if (node.kind === 'ticket') {
@@ -114,7 +121,7 @@ function ticketClicked(event: MouseEvent): void {
     <span class="title" :title="headingTitle(node)">
       <template v-if="entryTitle !== undefined">
         <MarkedText :text="entryTitle" :query="query" />
-        <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
+        <span v-if="sessionSuffix" class="in-field-label"> · {{ sessionSuffix }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>

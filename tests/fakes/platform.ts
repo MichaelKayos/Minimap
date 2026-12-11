@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
@@ -13,6 +13,88 @@ const SLOW_START_PROMPT = 'langsamer Start'
 const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 /** Wie in tests/e2e/fake: Ihr `claude --bg --resume` gelingt. */
 const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
+
+/** Aufzeichnungen für `git`, die ein Fall ins Testprofil legt; ohne die Datei fehlt `git`. */
+const GIT_ANSWERS = 'git-antworten.json'
+
+/**
+ * Eine Antwort von `git` auf genau diese Argumente (`*` passt auf ein beliebiges),
+ * mit `cwd` nur in diesem Ordner. `addsWorktree` für `worktree add`
+ * (worktree-management/04): legt den Ordner an und nennt den Worktree danach in
+ * der Antwort auf `worktree list --porcelain`, wie Git es täte. `removesWorktree`
+ * für `worktree remove` (worktree-management/11): löscht den Ordner und nimmt
+ * den Eintrag aus der Liste.
+ */
+interface RecordedGit {
+  args: string[]
+  cwd?: string
+  stdout: string
+  exitCode?: number
+  addsWorktree?: boolean
+  removesWorktree?: boolean
+}
+
+const LIST_WORKTREES = JSON.stringify(['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'])
+
+const argsMatch = (recorded: readonly string[], args: readonly string[]): boolean =>
+  recorded.length === args.length && recorded.every((arg, index) => arg === '*' || arg === args[index])
+
+/** Eingecheckte Dateien, die ein neuer Worktree wie beim Auschecken mitbekommt (worktree-management/06). */
+const CHECKED_IN = ['.minimap/worktree.json']
+
+async function copyCheckedIn(repo: string, worktree: string): Promise<void> {
+  for (const file of CHECKED_IN) {
+    const text = await readFile(join(repo, file), 'utf8').catch(() => undefined)
+    if (text === undefined) continue
+    await mkdir(join(worktree, file, '..'), { recursive: true })
+    await writeFile(join(worktree, file), text)
+  }
+}
+
+/**
+ * Was `git worktree add … -b <branch> -- <pfad> <basis>` angelegt hätte: Ordner
+ * und Eintrag in der Liste, dazu die Dateien aus `CHECKED_IN`, die im Hauptordner liegen.
+ */
+async function addWorktree(args: readonly string[], answers: RecordedGit[], repo: string | undefined): Promise<void> {
+  const branch = args[args.indexOf('-b') + 1]
+  const path = args[args.indexOf('--') + 1]
+  if (!branch || !path) return
+  await mkdir(path, { recursive: true })
+  if (repo) await copyCheckedIn(repo, path)
+  const gitPath = isWindows ? path.replaceAll('\\', '/') : path
+  const entry = `worktree ${gitPath}\nHEAD ${'e'.repeat(40)}\nbranch refs/heads/${branch}\nlocked\n\n`
+  const next = answers.map((answer) =>
+    JSON.stringify(answer.args) === LIST_WORKTREES
+      ? { ...answer, stdout: `${answer.stdout}${answer.stdout.endsWith('\n\n') ? '' : '\n'}${entry}` }
+      : answer
+  )
+  await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
+}
+
+/** Git nennt Ordner unter Windows mit `/`, das System mit `\`; Groß- und Kleinschreibung zählt dort nicht. */
+const sameFolder = (a: string, b: string | undefined): boolean => {
+  const normal = (path: string) => (isWindows ? path.replaceAll('\\', '/').toLowerCase() : path)
+  return b !== undefined && normal(a) === normal(b)
+}
+
+/** Was `git worktree remove -- <pfad>` entfernt hätte: Ordner und Eintrag in der Liste. */
+async function removeWorktree(args: readonly string[], answers: RecordedGit[]): Promise<void> {
+  const path = args[args.indexOf('--') + 1]
+  if (!path) return
+  await rm(path, { recursive: true, force: true })
+  const next = answers.map((answer) =>
+    JSON.stringify(answer.args) === LIST_WORKTREES
+      ? {
+          ...answer,
+          stdout: answer.stdout
+            .split('\n\n')
+            .filter((block) => !sameFolder(block.split('\n')[0]?.slice('worktree '.length) ?? '', path))
+            .join('\n\n')
+        }
+      : answer
+  )
+  await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
+}
 
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
@@ -151,9 +233,19 @@ export const platform: HostPlatform = {
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
   // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
-  // Ohne git: Die Statusleiste zeigt im E2E nur den Branch (ADR 0017).
-  async runGit() {
-    return { reason: 'missing' }
+  // Ohne git: Die Statusleiste zeigt im E2E nur den Branch (ADR 0017). Liegt `git-antworten.json`
+  // im Testprofil, antwortet git mit diesen Aufzeichnungen (worktree-management/08), sonst fehlt es.
+  async runGit(args, options) {
+    const answers = await readFile(join(fixtureRoot, GIT_ANSWERS), 'utf8').then(
+      (text): RecordedGit[] => JSON.parse(text),
+      () => []
+    )
+    const recorded = answers.find(
+      (answer) => argsMatch(answer.args, args) && (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
+    )
+    if (recorded?.addsWorktree) await addWorktree(args, answers, options.cwd)
+    if (recorded?.removesWorktree) await removeWorktree(args, answers)
+    return recorded ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 } : { reason: 'missing' }
   },
   claudeInstallCommand: isWindows
     ? 'irm https://claude.ai/install.ps1 | iex'

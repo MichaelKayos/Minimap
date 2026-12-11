@@ -5,7 +5,8 @@
  * SessionTree.vue; es bekommt jedes `keydown` des Felds.
  */
 import { useTemplateRef } from 'vue'
-import { ariaKeys, commandKeys, keyLabel } from '../../../../shared/commands'
+import { commandKeys } from '../../../../shared/commands'
+import { ariaKeys, keyLabel } from '../../../../shared/command-keys'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 

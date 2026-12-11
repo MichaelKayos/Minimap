@@ -1,29 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { appMenuCommands, appMenuKeys, menuLettersWithCtrlShift } from '@src/shared/app-menu-commands'
 import {
-  acceleratorOf,
-  ariaKeys,
   boardNewMenuCommands,
   folderMenuCommands,
   commandForKey,
   commandKeys,
   execute,
-  matchesKeys,
   epicMenuCommands,
   featureMenuCommands,
-  keyLabel,
   menuEntries,
   paneMenuCommands,
   sessionMenuCommands,
   shellMenuCommands,
   treeHeadingCommands,
   uiCommands,
+  worktreeMenuCommands,
   type Group,
   type Handlers,
-  type KeyPress,
   type SessionMenuState,
   type TreeHeadingState
 } from '@src/shared/commands'
+import { acceleratorOf, ariaKeys, matchesKeys, keyLabel, type KeyPress } from '@src/shared/command-keys'
 import { entryMenuCommands } from '@src/shared/entry-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 
@@ -56,6 +53,7 @@ describe('Befehls-Register (technik/140)', () => {
       featureMenuCommands,
       epicMenuCommands,
       paneMenuCommands,
+      worktreeMenuCommands,
       shellMenuCommands,
       folderMenuCommands,
       boardNewMenuCommands,

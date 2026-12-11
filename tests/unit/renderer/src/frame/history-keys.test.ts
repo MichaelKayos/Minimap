@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { commandForKey, uiCommands, type KeyPress } from '@src/shared/commands'
+import { commandForKey, uiCommands } from '@src/shared/commands'
+import { type KeyPress } from '@src/shared/command-keys'
 import { directionOfButton, historyShortcut, keyBelongsToTerminal } from '@src/renderer/src/frame/history-keys'
 
 const key = (init: Partial<KeyPress>): KeyPress => ({

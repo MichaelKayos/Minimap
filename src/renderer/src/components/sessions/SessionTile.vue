@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { hasId, isSettled, type TileSession } from '../../sessions/raster-tiles'
-import { formatTime, formatWhen } from '../../util/format'
+import { tileWorktree } from '../../sessions/worktree-facts'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
@@ -28,11 +28,14 @@ import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
+import TileFacts from './TileFacts.vue'
 
 const props = defineProps<{
   session: TileSession
   /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
   provisional?: boolean
+  /** In der Ansicht seines Worktrees steht der Worktree nicht noch einmal auf der Kachel (worktree-management/09, Q28). */
+  withoutWorktree?: boolean
 }>()
 const emit = defineEmits<{
   open: []
@@ -123,6 +126,8 @@ const modelText = computed(() => shortModel(props.session.model))
 const summary = computed(() => tileSummary(props.session))
 /** Die Herkunft; fehlt, wenn sich nichts sagen lässt (sessions/40). */
 const origin = computed(() => tileOrigin(props.session, !!props.provisional))
+/** Nur der Name des Worktrees, direkt nach dem Status (Q27), oder „Worktree entfernt“; leer im Hauptordner und ohne Git. */
+const worktree = computed(() => (props.withoutWorktree ? '' : tileWorktree(props.session)))
 
 const pulseStyle = computed(() => (pulse.value ? { '--pulse-delay': pulse.value } : undefined))
 const openLabel = computed(() =>
@@ -168,16 +173,15 @@ function retry(): void {
         <StopButton :session="session" />
       </div>
     </div>
-    <p class="facts">
-      <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-      <span class="model truncate" :title="session.model">{{ modelText }}</span>
-      <time
-        v-if="!provisional"
-        :datetime="new Date(session.lastActivity).toISOString()"
-        :title="`${t.environment.tile.lastActivity}: ${formatTime(session.lastActivity)}`"
-        >{{ formatWhen(session.lastActivity, now) }}</time
-      >
-    </p>
+    <TileFacts
+      :status="statusText"
+      :status-title="statusTitle"
+      :worktree="worktree"
+      :model="session.model"
+      :model-text="modelText"
+      :last-activity="provisional ? undefined : session.lastActivity"
+      :now="now"
+    />
     <!-- Die letzte Nachricht steht immer hier, über der Fläche, mit und ohne Terminal (app-rahmen/21, F1). -->
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
@@ -247,7 +251,6 @@ function retry(): void {
 }
 
 .title,
-.facts,
 .message,
 .elsewhere,
 .location {
@@ -291,50 +294,6 @@ function retry(): void {
 /* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
 .title span {
   -webkit-line-clamp: 1;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0 8px;
-  align-items: baseline;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.facts .status-word {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.facts .status-word.empty::before {
-  display: none;
-}
-
-.facts .status-word::before {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  background: currentColor;
-  border-radius: 50%;
-  content: '';
-}
-
-.facts time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Model und Zeit sind zwei Angaben, nicht eine (F13). */
-.facts .model:not(:empty) + time::before {
-  margin-inline-end: 8px;
-  content: '·';
-}
-
-.facts .model {
-  max-width: 100%;
-  text-align: right;
 }
 
 .summary {
@@ -450,12 +409,5 @@ function retry(): void {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-}
-
-/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
-@media (forced-colors: active) {
-  .facts .status-word::before {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

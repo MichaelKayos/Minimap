@@ -13,7 +13,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
-import { useViewStore } from '../../stores/view'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
@@ -33,7 +33,7 @@ import './ticket-sections.css'
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const writes = useWorkflowWritesStore()
-const mainView = useViewStore()
+const workflowBoard = useWorkflowBoardStore()
 const t = useMessages()
 const shortcut = shortcutsFor(api.host)
 const panel = useTemplateRef('panel')
@@ -168,7 +168,7 @@ function keydown(event: KeyboardEvent): void {
         type="button"
         class="button quiet open-file"
         :title="t.workflow.ticket.openFile(ticket.path)"
-        @click="mainView.showFile(ticket.path)"
+        @click="workflowBoard.openTicketFile(ticket)"
       >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>

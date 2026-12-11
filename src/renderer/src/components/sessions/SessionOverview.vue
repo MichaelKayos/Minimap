@@ -3,27 +3,36 @@
  * Die Übersicht der Umgebung (aus EnvironmentView.vue, app-rahmen/51): Zähler mit
  * Filter, das Raster mit „Neue Session“ und den Kacheln und der Fokus darin. Hinter
  * Vollbild und Seiten bleibt sie stehen, nur unsichtbar: So behält das Raster seinen
- * Stand, und die Kacheln samt Terminals behalten Platz und Größe.
+ * Stand, und die Kacheln samt Terminals behalten Platz und Größe. In der Ansicht eines
+ * Worktrees oder des Hauptordners zeigt dasselbe Raster nur deren Sessions
+ * (worktree-management/09, Q28, Q29).
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useOpenSession } from '../../composables/use-sidebar-actions'
+import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
 import { useStatusFilter } from '../../composables/use-status-filter'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
-import { hasId, rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
+import { hasId, rasterTiles, tileAction, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
 import { clearsFilterOn, countsShown, statusCounts } from '../../sessions/status-filter'
+import { sessionsIn } from '../../sessions/worktree-list'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionsStore } from '../../stores/sessions'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
+import { useWorktreesStore } from '../../stores/worktrees'
 import NewSessionCard from './NewSessionCard.vue'
-import OverviewTop from './OverviewTop.vue'
+import RasterTop from './RasterTop.vue'
 import RasterNotice from '../frame/RasterNotice.vue'
 import SessionTile from './SessionTile.vue'
 import ShellTile from '../terminal/ShellTile.vue'
+import WorktreeEnded from './WorktreeEnded.vue'
 import type { SessionId } from '../../../../shared/brands'
 
-defineProps<{ hidden: boolean }>()
+defineProps<{ hidden: boolean; environmentPath: string }>()
 const emit = defineEmits<{
+  /** Aus der Ansicht eines Worktrees ins ganze Raster („◀“ in WorktreeTop.vue). */
+  back: []
   /** „Anordnung öffnen“ (app-rahmen/43): Die Umgebung setzt den Fokus in ihr Feld. */
   openLayout: []
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
@@ -37,8 +46,10 @@ const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
+const worktrees = useWorktreesStore()
+const openSession = useOpenSession()
 const overview = ref<HTMLElement>()
-const overviewTop = useTemplateRef('overviewTop')
+const rasterTop = useTemplateRef('rasterTop')
 let overviewFocus: HTMLElement | undefined
 
 // Terminals hängen in der Reihenfolge des Rasters an (`attach-queue.ts`).
@@ -59,6 +70,33 @@ const tiles = computed(() =>
         builds: terminals.builds
       })
 )
+
+/** Statt aller Sessions die eines Worktrees oder des Hauptordners, im selben Raster (worktree-management/09). */
+const worktreeShown = computed(() => mainView.worktree)
+
+/** In der Ansicht eines Worktrees bleiben die Kacheln der anderen nur unsichtbar, samt Terminal. */
+function outsideWorktree(session: TileSession): boolean {
+  const shown = worktreeShown.value
+  return !!shown && (session.worktree ?? null) !== shown.path
+}
+
+/** Verborgen, samt Terminal: vom Filter der Status oder, in der Ansicht eines Worktrees, aus einem anderen. */
+const tileHidden = (session: TileSession): boolean => filteredOut(session) || outsideWorktree(session)
+/** Wo „Neue Session“ startet: im gezeigten Worktree, `NO_WORKTREE` im Hauptordner (Q29), leer im ganzen Raster. */
+const newSessionWorktree = computed(() => newSessionWorktreeOf(worktreeShown.value))
+/** Die Sessions sind gelesen, und keine steht im Raster. */
+const rasterEmpty = computed(() => !!store.sessions && !tiles.value.length && !shells.shells.length)
+/** Der Hinweis zum leeren Raster, nicht in der Ansicht eines Worktrees. */
+const noticeEmpty = computed(() => !worktreeShown.value && !tiles.value.length)
+/** Die beendeten Sessions des gezeigten Worktrees, unter seinem Raster. */
+const endedInWorktree = computed(() => (worktreeShown.value ? sessionsIn(store.ended, worktreeShown.value.path) : []))
+
+// Wird der gezeigte Worktree aufgeräumt oder taugt Git nicht mehr, bleibt das ganze Raster.
+watch([() => worktrees.worktrees, () => worktreeShown.value?.path], ([now, path]) => {
+  if (path && worktrees.support !== undefined && !now.some((one) => one.path === path)) {
+    void mainView.navigate({ type: 'grid' })
+  }
+})
 
 /** Was im Raster den Fokus trägt: „Neue Session“ und je sichtbare Kachel ihr Titel. */
 const tileTargets = '.new-session, .raster > article:not(.filtered-out) .open-session'
@@ -91,7 +129,7 @@ function rememberOverviewFocus(event: FocusEvent): void {
 function restoreFocus(): void {
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
-  } else overviewTop.value?.focusHeading()
+  } else rasterTop.value?.focusHeading()
 }
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
@@ -107,9 +145,13 @@ watch(
   }
 )
 
+/** Was das Raster zeigt: alle laufenden Sessions oder die des gezeigten Worktrees. */
+const rasterShown = computed(() =>
+  worktreeShown.value && store.inRaster ? sessionsIn(store.inRaster, worktreeShown.value.path) : store.inRaster
+)
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */
-const counts = computed(() => statusCounts(store.sessions, store.inRaster))
-const showCounts = computed(() => countsShown(store.inRaster, counts.value))
+const counts = computed(() => statusCounts(store.sessions, rasterShown.value))
+const showCounts = computed(() => countsShown(rasterShown.value, counts.value))
 /** Die Zähler filtern das Raster, je Fenster (U6). */
 const {
   filter: statusFilter,
@@ -145,29 +187,29 @@ defineExpose({
     @focusin="rememberOverviewFocus"
     @keydown="clearFilterOnEscape"
   >
-    <OverviewTop
-      ref="overviewTop"
+    <RasterTop
+      ref="rasterTop"
+      :worktree="worktreeShown"
+      :environment-path="environmentPath"
       :counts="counts"
       :show-counts="showCounts"
       :status-filter="statusFilter"
+      @back="emit('back')"
       @list="(kind) => mainView.navigate({ type: 'page', kind })"
       @open-layout="emit('openLayout')"
       @toggle="toggleFilter"
       @show-all="showAll"
     />
-    <div
-      class="raster"
-      :class="{ empty: store.sessions && !tiles.length && !shells.shells.length }"
-      @keydown="moveInRaster"
-    >
-      <NewSessionCard />
-      <RasterNotice :empty="!tiles.length" />
+    <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
+      <NewSessionCard :worktree="newSessionWorktree" />
+      <RasterNotice :empty="noticeEmpty" />
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
       <SessionTile
         v-for="tile in tiles"
         :key="tile.key"
-        :class="{ 'filtered-out': filteredOut(tile.session) }"
+        :class="{ 'filtered-out': tileHidden(tile.session) }"
         :session="tile.session"
+        :without-worktree="!!worktreeShown"
         :provisional="tile.provisional"
         @open="openTile(tile)"
         @slot="(id, slot) => emit('slot', id, slot)"
@@ -181,6 +223,7 @@ defineExpose({
         @slot="(id, slot) => emit('shellSlot', id, slot)"
       />
     </div>
+    <WorktreeEnded :sessions="endedInWorktree" @open="openSession" />
   </div>
 </template>
 

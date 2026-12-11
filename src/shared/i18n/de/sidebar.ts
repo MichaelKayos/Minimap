@@ -3,6 +3,70 @@ export const sidebar = {
   label: 'Seitenleiste',
   explorer: 'Explorer',
   sessions: 'Sessions',
+  worktrees: 'Worktrees',
+  /** Der Reiter „Worktrees“ (worktree-management/09, Spec „Anzeige und Verwaltung“). */
+  worktreeList: {
+    label: 'Worktrees',
+    count: (count: number) => (count === 1 ? '1 Worktree' : `${count} Worktrees`),
+    mainFolder: 'Hauptordner',
+    mainLabel: (branch: string, sessions: number) =>
+      `Hauptordner${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 Session' : `${sessions} Sessions`}`,
+    noGit: 'Kein Git',
+    none: 'Keine Worktrees',
+    merged: (count: number) => `Zusammengeführt (${count})`,
+    noOwner: 'ohne Besitzer',
+    more: (count: number) => `+${count}`,
+    moreLabel: (count: number) => (count === 1 ? '1 weitere Session' : `${count} weitere Sessions`),
+    actions: (name: string) => `Aktionen für ${name}`,
+    cleanUp: 'Aufräumen',
+    menu: {
+      openFolder: { darwin: 'Im Finder öffnen', win32: 'Im Explorer öffnen', linux: 'Im Dateimanager öffnen' },
+      openTerminal: 'Im Terminal öffnen',
+      copyPath: 'Pfad kopieren',
+      merge: 'Zusammenführen …',
+      cleanUp: 'Aufräumen',
+      removeEntry: 'Eintrag entfernen …'
+    },
+    openFailed: 'Der Ordner ließ sich nicht öffnen.',
+    /** Rückfrage „Aufräumen“ (worktree-management/11, Q18, Q25). */
+    cleanUpDialog: {
+      title: (name: string) => `${name} aufräumen?`,
+      folder: 'Ordner',
+      branch: 'Branch',
+      sessions: 'Nicht mehr fortsetzbar',
+      ignored: 'Geht verloren',
+      moreIgnored: (count: number) => `und ${count} weitere`,
+      reading: 'Wird gelesen …',
+      confirm: 'Aufräumen',
+      failed: {
+        unknown: 'Git kennt diesen Worktree nicht mehr.',
+        changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
+        running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
+        unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
+        timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.',
+        'branch-kept': 'Der Worktree ist entfernt, der Branch blieb.'
+      }
+    },
+    /** Rückfrage „Eintrag entfernen …“ bei „fehlt“ (worktree-management/11, Q30). */
+    removeEntryDialog: {
+      title: (count: number) => (count === 1 ? 'Eintrag entfernen?' : `${count} Einträge entfernen?`),
+      missing: 'Ordner fehlen',
+      kept: 'Bleibt',
+      none: 'Kein Eintrag zu entfernen.',
+      reading: 'Wird gelesen …',
+      confirm: 'Entfernen',
+      failed: {
+        unknown: 'Dieser Ordner ist nicht der Hauptordner eines Repos.',
+        changed: 'Die Einträge haben sich geändert. Nichts wurde entfernt.',
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        kept: 'Git hat nicht alle Einträge entfernt; gesperrte bleiben.',
+        unconfirmed: 'Git hat danach nicht geantwortet. Ob die Einträge entfernt sind, ist offen.'
+      }
+    }
+  },
   nav: {
     label: 'Ansichten',
     allSessions: 'Alle Sessions',

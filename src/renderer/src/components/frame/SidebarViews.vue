@@ -32,7 +32,7 @@ const actions = useSidebarActions()
 
 /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
 const place = computed(() => {
-  if (isFullscreen(mainView) || isSimplePage(mainView.page)) return undefined
+  if (isFullscreen(mainView) || isSimplePage(mainView.page) || mainView.worktree) return undefined
   return mainView.workflowView ? 'features' : 'grid'
 })
 

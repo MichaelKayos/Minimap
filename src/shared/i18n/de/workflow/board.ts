@@ -162,6 +162,9 @@ export const board = {
     hintReferences: (count: number) => (count === 1 ? '1 Dateireferenz' : `${count} Dateireferenzen`),
     hintCriteria: (checked: number, all: number) => `${checked} von ${all} Abnahmekriterien geprüft`,
     hintSessions: (count: number) => (count === 1 ? '1 verknüpfte Session' : `${count} verknüpfte Sessions`),
+    /** Die Fassung stammt aus einem Worktree (worktree-management/12); danach sein Name. */
+    inWorktree: 'im Worktree',
+    inWorktreeLabel: (name: string) => `im Worktree ${name}`,
     noMatch: 'Kein Ticket passt zu Suche und Filter.',
     dropHere: 'Hier ablegen',
     shown: (shown: number, all: number) => `${shown} von ${tickets(all)}`,

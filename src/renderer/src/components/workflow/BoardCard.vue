@@ -7,22 +7,20 @@
 import { computed } from 'vue'
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardDescription from './BoardDescription.vue'
-import BoardHint from './BoardHint.vue'
+import BoardHints from './BoardHints.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
-import { canWorkOn, hintsOf, showKind as showKindOf } from '../../workflow/board-view'
+import { canWorkOn, showKind as showKindOf } from '../../workflow/board-view'
 import TicketState from './TicketState.vue'
 
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent] }>()
 const board = useWorkflowStateStore()
 const boardSessions = useWorkflowSessionsStore()
-const t = useMessages()
 
 const workable = computed(() => canWorkOn(props.ticket, board.feature))
 const cardClass = computed(() => ({
@@ -31,7 +29,6 @@ const cardClass = computed(() => ({
   done: isClosed(props.ticket) || isArchived(props.ticket),
   'needs-you': boardSessions.sessionState(props.ticket) === 'needs-you'
 }))
-const hints = computed(() => hintsOf(props.ticket, t.value.workflow.board))
 /** Der Typ steht nur, wenn er nicht der übliche ist: „Bau-Ticket“ auf jeder Karte sagt nichts. */
 const showKind = computed(() => showKindOf(props.ticket))
 const blockers = computed(() => openBlockers(props.ticket, board.tickets))
@@ -41,7 +38,7 @@ const blockers = computed(() => openBlockers(props.ticket, board.tickets))
   <article class="card" :class="cardClass" :draggable="workable">
     <div class="card-top">
       <BoardTicketNumber :number="ticket.number" />
-      <BoardHint v-for="hint in hints" :key="hint.key" :hint="hint" />
+      <BoardHints :ticket="ticket" />
       <span class="card-top-end">
         <BoardTicketType v-if="showKind" :type="ticket.type" />
         <svg v-if="workable" class="grip" viewBox="0 0 12 12" aria-hidden="true">

@@ -7,6 +7,7 @@ export const ticket: Pick<Messages['workflow'], 'ticket' | 'ticketDetails' | 'im
     close: 'Hide details (Esc)',
     openFile: (path) => `Open ticket file: ${path}`,
     openAsFile: 'Open as file',
+    openFileFailed: 'The ticket file could not be opened.',
     column: 'Workflow column',
     fromStage: 'Column set in the ticket (stage)',
     fromStatus: 'Column follows the ticket status',
@@ -119,6 +120,8 @@ export const ticket: Pick<Messages['workflow'], 'ticket' | 'ticketDetails' | 'im
     missing: 'The image is missing.',
     refused: 'Minimap cannot show this image.',
     tooLargeToShow: (max: string) => `The image is larger than ${max} and is therefore not shown.`,
-    open: (label: string) => `Open ${label} large in the preview`
+    open: (label: string) => `Open ${label} large in the preview`,
+    openWithSystem: (label: string) => `Open ${label} with the system app`,
+    openFailed: 'The image could not be opened.'
   }
 }

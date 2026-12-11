@@ -57,7 +57,7 @@ Aus welcher Oberfläche eine Session gestartet wurde: *App* (Claude Desktop), *V
 _Avoid_: Quelle, Client
 
 **Worktree**:
-Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *ungespeicherte Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
+Eine isolierte Arbeitskopie eines Ordners, in der eine oder mehrere Sessions arbeiten, ohne den Hauptordner zu berühren. Er hat einen *Besitzer* (das Ticket oder Feature, an dem er angelegt wurde, oder keinen) und eine *Umsetzung*: *Git* (`git worktree`, ab Werk neben dem Ordner unter `<Ordnername>.worktrees/<name>`) oder später *Kopie* (ohne Git). Der Besitzer steht im Branch-Namen (`minimap/<feature>/<nn-slug>`, `minimap/<feature>/feature`, `minimap/session-<kurz>`). Sein Zustand ist immer ein Wort: *sauber*, *ungespeicherte Änderungen*, *n Commits voraus*, *zusammengeführt*, *fehlt*. Minimap merged nie selbst; *Aufräumen* entfernt Worktree und Branch, nur wenn er zusammengeführt und sauber ist. Plan in `.scratch/worktree-management/spec.md`, Entscheidung zu `git` in [ADR 0016](docs/adr/0016-git-nur-fuer-worktrees.md).
 _Avoid_: Arbeitsbereich, Workspace, Sandbox, Kopie (allein; das ist eine Umsetzung)
 _English_: Worktree
 
@@ -65,6 +65,21 @@ _English_: Worktree
 Der Ordner, den das Fenster zeigt, im Unterschied zu seinen Worktrees. Bei Git der Haupt-Checkout.
 _Avoid_: Main-Checkout (in der Oberfläche), Original
 _English_: Main folder
+
+**Basis** (eines Worktrees):
+Der Branch, von dem ein Worktree abzweigt und in den seine Arbeit zurückgeht; ab Werk der im Hauptordner ausgecheckte. Minimap merkt sich die Basis; an ihr misst sie *n Commits voraus* und *zusammengeführt*.
+_Avoid_: Ziel-Branch, Upstream
+_English_: Base
+
+**Vorbereitung** (eines Worktrees):
+Was Minimap in einem neuen Worktree tut, bevor `claude` startet: ignorierte Dateien aus `.worktreeinclude` kopieren und die Befehle aus `.minimap/worktree.json` ausführen, ohne sie die Installation passend zur Lockdatei. Scheitert sie, steht der Worktree trotzdem.
+_Avoid_: Setup (in der Oberfläche), Installation (allein)
+_English_: Preparation
+
+**Aufräumen** (eines Worktrees):
+Worktree und Branch entfernen, nur wenn er zusammengeführt und sauber ist und keine Session oder Shell in ihm läuft. Ignorierte Dateien darin nennt Minimap vorher in einer Rückfrage; einen fremd gesperrten Worktree räumt sie nicht auf. Minimap merged nie selbst.
+_Avoid_: Löschen, Entfernen (allein)
+_English_: Clean up
 
 **Übernehmen**:
 Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.

@@ -1,6 +1,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { unexpected } from '@src/shared/failure'
@@ -9,6 +10,7 @@ import { attachBuild, fail, startBuild } from '@src/renderer/src/sessions/start-
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
@@ -45,6 +47,53 @@ const finished = session({
 })
 
 describe('SessionHeader', () => {
+  it('zeigt Worktree, Zustand als Wort und Branch (worktree-management/08)', async () => {
+    const path = 'C:/repos/app.worktrees/board-12'
+    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
+    expect(wrapper.find('.worktree-state').exists()).toBe(false)
+    useWorktreesStore().worktrees = [
+      {
+        path,
+        branch: 'minimap/board/12-karte',
+        base: 'main',
+        owner: { kind: 'ticket', feature: 'board', number: '12' },
+        state: { kind: 'ahead', commits: 3 },
+        since: 0
+      }
+    ]
+    await nextTick()
+    expect(wrapper.get('.worktree-name').text()).toBe('board-12')
+    expect(wrapper.get('.worktree-state').text()).toBe('3 Commits voraus')
+    expect(wrapper.get('.worktree-branch').text()).toBe('minimap/board/12-karte')
+  })
+
+  it('im Worktree stehen Worktree und Branch an Stelle des Orts, wie im Clickdummy', async () => {
+    const path = 'C:/repos/app.worktrees/board-12'
+    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
+    const facts = () => wrapper.findAll('.facts > .fact').map((fact) => fact.classes())
+    const before = facts().length
+    useWorktreesStore().worktrees = [
+      {
+        path,
+        branch: 'minimap/board/12-karte',
+        base: 'main',
+        owner: { kind: 'none' },
+        state: { kind: 'clean' },
+        since: 0
+      }
+    ]
+    await nextTick()
+    expect(wrapper.find('.session-worktree').exists()).toBe(true)
+    // Model bleibt, der Ort fällt weg, der Worktree kommt dazu.
+    expect(facts().length).toBe(before)
+  })
+
+  it('ohne Worktree keine Angaben dazu', () => {
+    const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished] })
+    expect(wrapper.find('.worktree').exists()).toBe(false)
+    expect(wrapper.find('.worktree-branch').exists()).toBe(false)
+  })
+
   it('zeigt Titel, Status und Model ganz', () => {
     const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished] })
     expect(wrapper.get('h1').text()).toBe('Fertige Session')

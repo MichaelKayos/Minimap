@@ -58,9 +58,10 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
       return result.exitCode === 0 ? versionOf(result.stdout) : undefined
     },
     listAgents,
-    startInBackground: (input, cwd) => runInBackground(platform, newSessionArguments(input), cwd, commandNames.start),
-    async resumeInBackground(sessionId, cwd) {
-      const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume)
+    startInBackground: (input, cwd, env) =>
+      runInBackground(platform, newSessionArguments(input), cwd, commandNames.start, env),
+    async resumeInBackground(sessionId, cwd, env) {
+      const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume, env)
       return { ...started, copy: announcedCopy(started.output) === started.attachId }
     },
     stop: async (attachId) => platform.runClaude(['stop', checkedAttachId(attachId)], { timing: 'stop' }),
@@ -79,9 +80,10 @@ async function runInBackground(
   platform: Pick<ClaudeProcess, 'runClaude'>,
   args: readonly string[],
   cwd: string,
-  name: string
+  name: string,
+  env?: Readonly<Record<string, string>>
 ): Promise<Backgrounded> {
-  const result = await platform.runClaude(args, { cwd, timing: 'bg' })
+  const result = await platform.runClaude(args, { cwd, timing: 'bg', ...(env && { env }) })
   const output = stripVTControlCharacters([result.stderr.trim(), result.stdout.trim()].filter(Boolean).join('\n'))
   const attachId = result.exitCode === 0 ? backgroundedAttachId(result.stdout) : undefined
   if (!attachId) throw backgroundFailure(name, result, messages())

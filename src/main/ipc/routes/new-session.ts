@@ -1,7 +1,7 @@
 /** Anfragen des Bereichs Neue Session. */
 import type { AbsolutePath } from '../../../shared/brands'
 import { newSession } from '../../../shared/contract/new-session'
-import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
+import type { NewSessionForm, NewSessionRequest, WorktreeForm } from '../../../shared/new-session'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment'
@@ -26,7 +26,34 @@ import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
 import { publish } from '../../page/publish'
 import type { Disposable } from '../../ports/disposable'
+import type { StartPhase } from '../../../shared/session-progress'
 import { environmentPathIn, reportSessionProgress } from './window'
+
+/** So oft geht die Ausgabe der Vorbereitung höchstens an die Seite. */
+const OUTPUT_EVERY_MS = 100
+
+/**
+ * Die Ausgabe der Vorbereitung eines Worktrees (worktree-management/06), in
+ * Stücken gesammelt und höchstens alle 100 ms geschickt; `flush` schickt den Rest.
+ */
+function outputReporter(sender: Page, requestId: number) {
+  let pending = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = (): void => {
+    clearTimeout(timer)
+    timer = undefined
+    if (pending === '') return
+    reportSessionProgress(sender, { kind: 'output', requestId, text: pending })
+    pending = ''
+  }
+  return {
+    write(text: string): void {
+      pending += text
+      timer ??= setTimeout(flush, OUTPUT_EVERY_MS)
+    },
+    flush
+  }
+}
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
 async function announceChoices(
@@ -71,6 +98,15 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   appData: AppData
   registry: Pick<WindowRegistry, 'environmentOf'>
   log: Logger
+  /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
+  worktrees: NewSessionDependencies['worktrees'] & {
+    form(
+      environmentPath: string,
+      subject: { ticket?: string | undefined; feature?: string | undefined }
+    ): Promise<WorktreeForm>
+    /** Gäbe es Befehle der Vorbereitung (worktree-management/06)? */
+    expectsSetup(environmentPath: string): Promise<boolean>
+  }
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
@@ -89,16 +125,23 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           : await startChoices(appData, files, path)
         const viaTerminal: RunInTerminal | undefined =
           terminal &&
-          ((args, cwd, stop) =>
-            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, terminals, stop))
+          ((args, cwd, stop, env) =>
+            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, terminals, stop, env))
+        const output = outputReporter(sender, requestId)
+        const progress = (phase: StartPhase) => {
+          output.flush()
+          reportSessionProgress(sender, { kind: 'start', requestId, phase })
+        }
         return startNewSession(
           dependencies,
           path,
           input,
           sender,
-          (phase) => reportSessionProgress(sender, { kind: 'start', requestId, phase }),
-          viaTerminal
-        )
+          progress,
+          viaTerminal,
+          request?.worktree,
+          output.write
+        ).finally(output.flush)
       }),
     form: async (_input, sender): Promise<NewSessionForm> => {
       shellVariables = undefined
@@ -121,6 +164,15 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         throw error
       })
       return data.claudeDefaults(startFolder, await shellVariables, model)
+    },
+    worktreeForm: async ({ ticket, feature }, sender) => {
+      const path = environmentPathOf(sender)
+      const { worktrees } = dependencies
+      const [form, prepares] = await Promise.all([
+        worktrees.form(path, { ticket, feature }),
+        worktrees.expectsSetup(path)
+      ])
+      return prepares && !form.unavailable ? { ...form, prepares } : form
     },
     folders: (_input, sender) => listFolders(files, environmentPathOf(sender)),
     writeTerminal: ({ requestId, data }, sender) => terminals.writeStartTerminal(sender, requestId, data),

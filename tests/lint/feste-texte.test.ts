@@ -136,6 +136,19 @@ const allowed: { file: string; text: string; why: string }[] = [
     text: 'Zurück heißt: Setze im Frontmatter',
     why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)'
   },
+  // Der Absatz über den Worktree steht in der ersten Nachricht an `claude`, deutsch oder englisch (Q24).
+  ...['Du arbeitest im Worktree', 'ohne Branch', 'Committe auf diesem Branch', 'Dein Ticket liegt im Worktree'].map(
+    (text) => ({
+      file: '**/worktree-agent.ts',
+      text,
+      why: 'Text für claude: Absatz über den Worktree (worktree-management/07)'
+    })
+  ),
+  {
+    file: '**/new-worktree.ts',
+    text: 'ß',
+    why: 'Kein Text: ß wird im Namen eines Branches zu ss'
+  },
   {
     file: '**/prompt.ts',
     text: 'noch keine Features',

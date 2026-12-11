@@ -3,10 +3,11 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
-import { cwdMatches } from '../../shared/path-containment'
+import { inEnvironment } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/util/timing'
 import { follow } from '../../shared/util/follow'
+import { sameList } from '../../shared/util/same-list'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -19,7 +20,15 @@ import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { watchActivity, type ActivityWatch, type Whereabouts } from './activity'
-import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type StartedFromSource } from './session-list'
+import {
+  cacheSessionList,
+  inRemoved,
+  isSessionInside,
+  overviewOf,
+  sessionsOf,
+  type EnvironmentFolders,
+  type StartedFromSource
+} from './session-list'
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
@@ -32,7 +41,7 @@ const PUSH_DELAY_MS = 250
 /** Ein gelesener Stand aller offenen Fenster, bereit zum Schicken. */
 interface ListState {
   revision: number
-  windows: { page: Page; name: string; sessions: Session[] }[]
+  windows: { page: Page; path: AbsolutePath; name: string; sessions: Session[] }[]
   /** Die Startseite, wenn sie offen ist. */
   start: { page: Page; overviews: SessionOverviews } | undefined
 }
@@ -59,9 +68,23 @@ interface SessionSources {
   isStopping(sessionId: SessionId): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: AbsolutePath }[]
+  /**
+   * Die Ordner der Worktrees einer Umgebung, sofort aus dem letzten Stand
+   * (`createWorktrees` in `src/main/git/`); leer ohne Git und solange kein
+   * Fenster der Umgebung sie beobachtet. Ändern sie sich, ruft der Zusammenbau `schedulePush`.
+   */
+  worktreeRootsOf(environmentPath: string): readonly string[]
+  /**
+   * Die entfernten Worktrees einer Umgebung (worktree-management/11): Ihre
+   * Sessions gehören weiter dazu, nur lesbar, als „Worktree entfernt“.
+   */
+  removedWorktreesOf?(environmentPath: string): readonly string[]
+  /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere. */
+  sessionCwdsChanged?(environmentPath: string): void
   log: Pick<Logger, 'error' | 'info'>
 }
 
+/** Dieselben Einträge in derselben Reihenfolge. */
 /**
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.
@@ -77,9 +100,19 @@ export function createSessions({
   sessionCleared,
   isStopping,
   recentEnvironments,
+  worktreeRootsOf,
+  removedWorktreesOf = () => [],
+  sessionCwdsChanged = () => {},
   onFocus,
   log
 }: SessionSources) {
+  /** Die Umgebung mit ihren Worktrees, wie die Zuordnung der Sessions sie braucht. */
+  const foldersOf = (path: AbsolutePath): EnvironmentFolders => ({
+    path,
+    roots: worktreeRootsOf(path),
+    removed: removedWorktreesOf(path)
+  })
+
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
@@ -182,14 +215,24 @@ export function createSessions({
     return watchedActivity().whereabouts(sessionId)
   }
 
-  /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
+  /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
   async function cwdInEnvironment(
     environmentPath: AbsolutePath,
     sessionId: SessionId
   ): Promise<AbsolutePath | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
+    const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
     // Der Arbeitsordner, wie Claude Code ihn ins Transkript schreibt: ein voller Pfad.
-    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
+    return info && inEnvironment(environmentPath, info.cwd, roots, pathPlatform) ? info.cwd : undefined
+  }
+
+  /**
+   * Liegt der Arbeitsordner in einem aufgeräumten Worktree der Umgebung
+   * (worktree-management/11)? Solche Sessions sind nur lesbar: Ihr Verlauf
+   * bleibt (`cwdInEnvironment`), Fortsetzen nicht.
+   */
+  function inRemovedWorktree(environmentPath: AbsolutePath, cwd: string): boolean {
+    return inRemoved(cwd, foldersOf(environmentPath)) === true
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
@@ -221,8 +264,14 @@ export function createSessions({
     const watched = await watchedTranscripts()
     const desktop = await watchedDesktopArchive()
     const all = await (fresh ? sessionList.fresh() : sessionList.read())
-    return sessionsOf(environmentPath, all, watched, desktop, liveActivity, startedFrom())
+    return sessionsOf(foldersOf(environmentPath), all, watched, desktop, liveActivity, startedFrom())
   }
+
+  /**
+   * Die Arbeitsordner der Sessions je Umgebung aus der letzten Meldung an ihre
+   * Fenster (worktree-management/08): Ändern sie sich, sehen die Worktrees gleich nach.
+   */
+  let pushedCwds = new Map<string, readonly string[]>()
 
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
   async function environmentList(environmentPath: AbsolutePath): Promise<SessionList> {
@@ -237,8 +286,8 @@ export function createSessions({
   async function sessionInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<boolean> {
     const liveActivity = watchedActivity()
     return (
-      isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
-      isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
+      isSessionInside(foldersOf(environmentPath), sessionId, await sessionList.read(), liveActivity) ||
+      isSessionInside(foldersOf(environmentPath), sessionId, await sessionList.fresh(), liveActivity)
     )
   }
 
@@ -251,7 +300,7 @@ export function createSessions({
     const desktop = await watchedDesktopArchive()
     const all = await sessionList.fresh()
     const lists = windows.map(({ environment }) =>
-      sessionsOf(environment.path, all, watched, desktop, liveActivity, startedFrom())
+      sessionsOf(foldersOf(environment.path), all, watched, desktop, liveActivity, startedFrom())
     )
     return (await Promise.all(lists)).flat()
   }
@@ -266,7 +315,7 @@ export function createSessions({
       await Promise.all(
         recentEnvironments().map(async ({ path }) => {
           // Gespeichert, wie das Öffnen ihn aufgelöst hat (`open-environment.ts`), markiert beim Lesen.
-          const overview = await overviewOf(path, all, watched, desktop, liveActivity)
+          const overview = await overviewOf(foldersOf(path), all, watched, desktop, liveActivity)
           return [path, overview] as const
         })
       )
@@ -325,9 +374,9 @@ export function createSessions({
     for (const { environment, page } of targets) {
       const live = watchedActivity()
       const sessions = await timeOperation('sessions.project', () =>
-        sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
+        sessionsOf(foldersOf(environment.path), all, watched, desktop, live, startedFrom())
       )
-      windows.push({ page, name: environment.name, sessions })
+      windows.push({ page, path: environment.path, name: environment.name, sessions })
     }
     const start = registry.startPage()
     const home =
@@ -338,12 +387,20 @@ export function createSessions({
   /** Schickt jedem Fenster seinen Stand. */
   function sendListState(state: ListState | undefined): void {
     if (!state) return
-    for (const { page, name, sessions } of state.windows) {
+    const cwds = new Map<string, readonly string[]>()
+    for (const { page, path, name, sessions } of state.windows) {
+      cwds.set(
+        path,
+        sessions.map((session) => session.cwd)
+      )
       // Das Fenster kann inzwischen zu sein.
       if (page.isDestroyed()) continue
       publish(page, contract.changed, { revision: state.revision, sessions })
       registry.showAttention(page.id, name, sessions)
     }
+    const before = pushedCwds
+    pushedCwds = cwds
+    for (const [path, now] of cwds) if (!sameList(before.get(path), now)) sessionCwdsChanged(path)
     const { start } = state
     if (start && !start.page.isDestroyed()) publish(start.page, contract.overviewsChanged, start.overviews)
   }
@@ -381,6 +438,7 @@ export function createSessions({
     listedAfresh,
     whereabouts,
     cwdInEnvironment,
+    inRemovedWorktree,
     continuationOf,
     sessionIdOfAttachId,
     holdStarting,

@@ -1,19 +1,33 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { confirmsInTerminal, type Failure } from '../../../../shared/failure'
+import { confirmsInTerminal, startsAnyway, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useInterval } from '../../composables/use-dom-event'
-import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../sessions/start-steps'
+import {
+  isComplete,
+  isSlow,
+  shownSteps,
+  showsOutput,
+  stepDuration,
+  stepText,
+  type Build
+} from '../../sessions/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
+import StartApproval from './StartApproval.vue'
+import StartFailure from './StartFailure.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
  * Terminals: gleicher Hintergrund, Innenabstand und Schrift. Liegt über dem
  * Terminal, bis dessen Bild steht. Ein gescheiterter Schritt zeigt seine
  * Meldung und „Erneut versuchen“; braucht Claude Code eine Bestätigung, auch
- * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst).
+ * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst). Scheitert
+ * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
+ * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
+ * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
+ * starten“ und „Ausführen“ (Q34).
  */
 const props = defineProps<{
   build: Build
@@ -22,7 +36,14 @@ const props = defineProps<{
   /** Nimmt vor dem ersten Bild die Tastatur. */
   takesKeys?: boolean
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; key: [event: KeyboardEvent] }>()
+const emit = defineEmits<{
+  retry: []
+  confirm: []
+  anyway: []
+  run: []
+  cancel: []
+  key: [event: KeyboardEvent]
+}>()
 
 const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
@@ -32,6 +53,16 @@ const now = ref(performance.now())
 const shown = computed(() => shownSteps(props.build))
 const slow = computed(() => isSlow(props.build, now.value))
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
+const anyway = computed(() => !!props.failure && startsAnyway(props.failure))
+/** Die Ausgabe der Vorbereitung ist aufgeklappt; nach einem Scheitern von selbst. */
+const outputOpen = ref(false)
+watch(
+  anyway,
+  (failed) => {
+    if (failed) outputOpen.value = true
+  },
+  { immediate: true }
+)
 
 watch(
   () => props.build,
@@ -51,10 +82,11 @@ function keydown(event: KeyboardEvent): void {
 
 /**
  * Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3). Nur
- * Meldung und Knöpfe eines gescheiterten Schritts nehmen den Klick an.
+ * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure')) return
+  if (event.target instanceof Element && event.target.closest('.failure, .approval, .output-toggle, .step-output'))
+    return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 }
@@ -80,25 +112,34 @@ onMounted(() => {
         <span class="visually-hidden">{{ t.start.steps.state[step.state] }}: </span>
         <span class="label"
           >{{ stepText(step, build)
-          }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span
+          }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span
+          ><button
+            v-if="showsOutput(step, build)"
+            type="button"
+            class="output-toggle"
+            :aria-expanded="outputOpen"
+            @click="outputOpen = !outputOpen"
+          >
+            {{ t.start.steps.output }}
+          </button></span
         >
-        <template v-if="step.state === 'failed'">
-          <div class="failure">
-            <p class="reason">{{ build.failure }}</p>
-            <section v-if="confirms" aria-labelledby="confirm-title">
-              <h2 id="confirm-title">{{ t.start.steps.confirmTitle }}</h2>
-              <p>{{ t.start.steps.confirmText }}</p>
-            </section>
-            <div class="actions">
-              <button v-if="confirms" type="button" class="button primary" @click="emit('confirm')">
-                {{ t.start.steps.confirmTitle }}
-              </button>
-              <button type="button" class="button" :class="{ primary: !confirms }" @click="emit('retry')">
-                {{ t.start.steps.retry }}
-              </button>
-            </div>
-          </div>
-        </template>
+        <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
+        <StartApproval
+          v-if="step.state === 'asking'"
+          :commands="build.failure"
+          @anyway="emit('anyway')"
+          @run="emit('run')"
+        />
+        <StartFailure
+          v-if="step.state === 'failed'"
+          :reason="build.failure"
+          :confirms="confirms"
+          :anyway="anyway"
+          @retry="emit('retry')"
+          @confirm="emit('confirm')"
+          @anyway="emit('anyway')"
+          @cancel="emit('cancel')"
+        />
       </li>
     </ol>
     <p v-if="slow" class="slow">{{ t.start.steps.slow }}</p>
@@ -178,24 +219,67 @@ onMounted(() => {
   content: '✕';
 }
 
+/* Die Befehle der Vorbereitung warten auf Zustimmung (Q34). */
+.asking {
+  color: var(--text);
+}
+
+.asking .mark::before {
+  color: var(--accent);
+  content: '?';
+}
+
+/* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */
+.declined,
+.skipped {
+  color: var(--muted);
+}
+
+.declined .mark::before {
+  content: '–';
+}
+
+.skipped .mark::before {
+  color: var(--red);
+  content: '✕';
+}
+
+/* Die aufklappbare Ausgabe der Vorbereitung, wie im Clickdummy. */
+.output-toggle {
+  margin-inline-start: 0.8em;
+  padding: 0 6px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: var(--text-s) var(--sans);
+  cursor: pointer;
+}
+
+.output-toggle:hover {
+  background: var(--hover);
+}
+
+.step-output {
+  grid-column: 2 / -1;
+  max-width: 90ch;
+  max-height: 20em;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .duration {
   margin-inline-start: 0.6em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.failure {
-  grid-column: 2 / -1;
-  max-width: 70ch;
-  margin: 4px 0 12px;
-  font-family: var(--sans);
-}
-
-.failure p {
-  margin: 6px 0 10px;
-  overflow-wrap: anywhere;
-  /* Der Grund aus dem Terminal kommt in Zeilen (T8). */
-  white-space: pre-line;
 }
 
 .typed {
@@ -205,18 +289,6 @@ onMounted(() => {
   opacity: 0.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.failure h2 {
-  margin: 14px 0 0;
-  color: var(--text);
-  font-size: var(--text-base);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .slow {

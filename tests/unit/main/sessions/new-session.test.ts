@@ -1,88 +1,13 @@
-import { absolutePath, type AbsolutePath, type SessionId } from '@src/shared/brands'
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import { useLanguage } from '@src/shared/i18n/current'
-import { claudeCli } from '@src/main/adapters/claude-cli'
-import { claudeData } from '@src/main/adapters/claude-data'
-import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
-import { createTerminals } from '@src/main/terminal/terminals'
-import { fakePtyPort } from '../../../fakes/pty'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { ClaudeProcess } from '@src/main/ports/claude-cli'
-import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { startNewSession } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
-
-/** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
-const folder = absolutePath(import.meta.dirname)
-
-/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
-let lastPageId = 0
-const pageId = (): number => ++lastPageId
-
-/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
-
-/** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
-const terminals = createTerminals({
-  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
-  pty: fakePtyPort().port,
-  log: { info: vi.fn() },
-  scopeOf: scopes.scopeOf
-})
-
-/**
- * Was ein Anhängen von `asking` aus dem Start bekäme: `false`, wenn ein anderes
- * Fenster die Session reserviert hat; sonst die kurze ID aus dem eigenen Start.
- * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
- */
-async function mayAttach(
-  sessionId: SessionId,
-  asking: Page,
-  environment?: string
-): Promise<false | { attachId?: string | undefined }> {
-  let found: { attachId?: string | undefined } | undefined
-  await terminals.attachSession(sessionId, { cols: 80, rows: 24 }, asking, {
-    environment,
-    lookUp: async () => undefined,
-    check: async ({ attachId }) => {
-      found = { attachId }
-      return false
-    }
-  })
-  return found ?? false
-}
-
-/** Gibt frei, was das Fenster noch nicht angehängt hat: Sein Bereich endet. */
-const releaseNewSessionsOf = (owner: Page): void => scopes.endScopeOf(owner)
-
-/** Wie auf dem System, auf dem der Test läuft. */
-const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
-
-/** Ein Start mit diesem `runClaude`. Die Jobs von `claude --bg` liegen unter `claudeDir`. */
-function dependencies(
-  runClaude: ClaudeProcess['runClaude'],
-  sessionIdOf: NewSessionDependencies['sessionIdOf'] = async () => undefined,
-  claudeDir = import.meta.dirname
-): NewSessionDependencies {
-  const places = {
-    claudeDir: () => claudeDir,
-    desktopSessionsDirs: () => [],
-    managedSettingsDir: () => claudeDir,
-    readsLocalSettingsAtRepositoryRoot: false
-  }
-  return {
-    platform: { id: host },
-    cli: claudeCli({ runClaude }),
-    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
-    files: environmentFiles,
-    sessionIdOf,
-    terminals
-  }
-}
+import { dependencies, folder, mayAttach, pageId, releaseNewSessionsOf } from './new-session-fakes'
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
   const attachId = 'c0ffee12'
@@ -347,7 +272,7 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder, undefined, undefined)
       expect(runClaude).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -461,7 +386,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
         ['--dangerously-skip-permissions'],
         cwd,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
+        undefined
       )
     }))
 
@@ -501,6 +427,6 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
         viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd, undefined, undefined)
     }))
 })

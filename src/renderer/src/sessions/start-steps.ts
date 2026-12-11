@@ -8,8 +8,13 @@ import type { SessionStatus } from '../../../shared/session'
 import type { StartPhase } from '../../../shared/session-progress'
 import { currentLocale, m } from '../composables/use-i18n'
 
-type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
-export type StepState = 'open' | 'running' | 'done' | 'failed'
+type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
+/**
+ * `skipped`: gescheitert, mit „Trotzdem starten“ übergangen (worktree-management/06).
+ * `asking`: Die Befehle der Vorbereitung warten auf Zustimmung; `declined`: mit
+ * „Ohne Vorbereitung starten“ übergangen (Spec Q34).
+ */
+export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped' | 'asking' | 'declined'
 
 interface Step {
   key: StepKey
@@ -34,8 +39,12 @@ export interface Build {
   service?: boolean
   /** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
   typed: string
-  /** Warum der laufende Schritt scheiterte. */
+  /** Warum der laufende Schritt scheiterte; bei `asking` die Befehle, zeilenweise. */
   failure?: string
+  /** Die Ausgabe der Befehle, die den neuen Worktree vorbereiten (worktree-management/06); das Ende zählt. */
+  output?: string
+  /** Nach der Vorbereitung eines Worktrees zählt „Das dauert länger als üblich.“ erst ab hier. */
+  slowSince?: number
 }
 
 /** Ab dann zeigt ein Schritt, wie lange er schon läuft. */
@@ -43,8 +52,14 @@ const SHOW_DURATION_MS = 1_000
 /** Ab dann kommt „Das dauert länger als üblich.“ */
 const SLOW_MS = 8_000
 
+/** Die Schritte der Vorbereitung; nur sie lassen sich mit „Trotzdem starten“ übergehen. */
+const PREPARATION: readonly StepKey[] = ['copying', 'setup']
+
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
+  worktree: 'worktree',
+  copying: 'copying',
+  setup: 'setup',
   preparing: 'folder',
   launching: 'started',
   discovering: 'found'
@@ -58,12 +73,31 @@ function build(keys: StepKey[], fresh: boolean, now: number): Build {
 }
 
 /**
- * Eine neue Session ab dem Klick: alle Schritte, der erste läuft. Mit erstem
- * Auftrag wird sie wohl „läuft“, sonst „frei“: Dort steht ihre Kachel.
+ * Die Schritte vor dem Start in einem neuen Worktree: anlegen
+ * (worktree-management/04), Dateien kopieren und, wenn es Befehle gibt,
+ * vorbereiten (worktree-management/06).
  */
-export function startBuild(now: number, request?: { name?: string; prompt?: string }): Build {
+function worktreeKeys(worktree: { kind: string; prepares?: boolean | undefined } | undefined): StepKey[] {
+  if (worktree?.kind !== 'new') return []
+  return worktree.prepares ? ['worktree', 'copying', 'setup'] : ['worktree', 'copying']
+}
+
+/**
+ * Eine neue Session ab dem Klick: alle Schritte, der erste läuft. Mit erstem
+ * Auftrag wird sie wohl „läuft“, sonst „frei“: Dort steht ihre Kachel. In
+ * einem neuen Worktree stehen seine Schritte vorn.
+ */
+export function startBuild(
+  now: number,
+  request?: {
+    name?: string
+    prompt?: string
+    worktree?: { kind: string; prepares?: boolean | undefined } | undefined
+  }
+): Build {
+  const keys: StepKey[] = ['folder', 'started', 'found', 'connecting', 'drawing']
   const started: Build = {
-    ...build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now),
+    ...build([...worktreeKeys(request?.worktree), ...keys], true, now),
     expected: request?.prompt?.trim() ? 'running' : 'free'
   }
   return request?.name ? { ...started, name: request.name } : started
@@ -74,18 +108,37 @@ export function attachBuild(now: number): Build {
   return build(['connecting', 'drawing'], false, now)
 }
 
+/**
+ * Die Schritte, wie der Hauptprozess die Vorbereitung tatsächlich fand
+ * (worktree-management/06): Die Vorhersage kommt aus dem Hauptordner, die
+ * Befehle aus dem Worktree. Beginnt „Worktree wird vorbereitet“ ohne
+ * Vorhersage, steht der Schritt vor dem Startordner; kam er nie, fällt er weg,
+ * statt als „Worktree vorbereitet“ dazustehen.
+ */
+function actualSteps(steps: Step[], key: StepKey): Step[] {
+  if (key === 'setup' && !steps.some((step) => step.key === 'setup')) {
+    const folder = steps.findIndex((step) => step.key === 'folder')
+    return folder < 0 ? steps : [...steps.slice(0, folder), { key: 'setup', state: 'open' }, ...steps.slice(folder)]
+  }
+  if (key === 'folder') return steps.filter((step) => step.key !== 'setup' || step.state !== 'open')
+  return steps
+}
+
 /** `key` läuft, alle Schritte davor sind fertig. Ein Schritt geht nie zurück. */
-export function reach(current: Build, key: StepKey, now: number): Build {
+export function reach(base: Build, key: StepKey, now: number): Build {
+  if (base.failure !== undefined) return base
+  const current = { ...base, steps: actualSteps(base.steps, key) }
   const index = current.steps.findIndex((step) => step.key === key)
-  if (index < 0 || current.failure !== undefined) return current
-  if (current.steps[index]!.state !== 'open') return current
+  if (index < 0 || current.steps[index]!.state !== 'open') return base
   const steps = current.steps.map((step, at): Step => {
     if (at < index) {
-      return step.state === 'done' ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
+      return isSettled(step) ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
     }
     return at === index ? { key, state: 'running', startedAt: now } : step
   })
-  return { ...current, steps }
+  // Die Vorbereitung darf dauern: Danach zählt der Rest des Aufbaus von vorn.
+  const prepared = key === 'folder' && current.steps.some((step) => PREPARATION.includes(step.key))
+  return prepared ? { ...current, steps, slowSince: now } : { ...current, steps }
 }
 
 /**
@@ -111,9 +164,42 @@ export function continueWith(start: Build, attach: Build | undefined, now: numbe
 export function finish(current: Build, now: number): Build {
   if (current.failure !== undefined) return current
   const steps = current.steps.map((step): Step =>
-    step.state === 'done' ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
+    isSettled(step) ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
   )
   return { ...current, steps }
+}
+
+/** Fertig oder übergangen: Ein solcher Schritt ändert sich nicht mehr. */
+const isSettled = (step: Pick<Step, 'state'>): boolean =>
+  step.state === 'done' || step.state === 'skipped' || step.state === 'declined'
+
+/**
+ * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
+ * oder „Ohne Vorbereitung starten“ vor nicht zugelassenen Befehlen (Q34): Der
+ * Schritt und die Vorbereitung danach gelten als übergangen, der Start geht
+ * mit „Startordner wird geprüft“ weiter. Die Ausgabe bleibt.
+ */
+export function startAnyway(current: Build, now: number): Build {
+  const failed = current.steps.findIndex((step) => step.state === 'failed' || step.state === 'asking')
+  if (failed < 0 || !PREPARATION.includes(current.steps[failed]!.key)) return current
+  const state: StepState = current.steps[failed]!.state === 'asking' ? 'declined' : 'skipped'
+  const steps = current.steps.map((step, at): Step =>
+    at >= failed && PREPARATION.includes(step.key)
+      ? { ...step, state, startedAt: step.startedAt ?? now, endedAt: step.endedAt ?? now }
+      : step
+  )
+  const next: Build = { ...current, steps }
+  delete next.failure
+  return reach(next, 'folder', now)
+}
+
+/** So viel Ausgabe der Vorbereitung behält die Oberfläche höchstens (Zeichen, das Ende zählt). */
+const OUTPUT_LIMIT = 64_000
+
+/** Ausgabe der Vorbereitung dazu; die Oberfläche behält nur das Ende. */
+export function addOutput(current: Build, text: string, limit = OUTPUT_LIMIT): Build {
+  const output = (current.output ?? '') + text
+  return { ...current, output: output.length > limit ? output.slice(output.length - limit) : output }
 }
 
 /** Der laufende Schritt scheitert mit `message`. */
@@ -124,8 +210,28 @@ export function fail(current: Build, message: string, now: number): Build {
   return { ...current, steps, failure: message }
 }
 
+/**
+ * Die Vorbereitung fragt nach ihren Befehlen (Q34): „Worktree wird
+ * vorbereitet“ wartet auf den Nutzer, die Befehle stehen zeilenweise darunter.
+ */
+export function ask(current: Build, commands: readonly string[], now: number): Build {
+  const asking = reach(current, 'setup', now)
+  const steps = asking.steps.map((step): Step => (step.key === 'setup' ? { ...step, state: 'asking' } : step))
+  return { ...asking, steps, failure: commands.join('\n') }
+}
+
+/** „Ausführen“ (Q34): Die Vorbereitung läuft jetzt, ihre Uhr beginnt neu. */
+export function runSetup(current: Build, now: number): Build {
+  const steps = current.steps.map((step): Step =>
+    step.key === 'setup' && step.state === 'asking' ? { key: 'setup', state: 'running', startedAt: now } : step
+  )
+  const next: Build = { ...current, steps, slowSince: now }
+  delete next.failure
+  return next
+}
+
 export function isComplete(current: Build): boolean {
-  return current.steps.every((step) => step.state === 'done')
+  return current.steps.every(isSettled)
 }
 
 /**
@@ -139,8 +245,11 @@ export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build
     if (current.service) return steps.service
     if (current.waking) return steps.waking
   }
+  if (step.state === 'asking') return steps.setupAsking
+  if (step.state === 'declined') return steps.setupDeclined
   const forms = steps[step.key]
-  return step.state === 'done' ? forms.done : step.state === 'failed' ? forms.failed : forms.running
+  if (step.state === 'done') return forms.done
+  return step.state === 'failed' || step.state === 'skipped' ? forms.failed : forms.running
 }
 
 /**
@@ -181,9 +290,9 @@ export function startClock(current: Build, key: StepKey, now: number): Build {
   return { ...current, steps }
 }
 
-/** Der Schritt, der gerade läuft oder scheiterte. */
+/** Der Schritt, der gerade läuft, scheiterte oder auf den Nutzer wartet. */
 export function currentStep(current: Build): Step | undefined {
-  return current.steps.find((step) => step.state === 'running' || step.state === 'failed')
+  return current.steps.find((step) => step.state === 'running' || step.state === 'failed' || step.state === 'asking')
 }
 
 /**
@@ -214,9 +323,18 @@ export function stepDuration(step: Step, now: number): string | undefined {
   return ms > SHOW_DURATION_MS ? `${seconds(ms / 1_000)} s` : undefined
 }
 
-/** Der Aufbau läuft seit dem Klick schon länger als 8 s und ist nicht fertig. */
+/**
+ * Der Aufbau läuft seit dem Klick schon länger als 8 s und ist nicht fertig.
+ * Die Vorbereitung eines Worktrees darf dauern: Eine Installation braucht Minuten.
+ */
 export function isSlow(current: Build, now: number): boolean {
-  return currentStep(current)?.state === 'running' && now - current.startedAt > SLOW_MS
+  const step = currentStep(current)
+  return step?.state === 'running' && step.key !== 'setup' && now - (current.slowSince ?? current.startedAt) > SLOW_MS
+}
+
+/** Zeigt der Schritt die aufklappbare Ausgabe? Die Vorbereitung, sobald sie begann. */
+export function showsOutput(step: Pick<Step, 'key' | 'state'>, current: Pick<Build, 'output'>): boolean {
+  return step.key === 'setup' && step.state !== 'open' && !!current.output
 }
 
 type KeyPress = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }

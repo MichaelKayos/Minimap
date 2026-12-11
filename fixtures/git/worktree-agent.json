@@ -1,0 +1,161 @@
+{
+  "comment": "Was der Agent über seinen Worktree erfährt (worktree-management/07, Spec Q23/Q24): der Port-Block (10 Ports je Worktree, der niedrigste freie ab 41000, unter 49152), die Umgebungsvariablen, die Platzhalter `{{worktree}}`, `{{branch}}`, `{{base}}` und der Absatz am Ende der ersten Nachricht. `worktree: null`: Start ohne Worktree.",
+  "portBlocks": [
+    { "name": "keiner vergeben: der erste Block", "taken": [], "expected": 41000 },
+    { "name": "der niedrigste freie Block", "taken": [41000, 41010, 41030], "expected": 41020 },
+    { "name": "Reihenfolge der vergebenen zählt nicht", "taken": [41010, 41000], "expected": 41020 },
+    { "name": "Werte außerhalb des Bereichs stören nicht", "taken": [3000, 41005, 50000], "expected": 41000 },
+    { "name": "der letzte Block endet unter 49152", "taken": "all-but-last", "expected": 49140 },
+    { "name": "alle vergeben: keiner", "taken": "all", "expected": null }
+  ],
+  "validPortBases": [
+    { "name": "erster Block", "value": 41000, "expected": true },
+    { "name": "letzter Block", "value": 49140, "expected": true },
+    { "name": "nicht auf einem Zehner", "value": 41005, "expected": false },
+    { "name": "unter dem Bereich", "value": 40990, "expected": false },
+    { "name": "über dem Bereich", "value": 49150, "expected": false },
+    { "name": "keine ganze Zahl", "value": 41000.5, "expected": false }
+  ],
+  "environment": [
+    {
+      "name": "alle vier Variablen",
+      "worktree": { "name": "07-was-der-agent", "branch": "minimap/wm/07-was-der-agent", "base": "main", "portBase": 41020 },
+      "expected": {
+        "MINIMAP_WORKTREE": "07-was-der-agent",
+        "MINIMAP_WORKTREE_BRANCH": "minimap/wm/07-was-der-agent",
+        "MINIMAP_WORKTREE_BASE": "main",
+        "MINIMAP_PORT_BASE": "41020"
+      }
+    },
+    {
+      "name": "ohne Port-Block und ohne Branch: leer, nicht weggelassen",
+      "worktree": { "name": "fremd", "branch": "", "base": "main" },
+      "expected": {
+        "MINIMAP_WORKTREE": "fremd",
+        "MINIMAP_WORKTREE_BRANCH": "",
+        "MINIMAP_WORKTREE_BASE": "main"
+      }
+    }
+  ],
+  "placeholders": [
+    {
+      "name": "Name, Branch und Basis",
+      "text": "/implement {{file}} im Worktree {{worktree}} auf {{branch}} (ab {{base}})",
+      "worktree": { "name": "07-x", "branch": "minimap/wm/07-x", "base": "main" },
+      "expected": "/implement {{file}} im Worktree 07-x auf minimap/wm/07-x (ab main)"
+    },
+    {
+      "name": "ohne Worktree leer, ohne Leerraum am Zeilenende",
+      "text": "Los.\nWorktree: {{worktree}}\n{{branch}}\nEnde",
+      "worktree": null,
+      "expected": "Los.\nWorktree:\n\nEnde"
+    },
+    {
+      "name": "andere Platzhalter bleiben stehen",
+      "text": "{{spec}} {{ticket}} {{Branch}}",
+      "worktree": null,
+      "expected": "{{spec}} {{ticket}} {{Branch}}"
+    },
+    {
+      "name": "ohne Platzhalter unverändert, auch Leerraum am Ende",
+      "text": "Hallo  \nWelt ",
+      "worktree": { "name": "a", "branch": "b", "base": "c" },
+      "expected": "Hallo  \nWelt "
+    }
+  ],
+  "paragraph": [
+    {
+      "name": "mit Ticket (deutsch)",
+      "language": "de",
+      "worktree": { "name": "07-x", "branch": "minimap/wm/07-x", "base": "main" },
+      "ticket": ".scratch/wm/issues/07-x.md",
+      "expected": "Du arbeitest im Worktree 07-x (Branch minimap/wm/07-x, Basis main). Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter .scratch/wm/issues/07-x.md."
+    },
+    {
+      "name": "ohne Ticket (englisch)",
+      "language": "en",
+      "worktree": { "name": "session-a1b2", "branch": "minimap/session-a1b2", "base": "main" },
+      "ticket": null,
+      "expected": "You are working in the worktree session-a1b2 (branch minimap/session-a1b2, base main). Commit on this branch and do not merge it yourself."
+    },
+    {
+      "name": "ohne Branch und ohne Basis (deutsch)",
+      "language": "de",
+      "worktree": { "name": "fremd", "branch": "", "base": "" },
+      "ticket": null,
+      "expected": "Du arbeitest im Worktree fremd (ohne Branch). Committe auf diesem Branch und merge nicht selbst."
+    },
+    {
+      "name": "ohne Basis (englisch), mit Ticket",
+      "language": "en",
+      "worktree": { "name": "fremd", "branch": "feature/x", "base": "" },
+      "ticket": ".scratch/a/issues/01-a.md",
+      "expected": "You are working in the worktree fremd (branch feature/x). Commit on this branch and do not merge it yourself. Your ticket is in the worktree at .scratch/a/issues/01-a.md."
+    }
+  ],
+  "placement": [
+    {
+      "name": "leerer Auftrag: nur der Absatz",
+      "text": "",
+      "inserted": null,
+      "next": "P1",
+      "expected": { "text": "P1", "inserted": "P1" }
+    },
+    {
+      "name": "erst getippt, dann Worktree gewählt: der Absatz kommt dazu",
+      "text": "Mach das.  \n",
+      "inserted": null,
+      "next": "P1",
+      "expected": { "text": "Mach das.\n\nP1", "inserted": "P1" }
+    },
+    {
+      "name": "anderer Worktree: der Absatz wird ersetzt",
+      "text": "Mach das.\n\nP1",
+      "inserted": "P1",
+      "next": "P2",
+      "expected": { "text": "Mach das.\n\nP2", "inserted": "P2" }
+    },
+    {
+      "name": "zurück auf keinen: der Absatz fällt weg",
+      "text": "Mach das.\n\nP1",
+      "inserted": "P1",
+      "next": null,
+      "expected": { "text": "Mach das.", "inserted": null }
+    },
+    {
+      "name": "nach dem Absatz weitergeschrieben: der Absatz wird an seiner Stelle ersetzt",
+      "text": "Mach das.\n\nP1\nUnd noch was.",
+      "inserted": "P1",
+      "next": "P2",
+      "expected": { "text": "Mach das.\n\nP2\nUnd noch was.", "inserted": "P2" }
+    },
+    {
+      "name": "nach dem Absatz weitergeschrieben, zurück auf keinen: nur der Absatz fällt weg",
+      "text": "Mach das.\n\nP1\nUnd noch was.",
+      "inserted": "P1",
+      "next": null,
+      "expected": { "text": "Mach das.\nUnd noch was.", "inserted": null }
+    },
+    {
+      "name": "Absatz bearbeitet: weder ersetzt noch verdoppelt",
+      "text": "Mach das.\n\nP-geändert-1",
+      "inserted": "P1",
+      "next": null,
+      "expected": { "text": "Mach das.\n\nP-geändert-1", "inserted": "edited" }
+    },
+    {
+      "name": "einmal bearbeitet, bleibt der Text dem Nutzer",
+      "text": "Mach das.",
+      "inserted": "edited",
+      "next": "P2",
+      "expected": { "text": "Mach das.", "inserted": "edited" }
+    },
+    {
+      "name": "ohne Worktree und ohne Absatz: nichts ändert sich",
+      "text": "Mach das.  ",
+      "inserted": null,
+      "next": null,
+      "expected": { "text": "Mach das.  ", "inserted": null }
+    }
+  ]
+}

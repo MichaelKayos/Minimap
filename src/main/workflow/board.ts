@@ -6,6 +6,7 @@ import type { AbsolutePath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import type { WorkflowConfig } from '../../shared/workflow/model'
+import { boardWorktrees, type BoardWorktree, type ViewWithChanges } from '../../shared/workflow/worktree-tickets'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
@@ -23,6 +24,11 @@ type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 export interface BoardState {
   readWorkflow: ReadWorkflow
   serially: Serially
+  /**
+   * Die aktiven Worktrees einer Umgebung (worktree-management/12): Ein Ticket, dessen Fassung aus einem
+   * Worktree gilt, schreibt die App dorthin. Ohne gilt nur der Hauptordner.
+   */
+  worktreesOf?: ((environmentPath: string) => readonly BoardWorktree[]) | undefined
 }
 
 /**
@@ -69,11 +75,20 @@ interface BoardParts {
   watcher: FileWatcher
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
+  /**
+   * Die Worktrees einer Umgebung aus der letzten Meldung, mit den Pfaden aus `git status` darin und den committeten
+   * Tickets eines Features (worktree-management/12). Erst beim Lesen gefragt; ohne liest das Board nur den Hauptordner.
+   */
+  worktreesOf?: ((environmentPath: string) => readonly ViewWithChanges[]) | undefined
 }
 
-export function createBoard({ files, watcher, scopeOf, log }: BoardParts) {
-  const state: BoardState = { readWorkflow: createWorkflowReader(), serially: createSerially() }
-  return { state, watch: createBoardWatch({ files, watcher, scopeOf, log, readWorkflow: state.readWorkflow }) }
+export function createBoard({ files, watcher, scopeOf, log, worktreesOf }: BoardParts) {
+  const active = (environmentPath: string) => boardWorktrees(worktreesOf?.(environmentPath) ?? [])
+  const state: BoardState = { readWorkflow: createWorkflowReader(), serially: createSerially(), worktreesOf: active }
+  return {
+    state,
+    watch: createBoardWatch({ files, watcher, scopeOf, log, readWorkflow: state.readWorkflow, worktreesOf: active })
+  }
 }
 
 export type Board = ReturnType<typeof createBoard>

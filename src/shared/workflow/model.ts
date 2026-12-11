@@ -88,6 +88,16 @@ export interface WorkflowConfig {
   boardPrompt: string
   /** Die Epics in der Reihenfolge der Übersicht. */
   epics: WorkflowEpic[]
+  /**
+   * Voreinstellung (worktree-management/05): Neue Sessions starten in einem
+   * neuen Worktree, wenn Ticket und Feature keinen haben. Ab Werk aus.
+   */
+  worktreeDefault: boolean
+  /**
+   * Der Ort der Worktrees (Q20), absolut oder relativ zum Ordner; leer: ab Werk
+   * neben dem Ordner unter `<Ordnername>.worktrees`.
+   */
+  worktreeLocation: string
 }
 
 /**
@@ -171,6 +181,11 @@ export interface Ticket {
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
+  /**
+   * Der Ordner des Worktrees, aus dem diese Fassung stammt (worktree-management/12); fehlt sie, gilt
+   * die im Hauptordner. Dorthin geht auch jedes Schreiben der App an diesem Ticket.
+   */
+  worktree?: string | undefined
 }
 
 export interface Feature {

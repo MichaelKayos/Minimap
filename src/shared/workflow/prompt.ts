@@ -4,6 +4,7 @@
  * Die Vorlage ist Teil der Workflow-Einstellungen, die Nutzer ändern können.
  * Nur die Vorgabe richtet sich nach der Sprache beim ersten Öffnen.
  */
+import { fillWorktreePlaceholders, type AgentWorktree } from '../git/worktree-agent'
 import type { Language } from '../i18n'
 import { reviewColumn, sessionPhase, type SessionPhase } from './board'
 import type { Feature, Ticket, WorkflowConfig } from './model'
@@ -387,10 +388,11 @@ export function freeSessionPrompt(text: string, file?: string): string {
 /**
  * Wofür eine Vorlage gefüllt wird: ein Ticket (Karte, „Neues Ticket“, „Neuer
  * Bug“), ein neues Feature („Neues Feature“), das Board eines Features
- * („Neue Session“), ein Epic („Neue Session in diesem Epic“) oder eine
- * Session ohne Feature, mit oder ohne Datei. Je nach Art gelten die
- * Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
- * `boardSessionPrompt`, `epicSessionPrompt` oder `freeSessionPrompt`.
+ * („Neue Session“), ein Epic („Neue Session in diesem Epic“), eine Session
+ * ohne Feature, mit oder ohne Datei, oder ein Worktree („Zusammenführen …“,
+ * worktree-management/10). Je nach Art gelten die Platzhalter von
+ * `sessionPrompt`, `featureSessionPrompt`, `boardSessionPrompt`,
+ * `epicSessionPrompt`, `freeSessionPrompt` oder `fillWorktreePlaceholders`.
  */
 export type PromptSubject =
   | { kind: 'ticket'; ticket: PromptTicket; feature: Pick<Feature, 'path' | 'hasSpec'> | undefined }
@@ -398,6 +400,7 @@ export type PromptSubject =
   | { kind: 'board'; feature: Pick<Feature, 'title' | 'path' | 'hasSpec'> }
   | { kind: 'epic'; epic: PromptEpic }
   | { kind: 'session'; file?: string | undefined }
+  | { kind: 'worktree'; worktree: Pick<AgentWorktree, 'name' | 'branch' | 'base'> }
 
 /** Füllt den Text einer Vorlage für ihren Einstieg (session-templates/05). */
 export function fillPrompt(text: string, subject: PromptSubject, config: WorkflowConfig, language: Language): string {
@@ -405,6 +408,7 @@ export function fillPrompt(text: string, subject: PromptSubject, config: Workflo
   if (subject.kind === 'feature') return featureSessionPrompt(text, subject.feature, language)
   if (subject.kind === 'session') return freeSessionPrompt(text, subject.file)
   if (subject.kind === 'epic') return epicSessionPrompt(text, subject.epic, language)
+  if (subject.kind === 'worktree') return fillWorktreePlaceholders(text, subject.worktree)
   return boardSessionPrompt(text, subject.feature, language)
 }
 

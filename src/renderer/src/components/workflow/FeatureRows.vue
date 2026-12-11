@@ -23,6 +23,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
 import FeatureRow from './FeatureRow.vue'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const props = defineProps<{
   features: readonly Feature[]
@@ -158,11 +159,7 @@ function menuFromButton(event: MouseEvent, feature: Feature): void {
 
 function closeMenu(restoreFocus: boolean): void {
   menu.value = undefined
-  // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus)
-    void nextTick(() => {
-      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
-    })
+  if (restoreFocus) focusMenuOpener(() => menuOpener)
 }
 </script>
 

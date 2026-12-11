@@ -15,8 +15,9 @@ import type { MenuHost } from '@src/main/ports/menu-host'
 import type { AppShell, AppShellEvents } from '@src/main/ports/app-shell'
 import type { ClaudeCli } from '@src/main/ports/claude-cli'
 import type { ClaudeData } from '@src/main/ports/claude-data'
-import type { GitFiles } from '@src/main/ports/git-files'
+import type { GitFiles, PreparationFiles, WorktreeFiles } from '@src/main/ports/git-files'
 import { fakeGitCli } from '@tests/fakes/git-cli'
+import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import type { HostPlatform, PlatformId } from '@src/main/ports/host-platform'
 import type { PtyPort } from '@src/main/ports/pty'
 import type { AppIpcEvent } from '@src/main/ipc/sender'
@@ -224,8 +225,9 @@ export function parts(id: PlatformId = 'linux') {
     platform: platformFor(id),
     files: memoryFiles({}),
     watcher: fakeFileWatcher(),
-    gitFiles: {} as GitFiles,
+    gitFiles: {} as GitFiles & WorktreeFiles & PreparationFiles,
     gitCli: fakeGitCli(),
+    setupShell: fakeSetupShell(),
     cli: fakeCli(),
     appData: createAppData,
     windows: fakeWindows,

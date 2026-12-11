@@ -20,6 +20,7 @@ import {
   summaryAcrossIds
 } from '../../shared/sessions/session-list'
 import { withStartedFrom, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
+import { worktreeRootOf } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import type { DesktopArchive, LocatedSession, TranscriptIndex, TranscriptSummary } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
@@ -78,21 +79,36 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
   }
 }
 
-/** Die Sessions im Ordner der Umgebung, auch die laufenden ohne Transkript. */
-const sessionsInside = (
-  environmentPath: AbsolutePath,
-  all: LocatedSession[],
-  activity: ActivityWatch
-): LocatedSession[] => listedInside(environmentPath, all, activity.inBackground(), pathPlatform)
+/** Die Umgebung samt den Ordnern ihrer Worktrees (`worktreeRootsOf` in `sessions.ts`). */
+export interface EnvironmentFolders {
+  path: AbsolutePath
+  /** Die verknüpften Worktrees, wo sie auch liegen; leer ohne Git. */
+  roots: readonly string[]
+  /** Die entfernten Worktrees (worktree-management/11): Ihre Sessions gehören weiter dazu, als „Worktree entfernt“. */
+  removed?: readonly string[]
+}
 
-/** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
+/** Die Ordner, deren Sessions zur Umgebung gehören: die Worktrees und die entfernten. */
+const allRoots = ({ roots, removed = [] }: EnvironmentFolders): readonly string[] => [...roots, ...removed]
+
+/** Liegt der Arbeitsordner in einem entfernten Worktree und in keinem, den es gibt? */
+export const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolders): true | undefined =>
+  worktreeRootOf(cwd, roots, pathPlatform) === undefined && worktreeRootOf(cwd, removed, pathPlatform) !== undefined
+    ? true
+    : undefined
+
+/** Die Sessions im Ordner der Umgebung und ihren Worktrees, auch die laufenden ohne Transkript. */
+const sessionsInside = (environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) =>
+  listedInside(environment.path, all, activity.inBackground(), pathPlatform, allRoots(environment))
+
+/** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung oder einem ihrer Worktrees? */
 export function isSessionInside(
-  environmentPath: AbsolutePath,
+  environment: EnvironmentFolders,
   sessionId: SessionId,
   all: LocatedSession[],
   activity: ActivityWatch
 ): boolean {
-  return sessionsInside(environmentPath, all, activity).some((info) => info.sessionId === sessionId)
+  return sessionsInside(environment, all, activity).some((info) => info.sessionId === sessionId)
 }
 
 /**
@@ -125,12 +141,12 @@ interface CurrentSessions {
 
 /** Die Sessions der Umgebung ohne die IDs, unter denen sie früher liefen. */
 async function currentSessions(
-  environmentPath: AbsolutePath,
+  environment: EnvironmentFolders,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   activity: ActivityWatch
 ): Promise<CurrentSessions> {
-  const inside = sessionsInside(environmentPath, all, activity)
+  const inside = sessionsInside(environment, all, activity)
   const shown = inside.map((info) => info.sessionId)
   const neighbours = transcripts.neighboursOf(shown)
   /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
@@ -166,13 +182,13 @@ async function currentSessions(
 
 /** Archivierte Sessions zählen nicht, auch nicht für die Farbe. */
 export async function overviewOf(
-  environmentPath: AbsolutePath,
+  environment: EnvironmentFolders,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
   activity: ActivityWatch
 ): Promise<SessionOverview> {
-  const { sessions } = await currentSessions(environmentPath, all, transcripts, activity)
+  const { sessions } = await currentSessions(environment, all, transcripts, activity)
   const inside = sessions.filter((info) => !isArchived(info, desktop))
   return overviewFrom(inside.map((info) => activity.activityOf(info.sessionId).status))
 }
@@ -196,14 +212,14 @@ export interface StartedFromSource {
 
 /** Nach Startzeit, älteste zuerst. Das Raster sortiert danach noch nach Status. */
 export async function sessionsOf(
-  environmentPath: AbsolutePath,
+  environment: EnvironmentFolders,
   all: LocatedSession[],
   transcripts: TranscriptIndex,
   desktop: DesktopArchive,
   activity: ActivityWatch,
   startedFrom?: StartedFromSource
 ): Promise<Session[]> {
-  const current = await currentSessions(environmentPath, all, transcripts, activity)
+  const current = await currentSessions(environment, all, transcripts, activity)
   const idsOf = (sessionId: SessionId): SessionId[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
   const sorted = sortByStart(
@@ -222,6 +238,8 @@ export async function sessionsOf(
       return {
         id: info.sessionId,
         cwd: info.cwd,
+        worktree: worktreeRootOf(info.cwd, environment.roots, pathPlatform),
+        worktreeRemoved: inRemoved(info.cwd, environment),
         lastActivity: Math.max(info.lastModified, transcripts.modifiedAt(info.sessionId) ?? 0),
         title: info.summary || undefined,
         archived: isArchived(info, desktop),

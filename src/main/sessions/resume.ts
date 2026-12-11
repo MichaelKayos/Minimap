@@ -13,6 +13,7 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
+import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import { isFolder } from '../environment'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -27,6 +28,8 @@ export interface ResumeDependencies {
   whereabouts(sessionId: SessionId): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: AbsolutePath, sessionId: SessionId): Promise<AbsolutePath | undefined>
+  /** Liegt der Arbeitsordner in einem aufgeräumten Worktree (worktree-management/11)? Dann nur lesbar. */
+  inRemovedWorktree(environmentPath: string, cwd: string): boolean
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
@@ -35,6 +38,12 @@ export interface ResumeDependencies {
    * Session-ID in `claude agents`: Die zählt nicht als eigene Session (`activity.ts`).
    */
   holdStarting(attachId: AttachId, sessionId: SessionId): void
+  /**
+   * Der Worktree der Umgebung, in dem der Arbeitsordner liegt, mit Port-Block
+   * (worktree-management/07); `undefined` im Hauptordner. Fortgesetzt bekommt
+   * die Session dieselben Variablen wie beim Start.
+   */
+  worktreeOf(environmentPath: string, cwd: string): Promise<AgentWorktree | undefined>
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): je Session ein
    * Fortsetzen; danach bleibt sie dem Fenster reserviert, bis es sie anhängt.
@@ -77,6 +86,8 @@ async function resume(
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
+  // Auch wenn es den Ordner wieder gibt: Er ist nicht mehr der Worktree der Session.
+  if (deps.inRemovedWorktree(environmentPath, cwd)) throw new Failed('gone', messages().failures.resume.worktreeRemoved)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
   if (!(await isFolder(deps.files, cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
 
@@ -101,7 +112,8 @@ async function resume(
     deps.holdStarting(found.stoppedAttachId, sessionId)
     return { attachId: found.stoppedAttachId }
   }
-  await resumeInBackground(deps, sessionId, cwd)
+  const worktree = await deps.worktreeOf(environmentPath, cwd)
+  await resumeInBackground(deps, sessionId, cwd, worktree && worktreeEnvironment(worktree))
   return {}
 }
 
@@ -122,9 +134,10 @@ async function runsUnderNewId(
 async function resumeInBackground(
   { cli, sessionIdOf, holdStarting }: ResumeDependencies,
   sessionId: SessionId,
-  cwd: string
+  cwd: string,
+  env: Readonly<Record<string, string>> | undefined
 ): Promise<void> {
-  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
+  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd, env)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
   if (copy) await rejectCopy(cli, attachId, output)

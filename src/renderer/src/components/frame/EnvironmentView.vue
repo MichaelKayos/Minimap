@@ -17,6 +17,7 @@ import { useDomEvent } from '../../composables/use-dom-event'
 import { useEnvironmentFollowers } from '../../composables/use-environment-followers'
 import { useGoCommands } from '../../composables/use-go-commands'
 import { useNewTerminalKey } from '../../composables/use-new-terminal-key'
+import { useQuickStartHere } from '../../composables/use-quick-start-here'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useViewHistory } from '../../composables/use-view-history'
 import { isFullscreen, startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
@@ -191,6 +192,8 @@ useDomEvent('window', 'drop', () => drag.fileDragEnded())
 
 // Die Shells vom Neuladen kommen zurück (terminal/48); neue tragen den Vorsatz der Seite und warten nicht darauf.
 onMounted(() => void shells.restore())
+// Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
+newSessions.onQuickStart(useQuickStartHere())
 useEnvironmentFollowers({
   'sidebar-toggle': () => void toggleSidebar(),
   ...useGoCommands({
@@ -238,6 +241,8 @@ onBeforeUnmount(() => navigation.withoutEpic())
         <SessionOverview
           ref="overview"
           :hidden="fullscreen || !!mainView.page"
+          :environment-path="environment.path"
+          @back="backToGrid"
           @open-layout="openArrangement"
           @slot="(id, slot) => setSlot(tileSlots, id, slot)"
           @shell-slot="(id, slot) => setSlot(shellSlots, id, slot)"
@@ -261,6 +266,9 @@ onBeforeUnmount(() => navigation.withoutEpic())
           @ready="newSessions.startInTerminal"
           @retry="newSessions.retryNewSession"
           @confirm="newSessions.confirmNewSession"
+          @anyway="newSessions.startAnyway"
+          @run="newSessions.runSetup"
+          @cancel="newSessions.cancelNewSession"
           @key="(event) => terminals.typeAhead(event, undefined)"
         />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->

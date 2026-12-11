@@ -4,7 +4,7 @@
  */
 import type { AppFiles, SystemHost } from '../../host'
 import type { CanvasWatch, ExplorerWatch, FileSearch, PreviewWatch } from '../../explorer'
-import type { BranchWatch, GitCheckoutWatch } from '../../git'
+import type { BranchWatch, GitCheckoutWatch, WorktreePreparation, Worktrees } from '../../git'
 import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentOpener } from '../../environment'
@@ -61,6 +61,21 @@ export interface RouteDependencies {
   gitFiles: GitFiles
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
+  /** Die Worktrees der Umgebungen (worktree-management/08). */
+  worktrees: Pick<
+    Worktrees,
+    | 'show'
+    | 'rootsOf'
+    | 'create'
+    | 'form'
+    | 'agentWorktreeOf'
+    | 'locationFolderOf'
+    | 'cleanUpPreview'
+    | 'cleanUp'
+    | 'removeEntriesPreview'
+    | 'removeEntries'
+  > &
+    Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -128,7 +143,19 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
       routeClipboard(router, system.clipboard, registry, log),
       routeEnvironments(router, parts.opener, log),
-      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, terminals, appData, registry, log }),
+      routeNewSession(router, {
+        platform,
+        cli,
+        data,
+        files,
+        sessionIdOf,
+        pty,
+        terminals,
+        appData,
+        registry,
+        log,
+        worktrees: parts.worktrees
+      }),
       routeExplorer(router, {
         host,
         files,
@@ -141,7 +168,12 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         explorers: parts.explorers,
         log
       }),
-      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.branches, parts.checkouts, {
+        worktrees: parts.worktrees,
+        shell: system.shell,
+        sessions: list,
+        terminals
+      }),
       routePreview(router, {
         host,
         files,
@@ -159,6 +191,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         appData,
         appFiles,
         registry,
+        shell: system.shell,
         scopeOf,
         log
       }),

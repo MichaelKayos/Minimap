@@ -6,13 +6,12 @@
  * der ⋯-Knopf neben der Karte oder die Kontextmenü-Taste (Umschalt+F10), mit
  * Pfeiltasten; Esc gibt den Fokus zurück. Ein Klick auf die Karte öffnet das Epic.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
 import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { useOverlaysStore } from '../../stores/overlays'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -21,13 +20,13 @@ import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
+import { focusMenuOpener } from '../../composables/use-menu-focus'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
-const overlays = useOverlaysStore()
 const startup = useStartupStore()
 const workflow = useWorkflowBoardStore()
 const t = useMessages()
@@ -76,11 +75,7 @@ function fromButton(event: MouseEvent): void {
 
 function close(restoreFocus: boolean): void {
   menu.value = undefined
-  // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus)
-    void nextTick(() => {
-      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
-    })
+  if (restoreFocus) focusMenuOpener(() => menuOpener)
 }
 </script>
 

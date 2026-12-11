@@ -16,12 +16,16 @@ type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: strin
  * mit Sessions, Leseansichten oder Dateien und dem aktiven Feld, mit einem
  * Feld das Vollbild; im Verlauf ist sie ein Eintrag (app-rahmen/44); `via`
  * merkt sich das Board darunter, damit „◀“ dorthin führt wie vorher. `starting`: die neue Session ohne ID im Vollbild; der
- * Verlauf kennt sie nicht (`historyView`).
+ * Verlauf kennt sie nicht (`historyView`). `worktree`: die Sessions eines
+ * Worktrees wie im Raster, `path` wie Git ihn nennt, `null` der Hauptordner
+ * (worktree-management/09).
  */
 export type View =
   | { kind: 'grid' }
   /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
   | { kind: SimplePage }
+  /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
+  | { kind: 'worktree'; path: string | null }
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
   | { kind: 'open'; layout: Layout; via?: Via }

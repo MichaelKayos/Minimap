@@ -6,6 +6,32 @@ export const sessionDialogs: SessionDialogsMessages = {
   newSession: {
     title: 'New session',
     folder: 'Start folder',
+    worktree: {
+      label: 'Worktree',
+      none: 'None',
+      new: 'New worktree',
+      existing: 'Existing',
+      base: 'Base',
+      branch: 'Branch',
+      dirty: 'Uncommitted changes stay in the main folder',
+      unavailable: {
+        'no-git': 'No Git',
+        'git-too-old': 'Git too old',
+        'no-repo': 'No repo',
+        'no-commits': 'No commits',
+        'not-main': 'Not the main folder'
+      },
+      switchNamed: (name) => `Worktree ${name}`,
+      newFailed: (reason) => `No new worktree: ${reason}`,
+      noName: 'no free name or location',
+      busy: {
+        title: (name) => `A session is already running in ${name}`,
+        session: 'Session',
+        open: 'Switch to session',
+        here: 'Start here anyway',
+        newWorktree: 'New worktree'
+      }
+    },
     model: 'Model',
     effort: 'Effort',
     permissionMode: 'Permission mode',

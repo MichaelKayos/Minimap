@@ -173,14 +173,32 @@ describe('WorkflowConfigDialog: Basisordner', () => {
 })
 
 describe('WorkflowConfigDialog: Speichern', () => {
+  it('nur die Voreinstellung der Worktrees geändert: Speichern schreibt sie, Schließen fragt erst (worktree-management/05)', async () => {
+    const { wrapper, api } = await mountDialog()
+    await wrapper.get('.worktree-default').setValue(true)
+    await wrapper.get('button.close').trigger('click')
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.saveConfig.mock.calls[0]![0].config).toMatchObject({
+      worktreeDefault: true,
+      worktreeLocation: ''
+    })
+    wrapper.unmount()
+  })
+
   it('speichert Basisordner, Spaltennamen und die Haken für den Session-Start', async () => {
     const { wrapper, api, notice } = await mountDialog()
     await typeRoot(wrapper, ' docs/features/ ')
     await wrapper.get('input[aria-label="Name der Spalte 4"]').setValue('Umsetzen')
     const boxes = wrapper.findAll('.toggle input')
-    expect(boxes).toHaveLength(2)
+    expect(boxes).toHaveLength(3)
     await boxes[0]!.setValue(false)
     await boxes[1]!.setValue(false)
+    // Voreinstellung und Ort der Worktrees (worktree-management/05): ab Werk aus und leer.
+    expect((boxes[2]!.element as HTMLInputElement).checked).toBe(false)
+    await wrapper.get('.worktree-default').setValue(true)
+    await wrapper.get('.worktree-location').setValue('../trees')
     expect(wrapper.findAll('#workflow-panel-workflow textarea')).toHaveLength(0)
     await wrapper.get('form').trigger('submit')
     await settle()
@@ -188,6 +206,7 @@ describe('WorkflowConfigDialog: Speichern', () => {
     expect(saved.root).toBe('docs/features')
     expect(saved.columns[3]!.title).toBe('Umsetzen')
     expect([saved.ticketSession, saved.featureSession]).toEqual([false, false])
+    expect([saved.worktreeDefault, saved.worktreeLocation]).toEqual([true, '../trees'])
     expect(notice).toHaveBeenCalledWith('Workflow-Einstellungen gespeichert.')
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()

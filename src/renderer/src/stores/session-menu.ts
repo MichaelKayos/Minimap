@@ -87,7 +87,8 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       renameBlocked: renameBlock(session, m()),
       ended: session.location === 'nowhere',
       resuming: terminals.resuming.has(session.id),
-      startBlocked: startup.sessionBlockText,
+      // Aus einem entfernten Worktree nur lesbar (worktree-management/11).
+      startBlocked: session.worktreeRemoved ? m().environment.worktree.removed : startup.sessionBlockText,
       stop: stopOption(session),
       stopping: notices.pendingStops.has(session.id),
       ticket: !!ticketOf(session),
@@ -123,7 +124,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   }
 
   function showProgress(progress: SessionProgress): void {
-    if (progress.kind === 'start') return
+    if (progress.kind !== 'stop') return
     const state = notices.pendingStops.get(progress.sessionId)
     if (state?.requestId === progress.requestId) {
       notices.pendingStops.set(progress.sessionId, { ...state, phase: progress.phase })

@@ -20,6 +20,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = absolutePath(resolve('/demo'))
+/** Die Umgebung ohne Worktrees, wie ohne Git. */
+const folders = { path: environment, roots: [] }
 const drafted = sid('aaaaaaaa-0000-4000-8000-000000000001')
 const archived = sid('bbbbbbbb-0000-4000-8000-000000000002')
 
@@ -63,7 +65,7 @@ describe('Lesemodell aus Beispieldateien', () => {
   it('zeigt die Sessions der Umgebung mit Model, letzter Nachricht und Subagents', async () => {
     const { all, transcripts, desktop } = await readModel()
 
-    const sessions = await sessionsOf(environment, all, transcripts, desktop, ended)
+    const sessions = await sessionsOf(folders, all, transcripts, desktop, ended)
 
     expect(sessions.map((session) => session.id)).toEqual([drafted, archived])
     expect(sessions[0]).toMatchObject({
@@ -79,10 +81,58 @@ describe('Lesemodell aus Beispieldateien', () => {
     expect(sessions[1]).toMatchObject({ title: 'Alt', archived: true })
   })
 
+  it('zeigt auch die Session in einem Worktree neben dem Ordner, mit dem Worktree', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    const worktree = resolve('/anderswo')
+
+    const sessions = await sessionsOf({ path: environment, roots: [worktree] }, all, transcripts, desktop, ended)
+
+    expect(sessions.map((session) => [session.title, session.worktree])).toEqual([
+      ['Entwurf', undefined],
+      ['Alt', undefined],
+      ['Fremd', worktree]
+    ])
+  })
+
+  it('zeigt die Session eines entfernten Worktrees neben dem Ordner weiter, als „Worktree entfernt“ (worktree-management/11)', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    // Wie Minimap ihn merkt: unter Windows klein und mit `/`.
+    const removed = resolve('/anderswo').replaceAll('\\', '/').toLowerCase()
+
+    const sessions = await sessionsOf(
+      { path: environment, roots: [], removed: [removed] },
+      all,
+      transcripts,
+      desktop,
+      ended
+    )
+
+    expect(sessions.map((session) => [session.title, session.worktree, session.worktreeRemoved])).toEqual([
+      ['Entwurf', undefined, undefined],
+      ['Alt', undefined, undefined],
+      ['Fremd', undefined, true]
+    ])
+  })
+
+  it('gibt es den Worktree am selben Ort wieder, gilt er', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    const worktree = resolve('/anderswo')
+
+    const sessions = await sessionsOf(
+      { path: environment, roots: [worktree], removed: [worktree] },
+      all,
+      transcripts,
+      desktop,
+      ended
+    )
+
+    expect(sessions.at(-1)).toMatchObject({ worktree, worktreeRemoved: undefined })
+  })
+
   it('zählt auf der Startseite nur, was nicht archiviert ist', async () => {
     const { all, transcripts, desktop } = await readModel()
 
-    expect(await overviewOf(environment, all, transcripts, desktop, ended)).toEqual({ count: 1, status: 'ended' })
+    expect(await overviewOf(folders, all, transcripts, desktop, ended)).toEqual({ count: 1, status: 'ended' })
   })
 
   it('zeigt eine Session nach /clear als dieselbe, unter der neuen ID', async () => {
@@ -93,7 +143,7 @@ describe('Lesemodell aus Beispieldateien', () => {
       clearedFrom: async (sessionId: string) => (sessionId === archived ? drafted : undefined)
     }
 
-    const sessions = await sessionsOf(environment, all, cleared, desktop, ended)
+    const sessions = await sessionsOf(folders, all, cleared, desktop, ended)
 
     expect(sessions.map((session) => session.id)).toEqual([archived])
     expect(sessions[0]).toMatchObject({ replaces: [drafted] })
@@ -104,7 +154,7 @@ describe('Lesemodell aus Beispieldateien', () => {
     // Im Hintergrund nennt kein Transkript die alte ID. Die Abfragen sahen den Wechsel.
     const watched = { ...ended, clearedFrom: (sessionId: string) => (sessionId === archived ? drafted : undefined) }
 
-    const sessions = await sessionsOf(environment, all, transcripts, desktop, watched)
+    const sessions = await sessionsOf(folders, all, transcripts, desktop, watched)
 
     expect(sessions.map((session) => session.id)).toEqual([archived])
     expect(sessions[0]).toMatchObject({ replaces: [drafted] })
@@ -128,7 +178,7 @@ describe('Lesemodell aus Beispieldateien', () => {
       await vi.advanceTimersByTimeAsync(0)
       await vi.advanceTimersByTimeAsync(2_000)
 
-      const sessions = await sessionsOf(environment, all, transcripts, desktop, activity)
+      const sessions = await sessionsOf(folders, all, transcripts, desktop, activity)
 
       expect(sessions.map((session) => session.id)).toEqual([archived])
       expect(sessions[0]).toMatchObject({ replaces: [drafted], location: 'background' })
@@ -150,11 +200,11 @@ describe('Lesemodell aus Beispieldateien', () => {
     }
     const source = { pairs: () => store.pairs(), scan: scanner.request }
 
-    const first = await sessionsOf(environment, all, withStarts, desktop, ended, source)
+    const first = await sessionsOf(folders, all, withStarts, desktop, ended, source)
     expect(first.map((session) => session.startedFrom)).toEqual([undefined, undefined])
 
     await vi.waitFor(() => expect(found).toHaveBeenCalled())
-    const next = await sessionsOf(environment, all, withStarts, desktop, ended, source)
+    const next = await sessionsOf(folders, all, withStarts, desktop, ended, source)
     expect(next.map((session) => session.startedFrom)).toEqual([undefined, drafted])
   })
 
@@ -179,7 +229,7 @@ describe('Lesemodell aus Beispieldateien', () => {
         sessionId === current ? { status: 'running', location: 'background' } : { status: 'ended', location: 'nowhere' }
     } as unknown as ActivityWatch
 
-    const sessions = await sessionsOf(environment, all, transcripts, desktop, running)
+    const sessions = await sessionsOf(folders, all, transcripts, desktop, running)
 
     expect(sessions.map((session) => session.id)).toEqual([current])
     expect(sessions[0]).toMatchObject({

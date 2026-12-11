@@ -1,0 +1,71 @@
+/**
+ * Was der Reiter „Worktrees“ und die Worktree-Ansicht zeigen
+ * (worktree-management/09, Spec „Anzeige und Verwaltung“, Runde 3): die
+ * Reihenfolge der Worktrees, die Sessions eines Worktrees und welche davon im
+ * Reiter stehen. Reine Funktionen.
+ */
+import { listed } from '../../../shared/explorer-delete'
+import { cleanUpOffered } from '../../../shared/git/worktree-cleanup'
+import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
+import type { Session } from '../../../shared/session'
+import { rasterRank } from './raster-tiles'
+
+/** So viele Sessions stehen je Worktree im Reiter; den Rest nennt „+n“. */
+const PREVIEW_SESSIONS = 2
+
+/**
+ * Neueste zuerst, nach der Zeit, zu der Minimap den Worktree zuerst sah; bei
+ * gleicher Zeit wie Git sie nennt. Der Zustand ändert die Reihenfolge nie, nur
+ * den Abschnitt: Zusammengeführte stehen gesammelt darunter
+ * („Zusammengeführt (n)“).
+ */
+export function worktreeSections(worktrees: readonly WorktreeView[]): {
+  open: WorktreeView[]
+  merged: WorktreeView[]
+} {
+  const ordered = worktrees.toSorted((a, b) => b.since - a.since)
+  return {
+    open: ordered.filter(({ state }) => state?.kind !== 'merged'),
+    merged: ordered.filter(({ state }) => state?.kind === 'merged')
+  }
+}
+
+/**
+ * Die Sessions, die im Worktree `path` arbeiten, ohne archivierte; `null` heißt
+ * Hauptordner, ohne die aus entfernten Worktrees (worktree-management/11).
+ */
+export function sessionsIn(sessions: readonly Session[] | undefined, path: string | null): Session[] {
+  return (sessions ?? []).filter(
+    (session) => !session.archived && !session.worktreeRemoved && (session.worktree ?? null) === path
+  )
+}
+
+/**
+ * Die Sessions im Reiter: höchstens zwei, die dringendste zuerst wie im Raster,
+ * bei gleichem Status die zuletzt aktive. `more`: so viele stehen nur in der
+ * Ansicht des Worktrees.
+ */
+export function sessionPreview(sessions: readonly Session[]): { shown: Session[]; more: number } {
+  const ordered = sessions.toSorted(
+    (a, b) => rasterRank(a.status) - rasterRank(b.status) || b.lastActivity - a.lastActivity
+  )
+  return listed(ordered, PREVIEW_SESSIONS)
+}
+
+/**
+ * Der Besitzer, wie der Reiter ihn nennt: das Feature mit seinem Titel, beim
+ * Ticket dazu die Nummer wie am Board („#12“). `undefined` ohne Besitzer (freie Session).
+ */
+export function ownerParts(
+  owner: WorktreeOwner,
+  featureTitle: (id: string) => string | undefined
+): { feature: string; number?: string } | undefined {
+  if (owner.kind === 'none') return undefined
+  const feature = featureTitle(owner.feature) || owner.feature
+  return owner.kind === 'ticket' ? { feature, number: `#${owner.number}` } : { feature }
+}
+
+/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin (`cleanUpOffered`). */
+export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
+  return cleanUpOffered(worktree.state, running.length)
+}

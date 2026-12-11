@@ -10,6 +10,7 @@ import { createWindowScopes } from '@src/main/page/window-scope'
 import { resumeSession, type ResumeDependencies } from '@src/main/sessions/resume'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
+import type { AgentWorktree } from '@src/shared/git/worktree-agent'
 import { sid } from '@tests/fakes/session-id'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
@@ -34,6 +35,7 @@ function dependencies(cwd: string): ResumeDependencies {
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
+    inRemovedWorktree: vi.fn(() => false),
     sessionIdOf: vi.fn(async () => undefined),
     continuationOf: vi.fn(async () => undefined),
     terminals
@@ -83,8 +85,10 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => folder),
+    inRemovedWorktree: vi.fn((_environmentPath: string, _cwd: string) => false),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
+    worktreeOf: vi.fn(async () => undefined as AgentWorktree | undefined),
     holdStarting: vi.fn(),
     terminals,
     ...overrides
@@ -112,6 +116,17 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(await resumeSession(deps, absolutePath('/umgebung'), sid('ohne-verlauf'), owner)).toEqual(
       failed('gone', messages().failures.resume.noHistory)
     )
+    scopes.endScopeOf(owner)
+  })
+
+  it('in einem aufgeräumten Worktree: „gone“, nichts startet, auch wenn es den Ordner wieder gibt', async () => {
+    const deps = fake({ inRemovedWorktree: vi.fn(() => true) })
+    const owner = window()
+    expect(await resumeSession(deps, absolutePath('/umgebung'), sid('im-worktree'), owner)).toEqual(
+      failed('gone', messages().failures.resume.worktreeRemoved)
+    )
+    expect(deps.inRemovedWorktree).toHaveBeenCalledWith('/umgebung', folder)
+    expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     scopes.endScopeOf(owner)
   })
 
@@ -190,10 +205,27 @@ describe('Fortsetzen im Hintergrund', () => {
     expect(await resumeSession(deps, absolutePath('/umgebung'), sid('gestartet'), owner)).toEqual({
       outcome: 'resumed'
     })
-    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder)
+    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder, undefined)
     expect(deps.sessionIdOf).toHaveBeenCalledWith('kurz')
     expect(deps.cli.stop).not.toHaveBeenCalled()
     expect(deps.holdStarting).toHaveBeenCalledExactlyOnceWith(kurz, sid('gestartet'))
+    scopes.endScopeOf(owner)
+  })
+
+  it('eine Session im Worktree bekommt dieselben Variablen wie beim Start, samt Port-Block (worktree-management/07)', async () => {
+    const worktreeOf = vi.fn(async () => ({ name: '07-x', branch: 'minimap/wm/07-x', base: 'main', portBase: 41020 }))
+    const deps = fake({ sessionIdOf: vi.fn(async () => 'gestartet'), worktreeOf })
+    const owner = window()
+    expect(await resumeSession(deps, absolutePath('/umgebung'), sid('gestartet'), owner)).toEqual({
+      outcome: 'resumed'
+    })
+    expect(worktreeOf).toHaveBeenCalledWith('/umgebung', folder)
+    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder, {
+      MINIMAP_WORKTREE: '07-x',
+      MINIMAP_WORKTREE_BRANCH: 'minimap/wm/07-x',
+      MINIMAP_WORKTREE_BASE: 'main',
+      MINIMAP_PORT_BASE: '41020'
+    })
     scopes.endScopeOf(owner)
   })
 

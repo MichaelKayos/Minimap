@@ -9,6 +9,7 @@ import { computed, shallowRef } from 'vue'
 import { sessionMove } from '../../../shared/workflow/board'
 import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
 import type { Ticket } from '../../../shared/workflow/model'
+import { fillWorktreePlaceholders } from '../../../shared/git/worktree-agent'
 import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../shared/workflow/prompt'
 import {
   defaultFor,
@@ -68,13 +69,16 @@ export const useWorkflowTemplatesStore = defineStore('workflow-templates', () =>
   /**
    * Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start.
    * Eine Session ohne Feature braucht keine Konfiguration: Die Datei kommt auch ohne sie in den Prompt.
+   * Ebenso ein Worktree (worktree-management/10): nur Name, Branch und Basis.
    */
   const fillTemplate = (text: string, subject: PromptSubject): string =>
     subject.kind === 'session'
       ? freeSessionPrompt(text, subject.file)
-      : state.config
-        ? fillPrompt(text, subject, state.config, currentLanguage())
-        : text
+      : subject.kind === 'worktree'
+        ? fillWorktreePlaceholders(text, subject.worktree)
+        : state.config
+          ? fillPrompt(text, subject, state.config, currentLanguage())
+          : text
   /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
   const promptOf = (choice: TemplateChoice, subject: PromptSubject): string =>
     choice.text ?? fillTemplate(choice.template.prompt, subject)

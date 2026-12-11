@@ -10,6 +10,7 @@ import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { measureAfterPaint } from '../util/performance'
+import { useQuickStartHere } from './use-quick-start-here'
 import type { SessionId } from '../../../shared/brands'
 
 /**
@@ -55,6 +56,7 @@ export function useSidebarActions() {
   const board = useWorkflowBoardStore()
   const newSessions = useNewSessionStore()
   const workflowDialogs = useWorkflowDialogsStore()
+  const quickStartHere = useQuickStartHere()
 
   /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
   function open(session: Session): void {
@@ -93,7 +95,17 @@ export function useSidebarActions() {
     /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
     newSession(): void {
       drawer.close()
-      void newSessions.startNewSession()
+      if (!quickStartHere()) void newSessions.startNewSession()
+    },
+    /**
+     * Ein Worktree oder, mit `null`, der Hauptordner aus dem Reiter „Worktrees“
+     * (worktree-management/09, Q28, Q29): seine Sessions im Raster, auch aus dem
+     * Vollbild; die Anordnung bleibt dahinter behalten.
+     */
+    async openWorktree(path: string | null): Promise<void> {
+      drawer.close()
+      drag.closePicker()
+      await mainView.navigate([{ type: 'park' }, { type: 'worktree', path }])
     },
     /** Eine Datei aus dem Explorer ist in der Vorschau offen. */
     openedFile(): void {

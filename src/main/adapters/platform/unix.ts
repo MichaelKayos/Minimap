@@ -64,7 +64,10 @@ const claudeTerminalCommand = (args: readonly string[]): string =>
   claudeCommand(args)
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
-export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
+export type LoginShell = (
+  command: string,
+  options?: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined }
+) => Promise<ShellResult>
 /** Startet ein Programm ohne Shell. Tests geben ein eigenes. */
 export type DirectRun = (
   file: string,
@@ -146,7 +149,10 @@ export function createUnixPlatform(
     },
     async runClaude(args, options) {
       const found = await runtime().catch(() => undefined)
-      if (found?.kind === 'direct') return direct(found.file, args, found.env, options?.cwd)
+      if (found?.kind === 'direct') {
+        const env = options?.env ? { ...found.env, ...options.env } : found.env
+        return direct(found.file, args, env, options?.cwd)
+      }
       return shell(claudeCommand(args), options)
     },
     runGit: gitRunner(
@@ -258,11 +264,13 @@ function runDirect(
 function runInLoginShell(
   shell: string,
   command: string,
-  options: { cwd?: string | undefined } = {}
+  options: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined } = {}
 ): Promise<ShellResult> {
   const marker = newMarker()
   const child = spawn(shell, shellArgs(wrapInMarkers(command, marker)), {
     cwd: options.cwd,
+    // Mit eigenen Variablen (worktree-management/07) zu denen der App dazu; ohne erbt die Shell sie.
+    ...(options.env && { env: { ...process.env, ...options.env } }),
     // Ohne Eingabe: Ein Befehl, der von stdin liest, würde sonst ewig warten.
     stdio: ['ignore', 'pipe', 'pipe'],
     // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei

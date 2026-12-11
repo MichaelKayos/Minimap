@@ -31,7 +31,9 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { anyLinkable } from '../../workflow/link-ticket'
+import NewSessionWorktree from './NewSessionWorktree.vue'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -77,6 +79,8 @@ const optionsOpen = ref(!props.preset?.ticket)
 const t = useMessages()
 /** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
+// Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(props.preset, input)
 /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
 const options = computed(() => newSessionOptions(t.value, defaults.value))
 
@@ -148,7 +152,12 @@ function submit(): void {
   if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
     return
   }
-  emit('start', startRequest(input), ticketLinkFor(props.preset, moveTicket.value, link.value))
+  const worktree = requestedWorktree()
+  emit(
+    'start',
+    { ...startRequest(input), ...(worktree && { worktree }) },
+    ticketLinkFor(props.preset, moveTicket.value, link.value)
+  )
 }
 
 function keydown(event: KeyboardEvent): void {
@@ -286,6 +295,9 @@ function keydown(event: KeyboardEvent): void {
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
         <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
+
+      <!-- Unter dem Startordner: wo die Session arbeitet (worktree-management/04). -->
+      <NewSessionWorktree v-model:choice="worktreeChoice" v-model:base="worktreeBase" :info="worktreeInfo" />
     </div>
 
     <div class="actions">

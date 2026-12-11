@@ -62,13 +62,37 @@ export const failures = {
     listFailed: (attachId: string) =>
       `Die Session ${attachId} ist gestartet, aber „claude agents --json“ ist gescheitert.`,
     notListed: (attachId: string) =>
-      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`
+      `Die Session ${attachId} ist gestartet, aber „claude agents --json“ nennt sie nicht.`,
+    /** Der Worktree entstand nicht; der Grund als Wort, bei `exit` dazu Exit-Code und Meldung von Git. */
+    worktreeFailed: (reason: string) => `Der Worktree wurde nicht angelegt: ${reason}.`,
+    worktreeReasons: {
+      unavailable: 'Git taugt in diesem Ordner nicht',
+      exists: 'kein freier Name',
+      exit: 'Git lehnte ab',
+      missing: 'Git fehlt',
+      timeout: 'Zeitlimit überschritten',
+      failed: 'Git lief nicht bis zum Ende',
+      refused: 'Name abgelehnt'
+    },
+    notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.',
+    /** Die Vorbereitung des Worktrees scheiterte (worktree-management/06); er steht trotzdem. */
+    ignoredUnknown: 'Git nannte die ignorierten Dateien nicht. Aus .worktreeinclude wurde nichts kopiert.',
+    copyFailed: (files: string) => `Nicht kopiert: ${files}.`,
+    setupExit: (command: string, exitCode: number) => `„${command}“ endete mit Code ${exitCode}.`,
+    setupStopped: (command: string, reason: string) => `„${command}“: ${reason}.`,
+    setupReasons: {
+      missing: 'die Shell startete nicht',
+      timeout: 'Zeitlimit überschritten',
+      cancelled: 'abgebrochen',
+      failed: 'lief nicht bis zum Ende'
+    }
   },
   resume: {
     noHistory: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.',
     folderMissing: (folder: string) => `Der Arbeitsordner „${folder}“ fehlt.`,
     inTerminal: 'Die Session läuft inzwischen in einem Terminal.',
     elsewhere: 'Die Session läuft inzwischen woanders.',
+    worktreeRemoved: 'Der Worktree dieser Session ist aufgeräumt. Sie lässt sich nur noch lesen.',
     newId: 'Die Session läuft inzwischen unter einer neuen ID weiter.',
     listFailed: (attachId: string, error: string) =>
       `Die Session ${attachId} läuft im Hintergrund, aber „claude agents --json“ ist gescheitert (${error}). ` +

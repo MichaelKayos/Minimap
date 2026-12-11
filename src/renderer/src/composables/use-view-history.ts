@@ -17,6 +17,7 @@ import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
+import { useWorktreesStore } from '../stores/worktrees'
 import { contentsOf, historyView, type View } from '../frame/view-history'
 import { useDomEvent } from './use-dom-event'
 import { useKeys, type KeyContext } from './use-keys'
@@ -29,6 +30,7 @@ export function useViewHistory(): void {
   const shells = useShellsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
+  const worktrees = useWorktreesStore()
 
   const current = computed(() => historyView(shown.view))
 
@@ -58,7 +60,12 @@ export function useViewHistory(): void {
 
   const facts: PageFacts = { featureExists, epicExists }
 
+  /** Einen aufgeräumten Worktree gibt es nicht mehr; der Hauptordner bleibt (worktree-management/09). */
+  const worktreeExists = (shown: string | null): boolean =>
+    shown === null || worktrees.worktrees.some(({ path }) => path === shown)
+
   function resolves(view: View): boolean {
+    if (view.kind === 'worktree') return worktreeExists(view.path)
     if (view.kind !== 'open') return pageResolves(view, facts)
     // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).
     if (view.via && !pageResolves(view.via, facts)) return false

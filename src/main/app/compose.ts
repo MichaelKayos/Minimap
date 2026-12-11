@@ -14,7 +14,13 @@
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
 import { createCanvasWatch, createExplorerWatch, createFileSearch, createPreviewWatch } from '../explorer'
-import { createBranchWatch, createCheckoutWatch } from '../git'
+import {
+  createBranchWatch,
+  createCheckoutWatch,
+  createSetupApprovals,
+  createWorktreePreparation,
+  createWorktrees
+} from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
@@ -24,6 +30,8 @@ import { createSessions, sessionActions } from '../sessions'
 import { createSettings } from '../settings'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
+import { pathPlatformFor } from '../../shared/path-containment'
+import { gitFolder } from '../../shared/git/worktrees'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
@@ -41,7 +49,8 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
-import type { GitFiles } from '../ports/git-files'
+import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
+import type { SetupShell } from '../ports/setup-shell'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
@@ -53,7 +62,7 @@ import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
 import { guardEveryPage } from '../page/page-guards'
-import { createBoard, followWorkflow } from '../workflow'
+import { createBoard, followWorkflow, workflowState } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -61,9 +70,11 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
-  gitFiles: GitFiles
+  gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
+  /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
+  setupShell: SetupShell
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
   /**
@@ -152,7 +163,18 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  {
+    platform,
+    files,
+    watcher,
+    gitFiles,
+    gitCli,
+    setupShell,
+    cli,
+    logged,
+    startClock = processStartClock,
+    ...parts
+  }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -187,12 +209,26 @@ function build(
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
-  const terminals = createTerminals({ platform, pty, log, scopeOf })
+  const terminals = createTerminals({
+    platform,
+    pty,
+    log,
+    scopeOf,
+    // Erst bei einem Start oder Anhängen gefragt; die Worktrees entstehen weiter unten.
+    worktreeRootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
+  })
   const startReport = createStartReport(log, startClock)
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
   const quit = createQuit(leave)
-  const board = createBoard({ files, watcher, scopeOf, log })
+  const board = createBoard({
+    files,
+    watcher,
+    scopeOf,
+    log,
+    // Das Board liest auch die aktiven Worktrees (worktree-management/12); sie entstehen weiter unten.
+    worktreesOf: (environmentPath) => worktrees.viewsOf(environmentPath)
+  })
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -233,6 +269,33 @@ function build(
   // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
   diagnostics.startCrashReports()
 
+  // Die Worktrees der Umgebungen (worktree-management/08): Ihre Ordner gehören zur Zuordnung der Sessions.
+  const worktrees = createWorktrees({
+    cli: gitCli,
+    files: gitFiles,
+    platform: pathPlatformFor(platform.id),
+    appData,
+    log,
+    rootsChanged: () => sessions.schedulePush(),
+    // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
+    locationOf: async (environmentPath) =>
+      (await workflowState({ appData, files }, gitFolder(environmentPath))).config.worktreeLocation,
+    // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
+    rootOf: async (environmentPath) => (await workflowState({ appData, files }, gitFolder(environmentPath))).config.root
+  })
+  // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
+  const preparation = own(
+    createWorktreePreparation({
+      cli: gitCli,
+      files: gitFiles,
+      setup: setupShell,
+      platform: pathPlatformFor(platform.id),
+      // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner.
+      approvals: createSetupApprovals(appData, log, pathPlatformFor(platform.id))
+    })
+  )
+  // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
+  own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))
   const sessions = createSessions({
     platform,
     cli,
@@ -244,12 +307,24 @@ function build(
     sessionCleared: terminals.clearedTerminal,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    worktreeRootsOf: worktrees.rootsOf,
+    removedWorktreesOf: worktrees.removedOf,
+    sessionCwdsChanged: worktrees.sessionsChanged,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
   own(sessions)
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
-  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
+  const actions = sessionActions(sessions, {
+    platform,
+    cli,
+    data: claudeData,
+    files,
+    dialog,
+    scopeOf,
+    terminals,
+    worktrees
+  })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
@@ -284,6 +359,7 @@ function build(
         },
         gitFiles,
         gitCli,
+        worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
         files,
         watcher,
         board,
