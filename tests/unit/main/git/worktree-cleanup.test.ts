@@ -151,7 +151,7 @@ describe('Aufräumen: welcher Weg den Branch löscht (Q37)', () => {
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memoryOf(), notRunning)).toMatchObject({
       ok: false,
       reason: 'branch-kept',
-      keptBranch: BRANCH
+      keptBranch: { branch: BRANCH, squash: true, tip: MAIN_HEAD }
     })
   })
 
@@ -278,7 +278,7 @@ describe('Aufräumen: ein Schritt scheitert', () => {
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
       ok: false,
       reason: 'branch-kept',
-      keptBranch: BRANCH
+      keptBranch: { branch: BRANCH, squash: false, tip: MAIN_HEAD }
     })
     expect(memory.removedOf('/repo')).toEqual([WORKTREE])
   })

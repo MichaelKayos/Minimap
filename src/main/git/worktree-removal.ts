@@ -12,6 +12,7 @@ import type { DeleteBranchReason } from '../../shared/git/worktree-cleanup'
 import type { NewWorktreeResult } from './new-worktree'
 import { createHalfCreated, discardIncomplete } from './incomplete-worktree'
 import { cleanUpWorktree, type CleanUpSources } from './worktree-cleanup'
+import { deletePlanned, type BranchPlan } from './squash-branch'
 import { guardOf, usedIn, type WorktreeActivity } from './worktree-holds'
 import type { WorktreeMemory } from './worktree-memory'
 import { removeWorktree } from './worktree-remove'
@@ -24,8 +25,11 @@ export function createWorktreeRemoval(
   changed: (environmentPath: string) => void
 ) {
   const halfCreated = createHalfCreated(sources.platform)
-  /** Je Umgebung die Branches, die Aufräumen in diesem Lauf stehen ließ: Nur sie löscht „Branch löschen …“. */
-  const kept = new Map<string, Set<string>>()
+  /**
+   * Je Umgebung die Branches, die Aufräumen in diesem Lauf stehen ließ, mit dem
+   * Plan des Löschens: Nur sie löscht „Branch löschen …“, und so wie Aufräumen.
+   */
+  const kept = new Map<string, Map<string, BranchPlan>>()
 
   /**
    * Verwirft den halb angelegten Worktree mit `--force` und `branch -D` (Q42),
@@ -52,7 +56,8 @@ export function createWorktreeRemoval(
         keptBranch: undefined,
         ...(await cleanUpWorktree(environmentPath, path, sources, memory, guard))
       }
-      if (keptBranch) kept.set(environmentPath, (kept.get(environmentPath) ?? new Set()).add(keptBranch))
+      if (keptBranch)
+        kept.set(environmentPath, (kept.get(environmentPath) ?? new Map()).set(keptBranch.branch, keptBranch))
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
       return result
     },
@@ -70,13 +75,16 @@ export function createWorktreeRemoval(
     },
     /**
      * „Branch löschen …“ nach `branch-kept` (worktree-management/18): nur ein
-     * Branch, den Aufräumen hier stehen ließ, und nur mit `branch -d`, das einen
-     * nicht zusammengeführten verweigert. Nie `-D`.
+     * Branch, den Aufräumen hier stehen ließ, nach demselben Plan: mit
+     * `branch -d`, das einen nicht zusammengeführten verweigert, nach einem
+     * Squash-Merge nur auf dem geprüften Commit (Q37). Nie `-D`.
      */
     async deleteKeptBranch(environmentPath: string, branch: string): Promise<DeleteBranchResult> {
       const branches = kept.get(environmentPath)
-      if (!branches?.has(branch)) return { ok: false, reason: 'unknown' }
-      const deleted = await sources.cli.deleteBranch(environmentPath, branch)
+      const plan = branches?.get(branch)
+      if (!branches || !plan) return { ok: false, reason: 'unknown' }
+      const deleted = await deletePlanned(environmentPath, plan, sources)
+      if (!deleted) return { ok: false, reason: 'refused' }
       if ('reason' in deleted) return { ok: false, reason: 'git' }
       if (deleted.exitCode === 0) {
         branches.delete(branch)

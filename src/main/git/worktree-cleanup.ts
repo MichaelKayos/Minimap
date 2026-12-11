@@ -29,7 +29,7 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import { endFreeSessions, type WorktreeGuard } from './worktree-holds'
 import { listOf, NOT_MAIN, stateOf } from './worktree-list'
-import { deleteSquashedBranch } from './squash-branch'
+import { deletePlanned, type BranchPlan } from './squash-branch'
 import type { WorktreeMemory } from './worktree-memory'
 
 export interface CleanUpSources {
@@ -49,7 +49,7 @@ type CleanUpPreview =
  * verweigerte (worktree-management/17, 18). `keptBranch`: der Branch, der bei
  * `branch-kept` blieb; nur im Hauptprozess, „Branch löschen …“ darf nur ihn löschen.
  */
-type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: string }
+type CleanUpResult = { ok: true } | { ok: false; reason: CleanUpReason; gitMessage?: string; keptBranch?: BranchPlan }
 
 /** Wie Entsperren, Entfernen und Wiedersperren ausgingen; geteilt von Aufräumen und „Worktree entfernen …“. */
 type RemoveFolderResult =
@@ -176,13 +176,11 @@ export async function cleanUpWorktree(
   memory.markRemoved(environmentPath, [entry.path])
   // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
   // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
-  const deleted =
-    branchDeletion(state) === 'force'
-      ? await deleteSquashedBranch(environmentPath, entry.branch!, entry.head, sources)
-      : await cli.deleteBranch(environmentPath, entry.branch!)
+  const plan = { branch: entry.branch!, squash: branchDeletion(state) === 'force', tip: entry.head }
+  const deleted = await deletePlanned(environmentPath, plan, sources)
   if (deleted && succeeded(deleted)) return { ok: true }
   const gitMessage = deleted && gitMessageOf(deleted)
-  const kept = { ok: false as const, reason: 'branch-kept' as const, keptBranch: entry.branch! }
+  const kept = { ok: false as const, reason: 'branch-kept' as const, keptBranch: plan }
   return gitMessage === undefined ? kept : { ...kept, gitMessage }
 }
 

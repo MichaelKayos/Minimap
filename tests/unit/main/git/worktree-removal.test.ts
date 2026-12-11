@@ -4,7 +4,7 @@ import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
-import { CLEAN, folders, listing } from './worktree-watch-fakes'
+import { CLEAN, folders, listing, MAIN_HEAD } from './worktree-watch-fakes'
 import type { SessionId } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
 
@@ -92,6 +92,33 @@ describe('createWorktreeRemoval', () => {
       reason: 'not-incomplete'
     })
     expect(cli.calls.some(({ command }) => command === 'forceRemoveWorktree')).toBe(false)
+  })
+
+  it('„Branch löschen …“ nach einem Squash-Merge: nur auf dem geprüften Commit, wie Aufräumen, nie -D oder -d', async () => {
+    let deleteAt: GitRun = gitOutput('', 1)
+    let lists = 0
+    const { cli, activity, removal } = setup(
+      [],
+      {
+        // Nach `worktree remove` nennt Git ihn nicht mehr.
+        listWorktrees: () =>
+          ++lists === 1 ? listing([{ path: WORKTREE, branch: BRANCH, locked: true }]) : listing([]),
+        countCommits: gitOutput('2\n'),
+        isMerged: gitOutput('', 1),
+        committedPaths: gitOutput('a.txt\0'),
+        sameContent: gitOutput(''),
+        deleteBranchAt: () => deleteAt
+      },
+      { commitsOn: BRANCH }
+    )
+    expect(await removal.cleanUp('/repo', WORKTREE, activity)).toMatchObject({ ok: false, reason: 'branch-kept' })
+    deleteAt = gitOutput('')
+    expect(await removal.deleteKeptBranch('/repo', BRANCH)).toEqual({ ok: true })
+    const deletions = cli.calls.filter(({ command }) => /delete/i.test(command))
+    expect(deletions.map(({ command, args }) => [command, ...args])).toEqual([
+      ['deleteBranchAt', '/repo', BRANCH, MAIN_HEAD],
+      ['deleteBranchAt', '/repo', BRANCH, MAIN_HEAD]
+    ])
   })
 
   it('„Branch löschen …“ löscht nur den Branch, den Aufräumen hier stehen ließ, und nur mit -d', async () => {
