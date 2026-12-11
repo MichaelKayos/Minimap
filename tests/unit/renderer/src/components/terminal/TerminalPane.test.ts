@@ -1,5 +1,6 @@
+import { xterm } from './terminal-pane.testutil'
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { AttachSessionResult, PtyExit } from '@src/shared/terminal'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
@@ -9,110 +10,11 @@ import { createFakeApi } from '@tests/unit/fake-api'
 import { terminal } from '@src/shared/contract/terminal'
 import { Failed } from '@src/shared/failure'
 import { explorer } from '@src/shared/contract/explorer'
-import type { ILink, ILinkProvider, ITerminalOptions } from '@xterm/xterm'
+import type { ILink } from '@xterm/xterm'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { sid } from '@tests/fakes/session-id'
-
-/**
- * xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal
- * geschrieben wird, seine Optionen und die Link-Anbieter. `lines` ist der
- * Puffer, eine Zelle je Zeichen.
- */
-const xterm = vi.hoisted(() => ({
-  instances: [] as {
-    written: string[]
-    init: ITerminalOptions
-    linkProviders: ILinkProvider[]
-    lines: string[]
-    pasted: string[]
-    focus: ReturnType<typeof vi.fn>
-    keyHandler?: (event: KeyboardEvent) => boolean
-  }[]
-}))
-
-vi.mock('@xterm/xterm', () => ({
-  Terminal: class {
-    cols = 80
-    rows = 24
-    options: { cursorBlink?: boolean } = {}
-    written: string[] = []
-    linkProviders: ILinkProvider[] = []
-    lines: string[] = []
-    pasted: string[] = []
-    focus = vi.fn()
-    element: HTMLElement | undefined
-    keyHandler?: (event: KeyboardEvent) => boolean
-    get buffer() {
-      const lines = this.lines
-      const lineOf = (text: string) => ({
-        isWrapped: false,
-        length: text.length,
-        getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1 }),
-        translateToString: (_trim?: boolean, start = 0, end?: number) => text.slice(start, end)
-      })
-      return {
-        active: {
-          length: lines.length,
-          getLine: (y: number) => (lines[y] === undefined ? undefined : lineOf(lines[y]))
-        }
-      }
-    }
-    readonly init: ITerminalOptions
-    constructor(init: ITerminalOptions) {
-      this.init = init
-      xterm.instances.push(this)
-    }
-    registerLinkProvider(provider: ILinkProvider) {
-      this.linkProviders.push(provider)
-      return { dispose: (): void => void this.linkProviders.splice(this.linkProviders.indexOf(provider), 1) }
-    }
-    loadAddon(): void {}
-    open(element: HTMLElement): void {
-      this.element = element
-    }
-    write(data: string, done?: () => void): void {
-      if (data) this.written.push(data)
-      done?.()
-    }
-    blur(): void {}
-    dispose(): void {}
-    paste(text: string): void {
-      this.pasted.push(text)
-    }
-    hasSelection(): boolean {
-      return false
-    }
-    attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
-      this.keyHandler = handler
-    }
-    onData() {
-      return { dispose(): void {} }
-    }
-    onResize() {
-      return { dispose(): void {} }
-    }
-  }
-}))
-vi.mock('@xterm/addon-fit', () => ({
-  FitAddon: class {
-    readonly fit = (): void => undefined
-  }
-}))
-vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
-vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
-vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
-  loadTerminalFont: () => Promise.resolve()
-}))
-
-beforeEach(() => {
-  xterm.instances.length = 0
-  // happy-dom kennt `document.fonts` nicht; das Terminal wartet darauf vor dem Anhängen.
-  Object.defineProperty(document, 'fonts', { value: { ready: Promise.resolve() }, configurable: true })
-  vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0))
-})
 
 const exited = { kind: 'exited', code: 0, beforeOutput: false, killed: false } as const
 
