@@ -6,18 +6,7 @@
 // des Laufs); auswerten mit `node scripts/measure/latenz-auswerten.mjs <Datei>`.
 import { appendFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  e2eRoot,
-  evaluateMain,
-  find,
-  inPage,
-  page,
-  pause,
-  switchTo,
-  test,
-  waitUntil,
-  windows
-} from '../support/harness.mjs'
+import { e2eRoot, find, inPage, page, pause, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
 const out = process.env.MINIMAP_LATENZ_OUT ?? join(process.env.MINIMAP_E2E_ARTIFACTS ?? e2eRoot, 'latenz.jsonl')
@@ -111,41 +100,9 @@ function instrument(selector) {
   }, selector)
 }
 
-/** Zeitmarken im Hauptprozess: Eingang der Eingabe, Senden der Ausgabe, Hänger der Ereignisschleife. */
-function instrumentMain() {
-  return evaluateMain(({ ipcMain, webContents }) => {
-    const now = () => performance.timeOrigin + performance.now()
-    globalThis.__latMain = { ipcIn: [], sendOut: [], stalls: [], bulkChars: 0, bulkSends: 0 }
-    if (globalThis.__latHelper) globalThis.__latHelper.length = 0
-    if (globalThis.__latMainInstalled) return
-    globalThis.__latMainInstalled = true
-    let last = now()
-    setInterval(() => {
-      const t = now()
-      if (t - last > 40) globalThis.__latMain.stalls.push([t, t - last])
-      last = t
-    }, 10)
-    for (const channel of ['shell.write', 'terminal.write'])
-      ipcMain.prependListener(channel, (_event, input) => globalThis.__latMain.ipcIn.push([input?.data ?? '', now()]))
-    for (const contents of webContents.getAllWebContents()) {
-      const send = contents.send.bind(contents)
-      contents.send = (channel, value, ...rest) => {
-        if (channel === 'shell.data' || channel === 'terminal.data') {
-          const data = value?.data ?? ''
-          if (data.length > 2000) {
-            globalThis.__latMain.bulkChars += data.length
-            globalThis.__latMain.bulkSends++
-          } else globalThis.__latMain.sendOut.push([data, now()])
-        }
-        return send(channel, value, ...rest)
-      }
-    }
-  })
-}
-
 /** Tippt `keysPerBlock` Buchstaben mit zufälligem Abstand und schreibt den Block nach `out`. */
 async function measureBlock(block) {
-  await instrumentMain()
+  await host.measure.inputLatency.start()
   const letters = 'qwertzuiopasdfghjklyxcvbnm'
   const keyboard = page().keyboard
   for (let index = 0; index < keysPerBlock; index++) {
@@ -158,7 +115,7 @@ async function measureBlock(block) {
   }
   await pause(500)
   const log = await inPage(() => window.__lat)
-  const main = await evaluateMain(() => ({ ...globalThis.__latMain, helper: globalThis.__latHelper ?? [] }))
+  const main = await host.measure.inputLatency.read()
   appendFileSync(out, JSON.stringify({ ...block, variant, log, main }) + '\n')
   console.log(
     `${variant} ${block.target} ${block.phase} Runde ${block.round}: ${log.data.length} Tasten, Stoß ${(main.bulkChars / 1e6).toFixed(1)} MB`
