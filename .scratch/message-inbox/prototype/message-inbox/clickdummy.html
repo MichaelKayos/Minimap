@@ -550,7 +550,9 @@ button, input, select, textarea { font: inherit; }
 .d-queued .dword::before, .dword.d-queued::before, .dword.d-done::before, .dword.d-canceled::before { background: transparent; border: 1px solid currentColor; box-sizing: border-box; }
 
 /* Seite „Inbox“: Kopf wie die Übersicht (OverviewTop.vue), darunter Liste und Verlauf nebeneinander. */
-.inbox { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* Seitenrand wie die Übersicht (.overview in EnvironmentView.vue): Der Kopf liegt nicht in .overview, darum hier. */
+.inbox { --overview-padding: var(--page-inline); display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@container ws (max-width: 560px) { .inbox { --overview-padding: 14px; } }
 .inbox .top { flex: none; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .inbox .overview-title { margin-bottom: 0; }
 .inbox-body { display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) auto; flex: 1; min-height: 0; }
