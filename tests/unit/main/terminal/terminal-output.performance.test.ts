@@ -103,9 +103,9 @@ describe('Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß von 1 
 })
 
 describe('Leistungsvertrag: Sendungen je Tastendruck (terminal/62)', () => {
-  it('100 Tastendrücke wie PowerShell (sieben kleine Stücke in 5 ms, alle 100 ms) ergeben 500 Sendungen', async () => {
+  it('100 Tastendrücke wie PowerShell (sieben kleine Stücke in 5 ms, alle 100 ms) ergeben 400 Sendungen', async () => {
     const { sent, push } = counting()
-    // Verbergen und Zeigen der Schreibmarke fallen in der Session weg (`steadyCursor`), die fünf Stücke dazwischen gehen sofort.
+    // Die Steuerfolgen vor dem Zeichen gehen mit ihm, die danach einzeln; Verbergen und Zeigen der Schreibmarke fallen in der Session weg (`steadyCursor`).
     const echo = ['\x1b[?25l', '\x1b[93m', 'q', '\x1b[0m', '\x1b[1;5H', '\x1b[?12l', '\x1b[?25h']
     for (let key = 0; key < 100; key++) {
       for (const chunk of echo) {
@@ -114,6 +114,6 @@ describe('Leistungsvertrag: Sendungen je Tastendruck (terminal/62)', () => {
       }
       await vi.advanceTimersByTimeAsync(96.5)
     }
-    expect(sent()).toHaveLength(500)
+    expect(sent()).toHaveLength(400)
   })
 })

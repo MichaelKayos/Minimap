@@ -171,11 +171,21 @@ export const SMALL_OUTPUT_CHARS = 4096
  */
 export const EAGER_SENDS = 16
 
+/** Escape-Folgen (CSI, OSC, Zeichensatz, zwei Zeichen) und Steuerzeichen: alles, was kein sichtbarer Text ist. */
+const NOT_TEXT = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][0-9A-Za-z]|.)|[\x00-\x1f\x7f]/g
+
+/** Ob in der Ausgabe etwas Sichtbares steht. */
+const hasText = (data: string): boolean => data.replace(NOT_TEXT, '') !== ''
+
 /**
  * Bündeln (Feinschliff 08): Das erste Stück nach einer Pause geht sofort, was
  * danach kommt, sammelt der Bündler `milliseconds` lang und schickt es als ein
  * Stück. Ausnahme (terminal/62): Ist alles Wartende klein (`SMALL_OUTPUT_CHARS`),
  * geht es sofort, höchstens `EAGER_SENDS`-mal, bis ein Takt ganz ruhig war.
+ * Kleine Ausgabe aus reinen Steuerfolgen am Anfang eines Takts wartet auf den
+ * ersten Text, höchstens bis zum Takt: Nur die erste Sendung nach einer Taste
+ * verarbeitet xterm.js sofort, jede weitere nach einem `setTimeout`; das Zeichen
+ * des Echos gehört in sie (PSReadLine schickt erst `ESC[?25l` allein).
  * Eine Zeichenhälfte am Ende wartet auf das nächste Stück.
  */
 export function outputBatcher(
@@ -190,6 +200,8 @@ export function outputBatcher(
   let eager = EAGER_SENDS
   /** In diesem Takt ging etwas sofort: Er war nicht ruhig. */
   let eagerInTick = false
+  /** In diesem Takt ging schon etwas; danach wartet nichts mehr auf Text. */
+  let started = false
 
   /** Schickt das Gesammelte. Außer am Ende wartet eine Zeichenhälfte. `true`: Es ging etwas. */
   function flush(final: boolean): boolean {
@@ -200,6 +212,7 @@ export function outputBatcher(
       data = data.slice(0, -1)
     }
     if (!data) return false
+    started = true
     send(data)
     return true
   }
@@ -208,6 +221,8 @@ export function outputBatcher(
     waiting = false
     const busy = eagerInTick
     eagerInTick = false
+    // Jeder Takt beginnt neu: Die nächste Taste kann kommen, solange der Stoß noch läuft.
+    started = false
     // Nur neu stellen, wenn etwas ging: Eine wartende Zeichenhälfte geht mit dem
     // nächsten Stück, das ohne Timer sofort gesendet wird (Nachlauf 02).
     if (flush(false) || busy) schedule()
@@ -224,10 +239,13 @@ export function outputBatcher(
       pending += data
       // Nach einer Pause sofort: Das Echo eines Tastendrucks wartet nicht. Unter
       // Windows feuert ein Timer frühestens nach rund 15 ms.
+      const small = pending.length <= SMALL_OUTPUT_CHARS
+      // Nur Steuerfolgen am Anfang eines Takts: Sie warten auf den Text, längstens bis zum Takt.
+      const ready = !small || started || hasText(pending)
       if (!waiting) {
-        flush(false)
+        if (ready) flush(false)
         schedule()
-      } else if (eager > 0 && pending.length <= SMALL_OUTPUT_CHARS && flush(false)) {
+      } else if (eager > 0 && small && ready && flush(false)) {
         eager--
         eagerInTick = true
       }
@@ -236,6 +254,7 @@ export function outputBatcher(
       if (waiting) timers.clear(timer)
       waiting = false
       flush(true)
+      started = false
     }
   }
 }

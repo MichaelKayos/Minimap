@@ -122,18 +122,37 @@ describe('Bündeln der Terminal-Ausgabe', () => {
 const ECHO = ['\x1b[?25l', '\x1b[93m', 'q', '\x1b[0m', '\x1b[1;5H', '\x1b[?12l', '\x1b[?25h']
 
 describe('Kleine Ausgabe geht sofort (terminal/62)', () => {
+  /**
+   * Das Echo, wie es ans Fenster geht: Die Steuerfolgen vor dem Zeichen warten auf
+   * es. So ist das Zeichen in der ersten Sendung nach der Taste; nur die verarbeitet
+   * xterm.js sofort, jede weitere erst nach einem `setTimeout`.
+   */
+  const SENT_ECHO = [ECHO.slice(0, 3).join(''), ...ECHO.slice(3)]
+
   it('das Echo eines Tastendrucks wartet nicht auf den Takt, auch bei 16 ms wie unter Windows', () => {
     const { out } = run(
       ECHO.map((push) => ({ push })),
       16
     )
-    expect(out).toEqual(ECHO)
+    expect(out).toEqual(SENT_ECHO)
   })
 
   it('auch der nächste Tastendruck 30 ms später geht sofort', () => {
     const keystroke: Step[] = ECHO.map((push) => ({ push }))
     const { out } = run([...keystroke, { advance: 30 }, ...keystroke], 16)
-    expect(out).toEqual([...ECHO, ...ECHO])
+    expect(out).toEqual([...SENT_ECHO, ...SENT_ECHO])
+  })
+
+  it('nur Steuerfolgen nach einer Pause gehen spätestens mit dem Takt', () => {
+    const { out, clock } = run([{ push: '\x1b]0;Titel\x07' }, { push: '\x1b[?25h' }], 16)
+    expect(out).toEqual([])
+    clock.advance(16)
+    expect(out).toEqual(['\x1b]0;Titel\x07\x1b[?25h'])
+  })
+
+  it('Zeilenende und Steuerzeichen allein sind kein Text', () => {
+    const { out } = run([{ push: '\r\n' }, { push: '\x1b[K' }, { push: '$ ' }], 16)
+    expect(out).toEqual(['\r\n\x1b[K$ '])
   })
 
   it('ein kleines Stück überholt keine wartende Ausgabe', () => {
