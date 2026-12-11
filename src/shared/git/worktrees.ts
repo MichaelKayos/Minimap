@@ -171,4 +171,6 @@ export interface WorktreeView {
    * Minimap ist: „Eintrag entfernen …“ entfernt ihn nicht (`isPruneCandidate`).
    */
   lockedByOther?: true
+  /** Der Commit von `HEAD`, wenn Git ihn nennt: So bringt jeder neue Commit eine neue Meldung (worktree-management/16). */
+  head?: string
 }

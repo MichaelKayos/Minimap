@@ -22,6 +22,9 @@ let page: Page
 const worktrees = {
   show: vi.fn(),
   rootsOf: () => ['/repo.worktrees/a'],
+  details: vi.fn(async () => ({ ok: false as const, reason: 'git' as const })),
+  fileIn: (_environment: string, path: string, file: string) =>
+    path === '/repo.worktrees/a' && !file.includes('..') ? `${path}/${file}` : undefined,
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
   cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>
     (await sessionRunningIn(environment, activity, 'posix')(path))
@@ -143,6 +146,36 @@ describe('openFolder (worktree-management/09)', () => {
     page = pageWith(12)
     shell.openPath.mockResolvedValueOnce('kaputt')
     expect(await route().call(git.openFolder, { path: '/repo' }, page)).toEqual({ ok: false, reason: 'failed' })
+  })
+})
+
+describe('Ansicht eines Worktrees (worktree-management/16)', () => {
+  const route = () => routeHarness<Page>((router) => routeWith(router, fakeGitCli()))
+
+  it('worktreeDetails fragt für die Umgebung des Fensters, auch den Hauptordner', async () => {
+    page = pageWith(13)
+    worktrees.details.mockClear()
+    expect(await route().call(git.worktreeDetails, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'git'
+    })
+    await route().call(git.worktreeDetails, { path: null }, page)
+    expect(worktrees.details.mock.calls).toEqual([
+      ['/repo', '/repo.worktrees/a'],
+      ['/repo', null]
+    ])
+  })
+
+  it('openWorktreeFile öffnet nur eine Datei in einem bekannten Worktree mit dem Programm des Systems', async () => {
+    page = pageWith(14)
+    shell.openPath.mockClear()
+    const open = (path: string, file: string) => route().call(git.openWorktreeFile, { path, file }, page)
+    expect(await open('/repo.worktrees/a', 'src/a b.ts')).toEqual({ ok: true })
+    expect(await open('/etc', 'passwd')).toEqual({ ok: false, reason: 'unknown' })
+    expect(await open('/repo.worktrees/a', '../x')).toEqual({ ok: false, reason: 'unknown' })
+    expect(shell.openPath.mock.calls).toEqual([['/repo.worktrees/a/src/a b.ts']])
+    shell.openPath.mockResolvedValueOnce('kaputt')
+    expect(await open('/repo.worktrees/a', 'b.ts')).toEqual({ ok: false, reason: 'failed' })
   })
 })
 

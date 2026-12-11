@@ -13,7 +13,7 @@ import { gitAvailability } from '../../shared/git/git-availability'
 import type { WorktreeEntry } from '../../shared/git/worktree-output'
 import { ownerOfBranch, type WorktreeOwner, type WorktreeSupport, type WorktreeView } from '../../shared/git/worktrees'
 import type { ViewWithChanges } from '../../shared/workflow/worktree-tickets'
-import { sameFolder, type PathPlatform } from '../../shared/path-containment'
+import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { git } from '../../shared/contract/git'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
@@ -39,6 +39,7 @@ import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-work
 import { worktreeLocation } from '../../shared/git/new-worktree'
 import { isPruneCandidate } from '../../shared/git/worktree-cleanup'
 import { agentWorktree } from './agent-worktree'
+import { worktreeDetails } from './worktree-details'
 import {
   cleanUpPreview,
   cleanUpWorktree,
@@ -174,6 +175,8 @@ async function readWorktrees(
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
     const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+    // Mit dem Commit erfährt die Seite auch ein `commit --amend` (die Ansicht des Worktrees liest dann neu).
+    if (entry.head) view.head = entry.head
     return markLockedByOther(view, { folder, locked: entry.locked, own: memory.isOwn(environmentPath, entry.path) })
   })
   return { views, changed, committed }
@@ -514,6 +517,14 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
       agentWorktree(environmentPath, worktreePath, sources, memory),
     viewsOf,
     onViewsChanged,
+    /** Was die Ansicht des Worktrees `path` (oder mit `null` des Hauptordners) zeigt (worktree-management/16). */
+    details: (environmentPath: string, path: string | null) => worktreeDetails(environmentPath, path, sources, memory),
+    /**
+     * Die Datei `file` (relativ, mit `/`) im Worktree `path`, als voller Pfad, nur
+     * wenn das Fenster den Worktree kennt und die Datei darin bleibt; sonst nichts.
+     */
+    fileIn: (environmentPath: string, path: string, file: string): string | undefined =>
+      rootsOf(environmentPath).includes(path) && isRelativeInside(file) ? `${path}/${file}` : undefined,
     /** Was die Rückfrage beim Aufräumen nennt. */
     cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
     cleanUp,

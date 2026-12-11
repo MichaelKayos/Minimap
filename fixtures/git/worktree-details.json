@@ -1,0 +1,305 @@
+{
+  "comment": "Aufzeichnungen der Befehle für die Ansicht eines Worktrees (worktree-management/16, git 2.48.1 unter Windows) und was sie bedeuten. Fälle mit „(von Hand)“ sind nicht aufgezeichnet, sondern nach der Dokumentation gebaut. `expected: null`: keine lesbare Ausgabe, nie „keine“. Ein Lauf trägt nur stdout und Exit-Code. Zeiten in Millisekunden.",
+  "commitLogs": [
+    {
+      "name": "zwei Commits, Anführungszeichen im Betreff",
+      "run": {
+        "stdout": "f7bf1b0b61470349f2b79768c434b663fef501f8\u0000Ada Lovelace\u00001796904000\u0000Konflikt vorbereiten, mit „Anführung“\u0000d0556e439d62872f8a93a6395b08a783f6f50f8c\u0000Ada Lovelace\u00001796900400\u0000Karte: erste Fassung\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "hash": "f7bf1b0b61470349f2b79768c434b663fef501f8",
+          "author": "Ada Lovelace",
+          "time": 1796904000000,
+          "subject": "Konflikt vorbereiten, mit „Anführung“"
+        },
+        {
+          "hash": "d0556e439d62872f8a93a6395b08a783f6f50f8c",
+          "author": "Ada Lovelace",
+          "time": 1796900400000,
+          "subject": "Karte: erste Fassung"
+        }
+      ]
+    },
+    {
+      "name": "keine Commits",
+      "run": {
+        "stdout": "",
+        "exitCode": 0
+      },
+      "expected": []
+    },
+    {
+      "name": "leerer Betreff am Ende (von Hand)",
+      "run": {
+        "stdout": "d0556e439d62872f8a93a6395b08a783f6f50f8c\u0000Ada\u00001796900400\u0000\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "hash": "d0556e439d62872f8a93a6395b08a783f6f50f8c",
+          "author": "Ada",
+          "time": 1796900400000,
+          "subject": ""
+        }
+      ]
+    },
+    {
+      "name": "unbekannte Basis",
+      "run": {
+        "stdout": "",
+        "exitCode": 128
+      },
+      "expected": null
+    },
+    {
+      "name": "abgeschnittener Eintrag (von Hand)",
+      "run": {
+        "stdout": "d0556e439d62872f8a93a6395b08a783f6f50f8c\u0000Ada\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "Zeit keine Zahl (von Hand)",
+      "run": {
+        "stdout": "d0556e439d62872f8a93a6395b08a783f6f50f8c\u0000Ada\u0000gestern\u0000Betreff\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "ohne git (von Hand)",
+      "run": {
+        "reason": "missing"
+      },
+      "expected": null
+    }
+  ],
+  "changedFiles": [
+    {
+      "name": "geändert, binär, umbenannt mit Umlaut und Leerzeichen, neu im Ordner, gelöscht",
+      "run": {
+        "stdout": ":100644 100644 de98044 a7bc997 M\u0000alt.txt\u0000:000000 100644 0000000 6772730 A\u0000bild.bin\u0000:100644 100644 587be6b 975fbec M\u0000konflikt.txt\u0000:100644 100644 7eda329 7eda329 R100\u0000vorher.md\u0000nachher mit ü.md\u0000:000000 100644 0000000 4879932 A\u0000neu/datei ä.txt\u0000:100644 000000 e57ca14 0000000 D\u0000weg.txt\u00002\t1\talt.txt\u0000-\t-\tbild.bin\u00001\t1\tkonflikt.txt\u00000\t0\t\u0000vorher.md\u0000nachher mit ü.md\u00001\t0\tneu/datei ä.txt\u00000\t1\tweg.txt\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "path": "alt.txt",
+          "from": null,
+          "change": "modified",
+          "added": 2,
+          "deleted": 1
+        },
+        {
+          "path": "bild.bin",
+          "from": null,
+          "change": "added",
+          "added": null,
+          "deleted": null
+        },
+        {
+          "path": "konflikt.txt",
+          "from": null,
+          "change": "modified",
+          "added": 1,
+          "deleted": 1
+        },
+        {
+          "path": "nachher mit ü.md",
+          "from": "vorher.md",
+          "change": "renamed",
+          "added": 0,
+          "deleted": 0
+        },
+        {
+          "path": "neu/datei ä.txt",
+          "from": null,
+          "change": "added",
+          "added": 1,
+          "deleted": 0
+        },
+        {
+          "path": "weg.txt",
+          "from": null,
+          "change": "deleted",
+          "added": 0,
+          "deleted": 1
+        }
+      ]
+    },
+    {
+      "name": "nichts geändert",
+      "run": {
+        "stdout": "",
+        "exitCode": 0
+      },
+      "expected": []
+    },
+    {
+      "name": "Typwechsel und Kopie (von Hand)",
+      "run": {
+        "stdout": ":120000 100644 1111111 2222222 T\u0000link\u0000:100644 100644 3333333 3333333 C75\u0000a.txt\u0000b.txt\u00001\t1\tlink\u00000\t0\t\u0000a.txt\u0000b.txt\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "path": "link",
+          "from": null,
+          "change": "modified",
+          "added": 1,
+          "deleted": 1
+        },
+        {
+          "path": "b.txt",
+          "from": "a.txt",
+          "change": "added",
+          "added": 0,
+          "deleted": 0
+        }
+      ]
+    },
+    {
+      "name": "Pfad, der mit Doppelpunkt beginnt (von Hand)",
+      "run": {
+        "stdout": ":000000 100644 0000000 4444444 A\u0000:seltsam\u00003\t0\t:seltsam\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "path": ":seltsam",
+          "from": null,
+          "change": "added",
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    {
+      "name": "Zahlen fehlen (von Hand)",
+      "run": {
+        "stdout": ":100644 100644 de98044 a7bc997 M\u0000alt.txt\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "unbekannte Art (von Hand)",
+      "run": {
+        "stdout": ":100644 100644 de98044 a7bc997 Q\u0000alt.txt\u00001\t1\talt.txt\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "unbekannte Basis",
+      "run": {
+        "stdout": "",
+        "exitCode": 128
+      },
+      "expected": null
+    },
+    {
+      "name": "ohne git (von Hand)",
+      "run": {
+        "reason": "missing"
+      },
+      "expected": null
+    }
+  ],
+  "uncommitted": [
+    {
+      "name": "gelöscht, umbenannt, teils vorgemerkt, neu vorgemerkt, Konflikt, unverfolgt mit Umlaut, unverfolgter Ordner",
+      "output": "# branch.oid f7bf1b0b61470349f2b79768c434b663fef501f8\u0000# branch.head minimap/feat/01-a\u00001 .D N... 100644 100644 000000 a7bc997ebe8cf84988b83d2e83f1d193124fe593 a7bc997ebe8cf84988b83d2e83f1d193124fe593 alt.txt\u00002 R. N... 100644 100644 100644 677273046bce3115f56c248238f3b83f77cfc239 677273046bce3115f56c248238f3b83f77cfc239 R100 bild2.bin\u0000bild.bin\u00001 MM N... 100644 100644 100644 a7c7b971c729a6028a72541dce0e32b2016a47b9 26bba92e0b8cf6bd2fa889499247b69f86dfa589 bleibt.txt\u00001 A. N... 000000 100644 100644 0000000000000000000000000000000000000000 8ba3a16384aacc37d01564b28401755ce8053f51 neu/staged neu.txt\u0000u UU N... 100644 100644 100644 100644 587be6b4c3f93f93c489c0111bba5596147a26cb 975fbec8256d3e8a3797e7a3611380f27c49f4ac b68025345d5301abad4d9ec9166f455243a0d746 konflikt.txt\u0000? lose ö.txt\u0000? unverfolgt/\u0000",
+      "expected": {
+        "head": "f7bf1b0b61470349f2b79768c434b663fef501f8",
+        "files": [
+          {
+            "path": "alt.txt",
+            "from": null,
+            "change": "deleted",
+            "staging": "unstaged"
+          },
+          {
+            "path": "bild2.bin",
+            "from": "bild.bin",
+            "change": "renamed",
+            "staging": "staged"
+          },
+          {
+            "path": "bleibt.txt",
+            "from": null,
+            "change": "modified",
+            "staging": "partly"
+          },
+          {
+            "path": "neu/staged neu.txt",
+            "from": null,
+            "change": "added",
+            "staging": "staged"
+          },
+          {
+            "path": "konflikt.txt",
+            "from": null,
+            "change": "conflict",
+            "staging": "unstaged"
+          },
+          {
+            "path": "lose ö.txt",
+            "from": null,
+            "change": "untracked",
+            "staging": "unstaged"
+          },
+          {
+            "path": "unverfolgt/",
+            "from": null,
+            "change": "untracked",
+            "staging": "unstaged"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sauber",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000",
+      "expected": {
+        "head": "180c31ae806f740d874772cc803cb442599ba5f0",
+        "files": []
+      }
+    },
+    {
+      "name": "leeres Repo ohne Commit",
+      "output": "# branch.oid (initial)\u0000# branch.head main\u0000? neu.txt\u0000",
+      "expected": {
+        "head": null,
+        "files": [
+          {
+            "path": "neu.txt",
+            "from": null,
+            "change": "untracked",
+            "staging": "unstaged"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ignorierte zählen nicht (von Hand)",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000! build/\u0000",
+      "expected": {
+        "head": "180c31ae806f740d874772cc803cb442599ba5f0",
+        "files": []
+      }
+    },
+    {
+      "name": "leere Ausgabe",
+      "output": "",
+      "expected": null
+    },
+    {
+      "name": "Format ohne -z oder v1",
+      "output": "## main\n M a.txt\n",
+      "expected": null
+    }
+  ]
+}

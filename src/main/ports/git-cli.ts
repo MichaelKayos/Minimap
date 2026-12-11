@@ -9,6 +9,8 @@
  * Hauptordner (Arbeitsordner des Aufrufs), ein Worktree nur Argument: So bleibt
  * der Arbeitsordner ein Ordner, den es gibt, auch wenn ein Worktree fehlt. Nur
  * `status` und `listIgnored` laufen im Ordner, über den sie etwas sagen (`folder`).
+ * Die Ansicht eines Worktrees (worktree-management/16) liest nur: `commitLog`,
+ * `changedFiles`, dazu `countCommits` in beide Richtungen und `status`.
  */
 import type { GitRunReason } from '../../shared/git/git-availability'
 import type { ShellResult } from './claude-cli'
@@ -38,7 +40,10 @@ export interface GitCli {
   addWorktree(repo: string, worktree: NewWorktree): Promise<GitRun>
   /** `git worktree list --porcelain`. */
   listWorktrees(repo: string): Promise<GitRun>
-  /** `git rev-list --count <base>..<branch> --`: Commits des Branches, die der Basis fehlen. */
+  /**
+   * `git rev-list --count <base>..<branch> --`: Commits des Branches, die der
+   * Basis fehlen; mit vertauschten Namen die der Basis, die dem Branch fehlen.
+   */
   countCommits(repo: string, base: string, branch: string): Promise<GitRun>
   /**
    * `git --literal-pathspecs diff --name-only -z --no-renames <base>...<branch> -- <folder>`:
@@ -47,6 +52,19 @@ export interface GitCli {
    * `folder` gilt wörtlich, nie als Muster.
    */
   committedPaths(repo: string, base: string, branch: string, folder: string): Promise<GitRun>
+  /**
+   * `git log --no-color --no-show-signature -z --max-count=<MAX_DETAIL_COMMITS> --format=%H%x00%an%x00%at%x00%s <base>..<branch> --`:
+   * die neuesten Commits des Branches seit der Abzweigung von der Basis, nur
+   * lesend (worktree-management/16); `branch` auch ein Commit (ohne Branch).
+   */
+  commitLog(repo: string, base: string, branch: string): Promise<GitRun>
+  /**
+   * `git diff --no-color --no-ext-diff --no-textconv -z --raw --numstat -M <base>...<branch> --`:
+   * die auf dem Branch seit der Abzweigung committeten Dateien mit Art und
+   * Zeilen, nur lesend (worktree-management/16). Drei Punkte: gegen die
+   * Abzweigung, nicht gegen den heutigen Stand der Basis.
+   */
+  changedFiles(repo: string, base: string, branch: string): Promise<GitRun>
   /** `git merge-base --is-ancestor -- <branch> <base>`: Exit 0, wenn die Basis den Branch enthält. */
   isMerged(repo: string, branch: string, base: string): Promise<GitRun>
   /** `git worktree unlock -- <path>`: vor `removeWorktree` und `pruneWorktrees` für Worktrees von Minimap. */

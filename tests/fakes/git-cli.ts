@@ -28,6 +28,8 @@ const WORKTREE_COMMANDS = Object.keys({
   listWorktrees: true,
   countCommits: true,
   committedPaths: true,
+  commitLog: true,
+  changedFiles: true,
   isMerged: true,
   unlockWorktree: true,
   lockWorktree: true,
