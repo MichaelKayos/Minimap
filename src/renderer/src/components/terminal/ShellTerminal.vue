@@ -49,6 +49,10 @@ const overlays = useOverlaysStore()
 const host = useTemplateRef('host')
 const shellId = props.shellId
 const connection = crypto.randomUUID()
+let unmounted = false
+const currentMount = (): boolean => !unmounted && props.shellId === shellId
+const currentConnection = (other: string | undefined): boolean =>
+  currentMount() && (other === undefined || other === connection)
 
 const { terminal, openLive, fit, useWebgl, bindKeys } = useXterm(host, {
   addons: () => [new WebLinksAddon((_event, url) => api.app.openExternal({ url }))],
@@ -63,10 +67,6 @@ const resizes = resizeThrottle((size) => {
   if (currentMount()) api.shell.resize({ shellId, size, connection })
 }, sizing.resizeIntervalMs)
 const cleanups: (() => void)[] = [() => fits.dispose(), () => resizes.dispose()]
-let unmounted = false
-const currentMount = (): boolean => !unmounted && props.shellId === shellId
-const currentConnection = (other: string | undefined): boolean =>
-  currentMount() && (other === undefined || other === connection)
 const focus = useTerminalFocus(
   [
     () => props.fullscreen,
@@ -91,7 +91,7 @@ const focus = useTerminalFocus(
  * Antworten an die Shell. xterm verarbeitet die Schreib-Rückrufe in Reihenfolge
  * vor dem jeweils nächsten Stück; auch bei einer geteilten Abfrage.
  */
-let replaying = false
+let stream: 'waiting' | 'replay' | 'live' = 'live'
 
 /** Die Kopfzeile des Feldes, die Suche, ein Dialog oder das Fenster „Daneben“ hat die Tastatur und behält sie. */
 function keysHeldElsewhere(): boolean {
@@ -113,7 +113,6 @@ function activate(): void {
 /** Strg+V, Strg+C mit Markierung, Umschalt+Enter und der Rechtsklick unter Windows und Linux, wie bei einer Session. */
 async function perform(action: TerminalAction): Promise<void> {
   if (!currentMount()) return
-  const { shellId } = props
   if (action.kind === 'send') return api.shell.write({ shellId, connection, data: action.data })
   if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
@@ -147,13 +146,14 @@ function listen(): void {
   cleanups.push(
     api.shell.onData(shellId, ({ data, phase, connection: source }) => {
       if (!currentConnection(source)) return
-      if (phase === 'replay') replaying = data !== ''
+      if (phase === 'replay') stream = data ? 'replay' : 'live'
+      else if (stream === 'waiting') stream = 'live'
       if (!data) return
       shells.connected(shellId)
       const done = flow.received(data.length, document.visibilityState !== 'hidden')
       terminal.write(data, () => {
         if (!currentMount()) return
-        if (phase === 'replay') replaying = false
+        if (phase === 'replay') stream = 'live'
         done()
       })
     }),
@@ -178,10 +178,12 @@ function followTitle(): void {
   )
 }
 
-/** Eingabe und Größe gehen an die Shell; bis nach dem Puffer keine Antworten (`replaying`). */
+/** Bei einer gehaltenen Shell beginnen Antworten erst mit dem markierten Live-Abschnitt. */
 function forward(): void {
+  const entry = shells.byId(shellId)
+  if (entry?.fromReload || entry?.connected) stream = 'waiting'
   const input = terminal.onData((data) => {
-    if (currentMount() && !replaying) api.shell.write({ shellId, connection, data })
+    if (currentMount() && stream === 'live') api.shell.write({ shellId, connection, data })
   })
   const resize = terminal.onResize((size) => resizes.request(size))
   cleanups.push(
@@ -198,7 +200,10 @@ async function start(): Promise<void> {
     const folder = shells.byId(shellId)?.startIn
     const size = { cols: terminal.cols, rows: terminal.rows }
     const result = await api.shell.open({ shellId, size, connection, ...(folder ? { folder } : {}) })
-    if (currentMount()) shells.opened(shellId, result)
+    if (!currentMount()) return
+    // Nach Fristablauf kann das Öffnen eine frische Shell ohne Puffer gestartet haben.
+    if (stream === 'waiting') stream = 'live'
+    shells.opened(shellId, result)
   } catch (error) {
     if (!currentMount()) return
     reportError('Shell öffnen', error)

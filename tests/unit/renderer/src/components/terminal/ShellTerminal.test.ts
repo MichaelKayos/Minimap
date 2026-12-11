@@ -213,16 +213,17 @@ describe('ShellTerminal (terminal/42)', () => {
 
   describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     /** Eine Shell, die das Neuladen überstand; `open` schickt vor der Antwort ihren Puffer, wie der Hauptprozess. */
-    async function mountKept(replay: string) {
+    async function mountKept(replay: string, wait?: Promise<void>) {
       const pinia = createPinia()
       setActivePinia(pinia)
       const api = useFakeApi(
         createFakeApi({
           shell: {
             kept: () => Promise.resolve([{ shellId: '1', shell: 'pwsh', folder: 'C:\\arbeit\\projekt', ended: false }]),
-            open: () => {
+            open: async () => {
+              await wait
               api.emitFor('shell.data', '1', { shellId: '1', phase: 'replay', data: replay })
-              return Promise.resolve(opened)
+              return opened
             }
           }
         })
@@ -290,6 +291,24 @@ describe('ShellTerminal (terminal/42)', () => {
       expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({
         shellId: '1',
         data: 'dir\r',
+        connection: expect.any(String)
+      })
+      wrapper.unmount()
+    })
+
+    it('eine wiederhergestellte Shell sendet vor einem noch ausstehenden Puffer nichts', async () => {
+      let release!: () => void
+      const wait = new Promise<void>((resolve) => (release = resolve))
+      const { wrapper, api } = await mountKept('', wait)
+      const terminal = xterm.instances[0]!
+      terminal.type('zu früh')
+      expect(api.shell.write).not.toHaveBeenCalled()
+      release()
+      await flushPromises()
+      terminal.type('jetzt')
+      expect(api.shell.write).toHaveBeenCalledExactlyOnceWith({
+        shellId: '1',
+        data: 'jetzt',
         connection: expect.any(String)
       })
       wrapper.unmount()
