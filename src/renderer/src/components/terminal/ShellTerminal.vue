@@ -197,12 +197,20 @@ async function start(): Promise<void> {
   followTitle()
   forward()
   try {
-    const folder = shells.byId(shellId)?.startIn
+    const entry = shells.byId(shellId)
+    const retained = entry?.fromReload
+    const folder = entry?.startIn
     const size = { cols: terminal.cols, rows: terminal.rows }
-    const result = await api.shell.open({ shellId, size, connection, ...(folder ? { folder } : {}) })
+    const result = await api.shell.open({
+      shellId,
+      size,
+      connection,
+      ...(folder ? { folder } : {}),
+      ...(retained && { retained })
+    })
     if (!currentMount()) return
-    // Nach Fristablauf kann das Öffnen eine frische Shell ohne Puffer gestartet haben.
-    if (stream === 'waiting') stream = 'live'
+    if (retained && !result.ok && result.reason === 'cancelled') return shells.ended(shellId, { kind: 'lost' })
+    if (!retained && stream === 'waiting') stream = 'live'
     shells.opened(shellId, result)
   } catch (error) {
     if (!currentMount()) return

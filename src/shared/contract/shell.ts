@@ -43,10 +43,11 @@ export const shell = {
    * Ordner; nach dem Neuladen kommt dann zuerst ihr Puffer als `replay` über `data`, bei
    * einer beendeten danach ihr Ende über `exit` (terminal/48). `folder`: ein
    * Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46); der
-   * Hauptprozess prüft ihn selbst, nur für eine neue Shell.
+   * Hauptprozess prüft ihn selbst, nur für eine neue Shell. Mit `retained` wird
+   * nur eine noch vorhandene Shell wieder verbunden. Fehlt sie, kommt `cancelled`.
    */
   open: request('shell.open', {
-    in: v.object({ shellId, size, folder: v.optional(entry), connection }),
+    in: v.object({ shellId, size, folder: v.optional(entry), connection, retained: v.exactOptional(v.literal(true)) }),
     out: opened,
     reads: true
   }),
