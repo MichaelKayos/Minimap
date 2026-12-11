@@ -226,6 +226,16 @@ export const environment = {
   },
   /** Ein Feld im Hauptbereich (app-rahmen/38, Begriff **Feld** in GLOSSARY.md). */
   pane: {
+    move: {
+      action: 'Feld verschieben …',
+      title: 'Feld verschieben',
+      submit: 'Verschieben',
+      target: 'Ziel',
+      position: 'Position',
+      outer: 'Workspace-Rand',
+      field: (number: number) => `Feld ${number}`,
+      edges: { left: 'Links', right: 'Rechts', top: 'Oben', bottom: 'Unten' }
+    },
     empty: 'Leeres Feld',
     emptyFacts: 'Session oder Datei wählen',
     emptyQuestion: 'Was soll hier stehen?',

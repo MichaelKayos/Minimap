@@ -105,9 +105,9 @@ onBeforeUnmount(() => {
   if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame)
 })
 
-/** Ein neues, aktiv gewordenes oder mit Zurück und Vor wiederhergestelltes Feld (app-rahmen/44) kommt ins Bild, falls der Hauptbereich rollt. */
+/** Ein neues, aktiv gewordenes, verschobenes oder wiederhergestelltes Feld kommt ins Bild. */
 watch(
-  () => [mainView.activePane, mainView.panes.length, mainView.restorations] as const,
+  () => [mainView.activePane, mainView.panes.length, mainView.restorations, mainView.paneMoves] as const,
   async ([pane]) => {
     if (pane === undefined) return
     await nextTick()
@@ -136,12 +136,14 @@ const factsOf = ({ content }: Pane): PaneFacts =>
     t.value.environment.pane.empty
   )
 
-// Wird ein anderes Feld aktiv (Klick, Kürzel, Ersetzen), sagt der Ansager es an (app-rahmen/41).
+// Ein anderes oder verschobenes Feld wird mit seiner Position angesagt (app-rahmen/41, 45).
 watch(
-  () => mainView.activePane,
-  (active, previous) => {
-    const text = paneAnnouncement({ panes: mainView.panes, active, previous }, factsOf, t.value.environment.pane.active)
-    announce(text)
+  () => [mainView.activePane, mainView.paneMoves] as const,
+  ([active, moves], [previous, previousMoves]) => {
+    const moved = moves !== previousMoves
+    announce(
+      paneAnnouncement({ panes: mainView.panes, active, previous, moved }, factsOf, t.value.environment.pane.active)
+    )
   }
 )
 </script>
