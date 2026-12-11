@@ -146,11 +146,16 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 
 <style scoped>
 /* Der nächste Schritt ohne Primärfläche: Die eine pro Ansicht kann „Neue Session“ sein (DESIGN.md). */
-.button.emphasised {
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
   border-color: var(--line-accent);
   background: var(--accent-bg);
   color: var(--accent);
   font-weight: 650;
+}
+
+.button.emphasised:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--accent);
+  background: var(--hover);
 }
 
 /* Der Rückweg über dem Namen: leise, der Name daneben nur zur Orientierung. */
