@@ -689,7 +689,7 @@ button, input, select, textarea { font: inherit; }
 .ref-pick .rp-search input:focus { outline: none; border-color: var(--accent); }
 .ref-pick .rp-list { height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
 .ref-pick .rp-area { padding: 8px 8px 4px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
-.ref-pick .rp-item { display: grid; grid-template-columns: 16px 34px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.ref-pick .rp-item { font-weight: 400; display: grid; grid-template-columns: 16px 34px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 3px 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
 .ref-pick .rp-item:hover, .ref-pick .rp-item.active { background: var(--hover); }
 .ref-pick .rp-item .num { color: var(--muted); font: var(--text-s) var(--mono); }
 .ref-pick .rp-item .ttl { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -698,6 +698,13 @@ button, input, select, textarea { font: inherit; }
 .ref-pick .rp-none { padding: 16px 8px; color: var(--muted); font-size: var(--text-m); }
 .ref-pick .rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-s); }
 .ref-pick .rp-foot .button { min-height: 28px; }
+
+.ref-pick.inline { position: static; width: auto; max-width: none; background: var(--inset); border-color: var(--field-line); }
+.ref-pick.inline .rp-list { height: 168px; }
+.ref-pick.inline .rp-search input { background: var(--base); }
+.nc-rchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px; }
+.nc-rchips:not(:empty) { padding: 8px; border-bottom: 1px solid var(--line); }
+.nc-rcount { margin-inline-start: 8px; color: var(--muted); font-weight: 400; }
 
 /* Leerer Zustand (UI01, Q27): nur die zwei Handlungen, kein Erklärtext. */
 .inbox-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 24px; }
@@ -1486,21 +1493,47 @@ function buildDialog() {
 
 /* UI03 Neuer Chat */
 function newChatDialog() {
-  const d = S.dialogDraft || (S.dialogDraft = { title: '', parts: ['agent:architect'], mode: 'addressed', kind: 'question', expects: true, ref: '', text: '' })
+  const d = S.dialogDraft || (S.dialogDraft = { title: '', parts: ['agent:architect'], mode: 'addressed', kind: 'question', expects: true, refs: [], rq: '', ra: 0, text: '' })
   const n = d.parts.filter((p) => agentOf(p) && agentOf(p).activation !== 'disabled').length
   const act = S.paused ? 'Inbox angehalten' : d.mode === 'round' ? `Runde · ${plural(n, 'Agent', 'Agenten')} je einmal` : `aktiviert ${plural(n, 'Agenten', 'Agenten')}`
   frame('Neuer Chat', '', `<div class="fields">
     <label class="dfield"><span class="caption">Titel <small>optional</small></span><input type="text" id="nc-title" value="${esc(d.title)}" placeholder="aus der ersten Nachricht"></label>
     <div class="dfield"><span class="caption">Teilnehmer</span><ul class="check-list">${S.agents.map((a) => `<li><label><input type="checkbox" data-nc-part="agent:${a.id}" ${d.parts.includes(`agent:${a.id}`) ? 'checked' : ''} ${a.activation === 'disabled' || a.invalid ? 'disabled' : ''}><span>${esc(a.name)}</span><span class="sub">${a.invalid ? 'Profil ungültig' : ACTIVATION[a.activation]}</span></label></li>`).join('')}</ul></div>
-    <div class="dfield"><span class="caption">Modus</span><div class="radio-row"><label><input type="radio" name="nc-mode" value="addressed" ${d.mode === 'addressed' ? 'checked' : ''}> Adressiert</label><label><input type="radio" name="nc-mode" value="round" ${d.mode === 'round' ? 'checked' : ''}> Runde</label></div></div>
-    <div class="pair"><label class="dfield"><span class="caption">Art</span><select id="nc-kind">${['message', 'question', 'assignment', 'handoff'].map((x) => `<option value="${x}" ${d.kind === x ? 'selected' : ''}>${KIND[x]}</option>`).join('')}</select></label>
-    <label class="dfield"><span class="caption">Ticket <small>optional</small></span><select id="nc-ref"><option value="">–</option>${Object.entries(TICKETS).map(([r, t]) => `<option value="${r}" ${d.ref === r ? 'selected' : ''}>${esc(ticketLabel(r))} ${esc(t)}</option>`).join('')}</select></label></div>
+    <div class="pair"><div class="dfield"><span class="caption">Modus</span><div class="radio-row"><label><input type="radio" name="nc-mode" value="addressed" ${d.mode === 'addressed' ? 'checked' : ''}> Adressiert</label><label><input type="radio" name="nc-mode" value="round" ${d.mode === 'round' ? 'checked' : ''}> Runde</label></div></div>
+    <label class="dfield"><span class="caption">Art</span><select id="nc-kind">${['message', 'question', 'assignment', 'handoff'].map((x) => `<option value="${x}" ${d.kind === x ? 'selected' : ''}>${KIND[x]}</option>`).join('')}</select></label></div>
     <label class="dfield"><span class="caption">Nachricht</span><textarea id="nc-text" rows="5" autofocus>${esc(d.text)}</textarea></label>
     <label class="toggle-row"><input type="checkbox" id="nc-expects" ${d.expects ? 'checked' : ''}> Antwort erwartet</label>
+    <div class="dfield"><span class="caption">Tickets <small>optional</small><span class="nc-rcount" id="nc-rcount"></span></span>
+      <div class="ref-pick inline"><div class="rp-search"><input id="nc-rq" type="search" placeholder="Tickets durchsuchen" aria-label="Tickets durchsuchen" autocomplete="off" value="${esc(d.rq)}"></div><div class="nc-rchips" id="nc-rchips"></div><div class="rp-list" id="nc-rlist" role="listbox" aria-multiselectable="true" aria-label="Tickets"></div></div></div>
   </div>`, `<span class="mode-note left" id="nc-act">${esc(act)}</span><button type="button" class="button" data-act="close-dialog">Abbrechen</button><button type="button" class="button primary" data-act="nc-send" ${d.text.trim() && d.parts.length ? '' : 'disabled'}>Senden</button>`)
+  renderNcRefs()
 }
 
 /* UI06 Agenten */
+function ncRefMatches(d) {
+  const q = d.rq.trim().toLowerCase()
+  return Object.entries(TICKETS).filter(([r, t]) => !q || `${r} ${ticketLabel(r)} ${t}`.toLowerCase().includes(q))
+}
+/* Tickets im Dialog „Neuer Chat“: dieselbe Auswahl wie am Knopf „Referenz“, hier fest im Dialog. */
+function renderNcRefs() {
+  const d = S.dialogDraft; const list = $('#nc-rlist'); if (!d || !list) return
+  const hits = ncRefMatches(d)
+  d.ra = Math.max(0, Math.min(d.ra, hits.length - 1))
+  let html = '', area = '', i = 0
+  for (const [r, title] of hits) {
+    const [a, n] = r.split('/')
+    if (a !== area) { area = a; html += `<div class="rp-area" role="presentation">${esc(a)}</div>` }
+    const on = d.refs.includes(r)
+    html += `<button type="button" class="rp-item${i === d.ra && (d.rq || d.nav) ? ' active' : ''}" role="option" aria-checked="${on}" aria-selected="${on}" data-ncref="${r}">${on ? icon('check') : '<span></span>'}<span class="num">#${esc(n)}</span><span class="ttl">${esc(title)}</span></button>`
+    i++
+  }
+  list.innerHTML = html || '<div class="rp-none">Keine Tickets</div>'
+  $('#nc-rchips').innerHTML = d.refs.map((r) => `<span class="rcpt">${esc(ticketLabel(r))}<button type="button" data-ncref="${r}" aria-label="${esc(ticketLabel(r))} entfernen">${icon('close')}</button></span>`).join('')
+  $('#nc-rcount').textContent = d.refs.length ? `${d.refs.length} verknüpft` : ''
+  const act = list.querySelector('.rp-item.active'); if (act) act.scrollIntoView({ block: 'nearest' })
+}
+function toggleNcRef(r) { const d = S.dialogDraft; d.refs = d.refs.includes(r) ? d.refs.filter((x) => x !== r) : [...d.refs, r]; renderNcRefs() }
+
 function agentsDialog() {
   frame('Agenten', `${S.agents.length} in <span class="mono">.minimap/agents/</span>`, `<div class="group"><ul class="agent-list">${S.agents.map((a) => `<li class="agent-row">
     <span class="name">${esc(a.name)}<span class="id">${esc(a.id)}</span></span>
@@ -1718,6 +1751,7 @@ function selectChat(id) {
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest('button, [data-menu]')
   if (!$('#menu').hidden && !ev.target.closest('#menu')) closeMenu()
+  const ncr = ev.target.closest('[data-ncref]'); if (ncr) { toggleNcRef(ncr.dataset.ncref); return }
   if (S.refPick && !ev.target.closest('#refpick') && !ev.target.closest('[data-act=add-ref]')) closeRefPick()
   const rp = ev.target.closest('[data-rp]'); if (rp) { toggleRef(rp.dataset.rp); return }
   if (!t) return
@@ -1855,7 +1889,7 @@ function newChatSend() {
   const d = S.dialogDraft
   const text = d.text.trim()
   const title = d.title.trim() || text.split(/[.?!\n]/)[0].slice(0, 60)
-  const c = { id: `c${hex(5)}`, uuid: uuid(), title, participants: ['human:owner', ...d.parts], mode: d.mode, lifecycle: 'open', refs: d.ref ? [d.ref] : [], unread: 0, chain: { acts: 0, hops: 0, min: 0 }, messages: [], touched: Date.now() }
+  const c = { id: `c${hex(5)}`, uuid: uuid(), title, participants: ['human:owner', ...d.parts], mode: d.mode, lifecycle: 'open', refs: d.refs.slice(), unread: 0, chain: { acts: 0, hops: 0, min: 0 }, messages: [], touched: Date.now() }
   S.chats.unshift(c)
   log(`.minimap/chats/${c.uuid}/thread.md`, `---\nschema_version: 1\nid: "${c.uuid}"\ntitle: "${title}"\ncreated_by: "human:owner"\nparticipants: [${c.participants.map((p) => `"${p}"`).join(', ')}]\nmode: "${c.mode}"\nlifecycle: "open"\n---`)
   closeDialog()
@@ -1873,6 +1907,7 @@ function agentSave() {
 
 /* Eingaben: Entwurf im Zustand, ohne die Ansicht neu zu bauen, außer wo sich Knöpfe ändern. */
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'nc-rq' && S.dialogDraft) { S.dialogDraft.rq = ev.target.value; S.dialogDraft.ra = 0; S.dialogDraft.nav = false; renderNcRefs(); return }
   const t = ev.target
   const c = chatOf(S.chatId)
   if (t.id === 'search') { S.search = t.value; render(); return }
@@ -1903,7 +1938,6 @@ document.addEventListener('change', (ev) => {
   if (t.dataset.ncPart) { d.parts = t.checked ? d.parts.concat(t.dataset.ncPart) : d.parts.filter((p) => p !== t.dataset.ncPart); buildDialog() }
   if (t.name === 'nc-mode') { d.mode = t.value; buildDialog() }
   if (t.id === 'nc-kind') d.kind = t.value
-  if (t.id === 'nc-ref') d.ref = t.value
   if (t.id === 'nc-expects') d.expects = t.checked
   if (t.dataset.agRadio) d[t.dataset.agRadio] = t.value
   if (t.dataset.ag) d[t.dataset.ag] = t.value
@@ -1915,6 +1949,11 @@ document.addEventListener('change', (ev) => {
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && !$('#menu').hidden) { closeMenu(); return }
+  if (ev.target.id === 'nc-rq' && S.dialogDraft) {
+    const d = S.dialogDraft; const n = ncRefMatches(d).length
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) { ev.preventDefault(); d.ra = d.nav ? (d.ra + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n : 0; d.nav = true; renderNcRefs(); return }
+    if (ev.key === 'Enter') { ev.preventDefault(); const hit = ncRefMatches(d)[d.ra]; if (hit) toggleNcRef(hit[0]); return }
+  }
   if (S.refPick) {
     if (ev.key === 'Escape') { ev.preventDefault(); closeRefPick(); return }
     const n = refMatches().length
