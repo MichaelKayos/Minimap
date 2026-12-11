@@ -701,11 +701,7 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
   /** Öffnet die Shell mit dem Port des Falls. */
   function openShell(owner: Page, shellId: string, port: PtyPort): void {
     current = { platform, port, log }
-    terminals.openShell(owner, shellId, size, {
-      command,
-      cwd: '/projekt',
-      ...(connection !== undefined && { connection })
-    })
+    terminals.openShell(owner, shellId, size, { command, cwd: '/projekt' })
   }
 
   function page(): Page & { send: ReturnType<typeof vi.fn> } {
